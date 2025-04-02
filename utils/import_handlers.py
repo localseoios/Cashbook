@@ -1,9 +1,16 @@
 import csv
 import json
-import xml.etree.ElementTree as ET
-import pandas as pd
-from datetime import datetime
 import os
+import xml.etree.ElementTree as ET
+from datetime import datetime
+
+# Make pandas import optional
+try:
+    import pandas as pd
+    PANDAS_AVAILABLE = True
+except ImportError:
+    PANDAS_AVAILABLE = False
+
 
 class ImportHandler:
     """
@@ -79,6 +86,9 @@ class ImportHandler:
         Returns:
             int: Number of transactions imported
         """
+        if not PANDAS_AVAILABLE:
+            raise ImportError("pandas module is required for Excel imports. Please install it using 'pip install pandas'")
+            
         try:
             # Read Excel file
             df = pd.read_excel(filepath)
@@ -166,7 +176,7 @@ class ImportHandler:
     
     def preview_and_import(self, file_path):
         """Preview imported transactions and add them to the database"""
-        file_ext = os.path.splitext(file_path)[^1].lower()
+        file_ext = os.path.splitext(file_path)[-1].lower()
         
         if file_ext == '.cb':
             transactions = self.import_cb_file(file_path)
