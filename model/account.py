@@ -7,9 +7,29 @@ class Account:
     Class for handling account operations
     Represents financial accounts in the cashbook system
     """
-    def __init__(self, db_path):
-        self.db_path = db_path
-    
+    def __init__(self, id, name, type, currency, opening_balance, current_balance):
+        self.id = id
+        self.name = name
+        self.type = type
+        self.currency = currency
+        self.opening_balance = opening_balance
+        self.current_balance = current_balance
+
+    def deposit(self, amount):
+        if amount <= 0:
+            raise ValueError("Deposit amount must be positive")
+        self.current_balance += amount
+
+    def withdraw(self, amount):
+        if amount <= 0:
+            raise ValueError("Withdrawal amount must be positive")
+        if amount > self.current_balance:
+            raise ValueError("Insufficient funds")
+        self.current_balance -= amount
+
+    def __str__(self):
+        return f"Account({self.name}, {self.type}, Balance: {self.current_balance} {self.currency})"
+
     def create_account(self, name, account_type, currency, opening_balance=0.0, description=""):
         """Create a new account in the database"""
         try:

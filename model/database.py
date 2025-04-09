@@ -195,3 +195,61 @@ class Database:
         finally:
             if conn:
                 conn.close()
+
+
+def initialize_database():
+    connection = sqlite3.connect("cashbook.db")
+    cursor = connection.cursor()
+
+    # Create accounts table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            type TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            opening_balance REAL NOT NULL,
+            current_balance REAL NOT NULL
+        )
+    ''')
+
+    # Create transactions table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL,
+            amount REAL NOT NULL,
+            description TEXT,
+            category_id INTEGER,
+            account_id INTEGER,
+            reconciled BOOLEAN NOT NULL DEFAULT 0,
+            FOREIGN KEY (category_id) REFERENCES categories (id),
+            FOREIGN KEY (account_id) REFERENCES accounts (id)
+        )
+    ''')
+
+    # Create categories table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            type TEXT NOT NULL
+        )
+    ''')
+
+    # Create bills table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS bills (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            payee TEXT NOT NULL,
+            amount REAL NOT NULL,
+            due_date TEXT NOT NULL,
+            status TEXT NOT NULL
+        )
+    ''')
+
+    connection.commit()
+    connection.close()
+
+if __name__ == "__main__":
+    initialize_database()

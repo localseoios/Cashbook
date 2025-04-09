@@ -3,6 +3,26 @@ import time
 from datetime import datetime
 
 
+class Transaction:
+    def __init__(self, id, date, amount, description, category_id, account_id, reconciled):
+        self.id = id
+        self.date = date
+        self.amount = amount
+        self.description = description
+        self.category_id = category_id
+        self.account_id = account_id
+        self.reconciled = reconciled
+
+    def validate(self):
+        if self.amount <= 0:
+            raise ValueError("Transaction amount must be positive")
+        if not self.date:
+            raise ValueError("Transaction date is required")
+
+    def __str__(self):
+        return f"Transaction({self.date}, {self.amount}, {self.description})"
+
+
 class TransactionManager:
     def __init__(self, db_path):
         self.db_path = db_path

@@ -6,6 +6,14 @@ class Category:
     Class for handling transaction category operations
     Represents categories for incomes and expenses
     """
+    def __init__(self, id, name, type):
+        self.id = id
+        self.name = name
+        self.type = type
+
+    def __str__(self):
+        return f"Category({self.name}, {self.type})"
+
     def __init__(self, db_path):
         self.db_path = db_path
     
