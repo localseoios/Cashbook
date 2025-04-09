@@ -1,6 +1,8 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from ttkbootstrap.constants import DANGER, INFO, SUCCESS
+
 
 class AdminDashboard:
     def __init__(self, root, username, logout_callback):
@@ -9,10 +11,10 @@ class AdminDashboard:
         self.logout_callback = logout_callback
         
         self.root.title("Admin Dashboard")
-        self.root.geometry("800x600")
+        self.root.geometry("1000x700")
         
         self.create_widgets()
-    
+
     def create_widgets(self):
         # Main frame
         main_frame = ttk.Frame(self.root, padding=20)
@@ -22,10 +24,10 @@ class AdminDashboard:
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
         
-        welcome_label = ttk.Label(header_frame, text=f"Welcome, {self.username} (Admin)", font=("Arial", 14, "bold"))
+        welcome_label = ttk.Label(header_frame, text=f"Welcome, {self.username} (Admin)", font=("Segoe UI", 16, "bold"))
         welcome_label.pack(side="left")
         
-        logout_button = ttk.Button(header_frame, text="Logout", command=self.logout_callback)
+        logout_button = ttk.Button(header_frame, text="Logout", command=self.logout_callback, bootstyle=DANGER)
         logout_button.pack(side="right")
         
         # Notebook for tabs
@@ -60,10 +62,10 @@ class AdminDashboard:
         user_buttons_frame = ttk.Frame(user_tab)
         user_buttons_frame.pack(fill="x", pady=10)
         
-        add_user_button = ttk.Button(user_buttons_frame, text="Add User")
+        add_user_button = ttk.Button(user_buttons_frame, text="Add User", command=self.add_user, bootstyle=SUCCESS)
         add_user_button.pack(side="left", padx=5)
         
-        delete_user_button = ttk.Button(user_buttons_frame, text="Delete User")
+        delete_user_button = ttk.Button(user_buttons_frame, text="Delete User", command=self.delete_user, bootstyle=DANGER)
         delete_user_button.pack(side="left", padx=5)
         
         # Companies Tab
@@ -93,8 +95,20 @@ class AdminDashboard:
         self.company_tree.pack(fill="both", expand=True)
         
         # View button
-        view_button = ttk.Button(companies_tab, text="View Company Details")
+        view_button = ttk.Button(companies_tab, text="View Company Details", command=self.view_company_details, bootstyle=INFO)
         view_button.pack(pady=10)
+
+    def add_user(self):
+        # Placeholder for adding user functionality
+        pass
+
+    def delete_user(self):
+        # Placeholder for deleting user functionality
+        pass
+
+    def view_company_details(self):
+        # Placeholder for viewing company details
+        pass
 
 
 class ClientDashboard:
@@ -106,10 +120,10 @@ class ClientDashboard:
         self.open_company_callback = open_company_callback
         
         self.root.title("Client Dashboard")
-        self.root.geometry("800x600")
+        self.root.geometry("1000x700")
         
         self.create_widgets()
-    
+
     def create_widgets(self):
         # Main frame
         main_frame = ttk.Frame(self.root, padding=20)
@@ -119,10 +133,10 @@ class ClientDashboard:
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
         
-        welcome_label = ttk.Label(header_frame, text=f"Welcome, {self.username}", font=("Arial", 14, "bold"))
+        welcome_label = ttk.Label(header_frame, text=f"Welcome, {self.username}", font=("Segoe UI", 16, "bold"))
         welcome_label.pack(side="left")
         
-        logout_button = ttk.Button(header_frame, text="Logout", command=self.logout_callback)
+        logout_button = ttk.Button(header_frame, text="Logout", command=self.logout_callback, bootstyle=DANGER)
         logout_button.pack(side="right")
         
         # Companies frame
@@ -151,15 +165,15 @@ class ClientDashboard:
         buttons_frame = ttk.Frame(main_frame)
         buttons_frame.pack(fill="x", pady=10)
         
-        create_button = ttk.Button(buttons_frame, text="Create New Company", command=self.create_company)
+        create_button = ttk.Button(buttons_frame, text="Create New Company", command=self.create_company, bootstyle=SUCCESS)
         create_button.pack(side="left", padx=5)
         
-        open_button = ttk.Button(buttons_frame, text="Open Selected Company", command=self.open_company)
+        open_button = ttk.Button(buttons_frame, text="Open Selected Company", command=self.open_company, bootstyle=INFO)
         open_button.pack(side="left", padx=5)
-    
+
     def create_company(self):
         self.create_company_callback()
-    
+
     def open_company(self):
         selected = self.company_tree.selection()
         if not selected:

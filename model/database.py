@@ -50,7 +50,7 @@ class Database:
                 conn.close()
     
     def init_company_db(self, company_name):
-        """Create a new company database"""
+        """Create a new company database with all required tables"""
         db_path = f"{company_name.lower().replace(' ', '_')}.db"
         
         # Check if database already exists
@@ -67,16 +67,60 @@ class Database:
             # Set busy timeout to 10 seconds
             cursor.execute("PRAGMA busy_timeout = 10000")
             
-            # Create transactions table
+            # Create accounts table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS accounts (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                opening_balance REAL NOT NULL,
+                current_balance REAL NOT NULL,
+                description TEXT,
+                created_date TEXT NOT NULL
+            )
+            ''')
+            
+            # Create categories table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL
+            )
+            ''')
+            
+            # Create transactions table with foreign keys
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS transactions (
                 id INTEGER PRIMARY KEY,
                 date TEXT NOT NULL,
-                description TEXT,
                 amount REAL NOT NULL,
-                category TEXT,
+                description TEXT,
+                category_id INTEGER,
+                account_id INTEGER NOT NULL,
+                reconciled INTEGER DEFAULT 0,
                 type TEXT NOT NULL,
-                source TEXT NOT NULL
+                FOREIGN KEY (category_id) REFERENCES categories(id),
+                FOREIGN KEY (account_id) REFERENCES accounts(id)
+            )
+            ''')
+            
+            # Create bills table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS bills (
+                id INTEGER PRIMARY KEY,
+                payee TEXT NOT NULL,
+                amount REAL NOT NULL,
+                due_date TEXT NOT NULL,
+                status TEXT NOT NULL,
+                category_id INTEGER,
+                account_id INTEGER,
+                recurring INTEGER DEFAULT 0,
+                recurrence_pattern TEXT,
+                description TEXT,
+                FOREIGN KEY (category_id) REFERENCES categories(id),
+                FOREIGN KEY (account_id) REFERENCES accounts(id)
             )
             ''')
             
@@ -94,6 +138,24 @@ class Database:
                 "INSERT INTO metadata (key, value) VALUES (?, ?)",
                 ("created_date", current_time)
             )
+            
+            # Add company name
+            cursor.execute(
+                "INSERT INTO metadata (key, value) VALUES (?, ?)",
+                ("company_name", company_name)
+            )
+            
+            # Create default categories
+            default_income_categories = ["Salary", "Interest", "Dividends", "Sales", "Other Income"]
+            default_expense_categories = ["Food", "Rent", "Transportation", "Utilities", "Entertainment"]
+            
+            for category in default_income_categories:
+                cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)", 
+                              (category, "income"))
+                
+            for category in default_expense_categories:
+                cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)", 
+                              (category, "expense"))
             
             conn.commit()
         except sqlite3.Error as e:
