@@ -8,19 +8,19 @@ class Database:
     def __init__(self):
         self.users_db = "users.db"
         self.init_users_db()
-    
+
     def init_users_db(self):
         """Initialize the users database if it doesn't exist"""
         try:
             conn = sqlite3.connect(self.users_db, timeout=30)
             cursor = conn.cursor()
-            
+
             # Enable foreign keys
             cursor.execute("PRAGMA foreign_keys = ON")
-            
+
             # Set busy timeout to 10 seconds
             cursor.execute("PRAGMA busy_timeout = 10000")
-            
+
             # Create users table if it doesn't exist
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS users (
@@ -30,7 +30,7 @@ class Database:
                 role TEXT NOT NULL
             )
             ''')
-            
+
             # Add default admin if no users exist
             cursor.execute("SELECT COUNT(*) FROM users")
             if cursor.fetchone()[0] == 0:
@@ -40,7 +40,7 @@ class Database:
                     "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
                     ("admin", hashed_password, "Admin")
                 )
-            
+
             conn.commit()
         except sqlite3.Error as e:
             print(f"Database error: {e}")
@@ -48,25 +48,25 @@ class Database:
         finally:
             if conn:
                 conn.close()
-    
+
     def init_company_db(self, company_name):
         """Create a new company database with all required tables"""
         db_path = f"{company_name.lower().replace(' ', '_')}.db"
-        
+
         # Check if database already exists
         if os.path.exists(db_path):
             return db_path
-        
+
         try:
             conn = sqlite3.connect(db_path, timeout=30)
             cursor = conn.cursor()
-            
+
             # Enable foreign keys
             cursor.execute("PRAGMA foreign_keys = ON")
-            
+
             # Set busy timeout to 10 seconds
             cursor.execute("PRAGMA busy_timeout = 10000")
-            
+
             # Create accounts table
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS accounts (
@@ -80,7 +80,7 @@ class Database:
                 created_date TEXT NOT NULL
             )
             ''')
-            
+
             # Create categories table
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS categories (
@@ -89,7 +89,7 @@ class Database:
                 type TEXT NOT NULL
             )
             ''')
-            
+
             # Create transactions table with foreign keys
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS transactions (
@@ -105,7 +105,7 @@ class Database:
                 FOREIGN KEY (account_id) REFERENCES accounts(id)
             )
             ''')
-            
+
             # Create bills table
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS bills (
@@ -123,7 +123,7 @@ class Database:
                 FOREIGN KEY (account_id) REFERENCES accounts(id)
             )
             ''')
-            
+
             # Create metadata table
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS metadata (
@@ -131,32 +131,32 @@ class Database:
                 value TEXT
             )
             ''')
-            
+
             # Add creation timestamp
             current_time = time.strftime("%Y-%m-%d %H:%M:%S")
             cursor.execute(
                 "INSERT INTO metadata (key, value) VALUES (?, ?)",
                 ("created_date", current_time)
             )
-            
+
             # Add company name
             cursor.execute(
                 "INSERT INTO metadata (key, value) VALUES (?, ?)",
                 ("company_name", company_name)
             )
-            
+
             # Create default categories
             default_income_categories = ["Salary", "Interest", "Dividends", "Sales", "Other Income"]
             default_expense_categories = ["Food", "Rent", "Transportation", "Utilities", "Entertainment"]
-            
+
             for category in default_income_categories:
-                cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)", 
+                cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)",
                               (category, "income"))
-                
+
             for category in default_expense_categories:
-                cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)", 
+                cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)",
                               (category, "expense"))
-            
+
             conn.commit()
         except sqlite3.Error as e:
             print(f"Database error: {e}")
@@ -164,34 +164,136 @@ class Database:
         finally:
             if conn:
                 conn.close()
-        
+
         return db_path
-    
+
     def authenticate_user(self, username, password):
         """Authenticate a user and return role if successful"""
         hashed_password = hashlib.sha256(password.encode()).hexdigest()
-        
+
         try:
             conn = sqlite3.connect(self.users_db, timeout=30)
             cursor = conn.cursor()
-            
+
             # Set busy timeout
             cursor.execute("PRAGMA busy_timeout = 10000")
-            
+
             cursor.execute(
                 "SELECT role FROM users WHERE username = ? AND password = ?",
                 (username, hashed_password)
             )
-            
+
             result = cursor.fetchone()
-            
+
             if result:
                 return result[0]  # Return role
             return None
-            
+
         except sqlite3.Error as e:
             print(f"Authentication error: {e}")
             return None
+        finally:
+            if conn:
+                conn.close()
+
+    def get_all_users(self):
+        """Get all users from the database"""
+        try:
+            conn = sqlite3.connect(self.users_db, timeout=30)
+            conn.row_factory = sqlite3.Row  # Return rows as dictionaries
+            cursor = conn.cursor()
+
+            # Set busy timeout
+            cursor.execute("PRAGMA busy_timeout = 10000")
+
+            cursor.execute("SELECT id, username, role FROM users ORDER BY username")
+
+            users = [dict(row) for row in cursor.fetchall()]
+            return users
+
+        except sqlite3.Error as e:
+            print(f"Error getting users: {e}")
+            return []
+        finally:
+            if conn:
+                conn.close()
+
+    def add_user(self, username, password, role):
+        """Add a new user to the database"""
+        if not username or not password or not role:
+            raise ValueError("Username, password, and role are required")
+
+        if role not in ["Admin", "Client"]:
+            raise ValueError("Role must be 'Admin' or 'Client'")
+
+        hashed_password = hashlib.sha256(password.encode()).hexdigest()
+
+        try:
+            conn = sqlite3.connect(self.users_db, timeout=30)
+            cursor = conn.cursor()
+
+            # Set busy timeout
+            cursor.execute("PRAGMA busy_timeout = 10000")
+
+            # Check if username already exists
+            cursor.execute("SELECT COUNT(*) FROM users WHERE username = ?", (username,))
+            if cursor.fetchone()[0] > 0:
+                raise ValueError(f"Username '{username}' already exists")
+
+            # Insert new user
+            cursor.execute(
+                "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
+                (username, hashed_password, role)
+            )
+
+            conn.commit()
+            return cursor.lastrowid
+
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            print(f"Error adding user: {e}")
+            raise
+        finally:
+            if conn:
+                conn.close()
+
+    def delete_user(self, user_id):
+        """Delete a user from the database"""
+        try:
+            conn = sqlite3.connect(self.users_db, timeout=30)
+            cursor = conn.cursor()
+
+            # Set busy timeout
+            cursor.execute("PRAGMA busy_timeout = 10000")
+
+            # Check if user exists
+            cursor.execute("SELECT username FROM users WHERE id = ?", (user_id,))
+            user = cursor.fetchone()
+            if not user:
+                raise ValueError(f"User with ID {user_id} not found")
+
+            # Prevent deleting the last admin user
+            cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin'")
+            admin_count = cursor.fetchone()[0]
+
+            cursor.execute("SELECT role FROM users WHERE id = ?", (user_id,))
+            user_role = cursor.fetchone()[0]
+
+            if admin_count <= 1 and user_role == "Admin":
+                raise ValueError("Cannot delete the last admin user")
+
+            # Delete the user
+            cursor.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
+            conn.commit()
+            return True
+
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            print(f"Error deleting user: {e}")
+            raise
         finally:
             if conn:
                 conn.close()

@@ -1,0 +1,174 @@
+import os
+import tkinter as tk
+
+# --- Import Pillow for image resizing ---
+try:
+    from PIL import Image, ImageTk
+    PIL_AVAILABLE = True
+except ImportError:
+    PIL_AVAILABLE = False
+    print("Warning: Pillow library not found. Logo resizing disabled.")
+    print("Install using: pip install Pillow")
+
+import ttkbootstrap as ttk
+from ttkbootstrap.constants import *
+from ttkbootstrap.toast import ToastNotification
+
+
+class LoginFrame(ttk.Frame):
+    """Login screen as a frame instead of a standalone window"""
+    
+    # --- Define Target Logo Size ---
+    LOGO_SIZE = (80, 80)  # Resize logo to 80x80 pixels
+    
+    def __init__(self, parent, auth_callback):
+        super().__init__(parent)
+        self.parent = parent
+        self.auth_callback = auth_callback
+        self.title = "Cashbook Login"
+        
+        # --- Style Definitions ---
+        self.PRIMARY = "#0078D4"
+        self.SECONDARY_TEXT = "#5E5E5E"
+        self.ACCENT = "#107C10"
+        self.BACKGROUND_WHITE = "#FFFFFF"
+        self.BORDER_COLOR = "#D1D1D1"
+        
+        # --- Apply ttkbootstrap theme ---
+        self.style = ttk.Style()
+        
+        # --- Main Container ---
+        self.container = ttk.Frame(self)
+        self.style.configure('TFrame', background=self.BACKGROUND_WHITE)
+        self.container.pack(expand=True, fill="both")
+        
+        # --- Create centered content frame ---
+        self.frame = ttk.Frame(self.container, style='TFrame')
+        self.frame.place(relx=0.5, rely=0.5, anchor="center")
+        
+        self.create_widgets()
+        
+    def create_widgets(self):
+        # --- Logo ---
+        self.load_logo()
+        
+        # --- Title ---
+        title_label = ttk.Label(
+            self.frame,
+            text="Cashbook Login",
+            font=("Segoe UI", 18, "bold"),
+            foreground=self.PRIMARY,
+            style='TLabel'
+        )
+        title_label.pack(pady=(0, 20))
+        
+        # --- Username Field ---
+        username_label = ttk.Label(
+            self.frame,
+            text="Username",
+            font=("Segoe UI", 11),
+            style='TLabel'
+        )
+        username_label.pack(anchor="w", pady=(5, 2))
+        
+        self.username_entry = ttk.Entry(self.frame, font=("Segoe UI", 11))
+        self.username_entry.pack(fill="x", pady=(0, 15))
+        
+        # --- Password Field ---
+        password_label = ttk.Label(
+            self.frame,
+            text="Password",
+            font=("Segoe UI", 11),
+            style='TLabel'
+        )
+        password_label.pack(anchor="w", pady=(5, 2))
+        
+        self.password_entry = ttk.Entry(self.frame, show="•", font=("Segoe UI", 11))
+        self.password_entry.pack(fill="x", pady=(0, 15))
+        
+        # --- Remember Me Checkbox ---
+        self.remember_var = tk.BooleanVar(value=False)
+        self.style.configure('TCheckbutton', font=("Segoe UI", 10), background=self.BACKGROUND_WHITE)
+        remember_check = ttk.Checkbutton(
+            self.frame,
+            text="Remember me",
+            variable=self.remember_var,
+            style="TCheckbutton"
+        )
+        remember_check.pack(anchor="w", pady=(0, 15))
+        
+        # --- Login Button ---
+        login_button = ttk.Button(
+            self.frame,
+            text="Login",
+            command=self.handle_login,
+            bootstyle=SUCCESS,
+        )
+        # Make button fill horizontally, adjust horizontal padding (padx) as needed
+        login_button.pack(pady=(5, 15), ipady=6, fill='x', padx=30)
+        
+        # --- Version Info ---
+        version_label = ttk.Label(
+            self.frame,
+            text="Version 1.0.0",
+            font=("Segoe UI", 9),
+            foreground=self.SECONDARY_TEXT,
+            style='TLabel'
+        )
+        version_label.pack(side=tk.BOTTOM, pady=(10, 0))
+        
+        # --- Bindings and Focus ---
+        self.bind("<Return>", lambda event: self.handle_login())
+        
+    def load_logo(self):
+        """Load and display the application logo"""
+        logo_path = os.path.join("resources", "logo.png")
+        
+        if os.path.exists(logo_path):
+            try:
+                if PIL_AVAILABLE:
+                    # Open and resize the image with Pillow
+                    original = Image.open(logo_path)
+                    resized = original.resize(self.LOGO_SIZE, Image.LANCZOS)
+                    logo_img = ImageTk.PhotoImage(resized)
+                else:
+                    # Use the original size if Pillow is not available
+                    logo_img = tk.PhotoImage(file=logo_path)
+                
+                logo_label = ttk.Label(self.frame, image=logo_img, style='TLabel')
+                logo_label.image = logo_img  # Keep a reference to prevent garbage collection
+                logo_label.pack(pady=(0, 20))
+                
+            except Exception as e:
+                print(f"Error loading/processing logo: {e}")
+        else:
+            print(f"Logo file not found at {logo_path}")
+    
+    def handle_login(self):
+        """Handle login attempt"""
+        username = self.username_entry.get()
+        password = self.password_entry.get()
+        
+        if not username or not password:
+            self.show_toast("Login Error", "Please enter both username and password", DANGER)
+            return
+        
+        authenticated = self.auth_callback(username, password)
+        
+        if not authenticated:
+            self.show_toast("Login Failed", "Invalid username or password", DANGER)
+    
+    def show_toast(self, title, message, style=INFO):
+        """Show a toast notification"""
+        toast = ToastNotification(
+            title=title,
+            message=message,
+            duration=3000,
+            bootstyle=style,
+            position=(20, 20, 'se')
+        )
+        toast.show_toast()
+    
+    def focus_username(self):
+        """Set focus to the username entry"""
+        self.username_entry.focus_set()
