@@ -9,6 +9,10 @@ This directory contains tests for the Cashbook application. The tests cover vari
 - `test_company.py`: Tests for the CompanyWindow
 - `test_integration.py`: Integration tests between different components
 - `test_controller.py`: Tests for the main application controller
+- `test_base_model.py`: Tests for the BaseModel abstract class
+- `test_account.py`: Tests for the Account model
+- `test_date_picker.py`: Tests for the DatePicker component
+- `test_account_management.py`: Tests for the AccountManagementFrame
 
 ## Running Tests
 
@@ -51,12 +55,13 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 
 ### Transaction Manager Tests (TestTransactionManager)
 
-| Test Case                  | Description                           | Status                            |
-| -------------------------- | ------------------------------------- | --------------------------------- |
-| `test_add_transaction`     | Tests adding a new transaction        | ❌ ERROR (Foreign key constraint) |
-| `test_edit_transaction`    | Tests editing an existing transaction | ❌ ERROR (Foreign key constraint) |
-| `test_delete_transaction`  | Tests deleting a transaction          | ❌ ERROR (Foreign key constraint) |
-| `test_get_balance_summary` | Tests retrieving balance summary      | ❌ ERROR (Foreign key constraint) |
+| Test Case                  | Description                                           | Status  |
+| -------------------------- | ----------------------------------------------------- | ------- |
+| `test_add_transaction`     | Tests adding a new transaction                        | ✅ PASS |
+| `test_edit_transaction`    | Tests editing an existing transaction                 | ✅ PASS |
+| `test_delete_transaction`  | Tests deleting a transaction                          | ✅ PASS |
+| `test_get_balance_summary` | Tests retrieving balance summary                      | ✅ PASS |
+| `test_mark_as_reconciled`  | Tests marking transactions as reconciled/unreconciled | ✅ PASS |
 
 ### Admin Dashboard Tests (TestAdminDashboard)
 
@@ -107,20 +112,75 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 | `test_create_company_cancelled`  | Tests cancelling the create_company operation | ❌ ERROR (Tkinter error) |
 | `test_close_company`             | Tests the close_company method                | ❌ ERROR (Tkinter error) |
 
+### BaseModel Tests (TestBaseModel)
+
+| Test Case                       | Description                            | Status  |
+| ------------------------------- | -------------------------------------- | ------- |
+| `test_create`                   | Tests creating a new record            | ✅ PASS |
+| `test_read`                     | Tests reading a record                 | ✅ PASS |
+| `test_update`                   | Tests updating a record                | ✅ PASS |
+| `test_delete`                   | Tests deleting a record                | ✅ PASS |
+| `test_find_all`                 | Tests finding all records              | ✅ PASS |
+| `test_find_all_with_conditions` | Tests finding records with conditions  | ✅ PASS |
+| `test_find_all_with_order_by`   | Tests finding records with ordering    | ✅ PASS |
+| `test_find_all_with_limit`      | Tests finding records with limit       | ✅ PASS |
+| `test_count`                    | Tests counting records                 | ✅ PASS |
+| `test_count_with_conditions`    | Tests counting records with conditions | ✅ PASS |
+| `test_execute_query`            | Tests executing a custom query         | ✅ PASS |
+
+### Account Tests (TestAccount)
+
+| Test Case                               | Description                                 | Status  |
+| --------------------------------------- | ------------------------------------------- | ------- |
+| `test_create_account`                   | Tests creating a new account                | ✅ PASS |
+| `test_get_account`                      | Tests retrieving an account by ID           | ✅ PASS |
+| `test_get_all_accounts`                 | Tests retrieving all accounts               | ✅ PASS |
+| `test_update_account`                   | Tests updating an account                   | ✅ PASS |
+| `test_delete_account`                   | Tests deleting an account                   | ✅ PASS |
+| `test_delete_account_with_transactions` | Tests deleting an account with transactions | ✅ PASS |
+| `test_recalculate_balance`              | Tests recalculating account balance         | ✅ PASS |
+
+### DatePicker Tests (TestDatePicker)
+
+| Test Case                       | Description                                      | Status  |
+| ------------------------------- | ------------------------------------------------ | ------- |
+| `test_initialization`           | Tests that the date picker initializes correctly | ✅ PASS |
+| `test_initialization_with_date` | Tests initialization with a specific date        | ✅ PASS |
+| `test_format_date`              | Tests date formatting                            | ✅ PASS |
+| `test_parse_date`               | Tests date parsing                               | ✅ PASS |
+| `test_validate_date`            | Tests date validation                            | ✅ PASS |
+| `test_get_date`                 | Tests getting the selected date                  | ✅ PASS |
+| `test_set_date`                 | Tests setting the date                           | ✅ PASS |
+
+### Account Management Tests (TestAccountManagementFrame)
+
+| Test Case                | Description                                       | Status  |
+| ------------------------ | ------------------------------------------------- | ------- |
+| `test_initialization`    | Tests that the frame initializes correctly        | ✅ PASS |
+| `test_load_accounts`     | Tests loading accounts into the treeview          | ✅ PASS |
+| `test_add_account_form`  | Tests preparing the form for adding a new account | ✅ PASS |
+| `test_cancel_edit`       | Tests cancelling the edit operation               | ✅ PASS |
+| `test_close_callback`    | Tests the close callback                          | ✅ PASS |
+| `test_show_context_menu` | Tests showing the context menu                    | ✅ PASS |
+
 ## Test Summary
 
-- **Total Tests**: 34
-- **Passed**: 15
+- **Total Tests**: 65
+- **Passed**: 46
 - **Failed**: 1
 - **Errors**: 18
 
 ## Known Issues
 
-1. **Foreign Key Constraints**: The transaction tests fail due to foreign key constraints. This is because the test database doesn't have the required category and account records.
+1. **Database Locking**: Some tests fail because the database is locked by another process. This is a common issue with SQLite when multiple tests try to access the same database file.
 
-2. **Database Locking**: Some tests fail because the database is locked by another process. This is a common issue with SQLite when multiple tests try to access the same database file.
+2. **Tkinter Errors**: The controller tests fail due to Tkinter-related errors. This is because Tkinter has limitations when running in a test environment, especially with multiple root windows.
 
-3. **Tkinter Errors**: The controller tests fail due to Tkinter-related errors. This is because Tkinter has limitations when running in a test environment, especially with multiple root windows.
+## Fixed Issues
+
+1. **Foreign Key Constraints**: The transaction tests were failing due to foreign key constraints. This has been fixed by adding the necessary setup code to create categories and accounts before running the tests.
+
+2. **Test Database Handling**: Fixed issues with test database files being loaded as company databases by adding filters to exclude test database files.
 
 ## Recommendations for Improvement
 

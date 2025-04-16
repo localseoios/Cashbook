@@ -168,6 +168,27 @@ class TestTransactionManager(unittest.TestCase):
         self.db_path = self.db.init_company_db("Test Company")
         self.manager = TransactionManager(self.db_path)
 
+        # Create test categories and accounts
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        # Create test categories
+        cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)", ("Food", "expense"))
+        self.expense_category_id = cursor.lastrowid
+
+        cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)", ("Salary", "income"))
+        self.income_category_id = cursor.lastrowid
+
+        # Create test account
+        cursor.execute(
+            "INSERT INTO accounts (name, type, currency, opening_balance, current_balance) VALUES (?, ?, ?, ?, ?)",
+            ("Test Account", "Checking", "USD", 1000.0, 1000.0)
+        )
+        self.account_id = cursor.lastrowid
+
+        conn.commit()
+        conn.close()
+
     def tearDown(self):
         # Clean up after tests
         if os.path.exists(self.db_path):
@@ -175,8 +196,13 @@ class TestTransactionManager(unittest.TestCase):
 
     def test_add_transaction(self):
         # Add a test transaction
-        self.manager.add_transaction(
-            "2025-01-01", "Test Transaction", 100.00, "Test", "Income"
+        transaction_id = self.manager.add_transaction(
+            date="2025-01-01",
+            amount=100.00,
+            account_id=self.account_id,
+            description="Test Transaction",
+            category_id=self.income_category_id,
+            type_name="income"
         )
 
         # Check if transaction was added
@@ -184,39 +210,48 @@ class TestTransactionManager(unittest.TestCase):
         self.assertEqual(len(transactions), 1)
         self.assertEqual(transactions[0]["description"], "Test Transaction")
         self.assertEqual(transactions[0]["amount"], 100.00)
+        self.assertEqual(transactions[0]["account_id"], self.account_id)
+        self.assertEqual(transactions[0]["category_id"], self.income_category_id)
 
     def test_edit_transaction(self):
         # Add a test transaction
-        self.manager.add_transaction(
-            "2025-01-01", "Test Transaction", 100.00, "Test", "Income"
+        transaction_id = self.manager.add_transaction(
+            date="2025-01-01",
+            amount=100.00,
+            account_id=self.account_id,
+            description="Test Transaction",
+            category_id=self.income_category_id,
+            type_name="income"
         )
 
-        # Get transaction ID
-        transaction = self.manager.get_transactions()[0]
-
         # Edit transaction
-        updates = {
-            "description": "Updated Transaction",
-            "amount": 200.00
-        }
-        self.manager.edit_transaction(transaction["id"], updates)
+        self.manager.edit_transaction(
+            transaction_id=transaction_id,
+            date="2025-01-02",
+            amount=200.00,
+            description="Updated Transaction",
+            category_id=self.income_category_id
+        )
 
         # Check if transaction was updated
         updated = self.manager.get_transactions()[0]
         self.assertEqual(updated["description"], "Updated Transaction")
         self.assertEqual(updated["amount"], 200.00)
+        self.assertEqual(updated["date"], "2025-01-02")
 
     def test_delete_transaction(self):
         # Add a test transaction
-        self.manager.add_transaction(
-            "2025-01-01", "Test Transaction", 100.00, "Test", "Income"
+        transaction_id = self.manager.add_transaction(
+            date="2025-01-01",
+            amount=100.00,
+            account_id=self.account_id,
+            description="Test Transaction",
+            category_id=self.income_category_id,
+            type_name="income"
         )
 
-        # Get transaction ID
-        transaction = self.manager.get_transactions()[0]
-
         # Delete transaction
-        self.manager.delete_transaction(transaction["id"])
+        self.manager.delete_transaction(transaction_id)
 
         # Check if transaction was deleted
         transactions = self.manager.get_transactions()
@@ -225,10 +260,20 @@ class TestTransactionManager(unittest.TestCase):
     def test_get_balance_summary(self):
         # Add income and expense transactions
         self.manager.add_transaction(
-            "2025-01-01", "Test Income", 100.00, "Test", "Income"
+            date="2025-01-01",
+            amount=100.00,
+            account_id=self.account_id,
+            description="Test Income",
+            category_id=self.income_category_id,
+            type_name="income"
         )
         self.manager.add_transaction(
-            "2025-01-02", "Test Expense", 40.00, "Test", "Expense"
+            date="2025-01-02",
+            amount=40.00,
+            account_id=self.account_id,
+            description="Test Expense",
+            category_id=self.expense_category_id,
+            type_name="expense"
         )
 
         # Get summary
@@ -238,3 +283,29 @@ class TestTransactionManager(unittest.TestCase):
         self.assertEqual(summary["income"], 100.00)
         self.assertEqual(summary["expenses"], 40.00)
         self.assertEqual(summary["balance"], 60.00)
+
+    def test_mark_as_reconciled(self):
+        # Add a test transaction
+        transaction_id = self.manager.add_transaction(
+            date="2025-01-01",
+            amount=100.00,
+            account_id=self.account_id,
+            description="Test Transaction",
+            category_id=self.income_category_id,
+            type_name="income",
+            reconciled=0
+        )
+
+        # Mark as reconciled
+        self.manager.mark_as_reconciled(transaction_id, 1)
+
+        # Check if transaction was marked as reconciled
+        transactions = self.manager.get_transactions()
+        self.assertEqual(transactions[0]["reconciled"], 1)
+
+        # Mark as unreconciled
+        self.manager.mark_as_reconciled(transaction_id, 0)
+
+        # Check if transaction was marked as unreconciled
+        transactions = self.manager.get_transactions()
+        self.assertEqual(transactions[0]["reconciled"], 0)
