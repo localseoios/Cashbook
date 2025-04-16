@@ -26,7 +26,7 @@ class Transaction:
 class TransactionManager:
     def __init__(self, db_path):
         self.db_path = db_path
-    
+
     def _get_connection(self):
         """Get a database connection with proper settings"""
         conn = sqlite3.connect(self.db_path, timeout=30)
@@ -34,8 +34,8 @@ class TransactionManager:
         cursor.execute("PRAGMA busy_timeout = 10000")
         cursor.execute("PRAGMA foreign_keys = ON")
         return conn, cursor
-    
-    def add_transaction(self, date, amount, account_id, description="", category_id=None, 
+
+    def add_transaction(self, date, amount, account_id, description="", category_id=None,
                         type_name="expense", reconciled=0):
         """
         Add a new transaction to the database
@@ -44,19 +44,19 @@ class TransactionManager:
         conn = None
         try:
             conn, cursor = self._get_connection()
-            
+
             cursor.execute(
-                """INSERT INTO transactions 
-                   (date, amount, account_id, description, category_id, type, reconciled) 
+                """INSERT INTO transactions
+                   (date, amount, account_id, description, category_id, type, reconciled)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (date, amount, account_id, description, category_id, type_name, reconciled)
             )
-            
+
             transaction_id = cursor.lastrowid
-            
+
             # Update account balance
             self._update_account_balance(cursor, account_id)
-            
+
             conn.commit()
             return transaction_id
         except sqlite3.Error as e:
@@ -66,63 +66,153 @@ class TransactionManager:
         finally:
             if conn:
                 conn.close()
-    
+
+    def edit_transaction(self, transaction_id, date=None, amount=None, account_id=None,
+                         description=None, category_id=None, type_name=None, reconciled=None):
+        """
+        Edit an existing transaction
+        Only provided parameters will be updated
+        """
+        conn = None
+        try:
+            conn, cursor = self._get_connection()
+
+            # Get current transaction data
+            cursor.execute(
+                """SELECT date, amount, account_id, description, category_id, type, reconciled
+                   FROM transactions WHERE id = ?""",
+                (transaction_id,)
+            )
+
+            current = cursor.fetchone()
+            if not current:
+                raise ValueError(f"Transaction with ID {transaction_id} not found")
+
+            # Use current values if new ones are not provided
+            date = date if date is not None else current[0]
+            amount = amount if amount is not None else current[1]
+            old_account_id = current[2]
+            new_account_id = account_id if account_id is not None else old_account_id
+            description = description if description is not None else current[3]
+            category_id = category_id if category_id is not None else current[4]
+            type_name = type_name if type_name is not None else current[5]
+            reconciled = reconciled if reconciled is not None else current[6]
+
+            # Update the transaction
+            cursor.execute(
+                """UPDATE transactions
+                   SET date = ?, amount = ?, account_id = ?, description = ?,
+                       category_id = ?, type = ?, reconciled = ?
+                   WHERE id = ?""",
+                (date, amount, new_account_id, description, category_id, type_name, reconciled, transaction_id)
+            )
+
+            # Update account balances if account changed
+            if old_account_id != new_account_id:
+                self._update_account_balance(cursor, old_account_id)
+                self._update_account_balance(cursor, new_account_id)
+            else:
+                self._update_account_balance(cursor, new_account_id)
+
+            conn.commit()
+            return True
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            raise Exception(f"Error editing transaction: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
+
+    def delete_transaction(self, transaction_id):
+        """
+        Delete a transaction from the database
+        """
+        conn = None
+        try:
+            conn, cursor = self._get_connection()
+
+            # Get account ID before deleting
+            cursor.execute("SELECT account_id FROM transactions WHERE id = ?", (transaction_id,))
+            result = cursor.fetchone()
+
+            if not result:
+                raise ValueError(f"Transaction with ID {transaction_id} not found")
+
+            account_id = result[0]
+
+            # Delete the transaction
+            cursor.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
+
+            # Update account balance
+            self._update_account_balance(cursor, account_id)
+
+            conn.commit()
+            return True
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            raise Exception(f"Error deleting transaction: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
+
     def _update_account_balance(self, cursor, account_id):
         """Update account balance based on transactions"""
         # Get opening balance
         cursor.execute("SELECT opening_balance FROM accounts WHERE id = ?", (account_id,))
         opening_balance = cursor.fetchone()[0]
-        
+
         # Sum all non-initial transactions
         cursor.execute("""
-            SELECT SUM(CASE WHEN type = 'expense' THEN -amount 
+            SELECT SUM(CASE WHEN type = 'expense' THEN -amount
                             WHEN type = 'income' THEN amount
                             ELSE 0 END)
             FROM transactions
             WHERE account_id = ? AND type != 'initial'
         """, (account_id,))
-        
+
         transaction_sum = cursor.fetchone()[0] or 0
         new_balance = opening_balance + transaction_sum
-        
+
         # Update account
         cursor.execute("""
             UPDATE accounts SET current_balance = ?
             WHERE id = ?
         """, (new_balance, account_id))
-    
+
     def add_transfer(self, date, amount, from_account_id, to_account_id, description="Transfer"):
         """Add a transfer between accounts"""
         conn = None
         try:
             conn, cursor = self._get_connection()
-            
+
             # Add withdrawal transaction from source account
             cursor.execute(
-                """INSERT INTO transactions 
-                   (date, amount, account_id, description, type, reconciled) 
+                """INSERT INTO transactions
+                   (date, amount, account_id, description, type, reconciled)
                    VALUES (?, ?, ?, ?, ?, ?)""",
-                (date, amount, from_account_id, f"{description} (to {self._get_account_name(cursor, to_account_id)})", 
+                (date, amount, from_account_id, f"{description} (to {self._get_account_name(cursor, to_account_id)})",
                  "expense", 0)
             )
-            
+
             from_transaction_id = cursor.lastrowid
-            
+
             # Add deposit transaction to destination account
             cursor.execute(
-                """INSERT INTO transactions 
-                   (date, amount, account_id, description, type, reconciled) 
+                """INSERT INTO transactions
+                   (date, amount, account_id, description, type, reconciled)
                    VALUES (?, ?, ?, ?, ?, ?)""",
-                (date, amount, to_account_id, f"{description} (from {self._get_account_name(cursor, from_account_id)})", 
+                (date, amount, to_account_id, f"{description} (from {self._get_account_name(cursor, from_account_id)})",
                  "income", 0)
             )
-            
+
             to_transaction_id = cursor.lastrowid
-            
+
             # Update account balances
             self._update_account_balance(cursor, from_account_id)
             self._update_account_balance(cursor, to_account_id)
-            
+
             conn.commit()
             return (from_transaction_id, to_transaction_id)
         except sqlite3.Error as e:
@@ -132,45 +222,45 @@ class TransactionManager:
         finally:
             if conn:
                 conn.close()
-    
+
     def _get_account_name(self, cursor, account_id):
         """Get the name of an account"""
         cursor.execute("SELECT name FROM accounts WHERE id = ?", (account_id,))
         result = cursor.fetchone()
         return result[0] if result else "Unknown Account"
-    
+
     def edit_transaction(self, transaction_id, updates):
         """Edit an existing transaction"""
         conn = None
         try:
             conn, cursor = self._get_connection()
-            
+
             # Get current account ID
             cursor.execute("SELECT account_id FROM transactions WHERE id = ?", (transaction_id,))
             result = cursor.fetchone()
             if not result:
                 raise ValueError(f"Transaction {transaction_id} not found")
-            
+
             current_account_id = result[0]
-            
+
             # Build update query dynamically based on updates dictionary
             set_clause = ", ".join([f"{key} = ?" for key in updates.keys()])
             values = list(updates.values())
             values.append(transaction_id)
-            
+
             cursor.execute(
                 f"UPDATE transactions SET {set_clause} WHERE id = ?",
                 values
             )
-            
+
             # Get new account ID if it was updated
             new_account_id = updates.get('account_id', current_account_id)
-            
+
             # Update account balance(s)
             self._update_account_balance(cursor, current_account_id)
             if new_account_id != current_account_id:
                 self._update_account_balance(cursor, new_account_id)
-            
+
             conn.commit()
             return cursor.rowcount > 0
         except sqlite3.Error as e:
@@ -180,27 +270,27 @@ class TransactionManager:
         finally:
             if conn:
                 conn.close()
-    
+
     def delete_transaction(self, transaction_id):
         """Delete a transaction by ID"""
         conn = None
         try:
             conn, cursor = self._get_connection()
-            
+
             # Get account ID before deleting
             cursor.execute("SELECT account_id FROM transactions WHERE id = ?", (transaction_id,))
             result = cursor.fetchone()
             if not result:
                 return False
-            
+
             account_id = result[0]
-            
+
             # Delete the transaction
             cursor.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
-            
+
             # Update account balance
             self._update_account_balance(cursor, account_id)
-            
+
             conn.commit()
             return cursor.rowcount > 0
         except sqlite3.Error as e:
@@ -210,7 +300,7 @@ class TransactionManager:
         finally:
             if conn:
                 conn.close()
-    
+
     def get_transaction(self, transaction_id):
         """Get a single transaction by ID"""
         conn = None
@@ -218,9 +308,9 @@ class TransactionManager:
             conn = sqlite3.connect(self.db_path, timeout=30)
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
-            
+
             cursor.execute("""
-                SELECT t.*, 
+                SELECT t.*,
                        a.name as account_name,
                        c.name as category_name,
                        c.type as category_type
@@ -229,22 +319,22 @@ class TransactionManager:
                 LEFT JOIN categories c ON t.category_id = c.id
                 WHERE t.id = ?
             """, (transaction_id,))
-            
+
             result = cursor.fetchone()
             return dict(result) if result else None
-            
+
         except sqlite3.Error as e:
             raise Exception(f"Error fetching transaction: {str(e)}")
         finally:
             if conn:
                 conn.close()
-    
-    def get_transactions(self, filters=None, date_from=None, date_to=None, account_id=None, 
-                         category_id=None, type_name=None, reconciled=None, sort_by="date", 
+
+    def get_transactions(self, filters=None, date_from=None, date_to=None, account_id=None,
+                         category_id=None, type_name=None, reconciled=None, sort_by="date",
                          sort_order="DESC", limit=100, offset=0):
         """
         Get transactions with optional filters
-        
+
         Parameters:
         - filters: Dictionary with column name keys and substring value filters
         - date_from: Start date for filtering (inclusive)
@@ -263,9 +353,9 @@ class TransactionManager:
             conn = sqlite3.connect(self.db_path, timeout=30)
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
-            
+
             query = """
-                SELECT t.*, 
+                SELECT t.*,
                        a.name as account_name,
                        c.name as category_name,
                        c.type as category_type
@@ -273,35 +363,35 @@ class TransactionManager:
                 LEFT JOIN accounts a ON t.account_id = a.id
                 LEFT JOIN categories c ON t.category_id = c.id
             """
-            
+
             conditions = []
             params = []
-            
+
             # Add specific filters
             if date_from:
                 conditions.append("t.date >= ?")
                 params.append(date_from)
-            
+
             if date_to:
                 conditions.append("t.date <= ?")
                 params.append(date_to)
-            
+
             if account_id:
                 conditions.append("t.account_id = ?")
                 params.append(account_id)
-            
+
             if category_id:
                 conditions.append("t.category_id = ?")
                 params.append(category_id)
-            
+
             if type_name:
                 conditions.append("t.type = ?")
                 params.append(type_name)
-            
+
             if reconciled is not None:
                 conditions.append("t.reconciled = ?")
                 params.append(reconciled)
-            
+
             # Add text search filters
             if filters:
                 for key, value in filters.items():
@@ -311,66 +401,66 @@ class TransactionManager:
                     elif key == "description":
                         conditions.append("t.description LIKE ?")
                         params.append(f"%{value}%")
-            
+
             if conditions:
                 query += " WHERE " + " AND ".join(conditions)
-            
+
             # Add sorting
             valid_sort_columns = ["date", "amount", "description", "type", "reconciled"]
             sort_column = sort_by if sort_by in valid_sort_columns else "date"
-            
+
             valid_sort_orders = ["ASC", "DESC"]
             order = sort_order.upper() if sort_order.upper() in valid_sort_orders else "DESC"
-            
+
             query += f" ORDER BY t.{sort_column} {order}"
-            
+
             # Add pagination
             query += " LIMIT ? OFFSET ?"
             params.extend([limit, offset])
-            
+
             cursor.execute(query, params)
             results = [dict(row) for row in cursor.fetchall()]
-            
+
             return results
         except sqlite3.Error as e:
             raise Exception(f"Error fetching transactions: {str(e)}")
         finally:
             if conn:
                 conn.close()
-    
+
     def get_balance_summary(self, account_id=None, date_from=None, date_to=None):
         """Get summary of income, expenses, and balance"""
         conn = None
         try:
             conn, cursor = self._get_connection()
-            
+
             conditions = []
             params = []
-            
+
             if account_id:
                 conditions.append("account_id = ?")
                 params.append(account_id)
-            
+
             if date_from:
                 conditions.append("date >= ?")
                 params.append(date_from)
-            
+
             if date_to:
                 conditions.append("date <= ?")
                 params.append(date_to)
-            
+
             where_clause = " WHERE " + " AND ".join(conditions) if conditions else ""
-            
+
             # Get total income
             income_query = f"SELECT SUM(amount) FROM transactions WHERE type = 'income'{where_clause}"
             cursor.execute(income_query, params)
             total_income = cursor.fetchone()[0] or 0
-            
+
             # Get total expenses
             expense_query = f"SELECT SUM(amount) FROM transactions WHERE type = 'expense'{where_clause}"
             cursor.execute(expense_query, params)
             total_expenses = cursor.fetchone()[0] or 0
-            
+
             return {
                 "income": total_income,
                 "expenses": total_expenses,
@@ -381,7 +471,7 @@ class TransactionManager:
         finally:
             if conn:
                 conn.close()
-    
+
     def get_transactions_by_category(self, date_from=None, date_to=None, account_id=None):
         """Get transaction totals grouped by category"""
         conn = None
@@ -389,26 +479,26 @@ class TransactionManager:
             conn = sqlite3.connect(self.db_path, timeout=30)
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
-            
+
             conditions = []
             params = []
-            
+
             if date_from:
                 conditions.append("t.date >= ?")
                 params.append(date_from)
-            
+
             if date_to:
                 conditions.append("t.date <= ?")
                 params.append(date_to)
-            
+
             if account_id:
                 conditions.append("t.account_id = ?")
                 params.append(account_id)
-            
+
             where_clause = " WHERE " + " AND ".join(conditions) if conditions else ""
-            
+
             query = f"""
-                SELECT c.id as category_id, c.name, c.type as category_type, 
+                SELECT c.id as category_id, c.name, c.type as category_type,
                        SUM(t.amount) as total
                 FROM transactions t
                 LEFT JOIN categories c ON t.category_id = c.id
@@ -416,28 +506,28 @@ class TransactionManager:
                 GROUP BY t.category_id, c.name, c.type
                 ORDER BY c.type, total DESC
             """
-            
+
             cursor.execute(query, params)
             results = [dict(row) for row in cursor.fetchall()]
-            
+
             return results
         except sqlite3.Error as e:
             raise Exception(f"Error fetching category summary: {str(e)}")
         finally:
             if conn:
                 conn.close()
-    
+
     def mark_as_reconciled(self, transaction_id, reconciled=1):
         """Mark a transaction as reconciled or unreconciled"""
         conn = None
         try:
             conn, cursor = self._get_connection()
-            
+
             cursor.execute(
                 "UPDATE transactions SET reconciled = ? WHERE id = ?",
                 (reconciled, transaction_id)
             )
-            
+
             conn.commit()
             return cursor.rowcount > 0
         except sqlite3.Error as e:
@@ -447,7 +537,7 @@ class TransactionManager:
         finally:
             if conn:
                 conn.close()
-    
+
     def get_unreconciled_transactions(self, account_id):
         """Get all unreconciled transactions for an account"""
         return self.get_transactions(

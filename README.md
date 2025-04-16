@@ -33,7 +33,7 @@ Cashbook is a simple personal finance management application that helps you trac
 
    ```
    python -m venv venv
-   venv\Scripts\activate
+   .venv\Scripts\activate
    ```
 
    **macOS/Linux**

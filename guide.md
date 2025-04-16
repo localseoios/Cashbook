@@ -59,40 +59,40 @@ cashbook/
 - [x] Create Account class with required attributes and methods
 - [x] Create Transaction class with validation logic
 - [x] Create Category class for transaction categorization
-- [ ] Implement base Model class with common CRUD operations
-- [ ] Write unit tests for model classes
+- [x] Implement base Model class with common CRUD operations
+- [x] Write unit tests for model classes
 
-### 1.6 Transaction Entry Form (8 hours)
+### 1.6 Transaction Entry Form (8 hours) - DONE
 
-- [ ] Design transaction entry form layout
-- [ ] Create date picker component
-- [ ] Implement amount field with validation
-- [ ] Add category dropdown with data binding
-- [ ] Create account selection dropdown
-- [ ] Implement form submission and data validation
-- [ ] Add error handling and user feedback
+- [x] Design transaction entry form layout
+- [x] Create date picker component
+- [x] Implement amount field with validation
+- [x] Add category dropdown with data binding
+- [x] Create account selection dropdown
+- [x] Implement form submission and data validation
+- [x] Add error handling and user feedback
 
-### 1.7 Transaction Listing View (9 hours)
+### 1.7 Transaction Listing View (9 hours) - DONE
 
-- [ ] Create scrollable transaction list using Treeview
-- [ ] Implement column sorting (date, amount, category)
-- [ ] Add right-click context menu for operations
-- [ ] Create transaction filters (date range, account, category)
-- [ ] Implement transaction editing functionality
-- [ ] Add transaction deletion with confirmation
-- [ ] Create running balance calculation and display
+- [x] Create scrollable transaction list using Treeview
+- [x] Implement column sorting (date, amount, category)
+- [x] Add right-click context menu for operations
+- [x] Create transaction filters (date range, account, category)
+- [x] Implement transaction editing functionality
+- [x] Add transaction deletion with confirmation
+- [x] Create running balance calculation and display
 
 ## Phase 2: Bank Account Management (20-25 hours)
 
-### 2.1 Account Management UI (7 hours)
+### 2.1 Account Management UI (7 hours) - DONE
 
-- [ ] Design account list view page
-- [ ] Create account details form
-- [ ] Implement account type selection (checking, savings, credit card)
-- [ ] Add currency selection dropdown
-- [ ] Create opening balance entry with validation
-- [ ] Implement account save/update functionality
-- [ ] Add account deletion with safety checks
+- [x] Design account list view page
+- [x] Create account details form
+- [x] Implement account type selection (checking, savings, credit card)
+- [x] Add currency selection dropdown
+- [x] Create opening balance entry with validation
+- [x] Implement account save/update functionality
+- [x] Add account deletion with safety checks
 
 ### 2.2 Multiple Account Backend (6 hours)
 

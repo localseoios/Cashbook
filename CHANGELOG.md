@@ -1,0 +1,226 @@
+# Cashbook Application Update Log
+
+## Apr 16, 2025 (Today)
+
+### Major Updates
+
+#### 1. Account Management UI
+
+- Designed and implemented a comprehensive account management screen
+- Created a split view with account list and details form
+- Implemented account creation, editing, and deletion functionality
+- Added account type selection (Checking, Savings, Credit Card, etc.)
+- Implemented currency selection dropdown
+- Added opening balance entry with validation
+- Implemented safety checks for account deletion
+- Added navigation between company view and account management
+
+#### 2. Transaction Context Menu
+
+- Added right-click context menu for transactions
+- Implemented menu options for Edit, Delete, Mark as Reconciled, and Mark as Unreconciled
+- Added functionality to select items under the cursor
+- Implemented transaction reconciliation functionality
+
+### Bug Fixes
+
+- Fixed issues with test database files being loaded as company databases
+- Resolved UI issues with form validation
+- Fixed navigation between screens
+
+## Apr 12, 2025
+
+### Major Updates
+
+#### 1. Transaction Management Implementation
+
+- Implemented transaction entry form with comprehensive validation
+- Created a reusable DatePicker component for date selection
+- Added category and account dropdowns with data binding
+- Implemented transaction editing functionality
+- Added transaction deletion with confirmation
+- Enhanced transaction listing with filtering and sorting
+
+#### 2. Model Layer Enhancements
+
+- Added `edit_transaction` method to TransactionManager
+- Implemented `delete_transaction` method
+- Added transaction reconciliation functionality
+- Ensured proper account balance updates after all operations
+
+### Bug Fixes
+
+- Fixed issues with transaction amount validation
+- Resolved database connection issues
+- Fixed UI rendering problems with transaction list
+
+## Apr 11, 2025
+
+### Major Updates
+
+#### 1. User Management Enhancements
+
+- Added user editing functionality to Admin Dashboard
+- Implemented `update_user` method in Database class
+- Added validation for user updates
+- Enhanced user interface with better error handling
+- Fixed company view in admin dashboard to use single-window approach
+
+#### 2. Database Structure Improvements
+
+- Created a `BaseModel` abstract class with common CRUD operations
+- Updated existing model classes to extend from `BaseModel`
+- Implemented proper validation and error handling in model classes
+- Added support for related data in model queries
+- Created comprehensive unit tests for the BaseModel class
+
+### Bug Fixes
+
+- Fixed issues with database file handling
+- Resolved UI inconsistencies in the admin dashboard
+- Fixed navigation issues between screens
+
+## Apr 10, 2025
+
+### Major Updates
+
+#### 1. Single-Window Application Architecture
+
+- Converted the application from a multi-window to a single-window architecture
+- Created a main application container (`MainApplication`) that manages all screens
+- Implemented screen management with add, show, and remove functionality
+- All screens now load within the same window, providing a more cohesive user experience
+
+#### 2. UI Component Refactoring
+
+- Converted all standalone windows to frames:
+  - `LoginWindow` → `LoginFrame`
+  - `AdminDashboard` → `AdminFrame`
+  - `ClientDashboard` → `ClientFrame`
+  - `CompanyWindow` → `CompanyFrame`
+- Updated navigation methods to switch between frames instead of creating new windows
+- Maintained consistent window size and position during screen transitions
+
+### Bug Fixes
+
+- Fixed user authentication issues
+- Fixed company creation error handling
+- Fixed UI rendering issues with proper scrollbars
+
+## Apr 9, 2025
+
+### Major Updates
+
+#### 1. Single-Window Application Architecture
+
+- Converted the application from a multi-window to a single-window architecture
+- Created a main application container (`MainApplication`) that manages all screens
+- Implemented screen management with add, show, and remove functionality
+- All screens now load within the same window, providing a more cohesive user experience
+
+#### 2. UI Component Refactoring
+
+- Converted all standalone windows to frames:
+  - `LoginWindow` → `LoginFrame`
+  - `AdminDashboard` → `AdminFrame`
+  - `ClientDashboard` → `ClientFrame`
+  - `CompanyWindow` → `CompanyFrame`
+- Updated navigation methods to switch between frames instead of creating new windows
+- Maintained consistent window size and position during screen transitions
+
+#### 3. User Management Functionality
+
+- Implemented missing user management methods in the `Database` class:
+  - `get_all_users()` - Retrieves all users from the database
+  - `add_user(username, password, role)` - Adds a new user to the database
+  - `delete_user(user_id)` - Deletes a user from the database
+- Enhanced the Admin Dashboard with proper user management functionality
+- Added confirmation dialogs for user deletion
+
+#### 4. Company Management Improvements
+
+- Fixed company creation and opening functionality
+- Implemented company listing with detailed information
+- Added scrollbars to company and user lists for better usability
+- Enhanced company details view with statistics
+
+#### 5. Transaction Management
+
+- Implemented transaction display with filtering capability
+- Added color-coding for income and expense transactions
+- Implemented transaction search functionality
+- Added placeholder methods for transaction management (add, edit, delete)
+
+#### 6. Comprehensive Test Suite
+
+- Created test cases for all major components:
+  - Database tests for user and company management
+  - Transaction manager tests
+  - UI component tests for dashboards and company window
+  - Integration tests between components
+  - Controller tests for application logic
+- Added test documentation with detailed test cases and results
+- Implemented a test runner script
+
+#### 7. Model Layer Improvements
+
+- Created a `BaseModel` abstract class with common CRUD operations
+- Updated existing model classes to extend from `BaseModel`:
+  - `Account` - For managing financial accounts
+  - `Category` - For managing transaction categories
+  - `User` - For user management
+- Added new model classes:
+  - `TransactionModel` - For transaction management
+- Implemented proper validation and error handling in model classes
+- Added support for related data in model queries
+
+### Bug Fixes
+
+- Fixed user authentication issues
+- Fixed company creation error handling
+- Fixed UI rendering issues with proper scrollbars
+- Fixed database access issues in the admin dashboard
+- Resolved message dialog inconsistencies
+
+### Code Quality Improvements
+
+- Improved error handling throughout the application
+- Enhanced code organization with better separation of concerns
+- Added proper documentation to methods and classes
+- Implemented consistent styling across the application
+- Improved memory management by reusing screens instead of recreating them
+
+### Database Structure Explanation
+
+The application uses a multi-database approach for the following reasons:
+
+1. **Separation of User Authentication and Company Data**:
+
+   - `users.db`: Stores user authentication information (usernames, passwords, roles)
+   - `company_name.db`: Each company has its own database file with transactions, accounts, etc.
+
+2. **Multi-Company Support**:
+
+   - This design allows users to create and manage multiple companies/accounts
+   - Each company has its own isolated data, which is a common requirement in accounting software
+   - Admins can manage all companies, while clients might only have access to specific ones
+
+3. **Data Isolation and Security**:
+   - Keeps user authentication separate from financial data
+   - Allows for better security and access control
+   - Prevents data corruption across different companies
+
+This is a common design pattern for accounting software, as it allows for:
+
+- Multiple users to have different companies
+- Clean separation of concerns
+- Easier backup and restore of individual company data
+- Better scalability as each database can be optimized separately
+
+### Next Steps
+
+- Implement transaction management functionality (add, edit, delete)
+- Add data visualization components for financial analysis
+- Enhance reporting capabilities
+- Improve user interface with modern design elements
+- Add data import/export functionality

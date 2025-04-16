@@ -258,6 +258,76 @@ class Database:
             if conn:
                 conn.close()
 
+    def update_user(self, user_id, username, password=None, role=None):
+        """Update a user in the database"""
+        try:
+            conn = sqlite3.connect(self.users_db, timeout=30)
+            cursor = conn.cursor()
+
+            # Set busy timeout
+            cursor.execute("PRAGMA busy_timeout = 10000")
+
+            # Check if user exists
+            cursor.execute("SELECT username, role FROM users WHERE id = ?", (user_id,))
+            result = cursor.fetchone()
+            if not result:
+                raise ValueError(f"User with ID {user_id} not found")
+
+            current_username, current_role = result
+
+            # Check if new username already exists (if changing username)
+            if username != current_username:
+                cursor.execute("SELECT COUNT(*) FROM users WHERE username = ? AND id != ?", (username, user_id))
+                if cursor.fetchone()[0] > 0:
+                    raise ValueError(f"Username '{username}' already exists")
+
+            # Check if this would remove the last admin
+            if role != current_role and current_role == "Admin" and role == "Client":
+                cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin' AND id != ?", (user_id,))
+                if cursor.fetchone()[0] == 0:
+                    raise ValueError("Cannot change the last admin user to a client")
+
+            # Build update query based on provided parameters
+            update_fields = []
+            params = []
+
+            if username:
+                update_fields.append("username = ?")
+                params.append(username)
+
+            if password:
+                hashed_password = hashlib.sha256(password.encode()).hexdigest()
+                update_fields.append("password = ?")
+                params.append(hashed_password)
+
+            if role:
+                update_fields.append("role = ?")
+                params.append(role)
+
+            if not update_fields:
+                return False  # Nothing to update
+
+            # Add user_id to params
+            params.append(user_id)
+
+            # Update the user
+            cursor.execute(
+                f"UPDATE users SET {', '.join(update_fields)} WHERE id = ?",
+                params
+            )
+
+            conn.commit()
+            return cursor.rowcount > 0
+
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            print(f"Error updating user: {e}")
+            raise
+        finally:
+            if conn:
+                conn.close()
+
     def delete_user(self, user_id):
         """Delete a user from the database"""
         try:
