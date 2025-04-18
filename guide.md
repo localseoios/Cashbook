@@ -94,29 +94,29 @@ cashbook/
 - [x] Implement account save/update functionality
 - [x] Add account deletion with safety checks
 
-### 2.2 Multiple Account Backend (6 hours)
+### 2.2 Multiple Account Backend (6 hours) - DONE
 
-- [ ] Extend database manager to handle account operations
-- [ ] Create account selection functionality across application
-- [ ] Implement account filtering for transactions
-- [ ] Add account summary generation functions
-- [ ] Create current balance calculation logic
+- [x] Extend database manager to handle account operations
+- [x] Create account selection functionality across application
+- [x] Implement account filtering for transactions
+- [x] Add account summary generation functions
+- [x] Create current balance calculation logic
 
-### 2.3 Account Dashboard (6 hours)
+### 2.3 Account Dashboard (6 hours) - DONE
 
-- [ ] Design account overview dashboard
-- [ ] Create account balance summary cards
-- [ ] Implement recent transaction preview per account
-- [ ] Add account performance indicators
-- [ ] Create account switching functionality
+- [x] Design account overview dashboard
+- [x] Create account balance summary cards
+- [x] Implement recent transaction preview per account
+- [x] Add account performance indicators
+- [x] Create account switching functionality
 
-### 2.4 Journal Entry System (6 hours)
+### 2.4 Journal Entry System (6 hours) - DONE
 
-- [ ] Design journal entry form for non-bank transactions
-- [ ] Implement multi-account transaction support
-- [ ] Create transfer between accounts functionality
-- [ ] Add special transaction types (opening balance, adjustment)
-- [ ] Implement split transaction functionality
+- [x] Design journal entry form for non-bank transactions
+- [x] Implement multi-account transaction support
+- [x] Create transfer between accounts functionality
+- [x] Add special transaction types (opening balance, adjustment)
+- [x] Implement split transaction functionality
 
 ## Phase 3: Bank Reconciliation (25-30 hours)
 

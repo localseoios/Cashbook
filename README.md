@@ -7,6 +7,9 @@ Cashbook is a simple personal finance management application that helps you trac
 ## Features
 
 - Track income and expenses with categories
+- Manage multiple accounts with different currencies
+- Filter transactions by date range, account, and search terms
+- Reconcile transactions with bank statements
 - Import transactions from various formats (CSV, Excel, QIF, CB)
 - Generate financial reports
 - User-friendly interface for managing personal finances
@@ -85,9 +88,19 @@ The application supports importing transactions from:
 ### Project Structure
 
 - `main.py` - Application entry point
-- `models/` - Data models and database interactions
-- `utils/` - Utility functions and helpers
-- `ui/` - User interface components
+- `model/` - Data models and database interactions
+  - `account.py` - Account management functionality
+  - `base_model.py` - Base model class with common CRUD operations
+  - `category.py` - Category management functionality
+  - `database.py` - Database initialization and user management
+  - `transaction.py` - Transaction management functionality
+- `view/` - User interface components
+  - `account_management_frame.py` - Account management UI
+  - `category_management_frame.py` - Category management UI
+  - `company_frame.py` - Main transaction management UI
+  - `components/` - Reusable UI components
+    - `date_picker.py` - Custom date picker component
+- `tests/` - Unit and integration tests
 
 ### Adding New Features
 

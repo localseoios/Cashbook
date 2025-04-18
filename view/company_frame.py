@@ -83,6 +83,18 @@ class CompanyFrame(ttk.Frame):
         accounts_button = ttk.Button(button_frame, text="Manage Accounts", command=self.manage_accounts)
         accounts_button.pack(side="left", padx=5)
 
+        # Category management button
+        categories_button = ttk.Button(button_frame, text="Manage Categories", command=self.manage_categories)
+        categories_button.pack(side="left", padx=5)
+
+        # Account dashboard button
+        dashboard_button = ttk.Button(button_frame, text="Account Dashboard", command=self.open_account_dashboard)
+        dashboard_button.pack(side="left", padx=5)
+
+        # Journal entry button
+        journal_button = ttk.Button(button_frame, text="Journal Entry", command=self.open_journal_entry)
+        journal_button.pack(side="left", padx=5)
+
         # Import/Export buttons
         import_button = ttk.Button(button_frame, text="Import", command=self.import_file)
         import_button.pack(side="right", padx=(5, 0))
@@ -100,10 +112,61 @@ class CompanyFrame(ttk.Frame):
         ttk.Label(search_frame, text="Search:").pack(side="left", padx=5)
 
         self.search_var = tk.StringVar()
-        self.search_var.trace("w", lambda name, index, mode: self.filter_transactions())
+        self.search_var.trace_add("write", lambda name, index, mode: self.filter_transactions())
 
         search_entry = ttk.Entry(search_frame, textvariable=self.search_var, width=30)
         search_entry.pack(side="left", padx=5)
+
+        # Filter frame
+        filter_frame = ttk.LabelFrame(main_frame, text="Filters", padding=10)
+        filter_frame.pack(fill="x", pady=5)
+
+        # Date range filter
+        date_filter_frame = ttk.Frame(filter_frame)
+        date_filter_frame.pack(side="left", padx=10)
+
+        ttk.Label(date_filter_frame, text="Date Range:").grid(row=0, column=0, padx=5)
+
+        # From date
+        ttk.Label(date_filter_frame, text="From:").grid(row=0, column=1, padx=5)
+        self.from_date_var = tk.StringVar()
+        from_date_entry = ttk.Entry(date_filter_frame, textvariable=self.from_date_var, width=10)
+        from_date_entry.grid(row=0, column=2, padx=5)
+
+        # To date
+        ttk.Label(date_filter_frame, text="To:").grid(row=0, column=3, padx=5)
+        self.to_date_var = tk.StringVar()
+        to_date_entry = ttk.Entry(date_filter_frame, textvariable=self.to_date_var, width=10)
+        to_date_entry.grid(row=0, column=4, padx=5)
+
+        # Account filter
+        account_filter_frame = ttk.Frame(filter_frame)
+        account_filter_frame.pack(side="left", padx=10)
+
+        ttk.Label(account_filter_frame, text="Account:").grid(row=0, column=0, padx=5)
+
+        # Get accounts from database
+        from model.account import Account
+        account_model = Account(self.transaction_manager.db_path)
+        accounts = account_model.get_all_accounts()
+
+        # Create account dropdown
+        self.account_filter_var = tk.StringVar()
+        account_names = ["All Accounts"] + [account["name"] for account in accounts]
+        self.account_map_by_name = {account["name"]: account["id"] for account in accounts}
+
+        account_combo = ttk.Combobox(account_filter_frame, textvariable=self.account_filter_var,
+                                    values=account_names, width=15, state="readonly")
+        account_combo.current(0)  # Set to "All Accounts"
+        account_combo.grid(row=0, column=1, padx=5)
+
+        # Apply filter button
+        apply_filter_button = ttk.Button(filter_frame, text="Apply", command=self.filter_transactions)
+        apply_filter_button.pack(side="left", padx=10)
+
+        # Reset filter button
+        reset_filter_button = ttk.Button(filter_frame, text="Reset", command=self.reset_filters)
+        reset_filter_button.pack(side="left", padx=5)
 
         # Transaction list
         transactions_frame = ttk.Labelframe(main_frame, text="Transactions")
@@ -219,8 +282,12 @@ class CompanyFrame(ttk.Frame):
             )
 
     def filter_transactions(self):
-        """Filter transactions based on search text"""
+        """Filter transactions based on search, date range, and account"""
+        # Get filter values
         search_text = self.search_var.get().lower()
+        from_date = self.from_date_var.get()
+        to_date = self.to_date_var.get()
+        account_filter = self.account_filter_var.get()
 
         # Clear existing items
         for item in self.tree.get_children():
@@ -233,48 +300,70 @@ class CompanyFrame(ttk.Frame):
             # Filter and add to treeview
             filtered_count = 0
             for transaction in transactions:
-                # Check if search text is in any field
-                if search_text in str(transaction.get('id', '')).lower() or \
+                # Check date range
+                if from_date and transaction['date'] < from_date:
+                    continue
+                if to_date and transaction['date'] > to_date:
+                    continue
+
+                # Check account filter
+                if account_filter != "All Accounts":
+                    account_id = self.account_map_by_name.get(account_filter)
+                    if account_id and transaction.get('account_id') != account_id:
+                        continue
+
+                # Check search text
+                if search_text and not (
+                   search_text in str(transaction.get('id', '')).lower() or \
                    search_text in transaction.get('date', '').lower() or \
                    search_text in transaction.get('description', '').lower() or \
                    search_text in str(transaction.get('amount', '')).lower() or \
                    search_text in transaction.get('category_name', '').lower() or \
                    search_text in transaction.get('type', '').lower() or \
-                   search_text in transaction.get('account_name', '').lower():
+                   search_text in transaction.get('account_name', '').lower()):
+                    continue
 
-                    # Determine transaction type
-                    transaction_type = transaction.get('type', '')
+                # Determine transaction type
+                transaction_type = transaction.get('type', '')
 
-                    # Format amount with currency symbol
-                    amount = f"${transaction['amount']:.2f}"
+                # Format amount with currency symbol
+                amount = f"${transaction['amount']:.2f}"
 
-                    # Get category name
-                    category = transaction.get('category_name', 'Uncategorized')
+                # Get category name
+                category = transaction.get('category_name', 'Uncategorized')
 
-                    # Get account name
-                    account = transaction.get('account_name', 'Unknown')
+                # Get account name
+                account = transaction.get('account_name', 'Unknown')
 
-                    # Insert into treeview
-                    self.tree.insert(
-                        "", "end",
-                        values=(
-                            transaction['id'],
-                            transaction['date'],
-                            transaction['description'],
-                            amount,
-                            category,
-                            transaction_type,
-                            account
-                        ),
-                        tags=(transaction_type,)
-                    )
-                    filtered_count += 1
+                # Insert into treeview
+                self.tree.insert(
+                    "", "end",
+                    values=(
+                        transaction['id'],
+                        transaction['date'],
+                        transaction['description'],
+                        amount,
+                        category,
+                        transaction_type,
+                        account
+                    ),
+                    tags=(transaction_type,)
+                )
+                filtered_count += 1
 
             # Configure row colors
             self.tree.tag_configure("income", foreground="green")
             self.tree.tag_configure("expense", foreground="red")
 
             self.status_var.set(f"Found {filtered_count} transactions")
+
+    def reset_filters(self):
+        """Reset all filters"""
+        self.search_var.set("")
+        self.from_date_var.set("")
+        self.to_date_var.set("")
+        self.account_filter_var.set("All Accounts")
+        self.filter_transactions()
 
     def add_transaction(self):
         """Show dialog to add a new transaction"""
@@ -772,3 +861,90 @@ class CompanyFrame(ttk.Frame):
         # Show company frame
         company_key = f"company_{self.company_name}"
         main_app.show_screen(company_key)
+
+    def manage_categories(self):
+        """Open the category management screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create category management frame
+        from view.category_management_frame import CategoryManagementFrame
+        category_key = f"category_management_{self.company_name}"
+
+        if category_key in main_app.screens:
+            # Remove existing category management frame
+            main_app.remove_screen(category_key)
+
+        # Create new category management frame
+        category_frame = CategoryManagementFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(category_key, category_frame)
+
+        # Show category management frame
+        main_app.show_screen(category_key)
+
+    def open_account_dashboard(self):
+        """Open the account dashboard"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create account dashboard frame
+        from view.account_dashboard_frame import AccountDashboardFrame
+        dashboard_key = f"account_dashboard_{self.company_name}"
+
+        if dashboard_key in main_app.screens:
+            # Remove existing dashboard frame
+            main_app.remove_screen(dashboard_key)
+
+        # Create new dashboard frame
+        dashboard_frame = AccountDashboardFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company,
+            self.filter_by_account
+        )
+        main_app.add_screen(dashboard_key, dashboard_frame)
+
+        # Show dashboard frame
+        main_app.show_screen(dashboard_key)
+
+    def open_journal_entry(self):
+        """Open the journal entry screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create journal entry frame
+        from view.journal_entry_frame import JournalEntryFrame
+        journal_key = f"journal_entry_{self.company_name}"
+
+        if journal_key in main_app.screens:
+            # Remove existing journal frame
+            main_app.remove_screen(journal_key)
+
+        # Create new journal frame
+        journal_frame = JournalEntryFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(journal_key, journal_frame)
+
+        # Show journal frame
+        main_app.show_screen(journal_key)
+
+    def filter_by_account(self, account_id, account_name):
+        """Filter transactions by account and return to company view"""
+        # Return to company view
+        self.return_to_company()
+
+        # Set account filter
+        self.account_filter_var.set(account_name)
+
+        # Apply filter
+        self.filter_transactions()

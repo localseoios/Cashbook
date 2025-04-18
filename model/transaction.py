@@ -26,6 +26,7 @@ class Transaction:
 class TransactionManager:
     def __init__(self, db_path):
         self.db_path = db_path
+        self.connection = None
 
     def _get_connection(self):
         """Get a database connection with proper settings"""
@@ -34,6 +35,35 @@ class TransactionManager:
         cursor.execute("PRAGMA busy_timeout = 10000")
         cursor.execute("PRAGMA foreign_keys = ON")
         return conn, cursor
+
+    def begin_transaction(self):
+        """Begin a database transaction"""
+        if self.connection is not None:
+            raise ValueError("Transaction already in progress")
+
+        self.connection = sqlite3.connect(self.db_path)
+        cursor = self.connection.cursor()
+        cursor.execute("PRAGMA busy_timeout = 10000")
+        cursor.execute("PRAGMA foreign_keys = ON")
+        self.connection.execute("BEGIN TRANSACTION")
+
+    def commit_transaction(self):
+        """Commit the current transaction"""
+        if self.connection is None:
+            raise ValueError("No transaction in progress")
+
+        self.connection.commit()
+        self.connection.close()
+        self.connection = None
+
+    def rollback_transaction(self):
+        """Rollback the current transaction"""
+        if self.connection is None:
+            raise ValueError("No transaction in progress")
+
+        self.connection.rollback()
+        self.connection.close()
+        self.connection = None
 
     def add_transaction(self, date, amount, account_id, description="", category_id=None,
                         type_name="expense", reconciled=0):
@@ -331,7 +361,7 @@ class TransactionManager:
 
     def get_transactions(self, filters=None, date_from=None, date_to=None, account_id=None,
                          category_id=None, type_name=None, reconciled=None, sort_by="date",
-                         sort_order="DESC", limit=100, offset=0):
+                         sort_order="DESC", limit=None, offset=0):
         """
         Get transactions with optional filters
 
@@ -415,8 +445,13 @@ class TransactionManager:
             query += f" ORDER BY t.{sort_column} {order}"
 
             # Add pagination
-            query += " LIMIT ? OFFSET ?"
-            params.extend([limit, offset])
+            if limit is not None:
+                query += " LIMIT ? OFFSET ?"
+                params.extend([limit, offset])
+            elif offset > 0:
+                # In SQLite, OFFSET requires LIMIT, so use a very large limit if none specified
+                query += " LIMIT -1 OFFSET ?"
+                params.append(offset)
 
             cursor.execute(query, params)
             results = [dict(row) for row in cursor.fetchall()]
