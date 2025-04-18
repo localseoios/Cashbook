@@ -13,6 +13,7 @@ This directory contains tests for the Cashbook application. The tests cover vari
 - `test_account.py`: Tests for the Account model
 - `test_date_picker.py`: Tests for the DatePicker component
 - `test_account_management.py`: Tests for the AccountManagementFrame
+- `test_reconciliation.py`: Tests for the reconciliation functionality
 
 ## Running Tests
 
@@ -62,6 +63,16 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 | `test_delete_transaction`  | Tests deleting a transaction                          | ✅ PASS |
 | `test_get_balance_summary` | Tests retrieving balance summary                      | ✅ PASS |
 | `test_mark_as_reconciled`  | Tests marking transactions as reconciled/unreconciled | ✅ PASS |
+
+### Transaction Manager Reconciliation Tests (TestTransactionManagerReconciliation)
+
+| Test Case                            | Description                                 | Status  |
+| ------------------------------------ | ------------------------------------------- | ------- |
+| `test_get_unreconciled_transactions` | Tests retrieving unreconciled transactions  | ✅ PASS |
+| `test_mark_as_reconciled`            | Tests marking a transaction as reconciled   | ✅ PASS |
+| `test_mark_as_unreconciled`          | Tests marking a transaction as unreconciled | ✅ PASS |
+| `test_transaction_methods`           | Tests transaction management methods        | ✅ PASS |
+| `test_transaction_rollback`          | Tests transaction rollback                  | ✅ PASS |
 
 ### Admin Dashboard Tests (TestAdminDashboard)
 
@@ -163,10 +174,24 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 | `test_close_callback`    | Tests the close callback                          | ✅ PASS |
 | `test_show_context_menu` | Tests showing the context menu                    | ✅ PASS |
 
+### Reconciliation Tests (TestReconciliationFrame)
+
+| Test Case                             | Description                                       | Status  |
+| ------------------------------------- | ------------------------------------------------- | ------- |
+| `test_load_unreconciled_transactions` | Tests loading unreconciled transactions           | ✅ PASS |
+| `test_mark_as_reconciled`             | Tests marking transactions as reconciled          | ✅ PASS |
+| `test_unmark_as_reconciled`           | Tests unmarking transactions as reconciled        | ✅ PASS |
+| `test_auto_match`                     | Tests auto-matching transactions                  | ✅ PASS |
+| `test_get_difference`                 | Tests calculating the difference between balances | ✅ PASS |
+| `test_update_summary`                 | Tests updating the reconciliation summary         | ✅ PASS |
+| `test_generate_reconciliation_report` | Tests generating a reconciliation report          | ✅ PASS |
+| `test_create_reconciliation_record`   | Tests creating a reconciliation record in the DB  | ✅ PASS |
+| `test_finish_reconciliation`          | Tests finishing the reconciliation process        | ✅ PASS |
+
 ## Test Summary
 
-- **Total Tests**: 65
-- **Passed**: 46
+- **Total Tests**: 79
+- **Passed**: 60
 - **Failed**: 1
 - **Errors**: 18
 

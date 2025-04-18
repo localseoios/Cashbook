@@ -95,6 +95,10 @@ class CompanyFrame(ttk.Frame):
         journal_button = ttk.Button(button_frame, text="Journal Entry", command=self.open_journal_entry)
         journal_button.pack(side="left", padx=5)
 
+        # Reconciliation button
+        reconciliation_button = ttk.Button(button_frame, text="Reconciliation", command=self.open_reconciliation)
+        reconciliation_button.pack(side="left", padx=5)
+
         # Import/Export buttons
         import_button = ttk.Button(button_frame, text="Import", command=self.import_file)
         import_button.pack(side="right", padx=(5, 0))
@@ -948,3 +952,28 @@ class CompanyFrame(ttk.Frame):
 
         # Apply filter
         self.filter_transactions()
+
+    def open_reconciliation(self):
+        """Open the reconciliation screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create reconciliation frame
+        from view.reconciliation_frame import ReconciliationFrame
+        reconciliation_key = f"reconciliation_{self.company_name}"
+
+        if reconciliation_key in main_app.screens:
+            # Remove existing reconciliation frame
+            main_app.remove_screen(reconciliation_key)
+
+        # Create new reconciliation frame
+        reconciliation_frame = ReconciliationFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(reconciliation_key, reconciliation_frame)
+
+        # Show reconciliation frame
+        main_app.show_screen(reconciliation_key)
