@@ -181,8 +181,8 @@ class TestTransactionManager(unittest.TestCase):
 
         # Create test account
         cursor.execute(
-            "INSERT INTO accounts (name, type, currency, opening_balance, current_balance) VALUES (?, ?, ?, ?, ?)",
-            ("Test Account", "Checking", "USD", 1000.0, 1000.0)
+            "INSERT INTO accounts (name, type, currency, opening_balance, current_balance, created_date) VALUES (?, ?, ?, ?, ?, ?)",
+            ("Test Account", "Checking", "USD", 1000.0, 1000.0, "2023-01-01")
         )
         self.account_id = cursor.lastrowid
 

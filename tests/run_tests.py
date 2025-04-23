@@ -11,6 +11,7 @@ from tests.test_base_model import TestBaseModel
 from tests.test_company import TestCompanyWindow
 from tests.test_controller import TestController
 from tests.test_date_picker import TestDatePicker
+from tests.test_import import TestRulesEngine, TestTransactionImport
 from tests.test_integration import TestIntegration
 # Import test modules
 from tests.test_model import TestDatabase, TestTransactionManager
@@ -36,7 +37,9 @@ if __name__ == '__main__':
         TestDatePicker,
         TestAccountManagementFrame,
         TestReconciliationFrame,
-        TestTransactionManagerReconciliation
+        TestTransactionManagerReconciliation,
+        TestRulesEngine,
+        TestTransactionImport
     ]
 
     # Load tests from each test class

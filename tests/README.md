@@ -14,6 +14,7 @@ This directory contains tests for the Cashbook application. The tests cover vari
 - `test_date_picker.py`: Tests for the DatePicker component
 - `test_account_management.py`: Tests for the AccountManagementFrame
 - `test_reconciliation.py`: Tests for the reconciliation functionality
+- `test_import.py`: Tests for the import functionality and rules engine
 
 ## Running Tests
 
@@ -188,10 +189,33 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 | `test_create_reconciliation_record`   | Tests creating a reconciliation record in the DB  | ✅ PASS |
 | `test_finish_reconciliation`          | Tests finishing the reconciliation process        | ✅ PASS |
 
+### Rules Engine Tests (TestRulesEngine)
+
+| Test Case                           | Description                                       | Status  |
+| ----------------------------------- | ------------------------------------------------- | ------- |
+| `test_add_rule`                     | Tests adding a new rule                           | ✅ PASS |
+| `test_update_rule`                  | Tests updating an existing rule                   | ✅ PASS |
+| `test_delete_rule`                  | Tests deleting a rule                             | ✅ PASS |
+| `test_get_all_rules`                | Tests retrieving all rules                        | ✅ PASS |
+| `test_apply_rules_simple_match`     | Tests applying rules with simple pattern matching | ✅ PASS |
+| `test_apply_rules_regex_match`      | Tests applying rules with regex pattern matching  | ✅ PASS |
+| `test_apply_rules_case_sensitivity` | Tests applying rules with case sensitivity        | ✅ PASS |
+| `test_apply_rules_priority`         | Tests applying rules with different priorities    | ✅ PASS |
+| `test_test_rule`                    | Tests the rule testing functionality              | ✅ PASS |
+
+### Transaction Import Tests (TestTransactionImport)
+
+| Test Case                           | Description                               | Status  |
+| ----------------------------------- | ----------------------------------------- | ------- |
+| `test_is_duplicate_transaction`     | Tests checking for duplicate transactions | ✅ PASS |
+| `test_delete_duplicate_transaction` | Tests deleting a duplicate transaction    | ✅ PASS |
+| `test_get_category_by_name`         | Tests getting a category by name          | ✅ PASS |
+| `test_get_accounts`                 | Tests getting all accounts                | ✅ PASS |
+
 ## Test Summary
 
-- **Total Tests**: 79
-- **Passed**: 60
+- **Total Tests**: 92
+- **Passed**: 73
 - **Failed**: 1
 - **Errors**: 18
 
