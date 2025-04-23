@@ -99,8 +99,12 @@ class CompanyFrame(ttk.Frame):
         reconciliation_button = ttk.Button(button_frame, text="Reconciliation", command=self.open_reconciliation)
         reconciliation_button.pack(side="left", padx=5)
 
+        # Import Transactions button
+        import_trans_button = ttk.Button(button_frame, text="Import Transactions", command=self.open_import)
+        import_trans_button.pack(side="left", padx=5)
+
         # Import/Export buttons
-        import_button = ttk.Button(button_frame, text="Import", command=self.import_file)
+        import_button = ttk.Button(button_frame, text="Import File", command=self.import_file)
         import_button.pack(side="right", padx=(5, 0))
 
         export_button = ttk.Button(button_frame, text="Export", command=self.generate_report)
@@ -977,3 +981,28 @@ class CompanyFrame(ttk.Frame):
 
         # Show reconciliation frame
         main_app.show_screen(reconciliation_key)
+
+    def open_import(self):
+        """Open the import screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create import frame
+        from view.import_frame import ImportFrame
+        import_key = f"import_{self.company_name}"
+
+        if import_key in main_app.screens:
+            # Remove existing import frame
+            main_app.remove_screen(import_key)
+
+        # Create new import frame
+        import_frame = ImportFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(import_key, import_frame)
+
+        # Show import frame
+        main_app.show_screen(import_key)

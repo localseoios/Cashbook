@@ -152,39 +152,39 @@ cashbook/
 - [x] Add report export functionality (TXT)
 - [x] Create reconciliation printable view
 
-## Phase 4: Bank Statement Import (20-25 hours)
+## Phase 4: Bank Statement Import (20-25 hours) - DONE
 
-### 4.1 File Import Framework (6 hours)
+### 4.1 File Import Framework (6 hours) - DONE
 
-- [ ] Create file selection dialog
-- [ ] Implement CSV parsing functionality
-- [ ] Add file format detection
-- [ ] Create import preview display
-- [ ] Implement basic error handling for malformed files
+- [x] Create file selection dialog
+- [x] Implement CSV parsing functionality
+- [x] Add file format detection
+- [x] Create import preview display
+- [x] Implement basic error handling for malformed files
 
-### 4.2 Field Mapping System (7 hours)
+### 4.2 Field Mapping System (7 hours) - DONE
 
-- [ ] Design column mapping interface
-- [ ] Create mapping configuration storage
-- [ ] Implement saved mapping profiles
-- [ ] Add automatic field type detection
-- [ ] Create mapping validation and testing
+- [x] Design column mapping interface
+- [x] Create mapping configuration storage
+- [x] Implement saved mapping profiles
+- [x] Add automatic field type detection
+- [x] Create mapping validation and testing
 
-### 4.3 Transaction Matching Engine (7 hours)
+### 4.3 Transaction Matching Engine (7 hours) - DONE
 
-- [ ] Implement duplicate detection algorithm
-- [ ] Create transaction matching based on date/amount/description
-- [ ] Add fuzzy matching for similar transactions
-- [ ] Implement conflict resolution interface
-- [ ] Create batch import with conflict handling
+- [x] Implement duplicate detection algorithm
+- [x] Create transaction matching based on date/amount/description
+- [x] Add fuzzy matching for similar transactions
+- [x] Implement conflict resolution interface
+- [x] Create batch import with conflict handling
 
-### 4.4 Import Rules Engine (5 hours)
+### 4.4 Import Rules Engine (5 hours) - DONE
 
-- [ ] Design rules creation interface
-- [ ] Implement pattern matching for transaction descriptions
-- [ ] Create category assignment rules
-- [ ] Add rule testing functionality
-- [ ] Implement rule application during import process
+- [x] Design rules creation interface
+- [x] Implement pattern matching for transaction descriptions
+- [x] Create category assignment rules
+- [x] Add rule testing functionality
+- [x] Implement rule application during import process
 
 ## Phase 5: Reporting System (20-25 hours)
 

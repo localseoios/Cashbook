@@ -582,3 +582,103 @@ class TransactionManager:
             sort_order="ASC",
             limit=1000
         )
+
+    def is_duplicate_transaction(self, date, amount, description, account_id):
+        """Check if a transaction with the same date, amount, and description exists"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+
+            query = """
+            SELECT COUNT(*) as count
+            FROM transactions
+            WHERE date = ? AND amount = ? AND description = ? AND account_id = ?
+            """
+
+            cursor.execute(query, (date, amount, description, account_id))
+            result = cursor.fetchone()
+
+            conn.close()
+
+            return result['count'] > 0
+
+        except Exception as e:
+            raise Exception(f"Error checking for duplicate transaction: {str(e)}")
+
+    def delete_duplicate_transaction(self, date, amount, description, account_id):
+        """Delete a transaction with the same date, amount, and description"""
+        try:
+            conn, cursor = self._get_connection()
+
+            # Find the transaction
+            query = """
+            SELECT id
+            FROM transactions
+            WHERE date = ? AND amount = ? AND description = ? AND account_id = ?
+            LIMIT 1
+            """
+
+            cursor.execute(query, (date, amount, description, account_id))
+            result = cursor.fetchone()
+
+            if result:
+                transaction_id = result[0]
+
+                # Delete the transaction
+                cursor.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
+
+                # Update account balance
+                self.update_account_balance(account_id)
+
+                conn.commit()
+
+            conn.close()
+
+            return True
+
+        except Exception as e:
+            conn.rollback()
+            conn.close()
+            raise Exception(f"Error deleting duplicate transaction: {str(e)}")
+
+    def get_category_by_name(self, name):
+        """Get a category by name"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+
+            query = "SELECT * FROM categories WHERE name = ?"
+
+            cursor.execute(query, (name,))
+            category = cursor.fetchone()
+
+            conn.close()
+
+            if category:
+                return dict(category)
+            else:
+                return None
+
+        except Exception as e:
+            raise Exception(f"Error getting category by name: {str(e)}")
+
+    def get_accounts(self):
+        """Get all accounts"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+
+            query = "SELECT * FROM accounts ORDER BY name"
+
+            cursor.execute(query)
+            accounts = [dict(row) for row in cursor.fetchall()]
+
+            conn.close()
+
+            return accounts
+
+        except Exception as e:
+            raise Exception(f"Error getting accounts: {str(e)}")

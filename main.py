@@ -55,8 +55,7 @@ class CashbookApp:
         error_text.config(state="disabled")
         error_text.pack(padx=10, pady=5, fill="both", expand=True)
 
-        close_button = ttk.Button(error_window, text="Close", bootstyle=DANGER,
-                                 command=error_window.destroy)
+        close_button = ttk.Button(error_window, text="Close", bootstyle=DANGER, command=error_window.destroy)
         close_button.pack(pady=10)
 
         print(f"Error: {error_message}", file=sys.stderr)
