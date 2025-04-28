@@ -188,13 +188,13 @@ cashbook/
 
 ## Phase 5: Reporting System (20-25 hours)
 
-### 5.1 Report Framework (5 hours)
+### 5.1 Report Framework (5 hours) - DONE
 
-- [ ] Create base report class structure
-- [ ] Implement report parameter system
-- [ ] Design report viewer interface
-- [ ] Add report caching functionality
-- [ ] Create report export options (PDF, CSV, Excel)
+- [x] Create base report class structure
+- [x] Implement report parameter system
+- [x] Design report viewer interface
+- [x] Add report caching functionality
+- [x] Create report export options (PDF, CSV, Excel)
 
 ### 5.2 Transaction Reports (5 hours)
 
