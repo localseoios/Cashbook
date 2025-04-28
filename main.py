@@ -14,6 +14,7 @@ from view.client_frame import ClientFrame
 from view.company_frame import CompanyFrame
 from view.login_frame import LoginFrame
 from view.main_app import MainApplication
+from view.reports_frame import ReportsFrame
 
 
 class CashbookApp:
@@ -206,6 +207,31 @@ class CashbookApp:
             self.show_admin_dashboard()
         else:
             self.show_client_dashboard()
+
+    def show_reports(self, company_name=None):
+        """Show reports for the current or specified company"""
+        if not company_name and not self.current_company:
+            messagebox.showerror("Error", "No company is currently open")
+            return
+
+        company_name = company_name or self.current_company
+        db_path = self.db.get_company_db_path(company_name)
+
+        # Create reports key
+        reports_key = f"reports_{company_name}"
+
+        # Create new reports frame if it doesn't exist
+        if reports_key not in self.main_app.screens:
+            reports_frame = ReportsFrame(
+                self.main_app,
+                company_name,
+                db_path,
+                lambda: self.main_app.show_screen(f"company_{company_name}")
+            )
+            self.main_app.add_screen(reports_key, reports_frame)
+
+        # Show reports frame
+        self.main_app.show_screen(reports_key)
 
 if __name__ == "__main__":
     # Create a ttkbootstrap window

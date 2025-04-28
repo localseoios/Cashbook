@@ -103,6 +103,10 @@ class CompanyFrame(ttk.Frame):
         import_trans_button = ttk.Button(button_frame, text="Import Transactions", command=self.open_import)
         import_trans_button.pack(side="left", padx=5)
 
+        # Reports button
+        reports_button = ttk.Button(button_frame, text="Reports", command=self.open_reports, bootstyle=INFO)
+        reports_button.pack(side="left", padx=5)
+
         # Import/Export buttons
         import_button = ttk.Button(button_frame, text="Import File", command=self.import_file)
         import_button.pack(side="right", padx=(5, 0))
@@ -1006,3 +1010,14 @@ class CompanyFrame(ttk.Frame):
 
         # Show import frame
         main_app.show_screen(import_key)
+
+    def open_reports(self):
+        """Open the reports screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Get the app controller from the main app
+        app_controller = main_app.app_controller
+
+        # Use the app controller to show reports
+        app_controller.show_reports(self.company_name)

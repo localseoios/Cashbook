@@ -1,5 +1,21 @@
 # Cashbook Application Update Log
 
+## Apr 20, 2025
+
+### Major Updates
+
+#### 1. Transaction Reports System
+
+- Implemented transaction register report showing all transactions for a given period
+- Created transaction summary by category report with totals and counts
+- Added custom transaction report builder with flexible grouping and sorting options
+- Implemented date range selection functionality with preset options and custom date range
+- Added account and category filtering for reports
+- Created a comprehensive reports UI with parameter selection and results display
+- Implemented report export functionality for PDF, CSV, and Excel formats
+- Added report caching for improved performance
+- Integrated reports with the main application through a dedicated Reports button
+
 ## Apr 19, 2025
 
 ### Major Updates

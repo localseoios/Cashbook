@@ -196,13 +196,13 @@ cashbook/
 - [x] Add report caching functionality
 - [x] Create report export options (PDF, CSV, Excel)
 
-### 5.2 Transaction Reports (5 hours)
+### 5.2 Transaction Reports (5 hours) - DONE
 
-- [ ] Implement transaction register report
-- [ ] Create transaction summary by category
-- [ ] Add date range selection functionality
-- [ ] Implement account filtering options
-- [ ] Create custom transaction report builder
+- [x] Implement transaction register report
+- [x] Create transaction summary by category
+- [x] Add date range selection functionality
+- [x] Implement account filtering options
+- [x] Create custom transaction report builder
 
 ### 5.3 Financial Reports (6 hours)
 
