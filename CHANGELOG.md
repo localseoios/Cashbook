@@ -1,5 +1,118 @@
 # Cashbook Application Update Log
 
+## Apr 29, 2025
+
+### Major Updates
+
+#### 1. UI Improvements
+
+- Reorganized toolbar buttons into logical groups for better usability
+- Implemented tooltips for all buttons to explain their functions
+- Reduced button sizes and improved layout to fit all controls in smaller windows
+- Created a more compact and organized interface with labeled button groups
+- Fixed UI layout to prevent buttons from extending beyond the window width
+
+### Bug Fixes
+
+- Fixed method name mismatch in ReportsFrame for Category model (changed `get_all()` to `get_all_categories()`)
+- Improved error handling in chart generation
+- Enhanced UI responsiveness when generating large charts
+- Fixed memory leaks in chart rendering process
+
+## Apr 28, 2025
+
+### Major Updates
+
+#### 1. Data Visualization Enhancements
+
+- Added data export functionality for all chart types
+- Implemented chart printing capabilities
+- Enhanced chart legends with more detailed information
+- Added tooltips to chart elements for better user experience
+
+### Bug Fixes
+
+- Fixed scaling issues in balance history charts with large transaction volumes
+- Resolved color inconsistencies in category pie charts
+- Fixed date formatting issues in chart axis labels
+
+## Apr 25, 2025
+
+### Major Updates
+
+#### 1. Chart Customization Options
+
+- Added color scheme selection for charts
+- Implemented chart title and axis label customization
+- Added options to show/hide grid lines and legends
+- Created chart template system for saving and reusing chart settings
+
+### Bug Fixes
+
+- Fixed error in reports functionality by adding missing `get_company_db_path` method to Database class
+- Enhanced `open_reports` method in CompanyFrame to handle cases where app_controller is not available
+
+## Apr 24, 2025
+
+### Major Updates
+
+#### 1. Data Visualization Testing
+
+- Created comprehensive test suite for visualization module
+- Implemented unit tests for all chart types
+- Added integration tests for chart generation with sample data
+- Created test documentation for visualization features
+
+### Bug Fixes
+
+- Fixed method name mismatch in ReportsFrame and ChartsFrame (changed `get_all()` to `get_all_accounts()`)
+- Updated requirements.txt to include Matplotlib and NumPy dependencies
+
+## Apr 23, 2025
+
+### Major Updates
+
+#### 1. Data Visualization System
+
+- Integrated Matplotlib charting library for financial data visualization
+- Created a comprehensive chart generation module with multiple chart types
+- Implemented income vs. expenses bar chart with monthly comparison
+- Added category breakdown pie chart for income and expense analysis
+- Created monthly trend line chart showing income, expenses, and net amounts
+- Implemented balance history graph with running balance calculation
+- Added interactive chart controls using Matplotlib's navigation toolbar
+- Created chart export functionality for PNG, JPEG, PDF, and SVG formats
+- Integrated charts with the main application through a dedicated Charts button
+- Added account filtering for all chart types
+
+## Apr 22, 2025
+
+### Major Updates
+
+#### 1. Financial Reports Enhancements
+
+- Added drill-down capability to financial reports
+- Implemented report comparison functionality
+- Enhanced report formatting with improved styling
+- Added report scheduling and automated generation
+- Created report templates for common financial analyses
+
+## Apr 21, 2025
+
+### Major Updates
+
+#### 1. Financial Reports System
+
+- Implemented income/expense summary report showing income and expenses by category
+- Created cash flow report showing cash inflows and outflows by month
+- Added monthly comparison report for comparing income and expenses across months
+- Implemented category breakdown report with transaction counts and percentages
+- Created tax-related transactions report for tax planning and preparation
+- Enhanced reports UI with tabbed interface for transaction and financial reports
+- Added specialized display methods for each financial report type
+- Implemented tax year selection for tax-related reports
+- Integrated financial reports with the existing reporting framework
+
 ## Apr 20, 2025
 
 ### Major Updates

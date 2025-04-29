@@ -1,0 +1,31 @@
+{
+  "report_name": "Transaction Summary",
+  "description": "Summary of transactions by category",
+  "parameters": {
+    "date_from": "2025-03-30",
+    "date_to": "2025-04-28",
+    "account_id": null,
+    "transaction_type": null
+  },
+  "results": [
+    {
+      "category_name": null,
+      "type": "initial",
+      "transaction_count": 4,
+      "total_amount": 75500.0
+    },
+    {
+      "category_name": "Entertainment",
+      "type": "expense",
+      "transaction_count": 1,
+      "total_amount": 100.0
+    },
+    {
+      "category_name": "Sales",
+      "type": "income",
+      "transaction_count": 1,
+      "total_amount": 200.0
+    }
+  ],
+  "created_at": "2025-04-28T20:03:26.755906"
+}

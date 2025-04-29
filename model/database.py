@@ -328,6 +328,17 @@ class Database:
             if conn:
                 conn.close()
 
+    def get_company_db_path(self, company_name):
+        """Get the database path for a company"""
+        # Convert company name to database file name
+        db_path = f"{company_name.lower().replace(' ', '_')}.db"
+
+        # Check if database exists
+        if not os.path.exists(db_path):
+            raise ValueError(f"Company database for '{company_name}' not found")
+
+        return db_path
+
     def delete_user(self, user_id):
         """Delete a user from the database"""
         try:

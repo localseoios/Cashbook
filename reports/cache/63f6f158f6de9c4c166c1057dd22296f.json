@@ -1,0 +1,23 @@
+{
+  "report_name": "Cash Flow",
+  "description": "Cash flow report showing cash inflows and outflows",
+  "parameters": {
+    "date_from": "2025-03-30",
+    "date_to": "2025-04-28",
+    "account_id": null
+  },
+  "results": {
+    "monthly_flows": [
+      {
+        "month": "2025-04",
+        "inflow": 200.0,
+        "outflow": 100.0,
+        "net_flow": 100.0
+      }
+    ],
+    "total_inflow": 200.0,
+    "total_outflow": 100.0,
+    "total_net_flow": 100.0
+  },
+  "created_at": "2025-04-28T20:03:14.916147"
+}

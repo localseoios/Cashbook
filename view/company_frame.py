@@ -4,6 +4,7 @@ from tkinter import messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+from ttkbootstrap.tooltip import ToolTip
 
 from model.account import Account
 from model.category import Category
@@ -65,57 +66,100 @@ class CompanyFrame(ttk.Frame):
         self.balance_label = ttk.Label(balance_frame, text="$0.00", font=("Segoe UI", 14, "bold"))
         self.balance_label.pack(pady=10)
 
-        # Button frame
-        button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x", pady=10)
+        # Button toolbar frame
+        toolbar_frame = ttk.Frame(main_frame)
+        toolbar_frame.pack(fill="x", pady=10)
 
-        # Transaction buttons
-        add_button = ttk.Button(button_frame, text="Add Transaction", command=self.add_transaction, bootstyle=SUCCESS)
-        add_button.pack(side="left", padx=(0, 5))
+        # Create button groups
+        transaction_group = ttk.LabelFrame(toolbar_frame, text="Transaction", padding=(5, 0, 5, 5))
+        transaction_group.pack(side="left", padx=(0, 10), fill="y")
 
-        edit_button = ttk.Button(button_frame, text="Edit Transaction", command=self.edit_transaction)
-        edit_button.pack(side="left", padx=5)
+        data_group = ttk.LabelFrame(toolbar_frame, text="Data Management", padding=(5, 0, 5, 5))
+        data_group.pack(side="left", padx=(0, 10), fill="y")
 
-        delete_button = ttk.Button(button_frame, text="Delete Transaction", command=self.delete_transaction, bootstyle=DANGER)
-        delete_button.pack(side="left", padx=5)
+        operations_group = ttk.LabelFrame(toolbar_frame, text="Operations", padding=(5, 0, 5, 5))
+        operations_group.pack(side="left", padx=(0, 10), fill="y")
 
-        # Account management button
-        accounts_button = ttk.Button(button_frame, text="Manage Accounts", command=self.manage_accounts)
-        accounts_button.pack(side="left", padx=5)
+        analysis_group = ttk.LabelFrame(toolbar_frame, text="Analysis", padding=(5, 0, 5, 5))
+        analysis_group.pack(side="left", padx=(0, 10), fill="y")
 
-        # Category management button
-        categories_button = ttk.Button(button_frame, text="Manage Categories", command=self.manage_categories)
-        categories_button.pack(side="left", padx=5)
+        import_export_group = ttk.LabelFrame(toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
+        import_export_group.pack(side="left", padx=(0, 10), fill="y")
 
-        # Account dashboard button
-        dashboard_button = ttk.Button(button_frame, text="Account Dashboard", command=self.open_account_dashboard)
-        dashboard_button.pack(side="left", padx=5)
+        # Transaction Management Group
+        add_button = ttk.Button(transaction_group, text="Add", command=self.add_transaction,
+                               bootstyle=SUCCESS, width=8)
+        add_button.pack(side="left", padx=2)
+        ToolTip(add_button, text="Add a new transaction")
 
-        # Journal entry button
-        journal_button = ttk.Button(button_frame, text="Journal Entry", command=self.open_journal_entry)
-        journal_button.pack(side="left", padx=5)
+        edit_button = ttk.Button(transaction_group, text="Edit", command=self.edit_transaction,
+                                width=8)
+        edit_button.pack(side="left", padx=2)
+        ToolTip(edit_button, text="Edit the selected transaction")
 
-        # Reconciliation button
-        reconciliation_button = ttk.Button(button_frame, text="Reconciliation", command=self.open_reconciliation)
-        reconciliation_button.pack(side="left", padx=5)
+        delete_button = ttk.Button(transaction_group, text="Delete", command=self.delete_transaction,
+                                  bootstyle=DANGER, width=8)
+        delete_button.pack(side="left", padx=2)
+        ToolTip(delete_button, text="Delete the selected transaction")
 
-        # Import Transactions button
-        import_trans_button = ttk.Button(button_frame, text="Import Transactions", command=self.open_import)
-        import_trans_button.pack(side="left", padx=5)
+        # Data Management Group
+        accounts_button = ttk.Button(data_group, text="Accounts", command=self.manage_accounts,
+                                    width=10)
+        accounts_button.pack(side="left", padx=2)
+        ToolTip(accounts_button, text="Manage bank accounts and credit cards")
 
-        # Reports button
-        reports_button = ttk.Button(button_frame, text="Reports", command=self.open_reports, bootstyle=INFO)
-        reports_button.pack(side="left", padx=5)
+        categories_button = ttk.Button(data_group, text="Categories", command=self.manage_categories,
+                                      width=10)
+        categories_button.pack(side="left", padx=2)
+        ToolTip(categories_button, text="Manage income and expense categories")
 
-        # Import/Export buttons
-        import_button = ttk.Button(button_frame, text="Import File", command=self.import_file)
-        import_button.pack(side="right", padx=(5, 0))
+        dashboard_button = ttk.Button(data_group, text="Dashboard", command=self.open_account_dashboard,
+                                     width=10)
+        dashboard_button.pack(side="left", padx=2)
+        ToolTip(dashboard_button, text="View account dashboard with balances and statistics")
 
-        export_button = ttk.Button(button_frame, text="Export", command=self.generate_report)
-        export_button.pack(side="right", padx=5)
+        # Financial Operations Group
+        journal_button = ttk.Button(operations_group, text="Journal", command=self.open_journal_entry,
+                                   width=10)
+        journal_button.pack(side="left", padx=2)
+        ToolTip(journal_button, text="Create journal entries for accounting adjustments")
 
-        share_button = ttk.Button(button_frame, text="Share", command=self.share_data)
-        share_button.pack(side="right", padx=5)
+        reconciliation_button = ttk.Button(operations_group, text="Reconcile", command=self.open_reconciliation,
+                                          width=10)
+        reconciliation_button.pack(side="left", padx=2)
+        ToolTip(reconciliation_button, text="Reconcile accounts with bank statements")
+
+        # Data Analysis Group
+        reports_button = ttk.Button(analysis_group, text="Reports", command=self.open_reports,
+                                   bootstyle=INFO, width=8)
+        reports_button.pack(side="left", padx=2)
+        ToolTip(reports_button, text="Generate financial reports")
+
+        charts_button = ttk.Button(analysis_group, text="Charts", command=self.open_charts,
+                                  bootstyle=INFO, width=8)
+        charts_button.pack(side="left", padx=2)
+        ToolTip(charts_button, text="View financial charts and visualizations")
+
+        # Import/Export Group
+        import_trans_button = ttk.Button(import_export_group, text="Import Tx", command=self.open_import,
+                                        width=8)
+        import_trans_button.pack(side="left", padx=2)
+        ToolTip(import_trans_button, text="Import transactions from bank statements")
+
+        import_button = ttk.Button(import_export_group, text="Import", command=self.import_file,
+                                  width=8)
+        import_button.pack(side="left", padx=2)
+        ToolTip(import_button, text="Import data from files")
+
+        export_button = ttk.Button(import_export_group, text="Export", command=self.generate_report,
+                                  width=8)
+        export_button.pack(side="left", padx=2)
+        ToolTip(export_button, text="Export data to various formats")
+
+        share_button = ttk.Button(import_export_group, text="Share", command=self.share_data,
+                                 width=8)
+        share_button.pack(side="left", padx=2)
+        ToolTip(share_button, text="Share data with others")
 
         # Search frame
         search_frame = ttk.Frame(main_frame)
@@ -1011,13 +1055,57 @@ class CompanyFrame(ttk.Frame):
         # Show import frame
         main_app.show_screen(import_key)
 
+    def open_charts(self):
+        """Open the charts screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create charts frame
+        from view.charts_frame import ChartsFrame
+        charts_key = f"charts_{self.company_name}"
+
+        if charts_key in main_app.screens:
+            # Remove existing charts frame
+            main_app.remove_screen(charts_key)
+
+        # Create new charts frame
+        charts_frame = ChartsFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(charts_key, charts_frame)
+
+        # Show charts frame
+        main_app.show_screen(charts_key)
+
     def open_reports(self):
         """Open the reports screen"""
         # Get the main application container
         main_app = self.parent
 
-        # Get the app controller from the main app
-        app_controller = main_app.app_controller
+        # Try to use the app controller if available
+        if hasattr(main_app, 'app_controller'):
+            app_controller = main_app.app_controller
+            app_controller.show_reports(self.company_name)
+        else:
+            # Direct implementation if app_controller is not available
+            from view.reports_frame import ReportsFrame
+            reports_key = f"reports_{self.company_name}"
 
-        # Use the app controller to show reports
-        app_controller.show_reports(self.company_name)
+            if reports_key in main_app.screens:
+                # Remove existing reports frame
+                main_app.remove_screen(reports_key)
+
+            # Create new reports frame
+            reports_frame = ReportsFrame(
+                main_app,
+                self.company_name,
+                self.transaction_manager.db_path,
+                self.return_to_company
+            )
+            main_app.add_screen(reports_key, reports_frame)
+
+            # Show reports frame
+            main_app.show_screen(reports_key)

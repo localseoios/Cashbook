@@ -204,22 +204,22 @@ cashbook/
 - [x] Implement account filtering options
 - [x] Create custom transaction report builder
 
-### 5.3 Financial Reports (6 hours)
+### 5.3  (6 hours) - DONE
 
-- [ ] Create income/expense summary report
-- [ ] Implement cash flow report
-- [ ] Add monthly comparison functionality
-- [ ] Create category breakdown report
-- [ ] Implement tax-related transaction reports
+- [x] Create income/expense summary report
+- [x] Implement cash flow report
+- [x] Add monthly comparison functionality
+- [x] Create category breakdown report
+- [x] Implement tax-related transaction reports
 
-### 5.4 Data Visualization (8 hours)
+### 5.4 Data Visualization (8 hours) - DONE
 
-- [ ] Integrate Matplotlib or similar charting library
-- [ ] Create income vs. expenses bar chart
-- [ ] Implement category pie chart
-- [ ] Add monthly trend line chart
-- [ ] Create balance history graph
-- [ ] Implement interactive chart controls
+- [x] Integrate Matplotlib or similar charting library
+- [x] Create income vs. expenses bar chart
+- [x] Implement category pie chart
+- [x] Add monthly trend line chart
+- [x] Create balance history graph
+- [x] Implement interactive chart controls
 
 ## Phase 6: Bills Management (15-20 hours)
 

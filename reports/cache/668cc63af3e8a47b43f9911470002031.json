@@ -1,0 +1,27 @@
+{
+  "report_name": "Income Statement",
+  "description": "Income statement showing income, expenses, and net income",
+  "parameters": {
+    "date_from": "2025-03-30",
+    "date_to": "2025-04-28",
+    "account_id": null
+  },
+  "results": {
+    "income_categories": [
+      {
+        "category_name": "Sales",
+        "total_amount": 200.0
+      }
+    ],
+    "expense_categories": [
+      {
+        "category_name": "Entertainment",
+        "total_amount": 100.0
+      }
+    ],
+    "total_income": 200.0,
+    "total_expenses": 100.0,
+    "net_income": 100.0
+  },
+  "created_at": "2025-04-28T20:03:11.474969"
+}

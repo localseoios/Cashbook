@@ -1,0 +1,76 @@
+{
+  "report_name": "Custom Transaction Report",
+  "description": "Custom report with user-defined filters and grouping",
+  "parameters": {
+    "date_from": "2025-03-30",
+    "date_to": "2025-04-28",
+    "account_id": null,
+    "category_id": null,
+    "transaction_type": null,
+    "sort_by": "date",
+    "sort_order": "DESC"
+  },
+  "results": [
+    {
+      "id": 4,
+      "date": "2025-04-18",
+      "amount": 50000.0,
+      "description": "Opening Balance",
+      "type": "initial",
+      "account_name": "Test Saving",
+      "category_name": null,
+      "reconciled": 1
+    },
+    {
+      "id": 5,
+      "date": "2025-04-18",
+      "amount": 10000.0,
+      "description": "Opening Balance",
+      "type": "initial",
+      "account_name": "CC",
+      "category_name": null,
+      "reconciled": 1
+    },
+    {
+      "id": 6,
+      "date": "2025-04-18",
+      "amount": 5500.0,
+      "description": "Opening Balance",
+      "type": "initial",
+      "account_name": "Investment",
+      "category_name": null,
+      "reconciled": 1
+    },
+    {
+      "id": 1,
+      "date": "2025-04-16",
+      "amount": 10000.0,
+      "description": "Opening Balance",
+      "type": "initial",
+      "account_name": "Test",
+      "category_name": null,
+      "reconciled": 1
+    },
+    {
+      "id": 2,
+      "date": "2025-04-16",
+      "amount": 100.0,
+      "description": "Test Expense",
+      "type": "expense",
+      "account_name": "Test",
+      "category_name": "Entertainment",
+      "reconciled": 0
+    },
+    {
+      "id": 3,
+      "date": "2025-04-16",
+      "amount": 200.0,
+      "description": "Test Income",
+      "type": "income",
+      "account_name": "Test",
+      "category_name": "Sales",
+      "reconciled": 0
+    }
+  ],
+  "created_at": "2025-04-28T20:03:30.510156"
+}
