@@ -204,7 +204,7 @@ cashbook/
 - [x] Implement account filtering options
 - [x] Create custom transaction report builder
 
-### 5.3  (6 hours) - DONE
+### 5.3 Financial Reports (6 hours) - DONE
 
 - [x] Create income/expense summary report
 - [x] Implement cash flow report
@@ -221,39 +221,39 @@ cashbook/
 - [x] Create balance history graph
 - [x] Implement interactive chart controls
 
-## Phase 6: Bills Management (15-20 hours)
+## Phase 6: Bills Management (15-20 hours) - DONE
 
-### 6.1 Bills Entry System (5 hours)
+### 6.1 Bills Entry System (5 hours) - DONE
 
-- [ ] Design bill entry form
-- [ ] Implement due date selector with calendar
-- [ ] Create recurring bill functionality
-- [ ] Add bill category and payee management
-- [ ] Implement bill amount calculation with tax
+- [x] Design bill entry form
+- [x] Implement due date selector with calendar
+- [x] Create recurring bill functionality
+- [x] Add bill category and payee management
+- [x] Implement bill amount calculation with tax
 
-### 6.2 Bills Dashboard (4 hours)
+### 6.2 Bills Dashboard (4 hours) - DONE
 
-- [ ] Create bills overview dashboard
-- [ ] Implement bill sorting by due date
-- [ ] Add payment status indicators
-- [ ] Create upcoming bills alerts
-- [ ] Implement bill filtering options
+- [x] Create bills overview dashboard
+- [x] Implement bill sorting by due date
+- [x] Add payment status indicators
+- [x] Create upcoming bills alerts
+- [x] Implement bill filtering options
 
-### 6.3 Bill Payment Processing (6 hours)
+### 6.3 Bill Payment Processing (6 hours) - DONE
 
-- [ ] Design bill payment form
-- [ ] Create link between bills and transactions
-- [ ] Implement partial payment handling
-- [ ] Add payment method selection
-- [ ] Create payment confirmation workflow
+- [x] Design bill payment form
+- [x] Create link between bills and transactions
+- [x] Implement partial payment handling
+- [x] Add payment method selection
+- [x] Create payment confirmation workflow
 
-### 6.4 Bill Reminders (4 hours)
+### 6.4 Bill Reminders (4 hours) - DONE
 
-- [ ] Implement due date notification system
-- [ ] Create reminder settings configuration
-- [ ] Add export to calendar functionality
-- [ ] Implement reminder dismissal tracking
-- [ ] Create overdue bills handling
+- [x] Implement due date notification system
+- [x] Create reminder settings configuration
+- [x] Add export to calendar functionality
+- [x] Implement reminder dismissal tracking
+- [x] Create overdue bills handling
 
 ## Phase 7: Invoicing Integration (20-25 hours)
 

@@ -129,6 +129,16 @@ class CompanyFrame(ttk.Frame):
         reconciliation_button.pack(side="left", padx=2)
         ToolTip(reconciliation_button, text="Reconcile accounts with bank statements")
 
+        bills_button = ttk.Button(operations_group, text="Bills", command=self.open_bills_dashboard,
+                                 width=10, bootstyle=WARNING)
+        bills_button.pack(side="left", padx=2)
+        ToolTip(bills_button, text="Manage bills and recurring payments")
+
+        reminders_button = ttk.Button(operations_group, text="Reminders", command=self.open_reminder_settings,
+                                     width=10)
+        reminders_button.pack(side="left", padx=2)
+        ToolTip(reminders_button, text="Configure bill reminders and notifications")
+
         # Data Analysis Group
         reports_button = ttk.Button(analysis_group, text="Reports", command=self.open_reports,
                                    bootstyle=INFO, width=8)
@@ -1079,6 +1089,56 @@ class CompanyFrame(ttk.Frame):
 
         # Show charts frame
         main_app.show_screen(charts_key)
+
+    def open_bills_dashboard(self):
+        """Open the bills dashboard screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create bills dashboard frame
+        from view.bills_dashboard_frame import BillsDashboardFrame
+        bills_key = f"bills_dashboard_{self.company_name}"
+
+        if bills_key in main_app.screens:
+            # Remove existing bills dashboard frame
+            main_app.remove_screen(bills_key)
+
+        # Create new bills dashboard frame
+        bills_frame = BillsDashboardFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(bills_key, bills_frame)
+
+        # Show bills dashboard frame
+        main_app.show_screen(bills_key)
+
+    def open_reminder_settings(self):
+        """Open the reminder settings screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create reminder settings frame
+        from view.reminder_settings_frame import ReminderSettingsFrame
+        reminder_key = f"reminder_settings_{self.company_name}"
+
+        if reminder_key in main_app.screens:
+            # Remove existing reminder settings frame
+            main_app.remove_screen(reminder_key)
+
+        # Create new reminder settings frame
+        reminder_frame = ReminderSettingsFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(reminder_key, reminder_frame)
+
+        # Show reminder settings frame
+        main_app.show_screen(reminder_key)
 
     def open_reports(self):
         """Open the reports screen"""

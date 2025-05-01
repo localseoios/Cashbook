@@ -1,5 +1,21 @@
 # Cashbook Application Update Log
 
+## Apr 30, 2025
+
+### Major Updates
+
+#### 1. Bills Management System
+
+- Implemented comprehensive bills management functionality (Phase 6)
+- Created `Bill` model with support for recurring bills and payment tracking
+- Designed and implemented Bills Dashboard for managing upcoming and overdue bills
+- Added bill entry form with due date selection and recurring bill options
+- Implemented bill payment processing with transaction linking
+- Created bill reminder system with configurable notification settings
+- Added calendar export functionality for bill due dates
+- Integrated bills management with the main application through a dedicated Bills button
+- Added tooltips and visual indicators for bill status (paid, unpaid, partial, overdue)
+
 ## Apr 29, 2025
 
 ### Major Updates
