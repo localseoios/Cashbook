@@ -16,6 +16,12 @@
 - Integrated bills management with the main application through a dedicated Bills button
 - Added tooltips and visual indicators for bill status (paid, unpaid, partial, overdue)
 
+### Bug Fixes
+
+- Fixed import error in Bills Dashboard (changed `model.transaction_manager` to `model.transaction`)
+- Resolved ScrolledFrame issue in tabbed interface by using proper container hierarchy
+- Fixed UI layout issues in bill management screens
+
 ## Apr 29, 2025
 
 ### Major Updates
