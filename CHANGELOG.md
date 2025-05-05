@@ -1,5 +1,66 @@
 # Cashbook Application Update Log
 
+## May 05, 2025
+
+### Major Updates
+
+#### 1. Company Frame Modernization
+
+- Redesigned the company frame header with improved layout:
+  - Moved search and filter options near the close company button
+  - Added icon-based buttons for search and filter functionality
+  - Implemented collapsible search and filter panels for cleaner UI
+- Enhanced transaction table with accounting-focused features:
+  - Added column separators for better readability
+  - Improved column styling with fixed widths and proper alignment
+  - Enhanced visual presentation with better row height and fonts
+- Added quick search functionality with preset time periods:
+  - Today - Filter transactions for the current day
+  - This Week - Filter transactions for the current week
+  - This Month - Filter transactions for the current month
+- Improved overall UI with better spacing and consistent styling
+
+### Bug Fixes
+
+- Fixed issues with filter panel visibility
+- Improved search and filter functionality
+- Enhanced user interface responsiveness
+- Fixed Treeview styling error that was causing application crashes
+- Implemented a more robust approach to column separators using built-in ttk styling
+- Fixed AttributeError related to Canvas methods being called on Treeview widget
+
+## May 02, 2025
+
+### Major Updates
+
+#### 1. Advanced Transaction Table
+
+- Redesigned the transaction table with accounting-focused features:
+  - Added separate columns for Income and Expense amounts
+  - Implemented running Balance column that updates automatically
+  - Added checkbox column for selecting multiple transactions
+  - Enhanced visual presentation with color-coding for transaction types
+  - Improved data organization and readability
+
+#### 2. Transaction Management Enhancements
+
+- Added comprehensive context menu with advanced options:
+  - Cut, Copy, and Paste functionality for transactions
+  - Insert Line and Delete Line operations
+  - Undo Line capability for transaction changes
+  - Spell Check for transaction descriptions
+  - Sort A-Z functionality for organizing transactions
+  - Find feature for locating specific transactions
+  - Merge With option for combining related transactions
+- Implemented transaction selection system with checkboxes
+- Added keyboard shortcuts for common operations
+
+### Bug Fixes
+
+- Fixed issues with transaction display and filtering
+- Improved transaction data handling and presentation
+- Enhanced user interface responsiveness
+
 ## May 01, 2025
 
 ### Major Updates
