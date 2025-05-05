@@ -1,10 +1,13 @@
 import os
 import sqlite3
 import tkinter as tk
+from datetime import datetime
 from tkinter import messagebox
 
 import ttkbootstrap as ttk
-from ttkbootstrap.constants import DANGER, INFO, SUCCESS
+from ttkbootstrap.constants import *
+from ttkbootstrap.dialogs import Messagebox
+from ttkbootstrap.tooltip import ToolTip
 
 
 class AdminFrame(ttk.Frame):
@@ -37,46 +40,107 @@ class AdminFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        welcome_label = ttk.Label(header_frame, text=f"Welcome, {self.username} (Admin)", font=("Segoe UI", 16, "bold"))
+        # Create a dashboard-style header
+        header_content = ttk.Frame(header_frame)
+        header_content.pack(fill="x")
+
+        # Welcome message with icon
+        welcome_frame = ttk.Frame(header_content)
+        welcome_frame.pack(side="left")
+
+        welcome_label = ttk.Label(welcome_frame, text=f"Welcome, {self.username}",
+                                 font=("Segoe UI", 16, "bold"))
         welcome_label.pack(side="left")
 
-        logout_button = ttk.Button(header_frame, text="Logout", command=self.logout_callback, bootstyle=DANGER)
+        role_label = ttk.Label(welcome_frame, text="Administrator",
+                              font=("Segoe UI", 10),
+                              bootstyle="secondary")
+        role_label.pack(side="left", padx=(5, 0), pady=(5, 0))
+
+        # Right side controls
+        controls_frame = ttk.Frame(header_content)
+        controls_frame.pack(side="right")
+
+        # Date display
+        current_date = datetime.now().strftime("%B %d, %Y")
+        date_label = ttk.Label(controls_frame, text=current_date,
+                              font=("Segoe UI", 10), bootstyle="secondary")
+        date_label.pack(side="left", padx=(0, 15))
+
+        # Logout button with icon
+        logout_button = ttk.Button(controls_frame, text="Logout",
+                                  command=self.logout_callback,
+                                  bootstyle=DANGER)
         logout_button.pack(side="right")
+        ToolTip(logout_button, text="Logout from the application")
 
         # Notebook for tabs
-        notebook = ttk.Notebook(main_frame)
-        notebook.pack(fill="both", expand=True)
+        self.notebook = ttk.Notebook(main_frame)
+        self.notebook.pack(fill="both", expand=True)
 
         # User Management Tab
-        user_tab = ttk.Frame(notebook, padding=10)
-        notebook.add(user_tab, text="User Management")
+        user_tab = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(user_tab, text="User Management")
 
-        # User management buttons
-        button_frame = ttk.Frame(user_tab)
-        button_frame.pack(fill="x", pady=(0, 10))
+        # Top control panel for user management
+        control_panel = ttk.Frame(user_tab)
+        control_panel.pack(fill="x", pady=(0, 10))
 
-        add_user_button = ttk.Button(button_frame, text="Add User", command=self.add_user, bootstyle=SUCCESS)
-        add_user_button.pack(side="left", padx=(0, 10))
+        # Left side - action buttons
+        button_frame = ttk.Frame(control_panel)
+        button_frame.pack(side="left", fill="y")
 
-        edit_user_button = ttk.Button(button_frame, text="Edit User", command=self.edit_user)
-        edit_user_button.pack(side="left", padx=(0, 10))
+        # Add user button with icon
+        add_user_button = ttk.Button(button_frame, text="Add User",
+                                    command=self.add_user,
+                                    bootstyle=SUCCESS)
+        add_user_button.pack(side="left", padx=(0, 5))
+        ToolTip(add_user_button, text="Create a new user account")
 
-        delete_user_button = ttk.Button(button_frame, text="Delete User", command=self.delete_user, bootstyle=DANGER)
-        delete_user_button.pack(side="left")
+        # Edit user button with icon
+        edit_user_button = ttk.Button(button_frame, text="Edit User",
+                                     command=self.edit_user,
+                                     bootstyle=INFO)
+        edit_user_button.pack(side="left", padx=5)
+        ToolTip(edit_user_button, text="Edit the selected user")
+
+        # Delete user button with icon
+        delete_user_button = ttk.Button(button_frame, text="Delete User",
+                                       command=self.delete_user,
+                                       bootstyle=DANGER)
+        delete_user_button.pack(side="left", padx=5)
+        ToolTip(delete_user_button, text="Delete the selected user")
+
+        # Right side - search and filter
+        search_frame = ttk.Frame(control_panel)
+        search_frame.pack(side="right", fill="y")
+
+        # Search entry
+        self.user_search_var = tk.StringVar()
+        self.user_search_var.trace_add("write", lambda *_: self.filter_users())
+
+        search_entry = ttk.Entry(search_frame, textvariable=self.user_search_var,
+                                width=20, bootstyle="secondary")
+        search_entry.pack(side="right")
+        ToolTip(search_entry, text="Search users by username or role")
+
+        search_label = ttk.Label(search_frame, text="Search: ")
+        search_label.pack(side="right", padx=(0, 5))
 
         # Users frame
-        users_frame = ttk.Labelframe(user_tab, text="Users")
+        users_frame = ttk.Labelframe(user_tab, text="Users", padding=10)
         users_frame.pack(fill="both", expand=True)
 
         # User treeview with scrollbars
-        columns = ("id", "username", "role")
+        columns = ("id", "username", "role", "status")
 
         # Create a frame for the treeview and scrollbar
         tree_frame = ttk.Frame(users_frame)
         tree_frame.pack(fill="both", expand=True)
 
-        # Create the treeview
-        self.user_tree = ttk.Treeview(tree_frame, columns=columns, show="headings")
+        # Create the treeview with modern styling
+        self.user_tree = ttk.Treeview(tree_frame, columns=columns, show="headings",
+                                     bootstyle="primary")
 
         # Add vertical scrollbar
         vsb = ttk.Scrollbar(tree_frame, orient="vertical", command=self.user_tree.yview)
@@ -89,41 +153,86 @@ class AdminFrame(ttk.Frame):
         self.user_tree.configure(xscrollcommand=hsb.set)
 
         # Define headings
-        self.user_tree.heading("id", text="ID")
-        self.user_tree.heading("username", text="Username")
-        self.user_tree.heading("role", text="Role")
+        self.user_tree.heading("id", text="ID", anchor="center")
+        self.user_tree.heading("username", text="Username", anchor="center")
+        self.user_tree.heading("role", text="Role", anchor="center")
+        self.user_tree.heading("status", text="Status", anchor="center")
 
         # Define columns
-        self.user_tree.column("id", width=50)
+        self.user_tree.column("id", width=50, anchor="center")
         self.user_tree.column("username", width=200)
-        self.user_tree.column("role", width=100)
+        self.user_tree.column("role", width=100, anchor="center")
+        self.user_tree.column("status", width=100, anchor="center")
 
         self.user_tree.pack(side="left", fill="both", expand=True)
 
+        # Add right-click context menu for users
+        self.user_context_menu = tk.Menu(self, tearoff=0)
+        self.user_context_menu.add_command(label="Edit User", command=self.edit_user)
+        self.user_context_menu.add_command(label="Delete User", command=self.delete_user)
+
+        # Bind right-click to show context menu
+        self.user_tree.bind("<Button-3>", self.show_user_context_menu)
+
+        # Double-click to edit
+        self.user_tree.bind("<Double-1>", lambda _: self.edit_user())
+
         # Companies Tab
-        companies_tab = ttk.Frame(notebook, padding=10)
-        notebook.add(companies_tab, text="Companies")
+        companies_tab = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(companies_tab, text="Companies")
 
-        # Company management buttons
-        button_frame = ttk.Frame(companies_tab)
-        button_frame.pack(fill="x", pady=(0, 10))
+        # Top control panel for company management
+        control_panel = ttk.Frame(companies_tab)
+        control_panel.pack(fill="x", pady=(0, 10))
 
-        view_company_button = ttk.Button(button_frame, text="View Details", command=self.view_company_details)
-        view_company_button.pack(side="left")
+        # Left side - action buttons
+        button_frame = ttk.Frame(control_panel)
+        button_frame.pack(side="left", fill="y")
 
-        # Companies frame
-        companies_frame = ttk.Labelframe(companies_tab, text="Companies")
+        # Add company button with icon
+        add_company_button = ttk.Button(button_frame, text="Add Company",
+                                       command=self.create_company,
+                                       bootstyle=SUCCESS)
+        add_company_button.pack(side="left", padx=(0, 5))
+        ToolTip(add_company_button, text="Create a new company")
+
+        # View company button with icon
+        view_company_button = ttk.Button(button_frame, text="View Company",
+                                        command=self.view_company_details,
+                                        bootstyle=INFO)
+        view_company_button.pack(side="left", padx=5)
+        ToolTip(view_company_button, text="Open the selected company")
+
+        # Right side - search and filter
+        search_frame = ttk.Frame(control_panel)
+        search_frame.pack(side="right", fill="y")
+
+        # Search entry
+        self.company_search_var = tk.StringVar()
+        self.company_search_var.trace_add("write", lambda *_: self.filter_companies())
+
+        search_entry = ttk.Entry(search_frame, textvariable=self.company_search_var,
+                                width=20, bootstyle="secondary")
+        search_entry.pack(side="right")
+        ToolTip(search_entry, text="Search companies by name")
+
+        search_label = ttk.Label(search_frame, text="Search: ")
+        search_label.pack(side="right", padx=(0, 5))
+
+        # Companies frame with modern styling
+        companies_frame = ttk.Labelframe(companies_tab, text="Companies", padding=10)
         companies_frame.pack(fill="both", expand=True)
 
         # Company treeview with scrollbars
-        columns = ("name", "owner", "transactions", "balance")
+        columns = ("name", "created_date", "owner", "transactions", "balance", "status")
 
         # Create a frame for the treeview and scrollbar
         tree_frame = ttk.Frame(companies_frame)
         tree_frame.pack(fill="both", expand=True)
 
-        # Create the treeview
-        self.company_tree = ttk.Treeview(tree_frame, columns=columns, show="headings")
+        # Create the treeview with modern styling
+        self.company_tree = ttk.Treeview(tree_frame, columns=columns, show="headings",
+                                        bootstyle="primary")
 
         # Add vertical scrollbar
         vsb = ttk.Scrollbar(tree_frame, orient="vertical", command=self.company_tree.yview)
@@ -135,19 +244,33 @@ class AdminFrame(ttk.Frame):
         hsb.pack(side="bottom", fill="x")
         self.company_tree.configure(xscrollcommand=hsb.set)
 
-        # Define headings
-        self.company_tree.heading("name", text="Company Name")
-        self.company_tree.heading("owner", text="Owner")
-        self.company_tree.heading("transactions", text="Transactions")
-        self.company_tree.heading("balance", text="Balance")
+        # Define headings with centered text
+        self.company_tree.heading("name", text="Company Name", anchor="center")
+        self.company_tree.heading("created_date", text="Created Date", anchor="center")
+        self.company_tree.heading("owner", text="Owner", anchor="center")
+        self.company_tree.heading("transactions", text="Transactions", anchor="center")
+        self.company_tree.heading("balance", text="Balance", anchor="center")
+        self.company_tree.heading("status", text="Status", anchor="center")
 
         # Define columns
         self.company_tree.column("name", width=200)
-        self.company_tree.column("owner", width=150)
-        self.company_tree.column("transactions", width=100)
-        self.company_tree.column("balance", width=100)
+        self.company_tree.column("created_date", width=120, anchor="center")
+        self.company_tree.column("owner", width=120, anchor="center")
+        self.company_tree.column("transactions", width=100, anchor="center")
+        self.company_tree.column("balance", width=100, anchor="center")
+        self.company_tree.column("status", width=80, anchor="center")
 
         self.company_tree.pack(side="left", fill="both", expand=True)
+
+        # Add right-click context menu for companies
+        self.company_context_menu = tk.Menu(self, tearoff=0)
+        self.company_context_menu.add_command(label="View Company", command=self.view_company_details)
+
+        # Bind right-click to show context menu
+        self.company_tree.bind("<Button-3>", self.show_company_context_menu)
+
+        # Double-click to view company
+        self.company_tree.bind("<Double-1>", lambda _: self.view_company_details())
 
     def load_users(self):
         """Load users into the treeview"""
@@ -158,16 +281,67 @@ class AdminFrame(ttk.Frame):
         # Get all users from database
         users = self.db.get_all_users()
 
-        # Add users to treeview
+        # Add users to treeview with status
         for user in users:
-            self.user_tree.insert("", "end", values=(user["id"], user["username"], user["role"]))
+            # Set status as "Active" for all users (could be enhanced in the future)
+            status = "Active"
+
+            # Apply tag based on role for color coding
+            tag = user["role"].lower()
+
+            # Insert with appropriate tag
+            self.user_tree.insert("", "end",
+                                 values=(user["id"], user["username"], user["role"], status),
+                                 tags=(tag,))
+
+        # Configure tags for color coding
+        self.user_tree.tag_configure("admin", background="#e6f2ff")  # Light blue for admins
+        self.user_tree.tag_configure("client", background="#f9f9f9")  # Light gray for clients
+
+    def filter_users(self):
+        """Filter users based on search text"""
+        search_text = self.user_search_var.get().lower()
+
+        # Clear existing items
+        for item in self.user_tree.get_children():
+            self.user_tree.delete(item)
+
+        # Get all users from database
+        users = self.db.get_all_users()
+
+        # Filter and add users to treeview
+        for user in users:
+            # Check if search text is in username or role
+            if (search_text in user["username"].lower() or
+                search_text in user["role"].lower()):
+
+                # Set status as "Active" for all users
+                status = "Active"
+
+                # Apply tag based on role for color coding
+                tag = user["role"].lower()
+
+                # Insert with appropriate tag
+                self.user_tree.insert("", "end",
+                                     values=(user["id"], user["username"], user["role"], status),
+                                     tags=(tag,))
+
+    def show_user_context_menu(self, event):
+        """Show context menu for user management"""
+        # Get the item under cursor
+        item = self.user_tree.identify_row(event.y)
+        if item:
+            # Select the item
+            self.user_tree.selection_set(item)
+            # Show context menu
+            self.user_context_menu.post(event.x_root, event.y_root)
 
     def add_user(self):
         """Show dialog to add a new user"""
         # Create a new toplevel window
         add_window = tk.Toplevel(self)
         add_window.title("Add User")
-        add_window.geometry("400x300")
+        add_window.geometry("450x400")
         add_window.transient(self)  # Set to be on top of the main window
         add_window.grab_set()  # Modal
 
@@ -175,39 +349,104 @@ class AdminFrame(ttk.Frame):
         frame = ttk.Frame(add_window, padding=20)
         frame.pack(fill="both", expand=True)
 
+        # Header
+        header_label = ttk.Label(frame, text="Create New User",
+                                font=("Segoe UI", 14, "bold"))
+        header_label.pack(pady=(0, 15))
+
         # Username field
-        ttk.Label(frame, text="Username:").pack(anchor="w", pady=(0, 5))
+        username_frame = ttk.Frame(frame)
+        username_frame.pack(fill="x", pady=(0, 10))
+
+        ttk.Label(username_frame, text="Username:", width=15).pack(side="left")
         username_var = tk.StringVar()
-        username_entry = ttk.Entry(frame, textvariable=username_var)
-        username_entry.pack(fill="x", pady=(0, 10))
+        username_entry = ttk.Entry(username_frame, textvariable=username_var, width=30)
+        username_entry.pack(side="left", fill="x", expand=True)
 
         # Password field
-        ttk.Label(frame, text="Password:").pack(anchor="w", pady=(0, 5))
-        password_var = tk.StringVar()
-        password_entry = ttk.Entry(frame, textvariable=password_var, show="*")
-        password_entry.pack(fill="x", pady=(0, 10))
+        password_frame = ttk.Frame(frame)
+        password_frame.pack(fill="x", pady=(0, 10))
 
-        # Role selection
-        ttk.Label(frame, text="Role:").pack(anchor="w", pady=(0, 5))
+        ttk.Label(password_frame, text="Password:", width=15).pack(side="left")
+        password_var = tk.StringVar()
+        password_entry = ttk.Entry(password_frame, textvariable=password_var, show="*", width=30)
+        password_entry.pack(side="left", fill="x", expand=True)
+
+        # Confirm password field
+        confirm_frame = ttk.Frame(frame)
+        confirm_frame.pack(fill="x", pady=(0, 10))
+
+        ttk.Label(confirm_frame, text="Confirm Password:", width=15).pack(side="left")
+        confirm_var = tk.StringVar()
+        confirm_entry = ttk.Entry(confirm_frame, textvariable=confirm_var, show="*", width=30)
+        confirm_entry.pack(side="left", fill="x", expand=True)
+
+        # Role selection with modern radio buttons
+        ttk.Label(frame, text="User Role:", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(10, 5))
+
         role_var = tk.StringVar(value="Client")
         role_frame = ttk.Frame(frame)
-        role_frame.pack(fill="x", pady=(0, 10))
+        role_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Radiobutton(role_frame, text="Admin", variable=role_var, value="Admin").pack(side="left", padx=(0, 10))
-        ttk.Radiobutton(role_frame, text="Client", variable=role_var, value="Client").pack(side="left")
+        # Admin role with description
+        admin_frame = ttk.Frame(role_frame)
+        admin_frame.pack(fill="x", pady=(0, 5))
+
+        admin_radio = ttk.Radiobutton(admin_frame, text="Administrator",
+                                     variable=role_var, value="Admin",
+                                     bootstyle="primary-toolbutton")
+        admin_radio.pack(side="left")
+
+        admin_desc = ttk.Label(admin_frame, text="Full access to all features",
+                              bootstyle="secondary")
+        admin_desc.pack(side="left", padx=(10, 0))
+
+        # Client role with description
+        client_frame = ttk.Frame(role_frame)
+        client_frame.pack(fill="x")
+
+        client_radio = ttk.Radiobutton(client_frame, text="Client",
+                                      variable=role_var, value="Client",
+                                      bootstyle="primary-toolbutton")
+        client_radio.pack(side="left")
+
+        client_desc = ttk.Label(client_frame, text="Limited access to company data",
+                               bootstyle="secondary")
+        client_desc.pack(side="left", padx=(10, 0))
+
+        # Error message label
+        error_var = tk.StringVar()
+        error_label = ttk.Label(frame, textvariable=error_var, bootstyle="danger")
+        error_label.pack(fill="x", pady=(10, 0))
 
         # Buttons
         button_frame = ttk.Frame(frame)
-        button_frame.pack(fill="x", pady=(10, 0))
+        button_frame.pack(fill="x", pady=(15, 0))
 
         def save_user():
             # Validate inputs
             username = username_var.get().strip()
             password = password_var.get().strip()
+            confirm = confirm_var.get().strip()
             role = role_var.get()
 
-            if not username or not password:
-                messagebox.showerror("Error", "Username and password are required", parent=add_window)
+            # Clear previous error
+            error_var.set("")
+
+            # Validate inputs
+            if not username:
+                error_var.set("Username is required")
+                username_entry.focus()
+                return
+
+            if not password:
+                error_var.set("Password is required")
+                password_entry.focus()
+                return
+
+            if password != confirm:
+                error_var.set("Passwords do not match")
+                confirm_entry.focus()
                 return
 
             try:
@@ -219,13 +458,19 @@ class AdminFrame(ttk.Frame):
                 self.load_users()
 
                 # Show success message
-                messagebox.showinfo("Success", f"User '{username}' added successfully")
+                Messagebox.show_info(f"User '{username}' added successfully", "Success")
 
             except Exception as e:
-                messagebox.showerror("Error", str(e), parent=add_window)
+                error_var.set(f"Error: {str(e)}")
 
-        ttk.Button(button_frame, text="Save", command=save_user, bootstyle=SUCCESS).pack(side="left", padx=(0, 10))
-        ttk.Button(button_frame, text="Cancel", command=add_window.destroy, bootstyle=DANGER).pack(side="left")
+        save_button = ttk.Button(button_frame, text="Create User", command=save_user,
+                                bootstyle=SUCCESS, width=15)
+        save_button.pack(side="left", padx=(0, 10))
+
+        cancel_button = ttk.Button(button_frame, text="Cancel",
+                                  command=add_window.destroy,
+                                  bootstyle=SECONDARY, width=15)
+        cancel_button.pack(side="left")
 
         # Focus the username entry
         username_entry.focus()
@@ -235,7 +480,7 @@ class AdminFrame(ttk.Frame):
         # Get selected item
         selected = self.user_tree.selection()
         if not selected:
-            messagebox.showerror("Error", "Please select a user to edit")
+            Messagebox.show_error("Please select a user to edit", "No User Selected")
             return
 
         # Get user ID and details
@@ -246,7 +491,7 @@ class AdminFrame(ttk.Frame):
         # Create a new toplevel window
         edit_window = tk.Toplevel(self)
         edit_window.title("Edit User")
-        edit_window.geometry("400x300")
+        edit_window.geometry("450x380")
         edit_window.transient(self)  # Set to be on top of the main window
         edit_window.grab_set()  # Modal
 
@@ -254,30 +499,75 @@ class AdminFrame(ttk.Frame):
         frame = ttk.Frame(edit_window, padding=20)
         frame.pack(fill="both", expand=True)
 
+        # Header
+        header_label = ttk.Label(frame, text=f"Edit User: {username}",
+                                font=("Segoe UI", 14, "bold"))
+        header_label.pack(pady=(0, 15))
+
         # Username field
-        ttk.Label(frame, text="Username:").pack(anchor="w", pady=(0, 5))
+        username_frame = ttk.Frame(frame)
+        username_frame.pack(fill="x", pady=(0, 10))
+
+        ttk.Label(username_frame, text="Username:", width=15).pack(side="left")
         username_var = tk.StringVar(value=username)
-        username_entry = ttk.Entry(frame, textvariable=username_var)
-        username_entry.pack(fill="x", pady=(0, 10))
+        username_entry = ttk.Entry(username_frame, textvariable=username_var, width=30)
+        username_entry.pack(side="left", fill="x", expand=True)
 
         # Password field (optional for editing)
-        ttk.Label(frame, text="New Password (leave blank to keep current):").pack(anchor="w", pady=(0, 5))
-        password_var = tk.StringVar()
-        password_entry = ttk.Entry(frame, textvariable=password_var, show="*")
-        password_entry.pack(fill="x", pady=(0, 10))
+        password_frame = ttk.Frame(frame)
+        password_frame.pack(fill="x", pady=(0, 10))
 
-        # Role selection
-        ttk.Label(frame, text="Role:").pack(anchor="w", pady=(0, 5))
+        ttk.Label(password_frame, text="New Password:", width=15).pack(side="left")
+        password_var = tk.StringVar()
+        password_entry = ttk.Entry(password_frame, textvariable=password_var, show="*", width=30)
+        password_entry.pack(side="left", fill="x", expand=True)
+
+        # Password hint
+        password_hint = ttk.Label(frame, text="Leave password blank to keep current password",
+                                 bootstyle="secondary", font=("Segoe UI", 9, "italic"))
+        password_hint.pack(anchor="w", padx=(15, 0))
+
+        # Role selection with modern radio buttons
+        ttk.Label(frame, text="User Role:", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(15, 5))
+
         role_var = tk.StringVar(value=role)
         role_frame = ttk.Frame(frame)
-        role_frame.pack(fill="x", pady=(0, 10))
+        role_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Radiobutton(role_frame, text="Admin", variable=role_var, value="Admin").pack(side="left", padx=(0, 10))
-        ttk.Radiobutton(role_frame, text="Client", variable=role_var, value="Client").pack(side="left")
+        # Admin role with description
+        admin_frame = ttk.Frame(role_frame)
+        admin_frame.pack(fill="x", pady=(0, 5))
+
+        admin_radio = ttk.Radiobutton(admin_frame, text="Administrator",
+                                     variable=role_var, value="Admin",
+                                     bootstyle="primary-toolbutton")
+        admin_radio.pack(side="left")
+
+        admin_desc = ttk.Label(admin_frame, text="Full access to all features",
+                              bootstyle="secondary")
+        admin_desc.pack(side="left", padx=(10, 0))
+
+        # Client role with description
+        client_frame = ttk.Frame(role_frame)
+        client_frame.pack(fill="x")
+
+        client_radio = ttk.Radiobutton(client_frame, text="Client",
+                                      variable=role_var, value="Client",
+                                      bootstyle="primary-toolbutton")
+        client_radio.pack(side="left")
+
+        client_desc = ttk.Label(client_frame, text="Limited access to company data",
+                               bootstyle="secondary")
+        client_desc.pack(side="left", padx=(10, 0))
+
+        # Error message label
+        error_var = tk.StringVar()
+        error_label = ttk.Label(frame, textvariable=error_var, bootstyle="danger")
+        error_label.pack(fill="x", pady=(10, 0))
 
         # Buttons
         button_frame = ttk.Frame(frame)
-        button_frame.pack(fill="x", pady=(10, 0))
+        button_frame.pack(fill="x", pady=(15, 0))
 
         def save_user():
             # Validate inputs
@@ -285,8 +575,13 @@ class AdminFrame(ttk.Frame):
             new_password = password_var.get().strip()
             new_role = role_var.get()
 
+            # Clear previous error
+            error_var.set("")
+
+            # Validate inputs
             if not new_username:
-                messagebox.showerror("Error", "Username is required", parent=edit_window)
+                error_var.set("Username is required")
+                username_entry.focus()
                 return
 
             try:
@@ -303,13 +598,19 @@ class AdminFrame(ttk.Frame):
                 self.load_users()
 
                 # Show success message
-                messagebox.showinfo("Success", f"User '{new_username}' updated successfully")
+                Messagebox.show_info(f"User '{new_username}' updated successfully", "Success")
 
             except Exception as e:
-                messagebox.showerror("Error", str(e), parent=edit_window)
+                error_var.set(f"Error: {str(e)}")
 
-        ttk.Button(button_frame, text="Save", command=save_user, bootstyle=SUCCESS).pack(side="left", padx=(0, 10))
-        ttk.Button(button_frame, text="Cancel", command=edit_window.destroy, bootstyle=DANGER).pack(side="left")
+        save_button = ttk.Button(button_frame, text="Save Changes", command=save_user,
+                                bootstyle=SUCCESS, width=15)
+        save_button.pack(side="left", padx=(0, 10))
+
+        cancel_button = ttk.Button(button_frame, text="Cancel",
+                                  command=edit_window.destroy,
+                                  bootstyle=SECONDARY, width=15)
+        cancel_button.pack(side="left")
 
         # Focus the username entry
         username_entry.focus()
@@ -319,15 +620,37 @@ class AdminFrame(ttk.Frame):
         # Get selected item
         selected = self.user_tree.selection()
         if not selected:
-            messagebox.showerror("Error", "Please select a user to delete")
+            Messagebox.show_error("Please select a user to delete", "No User Selected")
             return
 
         # Get user ID and username
         user_id = self.user_tree.item(selected[0], "values")[0]
         username = self.user_tree.item(selected[0], "values")[1]
+        role = self.user_tree.item(selected[0], "values")[2]
 
-        # Confirm deletion
-        if not messagebox.askyesno("Confirm", f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
+        # Don't allow deleting the last admin
+        if role == "Admin":
+            # Check if this is the last admin
+            users = self.db.get_all_users()
+            admin_count = sum(1 for user in users if user["role"] == "Admin")
+
+            if admin_count <= 1:
+                Messagebox.show_error(
+                    "Cannot delete the last administrator account.\n"
+                    "At least one administrator must exist in the system.",
+                    "Operation Not Allowed"
+                )
+                return
+
+        # Confirm deletion with a more detailed dialog
+        if not Messagebox.show_question(
+            f"Are you sure you want to delete user '{username}'?\n\n"
+            f"Role: {role}\n"
+            f"User ID: {user_id}\n\n"
+            "This action cannot be undone.",
+            "Confirm User Deletion",
+            buttons=["Yes:primary", "No:secondary"]
+        ) == "Yes":
             return
 
         try:
@@ -338,10 +661,10 @@ class AdminFrame(ttk.Frame):
             self.load_users()
 
             # Show success message
-            messagebox.showinfo("Success", f"User '{username}' deleted successfully")
+            Messagebox.show_info(f"User '{username}' deleted successfully", "Success")
 
         except Exception as e:
-            messagebox.showerror("Error", str(e))
+            Messagebox.show_error(str(e), "Error")
 
     def load_companies(self):
         """Load companies into the treeview"""
@@ -366,8 +689,22 @@ class AdminFrame(ttk.Frame):
                 conn = sqlite3.connect(db_file)
                 cursor = conn.cursor()
 
+                # Get creation date from metadata
+                cursor.execute("SELECT value FROM metadata WHERE key = 'created_date'")
+                result = cursor.fetchone()
+                created_date = result[0] if result else "Unknown"
+
+                # Format the date for display
+                if created_date != "Unknown":
+                    try:
+                        # Parse the date and reformat it
+                        date_obj = datetime.strptime(created_date, "%Y-%m-%d %H:%M:%S")
+                        created_date = date_obj.strftime("%b %d, %Y")
+                    except:
+                        pass
+
                 # Get owner (placeholder - not stored in database yet)
-                owner = "Unknown"
+                owner = "Admin"
 
                 # Get transaction count
                 cursor.execute("SELECT COUNT(*) FROM transactions")
@@ -377,12 +714,174 @@ class AdminFrame(ttk.Frame):
                 cursor.execute("SELECT SUM(current_balance) FROM accounts")
                 balance = cursor.fetchone()[0] or 0.0
 
-                # Add to treeview
-                self.company_tree.insert("", "end", values=(company_name, owner, transaction_count, f"${balance:.2f}"))
+                # Determine status based on activity
+                status = "Active"
+
+                # Apply tag based on balance for color coding
+                tag = "positive" if balance >= 0 else "negative"
+
+                # Add to treeview with appropriate tag
+                self.company_tree.insert("", "end",
+                                        values=(company_name, created_date, owner,
+                                               transaction_count, f"${balance:.2f}", status),
+                                        tags=(tag,))
 
                 conn.close()
             except Exception as e:
                 print(f"Error loading company {db_file}: {e}")
+
+        # Configure tags for color coding
+        self.company_tree.tag_configure("positive", foreground="#006400")  # Dark green for positive balance
+        self.company_tree.tag_configure("negative", foreground="#8B0000")  # Dark red for negative balance
+
+    def filter_companies(self):
+        """Filter companies based on search text"""
+        search_text = self.company_search_var.get().lower()
+
+        # Clear existing items
+        for item in self.company_tree.get_children():
+            self.company_tree.delete(item)
+
+        # Get all company databases
+        import os
+        import sqlite3
+
+        # Get all .db files in the current directory
+        db_files = [f for f in os.listdir() if f.endswith('.db') and f != 'users.db' and not f.startswith('test_')]
+
+        # Process each database file
+        for db_file in db_files:
+            try:
+                # Extract company name from filename
+                company_name = db_file.replace('.db', '').replace('_', ' ').title()
+
+                # Skip if company name doesn't match search
+                if search_text not in company_name.lower():
+                    continue
+
+                # Connect to the database
+                conn = sqlite3.connect(db_file)
+                cursor = conn.cursor()
+
+                # Get creation date from metadata
+                cursor.execute("SELECT value FROM metadata WHERE key = 'created_date'")
+                result = cursor.fetchone()
+                created_date = result[0] if result else "Unknown"
+
+                # Format the date for display
+                if created_date != "Unknown":
+                    try:
+                        # Parse the date and reformat it
+                        date_obj = datetime.strptime(created_date, "%Y-%m-%d %H:%M:%S")
+                        created_date = date_obj.strftime("%b %d, %Y")
+                    except:
+                        pass
+
+                # Get owner (placeholder - not stored in database yet)
+                owner = "Admin"
+
+                # Get transaction count
+                cursor.execute("SELECT COUNT(*) FROM transactions")
+                transaction_count = cursor.fetchone()[0]
+
+                # Get total balance
+                cursor.execute("SELECT SUM(current_balance) FROM accounts")
+                balance = cursor.fetchone()[0] or 0.0
+
+                # Determine status based on activity
+                status = "Active"
+
+                # Apply tag based on balance for color coding
+                tag = "positive" if balance >= 0 else "negative"
+
+                # Add to treeview with appropriate tag
+                self.company_tree.insert("", "end",
+                                        values=(company_name, created_date, owner,
+                                               transaction_count, f"${balance:.2f}", status),
+                                        tags=(tag,))
+
+                conn.close()
+            except Exception as e:
+                print(f"Error loading company {db_file}: {e}")
+
+    def show_company_context_menu(self, event):
+        """Show context menu for company management"""
+        # Get the item under cursor
+        item = self.company_tree.identify_row(event.y)
+        if item:
+            # Select the item
+            self.company_tree.selection_set(item)
+            # Show context menu
+            self.company_context_menu.post(event.x_root, event.y_root)
+
+    def create_company(self):
+        """Show dialog to create a new company"""
+        # Create a new toplevel window
+        create_window = tk.Toplevel(self)
+        create_window.title("Create New Company")
+        create_window.geometry("450x300")
+        create_window.transient(self)  # Set to be on top of the main window
+        create_window.grab_set()  # Modal
+
+        # Create a frame with padding
+        frame = ttk.Frame(create_window, padding=20)
+        frame.pack(fill="both", expand=True)
+
+        # Header
+        header_label = ttk.Label(frame, text="Create New Company",
+                                font=("Segoe UI", 14, "bold"))
+        header_label.pack(pady=(0, 15))
+
+        # Company name field
+        ttk.Label(frame, text="Company Name:").pack(anchor="w", pady=(0, 5))
+        name_var = tk.StringVar()
+        name_entry = ttk.Entry(frame, textvariable=name_var, width=40)
+        name_entry.pack(fill="x", pady=(0, 15))
+
+        # Description field (optional)
+        ttk.Label(frame, text="Description (Optional):").pack(anchor="w", pady=(0, 5))
+        description_var = tk.StringVar()
+        description_entry = ttk.Entry(frame, textvariable=description_var, width=40)
+        description_entry.pack(fill="x", pady=(0, 15))
+
+        # Error message label
+        error_var = tk.StringVar()
+        error_label = ttk.Label(frame, textvariable=error_var, bootstyle="danger")
+        error_label.pack(fill="x", pady=(0, 10))
+
+        # Buttons
+        button_frame = ttk.Frame(frame)
+        button_frame.pack(fill="x", pady=(10, 0))
+
+        def save_company():
+            # Validate inputs
+            company_name = name_var.get().strip()
+
+            if not company_name:
+                error_var.set("Company name is required")
+                return
+
+            try:
+                # Create company database
+                self.db.init_company_db(company_name)
+
+                # Close window and refresh company list
+                create_window.destroy()
+                self.load_companies()
+
+                # Show success message
+                messagebox.showinfo("Success", f"Company '{company_name}' created successfully")
+
+            except Exception as e:
+                error_var.set(f"Error: {str(e)}")
+
+        ttk.Button(button_frame, text="Create", command=save_company,
+                  bootstyle=SUCCESS).pack(side="left", padx=(0, 10))
+        ttk.Button(button_frame, text="Cancel", command=create_window.destroy,
+                  bootstyle=DANGER).pack(side="left")
+
+        # Focus the name entry
+        name_entry.focus()
 
     def view_company_details(self):
         """View details of the selected company"""
