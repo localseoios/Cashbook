@@ -1,5 +1,53 @@
 # Cashbook Application Update Log
 
+## May 07, 2025
+
+### UI Improvements
+
+- Completely removed blue background and outline from search and filter icon buttons:
+  - Created custom "Transparent.TButton" style that matches parent background color
+  - Eliminated all button borders, focus indicators, and colored backgrounds
+  - Placed icon buttons in separate frames to ensure proper background color
+  - Set zero focus thickness and matching background/foreground colors
+  - Maintained button functionality while achieving a clean, modern appearance
+  - Fixed visual inconsistency in the header controls
+
+## May 06, 2025
+
+### Major Updates
+
+#### 1. Advanced Transaction Table Redesign
+
+- Completely redesigned the transaction table with accounting-focused features:
+  - Implemented a modern, visually clear transaction table with alternating row colors
+  - Added separate columns for Income and Expense amounts with running Balance
+  - Enhanced the Description column for better readability
+  - Added visual indicators for categorized/uncategorized transactions
+  - Improved overall styling with proper alignment and spacing
+
+#### 2. Transaction Management Enhancements
+
+- Added comprehensive category management:
+  - Implemented direct category editing via double-click
+  - Added bulk categorization for multiple transactions
+  - Created a category creation interface within the transaction workflow
+  - Added visual indicators for uncategorized items
+- Enhanced filtering capabilities:
+  - Added category filters
+  - Added transaction type filters (Income/Expense)
+  - Added status filters (Categorized/Uncategorized)
+  - Improved search functionality
+- Added transaction summary panel:
+  - Shows total transaction count
+  - Displays categorized and uncategorized transaction counts
+  - Provides visual feedback on categorization progress
+
+### Bug Fixes
+
+- Fixed issues with transaction display and filtering
+- Improved transaction data handling and presentation
+- Enhanced user interface responsiveness
+
 ## May 05, 2025
 
 ### Major Updates

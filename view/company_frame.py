@@ -75,22 +75,51 @@ class CompanyFrame(ttk.Frame):
         controls_frame = ttk.Frame(header_frame)
         controls_frame.pack(side="right")
 
+        # Create a custom style for transparent icon buttons
+        style = ttk.Style()
+
+        # Get the default background color from the parent frame
+        bg_color = style.lookup("TFrame", "background")
+
+        # Configure a completely transparent button style
+        style.configure("Transparent.TButton",
+                       background=bg_color,  # Match parent background
+                       foreground=bg_color,  # Match parent background
+                       borderwidth=0,        # No border
+                       focusthickness=0,     # No focus thickness
+                       focuscolor=bg_color,  # No focus color
+                       relief="flat",        # Flat appearance
+                       padding=4)            # Small padding
+
+        # Configure hover effect without changing background
+        style.map("Transparent.TButton",
+                 background=[("active", bg_color)],  # Keep background on hover
+                 relief=[("active", "flat")])        # Keep flat on hover
+
         # Load icons
         search_icon = self.load_icon("resources/icons/icons8-search-48.png", (24, 24))
         filter_icon = self.load_icon("resources/icons/icons8-filter-48.png", (24, 24))
 
-        # Search button with icon
-        search_button = ttk.Button(controls_frame, image=search_icon, bootstyle=INFO,
+        # Create a frame with the same background color for each icon button
+        search_frame = ttk.Frame(controls_frame, style="TFrame")
+        search_frame.pack(side="left", padx=5)
+
+        # Search button with icon using transparent style
+        search_button = ttk.Button(search_frame, image=search_icon, style="Transparent.TButton",
                                   command=self.toggle_search_panel)
         search_button.image = search_icon  # Keep a reference to prevent garbage collection
-        search_button.pack(side="left", padx=5)
+        search_button.pack(side="left")
         ToolTip(search_button, text="Search transactions")
 
-        # Filter button with icon
-        filter_button = ttk.Button(controls_frame, image=filter_icon, bootstyle=INFO,
+        # Create a frame for the filter button
+        filter_frame = ttk.Frame(controls_frame, style="TFrame")
+        filter_frame.pack(side="left", padx=5)
+
+        # Filter button with icon using transparent style
+        filter_button = ttk.Button(filter_frame, image=filter_icon, style="Transparent.TButton",
                                   command=self.toggle_filter_panel)
         filter_button.image = filter_icon  # Keep a reference to prevent garbage collection
-        filter_button.pack(side="left", padx=5)
+        filter_button.pack(side="left")
         ToolTip(filter_button, text="Filter transactions")
 
         # Close company button
@@ -305,53 +334,105 @@ class CompanyFrame(ttk.Frame):
         reset_filter_button = ttk.Button(self.filter_frame, text="Reset", command=self.reset_filters)
         reset_filter_button.pack(side="left", padx=5)
 
-        # Transaction list
-        transactions_frame = ttk.Labelframe(main_frame, text="Transactions")
-        transactions_frame.pack(fill="both", expand=True, pady=5)
+        # Transaction section with header and controls
+        transaction_section = ttk.Frame(main_frame)
+        transaction_section.pack(fill="both", expand=True, pady=5)
 
-        # Create treeview for transactions with checkboxes and column separators
-        columns = ("selected", "id", "date", "type", "category", "income", "expense", "balance")
+        # Transaction header with title and controls
+        transaction_header = ttk.Frame(transaction_section)
+        transaction_header.pack(fill="x", pady=(0, 5))
 
-        # Create a custom style for the treeview
+        # Left side - title
+        ttk.Label(transaction_header, text="Transactions",
+                 font=("Segoe UI", 12, "bold")).pack(side="left")
+
+        # Right side - transaction controls
+        transaction_controls = ttk.Frame(transaction_header)
+        transaction_controls.pack(side="right")
+
+        # Category filter
+        ttk.Label(transaction_controls, text="Category:").pack(side="left", padx=(0, 5))
+        self.category_filter_var = tk.StringVar(value="All Categories")
+
+        # Get categories for filter
+        category_model = Category(self.transaction_manager.db_path)
+        categories = category_model.get_all_categories()
+        category_names = ["All Categories"] + [cat["name"] for cat in categories]
+
+        category_filter = ttk.Combobox(transaction_controls, textvariable=self.category_filter_var,
+                                     values=category_names, width=15, state="readonly")
+        category_filter.pack(side="left", padx=(0, 10))
+        category_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
+
+        # Type filter
+        ttk.Label(transaction_controls, text="Type:").pack(side="left", padx=(0, 5))
+        self.type_filter_var = tk.StringVar(value="All Types")
+        type_filter = ttk.Combobox(transaction_controls, textvariable=self.type_filter_var,
+                                 values=["All Types", "Income", "Expense"], width=10, state="readonly")
+        type_filter.pack(side="left", padx=(0, 10))
+        type_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
+
+        # Status filter
+        ttk.Label(transaction_controls, text="Status:").pack(side="left", padx=(0, 5))
+        self.status_filter_var = tk.StringVar(value="All")
+        status_filter = ttk.Combobox(transaction_controls, textvariable=self.status_filter_var,
+                                   values=["All", "Categorized", "Uncategorized"], width=12, state="readonly")
+        status_filter.pack(side="left")
+        status_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
+
+        # Transaction list in a frame with padding
+        transactions_frame = ttk.Frame(transaction_section, padding=5)
+        transactions_frame.pack(fill="both", expand=True)
+
+        # Create a modern styled treeview for transactions
+        columns = ("selected", "id", "date", "description", "type", "category", "income", "expense", "balance")
+
+        # Create a custom style for the treeview with modern styling
         style = ttk.Style()
 
-        # Configure the custom Treeview style with grid lines
-        style.configure("Custom.Treeview",
-                       rowheight=25,
+        # Configure the custom Treeview style with striping and modern look
+        style.configure("Modern.Treeview",
+                       rowheight=28,
                        fieldbackground="white",
-                       borderwidth=1,
-                       relief="solid")
+                       background="white",
+                       foreground="#333333",
+                       borderwidth=0)
 
-        # Configure the heading style with borders
-        style.configure("Custom.Treeview.Heading",
+        # Configure the heading style
+        style.configure("Modern.Treeview.Heading",
                        font=("Segoe UI", 10, "bold"),
                        borderwidth=1,
-                       relief="solid")
+                       relief="solid",
+                       background="#f0f0f0",
+                       foreground="#333333")
 
         # Configure selection colors
-        style.map("Custom.Treeview",
-                 background=[("selected", "#e6f2ff")])
+        style.map("Modern.Treeview",
+                 background=[("selected", "#e6f2ff")],
+                 foreground=[("selected", "#000000")])
 
-        # Create the treeview with the custom style and grid lines
+        # Create the treeview with the modern style
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
-                               style="Custom.Treeview", selectmode="extended")
+                               style="Modern.Treeview", selectmode="extended")
 
-        # Define headings with centered text
+        # Define headings with centered text and icons
         self.tree.heading("selected", text="✓", anchor="center")
         self.tree.heading("id", text="ID", anchor="center")
         self.tree.heading("date", text="Date", anchor="center")
+        self.tree.heading("description", text="Description", anchor="center")
         self.tree.heading("type", text="Type", anchor="center")
         self.tree.heading("category", text="Category", anchor="center")
         self.tree.heading("income", text="Income", anchor="center")
         self.tree.heading("expense", text="Expense", anchor="center")
         self.tree.heading("balance", text="Balance", anchor="center")
 
-        # Define columns with borders
+        # Define columns with proper widths and alignment
         self.tree.column("selected", width=30, anchor="center", stretch=False)
         self.tree.column("id", width=50, anchor="center", stretch=False)
         self.tree.column("date", width=100, anchor="center", stretch=False)
-        self.tree.column("type", width=100, anchor="center", stretch=False)
-        self.tree.column("category", width=150, stretch=True)
+        self.tree.column("description", width=250, anchor="w", stretch=True)
+        self.tree.column("type", width=80, anchor="center", stretch=False)
+        self.tree.column("category", width=150, anchor="w", stretch=False)
         self.tree.column("income", width=100, anchor="e", stretch=False)
         self.tree.column("expense", width=100, anchor="e", stretch=False)
         self.tree.column("balance", width=120, anchor="e", stretch=False)
@@ -369,6 +450,24 @@ class CompanyFrame(ttk.Frame):
         # Add visual separators between columns
         self.add_column_separators()
 
+        # Add transaction summary panel
+        self.summary_panel = ttk.Frame(transaction_section, padding=5)
+        self.summary_panel.pack(fill="x", pady=(5, 0))
+
+        # Transaction counts
+        counts_frame = ttk.Frame(self.summary_panel)
+        counts_frame.pack(side="left")
+
+        self.total_count_var = tk.StringVar(value="Total: 0")
+        self.categorized_count_var = tk.StringVar(value="Categorized: 0")
+        self.uncategorized_count_var = tk.StringVar(value="Uncategorized: 0")
+
+        ttk.Label(counts_frame, textvariable=self.total_count_var).pack(side="left", padx=(0, 15))
+        ttk.Label(counts_frame, textvariable=self.categorized_count_var,
+                 bootstyle="success").pack(side="left", padx=(0, 15))
+        ttk.Label(counts_frame, textvariable=self.uncategorized_count_var,
+                 bootstyle="danger").pack(side="left")
+
         # Dictionary to track selected state of each row
         self.selected_items = {}
 
@@ -381,6 +480,11 @@ class CompanyFrame(ttk.Frame):
 
         # Add right-click context menu with icons
         self.context_menu = tk.Menu(self, tearoff=0)
+
+        # Transaction operations
+        self.context_menu.add_command(label="Edit Transaction", command=self.edit_transaction)
+        self.context_menu.add_command(label="Set Category", command=self.set_category)
+        self.context_menu.add_separator()
 
         # Edit options
         self.context_menu.add_command(label="Cut", command=self.cut_transaction,
@@ -407,6 +511,9 @@ class CompanyFrame(ttk.Frame):
         # Bind right-click to show context menu
         self.tree.bind("<Button-3>", self.show_context_menu)
 
+        # Double-click to edit category
+        self.tree.bind("<Double-1>", self.handle_double_click)
+
         # Status bar
         self.status_var = tk.StringVar(value="Ready")
         status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
@@ -428,8 +535,13 @@ class CompanyFrame(ttk.Frame):
             # Calculate running balance
             running_balance = 0
 
-            # Add to treeview
-            for transaction in transactions:
+            # Track categorization stats
+            total_count = len(transactions)
+            categorized_count = 0
+            uncategorized_count = 0
+
+            # Add to treeview with alternating row colors
+            for i, transaction in enumerate(transactions):
                 # Determine transaction type
                 transaction_type = transaction.get('type', '')
 
@@ -452,34 +564,65 @@ class CompanyFrame(ttk.Frame):
                 # Format balance with currency symbol
                 balance = f"${running_balance:.2f}"
 
-                # Get category name
-                category = transaction.get('category_name', 'Uncategorized')
+                # Get category name and determine if categorized
+                category = transaction.get('category_name', '')
+                if category and category != 'Uncategorized':
+                    categorized_count += 1
+                    category_status = "categorized"
+                    checkbox_state = "✓"  # Categorized indicator
+                else:
+                    uncategorized_count += 1
+                    category_status = "uncategorized"
+                    checkbox_state = "☐"  # Uncategorized indicator
+                    category = "Uncategorized"
 
                 # Format transaction type for display
                 display_type = transaction_type.capitalize()
+
+                # Get description
+                description = transaction.get('description', '')
+
+                # Determine row tag for styling (alternating rows + transaction type)
+                row_tag = f"{transaction_type}"
+                if i % 2 == 1:
+                    row_tag = f"{row_tag}_alt"
+
+                # Add category status tag
+                row_tag = f"{row_tag} {category_status}"
 
                 # Insert into treeview with checkbox state
                 item_id = self.tree.insert(
                     "", "end",
                     values=(
-                        "☐",  # Unchecked checkbox
+                        checkbox_state,  # Checkbox/status indicator
                         transaction['id'],
                         transaction['date'],
+                        description,
                         display_type,
                         category,
                         income_amount,
                         expense_amount,
                         balance
                     ),
-                    tags=(transaction_type,)
+                    tags=(row_tag,)
                 )
 
                 # Store selection state
                 self.selected_items[item_id] = False
 
-            # Configure row colors
-            self.tree.tag_configure("income", background="#e6ffe6")  # Light green background
-            self.tree.tag_configure("expense", background="#fff0f0")  # Light red background
+            # Configure row styling
+            self.tree.tag_configure("income", background="#e6ffe6")  # Light green for income
+            self.tree.tag_configure("expense", background="#fff0f0")  # Light red for expense
+            self.tree.tag_configure("income_alt", background="#d6efd6")  # Darker green for alternating rows
+            self.tree.tag_configure("expense_alt", background="#f0e0e0")  # Darker red for alternating rows
+
+            # Category status styling
+            self.tree.tag_configure("uncategorized", foreground="#cc0000")  # Red text for uncategorized
+
+            # Update transaction summary
+            self.total_count_var.set(f"Total: {total_count}")
+            self.categorized_count_var.set(f"Categorized: {categorized_count}")
+            self.uncategorized_count_var.set(f"Uncategorized: {uncategorized_count}")
 
             self.status_var.set(f"Loaded {len(transactions)} transactions")
 
@@ -500,12 +643,15 @@ class CompanyFrame(ttk.Frame):
             )
 
     def filter_transactions(self):
-        """Filter transactions based on search, date range, and account"""
+        """Filter transactions based on search, date range, account, category, type, and status"""
         # Get filter values
         search_text = self.search_var.get().lower()
         from_date = self.from_date_var.get()
         to_date = self.to_date_var.get()
         account_filter = self.account_filter_var.get()
+        category_filter = self.category_filter_var.get()
+        type_filter = self.type_filter_var.get()
+        status_filter = self.status_filter_var.get()
 
         # Clear existing items
         for item in self.tree.get_children():
@@ -521,9 +667,14 @@ class CompanyFrame(ttk.Frame):
             # Calculate running balance
             running_balance = 0
 
+            # Track categorization stats
+            total_count = 0
+            categorized_count = 0
+            uncategorized_count = 0
+
             # Filter and add to treeview
             filtered_count = 0
-            for transaction in transactions:
+            for i, transaction in enumerate(transactions):
                 # Check date range
                 if from_date and transaction['date'] < from_date:
                     continue
@@ -535,6 +686,25 @@ class CompanyFrame(ttk.Frame):
                     account_id = self.account_map_by_name.get(account_filter)
                     if account_id and transaction.get('account_id') != account_id:
                         continue
+
+                # Check category filter
+                if category_filter != "All Categories":
+                    if transaction.get('category_name', '') != category_filter:
+                        continue
+
+                # Check type filter
+                if type_filter != "All Types":
+                    if transaction.get('type', '').capitalize() != type_filter:
+                        continue
+
+                # Check status filter (categorized/uncategorized)
+                category_name = transaction.get('category_name', '')
+                is_categorized = category_name and category_name != 'Uncategorized'
+
+                if status_filter == "Categorized" and not is_categorized:
+                    continue
+                elif status_filter == "Uncategorized" and is_categorized:
+                    continue
 
                 # Check search text
                 if search_text and not (
@@ -569,36 +739,69 @@ class CompanyFrame(ttk.Frame):
                 # Format balance with currency symbol
                 balance = f"${running_balance:.2f}"
 
-                # Get category name
-                category = transaction.get('category_name', 'Uncategorized')
+                # Get category name and determine if categorized
+                category = transaction.get('category_name', '')
+                if category and category != 'Uncategorized':
+                    categorized_count += 1
+                    category_status = "categorized"
+                    checkbox_state = "✓"  # Categorized indicator
+                else:
+                    uncategorized_count += 1
+                    category_status = "uncategorized"
+                    checkbox_state = "☐"  # Uncategorized indicator
+                    category = "Uncategorized"
+
+                # Get description
+                description = transaction.get('description', '')
 
                 # Format transaction type for display
                 display_type = transaction_type.capitalize()
+
+                # Determine row tag for styling (alternating rows + transaction type)
+                row_tag = f"{transaction_type}"
+                if i % 2 == 1:
+                    row_tag = f"{row_tag}_alt"
+
+                # Add category status tag
+                row_tag = f"{row_tag} {category_status}"
 
                 # Insert into treeview with checkbox state
                 item_id = self.tree.insert(
                     "", "end",
                     values=(
-                        "☐",  # Unchecked checkbox
+                        checkbox_state,  # Checkbox/status indicator
                         transaction['id'],
                         transaction['date'],
+                        description,
                         display_type,
                         category,
                         income_amount,
                         expense_amount,
                         balance
                     ),
-                    tags=(transaction_type,)
+                    tags=(row_tag,)
                 )
 
                 # Store selection state
                 self.selected_items[item_id] = False
 
+                # Increment counters
                 filtered_count += 1
+                total_count += 1
 
-            # Configure row colors
-            self.tree.tag_configure("income", background="#e6ffe6")  # Light green background
-            self.tree.tag_configure("expense", background="#fff0f0")  # Light red background
+            # Configure row styling
+            self.tree.tag_configure("income", background="#e6ffe6")  # Light green for income
+            self.tree.tag_configure("expense", background="#fff0f0")  # Light red for expense
+            self.tree.tag_configure("income_alt", background="#d6efd6")  # Darker green for alternating rows
+            self.tree.tag_configure("expense_alt", background="#f0e0e0")  # Darker red for alternating rows
+
+            # Category status styling
+            self.tree.tag_configure("uncategorized", foreground="#cc0000")  # Red text for uncategorized
+
+            # Update transaction summary
+            self.total_count_var.set(f"Total: {total_count}")
+            self.categorized_count_var.set(f"Categorized: {categorized_count}")
+            self.uncategorized_count_var.set(f"Uncategorized: {uncategorized_count}")
 
             self.status_var.set(f"Found {filtered_count} transactions")
 
@@ -1187,6 +1390,152 @@ class CompanyFrame(ttk.Frame):
         # In a real implementation, this would merge the selected transactions
         messagebox.showinfo("Information", "Merge functionality not implemented yet")
 
+    def handle_double_click(self, event):
+        """Handle double-click on a transaction row"""
+        # Get the item and column that was clicked
+        item = self.tree.identify_row(event.y)
+        column = self.tree.identify_column(event.x)
+
+        if not item:
+            return
+
+        # If clicked on the category column, open category editor
+        if column == "#6":  # Category column
+            self.set_category()
+        else:
+            # Otherwise, open the full transaction editor
+            self.edit_transaction()
+
+    def set_category(self):
+        """Set the category for selected transactions"""
+        # Get selected items
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showinfo("Information", "Please select at least one transaction")
+            return
+
+        # Get categories for dropdown
+        category_model = Category(self.transaction_manager.db_path)
+        categories = category_model.get_all_categories()
+        category_names = [cat["name"] for cat in categories]
+        category_map = {cat["name"]: cat["id"] for cat in categories}
+
+        # Create a dialog for category selection
+        dialog = tk.Toplevel(self)
+        dialog.title("Set Category")
+        dialog.geometry("400x300")
+        dialog.transient(self)  # Set to be on top of the main window
+        dialog.grab_set()  # Modal
+
+        # Create a frame with padding
+        frame = ttk.Frame(dialog, padding=20)
+        frame.pack(fill="both", expand=True)
+
+        # Header
+        header_label = ttk.Label(frame, text="Set Transaction Category",
+                                font=("Segoe UI", 14, "bold"))
+        header_label.pack(pady=(0, 15))
+
+        # Selected transactions count
+        count_label = ttk.Label(frame,
+                               text=f"Selected Transactions: {len(selected)}")
+        count_label.pack(pady=(0, 15))
+
+        # Category selection
+        ttk.Label(frame, text="Category:").pack(anchor="w", pady=(0, 5))
+
+        # Category variable
+        category_var = tk.StringVar()
+
+        # Try to get the current category of the first selected item
+        if selected:
+            values = self.tree.item(selected[0], "values")
+            if len(values) > 5:  # Make sure we have enough values
+                current_category = values[5]  # Category is at index 5
+                if current_category in category_names:
+                    category_var.set(current_category)
+
+        # Category dropdown
+        category_combo = ttk.Combobox(frame, textvariable=category_var,
+                                     values=category_names, width=30)
+        category_combo.pack(fill="x", pady=(0, 15))
+
+        # Add new category option
+        add_frame = ttk.Frame(frame)
+        add_frame.pack(fill="x", pady=(0, 15))
+
+        ttk.Label(add_frame, text="Or add new category:").pack(side="left", padx=(0, 5))
+
+        new_category_var = tk.StringVar()
+        new_category_entry = ttk.Entry(add_frame, textvariable=new_category_var, width=20)
+        new_category_entry.pack(side="left", fill="x", expand=True)
+
+        # Error message label
+        error_var = tk.StringVar()
+        error_label = ttk.Label(frame, textvariable=error_var, bootstyle="danger")
+        error_label.pack(fill="x", pady=(0, 10))
+
+        # Buttons
+        button_frame = ttk.Frame(frame)
+        button_frame.pack(fill="x", pady=(10, 0))
+
+        def apply_category():
+            # Check if we're using an existing category or creating a new one
+            category_name = category_var.get()
+            new_category = new_category_var.get().strip()
+
+            if new_category:
+                # Create a new category
+                try:
+                    category_id = category_model.add_category(new_category, "expense")
+                    category_name = new_category
+                except Exception as e:
+                    error_var.set(f"Error creating category: {str(e)}")
+                    return
+            elif not category_name:
+                error_var.set("Please select a category or enter a new one")
+                return
+            else:
+                # Get the ID of the selected category
+                category_id = category_map.get(category_name)
+                if not category_id:
+                    error_var.set(f"Category '{category_name}' not found")
+                    return
+
+            # Update each selected transaction
+            success_count = 0
+            for item_id in selected:
+                try:
+                    # Get the transaction ID from the treeview
+                    transaction_id = self.tree.item(item_id, "values")[1]
+
+                    # Update the transaction in the database
+                    self.transaction_manager.edit_transaction(
+                        transaction_id,
+                        {"category_id": category_id}
+                    )
+                    success_count += 1
+                except Exception as e:
+                    print(f"Error updating transaction {transaction_id}: {e}")
+
+            # Close dialog and refresh
+            dialog.destroy()
+            self.load_transactions()
+
+            # Show success message
+            messagebox.showinfo("Success", f"Updated {success_count} transactions with category '{category_name}'")
+
+        apply_button = ttk.Button(button_frame, text="Apply", command=apply_category,
+                                 bootstyle=SUCCESS, width=10)
+        apply_button.pack(side="left", padx=(0, 10))
+
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=dialog.destroy,
+                                  bootstyle=SECONDARY, width=10)
+        cancel_button.pack(side="left")
+
+        # Focus the category dropdown
+        category_combo.focus()
+
     def mark_as_reconciled(self):
         """Mark the selected transaction as reconciled"""
         # Get selected item
@@ -1362,6 +1711,9 @@ class CompanyFrame(ttk.Frame):
         self.from_date_var.set("")
         self.to_date_var.set("")
         self.account_filter_var.set("All Accounts")
+        self.category_filter_var.set("All Categories")
+        self.type_filter_var.set("All Types")
+        self.status_filter_var.set("All")
         self.load_transactions()
 
     def quick_search(self, period):
