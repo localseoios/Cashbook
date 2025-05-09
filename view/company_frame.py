@@ -220,6 +220,11 @@ class CompanyFrame(ttk.Frame):
         bills_button.pack(side="left", padx=2)
         ToolTip(bills_button, text="Manage bills and recurring payments")
 
+        invoices_button = ttk.Button(operations_group, text="Invoices", command=self.open_invoice_dashboard,
+                                   width=10, bootstyle=INFO)
+        invoices_button.pack(side="left", padx=2)
+        ToolTip(invoices_button, text="Create and manage invoices")
+
         reminders_button = ttk.Button(operations_group, text="Reminders", command=self.open_reminder_settings,
                                      width=10)
         reminders_button.pack(side="left", padx=2)
@@ -1870,6 +1875,31 @@ class CompanyFrame(ttk.Frame):
 
         # Show bills dashboard frame
         main_app.show_screen(bills_key)
+
+    def open_invoice_dashboard(self):
+        """Open the invoice dashboard screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create invoice dashboard frame
+        from view.invoice_dashboard_frame import InvoiceDashboardFrame
+        invoices_key = f"invoice_dashboard_{self.company_name}"
+
+        if invoices_key in main_app.screens:
+            # Remove existing invoice dashboard frame
+            main_app.remove_screen(invoices_key)
+
+        # Create new invoice dashboard frame
+        invoices_frame = InvoiceDashboardFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(invoices_key, invoices_frame)
+
+        # Show invoice dashboard frame
+        main_app.show_screen(invoices_key)
 
     def open_reminder_settings(self):
         """Open the reminder settings screen"""
