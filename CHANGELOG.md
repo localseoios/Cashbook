@@ -1,5 +1,16 @@
 # Cashbook Application Update Log
 
+## May 08, 2025
+
+### Test Improvements
+
+- Added comprehensive test coverage for new features:
+  - Created TestCompanyFrame test suite with 8 test cases for the modern company frame
+  - Added TestCategory test suite with 7 test cases for the Category model
+  - Fixed failing test in TestCompanyWindow by handling different color formats
+  - Updated test documentation in tests/README.md with detailed test case descriptions
+  - Increased total test count from 92 to 107 with 88 passing tests
+
 ## May 07, 2025
 
 ### UI Improvements

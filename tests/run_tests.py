@@ -8,7 +8,9 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from tests.test_account import TestAccount
 from tests.test_account_management import TestAccountManagementFrame
 from tests.test_base_model import TestBaseModel
+from tests.test_category import TestCategory
 from tests.test_company import TestCompanyWindow
+from tests.test_company_frame import TestCompanyFrame
 from tests.test_controller import TestController
 from tests.test_date_picker import TestDatePicker
 from tests.test_import import TestRulesEngine, TestTransactionImport
@@ -30,10 +32,12 @@ if __name__ == '__main__':
         TestAdminDashboard,
         TestClientDashboard,
         TestCompanyWindow,
+        TestCompanyFrame,
         TestIntegration,
         TestController,
         TestBaseModel,
         TestAccount,
+        TestCategory,
         TestDatePicker,
         TestAccountManagementFrame,
         TestReconciliationFrame,

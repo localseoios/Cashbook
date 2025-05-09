@@ -1,0 +1,35 @@
+{
+  "report_name": "Monthly Comparison",
+  "description": "Monthly comparison of income and expenses",
+  "parameters": {
+    "date_from": "2025-04-10",
+    "date_to": "2025-05-09",
+    "account_id": null
+  },
+  "results": {
+    "monthly_data": [
+      {
+        "month": "2025-04",
+        "month_name": "April 2025",
+        "income": 200.0,
+        "expense": 100.0,
+        "net": 100.0
+      },
+      {
+        "month": "2025-05",
+        "month_name": "May 2025",
+        "income": 0,
+        "expense": 2000.0,
+        "net": -2000.0
+      }
+    ],
+    "total_income": 200.0,
+    "total_expense": 2100.0,
+    "total_net": -1900.0,
+    "avg_income": 100.0,
+    "avg_expense": 1050.0,
+    "avg_net": -950.0,
+    "num_months": 2
+  },
+  "created_at": "2025-05-09T13:03:44.440284"
+}

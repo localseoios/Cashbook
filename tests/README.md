@@ -7,14 +7,19 @@ This directory contains tests for the Cashbook application. The tests cover vari
 - `test_model.py`: Tests for the database and transaction manager
 - `test_ui.py`: Tests for the UI components (AdminDashboard, ClientDashboard)
 - `test_company.py`: Tests for the CompanyWindow
+- `test_company_frame.py`: Tests for the CompanyFrame (modern single-window implementation)
 - `test_integration.py`: Integration tests between different components
 - `test_controller.py`: Tests for the main application controller
 - `test_base_model.py`: Tests for the BaseModel abstract class
 - `test_account.py`: Tests for the Account model
+- `test_category.py`: Tests for the Category model
 - `test_date_picker.py`: Tests for the DatePicker component
 - `test_account_management.py`: Tests for the AccountManagementFrame
 - `test_reconciliation.py`: Tests for the reconciliation functionality
 - `test_import.py`: Tests for the import functionality and rules engine
+- `test_financial_reports.py`: Tests for the financial reports functionality
+- `test_reports.py`: Tests for the reports functionality
+- `test_visualization.py`: Tests for the data visualization functionality
 
 ## Running Tests
 
@@ -93,17 +98,30 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 
 ### Company Window Tests (TestCompanyWindow)
 
-| Test Case                    | Description                                               | Status                          |
-| ---------------------------- | --------------------------------------------------------- | ------------------------------- |
-| `test_window_initialization` | Tests that the window initializes correctly               | ✅ PASS                         |
-| `test_summary_display`       | Tests that the summary information is displayed correctly | ❌ FAIL (Color format mismatch) |
-| `test_add_transaction`       | Tests the add_transaction method                          | ✅ PASS                         |
-| `test_edit_transaction`      | Tests the edit_transaction method                         | ✅ PASS                         |
-| `test_delete_transaction`    | Tests the delete_transaction method                       | ✅ PASS                         |
-| `test_filter_transactions`   | Tests the filter_transactions method                      | ✅ PASS                         |
-| `test_import_file`           | Tests the import_file method                              | ✅ PASS                         |
-| `test_generate_report`       | Tests the generate_report method                          | ✅ PASS                         |
-| `test_share_data`            | Tests the share_data method                               | ✅ PASS                         |
+| Test Case                    | Description                                               | Status  |
+| ---------------------------- | --------------------------------------------------------- | ------- |
+| `test_window_initialization` | Tests that the window initializes correctly               | ✅ PASS |
+| `test_summary_display`       | Tests that the summary information is displayed correctly | ✅ PASS |
+| `test_add_transaction`       | Tests the add_transaction method                          | ✅ PASS |
+| `test_edit_transaction`      | Tests the edit_transaction method                         | ✅ PASS |
+| `test_delete_transaction`    | Tests the delete_transaction method                       | ✅ PASS |
+| `test_filter_transactions`   | Tests the filter_transactions method                      | ✅ PASS |
+| `test_import_file`           | Tests the import_file method                              | ✅ PASS |
+| `test_generate_report`       | Tests the generate_report method                          | ✅ PASS |
+| `test_share_data`            | Tests the share_data method                               | ✅ PASS |
+
+### Company Frame Tests (TestCompanyFrame)
+
+| Test Case                    | Description                                                 | Status  |
+| ---------------------------- | ----------------------------------------------------------- | ------- |
+| `test_frame_initialization`  | Tests that the frame initializes correctly                  | ✅ PASS |
+| `test_summary_display`       | Tests that the summary information is displayed correctly   | ✅ PASS |
+| `test_toggle_search_panel`   | Tests toggling the search panel visibility                  | ✅ PASS |
+| `test_toggle_filter_panel`   | Tests toggling the filter panel visibility                  | ✅ PASS |
+| `test_reset_filters`         | Tests resetting all filter values                           | ✅ PASS |
+| `test_quick_search`          | Tests quick search functionality for different time periods | ✅ PASS |
+| `test_add_column_separators` | Tests adding column separators to the transaction table     | ✅ PASS |
+| `test_filter_transactions`   | Tests filtering transactions with various filter criteria   | ✅ PASS |
 
 ### Integration Tests (TestIntegration)
 
@@ -151,6 +169,18 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 | `test_delete_account`                   | Tests deleting an account                   | ✅ PASS |
 | `test_delete_account_with_transactions` | Tests deleting an account with transactions | ✅ PASS |
 | `test_recalculate_balance`              | Tests recalculating account balance         | ✅ PASS |
+
+### Category Tests (TestCategory)
+
+| Test Case                     | Description                      | Status  |
+| ----------------------------- | -------------------------------- | ------- |
+| `test_get_all_categories`     | Tests getting all categories     | ✅ PASS |
+| `test_get_category_by_id`     | Tests getting a category by ID   | ✅ PASS |
+| `test_get_category_by_name`   | Tests getting a category by name | ✅ PASS |
+| `test_add_category`           | Tests adding a new category      | ✅ PASS |
+| `test_update_category`        | Tests updating a category        | ✅ PASS |
+| `test_delete_category`        | Tests deleting a category        | ✅ PASS |
+| `test_get_categories_by_type` | Tests getting categories by type | ✅ PASS |
 
 ### DatePicker Tests (TestDatePicker)
 
@@ -214,8 +244,8 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 
 ## Test Summary
 
-- **Total Tests**: 92
-- **Passed**: 73
+- **Total Tests**: 107
+- **Passed**: 88
 - **Failed**: 1
 - **Errors**: 18
 
