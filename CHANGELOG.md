@@ -1,5 +1,30 @@
 # Cashbook Application Update Log
 
+## May 15, 2025
+
+### Bug Fixes
+
+- Fixed abstract class implementation issues in model classes:
+  - Added required abstract method implementations (`table_name`, `fields`, and `primary_key`) to `Invoice`, `Client`, and `InvoiceTemplate` classes
+  - Updated all references to use the method `table_name()` instead of the attribute `table_name`
+  - Fixed error when opening invoice dashboard that was causing "Can't instantiate abstract class" error
+- Fixed cursor handling in model classes:
+  - Updated `_create_tables` method in `InvoiceTemplate` class to properly handle the result from `execute_query`
+  - Fixed `fetchone()` calls that were causing AttributeError
+  - Updated all query result handling to work with the list of dictionaries returned by `execute_query`
+  - Fixed `rowcount` attribute access on integer results in all methods
+  - Updated `add_template`, `update_template`, `delete_template`, `set_default_template`, and `unset_default_template` methods in `InvoiceTemplate` class to handle the correct return type from `execute_query`
+  - Fixed `get_invoice`, `get_all_invoices`, `update_invoice_status`, and `check_overdue_invoices` methods in `Invoice` class to handle the correct return type from `execute_query`
+  - Fixed `get_all_templates` method in `InvoiceTemplate` class to handle the list result from `execute_query`
+  - Fixed `generate_invoice_number` method in `Invoice` class to handle the list result from `execute_query`
+  - Fixed `add_client`, `update_client`, `delete_client`, `get_client`, `get_all_clients`, and `search_clients` methods in `Client` class to handle the correct return type from `execute_query`
+  - Fixed remaining instances of `table_name` attribute to use `table_name()` method
+  - Removed unused imports from model files
+- Fixed template management UI:
+  - Changed the way template IDs are stored in the listbox to use a dictionary instead of custom attributes
+  - Fixed error "unknown option '-template_id'" when trying to manage templates
+  - Updated template selection handling to use the dictionary-based approach
+
 ## May 14, 2025
 
 ### Invoice Templates Implementation
@@ -16,7 +41,8 @@
   - Implemented template application to invoices during PDF generation
   - Added proper navigation between template management and invoice screens
 
-## May 12, 2025 / ## May 13, 2025
+## May 12, 2025 | May 13, 2025
+
 - Wesak poya days
 
 ## May 09, 2025
@@ -454,8 +480,6 @@
 
 ### Major Updates
 
-dir
-
 #### 1. Account Management UI
 
 - Designed and implemented a comprehensive account management screen
@@ -479,6 +503,9 @@ dir
 - Fixed issues with test database files being loaded as company databases
 - Resolved UI issues with form validation
 - Fixed navigation between screens
+
+## Apr 13, 2025 | Apr 14, 2025 | Apr 15, 2025
+New Year Holiday
 
 ## Apr 12, 2025
 
