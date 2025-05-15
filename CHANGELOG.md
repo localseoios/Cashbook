@@ -1,5 +1,24 @@
 # Cashbook Application Update Log
 
+## May 14, 2025
+
+### Invoice Templates Implementation
+
+- Implemented Phase 7.2 - Invoice Templates:
+  - Created comprehensive template management system with customizable options
+  - Implemented company details configuration for invoices
+  - Added logo and styling options with color pickers and font selection
+  - Created PDF generation using ReportLab with professional invoice layout
+  - Implemented template preview functionality with sample data
+  - Added ability to create multiple templates with different styles
+  - Created default template system with automatic initialization
+  - Added PDF generation option to invoice dashboard
+  - Implemented template application to invoices during PDF generation
+  - Added proper navigation between template management and invoice screens
+
+## May 12, 2025 / ## May 13, 2025
+- Wesak poya days
+
 ## May 09, 2025
 
 ### Invoice Creation System Implementation

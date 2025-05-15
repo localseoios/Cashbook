@@ -197,6 +197,53 @@ class Database:
             VALUES ('next_invoice_number', '1001')
             ''')
 
+            # Create invoice_templates table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS invoice_templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                description TEXT,
+                company_name TEXT NOT NULL,
+                company_address TEXT,
+                company_phone TEXT,
+                company_email TEXT,
+                company_website TEXT,
+                company_tax_id TEXT,
+                logo_path TEXT,
+                primary_color TEXT DEFAULT '#3498db',
+                secondary_color TEXT DEFAULT '#2c3e50',
+                font_family TEXT DEFAULT 'Helvetica',
+                show_payment_info BOOLEAN DEFAULT 1,
+                payment_info TEXT,
+                footer_text TEXT,
+                is_default BOOLEAN DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            ''')
+
+            # Create default template if none exists
+            cursor.execute('''
+            SELECT COUNT(*) FROM invoice_templates
+            ''')
+            if cursor.fetchone()[0] == 0:
+                cursor.execute('''
+                INSERT INTO invoice_templates (
+                    name, description, company_name, company_address,
+                    company_phone, company_email, company_website,
+                    company_tax_id, primary_color, secondary_color,
+                    font_family, show_payment_info, payment_info,
+                    footer_text, is_default, created_at, updated_at
+                ) VALUES (
+                    'Default Template', 'Default invoice template',
+                    'Your Company Name', '123 Business St, City, State, ZIP',
+                    '(555) 555-5555', 'contact@yourcompany.com', 'www.yourcompany.com',
+                    'TAX-ID-12345', '#3498db', '#2c3e50',
+                    'Helvetica', 1, 'Please make payment within 30 days.',
+                    'Thank you for your business!', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                )
+                ''')
+
             # Create metadata table
             cursor.execute('''
             CREATE TABLE IF NOT EXISTS metadata (

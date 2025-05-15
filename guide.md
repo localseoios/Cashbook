@@ -265,13 +265,13 @@ cashbook/
 - [x] Add tax calculation functionality
 - [x] Implement invoice numbering system
 
-### 7.2 Invoice Templates (6 hours)
+### 7.2 Invoice Templates (6 hours) - DONE
 
-- [ ] Create invoice template system
-- [ ] Implement company details configuration
-- [ ] Add logo and styling options
-- [ ] Create PDF generation using ReportLab
-- [ ] Implement template preview functionality
+- [x] Create invoice template system
+- [x] Implement company details configuration
+- [x] Add logo and styling options
+- [x] Create PDF generation using ReportLab
+- [x] Implement template preview functionality
 
 ### 7.3 Invoice Management (5 hours)
 
