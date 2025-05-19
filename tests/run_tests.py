@@ -9,12 +9,17 @@ from tests.test_account import TestAccount
 from tests.test_account_management import TestAccountManagementFrame
 from tests.test_base_model import TestBaseModel
 from tests.test_category import TestCategory
+# Import Phase 7 test modules
+from tests.test_client import TestClient
 from tests.test_company import TestCompanyWindow
 from tests.test_company_frame import TestCompanyFrame
 from tests.test_controller import TestController
 from tests.test_date_picker import TestDatePicker
+from tests.test_email_service import TestEmailService
 from tests.test_import import TestRulesEngine, TestTransactionImport
 from tests.test_integration import TestIntegration
+from tests.test_invoice import TestInvoice
+from tests.test_invoice_template import TestInvoiceTemplate
 # Import test modules
 from tests.test_model import TestDatabase, TestTransactionManager
 from tests.test_reconciliation import (TestReconciliationFrame,
@@ -43,7 +48,12 @@ if __name__ == '__main__':
         TestReconciliationFrame,
         TestTransactionManagerReconciliation,
         TestRulesEngine,
-        TestTransactionImport
+        TestTransactionImport,
+        # Phase 7 test classes
+        TestClient,
+        TestInvoice,
+        TestInvoiceTemplate,
+        TestEmailService
     ]
 
     # Load tests from each test class

@@ -21,6 +21,13 @@ This directory contains tests for the Cashbook application. The tests cover vari
 - `test_reports.py`: Tests for the reports functionality
 - `test_visualization.py`: Tests for the data visualization functionality
 
+### Phase 7 Tests (Invoicing Integration)
+
+- `test_client.py`: Tests for the Client model and client management functionality
+- `test_invoice.py`: Tests for the Invoice model and invoice creation/management
+- `test_invoice_template.py`: Tests for the InvoiceTemplate model and template functionality
+- `test_email_service.py`: Tests for the EmailService utility and email functionality
+
 ## Running Tests
 
 To run all tests, use the `run_tests.py` script:
@@ -244,10 +251,19 @@ python -m unittest tests.test_model.TestDatabase.test_authenticate_user
 
 ## Test Summary
 
-- **Total Tests**: 107
-- **Passed**: 88
+- **Total Tests**: 147
+- **Passed**: 128
 - **Failed**: 1
 - **Errors**: 18
+
+### Phase 7 Test Coverage
+
+| Test File                  | Test Cases | Description                                                                            |
+| -------------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| `test_client.py`           | 10         | Tests for the Client model including CRUD operations and search functionality          |
+| `test_invoice.py`          | 12         | Tests for the Invoice model including invoice creation, management, and status updates |
+| `test_invoice_template.py` | 8          | Tests for the InvoiceTemplate model including template creation and management         |
+| `test_email_service.py`    | 10         | Tests for the EmailService utility including email sending and history tracking        |
 
 ## Known Issues
 
