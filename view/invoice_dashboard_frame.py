@@ -9,6 +9,7 @@ from ttkbootstrap.tooltip import ToolTip
 
 from model.client import Client
 from model.invoice import Invoice
+from model.invoice_payment import InvoicePayment
 from model.invoice_template import InvoiceTemplate
 from utils.email_service import EmailService
 from utils.pdf_generator import InvoicePDFGenerator
@@ -17,6 +18,7 @@ from view.email_settings_frame import EmailSettingsFrame
 from view.email_templates_frame import EmailTemplatesFrame
 from view.invoice_email_dialog import InvoiceEmailDialog
 from view.invoice_entry_frame import InvoiceEntryFrame
+from view.invoice_payment_frame import InvoicePaymentFrame
 from view.invoice_template_frame import InvoiceTemplateFrame
 
 
@@ -35,6 +37,7 @@ class InvoiceDashboardFrame(ttk.Frame):
         self.invoice_model = Invoice(db_path)
         self.client_model = Client(db_path)
         self.template_model = InvoiceTemplate(db_path)
+        self.invoice_payment_model = InvoicePayment(db_path)
         self.email_service = EmailService(db_path)
 
         # Check for overdue invoices
@@ -253,6 +256,16 @@ class InvoiceDashboardFrame(ttk.Frame):
         context_menu.add_cascade(label="Email", menu=email_menu)
 
         context_menu.add_separator()
+
+        # Payment options
+        context_menu.add_command(label="Record Payment",
+                                command=lambda s=status: self.record_payment(s),
+                                foreground="green")
+        context_menu.add_command(label="View Payment History",
+                                command=lambda s=status: self.view_payment_history(s))
+        context_menu.add_separator()
+
+        # Status options
         context_menu.add_command(label="Mark as Sent",
                                 command=lambda s=status: self.mark_as_sent(s))
         context_menu.add_command(label="Mark as Paid",
@@ -365,10 +378,40 @@ class InvoiceDashboardFrame(ttk.Frame):
             issue_date = invoice["issue_date"]
             due_date = invoice["due_date"]
 
+            # Check payment status
+            payment_status = ""
+            if invoice["status"] == Invoice.STATUS_PAID:
+                payment_status = "✓ "
+            elif invoice["status"] == Invoice.STATUS_SENT:
+                # Check if there are any partial payments
+                try:
+                    total_paid = self.invoice_payment_model.get_total_paid(invoice["id"])
+                    if total_paid > 0:
+                        payment_status = "⚠️ Partial "
+                except:
+                    pass
+
             # Add visual indicator for overdue invoices
             status_display = invoice["status"]
             if invoice["status"] == Invoice.STATUS_OVERDUE:
                 status_display = "⚠️ " + status_display
+
+            # Add payment status indicator
+            if payment_status:
+                status_display = payment_status + status_display
+
+            # Format total amount
+            total_amount = f"${invoice['total_amount']:.2f}"
+
+            # Add remaining balance if partially paid
+            try:
+                if invoice["status"] in [Invoice.STATUS_SENT, Invoice.STATUS_OVERDUE]:
+                    total_paid = self.invoice_payment_model.get_total_paid(invoice["id"])
+                    if total_paid > 0:
+                        remaining = invoice['total_amount'] - total_paid
+                        total_amount = f"${remaining:.2f} (of ${invoice['total_amount']:.2f})"
+            except:
+                pass
 
             values = (
                 invoice["id"],
@@ -377,7 +420,7 @@ class InvoiceDashboardFrame(ttk.Frame):
                 issue_date,
                 due_date,
                 status_display,
-                f"${invoice['total_amount']:.2f}"
+                total_amount
             )
 
             # Add to all invoices treeview
@@ -568,6 +611,69 @@ class InvoiceDashboardFrame(ttk.Frame):
     def cancel_invoice(self, status):
         """Cancel the selected invoice"""
         self.update_invoice_status(status, Invoice.STATUS_CANCELLED)
+
+    def record_payment(self, status):
+        """Record a payment for the selected invoice"""
+        # Get the treeview for the current status
+        treeview = getattr(self, f"invoice_tree_{status}")
+
+        selected_item = treeview.selection()
+        if not selected_item:
+            messagebox.showwarning("No Selection", "Please select an invoice to record payment.")
+            return
+
+        # Get invoice ID
+        invoice_id = treeview.item(selected_item[0], "values")[0]
+
+        # Get invoice data
+        invoice = self.invoice_model.get_by_id(invoice_id)
+        if not invoice:
+            messagebox.showerror("Error", f"Invoice with ID {invoice_id} not found")
+            return
+
+        # Check if invoice is in a valid state for payment
+        if invoice['status'] == Invoice.STATUS_DRAFT:
+            messagebox.showwarning("Invalid Status", "Cannot record payment for a draft invoice. Please mark it as sent first.")
+            return
+
+        if invoice['status'] == Invoice.STATUS_CANCELLED:
+            messagebox.showwarning("Invalid Status", "Cannot record payment for a cancelled invoice.")
+            return
+
+        if invoice['status'] == Invoice.STATUS_PAID:
+            # Check if there's any remaining balance
+            remaining = self.invoice_payment_model.get_remaining_balance(invoice_id)
+            if remaining <= 0:
+                messagebox.showinfo("Fully Paid", "This invoice is already fully paid.")
+                return
+
+        # Open payment form
+        self.open_payment_form(invoice_id)
+
+    def open_payment_form(self, invoice_id):
+        """Open the payment form for an invoice"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create payment frame
+        payment_key = f"invoice_payment_{self.company_name}_{invoice_id}"
+
+        if payment_key in main_app.screens:
+            # Remove existing payment frame
+            main_app.remove_screen(payment_key)
+
+        # Create new payment frame
+        payment_frame = InvoicePaymentFrame(
+            main_app,
+            self.company_name,
+            self.db_path,
+            self.return_to_invoices,
+            invoice_id
+        )
+        main_app.add_screen(payment_key, payment_frame)
+
+        # Show payment frame
+        main_app.show_screen(payment_key)
 
     def search_invoices(self):
         """Search invoices based on the search term"""
@@ -818,6 +924,163 @@ class InvoiceDashboardFrame(ttk.Frame):
 
         # Show email history frame
         main_app.show_screen(history_key)
+
+    def view_payment_history(self, status):
+        """View payment history for the selected invoice"""
+        # Get the treeview for the current status
+        treeview = getattr(self, f"invoice_tree_{status}")
+
+        selected_item = treeview.selection()
+        if not selected_item:
+            messagebox.showwarning("No Selection", "Please select an invoice to view payment history.")
+            return
+
+        # Get invoice ID
+        invoice_id = treeview.item(selected_item[0], "values")[0]
+
+        # Get invoice data
+        invoice = self.invoice_model.get_by_id(invoice_id)
+        if not invoice:
+            messagebox.showerror("Error", f"Invoice with ID {invoice_id} not found")
+            return
+
+        # Get payment history
+        payments = self.invoice_payment_model.get_payments_for_invoice(invoice_id)
+
+        # Show payment history in a dialog
+        self.show_payment_history_dialog(invoice, payments)
+
+    def show_payment_history_dialog(self, invoice, payments):
+        """Show payment history in a dialog"""
+        # Create dialog
+        dialog = tk.Toplevel(self)
+        dialog.title(f"Payment History - Invoice {invoice['invoice_number']}")
+        dialog.geometry("700x400")
+        dialog.transient(self)
+        dialog.grab_set()
+
+        # Create main frame
+        main_frame = ttk.Frame(dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Header
+        header_frame = ttk.Frame(main_frame)
+        header_frame.pack(fill="x", pady=(0, 20))
+
+        title_label = ttk.Label(header_frame, text=f"Payment History - Invoice {invoice['invoice_number']}",
+                              font=("Segoe UI", 14, "bold"))
+        title_label.pack(side="left")
+
+        # Invoice details
+        details_frame = ttk.LabelFrame(main_frame, text="Invoice Details", padding=10)
+        details_frame.pack(fill="x", pady=(0, 20))
+
+        # Create grid for invoice details
+        ttk.Label(details_frame, text="Invoice Number:").grid(row=0, column=0, sticky="w", padx=5, pady=2)
+        ttk.Label(details_frame, text=invoice['invoice_number'], font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
+
+        ttk.Label(details_frame, text="Total Amount:").grid(row=0, column=2, sticky="w", padx=5, pady=2)
+        ttk.Label(details_frame, text=f"${invoice['total_amount']:.2f}", font=("Segoe UI", 10, "bold")).grid(row=0, column=3, sticky="w", padx=5, pady=2)
+
+        ttk.Label(details_frame, text="Status:").grid(row=1, column=0, sticky="w", padx=5, pady=2)
+        ttk.Label(details_frame, text=invoice['status']).grid(row=1, column=1, sticky="w", padx=5, pady=2)
+
+        # Calculate total paid and remaining
+        total_paid = self.invoice_payment_model.get_total_paid(invoice['id'])
+        remaining = invoice['total_amount'] - total_paid
+
+        ttk.Label(details_frame, text="Amount Paid:").grid(row=1, column=2, sticky="w", padx=5, pady=2)
+        ttk.Label(details_frame, text=f"${total_paid:.2f}", foreground="green").grid(row=1, column=3, sticky="w", padx=5, pady=2)
+
+        ttk.Label(details_frame, text="Remaining:").grid(row=2, column=2, sticky="w", padx=5, pady=2)
+        ttk.Label(details_frame, text=f"${remaining:.2f}",
+                foreground="red" if remaining > 0 else "green").grid(row=2, column=3, sticky="w", padx=5, pady=2)
+
+        # Payments list
+        payments_frame = ttk.LabelFrame(main_frame, text="Payment History", padding=10)
+        payments_frame.pack(fill="both", expand=True, pady=(0, 20))
+
+        # Create treeview for payments
+        columns = ("id", "date", "amount", "method", "notes", "transaction")
+
+        tree_frame = ttk.Frame(payments_frame)
+        tree_frame.pack(fill="both", expand=True)
+
+        scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical")
+        scrollbar_x = ttk.Scrollbar(tree_frame, orient="horizontal")
+
+        payments_tree = ttk.Treeview(
+            tree_frame,
+            columns=columns,
+            show="headings",
+            yscrollcommand=scrollbar_y.set,
+            xscrollcommand=scrollbar_x.set
+        )
+
+        scrollbar_y.config(command=payments_tree.yview)
+        scrollbar_x.config(command=payments_tree.xview)
+
+        scrollbar_y.pack(side="right", fill="y")
+        scrollbar_x.pack(side="bottom", fill="x")
+        payments_tree.pack(fill="both", expand=True)
+
+        # Configure columns
+        payments_tree.heading("id", text="ID")
+        payments_tree.heading("date", text="Payment Date")
+        payments_tree.heading("amount", text="Amount")
+        payments_tree.heading("method", text="Method")
+        payments_tree.heading("notes", text="Notes")
+        payments_tree.heading("transaction", text="Transaction")
+
+        payments_tree.column("id", width=50, stretch=False)
+        payments_tree.column("date", width=100)
+        payments_tree.column("amount", width=100, anchor="e")
+        payments_tree.column("method", width=100)
+        payments_tree.column("notes", width=200)
+        payments_tree.column("transaction", width=100)
+
+        # Add payments to treeview
+        if not payments:
+            payments_tree.insert("", "end", values=("", "No payments recorded", "", "", "", ""))
+        else:
+            for payment in payments:
+                # Format transaction info
+                transaction_info = f"ID: {payment['transaction_id']}" if payment['transaction_id'] else "N/A"
+
+                values = (
+                    payment['id'],
+                    payment['payment_date'],
+                    f"${payment['amount']:.2f}",
+                    payment['payment_method'],
+                    payment['notes'] or "",
+                    transaction_info
+                )
+
+                payments_tree.insert("", "end", values=values)
+
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x")
+
+        close_button = ttk.Button(
+            button_frame,
+            text="Close",
+            command=dialog.destroy,
+            width=10
+        )
+        close_button.pack(side="right", padx=5)
+
+        record_button = ttk.Button(
+            button_frame,
+            text="Record New Payment",
+            command=lambda: [dialog.destroy(), self.open_payment_form(invoice['id'])],
+            bootstyle=SUCCESS,
+            width=20
+        )
+
+        # Only show record button if there's a remaining balance
+        if remaining > 0:
+            record_button.pack(side="right", padx=5)
 
     def open_email_settings(self):
         """Open the email settings screen"""

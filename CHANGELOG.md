@@ -1,5 +1,48 @@
 # Cashbook Application Update Log
 
+## May 21, 2025
+
+- Leave day
+
+## May 20, 2025
+
+### Test Case Improvements
+
+- Added comprehensive test cases for invoice payment functionality:
+  - Created TestInvoicePayment test suite with test cases for payment processing
+  - Added tests for partial payment handling and remaining balance calculation
+  - Implemented tests for invoice status updates based on payment status
+  - Created tests for payment history retrieval and display
+  - Added validation tests for payment amounts and methods
+- Fixed existing test issues related to invoice management:
+  - Updated mock objects to support payment-related methods
+  - Fixed test database setup to include invoice_payments table
+  - Enhanced test data generation for payment scenarios
+- Increased overall test coverage for the invoice system
+- Updated test documentation with new test cases and expected results
+
+## May 19, 2025
+
+### Invoice Payment Processing Implementation
+
+- Implemented Phase 7.4 - Payment Processing:
+  - Created comprehensive payment processing system for invoices:
+    - Implemented payment entry form with amount, date, and payment method selection
+    - Created link between invoices and transactions with automatic transaction creation
+    - Added partial payment handling with remaining balance tracking
+    - Implemented payment method tracking (cash, check, credit card, bank transfer, etc.)
+    - Created payment confirmation workflow with validation and error handling
+  - Enhanced invoice management with payment-related features:
+    - Added "Record Payment" option to invoice context menu
+    - Implemented "View Payment History" functionality with detailed payment information
+    - Added visual indicators for payment status (paid, partial payment)
+    - Updated invoice status based on payment status (partial, full)
+    - Enhanced invoice display with remaining balance information
+  - Created database structure for payment tracking:
+    - Added invoice_payments table with comprehensive payment details
+    - Implemented proper foreign key relationships to invoices and transactions
+    - Created methods for calculating total paid and remaining balance
+
 ## May 16, 2025
 
 ### Invoice Management System Implementation
