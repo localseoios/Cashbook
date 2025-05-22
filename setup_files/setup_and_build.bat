@@ -22,7 +22,7 @@ if %ERRORLEVEL% neq 0 (
 )
 
 echo Step 3: Building the executable...
-pyinstaller --clean cashbook.spec
+pyinstaller --clean setup_files/cashbook.spec
 if %ERRORLEVEL% neq 0 (
     echo Error building the executable. Please check the output for details.
     pause
@@ -44,7 +44,7 @@ if %ERRORLEVEL% neq 0 (
     echo Or open cashbook_installer.iss with Inno Setup Compiler and click Build.
 ) else (
     echo Inno Setup found. Creating installer...
-    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" cashbook_installer.iss
+    "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup_files/cashbook_installer.iss
     if %ERRORLEVEL% neq 0 (
         echo Error creating the installer. Please check the output for details.
     ) else (

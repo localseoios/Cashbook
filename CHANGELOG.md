@@ -12,6 +12,15 @@
   - Fixed build process to correctly include all necessary files and directories
   - Enhanced error handling in build scripts for better troubleshooting
   - Added comprehensive module imports to ensure all dependencies are included
+- Organized distribution files:
+  - Moved all setup and build files to dedicated setup_files folder
+  - Updated build scripts to work with new file organization
+  - Created comprehensive documentation for distribution process
+  - Added .gitignore entries for build artifacts (dist/, build/)
+- Prepared for GitHub release:
+  - Created detailed release notes and description
+  - Added proper attribution and licensing information
+  - Organized project structure for public distribution
 - Added developer attribution throughout the application:
   - Updated About dialog to include developer information
   - Added developer name to application title

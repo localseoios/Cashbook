@@ -18,7 +18,7 @@ call build_exe.bat
 
 echo.
 echo Step 2: Creating the installer...
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" cashbook_installer.iss
+"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup_files/cashbook_installer.iss
 
 echo.
 echo ===================================================

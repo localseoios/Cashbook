@@ -25,7 +25,7 @@ if exist "dist" (
 
 REM Build the executable
 echo Building executable with PyInstaller...
-pyinstaller --clean cashbook.spec
+pyinstaller --clean setup_files/cashbook.spec
 if %ERRORLEVEL% neq 0 (
     echo.
     echo ===================================================
