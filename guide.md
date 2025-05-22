@@ -352,10 +352,46 @@ cashbook/
 
 ### 9.4 Application Packaging (5 hours)
 
-- [ ] Set up PyInstaller configuration
-- [ ] Create application installer
+- [x] Set up PyInstaller configuration
+- [x] Create application installer
 - [ ] Implement automatic updates framework
 - [ ] Add version information and changelog
 - [ ] Create installation documentation
 
-## Total Project: Approximately 180-230 hours
+## Phase 10: Enhancements (25-30 hours)
+
+### 10.1 Advanced Double-Entry Accounting (10 hours)
+
+- [ ] Implement proper chart of accounts with standard accounting classifications:
+  - [ ] Replace simplified account types with proper accounting categories (Assets, Liabilities, Equity, Revenue, Expenses)
+  - [ ] Create account hierarchy with parent-child relationships
+  - [ ] Add account numbering system following accounting standards
+- [ ] Enforce accounting equation (Assets = Liabilities + Equity):
+  - [ ] Implement proper equity account tracking
+  - [ ] Add automatic validation to ensure accounting equation balance
+  - [ ] Create trial balance report to verify equation integrity
+- [ ] Improve transaction processing:
+  - [ ] Redesign journal entry system to store multiple lines in a single transaction
+  - [ ] Implement proper double-entry validation at the database level
+  - [ ] Add transaction tagging for audit trail purposes
+
+### 10.2 Advanced Financial Reporting (8 hours)
+
+- [ ] Create comprehensive financial statements:
+  - [ ] Implement proper balance sheet with assets, liabilities and equity sections
+  - [ ] Create income statement with revenue and expense classifications
+  - [ ] Add statement of cash flows with operating, investing, and financing activities
+- [ ] Implement comparative financial reporting:
+  - [ ] Add year-over-year comparison functionality
+  - [ ] Create budget vs. actual reporting
+  - [ ] Implement financial ratio calculations and analysis
+
+### 10.3 Multi-Currency Support (7 hours)
+
+- [ ] Implement comprehensive multi-currency functionality:
+  - [ ] Add exchange rate management
+  - [ ] Create currency conversion for transactions
+  - [ ] Implement unrealized/realized gain/loss tracking
+  - [ ] Add multi-currency reporting with base currency conversion
+
+## Total Project: Approximately 205-260 hours

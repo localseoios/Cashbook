@@ -86,7 +86,14 @@ class MainApplication(tk.Tk):
         print("File opened")
 
     def show_about(self):
-        tk.messagebox.showinfo("About", "Cashbook Application v1.0")
+        about_text = """Cashbook Application v1.0
+
+Developed by: Akash Hasendra
+Company: LocalSEO.lk
+Website: https://localseo.lk
+
+© 2025 All Rights Reserved"""
+        tk.messagebox.showinfo("About Cashbook", about_text)
 
 if __name__ == "__main__":
     app = MainApplication()
