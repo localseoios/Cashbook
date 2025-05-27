@@ -1,5 +1,75 @@
 # Cashbook Application Update Log
 
+## May 26, 2025
+### Advanced Double-Entry Accounting Implementation (Phase 10.1)
+
+- Implemented comprehensive chart of accounts system with proper accounting classifications:
+  - Enhanced Account model with standard accounting classifications (Assets, Liabilities, Equity, Revenue, Expenses)
+  - Added account hierarchy support with parent-child relationships
+  - Implemented account numbering system following accounting standards
+  - Created ChartOfAccounts model for managing hierarchical account structure
+  - Added methods for determining normal balance sides (debit/credit) for each account type
+- Enhanced account management with proper accounting features:
+  - Updated AccountManagementFrame to support new classification-based account types
+  - Added classification dropdown with dynamic account type selection
+  - Implemented account number field for proper chart organization
+  - Enhanced account display with classification and number columns
+- Created Chart of Accounts management interface:
+  - Designed ChartOfAccountsFrame for viewing and managing account hierarchy
+  - Added standard chart of accounts initialization for small businesses
+  - Implemented accounting equation validation (Assets = Liabilities + Equity)
+  - Created hierarchical tree view for better account organization
+- Implemented Trial Balance reporting system:
+  - Created TrialBalance model for generating trial balance reports
+  - Designed TrialBalanceFrame for interactive trial balance generation
+  - Added trial balance validation to ensure debits equal credits
+  - Implemented CSV export functionality for trial balance reports
+  - Added date-specific trial balance generation with historical accuracy
+- Enhanced database structure for advanced accounting:
+  - Updated accounts table with new fields (classification, account_number, parent_id, is_active)
+  - Created chart_of_accounts table for hierarchy management
+  - Implemented proper foreign key relationships for account hierarchy
+  - Added database migration support for existing installations
+
+## May 25, 2025
+
+### Payment Processing Enhancements
+
+- Enhanced invoice payment system with advanced features:
+  - Added payment validation and error handling improvements
+  - Implemented payment history dialog with detailed transaction information
+  - Enhanced payment status indicators in invoice dashboard
+  - Added support for payment method tracking and notes
+  - Improved partial payment handling with remaining balance calculations
+- Updated payment processing workflow:
+  - Added automatic transaction creation when payments are recorded
+  - Implemented proper invoice status updates based on payment status
+  - Enhanced payment confirmation with detailed success messages
+  - Added payment deletion functionality with status rollback
+
+## May 23, 2025
+
+### Invoice Payment Processing Implementation
+
+- Implemented comprehensive payment processing system for invoices:
+  - Created InvoicePayment model for managing payment data
+  - Designed InvoicePaymentFrame for user-friendly payment entry
+  - Added payment entry form with amount, date, and payment method selection
+  - Implemented link between invoices and transactions with automatic transaction creation
+  - Added partial payment handling with remaining balance tracking
+  - Created payment method tracking (cash, check, credit card, bank transfer, etc.)
+  - Implemented payment confirmation workflow with validation and error handling
+- Enhanced invoice management with payment-related features:
+  - Added "Record Payment" option to invoice context menu
+  - Implemented "View Payment History" functionality with detailed payment information
+  - Added visual indicators for payment status (paid, partial payment)
+  - Updated invoice status based on payment status (partial, full)
+  - Enhanced invoice display with remaining balance information
+- Created database structure for payment tracking:
+  - Added invoice_payments table with comprehensive payment details
+  - Implemented proper foreign key relationships to invoices and transactions
+  - Created methods for calculating total paid and remaining balance
+
 ## May 22, 2025
 
 ### Application Distribution Improvements
@@ -39,7 +109,7 @@
 
 - Leave day
 
-## May 20, 2025
+## May 19, 2025
 
 ### Test Case Improvements
 
@@ -55,28 +125,6 @@
   - Enhanced test data generation for payment scenarios
 - Increased overall test coverage for the invoice system
 - Updated test documentation with new test cases and expected results
-
-## May 19, 2025
-
-### Invoice Payment Processing Implementation
-
-- Implemented Phase 7.4 - Payment Processing:
-  - Created comprehensive payment processing system for invoices:
-    - Implemented payment entry form with amount, date, and payment method selection
-    - Created link between invoices and transactions with automatic transaction creation
-    - Added partial payment handling with remaining balance tracking
-    - Implemented payment method tracking (cash, check, credit card, bank transfer, etc.)
-    - Created payment confirmation workflow with validation and error handling
-  - Enhanced invoice management with payment-related features:
-    - Added "Record Payment" option to invoice context menu
-    - Implemented "View Payment History" functionality with detailed payment information
-    - Added visual indicators for payment status (paid, partial payment)
-    - Updated invoice status based on payment status (partial, full)
-    - Enhanced invoice display with remaining balance information
-  - Created database structure for payment tracking:
-    - Added invoice_payments table with comprehensive payment details
-    - Implemented proper foreign key relationships to invoices and transactions
-    - Created methods for calculating total paid and remaining balance
 
 ## May 16, 2025
 

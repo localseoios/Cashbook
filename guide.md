@@ -282,13 +282,13 @@ cashbook/
 - [x] Implement invoice duplication feature
 - [x] Add email functionality for invoices
 
-### 7.4 Payment Processing (6 hours)
+### 7.4 Payment Processing (6 hours) - DONE
 
-- [ ] Design payment entry form
-- [ ] Create link between invoices and transactions
-- [ ] Implement partial payment handling
-- [ ] Add payment method tracking
-- [ ] Create payment confirmation workflow
+- [x] Design payment entry form
+- [x] Create link between invoices and transactions
+- [x] Implement partial payment handling
+- [x] Add payment method tracking
+- [x] Create payment confirmation workflow
 
 ## Phase 8: User Experience Improvements (15-20 hours)
 
@@ -360,16 +360,16 @@ cashbook/
 
 ## Phase 10: Enhancements (25-30 hours)
 
-### 10.1 Advanced Double-Entry Accounting (10 hours)
+### 10.1 Advanced Double-Entry Accounting (10 hours) - DONE
 
-- [ ] Implement proper chart of accounts with standard accounting classifications:
-  - [ ] Replace simplified account types with proper accounting categories (Assets, Liabilities, Equity, Revenue, Expenses)
-  - [ ] Create account hierarchy with parent-child relationships
-  - [ ] Add account numbering system following accounting standards
-- [ ] Enforce accounting equation (Assets = Liabilities + Equity):
-  - [ ] Implement proper equity account tracking
-  - [ ] Add automatic validation to ensure accounting equation balance
-  - [ ] Create trial balance report to verify equation integrity
+- [x] Implement proper chart of accounts with standard accounting classifications:
+  - [x] Replace simplified account types with proper accounting categories (Assets, Liabilities, Equity, Revenue, Expenses)
+  - [x] Create account hierarchy with parent-child relationships
+  - [x] Add account numbering system following accounting standards
+- [x] Enforce accounting equation (Assets = Liabilities + Equity):
+  - [x] Implement proper equity account tracking
+  - [x] Add automatic validation to ensure accounting equation balance
+  - [x] Create trial balance report to verify equation integrity
 - [ ] Improve transaction processing:
   - [ ] Redesign journal entry system to store multiple lines in a single transaction
   - [ ] Implement proper double-entry validation at the database level

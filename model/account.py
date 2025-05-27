@@ -7,9 +7,44 @@ from model.base_model import BaseModel
 class Account(BaseModel):
     """
     Class for handling account operations
-    Represents financial accounts in the cashbook system
+    Represents financial accounts in the cashbook system with proper accounting classifications
     """
-    def __init__(self, db_path, id=None, name=None, type=None, currency=None, opening_balance=0.0, current_balance=0.0):
+
+    # Account Classifications (Standard Accounting Categories)
+    CLASSIFICATION_ASSET = "Asset"
+    CLASSIFICATION_LIABILITY = "Liability"
+    CLASSIFICATION_EQUITY = "Equity"
+    CLASSIFICATION_REVENUE = "Revenue"
+    CLASSIFICATION_EXPENSE = "Expense"
+
+    # Account Types by Classification
+    ASSET_TYPES = {
+        "Current Assets": ["Cash", "Checking Account", "Savings Account", "Petty Cash", "Accounts Receivable", "Inventory", "Prepaid Expenses"],
+        "Fixed Assets": ["Equipment", "Furniture", "Buildings", "Land", "Vehicles", "Accumulated Depreciation"]
+    }
+
+    LIABILITY_TYPES = {
+        "Current Liabilities": ["Accounts Payable", "Accrued Expenses", "Short-term Loans", "Credit Cards", "Sales Tax Payable"],
+        "Long-term Liabilities": ["Long-term Loans", "Mortgages", "Bonds Payable"]
+    }
+
+    EQUITY_TYPES = {
+        "Owner's Equity": ["Owner's Capital", "Retained Earnings", "Owner's Drawings"]
+    }
+
+    REVENUE_TYPES = {
+        "Operating Revenue": ["Sales Revenue", "Service Revenue", "Interest Income", "Rental Income"],
+        "Other Revenue": ["Gain on Sale of Assets", "Miscellaneous Income"]
+    }
+
+    EXPENSE_TYPES = {
+        "Operating Expenses": ["Cost of Goods Sold", "Salaries Expense", "Rent Expense", "Utilities Expense", "Office Supplies", "Insurance Expense"],
+        "Administrative Expenses": ["Professional Fees", "Bank Charges", "Depreciation Expense"],
+        "Other Expenses": ["Interest Expense", "Loss on Sale of Assets"]
+    }
+
+    def __init__(self, db_path, id=None, name=None, type=None, currency=None, opening_balance=0.0, current_balance=0.0,
+                 classification=None, account_number=None, parent_id=None, is_active=True):
         super().__init__(db_path)
         self.id = id
         self.name = name
@@ -17,12 +52,17 @@ class Account(BaseModel):
         self.currency = currency
         self.opening_balance = opening_balance
         self.current_balance = current_balance
+        self.classification = classification
+        self.account_number = account_number
+        self.parent_id = parent_id
+        self.is_active = is_active
 
     def table_name(self):
         return "accounts"
 
     def fields(self):
-        return ["id", "name", "type", "currency", "opening_balance", "current_balance", "description", "created_date"]
+        return ["id", "name", "type", "currency", "opening_balance", "current_balance", "description", "created_date",
+                "classification", "account_number", "parent_id", "is_active"]
 
     def primary_key(self):
         return "id"
@@ -42,7 +82,64 @@ class Account(BaseModel):
     def __str__(self):
         return f"Account({self.name}, {self.type}, Balance: {self.current_balance} {self.currency})"
 
-    def create_account(self, name, account_type, currency, opening_balance=0.0, description=""):
+    @classmethod
+    def get_all_classifications(cls):
+        """Get all account classifications"""
+        return [
+            cls.CLASSIFICATION_ASSET,
+            cls.CLASSIFICATION_LIABILITY,
+            cls.CLASSIFICATION_EQUITY,
+            cls.CLASSIFICATION_REVENUE,
+            cls.CLASSIFICATION_EXPENSE
+        ]
+
+    @classmethod
+    def get_types_for_classification(cls, classification):
+        """Get account types for a specific classification"""
+        if classification == cls.CLASSIFICATION_ASSET:
+            return cls.ASSET_TYPES
+        elif classification == cls.CLASSIFICATION_LIABILITY:
+            return cls.LIABILITY_TYPES
+        elif classification == cls.CLASSIFICATION_EQUITY:
+            return cls.EQUITY_TYPES
+        elif classification == cls.CLASSIFICATION_REVENUE:
+            return cls.REVENUE_TYPES
+        elif classification == cls.CLASSIFICATION_EXPENSE:
+            return cls.EXPENSE_TYPES
+        else:
+            return {}
+
+    @classmethod
+    def get_classification_for_type(cls, account_type):
+        """Get the classification for a specific account type"""
+        all_types = {
+            **{t: cls.CLASSIFICATION_ASSET for subcat in cls.ASSET_TYPES.values() for t in subcat},
+            **{t: cls.CLASSIFICATION_LIABILITY for subcat in cls.LIABILITY_TYPES.values() for t in subcat},
+            **{t: cls.CLASSIFICATION_EQUITY for subcat in cls.EQUITY_TYPES.values() for t in subcat},
+            **{t: cls.CLASSIFICATION_REVENUE for subcat in cls.REVENUE_TYPES.values() for t in subcat},
+            **{t: cls.CLASSIFICATION_EXPENSE for subcat in cls.EXPENSE_TYPES.values() for t in subcat}
+        }
+        return all_types.get(account_type, None)
+
+    def get_normal_balance_side(self):
+        """Get the normal balance side for this account (debit or credit)"""
+        if self.classification in [self.CLASSIFICATION_ASSET, self.CLASSIFICATION_EXPENSE]:
+            return "debit"
+        elif self.classification in [self.CLASSIFICATION_LIABILITY, self.CLASSIFICATION_EQUITY, self.CLASSIFICATION_REVENUE]:
+            return "credit"
+        else:
+            return "debit"  # Default to debit
+
+    def is_debit_account(self):
+        """Check if this is a debit account"""
+        return self.get_normal_balance_side() == "debit"
+
+    def is_credit_account(self):
+        """Check if this is a credit account"""
+        return self.get_normal_balance_side() == "credit"
+
+    def create_account(self, name, account_type, currency, opening_balance=0.0, description="",
+                      classification=None, account_number=None, parent_id=None):
         """Create a new account in the database"""
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
@@ -53,12 +150,18 @@ class Account(BaseModel):
 
             current_date = datetime.now().strftime("%Y-%m-%d")
 
+            # Auto-determine classification if not provided
+            if not classification:
+                classification = self.get_classification_for_type(account_type)
+
             # Insert the account
             cursor.execute('''
                 INSERT INTO accounts
-                (name, type, currency, opening_balance, current_balance, description, created_date)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', (name, account_type, currency, opening_balance, opening_balance, description, current_date))
+                (name, type, currency, opening_balance, current_balance, description, created_date,
+                 classification, account_number, parent_id, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (name, account_type, currency, opening_balance, opening_balance, description, current_date,
+                  classification, account_number, parent_id, True))
 
             account_id = cursor.lastrowid
 
@@ -91,7 +194,8 @@ class Account(BaseModel):
 
             cursor.execute('''
                 SELECT id, name, type, currency, opening_balance,
-                       current_balance, description, created_date
+                       current_balance, description, created_date,
+                       classification, account_number, parent_id, is_active
                 FROM accounts WHERE id = ?
             ''', (account_id,))
 
@@ -106,7 +210,11 @@ class Account(BaseModel):
                     'opening_balance': account[4],
                     'current_balance': account[5],
                     'description': account[6],
-                    'created_date': account[7]
+                    'created_date': account[7],
+                    'classification': account[8],
+                    'account_number': account[9],
+                    'parent_id': account[10],
+                    'is_active': account[11]
                 }
             return None
 
@@ -125,9 +233,10 @@ class Account(BaseModel):
 
             cursor.execute('''
                 SELECT id, name, type, currency, opening_balance,
-                       current_balance, description, created_date
+                       current_balance, description, created_date,
+                       classification, account_number, parent_id, is_active
                 FROM accounts
-                ORDER BY name
+                ORDER BY account_number, name
             ''')
 
             accounts = []
@@ -140,7 +249,11 @@ class Account(BaseModel):
                     'opening_balance': row[4],
                     'current_balance': row[5],
                     'description': row[6],
-                    'created_date': row[7]
+                    'created_date': row[7],
+                    'classification': row[8],
+                    'account_number': row[9],
+                    'parent_id': row[10],
+                    'is_active': row[11]
                 })
 
             return accounts
