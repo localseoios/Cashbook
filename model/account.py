@@ -119,7 +119,19 @@ class Account(BaseModel):
             **{t: cls.CLASSIFICATION_REVENUE for subcat in cls.REVENUE_TYPES.values() for t in subcat},
             **{t: cls.CLASSIFICATION_EXPENSE for subcat in cls.EXPENSE_TYPES.values() for t in subcat}
         }
-        return all_types.get(account_type, None)
+
+        # Handle backward compatibility with old account types
+        legacy_mappings = {
+            "Checking": cls.CLASSIFICATION_ASSET,
+            "Savings": cls.CLASSIFICATION_ASSET,
+            "Cash": cls.CLASSIFICATION_ASSET,
+            "Investment": cls.CLASSIFICATION_ASSET,
+            "Credit Card": cls.CLASSIFICATION_LIABILITY,
+            "Other": cls.CLASSIFICATION_ASSET  # Default to asset for "Other"
+        }
+
+        # First try the new comprehensive mapping, then fall back to legacy
+        return all_types.get(account_type) or legacy_mappings.get(account_type, cls.CLASSIFICATION_ASSET)
 
     def get_normal_balance_side(self):
         """Get the normal balance side for this account (debit or credit)"""
@@ -138,6 +150,39 @@ class Account(BaseModel):
         """Check if this is a credit account"""
         return self.get_normal_balance_side() == "credit"
 
+    def _ensure_new_columns_exist(self, cursor):
+        """Ensure new columns exist in the accounts table for backward compatibility"""
+        try:
+            # Check if new columns exist, if not add them
+            cursor.execute("PRAGMA table_info(accounts)")
+            columns = [column[1] for column in cursor.fetchall()]
+
+            if 'classification' not in columns:
+                cursor.execute("ALTER TABLE accounts ADD COLUMN classification TEXT")
+
+            if 'account_number' not in columns:
+                cursor.execute("ALTER TABLE accounts ADD COLUMN account_number TEXT")
+
+            if 'parent_id' not in columns:
+                cursor.execute("ALTER TABLE accounts ADD COLUMN parent_id INTEGER")
+
+            if 'is_active' not in columns:
+                cursor.execute("ALTER TABLE accounts ADD COLUMN is_active BOOLEAN DEFAULT 1")
+
+            # Update existing accounts with classifications if they don't have them
+            cursor.execute("SELECT id, type, classification FROM accounts WHERE classification IS NULL OR classification = ''")
+            accounts_to_update = cursor.fetchall()
+
+            for account_id, account_type, classification in accounts_to_update:
+                if not classification:
+                    new_classification = self.get_classification_for_type(account_type)
+                    if new_classification:
+                        cursor.execute("UPDATE accounts SET classification = ? WHERE id = ?", (new_classification, account_id))
+
+        except sqlite3.Error as e:
+            print(f"Error adding columns: {e}")
+            # Continue anyway - the columns might already exist
+
     def create_account(self, name, account_type, currency, opening_balance=0.0, description="",
                       classification=None, account_number=None, parent_id=None):
         """Create a new account in the database"""
@@ -147,6 +192,9 @@ class Account(BaseModel):
 
             # Enable foreign keys
             cursor.execute("PRAGMA foreign_keys = ON")
+
+            # First, check if new columns exist and add them if they don't
+            self._ensure_new_columns_exist(cursor)
 
             current_date = datetime.now().strftime("%Y-%m-%d")
 
@@ -192,6 +240,9 @@ class Account(BaseModel):
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
 
+            # First, check if new columns exist and add them if they don't
+            self._ensure_new_columns_exist(cursor)
+
             cursor.execute('''
                 SELECT id, name, type, currency, opening_balance,
                        current_balance, description, created_date,
@@ -230,6 +281,9 @@ class Account(BaseModel):
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
+
+            # First, check if new columns exist and add them if they don't
+            self._ensure_new_columns_exist(cursor)
 
             cursor.execute('''
                 SELECT id, name, type, currency, opening_balance,

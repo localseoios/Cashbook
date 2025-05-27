@@ -1,7 +1,8 @@
 import sqlite3
 from datetime import datetime
-from model.base_model import BaseModel
+
 from model.account import Account
+from model.base_model import BaseModel
 
 
 class TrialBalance(BaseModel):
@@ -25,12 +26,12 @@ class TrialBalance(BaseModel):
             as_of_date = datetime.now().strftime("%Y-%m-%d")
 
         try:
-            conn = self.get_connection()
+            conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
 
             # Get all accounts with their balances
             query = '''
-            SELECT 
+            SELECT
                 a.id,
                 a.account_number,
                 a.name as account_name,
@@ -39,14 +40,14 @@ class TrialBalance(BaseModel):
                 a.current_balance,
                 COALESCE(
                     (SELECT SUM(
-                        CASE 
+                        CASE
                             WHEN t.type = 'income' OR t.type = 'initial' THEN t.amount
                             WHEN t.type = 'expense' THEN -t.amount
                             ELSE 0
                         END
                     )
-                    FROM transactions t 
-                    WHERE t.account_id = a.id 
+                    FROM transactions t
+                    WHERE t.account_id = a.id
                     AND t.date <= ?), 0
                 ) as calculated_balance
             FROM accounts a
@@ -63,10 +64,10 @@ class TrialBalance(BaseModel):
 
             for account in accounts:
                 account_id, account_number, account_name, classification, account_type, current_balance, calculated_balance = account
-                
+
                 # Use calculated balance based on transactions up to the date
                 balance = calculated_balance + (account[4] if account[4] else 0)  # opening_balance would be at index 4 if we selected it
-                
+
                 # Determine if this account normally has a debit or credit balance
                 if classification in ['Asset', 'Expense']:
                     # Debit accounts
@@ -119,13 +120,13 @@ class TrialBalance(BaseModel):
     def generate_trial_balance_by_classification(self, as_of_date=None):
         """Generate trial balance grouped by account classification"""
         trial_balance = self.generate_trial_balance(as_of_date)
-        
+
         # Group by classification
         classifications = {}
         for account in trial_balance['accounts']:
             if account['account_name'] == 'TOTALS':
                 continue
-                
+
             classification = account['classification']
             if classification not in classifications:
                 classifications[classification] = {
@@ -133,7 +134,7 @@ class TrialBalance(BaseModel):
                     'total_debits': 0.0,
                     'total_credits': 0.0
                 }
-            
+
             classifications[classification]['accounts'].append(account)
             classifications[classification]['total_debits'] += account['debit_balance']
             classifications[classification]['total_credits'] += account['credit_balance']
@@ -150,7 +151,7 @@ class TrialBalance(BaseModel):
     def validate_trial_balance(self, as_of_date=None):
         """Validate that the trial balance is in balance"""
         trial_balance = self.generate_trial_balance(as_of_date)
-        
+
         validation_result = {
             'is_balanced': trial_balance['is_balanced'],
             'total_debits': trial_balance['total_debits'],
@@ -173,13 +174,13 @@ class TrialBalance(BaseModel):
     def get_account_activity_summary(self, account_id, start_date=None, end_date=None):
         """Get activity summary for a specific account"""
         try:
-            conn = self.get_connection()
+            conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
 
             # Build date filter
             date_filter = ""
             params = [account_id]
-            
+
             if start_date and end_date:
                 date_filter = "AND t.date BETWEEN ? AND ?"
                 params.extend([start_date, end_date])
@@ -191,7 +192,7 @@ class TrialBalance(BaseModel):
                 params.append(end_date)
 
             query = f'''
-            SELECT 
+            SELECT
                 COUNT(*) as transaction_count,
                 SUM(CASE WHEN t.type = 'income' OR t.type = 'initial' THEN t.amount ELSE 0 END) as total_debits,
                 SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END) as total_credits,
@@ -235,7 +236,7 @@ class TrialBalance(BaseModel):
             aging_periods = [30, 60, 90, 120]  # Default aging periods in days
 
         trial_balance = self.generate_trial_balance(as_of_date)
-        
+
         # For now, return the regular trial balance
         # In a full implementation, this would analyze transaction dates
         # and age the balances accordingly
@@ -244,13 +245,13 @@ class TrialBalance(BaseModel):
     def export_trial_balance_to_csv(self, file_path, as_of_date=None):
         """Export trial balance to CSV file"""
         import csv
-        
+
         trial_balance = self.generate_trial_balance(as_of_date)
-        
+
         with open(file_path, 'w', newline='', encoding='utf-8') as csvfile:
             fieldnames = ['Account Number', 'Account Name', 'Classification', 'Debit Balance', 'Credit Balance']
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-            
+
             writer.writeheader()
             writer.writerow({
                 'Account Number': '',
@@ -260,7 +261,7 @@ class TrialBalance(BaseModel):
                 'Credit Balance': ''
             })
             writer.writerow({})  # Empty row
-            
+
             for account in trial_balance['accounts']:
                 writer.writerow({
                     'Account Number': account['account_number'],
@@ -269,5 +270,5 @@ class TrialBalance(BaseModel):
                     'Debit Balance': f"${account['debit_balance']:.2f}" if account['debit_balance'] > 0 else '',
                     'Credit Balance': f"${account['credit_balance']:.2f}" if account['credit_balance'] > 0 else ''
                 })
-        
+
         return file_path
