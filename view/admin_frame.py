@@ -67,6 +67,13 @@ class AdminFrame(ttk.Frame):
                               font=("Segoe UI", 10), bootstyle="secondary")
         date_label.pack(side="left", padx=(0, 15))
 
+        # Settings button
+        settings_button = ttk.Button(controls_frame, text="⚙️ Settings",
+                                    command=self.quick_access_settings,
+                                    bootstyle=INFO)
+        settings_button.pack(side="right", padx=(0, 10))
+        ToolTip(settings_button, text="Quick access to Application Settings")
+
         # Logout button with icon
         logout_button = ttk.Button(controls_frame, text="Logout",
                                   command=self.logout_callback,
@@ -177,6 +184,11 @@ class AdminFrame(ttk.Frame):
         # Double-click to edit
         self.user_tree.bind("<Double-1>", lambda _: self.edit_user())
 
+        # Application Settings Tab
+        settings_tab = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(settings_tab, text="Application Settings")
+        self.create_settings_tab(settings_tab)
+
         # Companies Tab
         companies_tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(companies_tab, text="Companies")
@@ -271,6 +283,118 @@ class AdminFrame(ttk.Frame):
 
         # Double-click to view company
         self.company_tree.bind("<Double-1>", lambda _: self.view_company_details())
+
+    def create_settings_tab(self, parent):
+        """Create the application settings tab"""
+        # Header
+        header_frame = ttk.Frame(parent)
+        header_frame.pack(fill="x", pady=(0, 20))
+
+        title_label = ttk.Label(
+            header_frame,
+            text="Application Settings",
+            font=("Segoe UI", 14, "bold")
+        )
+        title_label.pack(side="left")
+
+        # Info label
+        info_label = ttk.Label(
+            header_frame,
+            text="Configure application-wide settings and preferences (Admin Only)",
+            font=("Segoe UI", 10),
+            bootstyle="secondary"
+        )
+        info_label.pack(side="left", padx=(10, 0))
+
+        # Admin access indicator
+        admin_indicator = ttk.Label(
+            header_frame,
+            text="🔒 Admin Access",
+            font=("Segoe UI", 9, "bold"),
+            bootstyle="warning"
+        )
+        admin_indicator.pack(side="right")
+
+        # Settings content frame
+        content_frame = ttk.Frame(parent)
+        content_frame.pack(fill="both", expand=True)
+
+        # Import the ApplicationSettingsFrame
+        try:
+            from view.application_settings_frame import \
+                ApplicationSettingsFrame
+
+            # Create the settings frame
+            self.settings_frame = ApplicationSettingsFrame(content_frame, self.close_settings)
+            self.settings_frame.pack(fill="both", expand=True)
+
+        except ImportError as e:
+            # Fallback if the settings frame is not available
+            error_frame = ttk.LabelFrame(content_frame, text="Settings Not Available", padding=20)
+            error_frame.pack(fill="both", expand=True)
+
+            error_label = ttk.Label(
+                error_frame,
+                text=f"Application Settings module not found.\nError: {str(e)}",
+                font=("Segoe UI", 10),
+                foreground="red"
+            )
+            error_label.pack()
+
+            # Button to open settings in separate window
+            open_settings_button = ttk.Button(
+                error_frame,
+                text="Open Settings in New Window",
+                command=self.open_settings_window,
+                bootstyle=PRIMARY
+            )
+            open_settings_button.pack(pady=10)
+
+    def close_settings(self):
+        """Handle settings close - just refresh the tab"""
+        # Settings are embedded in the tab, so we don't need to close anything
+        # Just show a status message
+        messagebox.showinfo("Settings", "Settings have been updated successfully!")
+
+    def open_settings_window(self):
+        """Open settings in a separate window as fallback"""
+        try:
+            from view.application_settings_frame import \
+                ApplicationSettingsFrame
+
+            # Create settings window
+            settings_window = tk.Toplevel(self)
+            settings_window.title("Application Settings")
+            settings_window.geometry("900x700")
+            settings_window.transient(self)
+            settings_window.grab_set()
+
+            # Center the window
+            settings_window.geometry("+%d+%d" % (
+                self.winfo_rootx() + 50,
+                self.winfo_rooty() + 50
+            ))
+
+            def close_settings_window():
+                settings_window.destroy()
+                messagebox.showinfo("Settings", "Settings window closed. Changes have been saved.")
+
+            # Create settings frame
+            settings_frame = ApplicationSettingsFrame(settings_window, close_settings_window)
+            settings_frame.pack(fill="both", expand=True)
+
+        except ImportError as e:
+            messagebox.showerror("Error", f"Cannot open settings: {str(e)}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open settings window: {str(e)}")
+
+    def quick_access_settings(self):
+        """Quick access to settings - switch to settings tab"""
+        # Switch to the Application Settings tab
+        for i in range(self.notebook.index("end")):
+            if self.notebook.tab(i, "text") == "Application Settings":
+                self.notebook.select(i)
+                break
 
     def load_users(self):
         """Load users into the treeview"""
@@ -676,8 +800,9 @@ class AdminFrame(ttk.Frame):
         import os
         import sqlite3
 
-        # Get all .db files in the current directory
-        db_files = [f for f in os.listdir() if f.endswith('.db') and f != 'users.db' and not f.startswith('test_')]
+        # Get all .db files in the current directory, excluding system databases
+        excluded_files = ['users.db', 'settings.db']
+        db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
 
         # Process each database file
         for db_file in db_files:
@@ -746,8 +871,9 @@ class AdminFrame(ttk.Frame):
         import os
         import sqlite3
 
-        # Get all .db files in the current directory
-        db_files = [f for f in os.listdir() if f.endswith('.db') and f != 'users.db' and not f.startswith('test_')]
+        # Get all .db files in the current directory, excluding system databases
+        excluded_files = ['users.db', 'settings.db']
+        db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
 
         # Process each database file
         for db_file in db_files:

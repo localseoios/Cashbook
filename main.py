@@ -16,6 +16,12 @@ from view.login_frame import LoginFrame
 from view.main_app import MainApplication
 from view.reports_frame import ReportsFrame
 
+# Import database migration utility
+try:
+    from utils.database_migration import DatabaseMigration
+except ImportError:
+    DatabaseMigration = None
+
 
 class CashbookApp:
     def __init__(self, root):
@@ -181,6 +187,23 @@ class CashbookApp:
             messagebox.showerror(title="Error",
                                 message=f"Company database for '{company_name}' not found")
             return
+
+        # Check and migrate database if needed
+        if DatabaseMigration:
+            try:
+                issues = DatabaseMigration.check_database_health(db_name)
+                if issues:
+                    print(f"Database issues found for {company_name}: {issues}")
+                    print(f"Attempting to migrate {db_name}...")
+                    if DatabaseMigration.migrate_company_database(db_name):
+                        print(f"Successfully migrated {db_name}")
+                    else:
+                        print(f"Failed to migrate {db_name}")
+                        messagebox.showerror(title="Database Error",
+                                           message=f"Database migration failed for '{company_name}'. Please check the database.")
+                        return
+            except Exception as e:
+                print(f"Migration error for {db_name}: {e}")
 
         # Set current company and create transaction manager
         self.current_company = company_name
