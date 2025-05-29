@@ -96,6 +96,8 @@ class ApplicationSettings(BaseModel):
             ('thousands_separator', ',', 'string', 'regional', 'Thousands separator', ','),
             ('decimal_separator', '.', 'string', 'regional', 'Decimal separator', '.'),
             ('language', 'en', 'string', 'regional', 'Application language', 'en'),
+            ('base_currency', 'USD', 'string', 'regional', 'Base currency for reporting', 'USD'),
+            ('auto_update_rates', 'true', 'boolean', 'regional', 'Auto-update exchange rates', 'true'),
 
             # Behavior Settings
             ('auto_save', 'true', 'boolean', 'behavior', 'Auto-save forms', 'true'),

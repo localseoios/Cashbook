@@ -1,48 +1,48 @@
-import sqlite3
 import os
+import sqlite3
 from datetime import datetime
 
 
 class DatabaseMigration:
     """Utility class for migrating and fixing database schemas"""
-    
+
     @staticmethod
     def migrate_company_database(db_path):
         """Migrate a company database to the latest schema"""
         if not os.path.exists(db_path):
             print(f"Database {db_path} does not exist")
             return False
-        
+
         try:
             conn = sqlite3.connect(db_path, timeout=30)
             cursor = conn.cursor()
-            
+
             # Enable foreign keys
             cursor.execute("PRAGMA foreign_keys = ON")
-            
+
             # Check if accounts table exists
             cursor.execute("""
-                SELECT name FROM sqlite_master 
+                SELECT name FROM sqlite_master
                 WHERE type='table' AND name='accounts'
             """)
-            
+
             if not cursor.fetchone():
                 print(f"Creating accounts table in {db_path}")
                 DatabaseMigration._create_accounts_table(cursor)
             else:
                 print(f"Updating accounts table structure in {db_path}")
                 DatabaseMigration._update_accounts_table(cursor)
-            
+
             # Check and create other required tables
             DatabaseMigration._ensure_all_tables_exist(cursor)
-            
+
             # Update metadata
             DatabaseMigration._update_metadata(cursor, db_path)
-            
+
             conn.commit()
             print(f"Successfully migrated {db_path}")
             return True
-            
+
         except sqlite3.Error as e:
             print(f"Error migrating {db_path}: {e}")
             if conn:
@@ -51,7 +51,7 @@ class DatabaseMigration:
         finally:
             if conn:
                 conn.close()
-    
+
     @staticmethod
     def _create_accounts_table(cursor):
         """Create the accounts table with full schema"""
@@ -72,14 +72,14 @@ class DatabaseMigration:
                 FOREIGN KEY (parent_id) REFERENCES accounts (id)
             )
         ''')
-    
+
     @staticmethod
     def _update_accounts_table(cursor):
         """Update existing accounts table with new columns"""
         # Get current table structure
         cursor.execute("PRAGMA table_info(accounts)")
         columns = [column[1] for column in cursor.fetchall()]
-        
+
         # Add missing columns
         new_columns = [
             ('classification', 'TEXT'),
@@ -87,7 +87,7 @@ class DatabaseMigration:
             ('parent_id', 'INTEGER'),
             ('is_active', 'BOOLEAN DEFAULT 1')
         ]
-        
+
         for column_name, column_type in new_columns:
             if column_name not in columns:
                 try:
@@ -95,10 +95,10 @@ class DatabaseMigration:
                     print(f"Added column {column_name} to accounts table")
                 except sqlite3.Error as e:
                     print(f"Error adding column {column_name}: {e}")
-        
+
         # Update classification for existing accounts
         DatabaseMigration._update_account_classifications(cursor)
-    
+
     @staticmethod
     def _update_account_classifications(cursor):
         """Update classification for existing accounts based on their type"""
@@ -116,7 +116,7 @@ class DatabaseMigration:
             'Buildings': 'Asset',
             'Land': 'Asset',
             'Vehicles': 'Asset',
-            
+
             # Liabilities
             'Accounts Payable': 'Liability',
             'Credit Card': 'Liability',
@@ -124,18 +124,18 @@ class DatabaseMigration:
             'Mortgage': 'Liability',
             'Accrued Expenses': 'Liability',
             'Sales Tax Payable': 'Liability',
-            
+
             # Equity
             'Owner Equity': 'Equity',
             'Retained Earnings': 'Equity',
             'Capital': 'Equity',
-            
+
             # Revenue
             'Sales Revenue': 'Revenue',
             'Service Revenue': 'Revenue',
             'Interest Income': 'Revenue',
             'Other Income': 'Revenue',
-            
+
             # Expenses
             'Office Supplies': 'Expense',
             'Rent Expense': 'Expense',
@@ -147,18 +147,18 @@ class DatabaseMigration:
             'Cost of Goods Sold': 'Expense',
             'Salaries Expense': 'Expense'
         }
-        
+
         for account_type, classification in type_to_classification.items():
             cursor.execute('''
-                UPDATE accounts 
-                SET classification = ? 
+                UPDATE accounts
+                SET classification = ?
                 WHERE type = ? AND (classification IS NULL OR classification = '')
             ''', (classification, account_type))
-    
+
     @staticmethod
     def _ensure_all_tables_exist(cursor):
         """Ensure all required tables exist"""
-        
+
         # Categories table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS categories (
@@ -167,7 +167,7 @@ class DatabaseMigration:
                 type TEXT NOT NULL
             )
         ''')
-        
+
         # Transactions table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS transactions (
@@ -184,7 +184,7 @@ class DatabaseMigration:
                 FOREIGN KEY (account_id) REFERENCES accounts (id)
             )
         ''')
-        
+
         # Metadata table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS metadata (
@@ -192,7 +192,7 @@ class DatabaseMigration:
                 value TEXT
             )
         ''')
-        
+
         # Journal entries table (for advanced double-entry)
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS journal_entries (
@@ -210,7 +210,7 @@ class DatabaseMigration:
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
-        
+
         # Journal lines table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS journal_lines (
@@ -228,7 +228,37 @@ class DatabaseMigration:
                 FOREIGN KEY (category_id) REFERENCES categories (id)
             )
         ''')
-    
+
+        # Add multi-currency support to transactions table
+        DatabaseMigration._add_currency_columns_to_transactions(cursor)
+
+    @staticmethod
+    def _add_currency_columns_to_transactions(cursor):
+        """Add currency support columns to transactions table"""
+        try:
+            # Check if currency columns exist, if not add them
+            cursor.execute("PRAGMA table_info(transactions)")
+            columns = [column[1] for column in cursor.fetchall()]
+
+            if 'currency_code' not in columns:
+                cursor.execute("ALTER TABLE transactions ADD COLUMN currency_code TEXT DEFAULT 'USD'")
+
+            if 'exchange_rate' not in columns:
+                cursor.execute("ALTER TABLE transactions ADD COLUMN exchange_rate DECIMAL(15,6) DEFAULT 1.0")
+
+            if 'base_amount' not in columns:
+                cursor.execute("ALTER TABLE transactions ADD COLUMN base_amount DECIMAL(15,2)")
+
+            # Update base_amount for existing transactions where it's NULL
+            cursor.execute('''
+                UPDATE transactions
+                SET base_amount = amount
+                WHERE base_amount IS NULL
+            ''')
+
+        except sqlite3.Error as e:
+            print(f"Error adding currency columns to transactions: {e}")
+
     @staticmethod
     def _update_metadata(cursor, db_path):
         """Update metadata table with required entries"""
@@ -240,7 +270,7 @@ class DatabaseMigration:
                 "INSERT INTO metadata (key, value) VALUES (?, ?)",
                 ("created_date", current_time)
             )
-        
+
         # Add company name if missing
         cursor.execute("SELECT key FROM metadata WHERE key = 'company_name'")
         if not cursor.fetchone():
@@ -250,16 +280,16 @@ class DatabaseMigration:
                 "INSERT INTO metadata (key, value) VALUES (?, ?)",
                 ("company_name", company_name)
             )
-    
+
     @staticmethod
     def migrate_all_company_databases():
         """Migrate all company databases in the current directory"""
         # Get all .db files except system databases
         excluded_files = ['users.db', 'settings.db']
         db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
-        
+
         print(f"Found {len(db_files)} company databases to migrate")
-        
+
         success_count = 0
         for db_file in db_files:
             print(f"\nMigrating {db_file}...")
@@ -267,58 +297,58 @@ class DatabaseMigration:
                 success_count += 1
             else:
                 print(f"Failed to migrate {db_file}")
-        
+
         print(f"\nMigration complete: {success_count}/{len(db_files)} databases migrated successfully")
         return success_count == len(db_files)
-    
+
     @staticmethod
     def check_database_health(db_path):
         """Check the health of a database and return issues"""
         issues = []
-        
+
         if not os.path.exists(db_path):
             issues.append(f"Database file {db_path} does not exist")
             return issues
-        
+
         try:
             conn = sqlite3.connect(db_path, timeout=30)
             cursor = conn.cursor()
-            
+
             # Check required tables
             required_tables = ['accounts', 'transactions', 'categories', 'metadata']
             cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
             existing_tables = [row[0] for row in cursor.fetchall()]
-            
+
             for table in required_tables:
                 if table not in existing_tables:
                     issues.append(f"Missing required table: {table}")
-            
+
             # Check accounts table structure
             if 'accounts' in existing_tables:
                 cursor.execute("PRAGMA table_info(accounts)")
                 columns = [column[1] for column in cursor.fetchall()]
-                
+
                 required_columns = ['id', 'name', 'type', 'currency', 'opening_balance', 'current_balance']
                 for column in required_columns:
                     if column not in columns:
                         issues.append(f"Missing required column in accounts table: {column}")
-            
+
             # Check metadata
             if 'metadata' in existing_tables:
                 cursor.execute("SELECT key FROM metadata WHERE key IN ('created_date', 'company_name')")
                 metadata_keys = [row[0] for row in cursor.fetchall()]
-                
+
                 if 'created_date' not in metadata_keys:
                     issues.append("Missing created_date in metadata")
                 if 'company_name' not in metadata_keys:
                     issues.append("Missing company_name in metadata")
-            
+
         except sqlite3.Error as e:
             issues.append(f"Database error: {e}")
         finally:
             if conn:
                 conn.close()
-        
+
         return issues
 
 
@@ -326,12 +356,12 @@ def main():
     """Main function for running database migration"""
     print("Database Migration Utility")
     print("=" * 40)
-    
+
     # Check all databases
     print("Checking database health...")
     excluded_files = ['users.db', 'settings.db']
     db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
-    
+
     databases_with_issues = []
     for db_file in db_files:
         issues = DatabaseMigration.check_database_health(db_file)
@@ -342,11 +372,11 @@ def main():
                 print(f"   - {issue}")
         else:
             print(f"✅ {db_file} is healthy")
-    
+
     if databases_with_issues:
         print(f"\nFound {len(databases_with_issues)} databases with issues")
         response = input("Do you want to migrate all databases? (y/n): ")
-        
+
         if response.lower() == 'y':
             print("\nStarting migration...")
             if DatabaseMigration.migrate_all_company_databases():

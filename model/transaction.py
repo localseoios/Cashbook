@@ -66,20 +66,39 @@ class TransactionManager:
         self.connection = None
 
     def add_transaction(self, date, amount, account_id, description="", category_id=None,
-                        type_name="expense", reconciled=0):
+                        type_name="expense", reconciled=0, currency_code=None, exchange_rate=None, base_amount=None):
         """
-        Add a new transaction to the database
+        Add a new transaction to the database with multi-currency support
         type_name should be 'income', 'expense', 'transfer', or 'initial'
         """
         conn = None
         try:
             conn, cursor = self._get_connection()
 
+            # Get account currency if not provided
+            if not currency_code:
+                cursor.execute("SELECT currency FROM accounts WHERE id = ?", (account_id,))
+                result = cursor.fetchone()
+                currency_code = result[0] if result else 'USD'
+
+            # Calculate base amount if not provided
+            if base_amount is None:
+                if exchange_rate and exchange_rate != 1.0:
+                    base_amount = float(amount) * exchange_rate
+                else:
+                    base_amount = amount
+
+            # Set default exchange rate
+            if exchange_rate is None:
+                exchange_rate = 1.0
+
             cursor.execute(
                 """INSERT INTO transactions
-                   (date, amount, account_id, description, category_id, type, reconciled)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (date, amount, account_id, description, category_id, type_name, reconciled)
+                   (date, amount, account_id, description, category_id, type, reconciled,
+                    currency_code, exchange_rate, base_amount)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (date, amount, account_id, description, category_id, type_name, reconciled,
+                 currency_code, exchange_rate, base_amount)
             )
 
             transaction_id = cursor.lastrowid
@@ -211,19 +230,46 @@ class TransactionManager:
             WHERE id = ?
         """, (new_balance, account_id))
 
-    def add_transfer(self, date, amount, from_account_id, to_account_id, description="Transfer"):
-        """Add a transfer between accounts"""
+    def add_transfer(self, date, amount, from_account_id, to_account_id, description="Transfer",
+                    exchange_rate=None, to_amount=None):
+        """Add a transfer between accounts with multi-currency support"""
         conn = None
         try:
             conn, cursor = self._get_connection()
 
+            # Get account currencies
+            cursor.execute("SELECT currency FROM accounts WHERE id = ?", (from_account_id,))
+            from_currency = cursor.fetchone()[0] if cursor.fetchone() else 'USD'
+
+            cursor.execute("SELECT currency FROM accounts WHERE id = ?", (to_account_id,))
+            to_currency = cursor.fetchone()[0] if cursor.fetchone() else 'USD'
+
+            # Calculate amounts for different currencies
+            if from_currency != to_currency:
+                if exchange_rate is None:
+                    # Try to get exchange rate from currency model
+                    try:
+                        from model.currency import Currency
+                        currency_model = Currency(self.db_path)
+                        exchange_rate = currency_model.get_exchange_rate(from_currency, to_currency)
+                    except:
+                        exchange_rate = 1.0
+
+                if to_amount is None:
+                    to_amount = float(amount) * exchange_rate
+            else:
+                exchange_rate = 1.0
+                to_amount = amount
+
             # Add withdrawal transaction from source account
             cursor.execute(
                 """INSERT INTO transactions
-                   (date, amount, account_id, description, type, reconciled)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (date, amount, from_account_id, f"{description} (to {self._get_account_name(cursor, to_account_id)})",
-                 "expense", 0)
+                   (date, amount, account_id, description, type, reconciled,
+                    currency_code, exchange_rate, base_amount)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (date, amount, from_account_id,
+                 f"{description} (to {self._get_account_name(cursor, to_account_id)})",
+                 "expense", 0, from_currency, 1.0, amount)
             )
 
             from_transaction_id = cursor.lastrowid
@@ -231,10 +277,12 @@ class TransactionManager:
             # Add deposit transaction to destination account
             cursor.execute(
                 """INSERT INTO transactions
-                   (date, amount, account_id, description, type, reconciled)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (date, amount, to_account_id, f"{description} (from {self._get_account_name(cursor, from_account_id)})",
-                 "income", 0)
+                   (date, amount, account_id, description, type, reconciled,
+                    currency_code, exchange_rate, base_amount)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (date, to_amount, to_account_id,
+                 f"{description} (from {self._get_account_name(cursor, from_account_id)})",
+                 "income", 0, to_currency, exchange_rate, amount)
             )
 
             to_transaction_id = cursor.lastrowid

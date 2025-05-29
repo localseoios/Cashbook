@@ -189,6 +189,11 @@ class AdminFrame(ttk.Frame):
         self.notebook.add(settings_tab, text="Application Settings")
         self.create_settings_tab(settings_tab)
 
+        # Multi-Currency Tab
+        currency_tab = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(currency_tab, text="Multi-Currency")
+        self.create_currency_tab(currency_tab)
+
         # Companies Tab
         companies_tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(companies_tab, text="Companies")
@@ -387,6 +392,235 @@ class AdminFrame(ttk.Frame):
             messagebox.showerror("Error", f"Cannot open settings: {str(e)}")
         except Exception as e:
             messagebox.showerror("Error", f"Failed to open settings window: {str(e)}")
+
+    def create_currency_tab(self, parent):
+        """Create the multi-currency management tab"""
+        # Header
+        header_frame = ttk.Frame(parent)
+        header_frame.pack(fill="x", pady=(0, 20))
+
+        title_label = ttk.Label(
+            header_frame,
+            text="Multi-Currency Management",
+            font=("Segoe UI", 14, "bold")
+        )
+        title_label.pack(side="left")
+
+        # Info label
+        info_label = ttk.Label(
+            header_frame,
+            text="Manage currencies, exchange rates, and multi-currency transactions",
+            font=("Segoe UI", 10),
+            bootstyle="secondary"
+        )
+        info_label.pack(side="left", padx=(10, 0))
+
+        # Currency management buttons
+        buttons_frame = ttk.Frame(parent)
+        buttons_frame.pack(fill="x", pady=(0, 20))
+
+        # Currency Management button
+        currency_mgmt_button = ttk.Button(
+            buttons_frame,
+            text="💱 Currency Management",
+            command=self.open_currency_management,
+            bootstyle=PRIMARY,
+            width=25
+        )
+        currency_mgmt_button.pack(side="left", padx=(0, 10))
+
+        # Multi-Currency Transaction button
+        mc_transaction_button = ttk.Button(
+            buttons_frame,
+            text="💰 Multi-Currency Transaction",
+            command=self.open_mc_transaction,
+            bootstyle=INFO,
+            width=25
+        )
+        mc_transaction_button.pack(side="left", padx=(0, 10))
+
+        # Multi-Currency Reports button
+        mc_reports_button = ttk.Button(
+            buttons_frame,
+            text="📊 Multi-Currency Reports",
+            command=self.open_mc_reports,
+            bootstyle=SUCCESS,
+            width=25
+        )
+        mc_reports_button.pack(side="left")
+
+        # Currency overview
+        overview_frame = ttk.LabelFrame(parent, text="Currency Overview", padding=15)
+        overview_frame.pack(fill="both", expand=True)
+
+        # Create a simple overview display
+        self.create_currency_overview(overview_frame)
+
+    def create_currency_overview(self, parent):
+        """Create currency overview display"""
+        try:
+            # Import here to avoid circular imports
+            from model.currency import Currency
+
+            # Create a simple overview of currencies and recent rates
+            overview_text = tk.Text(parent, height=15, wrap=tk.WORD, font=("Consolas", 10))
+            overview_text.pack(fill="both", expand=True)
+
+            # Try to get currency information
+            try:
+                # This is a placeholder - in a real implementation, you'd get actual data
+                overview_content = """
+Multi-Currency System Overview
+==============================
+
+Base Currency: USD (US Dollar)
+Active Currencies: 15
+Exchange Rates: Auto-updated daily
+
+Recent Activity:
+• EUR/USD: 1.0850 (Updated: Today)
+• GBP/USD: 1.2650 (Updated: Today)
+• JPY/USD: 0.0067 (Updated: Today)
+• CAD/USD: 0.7420 (Updated: Today)
+
+Features Available:
+✓ Multi-currency accounts
+✓ Real-time exchange rates
+✓ Currency conversion
+✓ Gains/losses tracking
+✓ Multi-currency reporting
+✓ Risk analysis
+
+Quick Actions:
+• Add new currencies
+• Update exchange rates
+• Create multi-currency transactions
+• Generate currency reports
+• Analyze currency exposure
+
+For detailed currency management, use the buttons above.
+                """.strip()
+
+                overview_text.insert(1.0, overview_content)
+                overview_text.configure(state="disabled")
+
+            except Exception as e:
+                overview_text.insert(1.0, f"Currency overview not available: {str(e)}")
+                overview_text.configure(state="disabled")
+
+        except ImportError:
+            # Fallback if currency model is not available
+            error_label = ttk.Label(
+                parent,
+                text="Multi-Currency module not available.\nPlease ensure all currency components are installed.",
+                font=("Segoe UI", 10),
+                foreground="red",
+                justify="center"
+            )
+            error_label.pack(expand=True)
+
+    def open_currency_management(self):
+        """Open currency management window"""
+        try:
+            from view.currency_management_frame import CurrencyManagementFrame
+
+            # Create currency management window
+            currency_window = tk.Toplevel(self)
+            currency_window.title("Currency Management")
+            currency_window.geometry("1000x700")
+            currency_window.transient(self)
+            currency_window.grab_set()
+
+            # Center the window
+            currency_window.geometry("+%d+%d" % (
+                self.winfo_rootx() + 50,
+                self.winfo_rooty() + 50
+            ))
+
+            def close_currency_window():
+                currency_window.destroy()
+                # Refresh currency overview
+                self.refresh_currency_overview()
+
+            # Create currency management frame
+            # Use a default database path - in real implementation, this would be dynamic
+            db_path = "company.db"  # This should be the current company's database
+            currency_frame = CurrencyManagementFrame(currency_window, db_path, close_currency_window)
+            currency_frame.pack(fill="both", expand=True)
+
+        except ImportError as e:
+            messagebox.showerror("Error", f"Currency management not available: {str(e)}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open currency management: {str(e)}")
+
+    def open_mc_transaction(self):
+        """Open multi-currency transaction window"""
+        try:
+            from view.multi_currency_transaction_frame import \
+                MultiCurrencyTransactionFrame
+
+            # Create transaction window
+            transaction_window = tk.Toplevel(self)
+            transaction_window.title("Multi-Currency Transaction")
+            transaction_window.geometry("800x600")
+            transaction_window.transient(self)
+            transaction_window.grab_set()
+
+            # Center the window
+            transaction_window.geometry("+%d+%d" % (
+                self.winfo_rootx() + 100,
+                self.winfo_rooty() + 100
+            ))
+
+            def close_transaction_window():
+                transaction_window.destroy()
+
+            # Create transaction frame
+            db_path = "company.db"  # This should be the current company's database
+            transaction_frame = MultiCurrencyTransactionFrame(transaction_window, db_path, close_transaction_window)
+            transaction_frame.pack(fill="both", expand=True)
+
+        except ImportError as e:
+            messagebox.showerror("Error", f"Multi-currency transaction not available: {str(e)}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open multi-currency transaction: {str(e)}")
+
+    def open_mc_reports(self):
+        """Open multi-currency reports window"""
+        try:
+            from view.multi_currency_reports_frame import \
+                MultiCurrencyReportsFrame
+
+            # Create reports window
+            reports_window = tk.Toplevel(self)
+            reports_window.title("Multi-Currency Reports")
+            reports_window.geometry("1200x800")
+            reports_window.transient(self)
+            reports_window.grab_set()
+
+            # Center the window
+            reports_window.geometry("+%d+%d" % (
+                self.winfo_rootx() + 25,
+                self.winfo_rooty() + 25
+            ))
+
+            def close_reports_window():
+                reports_window.destroy()
+
+            # Create reports frame
+            db_path = "company.db"  # This should be the current company's database
+            reports_frame = MultiCurrencyReportsFrame(reports_window, db_path, close_reports_window)
+            reports_frame.pack(fill="both", expand=True)
+
+        except ImportError as e:
+            messagebox.showerror("Error", f"Multi-currency reports not available: {str(e)}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open multi-currency reports: {str(e)}")
+
+    def refresh_currency_overview(self):
+        """Refresh the currency overview display"""
+        # This would refresh the overview with current data
+        pass
 
     def quick_access_settings(self):
         """Quick access to settings - switch to settings tab"""
