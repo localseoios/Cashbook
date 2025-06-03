@@ -7,7 +7,10 @@ from tkinter import filedialog, messagebox, simpledialog
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
+from model.bank_format_template import BankFormatTemplate
 from model.transaction import TransactionManager
+from utils.bank_statement_importer import BankStatementImporter
+from utils.duplicate_detector import DuplicateDetector
 
 
 class ImportFrame(ttk.Frame):
@@ -24,6 +27,11 @@ class ImportFrame(ttk.Frame):
         # Create transaction manager
         self.transaction_manager = TransactionManager(self.db_path)
 
+        # Create bank import components
+        self.bank_template_manager = BankFormatTemplate(self.db_path)
+        self.bank_importer = BankStatementImporter(self.db_path)
+        self.duplicate_detector = DuplicateDetector(self.db_path)
+
         # Import data
         self.file_path = None
         self.csv_data = []
@@ -31,9 +39,14 @@ class ImportFrame(ttk.Frame):
         self.preview_data = []
         self.mapping = {}
         self.mapping_profiles = {}
+        self.bank_templates = {}
+        self.selected_template_id = None
 
         # Create widgets
         self.create_widgets()
+
+        # Initialize bank templates
+        self.load_bank_templates()
 
     def create_widgets(self):
         # Main frame
@@ -53,6 +66,22 @@ class ImportFrame(ttk.Frame):
         # File selection frame
         file_frame = ttk.LabelFrame(main_frame, text="Select File", padding=10)
         file_frame.pack(fill="x", pady=(0, 20))
+
+        # Bank template selection
+        template_frame = ttk.Frame(file_frame)
+        template_frame.pack(fill="x", pady=5)
+
+        ttk.Label(template_frame, text="Bank Template:").pack(side="left", padx=(0, 10))
+        self.template_var = tk.StringVar()
+        self.template_combo = ttk.Combobox(template_frame, textvariable=self.template_var,
+                                          state="readonly", width=30)
+        self.template_combo.pack(side="left", padx=(0, 10))
+        self.template_combo.bind('<<ComboboxSelected>>', self.on_template_selected)
+
+        # Load templates button
+        load_templates_btn = ttk.Button(template_frame, text="Refresh Templates",
+                                       command=self.load_bank_templates)
+        load_templates_btn.pack(side="left", padx=5)
 
         # File path entry
         file_path_frame = ttk.Frame(file_frame)
@@ -180,7 +209,7 @@ class ImportFrame(ttk.Frame):
         rules_button.pack(side="left", padx=5)
 
         self.import_button = ttk.Button(button_frame, text="Import Transactions",
-                                        command=self.import_transactions, bootstyle=SUCCESS, state="disabled")
+                                        command=self.enhanced_import_transactions, bootstyle=SUCCESS, state="disabled")
         self.import_button.pack(side="right", padx=5)
 
         # Status bar
@@ -190,17 +219,21 @@ class ImportFrame(ttk.Frame):
 
     def browse_file(self):
         """Open file dialog to select a file"""
+        # Use appropriate file types based on template selection
+        file_types = getattr(self, 'browse_file_types', [("CSV Files", "*.csv"), ("QIF Files", "*.qif"), ("All Files", "*.*")])
+
         file_path = filedialog.askopenfilename(
             title="Select File to Import",
-            filetypes=[("CSV Files", "*.csv"), ("All Files", "*.*")]
+            filetypes=file_types
         )
 
         if file_path:
             self.file_path_var.set(file_path)
             self.file_path = file_path
 
-            # Try to detect delimiter
-            self.detect_file_format()
+            # Try to detect delimiter for CSV files
+            if file_path.lower().endswith('.csv'):
+                self.detect_file_format()
 
     def detect_file_format(self):
         """Detect file format and delimiter"""
@@ -734,3 +767,158 @@ class ImportFrame(ttk.Frame):
             # Show error message
             messagebox.showerror("Error", f"Failed to import transactions: {str(e)}")
             self.status_var.set("Error importing transactions")
+
+    def load_bank_templates(self):
+        """Load available bank format templates"""
+        try:
+            # Initialize default templates if needed
+            self.bank_template_manager.initialize_default_templates()
+
+            # Get all templates
+            templates = self.bank_template_manager.get_all_templates()
+
+            # Update templates dictionary
+            self.bank_templates = {f"{template['bank_name']} - {template['name']}": template['id']
+                                 for template in templates}
+
+            # Update combobox
+            template_names = list(self.bank_templates.keys())
+            template_names.insert(0, "Manual Mapping")  # Add manual option
+            self.template_combo.configure(values=template_names)
+
+            if template_names:
+                self.template_var.set("Manual Mapping")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load bank templates: {str(e)}")
+
+    def on_template_selected(self, event=None):
+        """Handle bank template selection"""
+        selected_template = self.template_var.get()
+
+        if selected_template == "Manual Mapping":
+            self.selected_template_id = None
+            # Enable manual field mapping
+            self.enable_manual_mapping()
+        elif selected_template in self.bank_templates:
+            self.selected_template_id = self.bank_templates[selected_template]
+            # Load template and apply mapping
+            self.apply_template_mapping()
+
+    def enable_manual_mapping(self):
+        """Enable manual field mapping interface"""
+        # Show mapping frame
+        self.mapping_frame.pack(fill="x", pady=(0, 20))
+
+        # Update file type filter
+        self.browse_file_types = [("CSV Files", "*.csv"), ("QIF Files", "*.qif"), ("All Files", "*.*")]
+
+    def apply_template_mapping(self):
+        """Apply bank template mapping automatically"""
+        if not self.selected_template_id:
+            return
+
+        try:
+            template = self.bank_template_manager.get_template_by_id(self.selected_template_id)
+            if not template:
+                return
+
+            # Hide manual mapping frame for template-based import
+            self.mapping_frame.pack_forget()
+
+            # Update file format settings based on template
+            if template['file_type'] == 'CSV':
+                self.format_var.set("CSV")
+                if template['delimiter']:
+                    self.delimiter_var.set(template['delimiter'])
+                self.header_var.set(template['has_header'])
+            elif template['file_type'] == 'QIF':
+                self.format_var.set("QIF")
+
+            # Update file type filter
+            if template['file_type'] == 'QIF':
+                self.browse_file_types = [("QIF Files", "*.qif"), ("All Files", "*.*")]
+            else:
+                self.browse_file_types = [("CSV Files", "*.csv"), ("All Files", "*.*")]
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to apply template mapping: {str(e)}")
+
+    def enhanced_import_transactions(self):
+        """Enhanced import with bank template and duplicate detection"""
+        if not self.file_path or not os.path.exists(self.file_path):
+            messagebox.showerror("Error", "Please select a valid file")
+            return
+
+        # Get selected account
+        account_name = self.account_var.get()
+        if not account_name:
+            messagebox.showerror("Error", "Please select an account")
+            return
+
+        account_id = self.account_map.get(account_name)
+        if not account_id:
+            messagebox.showerror("Error", "Invalid account selected")
+            return
+
+        try:
+            # Show progress
+            self.status_var.set("Importing transactions...")
+            self.import_button.configure(state="disabled")
+
+            # Determine import method
+            if self.selected_template_id:
+                # Use template-based import
+                import_result = self.bank_importer.import_with_duplicate_check(
+                    self.file_path,
+                    account_id,
+                    template_id=self.selected_template_id,
+                    auto_categorize=True,
+                    skip_duplicates=(self.duplicate_var.get() == "Skip")
+                )
+            else:
+                # Use manual mapping import (existing functionality)
+                self.import_transactions()
+                return
+
+            # Show detailed import results
+            self.show_import_results(import_result)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to import transactions: {str(e)}")
+        finally:
+            self.import_button.configure(state="normal")
+
+    def show_import_results(self, import_result):
+        """Show detailed import results with duplicate information"""
+        result_message = f"""Import Results:
+
+Total Transactions: {import_result['total_transactions']}
+Successfully Imported: {import_result['imported_count']}
+Duplicates Skipped: {import_result['duplicate_count']}
+Errors: {import_result['error_count']}
+Requiring Review: {import_result['review_count']}"""
+
+        if import_result['duplicates']:
+            result_message += f"\n\nDuplicate Details:"
+            for i, dup in enumerate(import_result['duplicates'][:5]):  # Show first 5
+                trans = dup['transaction']
+                result_message += f"\n- {trans['date']}: {trans.get('description', 'N/A')} (${trans['amount']:.2f})"
+
+            if len(import_result['duplicates']) > 5:
+                result_message += f"\n... and {len(import_result['duplicates']) - 5} more"
+
+        if import_result['errors']:
+            result_message += f"\n\nError Details:"
+            for i, error in enumerate(import_result['errors'][:3]):  # Show first 3
+                result_message += f"\n- {error['error']}"
+
+            if len(import_result['errors']) > 3:
+                result_message += f"\n... and {len(import_result['errors']) - 3} more"
+
+        messagebox.showinfo("Import Complete", result_message)
+
+        # Update status
+        self.status_var.set(f"Import completed. Imported: {import_result['imported_count']}, "
+                           f"Duplicates: {import_result['duplicate_count']}, "
+                           f"Errors: {import_result['error_count']}")

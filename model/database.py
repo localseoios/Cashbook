@@ -101,8 +101,47 @@ class Database:
                 account_id INTEGER NOT NULL,
                 reconciled INTEGER DEFAULT 0,
                 type TEXT NOT NULL,
+                import_hash TEXT,
+                bank_reference TEXT,
+                import_source TEXT,
+                import_date TEXT,
                 FOREIGN KEY (category_id) REFERENCES categories(id),
                 FOREIGN KEY (account_id) REFERENCES accounts(id)
+            )
+            ''')
+
+            # Create bank format templates table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS bank_format_templates (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                bank_name TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                field_mapping TEXT NOT NULL,
+                date_format TEXT,
+                delimiter TEXT,
+                has_header INTEGER DEFAULT 1,
+                skip_lines INTEGER DEFAULT 0,
+                created_date TEXT NOT NULL,
+                is_active INTEGER DEFAULT 1
+            )
+            ''')
+
+            # Create bank statement imports table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS bank_statement_imports (
+                id INTEGER PRIMARY KEY,
+                filename TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                import_date TEXT NOT NULL,
+                total_transactions INTEGER DEFAULT 0,
+                successful_imports INTEGER DEFAULT 0,
+                duplicates_found INTEGER DEFAULT 0,
+                errors_count INTEGER DEFAULT 0,
+                template_id INTEGER,
+                status TEXT DEFAULT 'completed',
+                FOREIGN KEY (account_id) REFERENCES accounts(id),
+                FOREIGN KEY (template_id) REFERENCES bank_format_templates(id)
             )
             ''')
 

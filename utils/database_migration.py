@@ -232,6 +232,12 @@ class DatabaseMigration:
         # Add multi-currency support to transactions table
         DatabaseMigration._add_currency_columns_to_transactions(cursor)
 
+        # Add bank import support tables
+        DatabaseMigration._add_bank_import_tables(cursor)
+
+        # Add bank import fields to transactions table
+        DatabaseMigration._add_bank_import_fields_to_transactions(cursor)
+
     @staticmethod
     def _add_currency_columns_to_transactions(cursor):
         """Add currency support columns to transactions table"""
@@ -350,6 +356,64 @@ class DatabaseMigration:
                 conn.close()
 
         return issues
+
+    @staticmethod
+    def _add_bank_import_tables(cursor):
+        """Add bank import support tables"""
+        try:
+            # Create bank format templates table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_format_templates (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    bank_name TEXT NOT NULL,
+                    file_type TEXT NOT NULL,
+                    field_mapping TEXT NOT NULL,
+                    date_format TEXT,
+                    delimiter TEXT,
+                    has_header INTEGER DEFAULT 1,
+                    skip_lines INTEGER DEFAULT 0,
+                    created_date TEXT NOT NULL,
+                    is_active INTEGER DEFAULT 1
+                )
+            ''')
+
+            # Create bank statement imports table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_statement_imports (
+                    id INTEGER PRIMARY KEY,
+                    filename TEXT NOT NULL,
+                    account_id INTEGER NOT NULL,
+                    import_date TEXT NOT NULL,
+                    total_transactions INTEGER DEFAULT 0,
+                    successful_imports INTEGER DEFAULT 0,
+                    duplicates_found INTEGER DEFAULT 0,
+                    errors_count INTEGER DEFAULT 0,
+                    template_id INTEGER,
+                    status TEXT DEFAULT 'completed',
+                    FOREIGN KEY (account_id) REFERENCES accounts(id),
+                    FOREIGN KEY (template_id) REFERENCES bank_format_templates(id)
+                )
+            ''')
+        except sqlite3.Error as e:
+            print(f"Error adding bank import tables: {e}")
+
+    @staticmethod
+    def _add_bank_import_fields_to_transactions(cursor):
+        """Add bank import fields to transactions table"""
+        bank_import_fields = [
+            'import_hash TEXT',
+            'bank_reference TEXT',
+            'import_source TEXT',
+            'import_date TEXT'
+        ]
+
+        for field in bank_import_fields:
+            try:
+                cursor.execute(f"ALTER TABLE transactions ADD COLUMN {field}")
+            except sqlite3.Error:
+                # Column already exists
+                pass
 
 
 def main():
