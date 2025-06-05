@@ -400,15 +400,15 @@ cashbook/
 
 ### 11.1 Bank Statement Import (8 hours)
 
-- [ ] Implement QIF file import functionality:
-  - [ ] Create QIF file parser for bank statement imports
-  - [ ] Support multiple bank formats (ANZ, ASB, etc.)
-  - [ ] Add automatic transaction categorization
-  - [ ] Implement duplicate transaction detection
-- [ ] Enhance CSV import capabilities:
-  - [ ] Add bank-specific CSV format templates
-  - [ ] Create field mapping interface for different bank formats
-  - [ ] Implement data validation and error handling
+- [x] Implement QIF file import functionality:
+  - [x] Create QIF file parser for bank statement imports
+  - [x] Support multiple bank formats (ANZ, ASB, etc.)
+  - [x] Add automatic transaction categorization
+  - [x] Implement duplicate transaction detection
+- [x] Enhance CSV import capabilities:
+  - [x] Add bank-specific CSV format templates
+  - [x] Create field mapping interface for different bank formats
+  - [x] Implement data validation and error handling
 
 ### 11.2 Electronic Bank Reconciliation (8 hours)
 

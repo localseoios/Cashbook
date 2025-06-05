@@ -18,32 +18,121 @@ from utils.database_migration import DatabaseMigration
 from utils.duplicate_detector import DuplicateDetector
 
 
-def create_demo_database():
-    """Create a demo database with sample data"""
-    print("Creating demo database...")
+def get_existing_company_or_create_temp():
+    """Get an existing company database or create a temporary one for demo"""
+    print("Looking for existing companies...")
 
-    # Create temporary database
-    company_name = "Demo Bank Import Company"
-
-    # Initialize database
     db_manager = Database()
-    db_path = db_manager.init_company_db(company_name)
+    companies = db_manager.get_companies()
 
-    # Run database migration to ensure all new fields are present
-    print("Running database migration...")
-    DatabaseMigration.migrate_company_database(db_path)
+    if companies:
+        # Use the first existing company
+        company = companies[0]
+        db_path = company['db_path']
+        print(f"Using existing company: {company['name']}")
 
-    # Add a sample account
+        # Run database migration to ensure all new fields are present
+        print("Running database migration...")
+        DatabaseMigration.migrate_company_database(db_path)
+
+        return db_path, False  # False = not temporary
+
+    else:
+        # Create temporary database for demo
+        print("No existing companies found. Creating temporary demo database...")
+        import tempfile
+
+        temp_db = tempfile.NamedTemporaryFile(delete=False, suffix='.db')
+        temp_db.close()
+        db_path = temp_db.name
+
+        # Create basic database structure
+        import sqlite3
+        conn = sqlite3.connect(db_path)
+        cursor = conn.cursor()
+
+        # Create basic tables
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS accounts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                opening_balance REAL NOT NULL,
+                current_balance REAL NOT NULL,
+                description TEXT,
+                created_date TEXT,
+                classification TEXT,
+                account_number TEXT,
+                parent_id INTEGER,
+                is_active INTEGER DEFAULT 1
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                amount REAL NOT NULL,
+                account_id INTEGER NOT NULL,
+                description TEXT,
+                category_id INTEGER,
+                type TEXT NOT NULL,
+                reconciled INTEGER DEFAULT 0,
+                currency_code TEXT DEFAULT 'USD',
+                exchange_rate REAL DEFAULT 1.0,
+                base_amount REAL,
+                import_hash TEXT,
+                bank_reference TEXT,
+                import_source TEXT,
+                import_date TEXT,
+                FOREIGN KEY (account_id) REFERENCES accounts(id),
+                FOREIGN KEY (category_id) REFERENCES categories(id)
+            )
+        """)
+
+        # Insert default category
+        cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)", ("General", "expense"))
+
+        conn.commit()
+        conn.close()
+
+        # Run database migration to add import tables
+        print("Running database migration...")
+        DatabaseMigration.migrate_company_database(db_path)
+
+        print("Created temporary demo database")
+        return db_path, True  # True = temporary
+
+
+def setup_demo_account(db_path):
+    """Set up a demo account for import testing"""
     account_manager = Account(db_path)
-    account_manager.create_account(
+
+    # Check if accounts already exist
+    accounts = account_manager.get_all_accounts()
+    if accounts:
+        print(f"Using existing account: {accounts[0]['name']}")
+        return accounts[0]['id']
+
+    # Create demo account
+    account_id = account_manager.create_account(
         name="Demo Checking Account",
         account_type="checking",
         currency="USD",
         opening_balance=3000.00,
         description="Demo account for bank import testing"
     )
-
-    return db_path
+    print("Created demo checking account")
+    return account_id
 
 
 def create_sample_csv_files():
@@ -272,11 +361,16 @@ def cleanup_demo_files(csv_files, qif_file, db_path):
     print("\n" + "="*60)
     print("Cleaning up demo files...")
     
-    files_to_remove = list(csv_files) + [qif_file, db_path]
+    files_to_remove = list(csv_files) + [qif_file]
+    if db_path:  # Only add db_path if it's not None
+        files_to_remove.append(db_path)
+
     for file_path in files_to_remove:
-        if os.path.exists(file_path):
+        if file_path and os.path.exists(file_path):
             os.remove(file_path)
             print(f"Removed: {file_path}")
+
+    print("Cleanup completed!")
 
 
 def main():
@@ -291,8 +385,11 @@ def main():
     print("- Comprehensive import tracking and reporting")
     
     try:
-        # Create demo database
-        db_path = create_demo_database()
+        # Get existing company or create temporary database
+        db_path, is_temporary = get_existing_company_or_create_temp()
+
+        # Set up demo account
+        account_id = setup_demo_account(db_path)
         
         # Create sample files
         csv_files = create_sample_csv_files()
@@ -301,8 +398,8 @@ def main():
         # Run demos
         demo_bank_templates(db_path)
         demo_duplicate_detection(db_path)
-        demo_csv_import(db_path, csv_files)
-        demo_qif_import(db_path, qif_file)
+        demo_csv_import(db_path, csv_files, account_id)
+        demo_qif_import(db_path, qif_file, account_id)
         
         print("\n" + "="*60)
         print("DEMO COMPLETED SUCCESSFULLY!")
@@ -313,16 +410,22 @@ def main():
         print("- Intelligent duplicate detection")
         print("- Professional import reporting")
         print("- Support for major bank formats")
-        
-        # Ask user if they want to keep demo files
-        keep_files = input("\nKeep demo files for inspection? (y/n): ").lower().strip()
-        if keep_files != 'y':
-            cleanup_demo_files(csv_files, qif_file, db_path)
+
+        # Handle cleanup based on whether we used temporary or existing database
+        if is_temporary:
+            keep_files = input("\nKeep temporary demo files for inspection? (y/n): ").lower().strip()
+            if keep_files != 'y':
+                cleanup_demo_files(csv_files, qif_file, db_path)
+            else:
+                print(f"\nDemo files kept:")
+                print(f"  Database: {db_path}")
+                print(f"  CSV files: {', '.join(csv_files[:2])}")
+                print(f"  QIF file: {qif_file}")
         else:
-            print(f"\nDemo files kept:")
-            print(f"  Database: {db_path}")
-            print(f"  CSV files: {', '.join(csv_files[:2])}")
-            print(f"  QIF file: {qif_file}")
+            print(f"\nDemo used existing company database: {db_path}")
+            print("Demo transactions have been added to your existing company.")
+            # Clean up sample files only
+            cleanup_demo_files(csv_files, qif_file, None)
         
     except Exception as e:
         print(f"\nDemo failed with error: {str(e)}")

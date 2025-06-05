@@ -238,6 +238,9 @@ class DatabaseMigration:
         # Add bank import fields to transactions table
         DatabaseMigration._add_bank_import_fields_to_transactions(cursor)
 
+        # Add bank reconciliation tables
+        DatabaseMigration._add_bank_reconciliation_tables(cursor)
+
     @staticmethod
     def _add_currency_columns_to_transactions(cursor):
         """Add currency support columns to transactions table"""
@@ -414,6 +417,67 @@ class DatabaseMigration:
             except sqlite3.Error:
                 # Column already exists
                 pass
+
+    @staticmethod
+    def _add_bank_reconciliation_tables(cursor):
+        """Add bank reconciliation tables"""
+        try:
+            # Create bank reconciliation sessions table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_reconciliation_sessions (
+                    id INTEGER PRIMARY KEY,
+                    account_id INTEGER NOT NULL,
+                    statement_date TEXT NOT NULL,
+                    statement_balance REAL NOT NULL,
+                    book_balance REAL NOT NULL,
+                    difference REAL NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_date TEXT NOT NULL,
+                    completed_date TEXT,
+                    created_by TEXT,
+                    notes TEXT,
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+            ''')
+
+            # Create bank statement transactions table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_statement_transactions (
+                    id INTEGER PRIMARY KEY,
+                    reconciliation_session_id INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    amount REAL NOT NULL,
+                    reference TEXT,
+                    transaction_type TEXT,
+                    matched_transaction_id INTEGER,
+                    match_confidence REAL DEFAULT 0.0,
+                    match_status TEXT DEFAULT 'unmatched',
+                    created_date TEXT NOT NULL,
+                    FOREIGN KEY (reconciliation_session_id) REFERENCES bank_reconciliation_sessions(id),
+                    FOREIGN KEY (matched_transaction_id) REFERENCES transactions(id)
+                )
+            ''')
+
+            # Create reconciliation matches table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS reconciliation_matches (
+                    id INTEGER PRIMARY KEY,
+                    reconciliation_session_id INTEGER NOT NULL,
+                    bank_statement_transaction_id INTEGER NOT NULL,
+                    book_transaction_id INTEGER NOT NULL,
+                    match_type TEXT NOT NULL,
+                    match_confidence REAL NOT NULL,
+                    match_date TEXT NOT NULL,
+                    matched_by TEXT,
+                    notes TEXT,
+                    FOREIGN KEY (reconciliation_session_id) REFERENCES bank_reconciliation_sessions(id),
+                    FOREIGN KEY (bank_statement_transaction_id) REFERENCES bank_statement_transactions(id),
+                    FOREIGN KEY (book_transaction_id) REFERENCES transactions(id)
+                )
+            ''')
+        except sqlite3.Error as e:
+            print(f"Error adding bank reconciliation tables: {e}")
 
 
 def main():
