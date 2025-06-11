@@ -5,6 +5,7 @@ from tkinter import messagebox, simpledialog
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
+from model.category import Category
 from model.rules_engine import RulesEngine
 from model.transaction import TransactionManager
 
@@ -23,6 +24,7 @@ class RulesFrame(ttk.Frame):
         # Create models
         self.rules_engine = RulesEngine(self.db_path)
         self.transaction_manager = TransactionManager(self.db_path)
+        self.category_model = Category(self.db_path)
 
         # Selected rule
         self.selected_rule_id = None
@@ -139,7 +141,7 @@ class RulesFrame(ttk.Frame):
         ttk.Label(category_frame, text="Category:").pack(side="left", padx=5)
 
         # Get categories
-        categories = self.transaction_manager.get_categories()
+        categories = self.category_model.get_all_categories()
         category_names = [category["name"] for category in categories]
         self.category_map = {category["name"]: category["id"] for category in categories}
 

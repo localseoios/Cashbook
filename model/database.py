@@ -379,6 +379,16 @@ class Database:
             if conn:
                 conn.close()
 
+        # Run migration to ensure all latest features are added
+        try:
+            from utils.database_migration import DatabaseMigration
+            print(f"Running migration for new company: {company_name}")
+            DatabaseMigration.migrate_company_database(db_path)
+        except ImportError:
+            print("Warning: Database migration not available")
+        except Exception as e:
+            print(f"Warning: Migration failed for new company: {e}")
+
         return db_path
 
     def authenticate_user(self, username, password):

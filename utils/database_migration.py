@@ -241,6 +241,9 @@ class DatabaseMigration:
         # Add bank reconciliation tables
         DatabaseMigration._add_bank_reconciliation_tables(cursor)
 
+        # Add split transaction tables
+        DatabaseMigration._add_split_transaction_tables(cursor)
+
     @staticmethod
     def _add_currency_columns_to_transactions(cursor):
         """Add currency support columns to transactions table"""
@@ -381,6 +384,26 @@ class DatabaseMigration:
                 )
             ''')
 
+            # Create bank import sessions table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_import_sessions (
+                    id INTEGER PRIMARY KEY,
+                    account_id INTEGER NOT NULL,
+                    file_path TEXT NOT NULL,
+                    file_type TEXT NOT NULL,
+                    template_id INTEGER,
+                    imported_count INTEGER DEFAULT 0,
+                    duplicate_count INTEGER DEFAULT 0,
+                    error_count INTEGER DEFAULT 0,
+                    status TEXT DEFAULT 'pending',
+                    created_date TEXT NOT NULL,
+                    completed_date TEXT,
+                    notes TEXT,
+                    FOREIGN KEY (account_id) REFERENCES accounts(id),
+                    FOREIGN KEY (template_id) REFERENCES bank_format_templates(id)
+                )
+            ''')
+
             # Create bank statement imports table
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS bank_statement_imports (
@@ -478,6 +501,69 @@ class DatabaseMigration:
             ''')
         except sqlite3.Error as e:
             print(f"Error adding bank reconciliation tables: {e}")
+
+    @staticmethod
+    def _add_split_transaction_tables(cursor):
+        """Add split transaction tables"""
+        try:
+            # Create split transactions table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS split_transactions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    parent_transaction_id INTEGER,
+                    date TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    total_amount REAL NOT NULL,
+                    account_id INTEGER NOT NULL,
+                    type TEXT NOT NULL,
+                    created_date TEXT NOT NULL,
+                    created_by TEXT,
+                    notes TEXT,
+                    FOREIGN KEY (parent_transaction_id) REFERENCES transactions(id) ON DELETE CASCADE,
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+            ''')
+
+            # Create split transaction lines table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS split_transaction_lines (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    split_transaction_id INTEGER NOT NULL,
+                    category_id INTEGER,
+                    account_id INTEGER,
+                    amount REAL NOT NULL,
+                    description TEXT,
+                    percentage REAL,
+                    line_order INTEGER DEFAULT 0,
+                    FOREIGN KEY (split_transaction_id) REFERENCES split_transactions(id) ON DELETE CASCADE,
+                    FOREIGN KEY (category_id) REFERENCES categories(id),
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+            ''')
+
+            # Create indexes for better performance
+            cursor.execute('''
+                CREATE INDEX IF NOT EXISTS idx_split_transactions_parent
+                ON split_transactions(parent_transaction_id)
+            ''')
+
+            cursor.execute('''
+                CREATE INDEX IF NOT EXISTS idx_split_transaction_lines_split
+                ON split_transaction_lines(split_transaction_id)
+            ''')
+
+            cursor.execute('''
+                CREATE INDEX IF NOT EXISTS idx_split_transactions_date
+                ON split_transactions(date)
+            ''')
+
+            cursor.execute('''
+                CREATE INDEX IF NOT EXISTS idx_split_transactions_account
+                ON split_transactions(account_id)
+            ''')
+
+        except sqlite3.Error as e:
+            print(f"Error adding split transaction tables: {e}")
 
 
 def main():

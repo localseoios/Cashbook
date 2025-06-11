@@ -1,10 +1,12 @@
 import tkinter as tk
-from tkinter import ttk
-import matplotlib.pyplot as plt
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import matplotlib.dates as mdates
 from datetime import datetime, timedelta
+from tkinter import ttk
+
+import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
 
 class VisualizationManager:
     """
@@ -137,7 +139,7 @@ class VisualizationManager:
         # Sample data (replace with actual data from transaction_manager)
         if self.transaction_manager:
             # Get category summary from transaction manager
-            category_data = self.transaction_manager.get_category_summary()
+            category_data = self.transaction_manager.get_transactions_by_category()
             
             # Filter by type
             filtered_data = [item for item in category_data if item['category_type'] == chart_type]

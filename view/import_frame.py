@@ -231,9 +231,17 @@ class ImportFrame(ttk.Frame):
             self.file_path_var.set(file_path)
             self.file_path = file_path
 
-            # Try to detect delimiter for CSV files
+            # Handle different file types
             if file_path.lower().endswith('.csv'):
+                # Try to detect delimiter for CSV files
                 self.detect_file_format()
+            elif file_path.lower().endswith('.qif'):
+                # For QIF files, set format and enable import
+                self.format_var.set("QIF")
+                self.import_button.configure(state="normal")
+                self.status_var.set(f"QIF file loaded: {os.path.basename(file_path)}")
+                # Hide mapping frame for QIF files
+                self.mapping_frame.pack_forget()
 
     def detect_file_format(self):
         """Detect file format and delimiter"""
@@ -873,6 +881,15 @@ class ImportFrame(ttk.Frame):
                     self.file_path,
                     account_id,
                     template_id=self.selected_template_id,
+                    auto_categorize=True,
+                    skip_duplicates=(self.duplicate_var.get() == "Skip")
+                )
+            elif self.file_path.lower().endswith('.qif'):
+                # For QIF files without template, use direct QIF import
+                import_result = self.bank_importer.import_with_duplicate_check(
+                    self.file_path,
+                    account_id,
+                    template_id=None,  # QIF doesn't need template
                     auto_categorize=True,
                     skip_duplicates=(self.duplicate_var.get() == "Skip")
                 )

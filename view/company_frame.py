@@ -215,6 +215,11 @@ class CompanyFrame(ttk.Frame):
         reconciliation_button.pack(side="left", padx=2)
         ToolTip(reconciliation_button, text="Reconcile accounts with bank statements")
 
+        split_mgmt_button = ttk.Button(operations_group, text="Splits", command=self.open_split_management,
+                                      width=10, bootstyle=INFO)
+        split_mgmt_button.pack(side="left", padx=2)
+        ToolTip(split_mgmt_button, text="Manage split transactions")
+
         bills_button = ttk.Button(operations_group, text="Bills", command=self.open_bills_dashboard,
                                  width=10, bootstyle=WARNING)
         bills_button.pack(side="left", padx=2)
@@ -488,6 +493,7 @@ class CompanyFrame(ttk.Frame):
 
         # Transaction operations
         self.context_menu.add_command(label="Edit Transaction", command=self.edit_transaction)
+        self.context_menu.add_command(label="Split Transaction", command=self.split_transaction)
         self.context_menu.add_command(label="Set Category", command=self.set_category)
         self.context_menu.add_separator()
 
@@ -794,14 +800,17 @@ class CompanyFrame(ttk.Frame):
                 filtered_count += 1
                 total_count += 1
 
-            # Configure row styling
-            self.tree.tag_configure("income", background="#e6ffe6")  # Light green for income
-            self.tree.tag_configure("expense", background="#fff0f0")  # Light red for expense
-            self.tree.tag_configure("income_alt", background="#d6efd6")  # Darker green for alternating rows
-            self.tree.tag_configure("expense_alt", background="#f0e0e0")  # Darker red for alternating rows
+            # Configure row styling with modern colors
+            self.tree.tag_configure("income", background="#e8f5e8")  # Light green for income
+            self.tree.tag_configure("expense", background="#ffeaea")  # Light red for expense
+            self.tree.tag_configure("income_alt", background="#d4edda")  # Darker green for alternating rows
+            self.tree.tag_configure("expense_alt", background="#f8d7da")  # Darker red for alternating rows
 
             # Category status styling
-            self.tree.tag_configure("uncategorized", foreground="#cc0000")  # Red text for uncategorized
+            self.tree.tag_configure("uncategorized", foreground="#dc3545", font=("Segoe UI", 9, "bold"))  # Red text for uncategorized
+
+            # Selection styling
+            self.tree.tag_configure("selected", background="#007bff", foreground="white")  # Blue background for selected items
 
             # Update transaction summary
             self.total_count_var.set(f"Total: {total_count}")
@@ -977,6 +986,62 @@ class CompanyFrame(ttk.Frame):
         # Set focus to description field
         desc_entry.focus_set()
 
+    def split_transaction(self):
+        """Split the selected transaction into multiple categories/accounts"""
+        # Get selected item
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showerror("Error", "Please select a transaction to split")
+            return
+
+        # Get transaction ID (it's in column 1, not 0 which is the checkbox)
+        transaction_id = self.tree.item(selected[0], "values")[1]
+
+        # Get transaction details
+        transaction = None
+        try:
+            # Get transactions from manager
+            transactions = self.transaction_manager.get_transactions()
+
+            # Find the selected transaction
+            for t in transactions:
+                if str(t['id']) == str(transaction_id):
+                    transaction = t
+                    break
+
+            if not transaction:
+                messagebox.showerror("Error", f"Transaction with ID {transaction_id} not found")
+                return
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to get transaction details: {str(e)}")
+            return
+
+        # Check if transaction is already split
+        if "(SPLIT)" in transaction.get('description', ''):
+            messagebox.showwarning("Warning", "This transaction has already been split")
+            return
+
+        # Import split transaction dialog
+        try:
+            from view.split_transaction_dialog import SplitTransactionDialog
+
+            # Show split transaction dialog
+            dialog = SplitTransactionDialog(
+                parent=self,
+                db_path=self.transaction_manager.db_path,
+                transaction_data=transaction,
+                callback=self.refresh_after_split
+            )
+        except ImportError as e:
+            messagebox.showerror("Error", f"Split transaction feature not available: {str(e)}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open split transaction dialog: {str(e)}")
+
+    def refresh_after_split(self):
+        """Refresh the transaction list after splitting"""
+        self.load_transactions()
+        self.update_summary()
+
     def edit_transaction(self):
         """Show dialog to edit the selected transaction"""
         # Get selected item
@@ -985,8 +1050,8 @@ class CompanyFrame(ttk.Frame):
             messagebox.showerror("Error", "Please select a transaction to edit")
             return
 
-        # Get transaction ID
-        transaction_id = self.tree.item(selected[0], "values")[0]
+        # Get transaction ID (it's in column 1, not 0 which is the checkbox)
+        transaction_id = self.tree.item(selected[0], "values")[1]
 
         # Get transaction details
         transaction = None
@@ -1187,9 +1252,9 @@ class CompanyFrame(ttk.Frame):
             messagebox.showerror("Error", "Please select a transaction to delete")
             return
 
-        # Get transaction ID and description
-        transaction_id = self.tree.item(selected[0], "values")[0]
-        description = self.tree.item(selected[0], "values")[2]
+        # Get transaction ID and description (ID is in column 1, description in column 3)
+        transaction_id = self.tree.item(selected[0], "values")[1]
+        description = self.tree.item(selected[0], "values")[3]
 
         # Confirm deletion
         if not messagebox.askyesno("Confirm", f"Are you sure you want to delete the transaction '{description}'?\n\nThis action cannot be undone."):
@@ -1234,10 +1299,20 @@ class CompanyFrame(ttk.Frame):
             new_state = not current_state
             self.selected_items[item] = new_state
 
-            # Update the checkbox display
+            # Update the checkbox display with modern symbols
             values = list(self.tree.item(item, "values"))
-            values[0] = "☑" if new_state else "☐"
+            values[0] = "✅" if new_state else "⬜"
             self.tree.item(item, values=values)
+
+            # Apply visual styling for selected items
+            current_tags = list(self.tree.item(item, "tags"))
+            if new_state:
+                if "selected" not in current_tags:
+                    current_tags.append("selected")
+            else:
+                if "selected" in current_tags:
+                    current_tags.remove("selected")
+            self.tree.item(item, tags=current_tags)
 
             # Don't change the selection
             return "break"
@@ -1250,10 +1325,20 @@ class CompanyFrame(ttk.Frame):
             new_state = not current_state
             self.selected_items[item] = new_state
 
-            # Update the checkbox display
+            # Update the checkbox display with modern symbols
             values = list(self.tree.item(item, "values"))
-            values[0] = "☑" if new_state else "☐"
+            values[0] = "✅" if new_state else "⬜"
             self.tree.item(item, values=values)
+
+            # Apply visual styling for selected items
+            current_tags = list(self.tree.item(item, "tags"))
+            if new_state:
+                if "selected" not in current_tags:
+                    current_tags.append("selected")
+            else:
+                if "selected" in current_tags:
+                    current_tags.remove("selected")
+            self.tree.item(item, tags=current_tags)
 
     def select_all_rows(self):
         """Select all rows in the treeview"""
@@ -1261,10 +1346,16 @@ class CompanyFrame(ttk.Frame):
             # Set selection state to True
             self.selected_items[item] = True
 
-            # Update the checkbox display
+            # Update the checkbox display with modern symbols
             values = list(self.tree.item(item, "values"))
-            values[0] = "☑"
+            values[0] = "✅"
             self.tree.item(item, values=values)
+
+            # Apply visual styling for selected items
+            current_tags = list(self.tree.item(item, "tags"))
+            if "selected" not in current_tags:
+                current_tags.append("selected")
+            self.tree.item(item, tags=current_tags)
 
     def show_context_menu(self, event):
         """Show the context menu on right-click"""
@@ -1333,7 +1424,7 @@ class CompanyFrame(ttk.Frame):
     def get_transaction_data(self, item_id):
         """Get transaction data from the treeview item"""
         values = self.tree.item(item_id, "values")
-        transaction_id = values[1]  # ID is in the second column
+        transaction_id = values[1]  # ID is in the second column (index 1)
 
         # Get full transaction data from the database
         return self.transaction_manager.get_transaction(transaction_id)
@@ -1549,8 +1640,8 @@ class CompanyFrame(ttk.Frame):
             messagebox.showerror("Error", "Please select a transaction to mark as reconciled")
             return
 
-        # Get transaction ID
-        transaction_id = self.tree.item(selected[0], "values")[0]
+        # Get transaction ID (it's in column 1, not 0 which is the checkbox)
+        transaction_id = self.tree.item(selected[0], "values")[1]
 
         try:
             # Mark as reconciled
@@ -1573,8 +1664,8 @@ class CompanyFrame(ttk.Frame):
             messagebox.showerror("Error", "Please select a transaction to mark as unreconciled")
             return
 
-        # Get transaction ID
-        transaction_id = self.tree.item(selected[0], "values")[0]
+        # Get transaction ID (it's in column 1, not 0 which is the checkbox)
+        transaction_id = self.tree.item(selected[0], "values")[1]
 
         try:
             # Mark as unreconciled
@@ -1800,6 +1891,37 @@ class CompanyFrame(ttk.Frame):
 
         # Show reconciliation frame
         main_app.show_screen(reconciliation_key)
+
+    def open_split_management(self):
+        """Open the split transaction management screen"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create split transaction management frame
+        from view.split_transaction_frame import SplitTransactionFrame
+        split_mgmt_key = f"split_management_{self.company_name}"
+
+        if split_mgmt_key in main_app.screens:
+            # Remove existing split management frame
+            main_app.remove_screen(split_mgmt_key)
+
+        # Create new split management frame
+        split_mgmt_frame = SplitTransactionFrame(
+            main_app,
+            self.transaction_manager.db_path,
+            user_role=getattr(self, 'user_role', 'admin'),
+            close_callback=lambda: self.return_to_company()
+        )
+        main_app.add_screen(split_mgmt_key, split_mgmt_frame)
+
+        # Show split management frame
+        main_app.show_screen(split_mgmt_key)
+
+    def return_to_company(self):
+        """Return to the company view from other screens"""
+        main_app = self.parent
+        company_key = f"company_{self.company_name}"
+        main_app.show_screen(company_key)
 
     def open_import(self):
         """Open the import screen"""

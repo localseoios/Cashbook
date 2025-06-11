@@ -1,5 +1,85 @@
 # Cashbook Application Update Log
 
+## Jun 10, 2025
+
+### Bug Fixes
+
+**Fixed Critical AttributeError in Rules Management:**
+
+- **✅ FIXED: TransactionManager.get_categories() AttributeError**: Fixed error where RulesFrame was trying to call non-existent `get_categories()` method on TransactionManager
+- **✅ FIXED: Visualization.get_category_summary() AttributeError**: Fixed error where visualization module was calling non-existent `get_category_summary()` method on TransactionManager
+- **Enhanced Method Mapping**: Updated RulesFrame to use proper Category model with `get_all_categories()` method
+- **Enhanced Visualization**: Updated visualization module to use proper `get_transactions_by_category()` method
+- **Import Management**: Added proper Category model import to RulesFrame for category management functionality
+- **Error Resolution**: Resolved "AttributeError: 'TransactionManager' object has no attribute 'get_categories'" error that was preventing Rules Manager from opening
+
+## Jun 09, 2025
+
+### Bug Fixes
+
+**Fixed QIF Import Issues:**
+
+- **✅ FIXED: QIF Import Delimiter Error**: Fixed "delimiter must be string, not NoneType" error when importing QIF files
+- **Enhanced QIF File Detection**: Added automatic QIF file format detection and proper handling
+- **Improved Import Logic**: Updated import logic to handle QIF files without requiring CSV templates
+- **Better File Type Support**: Enhanced file type detection to automatically configure import settings for QIF files
+
+**Fixed Transaction Context Menu Issues:**
+
+- **✅ FIXED: Transaction ID Extraction Error**: Fixed "Transaction with ID C] not found" error in context menu operations
+- **Corrected Column Indexing**: Updated all transaction ID extractions to use correct column index (1 instead of 0)
+- **Enhanced Error Handling**: Improved transaction lookup and error reporting for edit, split, and merge operations
+- **Fixed Context Menu Operations**: Resolved issues with edit transaction, split transaction, delete transaction, and reconciliation operations
+
+**Enhanced Transaction Selection System:**
+
+- **✅ IMPROVED: Modern Selection Indicators**: Updated checkbox symbols from ☑/☐ to ✅/⬜ for better visibility
+- **Enhanced Visual Feedback**: Added blue background highlighting for selected transactions
+- **Better Selection Styling**: Implemented modern color scheme with improved contrast and readability
+- **Improved User Experience**: Enhanced transaction selection with clear visual indicators and modern styling
+
+## Jun 06, 2025
+
+### Phase 11.3 Split Transactions Enhancement - Complete Implementation
+
+**Major Features Added:**
+
+- **Comprehensive Split Transaction System**: Full-featured split transaction functionality allowing users to divide single transactions across multiple categories or accounts
+- **Split Transaction Model**: New database tables and models for managing split transactions with proper foreign key relationships
+- **Split Transaction Dialog**: Professional UI for creating and editing split transactions with real-time validation
+- **Split Transaction Management Frame**: Dedicated interface for managing all split transactions with filtering and search capabilities
+- **Percentage-Based Calculations**: Automatic percentage calculations for each split line based on total amount
+- **Split Transaction Reporting**: Advanced reporting and analysis features for split transactions
+- **Context Menu Integration**: Added "Split Transaction" option to transaction context menus
+- **Database Migration Support**: Automatic creation of split transaction tables during database migration
+- **Database Schema**: Added `split_transactions` and `split_transaction_lines` tables with proper indexing
+- **Model Layer**: Created `SplitTransaction` model with full CRUD operations
+- **UI Components**: Built comprehensive split transaction dialog and management interfaces
+- **Integration**: Seamlessly integrated with existing transaction management system
+- **Validation**: Real-time validation ensuring split totals match transaction amounts
+- **Demo Script**: Complete demonstration of split transaction functionality
+- **Better Expense Tracking**: Split single transactions across multiple categories for accurate reporting
+- **Professional Accounting**: Proper double-entry accounting support with split transactions
+- **Enhanced Reporting**: More detailed financial analysis with category-specific breakdowns
+- **User-Friendly Interface**: Intuitive split transaction creation and management
+- **Data Integrity**: Robust validation and error handling for split transactions
+
+**CRITICAL FIXES - Universal Feature Availability:**
+
+- **✅ FIXED: Features Now Available in ALL Companies**: Split Transactions and Bank Reconciliation are now available in every company, not just specific ones
+- **✅ FIXED: New Company Feature Support**: New companies automatically get all features through enhanced database migration
+- **✅ FIXED: Existing Company Migration**: Created comprehensive migration script to ensure all existing companies have all features
+- **✅ FIXED: Split Transaction UI**: Added close button to Split Transaction management screen
+- **✅ FIXED: Database Migration**: Enhanced migration system to include all missing tables (bank_import_sessions, etc.)
+- **✅ FIXED: Universal Access**: All features (Split Transactions, Bank Reconciliation, Bank Import, Multi-currency) work with every company
+
+**Migration Script Created:**
+
+- `migrate_all_companies.py`: Comprehensive script to ensure ALL companies have ALL features
+- Automatically detects missing features and migrates all company databases
+- Verifies feature availability across all companies
+- Ensures consistent feature availability regardless of when company was created
+
 ## Jun 05, 2025
 
 ### Phase 11.2 Electronic Bank Reconciliation - Complete Implementation
