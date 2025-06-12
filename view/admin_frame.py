@@ -31,6 +31,9 @@ class AdminFrame(ttk.Frame):
         self.load_users()
         self.load_companies()
 
+        # Clean up companies that have passed their grace period
+        self.cleanup_deleted_companies()
+
     def create_widgets(self):
         # Main frame
         main_frame = ttk.Frame(self, padding=20)
@@ -220,6 +223,13 @@ class AdminFrame(ttk.Frame):
         view_company_button.pack(side="left", padx=5)
         ToolTip(view_company_button, text="Open the selected company")
 
+        # Manage deleted companies button
+        deleted_companies_button = ttk.Button(button_frame, text="🗑️ Manage Deleted",
+                                            command=self.manage_deleted_companies,
+                                            bootstyle=WARNING)
+        deleted_companies_button.pack(side="left", padx=5)
+        ToolTip(deleted_companies_button, text="View and restore deleted companies")
+
         # Right side - search and filter
         search_frame = ttk.Frame(control_panel)
         search_frame.pack(side="right", fill="y")
@@ -281,7 +291,9 @@ class AdminFrame(ttk.Frame):
 
         # Add right-click context menu for companies
         self.company_context_menu = tk.Menu(self, tearoff=0)
-        self.company_context_menu.add_command(label="View Company", command=self.view_company_details)
+        self.company_context_menu.add_command(label="📊 View Company", command=self.view_company_details)
+        self.company_context_menu.add_separator()
+        self.company_context_menu.add_command(label="🗑️ Delete Company", command=self.delete_company)
 
         # Bind right-click to show context menu
         self.company_tree.bind("<Button-3>", self.show_company_context_menu)
@@ -699,9 +711,10 @@ For detailed currency management, use the buttons above.
         # Create a new toplevel window
         add_window = tk.Toplevel(self)
         add_window.title("Add User")
-        add_window.geometry("450x400")
+        add_window.geometry("500x500")  # Increased size to ensure buttons are visible
         add_window.transient(self)  # Set to be on top of the main window
         add_window.grab_set()  # Modal
+        add_window.resizable(True, True)  # Allow resizing
 
         # Create a frame with padding
         frame = ttk.Frame(add_window, padding=20)
@@ -821,14 +834,20 @@ For detailed currency management, use the buttons above.
             except Exception as e:
                 error_var.set(f"Error: {str(e)}")
 
-        save_button = ttk.Button(button_frame, text="Create User", command=save_user,
-                                bootstyle=SUCCESS, width=15)
+        # Create User button with modern styling
+        save_button = ttk.Button(button_frame, text="✅ Create User", command=save_user,
+                                bootstyle="success", width=18)
         save_button.pack(side="left", padx=(0, 10))
 
-        cancel_button = ttk.Button(button_frame, text="Cancel",
+        # Cancel button with modern styling
+        cancel_button = ttk.Button(button_frame, text="❌ Cancel",
                                   command=add_window.destroy,
-                                  bootstyle=SECONDARY, width=15)
+                                  bootstyle="secondary", width=15)
         cancel_button.pack(side="left")
+
+        # Make the save button the default action
+        add_window.bind('<Return>', lambda e: save_user())
+        save_button.focus_set()
 
         # Focus the username entry
         username_entry.focus()
@@ -1048,6 +1067,14 @@ For detailed currency management, use the buttons above.
                 conn = sqlite3.connect(db_file)
                 cursor = conn.cursor()
 
+                # Check if company is marked for deletion
+                cursor.execute("SELECT value FROM metadata WHERE key = 'status'")
+                status_result = cursor.fetchone()
+                if status_result and status_result[0] == 'deleted':
+                    # Skip deleted companies
+                    conn.close()
+                    continue
+
                 # Get creation date from metadata
                 cursor.execute("SELECT value FROM metadata WHERE key = 'created_date'")
                 result = cursor.fetchone()
@@ -1122,6 +1149,14 @@ For detailed currency management, use the buttons above.
                 # Connect to the database
                 conn = sqlite3.connect(db_file)
                 cursor = conn.cursor()
+
+                # Check if company is marked for deletion
+                cursor.execute("SELECT value FROM metadata WHERE key = 'status'")
+                status_result = cursor.fetchone()
+                if status_result and status_result[0] == 'deleted':
+                    # Skip deleted companies
+                    conn.close()
+                    continue
 
                 # Get creation date from metadata
                 cursor.execute("SELECT value FROM metadata WHERE key = 'created_date'")
@@ -1283,6 +1318,369 @@ For detailed currency management, use the buttons above.
 
         # Show company frame
         main_app.show_screen(company_key)
+
+    def delete_company(self):
+        """Delete the selected company with grace period"""
+        # Get selected item
+        selected = self.company_tree.selection()
+        if not selected:
+            Messagebox.show_error("Please select a company to delete", "No Company Selected")
+            return
+
+        # Get company name
+        company_name = self.company_tree.item(selected[0], "values")[0]
+        db_name = f"{company_name.lower().replace(' ', '_')}.db"
+
+        if not os.path.exists(db_name):
+            Messagebox.show_error(f"Company database for '{company_name}' not found", "Error")
+            return
+
+        # Get grace period from settings
+        from model.application_settings import SettingsManager
+        settings = SettingsManager()
+        grace_period = int(settings.get('company_deletion_grace_period', 30))
+
+        # Show confirmation dialog with grace period information
+        if not Messagebox.show_question(
+            f"⚠️ DELETE COMPANY: {company_name}\n\n"
+            f"This action will:\n"
+            f"• Hide the company from the application immediately\n"
+            f"• Mark it for deletion with a {grace_period}-day grace period\n"
+            f"• Permanently delete all data after {grace_period} days\n\n"
+            f"During the grace period, you can restore the company from admin settings.\n\n"
+            f"Are you sure you want to proceed?",
+            "Confirm Company Deletion",
+            buttons=["Yes, Delete:danger", "Cancel:secondary"]
+        ) == "Yes, Delete":
+            return
+
+        try:
+            # Mark company for deletion by adding deletion metadata
+            import sqlite3
+            from datetime import datetime, timedelta
+
+            conn = sqlite3.connect(db_name)
+            cursor = conn.cursor()
+
+            # Add deletion metadata
+            deletion_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            permanent_deletion_date = (datetime.now() + timedelta(days=grace_period)).strftime("%Y-%m-%d %H:%M:%S")
+
+            # Create metadata table if it doesn't exist
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT
+                )
+            ''')
+
+            # Mark for deletion
+            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                          ("deletion_date", deletion_date))
+            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                          ("permanent_deletion_date", permanent_deletion_date))
+            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                          ("status", "deleted"))
+
+            conn.commit()
+            conn.close()
+
+            # Refresh company list to hide the deleted company
+            self.load_companies()
+
+            # Show success message
+            Messagebox.show_info(
+                f"Company '{company_name}' has been marked for deletion.\n\n"
+                f"Grace period: {grace_period} days\n"
+                f"Permanent deletion: {permanent_deletion_date.split(' ')[0]}\n\n"
+                f"You can restore this company from Admin Settings before the permanent deletion date.",
+                "Company Deleted"
+            )
+
+        except Exception as e:
+            Messagebox.show_error(f"Error deleting company: {str(e)}", "Error")
+
+    def cleanup_deleted_companies(self):
+        """Clean up companies that have passed their grace period"""
+        import os
+        import sqlite3
+        from datetime import datetime
+
+        deleted_count = 0
+
+        # Get all .db files in the current directory, excluding system databases
+        excluded_files = ['users.db', 'settings.db']
+        db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+
+        for db_file in db_files:
+            try:
+                conn = sqlite3.connect(db_file)
+                cursor = conn.cursor()
+
+                # Check if company is marked for deletion
+                cursor.execute("SELECT value FROM metadata WHERE key = 'status'")
+                status_result = cursor.fetchone()
+
+                if status_result and status_result[0] == 'deleted':
+                    # Check if grace period has passed
+                    cursor.execute("SELECT value FROM metadata WHERE key = 'permanent_deletion_date'")
+                    deletion_date_result = cursor.fetchone()
+
+                    if deletion_date_result:
+                        permanent_deletion_date = datetime.strptime(deletion_date_result[0], "%Y-%m-%d %H:%M:%S")
+
+                        if datetime.now() >= permanent_deletion_date:
+                            # Grace period has passed, delete the company permanently
+                            conn.close()
+                            os.remove(db_file)
+                            deleted_count += 1
+                            print(f"Permanently deleted company database: {db_file}")
+                        else:
+                            conn.close()
+                    else:
+                        conn.close()
+                else:
+                    conn.close()
+
+            except Exception as e:
+                print(f"Error processing {db_file} for cleanup: {e}")
+
+        return deleted_count
+
+    def manage_deleted_companies(self):
+        """Show dialog to manage deleted companies"""
+        # Create a new toplevel window
+        manage_window = tk.Toplevel(self)
+        manage_window.title("Manage Deleted Companies")
+        manage_window.geometry("800x600")
+        manage_window.transient(self)
+        manage_window.grab_set()
+
+        # Create main frame
+        main_frame = ttk.Frame(manage_window, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Header
+        header_label = ttk.Label(main_frame, text="Deleted Companies Management",
+                                font=("Segoe UI", 14, "bold"))
+        header_label.pack(pady=(0, 15))
+
+        # Info label
+        info_label = ttk.Label(main_frame,
+                              text="Companies in grace period can be restored. Expired companies are permanently deleted.",
+                              font=("Segoe UI", 10), bootstyle="secondary")
+        info_label.pack(pady=(0, 15))
+
+        # Buttons frame
+        buttons_frame = ttk.Frame(main_frame)
+        buttons_frame.pack(fill="x", pady=(0, 15))
+
+        # Restore button
+        restore_button = ttk.Button(buttons_frame, text="🔄 Restore Company",
+                                   command=lambda: self.restore_selected_company(deleted_tree),
+                                   bootstyle="success")
+        restore_button.pack(side="left", padx=(0, 10))
+
+        # Permanently delete button
+        permanent_delete_button = ttk.Button(buttons_frame, text="🗑️ Delete Permanently",
+                                           command=lambda: self.permanently_delete_selected_company(deleted_tree),
+                                           bootstyle="danger")
+        permanent_delete_button.pack(side="left", padx=(0, 10))
+
+        # Refresh button
+        refresh_button = ttk.Button(buttons_frame, text="🔄 Refresh",
+                                   command=lambda: self.load_deleted_companies(deleted_tree),
+                                   bootstyle="info")
+        refresh_button.pack(side="left")
+
+        # Deleted companies treeview
+        columns = ("name", "deletion_date", "permanent_date", "days_left", "status")
+
+        tree_frame = ttk.Frame(main_frame)
+        tree_frame.pack(fill="both", expand=True)
+
+        deleted_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", bootstyle="primary")
+
+        # Scrollbars
+        vsb = ttk.Scrollbar(tree_frame, orient="vertical", command=deleted_tree.yview)
+        vsb.pack(side="right", fill="y")
+        deleted_tree.configure(yscrollcommand=vsb.set)
+
+        hsb = ttk.Scrollbar(tree_frame, orient="horizontal", command=deleted_tree.xview)
+        hsb.pack(side="bottom", fill="x")
+        deleted_tree.configure(xscrollcommand=hsb.set)
+
+        # Define headings
+        deleted_tree.heading("name", text="Company Name", anchor="center")
+        deleted_tree.heading("deletion_date", text="Deletion Date", anchor="center")
+        deleted_tree.heading("permanent_date", text="Permanent Deletion", anchor="center")
+        deleted_tree.heading("days_left", text="Days Left", anchor="center")
+        deleted_tree.heading("status", text="Status", anchor="center")
+
+        # Define columns
+        deleted_tree.column("name", width=200)
+        deleted_tree.column("deletion_date", width=120, anchor="center")
+        deleted_tree.column("permanent_date", width=120, anchor="center")
+        deleted_tree.column("days_left", width=80, anchor="center")
+        deleted_tree.column("status", width=100, anchor="center")
+
+        deleted_tree.pack(side="left", fill="both", expand=True)
+
+        # Load deleted companies
+        self.load_deleted_companies(deleted_tree)
+
+        # Close button
+        close_button = ttk.Button(main_frame, text="Close", command=manage_window.destroy,
+                                 bootstyle="secondary")
+        close_button.pack(pady=(15, 0))
+
+    def load_deleted_companies(self, tree):
+        """Load deleted companies into the treeview"""
+        # Clear existing items
+        for item in tree.get_children():
+            tree.delete(item)
+
+        import os
+        import sqlite3
+        from datetime import datetime
+
+        # Get all .db files
+        excluded_files = ['users.db', 'settings.db']
+        db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+
+        for db_file in db_files:
+            try:
+                conn = sqlite3.connect(db_file)
+                cursor = conn.cursor()
+
+                # Check if company is marked for deletion
+                cursor.execute("SELECT value FROM metadata WHERE key = 'status'")
+                status_result = cursor.fetchone()
+
+                if status_result and status_result[0] == 'deleted':
+                    # Get deletion information
+                    cursor.execute("SELECT value FROM metadata WHERE key = 'deletion_date'")
+                    deletion_date_result = cursor.fetchone()
+
+                    cursor.execute("SELECT value FROM metadata WHERE key = 'permanent_deletion_date'")
+                    permanent_date_result = cursor.fetchone()
+
+                    if deletion_date_result and permanent_date_result:
+                        company_name = db_file.replace('.db', '').replace('_', ' ').title()
+                        deletion_date = deletion_date_result[0]
+                        permanent_date = permanent_date_result[0]
+
+                        # Calculate days left
+                        permanent_datetime = datetime.strptime(permanent_date, "%Y-%m-%d %H:%M:%S")
+                        days_left = (permanent_datetime - datetime.now()).days
+
+                        # Determine status
+                        if days_left > 0:
+                            status = "Restorable"
+                            tag = "restorable"
+                        else:
+                            status = "Expired"
+                            tag = "expired"
+
+                        # Format dates for display
+                        try:
+                            deletion_display = datetime.strptime(deletion_date, "%Y-%m-%d %H:%M:%S").strftime("%b %d, %Y")
+                            permanent_display = permanent_datetime.strftime("%b %d, %Y")
+                        except:
+                            deletion_display = deletion_date
+                            permanent_display = permanent_date
+
+                        # Add to treeview
+                        tree.insert("", "end",
+                                   values=(company_name, deletion_display, permanent_display,
+                                          max(0, days_left), status),
+                                   tags=(tag,))
+
+                conn.close()
+            except Exception as e:
+                print(f"Error loading deleted company {db_file}: {e}")
+
+        # Configure tags
+        tree.tag_configure("restorable", foreground="#006400")  # Green for restorable
+        tree.tag_configure("expired", foreground="#8B0000")     # Red for expired
+
+    def restore_selected_company(self, tree):
+        """Restore the selected deleted company"""
+        selected = tree.selection()
+        if not selected:
+            Messagebox.show_error("Please select a company to restore", "No Company Selected")
+            return
+
+        company_name = tree.item(selected[0], "values")[0]
+        status = tree.item(selected[0], "values")[4]
+
+        if status == "Expired":
+            Messagebox.show_error("This company has expired and cannot be restored", "Cannot Restore")
+            return
+
+        # Confirm restoration
+        if not Messagebox.show_question(
+            f"Restore company '{company_name}'?\n\n"
+            f"This will make the company visible and accessible again.",
+            "Confirm Company Restoration",
+            buttons=["Yes, Restore:success", "Cancel:secondary"]
+        ) == "Yes, Restore":
+            return
+
+        try:
+            db_name = f"{company_name.lower().replace(' ', '_')}.db"
+            conn = sqlite3.connect(db_name)
+            cursor = conn.cursor()
+
+            # Remove deletion metadata
+            cursor.execute("DELETE FROM metadata WHERE key IN ('deletion_date', 'permanent_deletion_date', 'status')")
+
+            conn.commit()
+            conn.close()
+
+            # Refresh both lists
+            self.load_deleted_companies(tree)
+            self.load_companies()
+
+            Messagebox.show_info(f"Company '{company_name}' has been restored successfully", "Company Restored")
+
+        except Exception as e:
+            Messagebox.show_error(f"Error restoring company: {str(e)}", "Error")
+
+    def permanently_delete_selected_company(self, tree):
+        """Permanently delete the selected company"""
+        selected = tree.selection()
+        if not selected:
+            Messagebox.show_error("Please select a company to delete", "No Company Selected")
+            return
+
+        company_name = tree.item(selected[0], "values")[0]
+
+        # Confirm permanent deletion
+        if not Messagebox.show_question(
+            f"⚠️ PERMANENTLY DELETE: {company_name}\n\n"
+            f"This action will:\n"
+            f"• Permanently delete all company data\n"
+            f"• Remove the database file completely\n"
+            f"• Cannot be undone\n\n"
+            f"Are you absolutely sure?",
+            "Confirm Permanent Deletion",
+            buttons=["Yes, Delete Forever:danger", "Cancel:secondary"]
+        ) == "Yes, Delete Forever":
+            return
+
+        try:
+            db_name = f"{company_name.lower().replace(' ', '_')}.db"
+            if os.path.exists(db_name):
+                os.remove(db_name)
+
+            # Refresh the deleted companies list
+            self.load_deleted_companies(tree)
+
+            Messagebox.show_info(f"Company '{company_name}' has been permanently deleted", "Company Deleted")
+
+        except Exception as e:
+            Messagebox.show_error(f"Error deleting company: {str(e)}", "Error")
 
     def return_to_admin(self):
         """Return to admin dashboard"""

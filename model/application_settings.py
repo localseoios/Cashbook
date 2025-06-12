@@ -125,6 +125,9 @@ class ApplicationSettings(BaseModel):
             ('backup_frequency', 'daily', 'string', 'backup', 'Backup frequency', 'daily'),
             ('backup_location', './backups', 'string', 'backup', 'Backup location', './backups'),
             ('backup_retention_days', '30', 'integer', 'backup', 'Backup retention in days', '30'),
+
+            # Company Management Settings
+            ('company_deletion_grace_period', '30', 'integer', 'company', 'Company deletion grace period in days', '30'),
         ]
 
         try:
