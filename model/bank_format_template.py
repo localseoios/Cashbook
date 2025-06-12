@@ -1,6 +1,7 @@
-import sqlite3
 import json
+import sqlite3
 from datetime import datetime
+
 from model.base_model import BaseModel
 
 
@@ -224,7 +225,7 @@ class BankFormatTemplate(BaseModel):
                     'category': 'L'
                 },
                 'date_format': '%m/%d/%Y',
-                'delimiter': None,
+                'delimiter': '',  # QIF doesn't use delimiters, but avoid None
                 'has_header': False,
                 'skip_lines': 0
             }

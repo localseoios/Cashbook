@@ -425,27 +425,27 @@ class CompanyFrame(ttk.Frame):
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
                                style="Modern.Treeview", selectmode="extended")
 
-        # Define headings with centered text and icons
-        self.tree.heading("selected", text="✓", anchor="center")
-        self.tree.heading("id", text="ID", anchor="center")
-        self.tree.heading("date", text="Date", anchor="center")
-        self.tree.heading("description", text="Description", anchor="center")
-        self.tree.heading("type", text="Type", anchor="center")
-        self.tree.heading("category", text="Category", anchor="center")
-        self.tree.heading("income", text="Income", anchor="center")
-        self.tree.heading("expense", text="Expense", anchor="center")
-        self.tree.heading("balance", text="Balance", anchor="center")
+        # Define modern headings with icons and better text
+        self.tree.heading("selected", text="☑", anchor="center")
+        self.tree.heading("id", text="🆔 ID", anchor="center")
+        self.tree.heading("date", text="📅 Date", anchor="center")
+        self.tree.heading("description", text="📝 Description", anchor="w")
+        self.tree.heading("type", text="🔄 Type", anchor="center")
+        self.tree.heading("category", text="📂 Category", anchor="w")
+        self.tree.heading("income", text="💰 Income", anchor="e")
+        self.tree.heading("expense", text="💸 Expense", anchor="e")
+        self.tree.heading("balance", text="💳 Balance", anchor="e")
 
-        # Define columns with proper widths and alignment
-        self.tree.column("selected", width=30, anchor="center", stretch=False)
-        self.tree.column("id", width=50, anchor="center", stretch=False)
-        self.tree.column("date", width=100, anchor="center", stretch=False)
-        self.tree.column("description", width=250, anchor="w", stretch=True)
-        self.tree.column("type", width=80, anchor="center", stretch=False)
-        self.tree.column("category", width=150, anchor="w", stretch=False)
-        self.tree.column("income", width=100, anchor="e", stretch=False)
-        self.tree.column("expense", width=100, anchor="e", stretch=False)
-        self.tree.column("balance", width=120, anchor="e", stretch=False)
+        # Define columns with optimized widths and alignment for modern clarity
+        self.tree.column("selected", width=60, anchor="center", stretch=False, minwidth=60)
+        self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
+        self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
+        self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
+        self.tree.column("type", width=100, anchor="center", stretch=False, minwidth=80)
+        self.tree.column("category", width=180, anchor="w", stretch=False, minwidth=150)
+        self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
+        self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
+        self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(transactions_frame, orient="vertical", command=self.tree.yview)
@@ -575,16 +575,16 @@ class CompanyFrame(ttk.Frame):
                 # Format balance with currency symbol
                 balance = f"${running_balance:.2f}"
 
-                # Get category name and determine if categorized
+                # Get category name and determine if categorized with modern indicators
                 category = transaction.get('category_name', '')
                 if category and category != 'Uncategorized':
                     categorized_count += 1
                     category_status = "categorized"
-                    checkbox_state = "✓"  # Categorized indicator
+                    checkbox_state = "✅"  # Modern categorized indicator
                 else:
                     uncategorized_count += 1
                     category_status = "uncategorized"
-                    checkbox_state = "☐"  # Uncategorized indicator
+                    checkbox_state = "⬜"  # Modern uncategorized indicator
                     category = "Uncategorized"
 
                 # Format transaction type for display
@@ -621,14 +621,17 @@ class CompanyFrame(ttk.Frame):
                 # Store selection state
                 self.selected_items[item_id] = False
 
-            # Configure row styling
-            self.tree.tag_configure("income", background="#e6ffe6")  # Light green for income
-            self.tree.tag_configure("expense", background="#fff0f0")  # Light red for expense
-            self.tree.tag_configure("income_alt", background="#d6efd6")  # Darker green for alternating rows
-            self.tree.tag_configure("expense_alt", background="#f0e0e0")  # Darker red for alternating rows
+            # Configure modern row styling with better colors
+            self.tree.tag_configure("income", background="#e8f5e8", font=("Segoe UI", 9))  # Light green for income
+            self.tree.tag_configure("expense", background="#ffeaea", font=("Segoe UI", 9))  # Light red for expense
+            self.tree.tag_configure("income_alt", background="#d4edda", font=("Segoe UI", 9))  # Darker green for alternating rows
+            self.tree.tag_configure("expense_alt", background="#f8d7da", font=("Segoe UI", 9))  # Darker red for alternating rows
 
-            # Category status styling
-            self.tree.tag_configure("uncategorized", foreground="#cc0000")  # Red text for uncategorized
+            # Category status styling with modern colors
+            self.tree.tag_configure("uncategorized", foreground="#dc3545", font=("Segoe UI", 9, "bold"))  # Red text for uncategorized
+
+            # Selection styling for better visibility
+            self.tree.tag_configure("selected", background="#007bff", foreground="white", font=("Segoe UI", 9, "bold"))  # Blue background for selected items
 
             # Update transaction summary
             self.total_count_var.set(f"Total: {total_count}")
@@ -750,16 +753,16 @@ class CompanyFrame(ttk.Frame):
                 # Format balance with currency symbol
                 balance = f"${running_balance:.2f}"
 
-                # Get category name and determine if categorized
+                # Get category name and determine if categorized with modern indicators
                 category = transaction.get('category_name', '')
                 if category and category != 'Uncategorized':
                     categorized_count += 1
                     category_status = "categorized"
-                    checkbox_state = "✓"  # Categorized indicator
+                    checkbox_state = "✅"  # Modern categorized indicator
                 else:
                     uncategorized_count += 1
                     category_status = "uncategorized"
-                    checkbox_state = "☐"  # Uncategorized indicator
+                    checkbox_state = "⬜"  # Modern uncategorized indicator
                     category = "Uncategorized"
 
                 # Get description
@@ -1848,21 +1851,26 @@ class CompanyFrame(ttk.Frame):
         # Use ttk styling to create a more defined look for the treeview
         style = ttk.Style()
 
-        # Configure the Treeview to have grid lines
-        style.configure("Custom.Treeview",
-                       rowheight=25,
+        # Configure the Modern Treeview to have better grid lines and spacing
+        style.configure("Modern.Treeview",
+                       rowheight=28,  # Increased row height for better readability
                        fieldbackground="white",
                        borderwidth=1,
-                       relief="solid")
+                       relief="solid",
+                       font=("Segoe UI", 9))
 
-        # Configure the heading style with borders
-        style.configure("Custom.Treeview.Heading",
+        # Configure the heading style with modern borders and colors
+        style.configure("Modern.Treeview.Heading",
                        font=("Segoe UI", 10, "bold"),
                        borderwidth=1,
-                       relief="solid")
+                       relief="solid",
+                       background="#f8f9fa",
+                       foreground="#495057")
 
-        # Apply the style to our treeview
-        self.tree.configure(style="Custom.Treeview")
+        # Configure selection colors
+        style.map("Modern.Treeview",
+                 background=[("selected", "#e3f2fd")],
+                 foreground=[("selected", "#1976d2")])
 
         # Enable the built-in display of grid lines in the treeview
         self.tree["show"] = "headings"  # Only show column headings, not tree indicators

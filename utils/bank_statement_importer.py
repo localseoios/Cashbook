@@ -2,9 +2,10 @@ import csv
 import json
 import sqlite3
 from datetime import datetime
-from utils.duplicate_detector import DuplicateDetector
+
 from model.bank_format_template import BankFormatTemplate
 from model.rules_engine import RulesEngine
+from utils.duplicate_detector import DuplicateDetector
 
 
 class BankStatementImporter:
@@ -252,7 +253,14 @@ class BankStatementImporter:
         try:
             # Parse transactions based on file type
             if template_id:
-                transactions = self.parse_csv_with_template(file_path, template_id)
+                # Get template to check file type
+                template = self.template_manager.get_template_by_id(template_id)
+                if template and template['file_type'] == 'QIF':
+                    # Use QIF parser for QIF templates
+                    transactions = self.parse_qif_file(file_path)
+                else:
+                    # Use CSV parser for CSV templates
+                    transactions = self.parse_csv_with_template(file_path, template_id)
             elif file_path.lower().endswith('.qif'):
                 transactions = self.parse_qif_file(file_path)
             else:
