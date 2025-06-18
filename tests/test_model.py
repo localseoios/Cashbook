@@ -224,14 +224,14 @@ class TestTransactionManager(unittest.TestCase):
             type_name="income"
         )
 
-        # Edit transaction using updates dictionary
-        updates = {
-            'date': "2025-01-02",
-            'amount': 200.00,
-            'description': "Updated Transaction",
-            'category_id': self.income_category_id
-        }
-        self.manager.edit_transaction(transaction_id, updates)
+        # Edit transaction
+        self.manager.edit_transaction(
+            transaction_id=transaction_id,
+            date="2025-01-02",
+            amount=200.00,
+            description="Updated Transaction",
+            category_id=self.income_category_id
+        )
 
         # Check if transaction was updated
         updated = self.manager.get_transactions()[0]

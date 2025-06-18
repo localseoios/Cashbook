@@ -211,7 +211,7 @@ class InvoiceTemplate(BaseModel):
             bool: True if the deletion was successful, False otherwise
         """
         # Check if this is the default template
-        template = self.get_template(template_id)
+        template = self.get_by_id(template_id)
         if template and template.get('is_default'):
             # Cannot delete the default template if it's the only one
             count_query = f"SELECT COUNT(*) as count FROM {self.table_name()}"
@@ -289,14 +289,3 @@ class InvoiceTemplate(BaseModel):
         result = self.execute_query(query)
         # For UPDATE queries, execute_query returns the number of affected rows
         return result > 0 if isinstance(result, int) else False
-
-    def get_template(self, template_id):
-        """Get a template by ID
-
-        Args:
-            template_id (int): ID of the template to retrieve
-
-        Returns:
-            dict: Template information or None if not found
-        """
-        return self.read(template_id)

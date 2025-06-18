@@ -7,7 +7,6 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 from tests.test_account import TestAccount
 from tests.test_account_management import TestAccountManagementFrame
-from tests.test_bank_import import TestBankImport
 from tests.test_base_model import TestBaseModel
 from tests.test_category import TestCategory
 # Import Phase 7 test modules
@@ -23,10 +22,8 @@ from tests.test_invoice import TestInvoice
 from tests.test_invoice_template import TestInvoiceTemplate
 # Import test modules
 from tests.test_model import TestDatabase, TestTransactionManager
-from tests.test_multi_currency import TestCurrency
 from tests.test_reconciliation import (TestReconciliationFrame,
                                        TestTransactionManagerReconciliation)
-from tests.test_split_transaction import TestSplitTransaction
 from tests.test_ui import TestAdminDashboard, TestClientDashboard
 
 if __name__ == '__main__':
@@ -56,11 +53,7 @@ if __name__ == '__main__':
         TestClient,
         TestInvoice,
         TestInvoiceTemplate,
-        TestEmailService,
-        # New feature test classes
-        TestBankImport,
-        TestSplitTransaction,
-        TestCurrency
+        TestEmailService
     ]
 
     # Load tests from each test class

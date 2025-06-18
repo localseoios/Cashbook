@@ -55,10 +55,6 @@ class Category(BaseModel):
         finally:
             if conn:
                 conn.close()
-                
-    def add_category(self, name, category_type):
-        """Alias for create_category for compatibility"""
-        return self.create_category(name, category_type)
 
     def get_category(self, category_id):
         """Get category details by ID"""
@@ -69,37 +65,6 @@ class Category(BaseModel):
             cursor.execute('''
                 SELECT id, name, type FROM categories WHERE id = ?
             ''', (category_id,))
-
-            category = cursor.fetchone()
-
-            if category:
-                return {
-                    'id': category[0],
-                    'name': category[1],
-                    'type': category[2]
-                }
-            return None
-
-        except sqlite3.Error as e:
-            print(f"Database error: {e}")
-            raise
-        finally:
-            if conn:
-                conn.close()
-                
-    def get_category_by_id(self, category_id):
-        """Alias for get_category for compatibility"""
-        return self.get_category(category_id)
-        
-    def get_category_by_name(self, category_name):
-        """Get category details by name"""
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-
-            cursor.execute('''
-                SELECT id, name, type FROM categories WHERE name = ?
-            ''', (category_name,))
 
             category = cursor.fetchone()
 
@@ -154,10 +119,6 @@ class Category(BaseModel):
         finally:
             if conn:
                 conn.close()
-                
-    def get_categories_by_type(self, category_type):
-        """Get all categories of a specific type ('income' or 'expense')"""
-        return self.get_all_categories(category_type)
 
     def update_category(self, category_id, name=None, category_type=None):
         """Update category details"""
