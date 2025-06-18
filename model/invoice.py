@@ -553,3 +553,12 @@ class Invoice(BaseModel):
 
         # For UPDATE queries, execute_query returns the number of affected rows
         return result if isinstance(result, int) else 0
+
+    def _get_connection(self):
+        """Get a connection to the database
+
+        Returns:
+            sqlite3.Connection: A connection to the database
+        """
+        import sqlite3
+        return sqlite3.connect(self.db_path, timeout=30)

@@ -30,7 +30,10 @@ def main():
     
     # Get all company databases
     excluded_files = ['users.db', 'settings.db']
-    db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+    include_test_files = len(sys.argv) > 1 and sys.argv[1] == "--update-test-dbs"
+    db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files]
+    if not include_test_files:
+        db_files = [f for f in db_files if not f.startswith('test_')]
     
     if not db_files:
         print("✅ No company databases found to migrate")
