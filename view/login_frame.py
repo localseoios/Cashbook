@@ -1,4 +1,5 @@
 import os
+import sys
 import tkinter as tk
 
 # --- Import Pillow for image resizing ---
@@ -13,6 +14,14 @@ except ImportError:
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from ttkbootstrap.toast import ToastNotification
+
+# Import resource path utility
+try:
+    from utils.app_initialization import get_resource_path
+except ImportError:
+    def get_resource_path(relative_path):
+        """Fallback function if import fails"""
+        return os.path.join(os.path.abspath("."), relative_path)
 
 
 class LoginFrame(ttk.Frame):
@@ -122,8 +131,9 @@ class LoginFrame(ttk.Frame):
         
     def load_logo(self):
         """Load and display the application logo"""
-        logo_path = os.path.join("resources", "logo.png")
-        
+        # Use the resource path function to get the correct path for bundled app
+        logo_path = get_resource_path(os.path.join("resources", "logo.png"))
+
         if os.path.exists(logo_path):
             try:
                 if PIL_AVAILABLE:
@@ -134,15 +144,39 @@ class LoginFrame(ttk.Frame):
                 else:
                     # Use the original size if Pillow is not available
                     logo_img = tk.PhotoImage(file=logo_path)
-                
+
                 logo_label = ttk.Label(self.frame, image=logo_img, style='TLabel')
                 logo_label.image = logo_img  # Keep a reference to prevent garbage collection
                 logo_label.pack(pady=(0, 20))
-                
+
             except Exception as e:
                 print(f"Error loading/processing logo: {e}")
         else:
             print(f"Logo file not found at {logo_path}")
+            # Try alternative paths
+            alt_paths = [
+                os.path.join("resources", "logo.png"),
+                "logo.png",
+                os.path.join("..", "resources", "logo.png")
+            ]
+            for alt_path in alt_paths:
+                if os.path.exists(alt_path):
+                    print(f"Found logo at alternative path: {alt_path}")
+                    try:
+                        if PIL_AVAILABLE:
+                            original = Image.open(alt_path)
+                            resized = original.resize(self.LOGO_SIZE, Image.LANCZOS)
+                            logo_img = ImageTk.PhotoImage(resized)
+                        else:
+                            logo_img = tk.PhotoImage(file=alt_path)
+
+                        logo_label = ttk.Label(self.frame, image=logo_img, style='TLabel')
+                        logo_label.image = logo_img
+                        logo_label.pack(pady=(0, 20))
+                        return
+                    except Exception as e:
+                        print(f"Error loading logo from {alt_path}: {e}")
+                        continue
     
     def handle_login(self):
         """Handle login attempt"""

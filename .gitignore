@@ -37,3 +37,19 @@ htmlcov/
 Pipfile
 Pipfile.lock
 poetry.lock
+# Development temporary files
+development/temp_files/*.db
+development/temp_files/*.log
+
+# Build artifacts
+exe_dist/
+dist/
+setup_files/build/
+setup_files/dist/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python

@@ -22,6 +22,12 @@ try:
 except ImportError:
     DatabaseMigration = None
 
+# Import application initialization
+try:
+    from utils.app_initialization import initialize_application
+except ImportError:
+    initialize_application = None
+
 
 class CashbookApp:
     def __init__(self, root):
@@ -257,6 +263,13 @@ class CashbookApp:
         self.main_app.show_screen(reports_key)
 
 if __name__ == "__main__":
+    # Initialize application (databases, templates, etc.)
+    if initialize_application:
+        try:
+            initialize_application()
+        except Exception as e:
+            print(f"Warning: Application initialization failed: {e}")
+
     # Create a ttkbootstrap window
     root = ttk.Window(themename="litera")
     root.title("Cashbook Software")

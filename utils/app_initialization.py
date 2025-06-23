@@ -1,0 +1,231 @@
+"""
+Application initialization utilities for ensuring proper setup of databases and resources
+"""
+import os
+import sys
+import sqlite3
+from datetime import datetime
+
+def get_resource_path(relative_path):
+    """Get absolute path to resource, works for dev and for PyInstaller"""
+    try:
+        # PyInstaller creates a temp folder and stores path in _MEIPASS
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(".")
+    
+    return os.path.join(base_path, relative_path)
+
+def ensure_database_tables(db_path):
+    """Ensure all required tables exist in the database"""
+    try:
+        conn = sqlite3.connect(db_path, timeout=30)
+        cursor = conn.cursor()
+        
+        # Enable foreign keys
+        cursor.execute("PRAGMA foreign_keys = ON")
+        cursor.execute("PRAGMA busy_timeout = 10000")
+        
+        # Create bank_format_templates table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS bank_format_templates (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                bank_name TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                field_mapping TEXT NOT NULL,
+                date_format TEXT,
+                delimiter TEXT,
+                has_header INTEGER DEFAULT 1,
+                skip_lines INTEGER DEFAULT 0,
+                created_date TEXT NOT NULL,
+                is_active INTEGER DEFAULT 1
+            )
+        ''')
+        
+        # Create accounts table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS accounts (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                opening_balance REAL NOT NULL,
+                current_balance REAL NOT NULL,
+                description TEXT,
+                created_date TEXT NOT NULL
+            )
+        ''')
+        
+        # Create categories table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL
+            )
+        ''')
+        
+        # Create transactions table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY,
+                date TEXT NOT NULL,
+                amount REAL NOT NULL,
+                description TEXT,
+                category_id INTEGER,
+                account_id INTEGER,
+                reconciled BOOLEAN NOT NULL DEFAULT 0,
+                FOREIGN KEY (category_id) REFERENCES categories (id),
+                FOREIGN KEY (account_id) REFERENCES accounts (id)
+            )
+        ''')
+        
+        # Create bank_import_sessions table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS bank_import_sessions (
+                id INTEGER PRIMARY KEY,
+                account_id INTEGER NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                template_id INTEGER,
+                imported_count INTEGER DEFAULT 0,
+                duplicate_count INTEGER DEFAULT 0,
+                error_count INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'pending',
+                created_date TEXT NOT NULL,
+                completed_date TEXT,
+                notes TEXT,
+                FOREIGN KEY (account_id) REFERENCES accounts(id),
+                FOREIGN KEY (template_id) REFERENCES bank_format_templates(id)
+            )
+        ''')
+        
+        # Create bank_statement_imports table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS bank_statement_imports (
+                id INTEGER PRIMARY KEY,
+                filename TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                import_date TEXT NOT NULL,
+                total_transactions INTEGER DEFAULT 0,
+                successful_imports INTEGER DEFAULT 0,
+                duplicates_found INTEGER DEFAULT 0,
+                errors_count INTEGER DEFAULT 0,
+                template_id INTEGER,
+                status TEXT DEFAULT 'completed',
+                FOREIGN KEY (account_id) REFERENCES accounts(id),
+                FOREIGN KEY (template_id) REFERENCES bank_format_templates(id)
+            )
+        ''')
+        
+        conn.commit()
+        return True
+        
+    except sqlite3.Error as e:
+        print(f"Error ensuring database tables: {e}")
+        return False
+    finally:
+        if conn:
+            conn.close()
+
+def initialize_default_bank_templates(db_path):
+    """Initialize default bank format templates"""
+    try:
+        conn = sqlite3.connect(db_path, timeout=30)
+        cursor = conn.cursor()
+        
+        # Check if templates already exist
+        cursor.execute("SELECT COUNT(*) FROM bank_format_templates")
+        if cursor.fetchone()[0] > 0:
+            conn.close()
+            return True  # Templates already exist
+        
+        default_templates = [
+            {
+                'name': 'ANZ CSV Standard',
+                'bank_name': 'ANZ',
+                'file_type': 'CSV',
+                'field_mapping': '{"date": 0, "description": 1, "amount": 2, "balance": 3}',
+                'date_format': '%d/%m/%Y',
+                'delimiter': ',',
+                'has_header': 1,
+                'skip_lines': 0
+            },
+            {
+                'name': 'ASB CSV Standard',
+                'bank_name': 'ASB',
+                'file_type': 'CSV',
+                'field_mapping': '{"date": 0, "description": 1, "amount": 2, "type": 3, "balance": 4}',
+                'date_format': '%d/%m/%Y',
+                'delimiter': ',',
+                'has_header': 1,
+                'skip_lines': 1
+            },
+            {
+                'name': 'Westpac CSV Standard',
+                'bank_name': 'Westpac',
+                'file_type': 'CSV',
+                'field_mapping': '{"date": 0, "description": 1, "debit": 2, "credit": 3, "balance": 4}',
+                'date_format': '%d/%m/%Y',
+                'delimiter': ',',
+                'has_header': 1,
+                'skip_lines': 0
+            },
+            {
+                'name': 'BNZ CSV Standard',
+                'bank_name': 'BNZ',
+                'file_type': 'CSV',
+                'field_mapping': '{"date": 0, "description": 1, "amount": 2, "balance": 3, "reference": 4}',
+                'date_format': '%d/%m/%Y',
+                'delimiter': ',',
+                'has_header': 1,
+                'skip_lines': 0
+            }
+        ]
+        
+        current_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        
+        for template in default_templates:
+            cursor.execute('''
+                INSERT INTO bank_format_templates 
+                (name, bank_name, file_type, field_mapping, date_format, delimiter, 
+                 has_header, skip_lines, created_date, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (template['name'], template['bank_name'], template['file_type'], 
+                  template['field_mapping'], template['date_format'], template['delimiter'],
+                  template['has_header'], template['skip_lines'], current_date, 1))
+        
+        conn.commit()
+        return True
+        
+    except sqlite3.Error as e:
+        print(f"Error initializing default bank templates: {e}")
+        return False
+    finally:
+        if conn:
+            conn.close()
+
+def initialize_application():
+    """Initialize the application with all required setup"""
+    print("Initializing Cashbook application...")
+    
+    # Ensure users database exists and has required tables
+    users_db = "users.db"
+    if ensure_database_tables(users_db):
+        print("Users database initialized successfully")
+    else:
+        print("Warning: Failed to initialize users database")
+    
+    # Ensure settings database exists
+    settings_db = "settings.db"
+    if ensure_database_tables(settings_db):
+        print("Settings database initialized successfully")
+        # Initialize default bank templates in settings database
+        if initialize_default_bank_templates(settings_db):
+            print("Default bank templates initialized successfully")
+    else:
+        print("Warning: Failed to initialize settings database")
+    
+    print("Application initialization complete")
+    return True
