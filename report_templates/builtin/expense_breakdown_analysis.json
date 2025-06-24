@@ -1,0 +1,85 @@
+{
+  "name": "Expense Breakdown Analysis",
+  "description": "Detailed breakdown of expenses by category and account with percentages",
+  "category": "Expenses",
+  "config": {
+    "selected_fields": [
+      {
+        "name": "c.name",
+        "display_name": "Category",
+        "field_type": "text",
+        "table": "categories"
+      },
+      {
+        "name": "a.name",
+        "display_name": "Account",
+        "field_type": "text",
+        "table": "accounts"
+      },
+      {
+        "name": "t.amount",
+        "display_name": "Amount",
+        "field_type": "number",
+        "table": "transactions",
+        "aggregation": "SUM"
+      },
+      {
+        "name": "t.id",
+        "display_name": "Count",
+        "field_type": "number",
+        "table": "transactions",
+        "aggregation": "COUNT"
+      }
+    ],
+    "criteria": [
+      {
+        "field": {
+          "name": "t.type",
+          "display_name": "Type",
+          "field_type": "text"
+        },
+        "operator": "=",
+        "value": "Expense"
+      }
+    ],
+    "grouping_fields": [
+      {
+        "name": "c.name",
+        "display_name": "Category",
+        "field_type": "text",
+        "table": "categories"
+      },
+      {
+        "name": "a.name",
+        "display_name": "Account",
+        "field_type": "text",
+        "table": "accounts"
+      }
+    ],
+    "sorting_fields": [
+      {
+        "field": "Amount",
+        "direction": "DESC"
+      }
+    ],
+    "calculated_fields": [
+      {
+        "name": "Average Expense",
+        "formula": "SUM([t.amount]) / COUNT([t.id])",
+        "type": "calculated"
+      },
+      {
+        "name": "Percentage of Total",
+        "formula": "([Amount] / SUM([Amount])) * 100",
+        "type": "calculated"
+      }
+    ],
+    "show_totals": true,
+    "show_subtotals": true
+  },
+  "author": "System",
+  "created_date": "2025-06-24T11:50:02.983507",
+  "version": "1.0",
+  "tags": [],
+  "is_public": true
+}

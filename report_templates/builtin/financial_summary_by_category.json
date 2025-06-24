@@ -1,0 +1,58 @@
+{
+  "name": "Financial Summary by Category",
+  "description": "Summary of income and expenses grouped by category with totals and averages",
+  "category": "Financial",
+  "config": {
+    "selected_fields": [
+      {
+        "name": "c.name",
+        "display_name": "Category",
+        "field_type": "text",
+        "table": "categories"
+      },
+      {
+        "name": "t.amount",
+        "display_name": "Total Amount",
+        "field_type": "number",
+        "table": "transactions",
+        "aggregation": "SUM"
+      },
+      {
+        "name": "t.id",
+        "display_name": "Transaction Count",
+        "field_type": "number",
+        "table": "transactions",
+        "aggregation": "COUNT"
+      }
+    ],
+    "criteria": [],
+    "grouping_fields": [
+      {
+        "name": "c.name",
+        "display_name": "Category",
+        "field_type": "text",
+        "table": "categories"
+      }
+    ],
+    "sorting_fields": [
+      {
+        "field": "Total Amount",
+        "direction": "DESC"
+      }
+    ],
+    "calculated_fields": [
+      {
+        "name": "Average Transaction",
+        "formula": "SUM([t.amount]) / COUNT([t.id])",
+        "type": "calculated"
+      }
+    ],
+    "show_totals": true,
+    "show_subtotals": false
+  },
+  "author": "System",
+  "created_date": "2025-06-24T11:50:02.983477",
+  "version": "1.0",
+  "tags": [],
+  "is_public": true
+}

@@ -18,6 +18,20 @@ from model.transaction_reports import (CustomTransactionReport,
                                        TransactionSummaryReport)
 from view.components.date_picker import DatePicker
 
+# Import new enhanced reporting features
+try:
+    from view.components.custom_report_builder import CustomReportBuilder
+    from model.custom_report import CustomReport
+    from model.report_templates import ReportTemplateManager
+    from model.specialized_financial_reports import (AgedBalanceReport, TaxReport,
+                                                    CashFlowForecast, KPIDashboard)
+    from view.components.chart_visualization import ChartWidget
+    from utils.enhanced_export_handlers import ExcelExporter, ScheduledReportManager
+    ENHANCED_REPORTING_AVAILABLE = True
+except ImportError as e:
+    print(f"Enhanced reporting features not available: {e}")
+    ENHANCED_REPORTING_AVAILABLE = False
+
 
 class ReportsFrame(ttk.Frame):
     """Reports frame for generating and viewing reports"""
@@ -46,6 +60,22 @@ class ReportsFrame(ttk.Frame):
         self.report_manager.register_report(MonthlyComparisonReport, "monthly_comparison")
         self.report_manager.register_report(CategoryBreakdownReport, "category_breakdown")
         self.report_manager.register_report(TaxRelatedTransactionsReport, "tax_related")
+
+        # Initialize enhanced reporting features
+        if ENHANCED_REPORTING_AVAILABLE:
+            self.template_manager = ReportTemplateManager(self.db_path)
+            self.excel_exporter = ExcelExporter(self.db_path)
+            self.scheduled_manager = ScheduledReportManager(self.db_path)
+
+            # Register enhanced report types
+            self.report_manager.register_report(AgedBalanceReport, "aged_balance")
+            self.report_manager.register_report(TaxReport, "tax_report")
+            self.report_manager.register_report(CashFlowForecast, "cash_flow_forecast")
+            self.report_manager.register_report(KPIDashboard, "kpi_dashboard")
+        else:
+            self.template_manager = None
+            self.excel_exporter = None
+            self.scheduled_manager = None
 
         # Current report
         self.current_report = None
@@ -131,6 +161,71 @@ class ReportsFrame(ttk.Frame):
                 variable=self.report_type_var,
                 command=self.on_report_type_changed
             ).pack(anchor="w", pady=2)
+
+        # Enhanced Reports tab (if available)
+        if ENHANCED_REPORTING_AVAILABLE:
+            enhanced_frame = ttk.Frame(report_notebook, padding=5)
+            report_notebook.add(enhanced_frame, text="Enhanced")
+
+            enhanced_types = [
+                ("Aged Balance Report", "aged_balance"),
+                ("Tax Report", "tax_report"),
+                ("Cash Flow Forecast", "cash_flow_forecast"),
+                ("KPI Dashboard", "kpi_dashboard")
+            ]
+
+            for text, value in enhanced_types:
+                ttk.Radiobutton(
+                    enhanced_frame,
+                    text=text,
+                    value=value,
+                    variable=self.report_type_var,
+                    command=self.on_report_type_changed
+                ).pack(anchor="w", pady=2)
+
+            # Custom Reports tab
+            custom_frame = ttk.Frame(report_notebook, padding=5)
+            report_notebook.add(custom_frame, text="Custom")
+
+            # Custom report builder button
+            ttk.Button(
+                custom_frame,
+                text="🔧 Custom Report Builder",
+                command=self.open_custom_report_builder,
+                bootstyle="primary"
+            ).pack(fill="x", pady=5)
+
+            # Report templates button
+            ttk.Button(
+                custom_frame,
+                text="📋 Report Templates",
+                command=self.open_report_templates,
+                bootstyle="info"
+            ).pack(fill="x", pady=5)
+
+            # Charts & Visualization tab
+            charts_frame = ttk.Frame(report_notebook, padding=5)
+            report_notebook.add(charts_frame, text="Charts")
+
+            # Chart visualization button
+            ttk.Button(
+                charts_frame,
+                text="📊 Interactive Charts",
+                command=self.open_chart_visualization,
+                bootstyle="success"
+            ).pack(fill="x", pady=5)
+
+            # Scheduled Reports tab
+            scheduled_frame = ttk.Frame(report_notebook, padding=5)
+            report_notebook.add(scheduled_frame, text="Scheduled")
+
+            # Scheduled reports button
+            ttk.Button(
+                scheduled_frame,
+                text="⏰ Manage Scheduled Reports",
+                command=self.open_scheduled_reports,
+                bootstyle="warning"
+            ).pack(fill="x", pady=5)
 
         # Report parameters
         self.params_frame = ttk.LabelFrame(left_frame, text="Report Parameters", padding=10)
@@ -449,6 +544,16 @@ class ReportsFrame(ttk.Frame):
         elif report_type == "tax_related":
             return ["date", "description", "amount", "category_name", "account_name", "type"]
 
+        # Enhanced report types
+        elif report_type == "aged_balance":
+            return ["client", "invoice_number", "due_date", "days_overdue", "outstanding_amount", "aging_bucket"]
+        elif report_type == "tax_report":
+            return ["section", "category", "amount", "count", "tax_savings", "notes"]
+        elif report_type == "cash_flow_forecast":
+            return ["month", "projected_income", "projected_expenses", "net_cash_flow", "ending_balance", "cash_flow_trend"]
+        elif report_type == "kpi_dashboard":
+            return ["period", "total_income", "total_expenses", "net_income", "profit_margin", "performance_rating"]
+
         # Default columns
         return ["id", "date", "description", "amount", "category_name", "account_name", "type"]
 
@@ -608,6 +713,18 @@ class ReportsFrame(ttk.Frame):
                 self.current_report.set_parameter("tax_year", int(self.tax_year_var.get()))
                 self.current_report.set_parameter("account_id", account_id)
 
+            # Enhanced reports
+            elif ENHANCED_REPORTING_AVAILABLE and report_type in ["aged_balance", "tax_report", "cash_flow_forecast", "kpi_dashboard"]:
+                if report_type == "aged_balance":
+                    self.current_report = AgedBalanceReport(self.db_path, "receivable", date_to)
+                elif report_type == "tax_report":
+                    tax_year = int(self.tax_year_var.get()) if hasattr(self, 'tax_year_var') else datetime.datetime.now().year
+                    self.current_report = TaxReport(self.db_path, tax_year, "summary")
+                elif report_type == "cash_flow_forecast":
+                    self.current_report = CashFlowForecast(self.db_path, 12)
+                elif report_type == "kpi_dashboard":
+                    self.current_report = KPIDashboard(self.db_path, "monthly", 12)
+
             # Generate report
             self.status_var.set("Generating report...")
             self.update_idletasks()
@@ -651,6 +768,8 @@ class ReportsFrame(ttk.Frame):
             self._display_category_breakdown(results)
         elif report_type == "tax_related":
             self._display_tax_related(results)
+        elif report_type in ["aged_balance", "tax_report", "cash_flow_forecast", "kpi_dashboard"]:
+            self._display_enhanced_report(results, report_type)
         else:
             # Standard transaction reports (list of dictionaries)
             self._display_transaction_report(results)
@@ -826,6 +945,57 @@ class ReportsFrame(ttk.Frame):
         tag = "income" if results["net_income"] >= 0 else "expense"
         self.tree.insert("", "end", values=["Net Income", "", f"${results['net_income']:.2f}", "", "", ""], tags=(tag,))
 
+    def _display_enhanced_report(self, results, report_type):
+        """Display enhanced report results"""
+        if not isinstance(results, list):
+            messagebox.showerror("Display Error", "Invalid report data format")
+            return
+
+        # Get columns for this report type
+        columns = self.get_columns_for_report_type()
+
+        # Display each row
+        for row in results:
+            values = []
+            for col in columns:
+                value = row.get(col, "")
+
+                # Format monetary values
+                if col in ["amount", "outstanding_amount", "total_income", "total_expenses",
+                          "net_income", "projected_income", "projected_expenses", "ending_balance"]:
+                    if isinstance(value, (int, float)):
+                        values.append(f"${value:.2f}")
+                    else:
+                        values.append(str(value))
+                # Format percentage values
+                elif col in ["profit_margin", "percentage"]:
+                    if isinstance(value, (int, float)):
+                        values.append(f"{value:.1f}%")
+                    else:
+                        values.append(str(value))
+                else:
+                    values.append(str(value))
+
+            # Determine row tag for coloring
+            tag = ""
+            if report_type == "kpi_dashboard":
+                performance = row.get("performance_rating", "").lower()
+                if performance in ["excellent", "good"]:
+                    tag = "income"
+                elif performance in ["poor", "fair"]:
+                    tag = "expense"
+            elif report_type == "cash_flow_forecast":
+                net_flow = row.get("net_cash_flow", 0)
+                tag = "income" if net_flow >= 0 else "expense"
+            elif report_type == "aged_balance":
+                days_overdue = row.get("days_overdue", 0)
+                if isinstance(days_overdue, (int, float)) and days_overdue > 30:
+                    tag = "expense"
+                else:
+                    tag = "income"
+
+            self.tree.insert("", "end", values=values, tags=(tag,))
+
     def clear_results(self):
         """Clear report results"""
         for item in self.tree.get_children():
@@ -877,3 +1047,220 @@ class ReportsFrame(ttk.Frame):
         except Exception as e:
             messagebox.showerror("Export Error", f"Failed to export report: {str(e)}")
             self.status_var.set(f"Export error: {str(e)}")
+
+    def open_custom_report_builder(self):
+        """Open the custom report builder"""
+        if not ENHANCED_REPORTING_AVAILABLE:
+            messagebox.showerror("Feature Not Available",
+                               "Enhanced reporting features are not available. Please check dependencies.")
+            return
+
+        try:
+            def on_report_created(report_config):
+                """Handle custom report creation"""
+                try:
+                    # Create and generate custom report
+                    custom_report = CustomReport(self.db_path, report_config)
+                    results = custom_report.generate()
+
+                    # Display results in main report view
+                    self.display_custom_report_results(results, custom_report.get_field_names())
+                    self.status_var.set("Custom report generated successfully")
+
+                except Exception as e:
+                    messagebox.showerror("Report Error", f"Failed to generate custom report: {str(e)}")
+
+            # Open custom report builder dialog
+            builder = CustomReportBuilder(self, self.db_path, on_report_created)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open custom report builder: {str(e)}")
+
+    def open_report_templates(self):
+        """Open report templates manager"""
+        if not ENHANCED_REPORTING_AVAILABLE:
+            messagebox.showerror("Feature Not Available",
+                               "Enhanced reporting features are not available. Please check dependencies.")
+            return
+
+        try:
+            # Create templates dialog
+            templates_dialog = tk.Toplevel(self)
+            templates_dialog.title("Report Templates")
+            templates_dialog.geometry("800x600")
+            templates_dialog.transient(self)
+            templates_dialog.grab_set()
+
+            # Get available templates
+            templates = self.template_manager.get_all_templates()
+
+            # Create template list
+            main_frame = ttk.Frame(templates_dialog, padding=20)
+            main_frame.pack(fill="both", expand=True)
+
+            ttk.Label(main_frame, text="Available Report Templates",
+                     font=("Segoe UI", 14, "bold")).pack(pady=(0, 20))
+
+            # Templates listbox
+            templates_frame = ttk.Frame(main_frame)
+            templates_frame.pack(fill="both", expand=True, pady=(0, 20))
+
+            templates_listbox = tk.Listbox(templates_frame, font=("Segoe UI", 10))
+            templates_listbox.pack(side="left", fill="both", expand=True)
+
+            scrollbar = ttk.Scrollbar(templates_frame, orient="vertical", command=templates_listbox.yview)
+            scrollbar.pack(side="right", fill="y")
+            templates_listbox.configure(yscrollcommand=scrollbar.set)
+
+            # Populate templates
+            for template in templates:
+                templates_listbox.insert(tk.END, f"{template.name} ({template.category})")
+
+            # Buttons
+            button_frame = ttk.Frame(main_frame)
+            button_frame.pack(fill="x")
+
+            def use_template():
+                selection = templates_listbox.curselection()
+                if selection:
+                    template = templates[selection[0]]
+                    # Create report from template
+                    custom_report = self.template_manager.create_report_from_template(template.name)
+                    if custom_report:
+                        results = custom_report.generate()
+                        self.display_custom_report_results(results, custom_report.get_field_names())
+                        templates_dialog.destroy()
+                        self.status_var.set(f"Generated report from template: {template.name}")
+
+            ttk.Button(button_frame, text="Use Template", command=use_template,
+                      bootstyle="primary").pack(side="left", padx=5)
+            ttk.Button(button_frame, text="Close", command=templates_dialog.destroy,
+                      bootstyle="secondary").pack(side="right", padx=5)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open report templates: {str(e)}")
+
+    def open_chart_visualization(self):
+        """Open chart visualization window"""
+        if not ENHANCED_REPORTING_AVAILABLE:
+            messagebox.showerror("Feature Not Available",
+                               "Enhanced reporting features are not available. Please check dependencies.")
+            return
+
+        try:
+            # Create chart visualization dialog
+            chart_dialog = tk.Toplevel(self)
+            chart_dialog.title("Interactive Charts & Visualization")
+            chart_dialog.geometry("900x700")
+            chart_dialog.transient(self)
+            chart_dialog.grab_set()
+
+            # Add chart widget
+            chart_widget = ChartWidget(chart_dialog, self.db_path)
+            chart_widget.pack(fill="both", expand=True, padx=20, pady=20)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open chart visualization: {str(e)}")
+
+    def open_scheduled_reports(self):
+        """Open scheduled reports manager"""
+        if not ENHANCED_REPORTING_AVAILABLE:
+            messagebox.showerror("Feature Not Available",
+                               "Enhanced reporting features are not available. Please check dependencies.")
+            return
+
+        try:
+            # Create scheduled reports dialog
+            scheduled_dialog = tk.Toplevel(self)
+            scheduled_dialog.title("Scheduled Reports Manager")
+            scheduled_dialog.geometry("1000x600")
+            scheduled_dialog.transient(self)
+            scheduled_dialog.grab_set()
+
+            main_frame = ttk.Frame(scheduled_dialog, padding=20)
+            main_frame.pack(fill="both", expand=True)
+
+            ttk.Label(main_frame, text="Scheduled Reports Manager",
+                     font=("Segoe UI", 14, "bold")).pack(pady=(0, 20))
+
+            # Get scheduled reports
+            scheduled_reports = self.scheduled_manager.get_scheduled_reports()
+
+            # Create reports list
+            reports_frame = ttk.LabelFrame(main_frame, text="Scheduled Reports", padding=10)
+            reports_frame.pack(fill="both", expand=True, pady=(0, 20))
+
+            # Treeview for scheduled reports
+            columns = ("Name", "Schedule", "Next Run", "Status")
+            reports_tree = ttk.Treeview(reports_frame, columns=columns, show="headings")
+
+            for col in columns:
+                reports_tree.heading(col, text=col)
+                reports_tree.column(col, width=200)
+
+            reports_tree.pack(fill="both", expand=True)
+
+            # Populate scheduled reports
+            for report in scheduled_reports:
+                status = "Active" if report.get('active', True) else "Inactive"
+                schedule_info = f"{report.get('schedule_type', 'Unknown')} at {report.get('schedule_time', 'Unknown')}"
+                reports_tree.insert("", "end", values=(
+                    report.get('name', 'Unknown'),
+                    schedule_info,
+                    report.get('next_run', 'Unknown'),
+                    status
+                ))
+
+            # Buttons
+            button_frame = ttk.Frame(main_frame)
+            button_frame.pack(fill="x")
+
+            ttk.Button(button_frame, text="Add Scheduled Report",
+                      command=lambda: messagebox.showinfo("Feature", "Add scheduled report functionality would be implemented here"),
+                      bootstyle="success").pack(side="left", padx=5)
+
+            ttk.Button(button_frame, text="Start Scheduler",
+                      command=lambda: self.scheduled_manager.start_scheduler(),
+                      bootstyle="primary").pack(side="left", padx=5)
+
+            ttk.Button(button_frame, text="Close", command=scheduled_dialog.destroy,
+                      bootstyle="secondary").pack(side="right", padx=5)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open scheduled reports: {str(e)}")
+
+    def display_custom_report_results(self, results, field_names):
+        """Display custom report results in the treeview"""
+        try:
+            # Clear existing results
+            self.clear_results()
+
+            if not results:
+                self.status_var.set("No data found for the custom report")
+                return
+
+            # Update treeview columns
+            self.tree.configure(columns=field_names)
+
+            # Set column headings
+            for col in field_names:
+                self.tree.heading(col, text=col)
+                self.tree.column(col, width=150)
+
+            # Insert data
+            for row in results:
+                values = []
+                for field in field_names:
+                    value = row.get(field, "")
+                    if isinstance(value, float):
+                        values.append(f"{value:.2f}")
+                    else:
+                        values.append(str(value))
+
+                self.tree.insert("", "end", values=values)
+
+            self.status_var.set(f"Custom report generated with {len(results)} records")
+
+        except Exception as e:
+            messagebox.showerror("Display Error", f"Failed to display custom report results: {str(e)}")
+            self.status_var.set(f"Display error: {str(e)}")

@@ -1,0 +1,68 @@
+{
+  "name": "Client Profitability Analysis",
+  "description": "Analysis of profit margins and ROI by client",
+  "category": "Profitability",
+  "config": {
+    "selected_fields": [
+      {
+        "name": "cl.name",
+        "display_name": "Client",
+        "field_type": "text",
+        "table": "clients"
+      },
+      {
+        "name": "i.amount",
+        "display_name": "Revenue",
+        "field_type": "number",
+        "table": "invoices",
+        "aggregation": "SUM"
+      },
+      {
+        "name": "t.amount",
+        "display_name": "Costs",
+        "field_type": "number",
+        "table": "transactions",
+        "aggregation": "SUM"
+      }
+    ],
+    "criteria": [],
+    "grouping_fields": [
+      {
+        "name": "cl.name",
+        "display_name": "Client",
+        "field_type": "text",
+        "table": "clients"
+      }
+    ],
+    "sorting_fields": [
+      {
+        "field": "Profit",
+        "direction": "DESC"
+      }
+    ],
+    "calculated_fields": [
+      {
+        "name": "Profit",
+        "formula": "[Revenue] - [Costs]",
+        "type": "calculated"
+      },
+      {
+        "name": "Profit Margin %",
+        "formula": "([Profit] / [Revenue]) * 100",
+        "type": "calculated"
+      },
+      {
+        "name": "ROI %",
+        "formula": "([Profit] / [Costs]) * 100",
+        "type": "calculated"
+      }
+    ],
+    "show_totals": true,
+    "show_subtotals": false
+  },
+  "author": "System",
+  "created_date": "2025-06-24T11:50:02.983534",
+  "version": "1.0",
+  "tags": [],
+  "is_public": true
+}

@@ -1,0 +1,80 @@
+{
+  "name": "Key Performance Indicators Dashboard",
+  "description": "Monthly KPI dashboard with profit margins, ratios, and performance metrics",
+  "category": "KPI",
+  "config": {
+    "selected_fields": [
+      {
+        "name": "strftime('%Y-%m', t.date)",
+        "display_name": "Month",
+        "field_type": "text",
+        "table": "transactions"
+      },
+      {
+        "name": "t.amount",
+        "display_name": "Revenue",
+        "field_type": "number",
+        "table": "transactions",
+        "aggregation": "SUM"
+      },
+      {
+        "name": "t.amount",
+        "display_name": "Expenses",
+        "field_type": "number",
+        "table": "transactions",
+        "aggregation": "SUM"
+      },
+      {
+        "name": "i.id",
+        "display_name": "Invoices",
+        "field_type": "number",
+        "table": "invoices",
+        "aggregation": "COUNT"
+      }
+    ],
+    "criteria": [],
+    "grouping_fields": [
+      {
+        "name": "strftime('%Y-%m', t.date)",
+        "display_name": "Month",
+        "field_type": "text",
+        "table": "transactions"
+      }
+    ],
+    "sorting_fields": [
+      {
+        "field": "Month",
+        "direction": "DESC"
+      }
+    ],
+    "calculated_fields": [
+      {
+        "name": "Net Profit",
+        "formula": "[Revenue] - [Expenses]",
+        "type": "calculated"
+      },
+      {
+        "name": "Profit Margin %",
+        "formula": "([Net Profit] / [Revenue]) * 100",
+        "type": "calculated"
+      },
+      {
+        "name": "Avg Invoice Value",
+        "formula": "[Revenue] / [Invoices]",
+        "type": "calculated"
+      },
+      {
+        "name": "Expense Ratio %",
+        "formula": "([Expenses] / [Revenue]) * 100",
+        "type": "calculated"
+      }
+    ],
+    "show_totals": false,
+    "show_subtotals": false
+  },
+  "author": "System",
+  "created_date": "2025-06-24T11:50:02.983556",
+  "version": "1.0",
+  "tags": [],
+  "is_public": true
+}
