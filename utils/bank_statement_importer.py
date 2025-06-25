@@ -162,29 +162,36 @@ class BankStatementImporter:
     
     def parse_qif_file(self, file_path):
         """
-        Enhanced QIF file parser
+        Enhanced QIF file parser that properly maps to transaction table columns:
+        - Date: Transaction date
+        - Type: Income/Expense based on amount sign
+        - Category: QIF category field
+        - Notes: Combined payee and memo fields
+        - Income: Positive amounts
+        - Expense: Negative amounts (stored as positive)
+        - Balance: Calculated running balance
         """
         transactions = []
-        
+
         try:
             with open(file_path, 'r', encoding='utf-8') as qif_file:
                 current_transaction = {}
-                
+
                 for line in qif_file:
                     line = line.strip()
-                    
+
                     if not line:
                         continue
-                    
+
                     if line.startswith('!Type:'):
                         # QIF file type declaration
                         continue
                     elif line.startswith('D'):
-                        # Date
+                        # Date - maps to Date column
                         date_str = line[1:]
                         try:
                             # Try different QIF date formats
-                            for fmt in ['%m/%d/%Y', '%m/%d/%y', '%d/%m/%Y', '%d/%m/%y']:
+                            for fmt in ['%m/%d/%Y', '%m/%d/%y', '%d/%m/%Y', '%d/%m/%y', '%Y-%m-%d']:
                                 try:
                                     parsed_date = datetime.strptime(date_str, fmt)
                                     current_transaction['date'] = parsed_date.strftime('%Y-%m-%d')
@@ -194,44 +201,83 @@ class BankStatementImporter:
                         except:
                             pass
                     elif line.startswith('T'):
-                        # Amount
+                        # Amount - determines Type and Income/Expense columns
                         amount_str = line[1:].replace(',', '')
                         try:
                             amount = float(amount_str)
-                            current_transaction['amount'] = amount
+                            # Store the absolute amount for the database
+                            current_transaction['amount'] = abs(amount)
+                            # Determine transaction type based on sign
                             current_transaction['type'] = 'income' if amount > 0 else 'expense'
+                            # Store original amount for balance calculation
+                            current_transaction['original_amount'] = amount
                         except ValueError:
                             pass
                     elif line.startswith('P'):
-                        # Payee
+                        # Payee - will be part of Notes/Description
                         current_transaction['payee'] = line[1:]
                     elif line.startswith('M'):
-                        # Memo/Description
-                        current_transaction['description'] = line[1:]
+                        # Memo/Description - will be part of Notes/Description
+                        current_transaction['memo'] = line[1:]
                     elif line.startswith('L'):
-                        # Category
-                        current_transaction['category'] = line[1:]
+                        # Category - maps to Category column
+                        category = line[1:]
+                        # Remove any subcategory separators and clean up
+                        if ':' in category:
+                            category = category.split(':')[0]
+                        current_transaction['category'] = category.strip()
                     elif line.startswith('N'):
-                        # Number (check number, etc.)
+                        # Number (check number, etc.) - will be part of Notes
                         current_transaction['reference'] = line[1:]
+                    elif line.startswith('C'):
+                        # Cleared status - can be used for reconciliation
+                        current_transaction['cleared'] = line[1:]
                     elif line.startswith('^'):
-                        # End of transaction
+                        # End of transaction - process and add to list
                         if 'date' in current_transaction and 'amount' in current_transaction:
-                            # Combine payee and description
-                            description_parts = []
-                            if 'payee' in current_transaction:
-                                description_parts.append(current_transaction['payee'])
-                            if 'description' in current_transaction:
-                                description_parts.append(current_transaction['description'])
-                            
-                            current_transaction['description'] = ' - '.join(description_parts)
+                            # Build comprehensive description/notes from available fields
+                            notes_parts = []
+
+                            # Add payee if available
+                            if 'payee' in current_transaction and current_transaction['payee']:
+                                notes_parts.append(f"Payee: {current_transaction['payee']}")
+
+                            # Add memo if available
+                            if 'memo' in current_transaction and current_transaction['memo']:
+                                notes_parts.append(f"Memo: {current_transaction['memo']}")
+
+                            # Add reference number if available
+                            if 'reference' in current_transaction and current_transaction['reference']:
+                                notes_parts.append(f"Ref: {current_transaction['reference']}")
+
+                            # Combine all parts or use a default
+                            if notes_parts:
+                                current_transaction['description'] = ' | '.join(notes_parts)
+                            else:
+                                # Fallback to just payee or memo if available
+                                current_transaction['description'] = (
+                                    current_transaction.get('payee', '') or
+                                    current_transaction.get('memo', '') or
+                                    'QIF Import'
+                                )
+
+                            # Ensure category is set
+                            if 'category' not in current_transaction or not current_transaction['category']:
+                                current_transaction['category'] = 'Uncategorized'
+
+                            # Add cleared status for potential reconciliation
+                            if 'cleared' in current_transaction:
+                                current_transaction['reconciled'] = 1 if current_transaction['cleared'] in ['*', 'X', 'R'] else 0
+                            else:
+                                current_transaction['reconciled'] = 0
+
                             transactions.append(current_transaction.copy())
-                        
+
                         current_transaction = {}
-        
+
         except Exception as e:
             raise Exception(f"Error parsing QIF file: {str(e)}")
-        
+
         return transactions
     
     def import_with_duplicate_check(self, file_path, account_id, template_id=None, 
@@ -314,47 +360,86 @@ class BankStatementImporter:
     
     def _import_single_transaction(self, transaction, account_id, auto_categorize=True):
         """
-        Import a single transaction into the database
+        Import a single transaction into the database with proper QIF mapping
         """
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
-            
-            # Auto-categorize if enabled
+
+            # Auto-categorize if enabled and category not already set
             category_id = None
             if auto_categorize:
-                category_id = self.rules_engine.apply_rules(transaction.get('description', ''))
-            
-            # Generate import hash
-            import_hash = self.duplicate_detector.generate_transaction_hash(
-                transaction['date'], 
-                transaction['amount'], 
-                transaction.get('description', ''), 
-                account_id
-            )
-            
-            # Insert transaction
-            cursor.execute('''
-                INSERT INTO transactions 
-                (date, amount, account_id, description, category_id, type, 
-                 import_hash, bank_reference, import_source, import_date)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                transaction['date'],
-                abs(transaction['amount']),  # Store as positive amount
-                account_id,
-                transaction.get('description', ''),
-                category_id,
-                transaction['type'],
-                import_hash,
-                transaction.get('reference', ''),
-                'Bank Statement Import',
-                datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            ))
-            
+                # First try to find category by name if provided in QIF
+                if 'category' in transaction and transaction['category'] and transaction['category'] != 'Uncategorized':
+                    cursor.execute("SELECT id FROM categories WHERE name = ?", (transaction['category'],))
+                    result = cursor.fetchone()
+                    if result:
+                        category_id = result[0]
+                    else:
+                        # Create new category if it doesn't exist
+                        cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)",
+                                     (transaction['category'], 'expense'))
+                        category_id = cursor.lastrowid
+
+                # If still no category, try rules engine
+                if not category_id:
+                    category_id = self.rules_engine.apply_rules(transaction.get('description', ''))
+
+            # Check if table has extended fields (import_hash, etc.)
+            cursor.execute("PRAGMA table_info(transactions)")
+            columns = [column[1] for column in cursor.fetchall()]
+            has_extended_fields = 'import_hash' in columns
+
+            # Prepare transaction data
+            reconciled = transaction.get('reconciled', 0)
+
+            if has_extended_fields:
+                # Generate import hash for duplicate detection
+                import_hash = self.duplicate_detector.generate_transaction_hash(
+                    transaction['date'],
+                    transaction['amount'],
+                    transaction.get('description', ''),
+                    account_id
+                )
+
+                # Insert transaction with extended fields
+                cursor.execute('''
+                    INSERT INTO transactions
+                    (date, amount, account_id, description, category_id, type, reconciled,
+                     import_hash, bank_reference, import_source, import_date)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (
+                    transaction['date'],
+                    transaction['amount'],  # Store as positive amount (already processed)
+                    account_id,
+                    transaction.get('description', ''),
+                    category_id,
+                    transaction['type'],
+                    reconciled,
+                    import_hash,
+                    transaction.get('reference', ''),
+                    'QIF Import',
+                    datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                ))
+            else:
+                # Insert transaction with basic fields only
+                cursor.execute('''
+                    INSERT INTO transactions
+                    (date, amount, account_id, description, category_id, type, reconciled)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                ''', (
+                    transaction['date'],
+                    transaction['amount'],  # Store as positive amount (already processed)
+                    account_id,
+                    transaction.get('description', ''),
+                    category_id,
+                    transaction['type'],
+                    reconciled
+                ))
+
             conn.commit()
             return cursor.lastrowid
-            
+
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()

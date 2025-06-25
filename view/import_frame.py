@@ -16,12 +16,13 @@ from utils.duplicate_detector import DuplicateDetector
 class ImportFrame(ttk.Frame):
     """Frame for importing transactions from CSV files"""
 
-    def __init__(self, parent, company_name, db_path, close_callback):
+    def __init__(self, parent, company_name, db_path, close_callback, refresh_callback=None):
         super().__init__(parent)
         self.parent = parent
         self.company_name = company_name
         self.db_path = db_path
         self.close_callback = close_callback
+        self.refresh_callback = refresh_callback  # Callback to refresh transactions in company frame
         self.title = f"Import Transactions - {company_name}"
 
         # Create transaction manager
@@ -768,6 +769,13 @@ class ImportFrame(ttk.Frame):
             # Update status
             self.status_var.set(f"Import completed. Imported: {imported_count}, Skipped: {skipped_count}, Errors: {error_count}")
 
+            # Refresh the company frame transactions if callback is available and transactions were imported
+            if self.refresh_callback and imported_count > 0:
+                try:
+                    self.refresh_callback()
+                except Exception as e:
+                    print(f"Warning: Failed to refresh transactions view: {str(e)}")
+
         except Exception as e:
             # Rollback transaction
             self.transaction_manager.rollback_transaction()
@@ -939,3 +947,10 @@ Requiring Review: {import_result['review_count']}"""
         self.status_var.set(f"Import completed. Imported: {import_result['imported_count']}, "
                            f"Duplicates: {import_result['duplicate_count']}, "
                            f"Errors: {import_result['error_count']}")
+
+        # Refresh the company frame transactions if callback is available and transactions were imported
+        if self.refresh_callback and import_result['imported_count'] > 0:
+            try:
+                self.refresh_callback()
+            except Exception as e:
+                print(f"Warning: Failed to refresh transactions view: {str(e)}")

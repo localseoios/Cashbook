@@ -14,6 +14,28 @@
 - **Improved User Experience**: Added keyboard shortcut (Enter key) for company creation and better focus management
 - **Consistent Styling**: Aligned button styling with other dialogs in the application for consistency
 
+**QIF Import Column Mapping**: The imported QIF data should map to the correct columns shown in your transaction table (Date, Type, Category, Notes, Income, Expense, Balance)
+**Real-time Transaction Display**: After importing QIF or other files, the transactions should appear immediately without needing to close and reopen the company
+
+Modify the import frame to include a refresh callback mechanism.
+
+1. Add a refresh callback parameter to the ImportFrame constructor
+2. Call this refresh callback after successful imports
+3. Update the company frame to pass a refresh method
+
+**Column Reordering Changes**
+**_New Column Order:_**
+
+1. selected (checkbox) - Index 0
+2. id - Index 1
+3. date - Index 2
+4. type - Index 3
+5. category - Index 4
+6. description (Notes) - Index 5
+7. income - Index 6
+8. expense - Index 7
+9. balance - Index 8
+
 ## Jun 24, 2025
 
 ### Phase 13: Enhanced Reporting System - Complete Implementation
