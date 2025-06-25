@@ -1,5 +1,19 @@
 # Cashbook Application Update Log
 
+## Jun 25, 2025
+
+### Bug Fixes
+
+**FIXED: Admin Dashboard Create Company Dialog Issues**
+
+- **Date Display Fix**: Fixed "????" date display issue in admin dashboard header by adding locale fallback handling
+- **Button Styling Fix**: Fixed missing button text and styling in Create New Company dialog
+- **Enhanced Button Design**: Added modern button styling with icons (✅ Create Company, ❌ Cancel) and proper width settings
+- **Dialog Layout Fix**: Improved dialog window sizing (500x400) and layout structure to match working user creation dialog
+- **Window Management**: Added proper window resizing and positioning for better user experience
+- **Improved User Experience**: Added keyboard shortcut (Enter key) for company creation and better focus management
+- **Consistent Styling**: Aligned button styling with other dialogs in the application for consistency
+
 ## Jun 24, 2025
 
 ### Phase 13: Enhanced Reporting System - Complete Implementation

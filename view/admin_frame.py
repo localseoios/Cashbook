@@ -65,7 +65,11 @@ class AdminFrame(ttk.Frame):
         controls_frame.pack(side="right")
 
         # Date display
-        current_date = datetime.now().strftime("%B %d, %Y")
+        try:
+            current_date = datetime.now().strftime("%B %d, %Y")
+        except:
+            # Fallback to a simpler format if locale issues occur
+            current_date = datetime.now().strftime("%m/%d/%Y")
         date_label = ttk.Label(controls_frame, text=current_date,
                               font=("Segoe UI", 10), bootstyle="secondary")
         date_label.pack(side="left", padx=(0, 15))
@@ -1214,9 +1218,10 @@ For detailed currency management, use the buttons above.
         # Create a new toplevel window
         create_window = tk.Toplevel(self)
         create_window.title("Create New Company")
-        create_window.geometry("450x300")
+        create_window.geometry("500x400")  # Increased size to ensure buttons are visible
         create_window.transient(self)  # Set to be on top of the main window
         create_window.grab_set()  # Modal
+        create_window.resizable(True, True)  # Allow resizing
 
         # Create a frame with padding
         frame = ttk.Frame(create_window, padding=20)
@@ -1246,7 +1251,7 @@ For detailed currency management, use the buttons above.
 
         # Buttons
         button_frame = ttk.Frame(frame)
-        button_frame.pack(fill="x", pady=(10, 0))
+        button_frame.pack(fill="x", pady=(15, 0))
 
         def save_company():
             # Validate inputs
@@ -1270,10 +1275,20 @@ For detailed currency management, use the buttons above.
             except Exception as e:
                 error_var.set(f"Error: {str(e)}")
 
-        ttk.Button(button_frame, text="Create", command=save_company,
-                  bootstyle=SUCCESS).pack(side="left", padx=(0, 10))
-        ttk.Button(button_frame, text="Cancel", command=create_window.destroy,
-                  bootstyle=DANGER).pack(side="left")
+        # Create Company button with modern styling
+        save_button = ttk.Button(button_frame, text="✅ Create Company", command=save_company,
+                                bootstyle="success", width=18)
+        save_button.pack(side="left", padx=(0, 10))
+
+        # Cancel button with modern styling
+        cancel_button = ttk.Button(button_frame, text="❌ Cancel",
+                                  command=create_window.destroy,
+                                  bootstyle="secondary", width=15)
+        cancel_button.pack(side="left")
+
+        # Make the save button the default action
+        create_window.bind('<Return>', lambda e: save_company())
+        save_button.focus_set()
 
         # Focus the name entry
         name_entry.focus()
