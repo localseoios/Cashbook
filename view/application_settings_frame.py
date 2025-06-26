@@ -169,6 +169,30 @@ class ApplicationSettingsFrame(ttk.Frame):
         )
         maximize_check.grid(row=2, column=0, columnspan=2, sticky="w", pady=(10, 0))
 
+        # Toolbar style settings
+        toolbar_frame = ttk.LabelFrame(appearance_frame, text="Toolbar Style", padding=10)
+        toolbar_frame.pack(fill="x", pady=(0, 10))
+
+        ttk.Label(toolbar_frame, text="Button Style:").grid(row=0, column=0, sticky="w", padx=(0, 10))
+        self.setting_vars['toolbar_style'] = tk.StringVar()
+        toolbar_combo = ttk.Combobox(
+            toolbar_frame,
+            textvariable=self.setting_vars['toolbar_style'],
+            values=['icons', 'text'],
+            state="readonly",
+            width=20
+        )
+        toolbar_combo.grid(row=0, column=1, sticky="w")
+
+        # Add description
+        desc_label = ttk.Label(
+            toolbar_frame,
+            text="Icons: Minimalist icon-only buttons with text below\nText: Traditional text buttons with background",
+            font=("Segoe UI", 8),
+            foreground="gray"
+        )
+        desc_label.grid(row=1, column=0, columnspan=2, sticky="w", pady=(5, 0))
+
     def create_regional_tab(self):
         """Create regional settings tab"""
         regional_frame = ttk.Frame(self.notebook, padding=20)

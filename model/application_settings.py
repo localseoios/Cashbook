@@ -86,6 +86,7 @@ class ApplicationSettings(BaseModel):
             ('window_width', '1200', 'integer', 'appearance', 'Default window width', '1200'),
             ('window_height', '800', 'integer', 'appearance', 'Default window height', '800'),
             ('maximize_on_startup', 'false', 'boolean', 'appearance', 'Maximize window on startup', 'false'),
+            ('toolbar_style', 'icons', 'string', 'appearance', 'Toolbar button style (icons or text)', 'icons'),
 
             # Regional Settings
             ('date_format', '%Y-%m-%d', 'string', 'regional', 'Date display format', '%Y-%m-%d'),
@@ -462,6 +463,10 @@ class SettingsManager:
     def should_maximize_on_startup(self):
         """Check if window should be maximized on startup"""
         return self.get('maximize_on_startup', False)
+
+    def get_toolbar_style(self):
+        """Get toolbar button style (icons or text)"""
+        return self.get('toolbar_style', 'icons')
 
     def get_backup_settings(self):
         """Get backup settings"""

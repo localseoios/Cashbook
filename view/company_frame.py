@@ -69,10 +69,36 @@ class CompanyFrame(ttk.Frame):
         self.chart_icon = self.load_icon("resources/Analysis/icons8-chart-48.png", icon_size)
 
         # Import/Export icons
-        self.import_tx_icon = self.load_icon("resources/Import Export/icons8-import-tx-48.png", icon_size)
+        self.import_tx_icon = self.load_icon("resources/Import Export/icons8-tx-48.png", icon_size)
         self.import_icon = self.load_icon("resources/Import Export/icons8-import-48.png", icon_size)
         self.export_icon = self.load_icon("resources/Import Export/icons8-export-48.png", icon_size)
         self.share_icon = self.load_icon("resources/Import Export/icons8-share-48.png", icon_size)
+
+    def create_toolbar_button(self, parent, icon, text, command, tooltip, bootstyle=None, width=None):
+        """Create a toolbar button based on the current style setting"""
+        if self.toolbar_style == 'icons':
+            # Create icon-style button (minimalist)
+            button_frame = ttk.Frame(parent)
+            button_frame.pack(side="left", padx=5)
+
+            button = ttk.Button(button_frame, image=icon, style="Transparent.TButton", command=command)
+            button.image = icon  # Keep reference
+            button.pack()
+
+            label = ttk.Label(button_frame, text=text, font=("Segoe UI", 8))
+            label.pack()
+
+            ToolTip(button, text=tooltip)
+            return button, button_frame
+        else:
+            # Create text-style button (old style)
+            button = ttk.Button(parent, text=text, command=command, width=width or 8)
+            if bootstyle:
+                button.configure(bootstyle=bootstyle)
+            button.pack(side="left", padx=2)
+
+            ToolTip(button, text=tooltip)
+            return button, None
 
     def toggle_search_panel(self):
         """Toggle the visibility of the search panel"""
@@ -134,6 +160,11 @@ class CompanyFrame(ttk.Frame):
 
         # Load icons for toolbar sections
         self.load_toolbar_icons()
+
+        # Get toolbar style setting
+        from model.application_settings import SettingsManager
+        self.settings_manager = SettingsManager()
+        self.toolbar_style = self.settings_manager.get_toolbar_style()
 
         # Create a frame with the same background color for each icon button
         search_frame = ttk.Frame(controls_frame, style="TFrame")
@@ -208,209 +239,63 @@ class CompanyFrame(ttk.Frame):
         import_export_group.pack(side="left", padx=(0, 10), fill="y")
 
         # Transaction Management Group
-        # Add button with icon and text below
-        add_frame = ttk.Frame(transaction_group)
-        add_frame.pack(side="left", padx=5)
-        add_button = ttk.Button(add_frame, image=self.add_icon, style="Transparent.TButton",
-                               command=self.add_transaction)
-        add_button.image = self.add_icon  # Keep reference
-        add_button.pack()
-        add_label = ttk.Label(add_frame, text="Add", font=("Segoe UI", 8))
-        add_label.pack()
-        ToolTip(add_button, text="Add a new transaction")
+        self.create_toolbar_button(transaction_group, self.add_icon, "Add", self.add_transaction,
+                                  "Add a new transaction", bootstyle=SUCCESS, width=8)
 
-        # Edit button with icon and text below
-        edit_frame = ttk.Frame(transaction_group)
-        edit_frame.pack(side="left", padx=5)
-        edit_button = ttk.Button(edit_frame, image=self.edit_icon, style="Transparent.TButton",
-                                command=self.edit_transaction)
-        edit_button.image = self.edit_icon  # Keep reference
-        edit_button.pack()
-        edit_label = ttk.Label(edit_frame, text="Edit", font=("Segoe UI", 8))
-        edit_label.pack()
-        ToolTip(edit_button, text="Edit the selected transaction")
+        self.create_toolbar_button(transaction_group, self.edit_icon, "Edit", self.edit_transaction,
+                                  "Edit the selected transaction", width=8)
 
-        # Delete button with icon and text below
-        delete_frame = ttk.Frame(transaction_group)
-        delete_frame.pack(side="left", padx=5)
-        delete_button = ttk.Button(delete_frame, image=self.delete_icon, style="Transparent.TButton",
-                                  command=self.delete_transaction)
-        delete_button.image = self.delete_icon  # Keep reference
-        delete_button.pack()
-        delete_label = ttk.Label(delete_frame, text="Delete", font=("Segoe UI", 8))
-        delete_label.pack()
-        ToolTip(delete_button, text="Delete the selected transaction")
+        self.create_toolbar_button(transaction_group, self.delete_icon, "Delete", self.delete_transaction,
+                                  "Delete the selected transaction", bootstyle=DANGER, width=8)
 
         # Data Management Group
-        # Accounts button with icon and text below
-        accounts_frame = ttk.Frame(data_group)
-        accounts_frame.pack(side="left", padx=5)
-        accounts_button = ttk.Button(accounts_frame, image=self.accounts_icon, style="Transparent.TButton",
-                                    command=self.manage_accounts)
-        accounts_button.image = self.accounts_icon  # Keep reference
-        accounts_button.pack()
-        accounts_label = ttk.Label(accounts_frame, text="Accounts", font=("Segoe UI", 8))
-        accounts_label.pack()
-        ToolTip(accounts_button, text="Manage bank accounts and credit cards")
+        self.create_toolbar_button(data_group, self.accounts_icon, "Accounts", self.manage_accounts,
+                                  "Manage bank accounts and credit cards", width=10)
 
-        # Categories button with icon and text below
-        categories_frame = ttk.Frame(data_group)
-        categories_frame.pack(side="left", padx=5)
-        categories_button = ttk.Button(categories_frame, image=self.categories_icon, style="Transparent.TButton",
-                                      command=self.manage_categories)
-        categories_button.image = self.categories_icon  # Keep reference
-        categories_button.pack()
-        categories_label = ttk.Label(categories_frame, text="Categories", font=("Segoe UI", 8))
-        categories_label.pack()
-        ToolTip(categories_button, text="Manage income and expense categories")
+        self.create_toolbar_button(data_group, self.categories_icon, "Categories", self.manage_categories,
+                                  "Manage income and expense categories", width=10)
 
-        # Dashboard button with icon and text below
-        dashboard_frame = ttk.Frame(data_group)
-        dashboard_frame.pack(side="left", padx=5)
-        dashboard_button = ttk.Button(dashboard_frame, image=self.dashboard_icon, style="Transparent.TButton",
-                                     command=self.open_account_dashboard)
-        dashboard_button.image = self.dashboard_icon  # Keep reference
-        dashboard_button.pack()
-        dashboard_label = ttk.Label(dashboard_frame, text="Dashboard", font=("Segoe UI", 8))
-        dashboard_label.pack()
-        ToolTip(dashboard_button, text="View account dashboard with balances and statistics")
+        self.create_toolbar_button(data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
+                                  "View account dashboard with balances and statistics", width=10)
 
         # Financial Operations Group
-        # Journal button with icon and text below
-        journal_frame = ttk.Frame(operations_group)
-        journal_frame.pack(side="left", padx=5)
-        journal_button = ttk.Button(journal_frame, image=self.journal_icon, style="Transparent.TButton",
-                                   command=self.open_journal_entry)
-        journal_button.image = self.journal_icon  # Keep reference
-        journal_button.pack()
-        journal_label = ttk.Label(journal_frame, text="Journal", font=("Segoe UI", 8))
-        journal_label.pack()
-        ToolTip(journal_button, text="Create journal entries for accounting adjustments")
+        self.create_toolbar_button(operations_group, self.journal_icon, "Journal", self.open_journal_entry,
+                                  "Create journal entries for accounting adjustments", width=10)
 
-        # Reconcile button with icon and text below
-        reconcile_frame = ttk.Frame(operations_group)
-        reconcile_frame.pack(side="left", padx=5)
-        reconciliation_button = ttk.Button(reconcile_frame, image=self.reconcile_icon, style="Transparent.TButton",
-                                          command=self.open_reconciliation)
-        reconciliation_button.image = self.reconcile_icon  # Keep reference
-        reconciliation_button.pack()
-        reconcile_label = ttk.Label(reconcile_frame, text="Reconcile", font=("Segoe UI", 8))
-        reconcile_label.pack()
-        ToolTip(reconciliation_button, text="Reconcile accounts with bank statements")
+        self.create_toolbar_button(operations_group, self.reconcile_icon, "Reconcile", self.open_reconciliation,
+                                  "Reconcile accounts with bank statements", width=10)
 
-        # Splits button with icon and text below
-        splits_frame = ttk.Frame(operations_group)
-        splits_frame.pack(side="left", padx=5)
-        split_mgmt_button = ttk.Button(splits_frame, image=self.split_icon, style="Transparent.TButton",
-                                      command=self.open_split_management)
-        split_mgmt_button.image = self.split_icon  # Keep reference
-        split_mgmt_button.pack()
-        splits_label = ttk.Label(splits_frame, text="Splits", font=("Segoe UI", 8))
-        splits_label.pack()
-        ToolTip(split_mgmt_button, text="Manage split transactions")
+        self.create_toolbar_button(operations_group, self.split_icon, "Splits", self.open_split_management,
+                                  "Manage split transactions", bootstyle=INFO, width=10)
 
-        # Bills button with icon and text below
-        bills_frame = ttk.Frame(operations_group)
-        bills_frame.pack(side="left", padx=5)
-        bills_button = ttk.Button(bills_frame, image=self.bill_icon, style="Transparent.TButton",
-                                 command=self.open_bills_dashboard)
-        bills_button.image = self.bill_icon  # Keep reference
-        bills_button.pack()
-        bills_label = ttk.Label(bills_frame, text="Bills", font=("Segoe UI", 8))
-        bills_label.pack()
-        ToolTip(bills_button, text="Manage bills and recurring payments")
+        self.create_toolbar_button(operations_group, self.bill_icon, "Bills", self.open_bills_dashboard,
+                                  "Manage bills and recurring payments", bootstyle=WARNING, width=10)
 
-        # Invoices button with icon and text below
-        invoices_frame = ttk.Frame(operations_group)
-        invoices_frame.pack(side="left", padx=5)
-        invoices_button = ttk.Button(invoices_frame, image=self.invoice_icon, style="Transparent.TButton",
-                                   command=self.open_invoice_dashboard)
-        invoices_button.image = self.invoice_icon  # Keep reference
-        invoices_button.pack()
-        invoices_label = ttk.Label(invoices_frame, text="Invoices", font=("Segoe UI", 8))
-        invoices_label.pack()
-        ToolTip(invoices_button, text="Create and manage invoices")
+        self.create_toolbar_button(operations_group, self.invoice_icon, "Invoices", self.open_invoice_dashboard,
+                                  "Create and manage invoices", bootstyle=INFO, width=10)
 
-        # Reminders button with icon and text below
-        reminders_frame = ttk.Frame(operations_group)
-        reminders_frame.pack(side="left", padx=5)
-        reminders_button = ttk.Button(reminders_frame, image=self.reminder_icon, style="Transparent.TButton",
-                                     command=self.open_reminder_settings)
-        reminders_button.image = self.reminder_icon  # Keep reference
-        reminders_button.pack()
-        reminders_label = ttk.Label(reminders_frame, text="Reminders", font=("Segoe UI", 8))
-        reminders_label.pack()
-        ToolTip(reminders_button, text="Configure bill reminders and notifications")
-        ToolTip(reminders_button, text="Configure bill reminders and notifications")
+        self.create_toolbar_button(operations_group, self.reminder_icon, "Reminders", self.open_reminder_settings,
+                                  "Configure bill reminders and notifications", width=10)
 
         # Data Analysis Group
-        # Reports button with icon and text below
-        reports_frame = ttk.Frame(analysis_group)
-        reports_frame.pack(side="left", padx=5)
-        reports_button = ttk.Button(reports_frame, image=self.report_icon, style="Transparent.TButton",
-                                   command=self.open_reports)
-        reports_button.image = self.report_icon  # Keep reference
-        reports_button.pack()
-        reports_label = ttk.Label(reports_frame, text="Reports", font=("Segoe UI", 8))
-        reports_label.pack()
-        ToolTip(reports_button, text="Generate financial reports")
+        self.create_toolbar_button(analysis_group, self.report_icon, "Reports", self.open_reports,
+                                  "Generate financial reports", bootstyle=INFO, width=8)
 
-        # Charts button with icon and text below
-        charts_frame = ttk.Frame(analysis_group)
-        charts_frame.pack(side="left", padx=5)
-        charts_button = ttk.Button(charts_frame, image=self.chart_icon, style="Transparent.TButton",
-                                  command=self.open_charts)
-        charts_button.image = self.chart_icon  # Keep reference
-        charts_button.pack()
-        charts_label = ttk.Label(charts_frame, text="Charts", font=("Segoe UI", 8))
-        charts_label.pack()
-        ToolTip(charts_button, text="View financial charts and visualizations")
+        self.create_toolbar_button(analysis_group, self.chart_icon, "Charts", self.open_charts,
+                                  "View financial charts and visualizations", bootstyle=INFO, width=8)
 
         # Import/Export Group
-        # Import Transactions button with icon and text below
-        import_tx_frame = ttk.Frame(import_export_group)
-        import_tx_frame.pack(side="left", padx=5)
-        import_trans_button = ttk.Button(import_tx_frame, image=self.import_icon, style="Transparent.TButton",
-                                        command=self.open_import)
-        import_trans_button.image = self.import_tx_icon  # Keep reference
-        import_trans_button.pack()
-        import_tx_label = ttk.Label(import_tx_frame, text="Import Tx", font=("Segoe UI", 8))
-        import_tx_label.pack()
-        ToolTip(import_trans_button, text="Import transactions from bank statements")
+        self.create_toolbar_button(import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
+                                  "Import transactions from bank statements", width=8)
 
-        # Import button with icon and text below
-        import_frame = ttk.Frame(import_export_group)
-        import_frame.pack(side="left", padx=5)
-        import_button = ttk.Button(import_frame, image=self.import_icon, style="Transparent.TButton",
-                                  command=self.import_file)
-        import_button.image = self.import_icon  # Keep reference
-        import_button.pack()
-        import_label = ttk.Label(import_frame, text="Import", font=("Segoe UI", 8))
-        import_label.pack()
-        ToolTip(import_button, text="Import data from files")
+        self.create_toolbar_button(import_export_group, self.import_icon, "Import", self.import_file,
+                                  "Import data from files", width=8)
 
-        # Export button with icon and text below
-        export_frame = ttk.Frame(import_export_group)
-        export_frame.pack(side="left", padx=5)
-        export_button = ttk.Button(export_frame, image=self.export_icon, style="Transparent.TButton",
-                                  command=self.generate_report)
-        export_button.image = self.export_icon  # Keep reference
-        export_button.pack()
-        export_label = ttk.Label(export_frame, text="Export", font=("Segoe UI", 8))
-        export_label.pack()
-        ToolTip(export_button, text="Export data to various formats")
+        self.create_toolbar_button(import_export_group, self.export_icon, "Export", self.generate_report,
+                                  "Export data to various formats", width=8)
 
-        # Share button with icon and text below
-        share_frame = ttk.Frame(import_export_group)
-        share_frame.pack(side="left", padx=5)
-        share_button = ttk.Button(share_frame, image=self.share_icon, style="Transparent.TButton",
-                                 command=self.share_data)
-        share_button.image = self.share_icon  # Keep reference
-        share_button.pack()
-        share_label = ttk.Label(share_frame, text="Share", font=("Segoe UI", 8))
-        share_label.pack()
-        ToolTip(share_button, text="Share transaction data")
-        ToolTip(share_button, text="Share data with others")
+        self.create_toolbar_button(import_export_group, self.share_icon, "Share", self.share_data,
+                                  "Share transaction data", width=8)
 
         # Search frame - initially hidden
         self.search_frame = ttk.Frame(main_frame)
@@ -432,11 +317,11 @@ class CompanyFrame(ttk.Frame):
         quick_search_frame.pack(side="left", padx=10)
 
         ttk.Button(quick_search_frame, text="Today", width=8,
-                  command=lambda: self.quick_search("today")).pack(side="left", padx=2)
+                  command=lambda: self.quick_search("today")).pack(side="left", padx=3)
         ttk.Button(quick_search_frame, text="This Week", width=8,
-                  command=lambda: self.quick_search("week")).pack(side="left", padx=2)
+                  command=lambda: self.quick_search("week")).pack(side="left", padx=3)
         ttk.Button(quick_search_frame, text="This Month", width=8,
-                  command=lambda: self.quick_search("month")).pack(side="left", padx=2)
+                  command=lambda: self.quick_search("month")).pack(side="left", padx=3)
 
         # Filter frame - initially hidden
         self.filter_frame = ttk.LabelFrame(main_frame, text="Filters", padding=10)

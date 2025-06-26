@@ -1,5 +1,57 @@
 # Cashbook Application Update Log
 
+## Jun 26, 2025
+
+### New Features
+
+**ADDED: Minimalist Icon Toolbar System**
+
+- **Icon-Based Toolbar**: Implemented minimalist icon-only buttons for all toolbar sections
+- **Organized Icon Resources**: Added categorized icon folders (Transaction, Data Management, Operations, Analysis, Import/Export)
+- **Transparent Button Style**: Clean, professional appearance matching search/filter icons
+- **Text Labels Below Icons**: Small text labels underneath each icon for clarity
+- **Consistent Icon Sizing**: All toolbar icons standardized to 20x20 pixels
+- **Proper Icon Management**: Memory-efficient icon loading with garbage collection prevention
+
+**ADDED: Admin Toolbar Style Toggle Setting**
+
+- **Admin Setting**: New "Toolbar Style" option in Application Settings → Appearance tab
+- **Two Style Options**:
+  - Icons: Minimalist icon-only buttons with text below (default)
+  - Text: Traditional text buttons with background
+- **Global Application**: Setting applies to all users across the application
+- **Real-time Application**: Style changes apply immediately without restart
+- **User Preference**: Admin can choose the preferred interface style for all users
+
+**UPDATED: Import Transaction Icon**
+
+- **Correct Icon Usage**: Import Tx button now uses the specific "icons8-import tx-48.png" icon
+- **Visual Distinction**: Import Tx and Import buttons now have distinct icons for clarity
+
+### Technical Improvements
+
+**ENHANCED: Build System**
+
+- **New Executable Build**: Created updated standalone executable with all recent features
+- **Updated Resources**: Included all new icon resources in distribution package
+- **Clean Build Process**: Removed old build files and created fresh executable
+- **Complete Package**: Updated exe_dist folder with new executable and resources
+
+**IMPROVED: Settings Framework**
+
+- **Extended Settings Model**: Added toolbar_style setting to application settings database
+- **Settings Manager**: New get_toolbar_style() method for easy access
+- **UI Integration**: Toolbar style setting integrated into admin settings interface
+- **Default Configuration**: Icons style set as default for new installations
+
+### Documentation Updates
+
+**UPDATED: Quick Start Guide**
+
+- **New Feature Documentation**: Added toolbar style toggle information to QUICK_START.txt
+- **Setting Instructions**: Clear instructions on how to access and use the toolbar style setting
+- **Style Descriptions**: Detailed explanation of both icon and text style options
+
 ## Jun 25, 2025
 
 ### Bug Fixes
