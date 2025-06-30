@@ -1,5 +1,47 @@
 # Cashbook Application Update Log
 
+## Jun 27, 2025
+
+### Major New Features
+
+**ADDED: Company-Level Import/Export for Collaboration**
+
+- **Complete Data Transfer**: Export entire company databases including all transactions, accounts, categories, bills, invoices, settings, and metadata
+- **Collaboration Support**: Users can share complete company data via single export files (.cbx format)
+- **Zero Data Loss**: Comprehensive export includes all 25+ database tables with full data integrity verification
+- **ZIP-Based Format**: Export files use compressed ZIP format with JSON data and metadata
+- **Data Integrity Checks**: SHA256 hash verification ensures no data corruption during transfer
+- **Import Validation**: Pre-import validation checks file integrity and compatibility
+- **Progress Indicators**: User-friendly progress dialogs during export/import operations
+- **Conflict Resolution**: Automatic handling of company name conflicts during import
+- **Metadata Preservation**: Export includes creation dates, version info, and table statistics
+
+**Export Features**:
+
+- Complete company database export to .cbx (Cashbook Export) files
+- Automatic file naming with timestamps
+- Export metadata with table and record counts
+- Data integrity hash generation
+- README file with import instructions included in export
+
+**Import Features**:
+
+- Import complete company data from .cbx files
+- Preview import file contents before importing
+- Optional company renaming during import
+- Automatic database creation and table structure setup
+- Batch data import with dependency order handling
+- Import progress tracking and error reporting
+
+**UI Integration**:
+
+- New "Export Co." and "Import Co." buttons in Import/Export toolbar section
+- Intuitive file dialogs for export/import operations
+- Progress windows with status updates
+- Comprehensive success/error messaging
+- Import preview with company information display
+- Updated tooltips to distinguish between transaction import/export and company-level import/export
+
 ## Jun 26, 2025
 
 ### New Features
@@ -43,6 +85,21 @@
 - **Settings Manager**: New get_toolbar_style() method for easy access
 - **UI Integration**: Toolbar style setting integrated into admin settings interface
 - **Default Configuration**: Icons style set as default for new installations
+
+### Bug Fixes
+
+**FIXED: Company Export Dialog Error**
+
+- **File Dialog Fix**: Corrected `initialvalue` parameter to `initialfile` in export file dialog
+- **Export Functionality**: Company export now works correctly without dialog errors
+- **User Experience**: Smooth export process with proper default filename suggestion
+
+**REMOVED: Redundant Import/Export Buttons**
+
+- **Code Cleanup**: Removed non-functional Import and Export buttons that showed "not implemented" messages
+- **UI Simplification**: Streamlined Import/Export section to show only working features
+- **Method Removal**: Removed `import_file()` and `generate_report()` placeholder methods
+- **Better UX**: Users now see only functional buttons (Import Tx, Share, Export Co., Import Co.)
 
 ### Documentation Updates
 

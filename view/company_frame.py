@@ -288,14 +288,15 @@ class CompanyFrame(ttk.Frame):
         self.create_toolbar_button(import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
                                   "Import transactions from bank statements", width=8)
 
-        self.create_toolbar_button(import_export_group, self.import_icon, "Import", self.import_file,
-                                  "Import data from files", width=8)
-
-        self.create_toolbar_button(import_export_group, self.export_icon, "Export", self.generate_report,
-                                  "Export data to various formats", width=8)
-
         self.create_toolbar_button(import_export_group, self.share_icon, "Share", self.share_data,
                                   "Share transaction data", width=8)
+
+        # Add company-level import/export buttons
+        self.create_toolbar_button(import_export_group, self.export_icon, "Export Co.", self.export_company,
+                                  "Export complete company data for collaboration", width=8)
+
+        self.create_toolbar_button(import_export_group, self.import_icon, "Import Co.", self.import_company,
+                                  "Import complete company data from another user", width=8)
 
         # Search frame - initially hidden
         self.search_frame = ttk.Frame(main_frame)
@@ -1307,17 +1308,183 @@ class CompanyFrame(ttk.Frame):
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete transaction: {str(e)}")
 
-    def import_file(self):
-        """Import transactions from a file"""
-        messagebox.showinfo("Import File", "This feature is not yet implemented.")
-
-    def generate_report(self):
-        """Generate a report of transactions"""
-        messagebox.showinfo("Generate Report", "This feature is not yet implemented.")
-
     def share_data(self):
         """Share transaction data"""
         messagebox.showinfo("Share Data", "This feature is not yet implemented.")
+
+    def export_company(self):
+        """Export complete company data for collaboration"""
+        from tkinter import filedialog
+        from utils.company_export_import import CompanyExportImport
+
+        try:
+            # Ask user where to save the export file
+            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            default_filename = f"{self.company_name}_{timestamp}.cbx"  # Cashbook Export
+
+            export_path = filedialog.asksaveasfilename(
+                title="Export Company Data",
+                defaultextension=".cbx",
+                filetypes=[
+                    ("Cashbook Export Files", "*.cbx"),
+                    ("ZIP Files", "*.zip"),
+                    ("All Files", "*.*")
+                ],
+                initialfile=default_filename
+            )
+
+            if not export_path:
+                return  # User cancelled
+
+            # Show progress dialog
+            progress_window = tk.Toplevel(self)
+            progress_window.title("Exporting Company Data")
+            progress_window.geometry("400x150")
+            progress_window.transient(self)
+            progress_window.grab_set()
+
+            # Center the window
+            progress_window.geometry("+%d+%d" % (
+                self.winfo_rootx() + 50,
+                self.winfo_rooty() + 50
+            ))
+
+            progress_label = ttk.Label(progress_window, text="Exporting company data...", font=("Segoe UI", 10))
+            progress_label.pack(pady=20)
+
+            progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')
+            progress_bar.pack(pady=10, padx=20, fill="x")
+            progress_bar.start()
+
+            # Update display
+            progress_window.update()
+
+            # Perform export
+            exporter = CompanyExportImport(self.transaction_manager.db_path)
+            result = exporter.export_company(export_path)
+
+            progress_bar.stop()
+            progress_window.destroy()
+
+            if result['success']:
+                messagebox.showinfo(
+                    "Export Successful",
+                    f"Company data exported successfully!\n\n"
+                    f"File: {export_path}\n"
+                    f"Records exported: {result['metadata']['total_records']}\n"
+                    f"Tables exported: {result['metadata']['total_tables']}\n\n"
+                    f"You can now share this file with other users for collaboration."
+                )
+            else:
+                messagebox.showerror(
+                    "Export Failed",
+                    f"Failed to export company data:\n{result['message']}"
+                )
+
+        except Exception as e:
+            messagebox.showerror("Export Error", f"An error occurred during export:\n{str(e)}")
+
+    def import_company(self):
+        """Import complete company data from another user"""
+        from tkinter import filedialog, simpledialog
+        from utils.company_export_import import CompanyExportImport
+
+        try:
+            # Ask user to select import file
+            import_path = filedialog.askopenfilename(
+                title="Import Company Data",
+                filetypes=[
+                    ("Cashbook Export Files", "*.cbx"),
+                    ("ZIP Files", "*.zip"),
+                    ("All Files", "*.*")
+                ]
+            )
+
+            if not import_path:
+                return  # User cancelled
+
+            # Validate the import file first
+            temp_importer = CompanyExportImport("")  # Empty path for validation
+            validation_result = temp_importer.validate_export_file(import_path)
+
+            if not validation_result['valid']:
+                messagebox.showerror(
+                    "Invalid Import File",
+                    f"The selected file is not a valid company export:\n{validation_result['error']}"
+                )
+                return
+
+            # Show import preview
+            metadata = validation_result['metadata']
+            preview_message = (
+                f"Company Export File Information:\n\n"
+                f"Company Name: {metadata['company_name']}\n"
+                f"Export Date: {metadata['export_date']}\n"
+                f"Total Records: {metadata['total_records']}\n"
+                f"Total Tables: {metadata['total_tables']}\n\n"
+                f"Do you want to import this company data?"
+            )
+
+            if not messagebox.askyesno("Confirm Import", preview_message):
+                return
+
+            # Ask for new company name (optional)
+            new_name = simpledialog.askstring(
+                "Company Name",
+                f"Enter name for imported company:\n(Leave empty to use: {metadata['company_name']})",
+                initialvalue=metadata['company_name']
+            )
+
+            if new_name is None:  # User cancelled
+                return
+
+            # Show progress dialog
+            progress_window = tk.Toplevel(self)
+            progress_window.title("Importing Company Data")
+            progress_window.geometry("400x150")
+            progress_window.transient(self)
+            progress_window.grab_set()
+
+            # Center the window
+            progress_window.geometry("+%d+%d" % (
+                self.winfo_rootx() + 50,
+                self.winfo_rooty() + 50
+            ))
+
+            progress_label = ttk.Label(progress_window, text="Importing company data...", font=("Segoe UI", 10))
+            progress_label.pack(pady=20)
+
+            progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')
+            progress_bar.pack(pady=10, padx=20, fill="x")
+            progress_bar.start()
+
+            # Update display
+            progress_window.update()
+
+            # Perform import
+            importer = CompanyExportImport("")  # Empty path for import
+            result = importer.import_company(import_path, new_name)
+
+            progress_bar.stop()
+            progress_window.destroy()
+
+            if result['success']:
+                messagebox.showinfo(
+                    "Import Successful",
+                    f"Company data imported successfully!\n\n"
+                    f"Company: {result['company_name']}\n"
+                    f"Records imported: {result['import_results']['total_imported']}\n"
+                    f"Tables imported: {result['import_results']['tables_imported']}\n\n"
+                    f"The imported company is now available in your company list."
+                )
+            else:
+                messagebox.showerror(
+                    "Import Failed",
+                    f"Failed to import company data:\n{result['message']}"
+                )
+
+        except Exception as e:
+            messagebox.showerror("Import Error", f"An error occurred during import:\n{str(e)}")
 
     def toggle_selection(self, event):
         """Toggle the selection state of a row when clicking on the checkbox column"""
