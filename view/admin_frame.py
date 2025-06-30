@@ -201,6 +201,11 @@ class AdminFrame(ttk.Frame):
         self.notebook.add(currency_tab, text="Multi-Currency")
         self.create_currency_tab(currency_tab)
 
+        # Cloud Settings Tab
+        cloud_tab = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(cloud_tab, text="☁️ Cloud Settings")
+        self.create_cloud_settings_tab(cloud_tab)
+
         # Companies Tab
         companies_tab = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(companies_tab, text="Companies")
@@ -637,6 +642,382 @@ For detailed currency management, use the buttons above.
         """Refresh the currency overview display"""
         # This would refresh the overview with current data
         pass
+
+    def create_cloud_settings_tab(self, parent):
+        """Create the cloud storage settings tab"""
+        # Header
+        header_frame = ttk.Frame(parent)
+        header_frame.pack(fill="x", pady=(0, 20))
+
+        title_label = ttk.Label(
+            header_frame,
+            text="☁️ Cloud Storage Configuration",
+            font=("Segoe UI", 16, "bold")
+        )
+        title_label.pack(side="left")
+
+        # Status indicator
+        self.cloud_status_label = ttk.Label(
+            header_frame,
+            text="● Not Configured",
+            font=("Segoe UI", 10),
+            foreground="red"
+        )
+        self.cloud_status_label.pack(side="right")
+
+        # Main content frame
+        content_frame = ttk.Frame(parent)
+        content_frame.pack(fill="both", expand=True)
+
+        # Left side - Provider configuration
+        left_frame = ttk.Frame(content_frame)
+        left_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
+
+        # Cloud providers configuration
+        providers_frame = ttk.LabelFrame(left_frame, text="Cloud Storage Providers", padding=15)
+        providers_frame.pack(fill="both", expand=True)
+
+        # Dropbox configuration
+        self.create_dropbox_config(providers_frame)
+
+        # Google Drive configuration
+        self.create_google_drive_config(providers_frame)
+
+        # OneDrive configuration
+        self.create_onedrive_config(providers_frame)
+
+        # AWS S3 configuration
+        self.create_aws_s3_config(providers_frame)
+
+        # Right side - Settings and status
+        right_frame = ttk.Frame(content_frame)
+        right_frame.pack(side="right", fill="y", padx=(10, 0))
+
+        # Global cloud settings
+        settings_frame = ttk.LabelFrame(right_frame, text="Global Settings", padding=15)
+        settings_frame.pack(fill="x", pady=(0, 10))
+
+        # Default provider
+        ttk.Label(settings_frame, text="Default Provider:").pack(anchor="w")
+        self.default_provider_var = tk.StringVar(value="dropbox")
+        provider_combo = ttk.Combobox(
+            settings_frame,
+            textvariable=self.default_provider_var,
+            values=["dropbox", "gdrive", "onedrive", "aws_s3"],
+            state="readonly",
+            width=20
+        )
+        provider_combo.pack(fill="x", pady=(5, 10))
+
+        # Auto backup settings
+        self.auto_backup_var = tk.BooleanVar(value=False)
+        auto_backup_check = ttk.Checkbutton(
+            settings_frame,
+            text="Enable automatic backups",
+            variable=self.auto_backup_var
+        )
+        auto_backup_check.pack(anchor="w", pady=(0, 5))
+
+        # Backup frequency
+        ttk.Label(settings_frame, text="Backup Frequency:").pack(anchor="w")
+        self.backup_frequency_var = tk.StringVar(value="daily")
+        freq_combo = ttk.Combobox(
+            settings_frame,
+            textvariable=self.backup_frequency_var,
+            values=["daily", "weekly", "monthly"],
+            state="readonly",
+            width=20
+        )
+        freq_combo.pack(fill="x", pady=(5, 10))
+
+        # Encryption settings
+        self.encrypt_uploads_var = tk.BooleanVar(value=True)
+        encrypt_check = ttk.Checkbutton(
+            settings_frame,
+            text="Encrypt uploaded files",
+            variable=self.encrypt_uploads_var
+        )
+        encrypt_check.pack(anchor="w", pady=(0, 10))
+
+        # Action buttons
+        button_frame = ttk.Frame(settings_frame)
+        button_frame.pack(fill="x")
+
+        save_button = ttk.Button(
+            button_frame,
+            text="💾 Save Settings",
+            command=self.save_cloud_settings,
+            bootstyle=SUCCESS,
+            width=15
+        )
+        save_button.pack(fill="x", pady=(0, 5))
+
+        test_button = ttk.Button(
+            button_frame,
+            text="🔧 Test Connections",
+            command=self.test_cloud_connections,
+            bootstyle=INFO,
+            width=15
+        )
+        test_button.pack(fill="x")
+
+        # Connection status frame
+        status_frame = ttk.LabelFrame(right_frame, text="Connection Status", padding=15)
+        status_frame.pack(fill="both", expand=True)
+
+        # Status display
+        self.status_text = tk.Text(
+            status_frame,
+            height=10,
+            width=30,
+            wrap="word",
+            font=("Consolas", 9)
+        )
+        self.status_text.pack(fill="both", expand=True)
+
+        # Load existing settings
+        self.load_cloud_settings()
+
+    def create_dropbox_config(self, parent):
+        """Create Dropbox configuration section"""
+        dropbox_frame = ttk.LabelFrame(parent, text="📦 Dropbox", padding=10)
+        dropbox_frame.pack(fill="x", pady=(0, 10))
+
+        # Enable checkbox
+        self.dropbox_enabled_var = tk.BooleanVar(value=False)
+        enable_check = ttk.Checkbutton(
+            dropbox_frame,
+            text="Enable Dropbox Integration",
+            variable=self.dropbox_enabled_var,
+            command=self.toggle_dropbox_fields
+        )
+        enable_check.pack(anchor="w", pady=(0, 10))
+
+        # Configuration fields frame
+        self.dropbox_config_frame = ttk.Frame(dropbox_frame)
+        self.dropbox_config_frame.pack(fill="x")
+
+        # App Key
+        ttk.Label(self.dropbox_config_frame, text="App Key:").pack(anchor="w")
+        self.dropbox_app_key_var = tk.StringVar()
+        app_key_entry = ttk.Entry(
+            self.dropbox_config_frame,
+            textvariable=self.dropbox_app_key_var,
+            width=50,
+            show="*"
+        )
+        app_key_entry.pack(fill="x", pady=(2, 5))
+
+        # App Secret
+        ttk.Label(self.dropbox_config_frame, text="App Secret:").pack(anchor="w")
+        self.dropbox_app_secret_var = tk.StringVar()
+        app_secret_entry = ttk.Entry(
+            self.dropbox_config_frame,
+            textvariable=self.dropbox_app_secret_var,
+            width=50,
+            show="*"
+        )
+        app_secret_entry.pack(fill="x", pady=(2, 5))
+
+        # Access Token
+        ttk.Label(self.dropbox_config_frame, text="Access Token:").pack(anchor="w")
+        self.dropbox_access_token_var = tk.StringVar()
+        access_token_entry = ttk.Entry(
+            self.dropbox_config_frame,
+            textvariable=self.dropbox_access_token_var,
+            width=50,
+            show="*"
+        )
+        access_token_entry.pack(fill="x", pady=(2, 10))
+
+        # Generate token button
+        generate_button = ttk.Button(
+            self.dropbox_config_frame,
+            text="🔑 Generate Access Token",
+            command=self.generate_dropbox_token,
+            bootstyle=PRIMARY
+        )
+        generate_button.pack(anchor="w")
+
+        # Initially disable fields
+        self.toggle_dropbox_fields()
+
+    def create_google_drive_config(self, parent):
+        """Create Google Drive configuration section"""
+        gdrive_frame = ttk.LabelFrame(parent, text="📁 Google Drive", padding=10)
+        gdrive_frame.pack(fill="x", pady=(0, 10))
+
+        # Enable checkbox
+        self.gdrive_enabled_var = tk.BooleanVar(value=False)
+        enable_check = ttk.Checkbutton(
+            gdrive_frame,
+            text="Enable Google Drive Integration",
+            variable=self.gdrive_enabled_var,
+            command=self.toggle_gdrive_fields
+        )
+        enable_check.pack(anchor="w", pady=(0, 10))
+
+        # Configuration fields frame
+        self.gdrive_config_frame = ttk.Frame(gdrive_frame)
+        self.gdrive_config_frame.pack(fill="x")
+
+        # Client ID
+        ttk.Label(self.gdrive_config_frame, text="Client ID:").pack(anchor="w")
+        self.gdrive_client_id_var = tk.StringVar()
+        client_id_entry = ttk.Entry(
+            self.gdrive_config_frame,
+            textvariable=self.gdrive_client_id_var,
+            width=50
+        )
+        client_id_entry.pack(fill="x", pady=(2, 5))
+
+        # Client Secret
+        ttk.Label(self.gdrive_config_frame, text="Client Secret:").pack(anchor="w")
+        self.gdrive_client_secret_var = tk.StringVar()
+        client_secret_entry = ttk.Entry(
+            self.gdrive_config_frame,
+            textvariable=self.gdrive_client_secret_var,
+            width=50,
+            show="*"
+        )
+        client_secret_entry.pack(fill="x", pady=(2, 10))
+
+        # OAuth setup button
+        oauth_button = ttk.Button(
+            self.gdrive_config_frame,
+            text="🔐 Setup OAuth2",
+            command=self.setup_gdrive_oauth,
+            bootstyle=PRIMARY
+        )
+        oauth_button.pack(anchor="w")
+
+        # Initially disable fields
+        self.toggle_gdrive_fields()
+
+    def create_onedrive_config(self, parent):
+        """Create OneDrive configuration section"""
+        onedrive_frame = ttk.LabelFrame(parent, text="☁️ OneDrive", padding=10)
+        onedrive_frame.pack(fill="x", pady=(0, 10))
+
+        # Enable checkbox
+        self.onedrive_enabled_var = tk.BooleanVar(value=False)
+        enable_check = ttk.Checkbutton(
+            onedrive_frame,
+            text="Enable OneDrive Integration",
+            variable=self.onedrive_enabled_var,
+            command=self.toggle_onedrive_fields
+        )
+        enable_check.pack(anchor="w", pady=(0, 10))
+
+        # Configuration fields frame
+        self.onedrive_config_frame = ttk.Frame(onedrive_frame)
+        self.onedrive_config_frame.pack(fill="x")
+
+        # Application ID
+        ttk.Label(self.onedrive_config_frame, text="Application ID:").pack(anchor="w")
+        self.onedrive_app_id_var = tk.StringVar()
+        app_id_entry = ttk.Entry(
+            self.onedrive_config_frame,
+            textvariable=self.onedrive_app_id_var,
+            width=50
+        )
+        app_id_entry.pack(fill="x", pady=(2, 5))
+
+        # Tenant ID
+        ttk.Label(self.onedrive_config_frame, text="Tenant ID:").pack(anchor="w")
+        self.onedrive_tenant_id_var = tk.StringVar()
+        tenant_id_entry = ttk.Entry(
+            self.onedrive_config_frame,
+            textvariable=self.onedrive_tenant_id_var,
+            width=50
+        )
+        tenant_id_entry.pack(fill="x", pady=(2, 10))
+
+        # Setup button
+        setup_button = ttk.Button(
+            self.onedrive_config_frame,
+            text="🔧 Setup OneDrive",
+            command=self.setup_onedrive,
+            bootstyle=PRIMARY
+        )
+        setup_button.pack(anchor="w")
+
+        # Initially disable fields
+        self.toggle_onedrive_fields()
+
+    def create_aws_s3_config(self, parent):
+        """Create AWS S3 configuration section"""
+        s3_frame = ttk.LabelFrame(parent, text="🪣 AWS S3", padding=10)
+        s3_frame.pack(fill="x", pady=(0, 10))
+
+        # Enable checkbox
+        self.s3_enabled_var = tk.BooleanVar(value=False)
+        enable_check = ttk.Checkbutton(
+            s3_frame,
+            text="Enable AWS S3 Integration",
+            variable=self.s3_enabled_var,
+            command=self.toggle_s3_fields
+        )
+        enable_check.pack(anchor="w", pady=(0, 10))
+
+        # Configuration fields frame
+        self.s3_config_frame = ttk.Frame(s3_frame)
+        self.s3_config_frame.pack(fill="x")
+
+        # Access Key ID
+        ttk.Label(self.s3_config_frame, text="Access Key ID:").pack(anchor="w")
+        self.s3_access_key_var = tk.StringVar()
+        access_key_entry = ttk.Entry(
+            self.s3_config_frame,
+            textvariable=self.s3_access_key_var,
+            width=50,
+            show="*"
+        )
+        access_key_entry.pack(fill="x", pady=(2, 5))
+
+        # Secret Access Key
+        ttk.Label(self.s3_config_frame, text="Secret Access Key:").pack(anchor="w")
+        self.s3_secret_key_var = tk.StringVar()
+        secret_key_entry = ttk.Entry(
+            self.s3_config_frame,
+            textvariable=self.s3_secret_key_var,
+            width=50,
+            show="*"
+        )
+        secret_key_entry.pack(fill="x", pady=(2, 5))
+
+        # Bucket Name
+        ttk.Label(self.s3_config_frame, text="Bucket Name:").pack(anchor="w")
+        self.s3_bucket_var = tk.StringVar()
+        bucket_entry = ttk.Entry(
+            self.s3_config_frame,
+            textvariable=self.s3_bucket_var,
+            width=50
+        )
+        bucket_entry.pack(fill="x", pady=(2, 5))
+
+        # Region
+        ttk.Label(self.s3_config_frame, text="Region:").pack(anchor="w")
+        self.s3_region_var = tk.StringVar(value="us-east-1")
+        region_combo = ttk.Combobox(
+            self.s3_config_frame,
+            textvariable=self.s3_region_var,
+            values=["us-east-1", "us-west-1", "us-west-2", "eu-west-1", "eu-central-1", "ap-southeast-1"],
+            width=47
+        )
+        region_combo.pack(fill="x", pady=(2, 10))
+
+        # Test connection button
+        test_button = ttk.Button(
+            self.s3_config_frame,
+            text="🔗 Test S3 Connection",
+            command=self.test_s3_connection,
+            bootstyle=PRIMARY
+        )
+        test_button.pack(anchor="w")
+
+        # Initially disable fields
+        self.toggle_s3_fields()
 
     def quick_access_settings(self):
         """Quick access to settings - switch to settings tab"""
@@ -1704,3 +2085,241 @@ For detailed currency management, use the buttons above.
 
         # Show admin dashboard
         main_app.show_screen("admin_dashboard")
+
+    # Cloud Settings Methods
+    def toggle_dropbox_fields(self):
+        """Toggle Dropbox configuration fields"""
+        state = "normal" if self.dropbox_enabled_var.get() else "disabled"
+        for widget in self.dropbox_config_frame.winfo_children():
+            if isinstance(widget, (ttk.Entry, ttk.Button)):
+                widget.configure(state=state)
+
+    def toggle_gdrive_fields(self):
+        """Toggle Google Drive configuration fields"""
+        state = "normal" if self.gdrive_enabled_var.get() else "disabled"
+        for widget in self.gdrive_config_frame.winfo_children():
+            if isinstance(widget, (ttk.Entry, ttk.Button)):
+                widget.configure(state=state)
+
+    def toggle_onedrive_fields(self):
+        """Toggle OneDrive configuration fields"""
+        state = "normal" if self.onedrive_enabled_var.get() else "disabled"
+        for widget in self.onedrive_config_frame.winfo_children():
+            if isinstance(widget, (ttk.Entry, ttk.Button)):
+                widget.configure(state=state)
+
+    def toggle_s3_fields(self):
+        """Toggle AWS S3 configuration fields"""
+        state = "normal" if self.s3_enabled_var.get() else "disabled"
+        for widget in self.s3_config_frame.winfo_children():
+            if isinstance(widget, (ttk.Entry, ttk.Button, ttk.Combobox)):
+                widget.configure(state=state)
+
+    def save_cloud_settings(self):
+        """Save cloud storage settings"""
+        try:
+            settings = {
+                'default_provider': self.default_provider_var.get(),
+                'auto_backup': self.auto_backup_var.get(),
+                'backup_frequency': self.backup_frequency_var.get(),
+                'encrypt_uploads': self.encrypt_uploads_var.get(),
+                'dropbox': {
+                    'enabled': self.dropbox_enabled_var.get(),
+                    'app_key': self.dropbox_app_key_var.get(),
+                    'app_secret': self.dropbox_app_secret_var.get(),
+                    'access_token': self.dropbox_access_token_var.get()
+                },
+                'gdrive': {
+                    'enabled': self.gdrive_enabled_var.get(),
+                    'client_id': self.gdrive_client_id_var.get(),
+                    'client_secret': self.gdrive_client_secret_var.get()
+                },
+                'onedrive': {
+                    'enabled': self.onedrive_enabled_var.get(),
+                    'app_id': self.onedrive_app_id_var.get(),
+                    'tenant_id': self.onedrive_tenant_id_var.get()
+                },
+                's3': {
+                    'enabled': self.s3_enabled_var.get(),
+                    'access_key': self.s3_access_key_var.get(),
+                    'secret_key': self.s3_secret_key_var.get(),
+                    'bucket': self.s3_bucket_var.get(),
+                    'region': self.s3_region_var.get()
+                }
+            }
+
+            # Save to file
+            import json
+            with open('cloud_settings.json', 'w') as f:
+                json.dump(settings, f, indent=2)
+
+            messagebox.showinfo("Success", "Cloud settings saved successfully!")
+            self.update_cloud_status()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to save settings: {str(e)}")
+
+    def load_cloud_settings(self):
+        """Load cloud storage settings"""
+        try:
+            import json
+            if os.path.exists('cloud_settings.json'):
+                with open('cloud_settings.json', 'r') as f:
+                    settings = json.load(f)
+
+                # Load global settings
+                self.default_provider_var.set(settings.get('default_provider', 'dropbox'))
+                self.auto_backup_var.set(settings.get('auto_backup', False))
+                self.backup_frequency_var.set(settings.get('backup_frequency', 'daily'))
+                self.encrypt_uploads_var.set(settings.get('encrypt_uploads', True))
+
+                # Load provider settings
+                dropbox_settings = settings.get('dropbox', {})
+                self.dropbox_enabled_var.set(dropbox_settings.get('enabled', False))
+                self.dropbox_app_key_var.set(dropbox_settings.get('app_key', ''))
+                self.dropbox_app_secret_var.set(dropbox_settings.get('app_secret', ''))
+                self.dropbox_access_token_var.set(dropbox_settings.get('access_token', ''))
+
+                gdrive_settings = settings.get('gdrive', {})
+                self.gdrive_enabled_var.set(gdrive_settings.get('enabled', False))
+                self.gdrive_client_id_var.set(gdrive_settings.get('client_id', ''))
+                self.gdrive_client_secret_var.set(gdrive_settings.get('client_secret', ''))
+
+                onedrive_settings = settings.get('onedrive', {})
+                self.onedrive_enabled_var.set(onedrive_settings.get('enabled', False))
+                self.onedrive_app_id_var.set(onedrive_settings.get('app_id', ''))
+                self.onedrive_tenant_id_var.set(onedrive_settings.get('tenant_id', ''))
+
+                s3_settings = settings.get('s3', {})
+                self.s3_enabled_var.set(s3_settings.get('enabled', False))
+                self.s3_access_key_var.set(s3_settings.get('access_key', ''))
+                self.s3_secret_key_var.set(s3_settings.get('secret_key', ''))
+                self.s3_bucket_var.set(s3_settings.get('bucket', ''))
+                self.s3_region_var.set(s3_settings.get('region', 'us-east-1'))
+
+                # Update field states
+                self.toggle_dropbox_fields()
+                self.toggle_gdrive_fields()
+                self.toggle_onedrive_fields()
+                self.toggle_s3_fields()
+
+                self.update_cloud_status()
+
+        except Exception as e:
+            print(f"Error loading cloud settings: {e}")
+
+    def test_cloud_connections(self):
+        """Test all enabled cloud connections"""
+        self.status_text.delete(1.0, tk.END)
+        self.status_text.insert(tk.END, "Testing cloud connections...\n\n")
+
+        try:
+            from utils.cloud_storage import CloudStorageManager
+            cloud_manager = CloudStorageManager()
+
+            providers_tested = 0
+            providers_working = 0
+
+            if self.dropbox_enabled_var.get():
+                self.status_text.insert(tk.END, "Testing Dropbox... ")
+                self.status_text.update()
+
+                credentials = {
+                    'app_key': self.dropbox_app_key_var.get(),
+                    'app_secret': self.dropbox_app_secret_var.get(),
+                    'access_token': self.dropbox_access_token_var.get()
+                }
+
+                if cloud_manager.connect_provider('dropbox', credentials):
+                    self.status_text.insert(tk.END, "✅ Connected\n")
+                    providers_working += 1
+                else:
+                    self.status_text.insert(tk.END, "❌ Failed\n")
+                providers_tested += 1
+
+            self.status_text.insert(tk.END, f"\n✅ {providers_working}/{providers_tested} providers working")
+
+            if providers_working > 0:
+                self.cloud_status_label.configure(text="● Connected", foreground="green")
+            else:
+                self.cloud_status_label.configure(text="● Connection Failed", foreground="red")
+
+        except Exception as e:
+            self.status_text.insert(tk.END, f"\nError: {str(e)}")
+
+    def update_cloud_status(self):
+        """Update cloud connection status"""
+        enabled_providers = []
+        if self.dropbox_enabled_var.get():
+            enabled_providers.append("Dropbox")
+        if self.gdrive_enabled_var.get():
+            enabled_providers.append("Google Drive")
+        if self.onedrive_enabled_var.get():
+            enabled_providers.append("OneDrive")
+        if self.s3_enabled_var.get():
+            enabled_providers.append("AWS S3")
+
+        if enabled_providers:
+            status_text = f"● {len(enabled_providers)} provider(s) configured"
+            self.cloud_status_label.configure(text=status_text, foreground="orange")
+        else:
+            self.cloud_status_label.configure(text="● Not Configured", foreground="red")
+
+    def generate_dropbox_token(self):
+        """Generate Dropbox access token"""
+        messagebox.showinfo(
+            "Dropbox Token Generation",
+            "To generate an access token:\n\n"
+            "1. Go to https://www.dropbox.com/developers/apps\n"
+            "2. Create a new app or select existing app\n"
+            "3. Go to the 'Settings' tab\n"
+            "4. Generate an access token\n"
+            "5. Copy and paste the token in the Access Token field"
+        )
+
+    def setup_gdrive_oauth(self):
+        """Setup Google Drive OAuth2"""
+        messagebox.showinfo(
+            "Google Drive OAuth Setup",
+            "To setup OAuth2:\n\n"
+            "1. Go to https://console.cloud.google.com/\n"
+            "2. Create a new project or select existing\n"
+            "3. Enable Google Drive API\n"
+            "4. Download credentials JSON file"
+        )
+
+    def setup_onedrive(self):
+        """Setup OneDrive integration"""
+        messagebox.showinfo(
+            "OneDrive Setup",
+            "To setup OneDrive:\n\n"
+            "1. Go to https://portal.azure.com/\n"
+            "2. Register a new application\n"
+            "3. Configure API permissions for Microsoft Graph"
+        )
+
+    def test_s3_connection(self):
+        """Test AWS S3 connection"""
+        access_key = self.s3_access_key_var.get().strip()
+        secret_key = self.s3_secret_key_var.get().strip()
+        bucket = self.s3_bucket_var.get().strip()
+        region = self.s3_region_var.get().strip()
+
+        if not all([access_key, secret_key, bucket, region]):
+            messagebox.showerror("Error", "Please fill in all S3 configuration fields")
+            return
+
+        try:
+            import boto3
+            s3_client = boto3.client(
+                's3',
+                aws_access_key_id=access_key,
+                aws_secret_access_key=secret_key,
+                region_name=region
+            )
+            s3_client.head_bucket(Bucket=bucket)
+            messagebox.showinfo("Success", f"Successfully connected to S3 bucket: {bucket}")
+        except ImportError:
+            messagebox.showerror("Error", "boto3 library not installed. Run: pip install boto3")
+        except Exception as e:
+            messagebox.showerror("Error", f"Connection test failed: {str(e)}")

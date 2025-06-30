@@ -1309,8 +1309,29 @@ class CompanyFrame(ttk.Frame):
             messagebox.showerror("Error", f"Failed to delete transaction: {str(e)}")
 
     def share_data(self):
-        """Share transaction data"""
-        messagebox.showinfo("Share Data", "This feature is not yet implemented.")
+        """Open the Share Frame for company data sharing"""
+        # Get the main application container
+        main_app = self.parent
+
+        # Create share frame
+        from view.share_frame import ShareFrame
+        share_key = f"share_{self.company_name}"
+
+        if share_key in main_app.screens:
+            # Remove existing share frame
+            main_app.remove_screen(share_key)
+
+        # Create new share frame
+        share_frame = ShareFrame(
+            main_app,
+            self.company_name,
+            self.transaction_manager.db_path,
+            self.return_to_company
+        )
+        main_app.add_screen(share_key, share_frame)
+
+        # Show share frame
+        main_app.show_screen(share_key)
 
     def export_company(self):
         """Export complete company data for collaboration"""
