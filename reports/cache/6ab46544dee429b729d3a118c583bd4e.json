@@ -1,0 +1,17 @@
+{
+  "report_name": "Income Statement",
+  "description": "Income statement showing income, expenses, and net income",
+  "parameters": {
+    "date_from": "2025-06-04",
+    "date_to": "2025-07-03",
+    "account_id": null
+  },
+  "results": {
+    "income_categories": [],
+    "expense_categories": [],
+    "total_income": 0,
+    "total_expenses": 0,
+    "net_income": 0
+  },
+  "created_at": "2025-07-03T09:59:50.561558"
+}

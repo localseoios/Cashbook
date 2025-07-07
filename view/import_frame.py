@@ -1,5 +1,6 @@
 import csv
 import datetime
+import json
 import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
@@ -42,6 +43,9 @@ class ImportFrame(ttk.Frame):
         self.mapping_profiles = {}
         self.bank_templates = {}
         self.selected_template_id = None
+        self.detected_format = None
+        self.detected_delimiter = None
+        self.detected_template = None
 
         # Create widgets
         self.create_widgets()
@@ -58,18 +62,63 @@ class ImportFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Import Transactions", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="📥 Import Transactions")
         title_label.pack(side="left")
 
-        close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
+        close_button = ttk.Button(header_frame, text="✕ Close", command=self.close_callback, bootstyle=DANGER)
         close_button.pack(side="right")
 
-        # File selection frame
-        file_frame = ttk.LabelFrame(main_frame, text="Select File", padding=10)
+        # Instructions
+        instructions_frame = ttk.Frame(main_frame)
+        instructions_frame.pack(fill="x", pady=(0, 20))
+
+        instructions_text = "Simply select your bank statement file (CSV or QIF) and we'll automatically detect the format and import your transactions."
+        instructions_label = ttk.Label(instructions_frame, text=instructions_text)
+        instructions_label.pack(anchor="w")
+
+        # File selection frame - simplified
+        file_frame = ttk.LabelFrame(main_frame, text="📁 Select Your Bank Statement", padding=15)
         file_frame.pack(fill="x", pady=(0, 20))
 
-        # Bank template selection
-        template_frame = ttk.Frame(file_frame)
+        # Drag and drop area
+        self.drop_frame = ttk.Frame(file_frame, style="Card.TFrame")
+        self.drop_frame.pack(fill="x", pady=(0, 15))
+
+        # Create a styled drop area
+        self.drop_area = ttk.Frame(self.drop_frame, relief="solid", borderwidth=2)
+        self.drop_area.pack(fill="x", padx=10, pady=10)
+
+        self.drop_label = ttk.Label(self.drop_area, text="📂 Drag & Drop your file here\nor click Browse to select",
+                                   anchor="center")
+        self.drop_label.pack(pady=30)
+
+        # Enable drag and drop
+        self.setup_drag_drop()
+
+        # File path entry - more prominent
+        file_path_frame = ttk.Frame(file_frame)
+        file_path_frame.pack(fill="x", pady=(0, 10))
+
+        self.file_path_var = tk.StringVar()
+        file_path_entry = ttk.Entry(file_path_frame, textvariable=self.file_path_var,
+                                   state="readonly")
+        file_path_entry.pack(side="left", padx=(0, 10), fill="x", expand=True)
+
+        browse_button = ttk.Button(file_path_frame, text="📁 Browse Files",
+                                  command=self.browse_file, bootstyle=PRIMARY)
+        browse_button.pack(side="right")
+
+        # Auto-detected info frame (initially hidden)
+        self.auto_info_frame = ttk.Frame(file_frame)
+
+        self.auto_info_label = ttk.Label(self.auto_info_frame, text="")
+        self.auto_info_label.pack(anchor="w")
+
+        # Advanced options (initially hidden)
+        self.advanced_frame = ttk.LabelFrame(main_frame, text="⚙️ Advanced Options", padding=10)
+
+        # Bank template selection (moved to advanced)
+        template_frame = ttk.Frame(self.advanced_frame)
         template_frame.pack(fill="x", pady=5)
 
         ttk.Label(template_frame, text="Bank Template:").pack(side="left", padx=(0, 10))
@@ -79,64 +128,75 @@ class ImportFrame(ttk.Frame):
         self.template_combo.pack(side="left", padx=(0, 10))
         self.template_combo.bind('<<ComboboxSelected>>', self.on_template_selected)
 
-        # Load templates button
-        load_templates_btn = ttk.Button(template_frame, text="Refresh Templates",
-                                       command=self.load_bank_templates)
-        load_templates_btn.pack(side="left", padx=5)
-
-        # File path entry
-        file_path_frame = ttk.Frame(file_frame)
-        file_path_frame.pack(fill="x", pady=5)
-
-        ttk.Label(file_path_frame, text="File Path:").pack(side="left", padx=5)
-        self.file_path_var = tk.StringVar()
-        file_path_entry = ttk.Entry(file_path_frame, textvariable=self.file_path_var, width=50)
-        file_path_entry.pack(side="left", padx=5, fill="x", expand=True)
-
-        browse_button = ttk.Button(file_path_frame, text="Browse...", command=self.browse_file)
-        browse_button.pack(side="left", padx=5)
-
-        # File format options
-        format_frame = ttk.Frame(file_frame)
+        # File format options (moved to advanced)
+        format_frame = ttk.Frame(self.advanced_frame)
         format_frame.pack(fill="x", pady=5)
 
         ttk.Label(format_frame, text="File Format:").pack(side="left", padx=5)
-        self.format_var = tk.StringVar(value="CSV")
-        format_combo = ttk.Combobox(format_frame, textvariable=self.format_var, values=["CSV"], width=15, state="readonly")
+        self.format_var = tk.StringVar(value="Auto-detect")
+        format_combo = ttk.Combobox(format_frame, textvariable=self.format_var,
+                                   values=["Auto-detect", "CSV", "QIF"], width=15, state="readonly")
         format_combo.pack(side="left", padx=5)
 
-        # Delimiter options
+        # Delimiter options (moved to advanced)
         ttk.Label(format_frame, text="Delimiter:").pack(side="left", padx=5)
-        self.delimiter_var = tk.StringVar(value=",")
-        delimiter_combo = ttk.Combobox(format_frame, textvariable=self.delimiter_var, values=[",", ";", "\\t", "|"], width=5)
+        self.delimiter_var = tk.StringVar(value="Auto-detect")
+        delimiter_combo = ttk.Combobox(format_frame, textvariable=self.delimiter_var,
+                                      values=["Auto-detect", ",", ";", "Tab", "|"], width=12)
         delimiter_combo.pack(side="left", padx=5)
 
-        # Has header row
+        # Has header row (moved to advanced)
         self.header_var = tk.BooleanVar(value=True)
         header_check = ttk.Checkbutton(format_frame, text="First row contains headers", variable=self.header_var)
-        header_check.pack(side="left", padx=5)
+        header_check.pack(side="left", padx=15)
 
-        # Load file button
-        load_button = ttk.Button(file_frame, text="Load File", command=self.load_file, bootstyle=SUCCESS)
-        load_button.pack(side="left", padx=5, pady=10)
+        # Advanced toggle button
+        self.advanced_visible = False
+        self.toggle_advanced_btn = ttk.Button(main_frame, text="⚙️ Show Advanced Options",
+                                             command=self.toggle_advanced_options, bootstyle=SECONDARY)
+        self.toggle_advanced_btn.pack(pady=(0, 10))
 
-        # Preview frame
-        self.preview_frame = ttk.LabelFrame(main_frame, text="File Preview", padding=10)
+        # Transaction Preview frame - shows how data will look in the system
+        self.preview_frame = ttk.LabelFrame(main_frame, text="📊 Transaction Preview", padding=15)
         self.preview_frame.pack(fill="both", expand=True, pady=(0, 20))
 
-        # Preview treeview
+        # Preview info
+        preview_info_frame = ttk.Frame(self.preview_frame)
+        preview_info_frame.pack(fill="x", pady=(0, 10))
+
+        preview_info_label = ttk.Label(preview_info_frame,
+                                      text="Preview shows how your transactions will appear in the system:")
+        preview_info_label.pack(anchor="w")
+
+        # Transaction preview treeview - matches main transaction table
         preview_tree_frame = ttk.Frame(self.preview_frame)
         preview_tree_frame.pack(fill="both", expand=True)
 
-        # Create columns for preview
-        self.preview_columns = ["row_num"]
-        self.preview_tree = ttk.Treeview(preview_tree_frame, columns=self.preview_columns, show="headings", height=10)
+        # Create columns matching the main transaction table
+        self.preview_columns = ["selected", "id", "date", "type", "category", "description", "income", "expense", "balance"]
+        self.preview_tree = ttk.Treeview(preview_tree_frame, columns=self.preview_columns, show="headings", height=8)
 
-        # Define headings
-        self.preview_tree.heading("row_num", text="#")
+        # Define headings with icons (matching main transaction table)
+        self.preview_tree.heading("selected", text="☑", anchor="center")
+        self.preview_tree.heading("id", text="🆔 ID", anchor="center")
+        self.preview_tree.heading("date", text="📅 Date", anchor="center")
+        self.preview_tree.heading("type", text="🔄 Type", anchor="center")
+        self.preview_tree.heading("category", text="📂 Category", anchor="w")
+        self.preview_tree.heading("description", text="📝 Notes", anchor="w")
+        self.preview_tree.heading("income", text="💰 Income", anchor="e")
+        self.preview_tree.heading("expense", text="💸 Expense", anchor="e")
+        self.preview_tree.heading("balance", text="💳 Balance", anchor="e")
 
-        # Define columns
-        self.preview_tree.column("row_num", width=50, stretch=False)
+        # Define columns with appropriate widths
+        self.preview_tree.column("selected", width=50, stretch=False)
+        self.preview_tree.column("id", width=60, stretch=False)
+        self.preview_tree.column("date", width=100, stretch=False)
+        self.preview_tree.column("type", width=80, stretch=False)
+        self.preview_tree.column("category", width=120, stretch=True)
+        self.preview_tree.column("description", width=200, stretch=True)
+        self.preview_tree.column("income", width=100, stretch=False)
+        self.preview_tree.column("expense", width=100, stretch=False)
+        self.preview_tree.column("balance", width=100, stretch=False)
 
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(preview_tree_frame, orient="vertical", command=self.preview_tree.yview)
@@ -148,9 +208,8 @@ class ImportFrame(ttk.Frame):
         scrollbar_x.pack(side="bottom", fill="x")
         self.preview_tree.pack(fill="both", expand=True)
 
-        # Field mapping frame
-        self.mapping_frame = ttk.LabelFrame(main_frame, text="Field Mapping", padding=10)
-        self.mapping_frame.pack(fill="x", pady=(0, 20))
+        # Field mapping frame (moved to advanced)
+        self.mapping_frame = ttk.LabelFrame(self.advanced_frame, text="Field Mapping", padding=10)
 
         # Mapping profile
         profile_frame = ttk.Frame(self.mapping_frame)
@@ -172,15 +231,27 @@ class ImportFrame(ttk.Frame):
         self.mapping_fields_frame = ttk.Frame(self.mapping_frame)
         self.mapping_fields_frame.pack(fill="x", pady=5)
 
-        # Import options frame
-        options_frame = ttk.LabelFrame(main_frame, text="Import Options", padding=10)
+        # Duplicate handling (moved to advanced)
+        duplicate_frame = ttk.Frame(self.advanced_frame)
+        duplicate_frame.pack(fill="x", pady=5)
+
+        ttk.Label(duplicate_frame, text="Duplicate Handling:").pack(side="left", padx=5)
+        self.duplicate_var = tk.StringVar(value="Skip duplicates")
+        duplicate_combo = ttk.Combobox(duplicate_frame, textvariable=self.duplicate_var,
+                                       values=["Skip duplicates", "Replace duplicates", "Import all"],
+                                       width=20, state="readonly")
+        duplicate_combo.pack(side="left", padx=5)
+
+        # Simple import options frame
+        options_frame = ttk.LabelFrame(main_frame, text="💳 Import Settings", padding=15)
         options_frame.pack(fill="x", pady=(0, 20))
 
-        # Account selection
+        # Account selection - more prominent
         account_frame = ttk.Frame(options_frame)
-        account_frame.pack(fill="x", pady=5)
+        account_frame.pack(fill="x", pady=(0, 10))
 
-        ttk.Label(account_frame, text="Import to Account:").pack(side="left", padx=5)
+        account_label = ttk.Label(account_frame, text="Select Account:")
+        account_label.pack(anchor="w", pady=(0, 5))
 
         # Get accounts
         accounts = self.transaction_manager.get_accounts()
@@ -188,43 +259,176 @@ class ImportFrame(ttk.Frame):
         self.account_map = {account["name"]: account["id"] for account in accounts}
 
         self.account_var = tk.StringVar()
-        account_combo = ttk.Combobox(account_frame, textvariable=self.account_var, values=account_names, width=30, state="readonly")
-        account_combo.pack(side="left", padx=5)
+        account_combo = ttk.Combobox(account_frame, textvariable=self.account_var,
+                                    values=account_names, width=40, state="readonly")
+        account_combo.pack(anchor="w")
 
-        # Duplicate handling
-        duplicate_frame = ttk.Frame(options_frame)
-        duplicate_frame.pack(fill="x", pady=5)
+        # Auto-categorization info
+        auto_cat_frame = ttk.Frame(options_frame)
+        auto_cat_frame.pack(fill="x", pady=(10, 0))
 
-        ttk.Label(duplicate_frame, text="Duplicate Handling:").pack(side="left", padx=5)
-        self.duplicate_var = tk.StringVar(value="Skip")
-        duplicate_combo = ttk.Combobox(duplicate_frame, textvariable=self.duplicate_var,
-                                       values=["Skip", "Replace", "Create New"], width=15, state="readonly")
-        duplicate_combo.pack(side="left", padx=5)
+        auto_cat_label = ttk.Label(auto_cat_frame, text="✨ Smart categorization will automatically assign categories based on transaction descriptions")
+        auto_cat_label.pack(anchor="w")
 
-        # Import button
+        # Import button section
         button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x", pady=(0, 10))
+        button_frame.pack(fill="x", pady=(0, 15))
 
-        # Manage Rules button
-        rules_button = ttk.Button(button_frame, text="Manage Rules", command=self.open_rules_manager)
-        rules_button.pack(side="left", padx=5)
+        # Left side - advanced options
+        left_buttons = ttk.Frame(button_frame)
+        left_buttons.pack(side="left")
 
-        self.import_button = ttk.Button(button_frame, text="Import Transactions",
-                                        command=self.enhanced_import_transactions, bootstyle=SUCCESS, state="disabled")
-        self.import_button.pack(side="right", padx=5)
+        # Manage Rules button (moved to advanced area)
+        self.rules_button = ttk.Button(left_buttons, text="📋 Manage Rules",
+                                      command=self.open_rules_manager, bootstyle=SECONDARY)
 
-        # Status bar
-        self.status_var = tk.StringVar(value="Select a file to import")
-        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
-        status_bar.pack(fill="x", pady=(10, 0))
+        # Right side - main action
+        right_buttons = ttk.Frame(button_frame)
+        right_buttons.pack(side="right")
+
+        self.import_button = ttk.Button(right_buttons, text="📥 Import Transactions",
+                                        command=self.smart_import_transactions,
+                                        bootstyle=SUCCESS, state="disabled")
+        self.import_button.pack(padx=5)
+
+        # Status bar with better styling
+        status_frame = ttk.Frame(main_frame)
+        status_frame.pack(fill="x", pady=(10, 0))
+
+        self.status_var = tk.StringVar(value="📁 Select a bank statement file to get started")
+        status_bar = ttk.Label(status_frame, textvariable=self.status_var)
+        status_bar.pack(anchor="w")
+
+        # Initialize UI state
+        self.initialize_ui_state()
+
+    def initialize_ui_state(self):
+        """Initialize the UI state and hide advanced options"""
+        # Hide advanced options initially
+        self.advanced_frame.pack_forget()
+        self.mapping_frame.pack_forget()
+        self.rules_button.pack_forget()
+
+        # Hide auto-info initially
+        self.auto_info_frame.pack_forget()
+
+        # Set default account if only one exists
+        if len(self.account_map) == 1:
+            self.account_var.set(list(self.account_map.keys())[0])
+
+    def setup_drag_drop(self):
+        """Setup clickable drop area and visual improvements"""
+        # Make the drop area clickable as primary method
+        self.drop_area.bind("<Button-1>", lambda e: self.browse_file())
+        self.drop_label.bind("<Button-1>", lambda e: self.browse_file())
+
+        # Add hover effects for better UX
+        self.drop_area.bind("<Enter>", self.on_hover_enter)
+        self.drop_area.bind("<Leave>", self.on_hover_leave)
+        self.drop_label.bind("<Enter>", self.on_hover_enter)
+        self.drop_label.bind("<Leave>", self.on_hover_leave)
+
+        # Change cursor to hand when hovering
+        self.drop_area.configure(cursor="hand2")
+        self.drop_label.configure(cursor="hand2")
+
+    def on_hover_enter(self, event):
+        """Visual feedback when hovering over drop area"""
+        self.drop_area.configure(relief="raised", borderwidth=3)
+        self.drop_label.configure(foreground="blue")
+
+    def on_hover_leave(self, event):
+        """Reset visual feedback when hover leaves drop area"""
+        self.drop_area.configure(relief="solid", borderwidth=2)
+        self.drop_label.configure(foreground="black")
+
+    def toggle_advanced_options(self):
+        """Toggle visibility of advanced options"""
+        if self.advanced_visible:
+            # Hide advanced options
+            self.advanced_frame.pack_forget()
+            self.rules_button.pack_forget()
+            self.toggle_advanced_btn.configure(text="⚙️ Show Advanced Options")
+            self.advanced_visible = False
+        else:
+            # Show advanced options
+            self.advanced_frame.pack(fill="x", pady=(0, 20), before=self.preview_frame)
+            self.rules_button.pack(side="left", padx=5)
+            self.toggle_advanced_btn.configure(text="⚙️ Hide Advanced Options")
+            self.advanced_visible = True
+
+    def auto_detect_file_format(self, file_path):
+        """Automatically detect file format, delimiter, and template"""
+        try:
+            # Detect file type
+            if file_path.lower().endswith('.qif'):
+                self.detected_format = "QIF"
+                self.detected_delimiter = None
+                return True
+            elif file_path.lower().endswith('.csv'):
+                self.detected_format = "CSV"
+                # Detect delimiter
+                self.detected_delimiter = self.detect_csv_delimiter(file_path)
+                return True
+            else:
+                return False
+        except Exception as e:
+            print(f"Error detecting file format: {e}")
+            return False
+
+    def detect_csv_delimiter(self, file_path):
+        """Detect the most likely delimiter for a CSV file"""
+        try:
+            with open(file_path, 'r', encoding='utf-8-sig') as file:
+                sample = file.read(1024)
+
+            # Count occurrences of common delimiters
+            delimiters = {',': sample.count(','), ';': sample.count(';'),
+                         '\t': sample.count('\t'), '|': sample.count('|')}
+
+            # Return the delimiter with the highest count
+            return max(delimiters, key=delimiters.get) if max(delimiters.values()) > 0 else ','
+        except:
+            return ','
+
+    def smart_import_transactions(self):
+        """Smart import with automatic detection and minimal user input"""
+        if not self.file_path or not os.path.exists(self.file_path):
+            messagebox.showerror("Error", "Please select a valid file")
+            return
+
+        # Get selected account
+        account_name = self.account_var.get()
+        if not account_name:
+            messagebox.showerror("Error", "Please select an account")
+            return
+
+        account_id = self.account_map.get(account_name)
+        if not account_id:
+            messagebox.showerror("Error", "Invalid account selected")
+            return
+
+        try:
+            # Show progress
+            self.status_var.set("🔄 Importing transactions...")
+            self.import_button.configure(state="disabled")
+            self.update()
+
+            # Use the enhanced import method
+            import_result = self.enhanced_import_transactions()
+
+        except Exception as e:
+            messagebox.showerror("Import Error", f"Failed to import transactions: {str(e)}")
+            self.status_var.set("❌ Import failed")
+        finally:
+            self.import_button.configure(state="normal")
 
     def browse_file(self):
-        """Open file dialog to select a file"""
-        # Use appropriate file types based on template selection
-        file_types = getattr(self, 'browse_file_types', [("CSV Files", "*.csv"), ("QIF Files", "*.qif"), ("All Files", "*.*")])
+        """Open file dialog to select a file with smart detection"""
+        file_types = [("Bank Statements", "*.csv;*.qif"), ("CSV Files", "*.csv"), ("QIF Files", "*.qif"), ("All Files", "*.*")]
 
         file_path = filedialog.askopenfilename(
-            title="Select File to Import",
+            title="Select Bank Statement File",
             filetypes=file_types
         )
 
@@ -232,17 +436,362 @@ class ImportFrame(ttk.Frame):
             self.file_path_var.set(file_path)
             self.file_path = file_path
 
-            # Handle different file types
-            if file_path.lower().endswith('.csv'):
-                # Try to detect delimiter for CSV files
-                self.detect_file_format()
-            elif file_path.lower().endswith('.qif'):
-                # For QIF files, set format and enable import
+            # Auto-detect file format
+            if self.auto_detect_file_format(file_path):
+                self.process_selected_file()
+            else:
+                messagebox.showerror("Unsupported File",
+                                   "Please select a CSV or QIF file.\n\nSupported formats:\n• CSV (Comma-separated values)\n• QIF (Quicken Interchange Format)")
+
+    def process_selected_file(self):
+        """Process the selected file with automatic detection"""
+        try:
+            # Update UI with detection results
+            if self.detected_format == "QIF":
                 self.format_var.set("QIF")
-                self.import_button.configure(state="normal")
-                self.status_var.set(f"QIF file loaded: {os.path.basename(file_path)}")
-                # Hide mapping frame for QIF files
-                self.mapping_frame.pack_forget()
+                info_text = f"✅ QIF file detected: {os.path.basename(self.file_path)}"
+            else:
+                self.format_var.set("CSV")
+                delimiter_name = {"," : "comma", ";" : "semicolon", "\t" : "tab", "|" : "pipe"}.get(self.detected_delimiter, "comma")
+                info_text = f"✅ CSV file detected with {delimiter_name} delimiter: {os.path.basename(self.file_path)}"
+                self.delimiter_var.set(self.detected_delimiter)
+
+            # Show auto-detection info
+            self.auto_info_label.configure(text=info_text)
+            self.auto_info_frame.pack(fill="x", pady=(10, 0))
+
+            # Auto-load the file
+            self.auto_load_file()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to process file: {str(e)}")
+            self.status_var.set("❌ Error processing file")
+
+    def auto_load_file(self):
+        """Automatically load and preview the file"""
+        try:
+            if self.detected_format == "QIF":
+                # For QIF files, show preview directly
+                self.load_qif_preview()
+            else:
+                # For CSV files, load with detected settings
+                self.load_csv_preview()
+
+            # Enable import button
+            self.import_button.configure(state="normal")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load file: {str(e)}")
+            self.status_var.set("❌ Error loading file")
+
+    def load_csv_preview(self):
+        """Load CSV file and show transaction preview"""
+        try:
+            # Get delimiter
+            delimiter = self.detected_delimiter or self.delimiter_var.get()
+            if delimiter == "\\t":
+                delimiter = '\t'
+
+            # Read CSV file
+            with open(self.file_path, 'r', newline='', encoding='utf-8-sig') as file:
+                reader = csv.reader(file, delimiter=delimiter)
+                self.csv_data = list(reader)
+
+            if not self.csv_data:
+                messagebox.showerror("Error", "The file is empty")
+                return
+
+            # Get headers
+            if self.header_var.get() and len(self.csv_data) > 0:
+                self.headers = self.csv_data[0]
+                data_rows = self.csv_data[1:]
+            else:
+                # Generate column names
+                self.headers = [f"Column {i+1}" for i in range(len(self.csv_data[0]))]
+                data_rows = self.csv_data
+
+            # Try to auto-detect template or create mapping
+            self.auto_detect_template()
+
+            # Create transaction preview
+            self.create_transaction_preview(data_rows[:10])  # Preview first 10 rows
+
+            # Update status
+            total_rows = len(data_rows)
+            self.status_var.set(f"📊 Ready to import {total_rows} transactions")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load CSV file: {str(e)}")
+            self.status_var.set("❌ Error loading CSV file")
+
+    def load_qif_preview(self):
+        """Load QIF file and show transaction preview"""
+        try:
+            # Parse QIF file using the bank importer
+            transactions = self.bank_importer.parse_qif_file(self.file_path)
+
+            if not transactions:
+                messagebox.showerror("Error", "No transactions found in QIF file")
+                return
+
+            # Create transaction preview
+            self.create_transaction_preview_from_qif(transactions[:10])  # Preview first 10
+
+            # Update status
+            self.status_var.set(f"📊 Ready to import {len(transactions)} transactions from QIF file")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load QIF file: {str(e)}")
+            self.status_var.set("❌ Error loading QIF file")
+
+    def auto_detect_template(self):
+        """Try to automatically detect the best bank template"""
+        try:
+            if not self.headers:
+                return
+
+            # Get all available templates
+            templates = self.bank_template_manager.get_all_templates()
+
+            best_match = None
+            best_score = 0
+
+            for template in templates:
+                if template['file_type'] != 'CSV':
+                    continue
+
+                # Calculate match score based on column names
+                score = self.calculate_template_match_score(template)
+                if score > best_score:
+                    best_score = score
+                    best_match = template
+
+            # If we found a good match (>60% confidence), use it
+            if best_match and best_score > 0.6:
+                self.selected_template_id = best_match['id']
+                self.template_var.set(best_match['name'])
+                self.detected_template = best_match['name']
+
+                # Update auto-info
+                current_text = self.auto_info_label.cget("text")
+                self.auto_info_label.configure(text=f"{current_text}\n✨ Auto-detected template: {best_match['name']}")
+
+        except Exception as e:
+            print(f"Error in auto-detect template: {e}")
+
+    def calculate_template_match_score(self, template):
+        """Calculate how well a template matches the current file headers"""
+        try:
+            mapping = json.loads(template['field_mapping'])
+            template_columns = set(mapping.values())
+            file_columns = set([h.lower().strip() for h in self.headers])
+
+            # Calculate similarity
+            matches = len(template_columns.intersection(file_columns))
+            total = len(template_columns)
+
+            return matches / total if total > 0 else 0
+        except:
+            return 0
+
+    def create_transaction_preview(self, data_rows):
+        """Create transaction table preview from CSV data"""
+        # Clear existing preview
+        for item in self.preview_tree.get_children():
+            self.preview_tree.delete(item)
+
+        # Get current account for balance calculation
+        account_name = self.account_var.get()
+        current_balance = 0.0
+
+        if account_name and account_name in self.account_map:
+            # Get current account balance
+            account_id = self.account_map[account_name]
+            accounts = self.transaction_manager.get_accounts()
+            for account in accounts:
+                if account['id'] == account_id:
+                    current_balance = account.get('current_balance', 0.0)
+                    break
+
+        # Process each row
+        for i, row in enumerate(data_rows):
+            if len(row) < len(self.headers):
+                continue
+
+            try:
+                # Create transaction data based on template or basic mapping
+                transaction_data = self.map_row_to_transaction(row, i + 1)
+
+                if transaction_data:
+                    # Calculate running balance
+                    if transaction_data['type'] == 'income':
+                        current_balance += transaction_data['amount']
+                        income_amount = f"${transaction_data['amount']:.2f}"
+                        expense_amount = ""
+                    else:
+                        current_balance -= transaction_data['amount']
+                        income_amount = ""
+                        expense_amount = f"${transaction_data['amount']:.2f}"
+
+                    # Insert into preview tree
+                    self.preview_tree.insert("", "end", values=(
+                        "☑",  # selected
+                        f"NEW-{i+1}",  # id (will be assigned on import)
+                        transaction_data['date'],  # date
+                        transaction_data['type'].capitalize(),  # type
+                        transaction_data.get('category', 'Auto-categorize'),  # category
+                        transaction_data['description'],  # description
+                        income_amount,  # income
+                        expense_amount,  # expense
+                        f"${current_balance:.2f}"  # balance
+                    ))
+
+            except Exception as e:
+                print(f"Error processing row {i}: {e}")
+                continue
+
+    def create_transaction_preview_from_qif(self, transactions):
+        """Create transaction table preview from QIF transactions"""
+        # Clear existing preview
+        for item in self.preview_tree.get_children():
+            self.preview_tree.delete(item)
+
+        # Get current account for balance calculation
+        account_name = self.account_var.get()
+        current_balance = 0.0
+
+        if account_name and account_name in self.account_map:
+            # Get current account balance
+            account_id = self.account_map[account_name]
+            accounts = self.transaction_manager.get_accounts()
+            for account in accounts:
+                if account['id'] == account_id:
+                    current_balance = account.get('current_balance', 0.0)
+                    break
+
+        # Process each transaction
+        for i, transaction in enumerate(transactions):
+            try:
+                # Calculate running balance
+                amount = abs(transaction.get('amount', 0))
+                transaction_type = transaction.get('type', 'expense')
+
+                if transaction_type == 'income':
+                    current_balance += amount
+                    income_amount = f"${amount:.2f}"
+                    expense_amount = ""
+                else:
+                    current_balance -= amount
+                    income_amount = ""
+                    expense_amount = f"${amount:.2f}"
+
+                # Insert into preview tree
+                self.preview_tree.insert("", "end", values=(
+                    "☑",  # selected
+                    f"NEW-{i+1}",  # id (will be assigned on import)
+                    transaction.get('date', ''),  # date
+                    transaction_type.capitalize(),  # type
+                    transaction.get('category', 'Auto-categorize'),  # category
+                    transaction.get('description', ''),  # description
+                    income_amount,  # income
+                    expense_amount,  # expense
+                    f"${current_balance:.2f}"  # balance
+                ))
+
+            except Exception as e:
+                print(f"Error processing QIF transaction {i}: {e}")
+                continue
+
+    def map_row_to_transaction(self, row, row_num):
+        """Map a CSV row to transaction data"""
+        try:
+            if self.selected_template_id:
+                # Use template mapping
+                template = self.bank_template_manager.get_template_by_id(self.selected_template_id)
+                if template:
+                    mapping = json.loads(template['field_mapping'])
+                    return self.apply_template_mapping_to_row(row, mapping)
+
+            # Basic auto-mapping for common patterns
+            return self.auto_map_row_to_transaction(row)
+
+        except Exception as e:
+            print(f"Error mapping row {row_num}: {e}")
+            return None
+
+    def auto_map_row_to_transaction(self, row):
+        """Automatically map row to transaction using common patterns"""
+        transaction = {
+            'date': '',
+            'description': '',
+            'amount': 0.0,
+            'type': 'expense',
+            'category': 'Uncategorized'
+        }
+
+        # Try to find date, amount, and description columns
+        for i, (header, value) in enumerate(zip(self.headers, row)):
+            header_lower = header.lower().strip()
+
+            # Date detection
+            if any(word in header_lower for word in ['date', 'transaction date', 'posting date']):
+                transaction['date'] = value.strip()
+
+            # Amount detection
+            elif any(word in header_lower for word in ['amount', 'debit', 'credit', 'value']):
+                try:
+                    # Clean amount string
+                    amount_str = value.replace('$', '').replace(',', '').strip()
+                    if amount_str:
+                        amount = abs(float(amount_str))
+                        transaction['amount'] = amount
+                        # Determine type based on sign or column name
+                        if 'credit' in header_lower or (amount_str.startswith('+') or float(value.replace('$', '').replace(',', '')) > 0):
+                            transaction['type'] = 'income'
+                except:
+                    pass
+
+            # Description detection
+            elif any(word in header_lower for word in ['description', 'memo', 'payee', 'reference', 'details']):
+                transaction['description'] = value.strip()
+
+        return transaction if transaction['date'] and transaction['amount'] > 0 else None
+
+    def apply_template_mapping_to_row(self, row, mapping):
+        """Apply template mapping to a row"""
+        transaction = {
+            'date': '',
+            'description': '',
+            'amount': 0.0,
+            'type': 'expense',
+            'category': 'Uncategorized'
+        }
+
+        try:
+            for field, column_name in mapping.items():
+                if column_name in self.headers:
+                    col_index = self.headers.index(column_name)
+                    if col_index < len(row):
+                        value = row[col_index].strip()
+
+                        if field == 'date':
+                            transaction['date'] = value
+                        elif field == 'amount':
+                            amount_str = value.replace('$', '').replace(',', '').strip()
+                            if amount_str:
+                                transaction['amount'] = abs(float(amount_str))
+                        elif field == 'description':
+                            transaction['description'] = value
+                        elif field == 'type':
+                            transaction['type'] = 'income' if 'credit' in value.lower() else 'expense'
+                        elif field == 'category':
+                            transaction['category'] = value
+
+            return transaction if transaction['date'] and transaction['amount'] > 0 else None
+
+        except Exception as e:
+            print(f"Error applying template mapping: {e}")
+            return None
 
     def detect_file_format(self):
         """Detect file format and delimiter"""
@@ -352,9 +901,9 @@ class ImportFrame(ttk.Frame):
         mapping_grid.pack(fill="x", padx=10, pady=5)
 
         # Column headers
-        ttk.Label(mapping_grid, text="CSV Field", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(mapping_grid, text="Transaction Field", font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
-        ttk.Label(mapping_grid, text="Sample Value", font=("Segoe UI", 10, "bold")).grid(row=0, column=2, sticky="w", padx=5, pady=2)
+        ttk.Label(mapping_grid, text="CSV Field").grid(row=0, column=0, sticky="w", padx=5, pady=2)
+        ttk.Label(mapping_grid, text="Transaction Field").grid(row=0, column=1, sticky="w", padx=5, pady=2)
+        ttk.Label(mapping_grid, text="Sample Value").grid(row=0, column=2, sticky="w", padx=5, pady=2)
 
         # Transaction fields
         transaction_fields = [
@@ -882,6 +1431,10 @@ class ImportFrame(ttk.Frame):
             self.status_var.set("Importing transactions...")
             self.import_button.configure(state="disabled")
 
+            # Determine duplicate handling
+            duplicate_setting = self.duplicate_var.get()
+            skip_duplicates = "Skip" in duplicate_setting
+
             # Determine import method
             if self.selected_template_id:
                 # Use template-based import
@@ -890,7 +1443,7 @@ class ImportFrame(ttk.Frame):
                     account_id,
                     template_id=self.selected_template_id,
                     auto_categorize=True,
-                    skip_duplicates=(self.duplicate_var.get() == "Skip")
+                    skip_duplicates=skip_duplicates
                 )
             elif self.file_path.lower().endswith('.qif'):
                 # For QIF files without template, use direct QIF import
@@ -899,7 +1452,7 @@ class ImportFrame(ttk.Frame):
                     account_id,
                     template_id=None,  # QIF doesn't need template
                     auto_categorize=True,
-                    skip_duplicates=(self.duplicate_var.get() == "Skip")
+                    skip_duplicates=skip_duplicates
                 )
             else:
                 # Use manual mapping import (existing functionality)

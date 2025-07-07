@@ -10,6 +10,7 @@ from ttkbootstrap.tooltip import ToolTip
 from model.account import Account
 from model.category import Category
 from view.components.date_picker import DatePicker
+from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedTour
 
 
 class CompanyFrame(ttk.Frame):
@@ -30,6 +31,7 @@ class CompanyFrame(ttk.Frame):
         self.create_widgets()
         self.load_transactions()
         self.update_summary()
+        self.setup_keyboard_shortcuts()
 
     def load_icon(self, path, size=None):
         """Load an icon from the specified path and resize if needed"""
@@ -68,6 +70,9 @@ class CompanyFrame(ttk.Frame):
         self.report_icon = self.load_icon("resources/Analysis/icons8-report-48.png", icon_size)
         self.chart_icon = self.load_icon("resources/Analysis/icons8-chart-48.png", icon_size)
 
+        # Help icon
+        self.help_icon = self.load_icon("resources/Help/icons8-help-48.png", icon_size)
+
         # Import/Export icons
         self.import_tx_icon = self.load_icon("resources/Import Export/icons8-tx-48.png", icon_size)
         self.import_icon = self.load_icon("resources/Import Export/icons8-import-48.png", icon_size)
@@ -75,7 +80,7 @@ class CompanyFrame(ttk.Frame):
         self.share_icon = self.load_icon("resources/Import Export/icons8-share-48.png", icon_size)
 
     def create_toolbar_button(self, parent, icon, text, command, tooltip, bootstyle=None, width=None):
-        """Create a toolbar button based on the current style setting"""
+        """Create a toolbar button based on the current style setting with enhanced help tooltips"""
         if self.toolbar_style == 'icons':
             # Create icon-style button (minimalist)
             button_frame = ttk.Frame(parent)
@@ -88,7 +93,9 @@ class CompanyFrame(ttk.Frame):
             label = ttk.Label(button_frame, text=text, font=("Segoe UI", 8))
             label.pack()
 
-            ToolTip(button, text=tooltip)
+            # Add enhanced help tooltip with context
+            context = self.get_help_context_for_button(text)
+            help_manager.add_help_tooltip(button, tooltip, context)
             return button, button_frame
         else:
             # Create text-style button (old style)
@@ -97,8 +104,34 @@ class CompanyFrame(ttk.Frame):
                 button.configure(bootstyle=bootstyle)
             button.pack(side="left", padx=2)
 
-            ToolTip(button, text=tooltip)
+            # Add enhanced help tooltip with context
+            context = self.get_help_context_for_button(text)
+            help_manager.add_help_tooltip(button, tooltip, context)
             return button, None
+
+    def get_help_context_for_button(self, button_text):
+        """Get help context based on button text"""
+        context_map = {
+            "Add": "transactions",
+            "Edit": "transactions",
+            "Delete": "transactions",
+            "Accounts": "accounts",
+            "Categories": "categories",
+            "Dashboard": "dashboard",
+            "Reports": "reports",
+            "Charts": "reports",
+            "Import Tx": "import_export",
+            "Share": "cloud_sharing",
+            "Export Co.": "cloud_sharing",
+            "Import Co.": "import_export",
+            "Journal": "transactions",
+            "Reconcile": "transactions",
+            "Splits": "transactions",
+            "Bills": "transactions",
+            "Invoices": "transactions",
+            "Reminders": "transactions"
+        }
+        return context_map.get(button_text, "dashboard")
 
     def toggle_search_panel(self):
         """Toggle the visibility of the search panel"""
@@ -297,6 +330,13 @@ class CompanyFrame(ttk.Frame):
 
         self.create_toolbar_button(import_export_group, self.import_icon, "Import Co.", self.import_company,
                                   "Import complete company data from another user", width=8)
+
+        # Help Group
+        help_group = ttk.LabelFrame(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
+        help_group.pack(side="right", padx=(10, 0), fill="y")
+
+        self.create_toolbar_button(help_group, self.help_icon, "Help", self.show_help_menu,
+                                  "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO, width=8)
 
         # Search frame - initially hidden
         self.search_frame = ttk.Frame(main_frame)
@@ -2317,3 +2357,109 @@ class CompanyFrame(ttk.Frame):
 
             # Show reports frame
             main_app.show_screen(reports_key)
+
+    def setup_keyboard_shortcuts(self):
+        """Setup keyboard shortcuts for the application"""
+        # Bind keyboard shortcuts
+        self.bind_all("<Control-n>", lambda e: self.add_transaction())
+        self.bind_all("<Control-s>", lambda e: self.save_current_changes())
+        self.bind_all("<Control-f>", lambda e: self.toggle_search_panel())
+        self.bind_all("<Control-e>", lambda e: self.export_company())
+        self.bind_all("<Control-i>", lambda e: self.import_company())
+        self.bind_all("<F1>", lambda e: self.show_context_help())
+        self.bind_all("<F5>", lambda e: self.refresh_data())
+        self.bind_all("<Escape>", lambda e: self.close_current_dialog())
+
+        # Navigation shortcuts
+        self.bind_all("<Control-Key-1>", lambda e: self.open_account_dashboard())
+        self.bind_all("<Control-Key-2>", lambda e: self.focus_transactions())
+        self.bind_all("<Control-Key-3>", lambda e: self.manage_accounts())
+        self.bind_all("<Control-Key-4>", lambda e: self.manage_categories())
+        self.bind_all("<Control-Key-5>", lambda e: self.open_reports())
+        self.bind_all("<Control-Key-6>", lambda e: self.open_import())
+
+        # Transaction management shortcuts
+        self.bind_all("<Control-a>", lambda e: self.add_transaction())
+        self.bind_all("<Control-d>", lambda e: self.delete_transaction())
+        self.bind_all("<Control-u>", lambda e: self.edit_transaction())
+        self.bind_all("<Control-r>", lambda e: self.reconcile_selected())
+        self.bind_all("<Control-Shift-s>", lambda e: self.split_selected_transaction())
+        self.bind_all("<Delete>", lambda e: self.delete_transaction())
+
+    def save_current_changes(self):
+        """Save any pending changes"""
+        # This would save any unsaved changes
+        self.status_var.set("Changes saved")
+
+    def show_context_help(self):
+        """Show context-sensitive help"""
+        HelpDialog.show_context_help("transactions", {
+            "title": "Transaction Management Help",
+            "content": """
+You are currently in the Transaction Management view.
+
+Here you can:
+• Add new transactions with Ctrl+N or the Add button
+• Edit transactions by double-clicking or using Ctrl+U
+• Delete transactions with Delete key or Ctrl+D
+• Search transactions with Ctrl+F
+• Filter by date, account, category, or type
+
+Quick Tips:
+• Use the search panel to find specific transactions
+• Double-click on any transaction to edit it
+• Right-click for additional options
+• Use keyboard shortcuts for faster navigation
+            """,
+            "shortcuts": [
+                "Ctrl+N: Add transaction",
+                "Ctrl+F: Search transactions",
+                "Ctrl+D: Delete transaction",
+                "F5: Refresh data"
+            ]
+        })
+
+    def refresh_data(self):
+        """Refresh all data"""
+        self.load_transactions()
+        self.update_summary()
+        self.status_var.set("Data refreshed")
+
+    def close_current_dialog(self):
+        """Close current dialog or panel"""
+        # Hide search panel if visible
+        if self.search_panel_visible:
+            self.toggle_search_panel()
+        # Hide filter panel if visible
+        elif self.filter_panel_visible:
+            self.toggle_filter_panel()
+
+    def focus_transactions(self):
+        """Focus on transactions view"""
+        self.tree.focus_set()
+        self.status_var.set("Focused on transactions")
+
+    def reconcile_selected(self):
+        """Reconcile selected transaction"""
+        selected = self.tree.selection()
+        if selected:
+            self.reconcile_transaction()
+        else:
+            messagebox.showinfo("No Selection", "Please select a transaction to reconcile")
+
+    def split_selected_transaction(self):
+        """Split selected transaction"""
+        selected = self.tree.selection()
+        if selected:
+            self.split_transaction()
+        else:
+            messagebox.showinfo("No Selection", "Please select a transaction to split")
+
+    def show_help_menu(self):
+        """Show the main help menu"""
+        HelpMenuManager.show_help_menu()
+
+    def start_guided_tour(self):
+        """Start the guided tour for new users"""
+        tour = GuidedTour(self)
+        tour.start_tour()

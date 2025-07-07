@@ -1,12 +1,13 @@
 import tkinter as tk
 from tkinter import ttk
+from version_info import VersionInfo
 
 
 class MainApplication(tk.Tk):
     def __init__(self):
         super().__init__()
 
-        self.title("Cashbook Application")
+        self.title(VersionInfo.get_window_title())
         self.geometry("800x600")
         self.resizable(False, False)
 
@@ -86,13 +87,7 @@ class MainApplication(tk.Tk):
         print("File opened")
 
     def show_about(self):
-        about_text = """Cashbook Application v1.0
-
-Developed by: Akash Hasendra
-Company: LocalSEO.lk
-Website: https://localseo.lk
-
-© 2025 All Rights Reserved"""
+        about_text = VersionInfo.get_short_about_text()
         tk.messagebox.showinfo("About Cashbook", about_text)
 
 if __name__ == "__main__":

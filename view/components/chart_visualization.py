@@ -691,11 +691,25 @@ class ChartWidget(ttk.Frame):
 
 class FinancialDashboard:
     """Interactive financial dashboard with multiple charts"""
-    
+
     def __init__(self, db_path: str):
         self.db_path = db_path
         self.charts = {}
         self.dashboard_data = {}
+
+        # Try to use advanced analytics if available
+        try:
+            import sys
+            import os
+            sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+            from analytics.advanced_analytics import AdvancedAnalytics
+            self.analytics = AdvancedAnalytics(db_path)
+            self.use_advanced_analytics = True
+            print("✅ Advanced Analytics enabled for dashboard")
+        except ImportError as e:
+            print(f"⚠️  Advanced Analytics not available: {e}")
+            self.analytics = None
+            self.use_advanced_analytics = False
     
     def create_income_expense_chart(self, period: str = "monthly") -> ChartVisualization:
         """Create income vs expense chart"""
@@ -998,5 +1012,293 @@ class FinancialDashboard:
         
         # Open in browser
         webbrowser.open(f'file://{filepath}')
-        
+
         return filepath
+
+    def _get_income_expense_data(self, period: str = "monthly"):
+        """Get income and expense data for the specified period"""
+        try:
+            # Use advanced analytics if available
+            if self.use_advanced_analytics and self.analytics:
+                dashboard_data = self.analytics.get_real_time_dashboard()
+                if 'charts' in dashboard_data and 'income_expense_trend' in dashboard_data['charts']:
+                    chart_data = dashboard_data['charts']['income_expense_trend']
+                    return [
+                        {
+                            'period': item['period'],
+                            'income': float(item['income']),
+                            'expenses': float(item['expenses'])
+                        }
+                        for item in chart_data.get('data', [])
+                    ]
+
+            # Fallback to basic SQL query
+            import sqlite3
+            from datetime import datetime, timedelta
+
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+
+            # Determine date grouping based on period
+            if period == "monthly":
+                date_format = '%Y-%m'
+                date_trunc = "strftime('%Y-%m', date)"
+            elif period == "weekly":
+                date_format = '%Y-W%W'
+                date_trunc = "strftime('%Y-W%W', date)"
+            else:  # daily
+                date_format = '%Y-%m-%d'
+                date_trunc = "date"
+
+            # Get income and expense data
+            query = f"""
+            SELECT
+                {date_trunc} as period,
+                SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as income,
+                SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END) as expenses
+            FROM transactions
+            WHERE date >= date('now', '-12 months')
+            GROUP BY {date_trunc}
+            ORDER BY period
+            """
+
+            cursor.execute(query)
+            results = cursor.fetchall()
+            conn.close()
+
+            return [
+                {
+                    'period': row[0],
+                    'income': float(row[1] or 0),
+                    'expenses': float(row[2] or 0)
+                }
+                for row in results
+            ]
+
+        except Exception as e:
+            print(f"Error getting income/expense data: {e}")
+            return []
+
+    def _get_category_breakdown_data(self, transaction_type: str = "expense"):
+        """Get category breakdown data"""
+        try:
+            # Use advanced analytics if available
+            if self.use_advanced_analytics and self.analytics:
+                dashboard_data = self.analytics.get_real_time_dashboard()
+                if 'category_analysis' in dashboard_data:
+                    category_data = dashboard_data['category_analysis']
+
+                    # Filter by transaction type
+                    if transaction_type.lower() == "expense":
+                        categories = category_data.get('expense_categories', [])
+                    else:
+                        categories = category_data.get('income_categories', [])
+
+                    return [
+                        {
+                            'category': item['name'],
+                            'amount': float(item['total']),
+                            'count': int(item.get('count', 0))
+                        }
+                        for item in categories[:10]  # Top 10
+                    ]
+
+            # Fallback to basic SQL query
+            import sqlite3
+
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+
+            # Determine amount condition based on transaction type
+            amount_condition = "amount < 0" if transaction_type.lower() == "expense" else "amount > 0"
+
+            query = f"""
+            SELECT
+                COALESCE(c.name, 'Uncategorized') as category,
+                SUM(ABS(t.amount)) as total_amount,
+                COUNT(t.id) as transaction_count
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE {amount_condition}
+            AND t.date >= date('now', '-12 months')
+            GROUP BY t.category_id, c.name
+            ORDER BY total_amount DESC
+            LIMIT 10
+            """
+
+            cursor.execute(query)
+            results = cursor.fetchall()
+            conn.close()
+
+            return [
+                {
+                    'category': row[0],
+                    'amount': float(row[1] or 0),
+                    'count': int(row[2] or 0)
+                }
+                for row in results
+            ]
+
+        except Exception as e:
+            print(f"Error getting category breakdown data: {e}")
+            return []
+
+    def _get_cash_flow_data(self):
+        """Get cash flow trend data"""
+        try:
+            import sqlite3
+            from datetime import datetime, timedelta
+
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+
+            # Get daily cash flow for last 30 days
+            query = """
+            SELECT
+                date,
+                SUM(amount) as daily_flow,
+                SUM(SUM(amount)) OVER (ORDER BY date) as cumulative_flow
+            FROM transactions
+            WHERE date >= date('now', '-30 days')
+            GROUP BY date
+            ORDER BY date
+            """
+
+            cursor.execute(query)
+            results = cursor.fetchall()
+            conn.close()
+
+            return [
+                {
+                    'date': row[0],
+                    'daily_flow': float(row[1] or 0),
+                    'cumulative_flow': float(row[2] or 0)
+                }
+                for row in results
+            ]
+
+        except Exception as e:
+            print(f"Error getting cash flow data: {e}")
+            return []
+
+    def _get_kpi_data(self):
+        """Get KPI data for dashboard"""
+        try:
+            # Use advanced analytics if available
+            if self.use_advanced_analytics and self.analytics:
+                benchmarks = self.analytics.get_performance_benchmarks()
+                if 'financial_kpis' in benchmarks:
+                    kpis = benchmarks['financial_kpis']
+                    efficiency = benchmarks.get('efficiency_ratios', {})
+
+                    return {
+                        'Total Income': {
+                            'current': kpis.get('total_income', 0),
+                            'target': kpis.get('total_income', 0) * 1.1,
+                            'previous': kpis.get('total_income', 0) * 0.9
+                        },
+                        'Total Expenses': {
+                            'current': kpis.get('total_expenses', 0),
+                            'target': kpis.get('total_expenses', 0) * 0.95,
+                            'previous': kpis.get('total_expenses', 0) * 1.05
+                        },
+                        'Net Income': {
+                            'current': kpis.get('net_income', 0),
+                            'target': kpis.get('net_income', 0) * 1.15,
+                            'previous': kpis.get('net_income', 0) * 0.85
+                        },
+                        'Savings Rate': {
+                            'current': efficiency.get('savings_rate', 0),
+                            'target': 20.0,  # 20% target
+                            'previous': efficiency.get('savings_rate', 0) * 0.9
+                        },
+                        'Expense Ratio': {
+                            'current': efficiency.get('expense_ratio', 0),
+                            'target': 70.0,  # 70% target
+                            'previous': efficiency.get('expense_ratio', 0) * 1.1
+                        }
+                    }
+
+            # Fallback to basic SQL query
+            import sqlite3
+            from datetime import datetime, timedelta
+
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+
+            # Get current month data
+            current_month_query = """
+            SELECT
+                SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as income,
+                SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END) as expenses,
+                COUNT(*) as transaction_count,
+                AVG(ABS(amount)) as avg_transaction
+            FROM transactions
+            WHERE strftime('%Y-%m', date) = strftime('%Y-%m', 'now')
+            """
+
+            cursor.execute(current_month_query)
+            current_data = cursor.fetchone()
+
+            # Get previous month data for comparison
+            previous_month_query = """
+            SELECT
+                SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) as income,
+                SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END) as expenses,
+                COUNT(*) as transaction_count,
+                AVG(ABS(amount)) as avg_transaction
+            FROM transactions
+            WHERE strftime('%Y-%m', date) = strftime('%Y-%m', date('now', '-1 month'))
+            """
+
+            cursor.execute(previous_month_query)
+            previous_data = cursor.fetchone()
+            conn.close()
+
+            # Calculate KPIs
+            current_income = float(current_data[0] or 0)
+            current_expenses = float(current_data[1] or 0)
+            current_net = current_income - current_expenses
+            current_transactions = int(current_data[2] or 0)
+            current_avg = float(current_data[3] or 0)
+
+            previous_income = float(previous_data[0] or 0)
+            previous_expenses = float(previous_data[1] or 0)
+            previous_net = previous_income - previous_expenses
+
+            # Calculate targets (simple targets for demo)
+            income_target = previous_income * 1.1  # 10% growth target
+            expense_target = previous_expenses * 0.95  # 5% reduction target
+            net_target = income_target - expense_target
+
+            return {
+                'Income': {
+                    'current': current_income,
+                    'target': income_target,
+                    'previous': previous_income
+                },
+                'Expenses': {
+                    'current': current_expenses,
+                    'target': expense_target,
+                    'previous': previous_expenses
+                },
+                'Net Income': {
+                    'current': current_net,
+                    'target': net_target,
+                    'previous': previous_net
+                },
+                'Transactions': {
+                    'current': current_transactions,
+                    'target': current_transactions * 1.05,  # 5% increase target
+                    'previous': current_transactions
+                },
+                'Avg Transaction': {
+                    'current': current_avg,
+                    'target': current_avg * 1.02,  # 2% increase target
+                    'previous': current_avg
+                }
+            }
+
+        except Exception as e:
+            print(f"Error getting KPI data: {e}")
+            return {}

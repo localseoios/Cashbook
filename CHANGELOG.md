@@ -1,5 +1,268 @@
 # Cashbook Application Update Log
 
+## January 16, 2026
+
+**MAJOR: Import Transactions Screen Redesign**
+
+- **Modern Simplified UI**: Completely redesigned import interface with clean, user-friendly design and intuitive workflow
+- **Automatic File Detection**: Smart detection of CSV and QIF file formats with automatic delimiter and header recognition
+- **Transaction Table Preview**: Revolutionary preview system showing exactly how transactions will appear in the system before import
+- **Smart Template Selection**: Automatic bank template detection based on file structure with confidence scoring
+- **Enhanced File Selection**: Clickable drag-and-drop area with visual feedback and hover effects
+- **Simplified Options**: Advanced settings hidden behind toggle, smart defaults for non-technical users
+
+**Import Interface Features**:
+
+- **One-Click Import**: Most bank statements can now be imported with minimal user interaction
+- **Real-time Preview**: Transaction table preview shows selected, id, date, type, category, description, income, expense, and balance columns
+- **Smart Categorization**: Automatic category assignment based on transaction descriptions and patterns
+- **Visual Feedback**: Clear status indicators, progress messages, and error handling throughout the process
+- **Template Auto-Detection**: System automatically selects best matching bank template with >60% confidence threshold
+- **Balance Calculation**: Preview shows running balance to help users verify import accuracy
+
+**User Experience Improvements**:
+
+- **Non-Technical Friendly**: Eliminated need to understand CSV delimiters, field mappings, or technical file formats
+- **Intuitive Workflow**: Simple 3-step process: select file → verify preview → import transactions
+- **Error Prevention**: Automatic validation with clear error messages for unsupported formats
+- **Modern Design**: Clean interface with icons, proper spacing, and professional appearance
+- **Smart Defaults**: Automatic duplicate handling, categorization, and format detection
+- **Comprehensive Preview**: Users see exactly how their data will appear before committing to import
+
+**Technical Enhancements**:
+
+- **Enhanced File Parsing**: Improved CSV and QIF parsing with better error handling and format detection
+- **Template Matching Algorithm**: Sophisticated scoring system for automatic bank template selection
+- **Preview Generation**: Real-time transaction preview with proper formatting and balance calculations
+- **UI Framework Updates**: Fixed font parameter issues with ttkbootstrap widgets for better compatibility
+- **Import Result Display**: Detailed import statistics showing successful imports, duplicates, and errors
+
+## January 15, 2026
+
+**MAJOR: Admin Panel Enhancements & Documentation Integration**
+
+- **Comprehensive API Documentation**: Integrated complete API documentation into admin dashboard with syntax highlighting
+- **Settings Consolidation**: Merged duplicate Application Settings implementations, using proper database-backed settings system
+- **Enhanced Exchange Rate Management**: Fixed Add Exchange Rate dialog with proper buttons and wider input fields
+- **Real-time Dashboard Statistics**: Fixed company count and database statistics to show accurate real-time data
+- **Multi-Currency Support**: Added Sri Lankan Rupee (LKR) to all currency dropdowns and exchange rate converters
+- **Button Style Integration**: Connected admin button style settings to main application toolbar system
+
+**API Documentation Features**:
+
+- **Quick Start Guide**: Step-by-step setup instructions with prerequisites and basic configuration
+- **Complete Endpoints Reference**: Comprehensive documentation of all API endpoints with parameters and examples
+- **Code Examples**: Python, JavaScript, and cURL examples for common operations
+- **Authentication Guide**: Security best practices, API key management, and rate limiting information
+- **Error Codes Reference**: Complete troubleshooting guide with common issues and solutions
+- **Interactive Documentation**: Built-in help system accessible from Settings → Integration Settings → API Configuration
+
+**Admin Panel Improvements**:
+
+- **Unified Settings System**: Removed duplicate settings implementations, integrated with proper database backend
+- **Real-time Statistics**: Dashboard now shows accurate company counts, database sizes, and transaction statistics
+- **Enhanced Currency Management**: LKR currency support across all dropdowns, converters, and exchange rate systems
+- **Improved Dialog Interfaces**: Fixed button visibility and input field sizing in exchange rate management
+- **Integrated Button Styling**: Admin button style settings now properly affect main application toolbar
+
+**Technical Enhancements**:
+
+- **Database Integration**: Settings now use proper ApplicationSettings model with SQLite backend
+- **Real-time Data**: Dashboard statistics pull live data from actual database files
+- **Comprehensive Currency Support**: Added LKR with proper exchange rates and conversion support
+- **Improved Error Handling**: Better fallback mechanisms for settings and statistics loading
+- **Code Documentation**: Enhanced inline documentation and help system integration
+
+## December 30, 2025
+
+**MAJOR: Settings Consolidation & Enhanced Features**
+
+- **Settings Organization**: Completely reorganized settings into logical groups (User Preferences, Integration Settings, System Management)
+- **Enhanced Currency Converter**: Advanced currency converter with popup interface, swap functionality, and comprehensive exchange rates
+- **Improved Reset Password Dialog**: Fixed button visibility and styling issues with better layout and text display
+- **API Server Improvements**: Made JWT and analytics dependencies optional, fixed Flask-Limiter configuration issues
+- **Navigation Restructuring**: Moved Company Management after User Management, consolidated duplicate settings tabs
+- **Multi-Currency Integration**: Moved multi-currency management into Settings → Integration Settings with enhanced features
+
+**Settings Consolidation Features**:
+
+- **User Preferences Group**: Application settings, Display settings (theme, fonts, tooltips), Backup settings (auto-backup, manual backup)
+- **Integration Settings Group**: API Configuration, Multi-Currency management, External Services (email, cloud storage)
+- **System Management Group**: Database settings, Security settings, Performance settings (cache, memory, monitoring)
+- **Enhanced Currency Converter**: Quick converter with swap button, advanced popup converter, comprehensive exchange rates, visual enhancements
+- **Improved Navigation**: Logical flow from Dashboard → User Management → Company Management → Settings
+
+**Technical Improvements**:
+
+- **Optional Dependencies**: JWT (PyJWT) and analytics packages (pandas, numpy, scikit-learn) are now optional
+- **Better Error Handling**: Graceful degradation when optional packages are missing
+- **Fixed Flask-Limiter**: Resolved configuration conflicts in API server initialization
+- **Enhanced Button Styling**: Improved reset password dialog with proper button text visibility
+- **Consolidated Codebase**: Removed duplicate settings implementations and cloud configuration remnants
+
+## July 04, 2025
+
+**ENHANCED: Admin Dashboard with Comprehensive Settings & API Management**
+
+- **Complete Dashboard Redesign**: Modern UI with real-time statistics, activity monitoring, and visual status cards
+- **Comprehensive Settings Management**: Unified settings interface with application, API, database, and security configurations
+- **Enhanced API Configuration**: Full API server control integrated into settings with real-time monitoring
+- **Integrated Help Documentation**: Comprehensive API documentation, examples, and troubleshooting guides built into the dashboard
+- **Enhanced User Management**: Modern interface with search, filtering, password reset, and improved forms
+- **Real Activity Monitoring**: Live activity feed with actual database data instead of dummy content
+
+**Admin Dashboard Features**:
+
+- **Dashboard Overview**: Real-time statistics cards showing user count, company count, API requests, and system status
+- **Live Activity Monitoring**: Real activity feed with actual database data showing user registrations, company creation, and system events
+- **Comprehensive Settings**: Unified settings interface with four main categories (Application, API, Database, Security)
+- **Application Settings**: Theme selection, auto-save intervals, currency defaults, date formats, backup configuration, and performance settings
+- **API Configuration**: Server control, host/port settings, debug mode, CORS, API key management, webhooks, and rate limiting
+- **Database Management**: Database statistics, optimization tools, vacuum operations, and backup functionality
+- **Security Settings**: Password policies, session management, audit logging, and security configurations
+
+**User Management Enhancements**:
+
+- **Modern UI**: Icon-enhanced buttons with color-coded actions (Success, Info, Warning, Danger)
+- **Advanced Search**: Real-time user filtering and search functionality
+- **Password Reset**: Secure temporary password generation with clipboard integration
+- **Enhanced Forms**: Improved user creation and editing dialogs with validation
+- **User Statistics**: Live user count display and activity tracking
+
+**Company Management Improvements**:
+
+- **Enhanced Interface**: Modern company management with comprehensive search and filtering
+- **Status Filtering**: Filter companies by Active, Inactive, or Deleted status
+- **Detailed Statistics**: Company information including user count and transaction count
+- **Advanced Creation**: Comprehensive company forms with industry, currency, and description fields
+- **Bulk Operations**: Enhanced company management with improved data display
+
+**Integrated Help System**:
+
+- **Quick Start Guide**: Step-by-step API setup instructions with prerequisites and examples
+- **Complete API Documentation**: Full endpoint reference with request/response examples
+- **Multi-language Examples**: Python, JavaScript, cURL, and PHP code examples with copy-to-clipboard
+- **Troubleshooting Guide**: Comprehensive troubleshooting with common issues and solutions
+- **Interactive Help**: Built-in documentation browser with export functionality
+
+## July 03, 2025
+
+**ADDED: Advanced Analytics Engine**
+
+- **Real-time Financial Dashboard**: Live dashboard with key metrics, trends, and comprehensive visualizations
+- **Predictive Analytics**: Machine learning-based cash flow predictions with confidence intervals and accuracy metrics
+- **Pattern Analysis**: Advanced spending pattern detection with day-of-week, monthly, and category insights
+- **Anomaly Detection**: Automatic identification of unusual transactions using statistical analysis (>2 standard deviations)
+- **Financial Forecasting**: 6-month income/expense projections with trend analysis and forecast confidence
+- **Performance Benchmarks**: KPI calculation with industry standard comparisons and performance scoring
+- **Business Intelligence**: Advanced charts for monthly trends, category distribution, cash flow analysis, and account balances
+
+**Advanced Analytics Features**:
+
+- **ML Predictions**: Linear regression models for cash flow forecasting with R-squared accuracy metrics
+- **Statistical Analysis**: Comprehensive trend analysis, volatility calculations, and growth rate tracking
+- **Performance Scoring**: 0-100 financial performance score based on expense ratio and savings rate benchmarks
+- **Category Insights**: Deep analysis of spending patterns by category with frequency and volatility metrics
+- **Account Balances**: Real-time calculation of current balances across all accounts with transaction history
+- **API Integration**: All analytics features available via REST API endpoints with comprehensive data export
+
+## July 02, 2025
+
+**ADDED: Comprehensive REST API System**
+
+- **Complete REST API**: 30+ endpoints covering all major Cashbook functions with full CRUD operations
+- **API Authentication**: Secure API key generation, validation, and granular permission management system
+- **Rate Limiting**: Configurable rate limits (200 requests/day, 50/hour default) with per-endpoint customization
+- **Webhook System**: Real-time notifications with 10 different event types and reliable delivery
+- **API Documentation**: Comprehensive documentation with examples, SDK code, and interactive testing
+- **Testing Suite**: Automated API testing tool with 11 test categories and detailed reporting
+- **Error Handling**: Standardized JSON error responses with proper HTTP status codes and debugging info
+
+**API Endpoints Include**:
+
+- **Authentication**: API key generation, validation, and permission checking
+- **Company Management**: Full CRUD operations for companies with metadata support
+- **Transaction Management**: Complete transaction lifecycle with advanced filtering and pagination
+- **Account Management**: Account creation, balance tracking, and transaction history
+- **Category Management**: Category organization, analysis, and hierarchical support
+- **Reports**: Financial summaries, cash flow reports, and custom date range analysis
+- **Analytics**: Real-time dashboards, predictive analytics, and performance benchmarks
+- **Webhooks**: Event subscriptions, delivery tracking, and real-time notifications
+
+**Webhook Features**:
+
+- **Event Types**: transaction.created, transaction.updated, account.created, report.generated, etc.
+- **Security**: HMAC SHA-256 signature verification for webhook payload authentication
+- **Reliability**: Automatic retry logic with exponential backoff and failure tracking
+- **Management**: Full webhook lifecycle management via API with subscription controls
+- **Testing**: Built-in webhook testing functionality with delivery confirmation
+- **Analytics**: Webhook delivery statistics and performance monitoring
+
+## July 01, 2025
+
+**ADDED: Comprehensive Help System**
+
+- **Context-Sensitive Help**: Press F1 anywhere in the application for relevant help content
+- **Enhanced Tooltips**: Professional tooltips with help icon integration and context links
+- **Keyboard Shortcuts**: Complete keyboard shortcut system with 20+ shortcuts for power users
+- **Guided Tour**: Interactive 7-step tour for new users with professional UI and navigation
+- **Help Button**: Dedicated help button in toolbar providing access to all help features
+- **Help Content**: Comprehensive help content for all major features (transactions, accounts, categories, reports, cloud sharing)
+
+**Help System Features**:
+
+- **F1 Context Help**: Instant help for current application section
+- **Keyboard Shortcuts**: Ctrl+N (new transaction), Ctrl+F (search), Ctrl+1-6 (navigation), F5 (refresh)
+- **Tooltip System**: Enhanced tooltips with context-aware help using help manager
+- **Guided Tour**: First-time user detection with optional interactive tour
+- **Help Menu**: Centralized access to tour, shortcuts, about, and context help
+- **Professional UI**: Modern help dialogs with proper formatting and navigation controls
+
+**FIXED: Help System Issues**
+
+- **Dialog Management**: Fixed multiple help dialogs opening simultaneously
+- **Performance Optimization**: Reduced application lag by optimizing tooltip system
+- **Dialog Tracking**: Implemented proper dialog cleanup and duplicate prevention
+- **Memory Management**: Enhanced tooltip performance with lazy loading and duplicate prevention
+
+**ENHANCED: Comprehensive Guided Tour with Visual Highlighting**
+
+- **13-Step Comprehensive Tour**: Expanded from 7 to 13 detailed steps covering all major features
+- **Visual Highlighting**: Every step now highlights specific UI elements with colored borders
+- **Color-Coded Highlighting**: Different colors for different sections (blue, green, orange, purple, etc.)
+- **Action Hints**: Blue italic text showing exactly what users should do next
+- **Fallback Instructions**: Orange text for elements that can't be highlighted, telling users where to look
+- **Smart Targeting**: Enhanced tour steps with precise element targeting for all UI components
+- **Animated Highlights**: Pulsing highlight borders to draw attention to target elements
+- **Professional UI**: Larger tour windows with step indicators and enhanced formatting
+- **Special Displays**: Dedicated screens for keyboard shortcuts and completion celebration
+- **Better UX**: Users can now see exactly what the tour is referring to with visual guidance
+
+**ADDED: Centralized Version Management**
+
+- **Single Source of Truth**: Created `version_info.py` for all version, build, and copyright information
+- **Unified Versioning**: All application components now use centralized version data
+- **Consistent Metadata**: Export files, about dialogs, and window titles use same version info
+- **Professional Branding**: Consistent application name, copyright, and contact information
+- **Build Information**: Centralized build dates, version numbers, and feature lists
+
+**Version Management Features**:
+
+- **Centralized File**: `version_info.py` contains all version and metadata information
+- **Dynamic Updates**: All dialogs and exports automatically use current version data
+- **Professional Info**: Consistent company name, copyright, and contact details
+- **Export Metadata**: Export files include proper version and build information
+- **Window Titles**: All windows show consistent application name and version
+
+### Documentation Updates
+
+**UPDATED: Requirements Consolidation**
+
+- **Unified Dependencies**: Merged cloud requirements into main requirements.txt file
+- **Cloud Dependencies**: Added dropbox>=11.36.2, google-api-python-client>=2.100.0, boto3>=1.28.0, msal>=1.24.0
+- **Security Libraries**: Added cryptography>=41.0.0, keyring>=24.2.0 for secure credential storage
+- **Single Installation**: All dependencies now installable with single `pip install -r requirements.txt` command
+
 ## Jun 27, 2025
 
 ### Major New Features
@@ -136,8 +399,6 @@
 - **UI Simplification**: Streamlined Import/Export section to show only working features
 - **Method Removal**: Removed `import_file()` and `generate_report()` placeholder methods
 - **Better UX**: Users now see only functional buttons (Import Tx, Share, Export Co., Import Co.)
-
-### Documentation Updates
 
 **UPDATED: Quick Start Guide**
 

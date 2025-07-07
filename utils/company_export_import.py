@@ -12,6 +12,7 @@ import hashlib
 import tempfile
 from datetime import datetime
 from typing import Dict, List, Any, Optional
+from version_info import VersionInfo
 
 
 class CompanyExportImport:
@@ -66,17 +67,15 @@ class CompanyExportImport:
             Dict with export results and metadata
         """
         try:
-            # Create export metadata
-            export_metadata = {
+            # Create export metadata using centralized version info
+            export_metadata = VersionInfo.get_export_metadata()
+            export_metadata.update({
                 'company_name': self.company_name,
-                'export_date': datetime.now().isoformat(),
-                'export_version': '1.0',
-                'application_version': '2025.06.26',
                 'total_tables': 0,
                 'total_records': 0,
                 'data_integrity_hash': '',
                 'table_info': {}
-            }
+            })
             
             # Create temporary directory for export data
             with tempfile.TemporaryDirectory() as temp_dir:
@@ -175,13 +174,14 @@ class CompanyExportImport:
     
     def _generate_export_readme(self, metadata: Dict) -> str:
         """Generate README content for export file"""
-        return f"""CASHBOOK COMPANY EXPORT FILE
+        app_info = VersionInfo.get_app_info()
+        return f"""{app_info['title'].upper()} COMPANY EXPORT FILE
 ============================
 
 Company: {metadata['company_name']}
 Export Date: {metadata['export_date']}
-Export Version: {metadata['export_version']}
-Application Version: {metadata['application_version']}
+Export Version: {metadata['format_version']}
+Application Version: {metadata['version']}
 
 EXPORT SUMMARY:
 - Total Tables: {metadata['total_tables']}

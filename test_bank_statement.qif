@@ -1,0 +1,51 @@
+!Type:Bank
+D01/15/2024
+T-45.67
+PGrocery Store Purchase
+LFood:Groceries
+^
+D01/16/2024
+T2500.00
+PSalary Deposit
+LIncome:Salary
+^
+D01/17/2024
+T-32.50
+PGas Station
+LTransportation:Fuel
+^
+D01/18/2024
+T-100.00
+POnline Transfer
+LTransfer
+^
+D01/19/2024
+T5.25
+PInterest Payment
+LIncome:Interest
+^
+D01/20/2024
+T-28.90
+PRestaurant Bill
+LFood:Dining
+^
+D01/21/2024
+T-60.00
+PATM Withdrawal
+LCash
+^
+D01/22/2024
+T350.00
+PFreelance Payment
+LIncome:Freelance
+^
+D01/23/2024
+T-89.45
+PUtility Bill
+LUtilities:Electric
+^
+D01/24/2024
+T-4.75
+PCoffee Shop
+LFood:Coffee
+^

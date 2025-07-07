@@ -15,6 +15,7 @@ from view.company_frame import CompanyFrame
 from view.login_frame import LoginFrame
 from view.main_app import MainApplication
 from view.reports_frame import ReportsFrame
+from version_info import VersionInfo
 
 # Import database migration utility
 try:
@@ -72,6 +73,34 @@ class CashbookApp:
         close_button.pack(pady=10)
 
         print(f"Error: {error_message}", file=sys.stderr)
+
+    def check_first_time_user(self, company_frame):
+        """Check if this is a first-time user and offer guided tour"""
+        try:
+            # Check if user has seen the tour before
+            tour_file = "user_tour_completed.txt"
+
+            if not os.path.exists(tour_file):
+                # First time user - offer guided tour
+                response = messagebox.askyesno(
+                    "Welcome to Cashbook!",
+                    "🎉 Welcome to Cashbook!\n\n"
+                    "Would you like to take a quick guided tour to learn about the main features?\n\n"
+                    "The tour takes about 2 minutes and will help you get started quickly.",
+                    icon="question"
+                )
+
+                if response:
+                    # Start guided tour
+                    company_frame.start_guided_tour()
+
+                # Mark tour as offered (whether accepted or not)
+                import datetime
+                with open(tour_file, 'w') as f:
+                    f.write("Tour offered on: " + str(datetime.datetime.now()))
+
+        except Exception as e:
+            print(f"Error checking first-time user: {e}")
 
     def show_login(self):
         # Show login screen
@@ -228,6 +257,9 @@ class CashbookApp:
         # Show company frame
         self.main_app.show_screen(company_key)
 
+        # Check if this is a first-time user and offer guided tour
+        self.check_first_time_user(company_frame)
+
     def close_company(self):
         self.current_company = None
         self.transaction_manager = None
@@ -272,7 +304,7 @@ if __name__ == "__main__":
 
     # Create a ttkbootstrap window
     root = ttk.Window(themename="litera")
-    root.title("Cashbook Software")
+    root.title(VersionInfo.get_window_title())
     root.geometry("1000x700")
     root.minsize(800, 600)  # Set minimum window size
 

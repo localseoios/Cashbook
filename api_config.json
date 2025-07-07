@@ -1,0 +1,9 @@
+{
+  "host": "localhost",
+  "port": 5000,
+  "debug": true,
+  "cors_enabled": true,
+  "daily_limit": 200,
+  "hourly_limit": 50,
+  "minute_limit": 10
+}
