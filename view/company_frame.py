@@ -11,9 +11,10 @@ from model.account import Account
 from model.category import Category
 from view.components.date_picker import DatePicker
 from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedTour
+from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
 
 
-class CompanyFrame(ttk.Frame):
+class CompanyFrame(ResponsiveFrame):
     """Company window as a frame instead of a standalone window"""
 
     def __init__(self, parent, company_name, transaction_manager, close_callback):
@@ -81,32 +82,51 @@ class CompanyFrame(ttk.Frame):
 
     def create_toolbar_button(self, parent, icon, text, command, tooltip, bootstyle=None, width=None):
         """Create a toolbar button based on the current style setting with enhanced help tooltips"""
-        if self.toolbar_style == 'icons':
-            # Create icon-style button (minimalist)
-            button_frame = ttk.Frame(parent)
-            button_frame.pack(side="left", padx=5)
+        try:
+            if self.toolbar_style == 'icons':
+                # Create icon-style button (minimalist)
+                button_frame = ttk.Frame(parent)
+                button_frame.pack(side="left", padx=5)
 
-            button = ttk.Button(button_frame, image=icon, style="Transparent.TButton", command=command)
-            button.image = icon  # Keep reference
-            button.pack()
+                # Use ColoredIcon button style for colored clickable buttons
+                button = ttk.Button(button_frame, image=icon, style="ColoredIcon.TButton", command=command)
+                button.image = icon  # Keep reference
+                button.pack()
 
-            label = ttk.Label(button_frame, text=text, font=("Segoe UI", 8))
-            label.pack()
+                # Create colored label to match button
+                label = ttk.Label(button_frame, text=text, font=("Segoe UI", 8), foreground="#0078D4")
+                label.pack()
 
-            # Add enhanced help tooltip with context
-            context = self.get_help_context_for_button(text)
-            help_manager.add_help_tooltip(button, tooltip, context)
-            return button, button_frame
-        else:
-            # Create text-style button (old style)
-            button = ttk.Button(parent, text=text, command=command, width=width or 8)
-            if bootstyle:
-                button.configure(bootstyle=bootstyle)
+                # Add enhanced help tooltip with context
+                try:
+                    context = self.get_help_context_for_button(text)
+                    help_manager.add_help_tooltip(button, tooltip, context)
+                except:
+                    # Fallback to basic tooltip if help system fails
+                    from ttkbootstrap.tooltip import ToolTip
+                    ToolTip(button, text=tooltip)
+                return button, button_frame
+            else:
+                # Create text-style button (old style) - remove fixed width
+                button = ttk.Button(parent, text=text, command=command)
+                if bootstyle:
+                    button.configure(bootstyle=bootstyle)
+                button.pack(side="left", padx=2)
+
+                # Add enhanced help tooltip with context
+                try:
+                    context = self.get_help_context_for_button(text)
+                    help_manager.add_help_tooltip(button, tooltip, context)
+                except:
+                    # Fallback to basic tooltip if help system fails
+                    from ttkbootstrap.tooltip import ToolTip
+                    ToolTip(button, text=tooltip)
+                return button, None
+        except Exception as e:
+            print(f"Error creating toolbar button {text}: {e}")
+            # Fallback to simple text button
+            button = ttk.Button(parent, text=text, command=command)
             button.pack(side="left", padx=2)
-
-            # Add enhanced help tooltip with context
-            context = self.get_help_context_for_button(text)
-            help_manager.add_help_tooltip(button, tooltip, context)
             return button, None
 
     def get_help_context_for_button(self, button_text):
@@ -187,6 +207,25 @@ class CompanyFrame(ttk.Frame):
                  background=[("active", bg_color)],  # Keep background on hover
                  relief=[("active", "flat")])        # Keep flat on hover
 
+        # Configure colored icon button style for navigation
+        style.configure("ColoredIcon.TButton",
+                       background="#E3F2FD",      # Light blue background
+                       foreground="#0078D4",      # Blue foreground
+                       borderwidth=1,             # Thin border
+                       focusthickness=2,          # Focus thickness
+                       focuscolor="#0078D4",      # Blue focus color
+                       relief="flat",             # Flat appearance
+                       padding=8,                 # Good padding for icons
+                       bordercolor="#90CAF9")     # Light blue border
+
+        # Configure hover and active effects
+        style.map("ColoredIcon.TButton",
+                 background=[("active", "#BBDEFB"),     # Darker blue on hover
+                            ("pressed", "#90CAF9")],    # Even darker when pressed
+                 bordercolor=[("active", "#0078D4"),    # Darker border on hover
+                             ("focus", "#0078D4")],     # Blue border on focus
+                 relief=[("pressed", "sunken")])        # Sunken when pressed
+
         # Load icons for search and filter
         search_icon = self.load_icon("resources/icons/icons8-search-48.png", (24, 24))
         filter_icon = self.load_icon("resources/icons/icons8-filter-48.png", (24, 24))
@@ -195,9 +234,13 @@ class CompanyFrame(ttk.Frame):
         self.load_toolbar_icons()
 
         # Get toolbar style setting
-        from model.application_settings import SettingsManager
-        self.settings_manager = SettingsManager()
-        self.toolbar_style = self.settings_manager.get_toolbar_style()
+        try:
+            from model.application_settings import SettingsManager
+            self.settings_manager = SettingsManager()
+            self.toolbar_style = self.settings_manager.get_toolbar_style()
+        except Exception as e:
+            print(f"Error loading toolbar style: {e}")
+            self.toolbar_style = 'icons'  # Default to icons if settings fail
 
         # Create a frame with the same background color for each icon button
         search_frame = ttk.Frame(controls_frame, style="TFrame")
@@ -273,70 +316,70 @@ class CompanyFrame(ttk.Frame):
 
         # Transaction Management Group
         self.create_toolbar_button(transaction_group, self.add_icon, "Add", self.add_transaction,
-                                  "Add a new transaction", bootstyle=SUCCESS, width=8)
+                                  "Add a new transaction", bootstyle=SUCCESS)
 
         self.create_toolbar_button(transaction_group, self.edit_icon, "Edit", self.edit_transaction,
-                                  "Edit the selected transaction", width=8)
+                                  "Edit the selected transaction")
 
         self.create_toolbar_button(transaction_group, self.delete_icon, "Delete", self.delete_transaction,
-                                  "Delete the selected transaction", bootstyle=DANGER, width=8)
+                                  "Delete the selected transaction", bootstyle=DANGER)
 
         # Data Management Group
         self.create_toolbar_button(data_group, self.accounts_icon, "Accounts", self.manage_accounts,
-                                  "Manage bank accounts and credit cards", width=10)
+                                  "Manage bank accounts and credit cards")
 
         self.create_toolbar_button(data_group, self.categories_icon, "Categories", self.manage_categories,
-                                  "Manage income and expense categories", width=10)
+                                  "Manage income and expense categories")
 
         self.create_toolbar_button(data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
-                                  "View account dashboard with balances and statistics", width=10)
+                                  "View account dashboard with balances and statistics")
 
         # Financial Operations Group
         self.create_toolbar_button(operations_group, self.journal_icon, "Journal", self.open_journal_entry,
-                                  "Create journal entries for accounting adjustments", width=10)
+                                  "Create journal entries for accounting adjustments")
 
         self.create_toolbar_button(operations_group, self.reconcile_icon, "Reconcile", self.open_reconciliation,
-                                  "Reconcile accounts with bank statements", width=10)
+                                  "Reconcile accounts with bank statements")
 
         self.create_toolbar_button(operations_group, self.split_icon, "Splits", self.open_split_management,
-                                  "Manage split transactions", bootstyle=INFO, width=10)
+                                  "Manage split transactions", bootstyle=INFO)
 
         self.create_toolbar_button(operations_group, self.bill_icon, "Bills", self.open_bills_dashboard,
-                                  "Manage bills and recurring payments", bootstyle=WARNING, width=10)
+                                  "Manage bills and recurring payments", bootstyle=WARNING)
 
         self.create_toolbar_button(operations_group, self.invoice_icon, "Invoices", self.open_invoice_dashboard,
-                                  "Create and manage invoices", bootstyle=INFO, width=10)
+                                  "Create and manage invoices", bootstyle=INFO)
 
         self.create_toolbar_button(operations_group, self.reminder_icon, "Reminders", self.open_reminder_settings,
-                                  "Configure bill reminders and notifications", width=10)
+                                  "Configure bill reminders and notifications")
 
         # Data Analysis Group
         self.create_toolbar_button(analysis_group, self.report_icon, "Reports", self.open_reports,
-                                  "Generate financial reports", bootstyle=INFO, width=8)
+                                  "Generate financial reports", bootstyle=INFO)
 
         self.create_toolbar_button(analysis_group, self.chart_icon, "Charts", self.open_charts,
-                                  "View financial charts and visualizations", bootstyle=INFO, width=8)
+                                  "View financial charts and visualizations", bootstyle=INFO)
 
         # Import/Export Group
         self.create_toolbar_button(import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
-                                  "Import transactions from bank statements", width=8)
+                                  "Import transactions from bank statements")
 
         self.create_toolbar_button(import_export_group, self.share_icon, "Share", self.share_data,
-                                  "Share transaction data", width=8)
+                                  "Share transaction data")
 
         # Add company-level import/export buttons
         self.create_toolbar_button(import_export_group, self.export_icon, "Export Co.", self.export_company,
-                                  "Export complete company data for collaboration", width=8)
+                                  "Export complete company data for collaboration")
 
         self.create_toolbar_button(import_export_group, self.import_icon, "Import Co.", self.import_company,
-                                  "Import complete company data from another user", width=8)
+                                  "Import complete company data from another user")
 
         # Help Group
         help_group = ttk.LabelFrame(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
         help_group.pack(side="right", padx=(10, 0), fill="y")
 
         self.create_toolbar_button(help_group, self.help_icon, "Help", self.show_help_menu,
-                                  "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO, width=8)
+                                  "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
 
         # Search frame - initially hidden
         self.search_frame = ttk.Frame(main_frame)
@@ -350,18 +393,18 @@ class CompanyFrame(ttk.Frame):
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *_: self.filter_transactions())
 
-        search_entry = ttk.Entry(self.search_frame, textvariable=self.search_var, width=30)
-        search_entry.pack(side="left", padx=5)
+        search_entry = ttk.Entry(self.search_frame, textvariable=self.search_var)
+        search_entry.pack(side="left", padx=5, fill="x", expand=True)
 
         # Quick search buttons
         quick_search_frame = ttk.Frame(self.search_frame)
         quick_search_frame.pack(side="left", padx=10)
 
-        ttk.Button(quick_search_frame, text="Today", width=8,
+        ttk.Button(quick_search_frame, text="Today",
                   command=lambda: self.quick_search("today")).pack(side="left", padx=3)
-        ttk.Button(quick_search_frame, text="This Week", width=8,
+        ttk.Button(quick_search_frame, text="This Week",
                   command=lambda: self.quick_search("week")).pack(side="left", padx=3)
-        ttk.Button(quick_search_frame, text="This Month", width=8,
+        ttk.Button(quick_search_frame, text="This Month",
                   command=lambda: self.quick_search("month")).pack(side="left", padx=3)
 
         # Filter frame - initially hidden
@@ -371,26 +414,30 @@ class CompanyFrame(ttk.Frame):
         # Date range filter
         date_filter_frame = ttk.Frame(self.filter_frame)
         date_filter_frame.pack(side="left", padx=10)
+        
+        # Configure grid weights
+        date_filter_frame.grid_columnconfigure(2, weight=1)  # From date entry
+        date_filter_frame.grid_columnconfigure(4, weight=1)  # To date entry
 
-        ttk.Label(date_filter_frame, text="Date Range:").grid(row=0, column=0, padx=5)
+        ttk.Label(date_filter_frame, text="Date Range:").grid(row=0, column=0, padx=5, sticky="w")
 
         # From date
-        ttk.Label(date_filter_frame, text="From:").grid(row=0, column=1, padx=5)
+        ttk.Label(date_filter_frame, text="From:").grid(row=0, column=1, padx=5, sticky="w")
         self.from_date_var = tk.StringVar()
-        from_date_entry = ttk.Entry(date_filter_frame, textvariable=self.from_date_var, width=10)
-        from_date_entry.grid(row=0, column=2, padx=5)
+        from_date_entry = ttk.Entry(date_filter_frame, textvariable=self.from_date_var)
+        from_date_entry.grid(row=0, column=2, padx=5, sticky="ew")
 
         # To date
-        ttk.Label(date_filter_frame, text="To:").grid(row=0, column=3, padx=5)
+        ttk.Label(date_filter_frame, text="To:").grid(row=0, column=3, padx=5, sticky="w")
         self.to_date_var = tk.StringVar()
-        to_date_entry = ttk.Entry(date_filter_frame, textvariable=self.to_date_var, width=10)
-        to_date_entry.grid(row=0, column=4, padx=5)
+        to_date_entry = ttk.Entry(date_filter_frame, textvariable=self.to_date_var)
+        to_date_entry.grid(row=0, column=4, padx=5, sticky="ew")
 
         # Account filter
         account_filter_frame = ttk.Frame(self.filter_frame)
         account_filter_frame.pack(side="left", padx=10)
 
-        ttk.Label(account_filter_frame, text="Account:").grid(row=0, column=0, padx=5)
+        ttk.Label(account_filter_frame, text="Account:").grid(row=0, column=0, padx=5, sticky="w")
 
         # Get accounts from database
         from model.account import Account
@@ -512,7 +559,7 @@ class CompanyFrame(ttk.Frame):
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
         self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
         self.tree.column("type", width=100, anchor="center", stretch=False, minwidth=80)
-        self.tree.column("category", width=180, anchor="w", stretch=False, minwidth=150)
+        self.tree.column("category", width=180, anchor="w", stretch=True, minwidth=150)
         self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
         self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
         self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
@@ -1350,35 +1397,45 @@ class CompanyFrame(ttk.Frame):
 
     def share_data(self):
         """Open the Share Frame for company data sharing"""
-        # Get the main application container
-        main_app = self.parent
+        try:
+            # Get the main application container
+            main_app = self.parent
 
-        # Create share frame
-        from view.share_frame import ShareFrame
-        share_key = f"share_{self.company_name}"
+            # Create share frame
+            from view.share_frame import ShareFrame
+            share_key = f"share_{self.company_name}"
 
-        if share_key in main_app.screens:
-            # Remove existing share frame
-            main_app.remove_screen(share_key)
+            if share_key in main_app.screens:
+                # Remove existing share frame
+                main_app.remove_screen(share_key)
 
-        # Create new share frame
-        share_frame = ShareFrame(
-            main_app,
-            self.company_name,
-            self.transaction_manager.db_path,
-            self.return_to_company
-        )
-        main_app.add_screen(share_key, share_frame)
+            # Create new share frame
+            share_frame = ShareFrame(
+                main_app,
+                self.company_name,
+                self.transaction_manager.db_path,
+                self.return_to_company
+            )
+            main_app.add_screen(share_key, share_frame)
 
-        # Show share frame
-        main_app.show_screen(share_key)
+            # Show share frame
+            main_app.show_screen(share_key)
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The share functionality is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open share screen: {str(e)}"
+            )
 
     def export_company(self):
         """Export complete company data for collaboration"""
-        from tkinter import filedialog
-        from utils.company_export_import import CompanyExportImport
-
         try:
+            from tkinter import filedialog
+            from utils.company_export_import import CompanyExportImport
             # Ask user where to save the export file
             timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
             default_filename = f"{self.company_name}_{timestamp}.cbx"  # Cashbook Export
@@ -1442,15 +1499,19 @@ class CompanyFrame(ttk.Frame):
                     f"Failed to export company data:\n{result['message']}"
                 )
 
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The export functionality is not available. Please ensure all required modules are installed."
+            )
         except Exception as e:
             messagebox.showerror("Export Error", f"An error occurred during export:\n{str(e)}")
 
     def import_company(self):
         """Import complete company data from another user"""
-        from tkinter import filedialog, simpledialog
-        from utils.company_export_import import CompanyExportImport
-
         try:
+            from tkinter import filedialog, simpledialog
+            from utils.company_export_import import CompanyExportImport
             # Ask user to select import file
             import_path = filedialog.askopenfilename(
                 title="Import Company Data",
@@ -1544,6 +1605,11 @@ class CompanyFrame(ttk.Frame):
                     f"Failed to import company data:\n{result['message']}"
                 )
 
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The import functionality is not available. Please ensure all required modules are installed."
+            )
         except Exception as e:
             messagebox.showerror("Import Error", f"An error occurred during import:\n{str(e)}")
 
@@ -1943,28 +2009,39 @@ class CompanyFrame(ttk.Frame):
 
     def manage_accounts(self):
         """Open the account management screen"""
-        # Get the main application container
-        main_app = self.parent
+        try:
+            # Get the main application container
+            main_app = self.parent
 
-        # Create account management frame
-        from view.account_management_frame import AccountManagementFrame
-        account_key = f"account_management_{self.company_name}"
+            # Create account management frame
+            from view.account_management_frame import AccountManagementFrame
+            account_key = f"account_management_{self.company_name}"
 
-        if account_key in main_app.screens:
-            # Remove existing account management frame
-            main_app.remove_screen(account_key)
+            if account_key in main_app.screens:
+                # Remove existing account management frame
+                main_app.remove_screen(account_key)
 
-        # Create new account management frame
-        account_frame = AccountManagementFrame(
-            main_app,
-            self.company_name,
-            self.transaction_manager.db_path,
-            self.return_to_company
-        )
-        main_app.add_screen(account_key, account_frame)
+            # Create new account management frame
+            account_frame = AccountManagementFrame(
+                main_app,
+                self.company_name,
+                self.transaction_manager.db_path,
+                self.return_to_company
+            )
+            main_app.add_screen(account_key, account_frame)
 
-        # Show account management frame
-        main_app.show_screen(account_key)
+            # Show account management frame
+            main_app.show_screen(account_key)
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The account management functionality is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open account management screen: {str(e)}"
+            )
 
     def return_to_company(self):
         """Return to company view"""
@@ -1977,79 +2054,112 @@ class CompanyFrame(ttk.Frame):
 
     def manage_categories(self):
         """Open the category management screen"""
-        # Get the main application container
-        main_app = self.parent
+        try:
+            # Get the main application container
+            main_app = self.parent
 
-        # Create category management frame
-        from view.category_management_frame import CategoryManagementFrame
-        category_key = f"category_management_{self.company_name}"
+            # Create category management frame
+            from view.category_management_frame import CategoryManagementFrame
+            category_key = f"category_management_{self.company_name}"
 
-        if category_key in main_app.screens:
-            # Remove existing category management frame
-            main_app.remove_screen(category_key)
+            if category_key in main_app.screens:
+                # Remove existing category management frame
+                main_app.remove_screen(category_key)
 
-        # Create new category management frame
-        category_frame = CategoryManagementFrame(
-            main_app,
-            self.company_name,
-            self.transaction_manager.db_path,
-            self.return_to_company
-        )
-        main_app.add_screen(category_key, category_frame)
+            # Create new category management frame
+            category_frame = CategoryManagementFrame(
+                main_app,
+                self.company_name,
+                self.transaction_manager.db_path,
+                self.return_to_company
+            )
+            main_app.add_screen(category_key, category_frame)
 
-        # Show category management frame
-        main_app.show_screen(category_key)
+            # Show category management frame
+            main_app.show_screen(category_key)
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The category management functionality is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open category management screen: {str(e)}"
+            )
 
     def open_account_dashboard(self):
         """Open the account dashboard"""
-        # Get the main application container
-        main_app = self.parent
+        try:
+            # Get the main application container
+            main_app = self.parent
 
-        # Create account dashboard frame
-        from view.account_dashboard_frame import AccountDashboardFrame
-        dashboard_key = f"account_dashboard_{self.company_name}"
+            # Create account dashboard frame
+            from view.account_dashboard_frame import AccountDashboardFrame
+            dashboard_key = f"account_dashboard_{self.company_name}"
 
-        if dashboard_key in main_app.screens:
-            # Remove existing dashboard frame
-            main_app.remove_screen(dashboard_key)
+            if dashboard_key in main_app.screens:
+                # Remove existing dashboard frame
+                main_app.remove_screen(dashboard_key)
 
-        # Create new dashboard frame
-        dashboard_frame = AccountDashboardFrame(
-            main_app,
-            self.company_name,
-            self.transaction_manager.db_path,
-            self.return_to_company,
-            self.filter_by_account
-        )
-        main_app.add_screen(dashboard_key, dashboard_frame)
+            # Create new dashboard frame
+            dashboard_frame = AccountDashboardFrame(
+                main_app,
+                self.company_name,
+                self.transaction_manager.db_path,
+                self.return_to_company,
+                self.filter_by_account
+            )
+            main_app.add_screen(dashboard_key, dashboard_frame)
 
-        # Show dashboard frame
-        main_app.show_screen(dashboard_key)
+            # Show dashboard frame
+            main_app.show_screen(dashboard_key)
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The account dashboard functionality is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open account dashboard: {str(e)}"
+            )
 
     def open_journal_entry(self):
         """Open the journal entry screen"""
-        # Get the main application container
-        main_app = self.parent
+        try:
+            # Get the main application container
+            main_app = self.parent
 
-        # Create journal entry frame
-        from view.journal_entry_frame import JournalEntryFrame
-        journal_key = f"journal_entry_{self.company_name}"
+            # Create journal entry frame
+            from view.journal_entry_frame import JournalEntryFrame
+            journal_key = f"journal_entry_{self.company_name}"
 
-        if journal_key in main_app.screens:
-            # Remove existing journal frame
-            main_app.remove_screen(journal_key)
+            if journal_key in main_app.screens:
+                # Remove existing journal frame
+                main_app.remove_screen(journal_key)
 
-        # Create new journal frame
-        journal_frame = JournalEntryFrame(
-            main_app,
-            self.company_name,
-            self.transaction_manager.db_path,
-            self.return_to_company
-        )
-        main_app.add_screen(journal_key, journal_frame)
+            # Create new journal frame
+            journal_frame = JournalEntryFrame(
+                main_app,
+                self.company_name,
+                self.transaction_manager.db_path,
+                self.return_to_company
+            )
+            main_app.add_screen(journal_key, journal_frame)
 
-        # Show journal frame
-        main_app.show_screen(journal_key)
+            # Show journal frame
+            main_app.show_screen(journal_key)
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The journal entry functionality is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open journal entry screen: {str(e)}"
+            )
 
     def filter_by_account(self, _, account_name):
         """Filter transactions by account and return to company view"""
@@ -2204,29 +2314,40 @@ class CompanyFrame(ttk.Frame):
 
     def open_import(self):
         """Open the import screen"""
-        # Get the main application container
-        main_app = self.parent
+        try:
+            # Get the main application container
+            main_app = self.parent
 
-        # Create import frame
-        from view.import_frame import ImportFrame
-        import_key = f"import_{self.company_name}"
+            # Create import frame
+            from view.import_frame import ImportFrame
+            import_key = f"import_{self.company_name}"
 
-        if import_key in main_app.screens:
-            # Remove existing import frame
-            main_app.remove_screen(import_key)
+            if import_key in main_app.screens:
+                # Remove existing import frame
+                main_app.remove_screen(import_key)
 
-        # Create new import frame with refresh callback
-        import_frame = ImportFrame(
-            main_app,
-            self.company_name,
-            self.transaction_manager.db_path,
-            self.return_to_company,
-            self.refresh_transactions_after_import  # Add refresh callback
-        )
-        main_app.add_screen(import_key, import_frame)
+            # Create new import frame with refresh callback
+            import_frame = ImportFrame(
+                main_app,
+                self.company_name,
+                self.transaction_manager.db_path,
+                self.return_to_company,
+                self.refresh_transactions_after_import  # Add refresh callback
+            )
+            main_app.add_screen(import_key, import_frame)
 
-        # Show import frame
-        main_app.show_screen(import_key)
+            # Show import frame
+            main_app.show_screen(import_key)
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The import functionality is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open import screen: {str(e)}"
+            )
 
     def open_charts(self):
         """Open the charts screen"""
@@ -2280,28 +2401,39 @@ class CompanyFrame(ttk.Frame):
 
     def open_invoice_dashboard(self):
         """Open the invoice dashboard screen"""
-        # Get the main application container
-        main_app = self.parent
+        try:
+            # Get the main application container
+            main_app = self.parent
 
-        # Create invoice dashboard frame
-        from view.invoice_dashboard_frame import InvoiceDashboardFrame
-        invoices_key = f"invoice_dashboard_{self.company_name}"
+            # Create invoice dashboard frame
+            from view.invoice_dashboard_frame import InvoiceDashboardFrame
+            invoices_key = f"invoice_dashboard_{self.company_name}"
 
-        if invoices_key in main_app.screens:
-            # Remove existing invoice dashboard frame
-            main_app.remove_screen(invoices_key)
+            if invoices_key in main_app.screens:
+                # Remove existing invoice dashboard frame
+                main_app.remove_screen(invoices_key)
 
-        # Create new invoice dashboard frame
-        invoices_frame = InvoiceDashboardFrame(
-            main_app,
-            self.company_name,
-            self.transaction_manager.db_path,
-            self.return_to_company
-        )
-        main_app.add_screen(invoices_key, invoices_frame)
+            # Create new invoice dashboard frame
+            invoices_frame = InvoiceDashboardFrame(
+                main_app,
+                self.company_name,
+                self.transaction_manager.db_path,
+                self.return_to_company
+            )
+            main_app.add_screen(invoices_key, invoices_frame)
 
-        # Show invoice dashboard frame
-        main_app.show_screen(invoices_key)
+            # Show invoice dashboard frame
+            main_app.show_screen(invoices_key)
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The invoice dashboard functionality is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open invoice dashboard: {str(e)}"
+            )
 
     def open_reminder_settings(self):
         """Open the reminder settings screen"""
@@ -2330,33 +2462,44 @@ class CompanyFrame(ttk.Frame):
 
     def open_reports(self):
         """Open the reports screen"""
-        # Get the main application container
-        main_app = self.parent
+        try:
+            # Get the main application container
+            main_app = self.parent
 
-        # Try to use the app controller if available
-        if hasattr(main_app, 'app_controller'):
-            app_controller = main_app.app_controller
-            app_controller.show_reports(self.company_name)
-        else:
-            # Direct implementation if app_controller is not available
-            from view.reports_frame import ReportsFrame
-            reports_key = f"reports_{self.company_name}"
+            # Try to use the app controller if available
+            if hasattr(main_app, 'app_controller'):
+                app_controller = main_app.app_controller
+                app_controller.show_reports(self.company_name)
+            else:
+                # Direct implementation if app_controller is not available
+                from view.reports_frame import ReportsFrame
+                reports_key = f"reports_{self.company_name}"
 
-            if reports_key in main_app.screens:
-                # Remove existing reports frame
-                main_app.remove_screen(reports_key)
+                if reports_key in main_app.screens:
+                    # Remove existing reports frame
+                    main_app.remove_screen(reports_key)
 
-            # Create new reports frame
-            reports_frame = ReportsFrame(
-                main_app,
-                self.company_name,
-                self.transaction_manager.db_path,
-                self.return_to_company
+                # Create new reports frame
+                reports_frame = ReportsFrame(
+                    main_app,
+                    self.company_name,
+                    self.transaction_manager.db_path,
+                    self.return_to_company
+                )
+                main_app.add_screen(reports_key, reports_frame)
+
+                # Show reports frame
+                main_app.show_screen(reports_key)
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The reports functionality is not available. Please ensure all required modules are installed."
             )
-            main_app.add_screen(reports_key, reports_frame)
-
-            # Show reports frame
-            main_app.show_screen(reports_key)
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open reports screen: {str(e)}"
+            )
 
     def setup_keyboard_shortcuts(self):
         """Setup keyboard shortcuts for the application"""
@@ -2457,7 +2600,18 @@ Quick Tips:
 
     def show_help_menu(self):
         """Show the main help menu"""
-        HelpMenuManager.show_help_menu()
+        try:
+            HelpMenuManager.show_help_menu()
+        except ImportError:
+            messagebox.showerror(
+                "Error", 
+                "The help system is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror(
+                "Error", 
+                f"Failed to open help menu: {str(e)}"
+            )
 
     def start_guided_tour(self):
         """Start the guided tour for new users"""

@@ -39,17 +39,10 @@ keyring>=24.2.0
 requests-oauthlib>=1.3.1
 tqdm>=4.66.0
 
-# API and Analytics Dependencies
-flask>=2.3.0
-flask-cors>=4.0.0
-flask-limiter>=3.5.0
-pyjwt>=2.8.0
-werkzeug>=2.3.0
+# Analytics Dependencies (kept for reporting features)
 pandas>=2.0.0
 numpy>=1.24.0
 scikit-learn>=1.3.0
-requests>=2.31.0
-PyJWT>=2.10.1
 
 # Packaging tools
 pyinstaller>=5.0.0

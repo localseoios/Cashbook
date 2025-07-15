@@ -5,9 +5,10 @@ import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
 from model.category import Category
+from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
 
 
-class CategoryManagementFrame(ttk.Frame):
+class CategoryManagementFrame(ResponsiveFrame):
     """Category management frame for creating, editing, and deleting categories"""
     
     def __init__(self, parent, company_name, db_path, close_callback):
@@ -68,7 +69,7 @@ class CategoryManagementFrame(ttk.Frame):
         tree_frame.pack(fill="both", expand=True)
         
         # Create the treeview
-        self.category_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=10)
+        self.category_tree = ttk.Treeview(tree_frame, columns=columns, show="headings")
         
         # Define headings
         self.category_tree.heading("id", text="ID")
@@ -78,9 +79,9 @@ class CategoryManagementFrame(ttk.Frame):
         
         # Define columns
         self.category_tree.column("id", width=50, stretch=False)
-        self.category_tree.column("name", width=150)
-        self.category_tree.column("type", width=100)
-        self.category_tree.column("usage", width=100, anchor="center")
+        self.category_tree.column("name", width=150, stretch=True)
+        self.category_tree.column("type", width=100, stretch=False)
+        self.category_tree.column("usage", width=100, anchor="center", stretch=False)
         
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical", command=self.category_tree.yview)
@@ -131,7 +132,7 @@ class CategoryManagementFrame(ttk.Frame):
         
         # Form buttons
         button_frame = ttk.Frame(form_frame)
-        button_frame.grid(row=3, column=0, columnspan=2, pady=10)
+        button_frame.grid(row=3, column=0, columnspan=2, pady=10, sticky="ew")
         
         self.save_button = ttk.Button(button_frame, text="Save", command=self.save_category, bootstyle=SUCCESS)
         self.save_button.pack(side="left", padx=(0, 5))
@@ -141,6 +142,10 @@ class CategoryManagementFrame(ttk.Frame):
         
         # Configure grid weights
         form_frame.columnconfigure(1, weight=1)
+        form_frame.rowconfigure(0, weight=0)
+        form_frame.rowconfigure(1, weight=0)
+        form_frame.rowconfigure(2, weight=0)
+        form_frame.rowconfigure(3, weight=0)
         
         # Disable form initially
         self.enable_form(False)
