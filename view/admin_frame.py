@@ -22,11 +22,7 @@ from utils.responsive_utils import ResponsiveFrame
 
 
 class AdminFrame(ResponsiveFrame):
-<<<<<<< HEAD
     """Redesigned Admin Dashboard - User-friendly interface for non-technical users"""
-=======
-    """Admin dashboard as a frame instead of a standalone window"""
->>>>>>> e367d2cda65dd313efff64a3c5f90a08081aa23f
 
     def __init__(self, parent, username, logout_callback, db=None):
         super().__init__(parent)
@@ -636,39 +632,40 @@ class AdminFrame(ResponsiveFrame):
         export_btn.pack(side="left")
 
     def create_user_list(self):
-        """Create user list with modern interface"""
+        """Create user list with modern card-based interface"""
         list_frame = ttk.LabelFrame(self.content_frame, text="User Accounts", 
                                    padding=15)
         list_frame.pack(fill="both", expand=True)
         
-        # User list treeview
-        columns = ("username", "role", "status", "last_login")
-        self.user_tree = ttk.Treeview(list_frame, columns=columns, show="headings",
-                                     height=10)
+        # Instructions for users
+        instructions = ttk.Label(list_frame, 
+                               text="💡 Double-click on a user to edit • Right-click for more options",
+                               font=("Segoe UI", 9), foreground="#666666")
+        instructions.pack(pady=(0, 10))
         
-        # Configure columns
-        self.user_tree.heading("username", text="Username")
-        self.user_tree.heading("role", text="Role")
-        self.user_tree.heading("status", text="Status")
-        self.user_tree.heading("last_login", text="Last Login")
+        # User cards container with responsive layout
+        self.user_cards_container = ttk.Frame(list_frame)
+        self.user_cards_container.pack(fill="both", expand=True, padx=10, pady=10)
         
-        self.user_tree.column("username", width=150)
-        self.user_tree.column("role", width=100)
-        self.user_tree.column("status", width=80)
-        self.user_tree.column("last_login", width=120)
+        # Configure responsive grid - this will be updated dynamically
+        self.user_cards_container.grid_columnconfigure(0, weight=1)
+        self.user_cards_container.grid_columnconfigure(1, weight=1)
+        self.user_cards_container.grid_columnconfigure(2, weight=1)
+        self.user_cards_container.grid_rowconfigure(0, weight=1)
         
-        # Scrollbar
-        user_scroll = ttk.Scrollbar(list_frame, orient="vertical",
-                                   command=self.user_tree.yview)
-        self.user_tree.configure(yscrollcommand=user_scroll.set)
+        # Create scrollable frame for better handling of many users
+        self.user_scrollable_frame = ttk.Frame(self.user_cards_container)
+        self.user_scrollable_frame.grid(row=0, column=0, columnspan=3, sticky="nsew")
         
-        # Pack treeview
-        self.user_tree.pack(side="left", fill="both", expand=True)
-        user_scroll.pack(side="right", fill="y")
+        # Configure scrollable frame grid
+        for i in range(4):  # Support up to 4 columns
+            self.user_scrollable_frame.grid_columnconfigure(i, weight=1)
         
-        # Context menu
-        self.user_tree.bind("<Button-3>", self.show_user_context_menu)
-        self.user_tree.bind("<Double-1>", self.edit_selected_user)
+        # Allow rows to expand
+        for i in range(10):  # Support up to 10 rows
+            self.user_scrollable_frame.grid_rowconfigure(i, weight=1)
+        
+        self.user_frame = self.user_scrollable_frame
         
         # Load users
         self.load_users()
@@ -792,28 +789,184 @@ class AdminFrame(ResponsiveFrame):
         self.activity_text.configure(state=tk.DISABLED)
 
     def load_users(self):
-        """Load users into the treeview"""
-        # Clear existing items
-        for item in self.user_tree.get_children():
-            self.user_tree.delete(item)
+        """Load users into card-based interface"""
+        # Clear existing cards
+        for widget in self.user_frame.winfo_children():
+            widget.destroy()
         
         try:
             conn = sqlite3.connect(self.db.users_db)
             cursor = conn.cursor()
-            cursor.execute("SELECT username, role, created_at FROM users ORDER BY username")
+            cursor.execute("SELECT username, role FROM users ORDER BY username")
             users = cursor.fetchall()
             conn.close()
             
-            for username, role, created_at in users:
-                # Format role for display
-                display_role = role.title() if role else "User"
-                status = "Active"  # Placeholder
-                last_login = "Today"  # Placeholder
+            # Calculate optimal number of columns based on user count and available space
+            user_count = len(users)
+            if user_count <= 3:
+                cols_per_row = user_count if user_count > 0 else 1
+            elif user_count <= 6:
+                cols_per_row = 3
+            elif user_count <= 12:
+                cols_per_row = 4
+            else:
+                cols_per_row = 4
+            
+            # Configure grid for responsive cards
+            for i in range(cols_per_row):
+                self.user_frame.grid_columnconfigure(i, weight=1)
+            
+            row = 0
+            col = 0
+            
+            for username, role in users:
+                # Create user card
+                self.create_user_card(username, role, row, col)
                 
-                self.user_tree.insert("", "end", values=(username, display_role, status, last_login))
+                # Update grid position
+                col += 1
+                if col >= cols_per_row:
+                    col = 0
+                    row += 1
                 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load users: {str(e)}")
+    
+    def create_user_card(self, username, role, row, col):
+        """Create a user card widget"""
+        # Main card frame
+        card_frame = ttk.Frame(self.user_frame, style="AdminCard.TFrame", padding=15)
+        card_frame.grid(row=row, column=col, padx=8, pady=8, sticky="nsew")
+        
+        # Set minimum size for proper visibility
+        card_frame.configure(width=280, height=150)
+        card_frame.grid_propagate(False)
+        
+        # User icon and name
+        header_frame = ttk.Frame(card_frame)
+        header_frame.pack(fill="x", pady=(0, 10))
+        
+        # User icon
+        role_icon = "👤" if role == "admin" else "👥"
+        icon_label = ttk.Label(header_frame, text=role_icon, font=("Segoe UI", 20))
+        icon_label.pack(side="left")
+        
+        # User info
+        info_frame = ttk.Frame(header_frame)
+        info_frame.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        
+        # Username
+        username_label = ttk.Label(info_frame, text=username, 
+                                  font=("Segoe UI", 12, "bold"))
+        username_label.pack(anchor="w")
+        
+        # Role
+        role_color = "success" if role == "admin" else "primary"
+        role_label = ttk.Label(info_frame, text=f"Role: {role.title()}", 
+                              font=("Segoe UI", 10), bootstyle=role_color)
+        role_label.pack(anchor="w")
+        
+        # Status
+        status_label = ttk.Label(info_frame, text="Status: Active", 
+                               font=("Segoe UI", 9), foreground="#28a745")
+        status_label.pack(anchor="w")
+        
+        # Action buttons
+        button_frame = ttk.Frame(card_frame)
+        button_frame.pack(fill="x", pady=(10, 0))
+        
+        # Edit button
+        edit_btn = ttk.Button(button_frame, text="✏️ Edit", 
+                             command=lambda: self.edit_user_by_name(username),
+                             bootstyle="info-outline", width=8)
+        edit_btn.pack(side="left", padx=(0, 5))
+        
+        # Delete button
+        delete_btn = ttk.Button(button_frame, text="🗑️ Delete", 
+                               command=lambda: self.delete_user_by_name(username),
+                               bootstyle="danger-outline", width=8)
+        delete_btn.pack(side="left", padx=(0, 5))
+        
+        # Role button
+        role_btn = ttk.Button(button_frame, text="🔄 Role", 
+                             command=lambda: self.change_user_role_by_name(username, role),
+                             bootstyle="warning-outline", width=8)
+        role_btn.pack(side="left")
+        
+        # Bind double-click to edit
+        card_frame.bind("<Double-Button-1>", lambda e: self.edit_user_by_name(username))
+        
+        # Bind right-click to context menu
+        card_frame.bind("<Button-3>", lambda e: self.show_user_context_menu_by_name(e, username))
+    
+    def edit_user_by_name(self, username):
+        """Edit user by username"""
+        dialog = UserEditDialog(self, self.db, username)
+        dialog.show()
+        
+        if dialog.result:
+            self.load_users()
+    
+    def delete_user_by_name(self, username):
+        """Delete user by username"""
+        if messagebox.askyesno("Confirm Deletion", 
+                              f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
+            try:
+                conn = sqlite3.connect(self.db.users_db)
+                cursor = conn.cursor()
+                cursor.execute("DELETE FROM users WHERE username = ?", (username,))
+                conn.commit()
+                conn.close()
+                
+                messagebox.showinfo("Success", f"User '{username}' deleted successfully!")
+                self.load_users()
+                self.update_sidebar_stats()
+                
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
+    
+    def change_user_role_by_name(self, username, current_role):
+        """Change user role by username"""
+        dialog = UserRoleDialog(self, username, current_role)
+        dialog.show()
+        
+        if dialog.result:
+            self.load_users()
+    
+    def show_user_context_menu_by_name(self, event, username):
+        """Show context menu for specific user"""
+        # Create context menu
+        context_menu = tk.Menu(self, tearoff=0)
+        context_menu.add_command(label="Edit User", command=lambda: self.edit_user_by_name(username))
+        context_menu.add_command(label="Delete User", command=lambda: self.delete_user_by_name(username))
+        context_menu.add_separator()
+        context_menu.add_command(label="Reset Password", command=lambda: self.reset_user_password_by_name(username))
+        
+        # Show context menu
+        try:
+            context_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            context_menu.grab_release()
+    
+    def reset_user_password_by_name(self, username):
+        """Reset user password by username"""
+        new_password = simpledialog.askstring("Reset Password", 
+                                            f"Enter new password for user '{username}':", 
+                                            show='*')
+        
+        if new_password:
+            try:
+                conn = sqlite3.connect(self.db.users_db)
+                cursor = conn.cursor()
+                cursor.execute("UPDATE users SET password = ? WHERE username = ?", 
+                             (new_password, username))
+                conn.commit()
+                conn.close()
+                
+                messagebox.showinfo("Success", f"Password reset successfully for user '{username}'!")
+                
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to reset password: {str(e)}")
 
     # Quick action methods
     def quick_add_user(self):
@@ -900,39 +1053,39 @@ class AdminFrame(ResponsiveFrame):
         archive_btn.pack(side="left")
 
     def create_company_list(self):
-        """Create company list with modern interface"""
+        """Create company list with modern card-based interface"""
         list_frame = ttk.LabelFrame(self.content_frame, text="Company Databases", 
                                    padding=15)
         list_frame.pack(fill="both", expand=True)
         
-        # Company list treeview
-        columns = ("name", "status", "created", "size")
-        self.company_tree = ttk.Treeview(list_frame, columns=columns, show="headings",
-                                       height=10)
+        # Instructions for companies
+        instructions = ttk.Label(list_frame, 
+                               text="💡 Double-click on a company to open dashboard • Right-click for more options",
+                               font=("Segoe UI", 9), foreground="#666666")
+        instructions.pack(pady=(0, 10))
         
-        # Configure columns
-        self.company_tree.heading("name", text="Company Name")
-        self.company_tree.heading("status", text="Status")
-        self.company_tree.heading("created", text="Created")
-        self.company_tree.heading("size", text="Database Size")
+        # Company cards container with responsive layout
+        self.company_cards_container = ttk.Frame(list_frame)
+        self.company_cards_container.pack(fill="both", expand=True, padx=10, pady=10)
         
-        self.company_tree.column("name", width=200)
-        self.company_tree.column("status", width=100)
-        self.company_tree.column("created", width=120)
-        self.company_tree.column("size", width=120)
+        # Configure responsive grid - this will be updated dynamically
+        self.company_cards_container.grid_columnconfigure(0, weight=1)
+        self.company_cards_container.grid_columnconfigure(1, weight=1)
+        self.company_cards_container.grid_rowconfigure(0, weight=1)
         
-        # Scrollbar
-        company_scroll = ttk.Scrollbar(list_frame, orient="vertical",
-                                     command=self.company_tree.yview)
-        self.company_tree.configure(yscrollcommand=company_scroll.set)
+        # Create scrollable frame for better handling of many companies
+        self.company_scrollable_frame = ttk.Frame(self.company_cards_container)
+        self.company_scrollable_frame.grid(row=0, column=0, columnspan=2, sticky="nsew")
         
-        # Pack treeview
-        self.company_tree.pack(side="left", fill="both", expand=True)
-        company_scroll.pack(side="right", fill="y")
+        # Configure scrollable frame grid
+        for i in range(3):  # Support up to 3 columns
+            self.company_scrollable_frame.grid_columnconfigure(i, weight=1)
         
-        # Context menu
-        self.company_tree.bind("<Button-3>", self.show_company_context_menu)
-        self.company_tree.bind("<Double-1>", self.open_company_details)
+        # Allow rows to expand
+        for i in range(10):  # Support up to 10 rows
+            self.company_scrollable_frame.grid_rowconfigure(i, weight=1)
+        
+        self.company_frame = self.company_scrollable_frame
         
         # Load companies
         self.load_companies()
@@ -948,14 +1101,32 @@ class AdminFrame(ResponsiveFrame):
             return 0
 
     def load_companies(self):
-        """Load companies into the treeview"""
-        # Clear existing items
-        for item in self.company_tree.get_children():
-            self.company_tree.delete(item)
+        """Load companies into card-based interface"""
+        # Clear existing cards
+        for widget in self.company_frame.winfo_children():
+            widget.destroy()
         
         try:
             excluded_files = ['users.db', 'settings.db']
             db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+            
+            # Calculate optimal number of columns based on company count and available space
+            company_count = len(db_files)
+            if company_count <= 2:
+                cols_per_row = company_count if company_count > 0 else 1
+            elif company_count <= 4:
+                cols_per_row = 2
+            elif company_count <= 9:
+                cols_per_row = 3
+            else:
+                cols_per_row = 3
+            
+            # Configure grid for responsive cards
+            for i in range(cols_per_row):
+                self.company_frame.grid_columnconfigure(i, weight=1)
+            
+            row = 0
+            col = 0
             
             for db_file in db_files:
                 # Extract company name from filename
@@ -974,17 +1145,216 @@ class AdminFrame(ResponsiveFrame):
                     # Get database size
                     db_size = f"{os.path.getsize(db_file) / (1024*1024):.1f} MB"
                     
+                    # Get transaction count
+                    cursor.execute("SELECT COUNT(*) FROM transactions")
+                    tx_count = cursor.fetchone()[0]
+                    
                     conn.close()
                     
-                    # Insert into treeview
-                    self.company_tree.insert("", "end", values=(company_name, "Active", created_date, db_size))
+                    # Create company card
+                    self.create_company_card(company_name, created_date, db_size, tx_count, row, col)
                     
                 except Exception as e:
                     # If metadata is not available, use fallback values
-                    self.company_tree.insert("", "end", values=(company_name, "Active", "Unknown", "Unknown"))
+                    self.create_company_card(company_name, "Unknown", "Unknown", 0, row, col)
+                
+                # Update grid position
+                col += 1
+                if col >= cols_per_row:
+                    col = 0
+                    row += 1
                 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load companies: {str(e)}")
+    
+    def create_company_card(self, company_name, created_date, db_size, tx_count, row, col):
+        """Create a company card widget"""
+        # Main card frame
+        card_frame = ttk.Frame(self.company_frame, style="AdminCard.TFrame", padding=20)
+        card_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
+        
+        # Set minimum size for proper visibility
+        card_frame.configure(width=350, height=200)
+        card_frame.grid_propagate(False)
+        
+        # Company header
+        header_frame = ttk.Frame(card_frame)
+        header_frame.pack(fill="x", pady=(0, 15))
+        
+        # Company icon
+        icon_label = ttk.Label(header_frame, text="🏢", font=("Segoe UI", 24))
+        icon_label.pack(side="left")
+        
+        # Company info
+        info_frame = ttk.Frame(header_frame)
+        info_frame.pack(side="left", fill="x", expand=True, padx=(15, 0))
+        
+        # Company name
+        name_label = ttk.Label(info_frame, text=company_name, 
+                              font=("Segoe UI", 14, "bold"))
+        name_label.pack(anchor="w")
+        
+        # Status
+        status_label = ttk.Label(info_frame, text="Status: Active", 
+                               font=("Segoe UI", 10), foreground="#28a745")
+        status_label.pack(anchor="w")
+        
+        # Created date
+        created_label = ttk.Label(info_frame, text=f"Created: {created_date}", 
+                                font=("Segoe UI", 9), foreground="#666666")
+        created_label.pack(anchor="w")
+        
+        # Statistics
+        stats_frame = ttk.Frame(card_frame)
+        stats_frame.pack(fill="x", pady=(0, 15))
+        
+        # Stats grid
+        stats_grid = ttk.Frame(stats_frame)
+        stats_grid.pack(fill="x")
+        
+        # Configure stats grid
+        stats_grid.grid_columnconfigure(0, weight=1)
+        stats_grid.grid_columnconfigure(1, weight=1)
+        stats_grid.grid_columnconfigure(2, weight=1)
+        
+        # Database size
+        size_frame = ttk.Frame(stats_grid)
+        size_frame.grid(row=0, column=0, sticky="w")
+        
+        ttk.Label(size_frame, text="💾", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(size_frame, text=f"Size: {db_size}", 
+                 font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
+        
+        # Transaction count
+        tx_frame = ttk.Frame(stats_grid)
+        tx_frame.grid(row=0, column=1, sticky="w")
+        
+        ttk.Label(tx_frame, text="📊", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(tx_frame, text=f"Transactions: {tx_count}", 
+                 font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
+        
+        # Last access
+        access_frame = ttk.Frame(stats_grid)
+        access_frame.grid(row=0, column=2, sticky="w")
+        
+        ttk.Label(access_frame, text="🕒", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(access_frame, text="Last: Recent", 
+                 font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
+        
+        # Action buttons
+        button_frame = ttk.Frame(card_frame)
+        button_frame.pack(fill="x")
+        
+        # Open dashboard button
+        open_btn = ttk.Button(button_frame, text="📊 Open Dashboard", 
+                             command=lambda: self.open_company_dashboard_by_name(company_name),
+                             bootstyle="success", width=15)
+        open_btn.pack(side="left", padx=(0, 8))
+        
+        # Edit button
+        edit_btn = ttk.Button(button_frame, text="✏️ Edit", 
+                             command=lambda: self.edit_company_by_name(company_name),
+                             bootstyle="info-outline", width=10)
+        edit_btn.pack(side="left", padx=(0, 8))
+        
+        # Backup button
+        backup_btn = ttk.Button(button_frame, text="💾 Backup", 
+                               command=lambda: self.backup_company_by_name(company_name),
+                               bootstyle="warning-outline", width=10)
+        backup_btn.pack(side="left", padx=(0, 8))
+        
+        # Delete button
+        delete_btn = ttk.Button(button_frame, text="🗑️ Delete", 
+                               command=lambda: self.delete_company_by_name(company_name),
+                               bootstyle="danger-outline", width=10)
+        delete_btn.pack(side="left")
+        
+        # Bind double-click to open dashboard
+        card_frame.bind("<Double-Button-1>", lambda e: self.open_company_dashboard_by_name(company_name))
+        
+        # Bind right-click to context menu
+        card_frame.bind("<Button-3>", lambda e: self.show_company_context_menu_by_name(e, company_name))
+    
+    def open_company_dashboard_by_name(self, company_name):
+        """Open company dashboard by name"""
+        try:
+            # Get company database path
+            company_db_path = self.db.get_company_db_path(company_name)
+            
+            # Import necessary modules
+            from view.company_frame import CompanyFrame
+            from model.transaction import TransactionManager
+            
+            # Create transaction manager for the company
+            transaction_manager = TransactionManager(company_db_path)
+            
+            # Create new window for company dashboard
+            dashboard_window = tk.Toplevel(self)
+            dashboard_window.title(f"Company Dashboard - {company_name}")
+            dashboard_window.geometry("1200x800")
+            
+            # Define close callback
+            def close_callback():
+                dashboard_window.destroy()
+            
+            # Create company frame
+            company_frame = CompanyFrame(dashboard_window, company_name, transaction_manager, close_callback)
+            company_frame.pack(fill="both", expand=True)
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open company dashboard: {str(e)}")
+    
+    def edit_company_by_name(self, company_name):
+        """Edit company by name"""
+        dialog = CompanyEditDialog(self, self.db, company_name)
+        dialog.show()
+        
+        if dialog.result:
+            self.load_companies()
+    
+    def backup_company_by_name(self, company_name):
+        """Backup company by name"""
+        dialog = CompanyBackupDialog(self, company_name)
+        dialog.show()
+    
+    def delete_company_by_name(self, company_name):
+        """Delete company by name"""
+        if messagebox.askyesno("Confirm Deletion", 
+                              f"Are you sure you want to delete company '{company_name}'?\n\n" +
+                              "This will permanently delete all company data including:\n" +
+                              "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
+                              "This action cannot be undone!"):
+            try:
+                # Get company database file
+                company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+                
+                # Delete the database file
+                if os.path.exists(company_db_filename):
+                    os.remove(company_db_filename)
+                    messagebox.showinfo("Success", f"Company '{company_name}' deleted successfully!")
+                    self.load_companies()
+                    self.update_sidebar_stats()
+                else:
+                    messagebox.showwarning("Warning", f"Company database file not found: {company_db_filename}")
+                    
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
+    
+    def show_company_context_menu_by_name(self, event, company_name):
+        """Show context menu for specific company"""
+        # Create context menu
+        context_menu = tk.Menu(self, tearoff=0)
+        context_menu.add_command(label="Open Dashboard", command=lambda: self.open_company_dashboard_by_name(company_name))
+        context_menu.add_command(label="Edit Company", command=lambda: self.edit_company_by_name(company_name))
+        context_menu.add_command(label="Delete Company", command=lambda: self.delete_company_by_name(company_name))
+        context_menu.add_separator()
+        context_menu.add_command(label="Backup Company", command=lambda: self.backup_company_by_name(company_name))
+        
+        # Show context menu
+        try:
+            context_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            context_menu.grab_release()
 
     def show_add_company_wizard(self):
         """Show company creation wizard"""
@@ -1005,13 +1375,146 @@ class AdminFrame(ResponsiveFrame):
 
     def show_company_context_menu(self, event):
         """Show context menu for company management"""
-        # Placeholder for context menu
-        pass
+        # Get selected item
+        selection = self.company_tree.selection()
+        if not selection:
+            return
+        
+        # Create context menu
+        context_menu = tk.Menu(self, tearoff=0)
+        context_menu.add_command(label="Open Company Dashboard", command=self.open_company_dashboard)
+        context_menu.add_command(label="Edit Company", command=self.edit_selected_company)
+        context_menu.add_command(label="Delete Company", command=self.delete_selected_company)
+        context_menu.add_separator()
+        context_menu.add_command(label="Backup Company", command=self.backup_selected_company)
+        context_menu.add_command(label="Export Company Data", command=self.export_selected_company)
+        
+        # Show context menu
+        try:
+            context_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            context_menu.grab_release()
 
     def open_company_details(self, event):
-        """Open company details"""
-        # Placeholder for company details
-        pass
+        """Open company dashboard when double-clicked"""
+        self.open_company_dashboard()
+
+    def open_company_dashboard(self):
+        """Open company dashboard"""
+        selection = self.company_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a company to open.")
+            return
+        
+        # Get selected company data
+        item = self.company_tree.item(selection[0])
+        company_name = item['values'][0]
+        
+        try:
+            # Get company database path
+            company_db_path = self.db.get_company_db_path(company_name)
+            
+            # Import necessary modules
+            from view.company_frame import CompanyFrame
+            from model.transaction import TransactionManager
+            
+            # Create transaction manager for the company
+            transaction_manager = TransactionManager(company_db_path)
+            
+            # Create new window for company dashboard
+            dashboard_window = tk.Toplevel(self)
+            dashboard_window.title(f"Company Dashboard - {company_name}")
+            dashboard_window.geometry("1200x800")
+            
+            # Define close callback
+            def close_callback():
+                dashboard_window.destroy()
+            
+            # Create company frame
+            company_frame = CompanyFrame(dashboard_window, company_name, transaction_manager, close_callback)
+            company_frame.pack(fill="both", expand=True)
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open company dashboard: {str(e)}")
+
+    def edit_selected_company(self):
+        """Edit selected company"""
+        selection = self.company_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a company to edit.")
+            return
+        
+        # Get selected company data
+        item = self.company_tree.item(selection[0])
+        company_name = item['values'][0]
+        
+        # Open edit dialog
+        dialog = CompanyEditDialog(self, self.db, company_name)
+        dialog.show()
+        
+        if dialog.result:
+            self.load_companies()
+
+    def delete_selected_company(self):
+        """Delete selected company"""
+        selection = self.company_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a company to delete.")
+            return
+        
+        # Get selected company data
+        item = self.company_tree.item(selection[0])
+        company_name = item['values'][0]
+        
+        # Confirm deletion
+        if messagebox.askyesno("Confirm Deletion", 
+                              f"Are you sure you want to delete company '{company_name}'?\n\n" +
+                              "This will permanently delete all company data including:\n" +
+                              "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
+                              "This action cannot be undone!"):
+            try:
+                # Get company database file
+                company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+                
+                # Delete the database file
+                if os.path.exists(company_db_filename):
+                    os.remove(company_db_filename)
+                    messagebox.showinfo("Success", f"Company '{company_name}' deleted successfully!")
+                    self.load_companies()
+                    self.update_sidebar_stats()
+                else:
+                    messagebox.showwarning("Warning", f"Company database file not found: {company_db_filename}")
+                    
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
+
+    def backup_selected_company(self):
+        """Backup selected company"""
+        selection = self.company_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a company to backup.")
+            return
+        
+        # Get selected company data
+        item = self.company_tree.item(selection[0])
+        company_name = item['values'][0]
+        
+        # Show backup dialog
+        dialog = CompanyBackupDialog(self, company_name)
+        dialog.show()
+
+    def export_selected_company(self):
+        """Export selected company data"""
+        selection = self.company_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a company to export.")
+            return
+        
+        # Get selected company data
+        item = self.company_tree.item(selection[0])
+        company_name = item['values'][0]
+        
+        messagebox.showinfo("Coming Soon", f"Export functionality for '{company_name}' will be implemented")
 
     def create_system_settings(self):
         """Create system settings interface"""
@@ -1550,7 +2053,6 @@ class AdminFrame(ResponsiveFrame):
         feature_btn.pack(side="left")
         ToolTip(feature_btn, text="Suggest a new feature")
 
-<<<<<<< HEAD
     def create_system_info(self):
         """Create system information section"""
         info_frame = ttk.LabelFrame(self.content_frame, text="System Information", 
@@ -1562,209 +2064,6 @@ class AdminFrame(ResponsiveFrame):
         info_grid.pack(fill="x")
         
         # Get version info
-=======
-        def save_changes():
-            try:
-                new_name = name_var.get().strip()
-                industry = industry_var.get()
-                currency = currency_var.get()
-                description = desc_text.get(1.0, tk.END).strip()
-                status = status_var.get()
-
-                if not new_name:
-                    messagebox.showerror("Error", "Company name is required", parent=edit_dialog)
-                    return
-
-                # Update company in database (mock implementation)
-                # In real implementation, this would update the database
-
-                # Update treeview
-                import datetime
-                current_date = datetime.datetime.now().strftime("%Y-%m-%d")
-                updated_values = list(company_data)
-                updated_values[0] = new_name  # Update name
-                updated_values[5] = status    # Update status
-
-                self.company_tree.item(selection[0], values=updated_values)
-
-                messagebox.showinfo("Success", f"Company '{new_name}' updated successfully!", parent=edit_dialog)
-                edit_dialog.destroy()
-
-            except Exception as e:
-                messagebox.showerror("Error", f"Failed to update company: {e}", parent=edit_dialog)
-
-        save_btn = ttk.Button(button_frame, text="Save Changes", command=save_changes, bootstyle="success")
-        save_btn.pack(side="left", padx=(0, 10))
-
-        cancel_btn = ttk.Button(button_frame, text="Cancel", command=edit_dialog.destroy, bootstyle="secondary")
-        cancel_btn.pack(side="left")
-
-    def open_help_documentation_window(self):
-        """Open Help & API Documentation in a new window with syntax highlighting"""
-        # Create new window
-        help_window = tk.Toplevel(self)
-        help_window.title("Help & API Documentation")
-        help_window.geometry("1000x700")
-        help_window.resizable(True, True)
-
-        # Center the window
-        help_window.transient(self)
-        help_window.grab_set()
-
-        # Main content frame
-        main_frame = ttk.Frame(help_window, padding=15)
-        main_frame.pack(fill="both", expand=True)
-
-        # Title
-        title_label = ttk.Label(main_frame, text="Help & API Documentation",
-                               font=("Segoe UI", 16, "bold"))
-        title_label.pack(anchor="w", pady=(0, 15))
-
-        # Create notebook for help sections
-        help_notebook = ttk.Notebook(main_frame)
-        help_notebook.pack(fill="both", expand=True)
-
-        # Quick Start Tab
-        quickstart_tab = ttk.Frame(help_notebook, padding=15)
-        help_notebook.add(quickstart_tab, text="🚀 Quick Start")
-
-        # API Documentation Tab
-        api_docs_tab = ttk.Frame(help_notebook, padding=15)
-        help_notebook.add(api_docs_tab, text="📚 API Documentation")
-
-        # Code Examples Tab
-        examples_tab = ttk.Frame(help_notebook, padding=15)
-        help_notebook.add(examples_tab, text="💡 Code Examples")
-
-        # Troubleshooting Tab
-        troubleshooting_tab = ttk.Frame(help_notebook, padding=15)
-        help_notebook.add(troubleshooting_tab, text="🔧 Troubleshooting")
-
-        # Create content for each help tab
-        self.create_help_quickstart_content(quickstart_tab)
-        self.create_help_api_docs_content(api_docs_tab)
-        self.create_help_examples_content(examples_tab)
-        self.create_help_troubleshooting_content(troubleshooting_tab)
-
-        # Close button
-        close_frame = ttk.Frame(main_frame)
-        close_frame.pack(fill="x", pady=(15, 0))
-
-        close_btn = ttk.Button(close_frame, text="Close",
-                              command=help_window.destroy, bootstyle=SECONDARY)
-        close_btn.pack(side="right")
-
-    def create_help_quickstart_content(self, parent):
-        """Create quick start guide content with syntax highlighting"""
-        # Control buttons
-        control_frame = ttk.Frame(parent)
-        control_frame.pack(fill="x", pady=(0, 10))
-
-        copy_btn = ttk.Button(control_frame, text="📋 Copy All",
-                             command=lambda: self.copy_text_content(quickstart_text),
-                             bootstyle=SUCCESS)
-        copy_btn.pack(side="right")
-
-        # Scrollable text widget with syntax highlighting
-        text_frame = ttk.Frame(parent)
-        text_frame.pack(fill="both", expand=True)
-
-        quickstart_text = scrolledtext.ScrolledText(text_frame, wrap=tk.WORD, height=25, width=80,
-                                                   font=("Consolas", 10))
-        quickstart_text.pack(fill="both", expand=True)
-
-        # Quick start content with syntax highlighting
-        quickstart_content = self.get_quickstart_content()
-        quickstart_text.insert(tk.END, quickstart_content)
-
-        # Apply syntax highlighting
-        self.apply_syntax_highlighting(quickstart_text)
-        quickstart_text.config(state=tk.DISABLED)
-
-    def create_help_api_docs_content(self, parent):
-        """Create API documentation content"""
-        # Control buttons
-        control_frame = ttk.Frame(parent)
-        control_frame.pack(fill="x", pady=(0, 10))
-
-        export_btn = ttk.Button(control_frame, text="📄 Export Documentation",
-                               command=self.export_api_documentation,
-                               bootstyle=INFO)
-        export_btn.pack(side="left")
-
-        copy_btn = ttk.Button(control_frame, text="📋 Copy All",
-                             command=lambda: self.copy_text_content(api_docs_text),
-                             bootstyle=SUCCESS)
-        copy_btn.pack(side="right")
-
-        # API Documentation text
-        docs_frame = ttk.Frame(parent)
-        docs_frame.pack(fill="both", expand=True)
-
-        api_docs_text = scrolledtext.ScrolledText(docs_frame, wrap=tk.WORD, height=25, width=100,
-                                                 font=("Consolas", 10))
-        api_docs_text.pack(fill="both", expand=True)
-
-        # Load API documentation
-        self.load_api_documentation_content(api_docs_text)
-
-    def create_help_examples_content(self, parent):
-        """Create code examples content with syntax highlighting"""
-        # Language selection
-        lang_frame = ttk.Frame(parent)
-        lang_frame.pack(fill="x", pady=(0, 10))
-
-        ttk.Label(lang_frame, text="Language:").pack(side="left", padx=(0, 5))
-
-        self.help_example_lang_var = tk.StringVar(value="Python")
-        lang_combo = ttk.Combobox(lang_frame, textvariable=self.help_example_lang_var,
-                                 values=["Python", "JavaScript", "cURL", "PHP"],
-                                 state="readonly", width=15)
-        lang_combo.pack(side="left", padx=(0, 10))
-        lang_combo.bind("<<ComboboxSelected>>", lambda e: self.load_help_examples())
-
-        copy_btn = ttk.Button(lang_frame, text="📋 Copy Example",
-                             command=self.copy_help_example,
-                             bootstyle=SUCCESS)
-        copy_btn.pack(side="right")
-
-        # Examples text with syntax highlighting
-        examples_frame = ttk.Frame(parent)
-        examples_frame.pack(fill="both", expand=True)
-
-        self.help_examples_text = scrolledtext.ScrolledText(examples_frame, wrap=tk.WORD, height=25, width=100,
-                                                           font=("Consolas", 10))
-        self.help_examples_text.pack(fill="both", expand=True)
-
-        # Load initial examples
-        self.load_help_examples()
-
-    def create_help_troubleshooting_content(self, parent):
-        """Create troubleshooting guide content"""
-        # Control buttons
-        control_frame = ttk.Frame(parent)
-        control_frame.pack(fill="x", pady=(0, 10))
-
-        copy_btn = ttk.Button(control_frame, text="📋 Copy All",
-                             command=lambda: self.copy_text_content(troubleshooting_text),
-                             bootstyle=SUCCESS)
-        copy_btn.pack(side="right")
-
-        # Troubleshooting text
-        troubleshooting_frame = ttk.Frame(parent)
-        troubleshooting_frame.pack(fill="both", expand=True)
-
-        troubleshooting_text = scrolledtext.ScrolledText(troubleshooting_frame, wrap=tk.WORD, height=25, width=100,
-                                                        font=("Consolas", 10))
-        troubleshooting_text.pack(fill="both", expand=True)
-
-        troubleshooting_content = self.get_troubleshooting_content()
-        troubleshooting_text.insert(tk.END, troubleshooting_content)
-        troubleshooting_text.config(state=tk.DISABLED)
-
-    def apply_syntax_highlighting(self, text_widget):
-        """Apply basic syntax highlighting to code blocks"""
->>>>>>> e367d2cda65dd313efff64a3c5f90a08081aa23f
         try:
             version_info = VersionInfo()
             app_version = f"{version_info.version} ({version_info.build_date})"
@@ -1845,19 +2144,35 @@ class AdminFrame(ResponsiveFrame):
         # Create help dialog
         help_dialog = tk.Toplevel(self)
         help_dialog.title(title)
-        help_dialog.geometry("500x400")
+        help_dialog.geometry("600x450")
         help_dialog.resizable(True, True)
         
         # Center the dialog
         help_dialog.transient(self)
         help_dialog.grab_set()
         
+        # Main frame
+        main_frame = ttk.Frame(help_dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+        
+        # Title
+        title_label = ttk.Label(main_frame, text=title, 
+                               font=("Segoe UI", 14, "bold"))
+        title_label.pack(pady=(0, 15))
+        
         # Help content
-        help_text = scrolledtext.ScrolledText(help_dialog, wrap=tk.WORD, 
-                                             font=("Segoe UI", 11), padding=20)
-        help_text.pack(fill="both", expand=True, padx=20, pady=20)
+        help_text = scrolledtext.ScrolledText(main_frame, wrap=tk.WORD, 
+                                             font=("Segoe UI", 11), 
+                                             height=18, width=60)
+        help_text.pack(fill="both", expand=True, pady=(0, 15))
         help_text.insert("1.0", content)
         help_text.configure(state="disabled")
+        
+        # Close button
+        close_btn = ttk.Button(main_frame, text="Close", 
+                              command=help_dialog.destroy,
+                              bootstyle="primary")
+        close_btn.pack(pady=(0, 0))
 
     def open_user_guide(self):
         """Open user guide"""
@@ -1904,13 +2219,119 @@ class AdminFrame(ResponsiveFrame):
 
     def show_user_context_menu(self, event):
         """Show context menu for user management"""
-        # Placeholder for context menu
-        pass
+        # Get selected item
+        selection = self.user_tree.selection()
+        if not selection:
+            return
+        
+        # Create context menu
+        context_menu = tk.Menu(self, tearoff=0)
+        context_menu.add_command(label="Edit User", command=self.edit_selected_user)
+        context_menu.add_command(label="Delete User", command=self.delete_selected_user)
+        context_menu.add_separator()
+        context_menu.add_command(label="Reset Password", command=self.reset_user_password)
+        context_menu.add_command(label="Change Role", command=self.change_user_role)
+        
+        # Show context menu
+        try:
+            context_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            context_menu.grab_release()
 
-    def edit_selected_user(self, event):
+    def edit_selected_user(self, event=None):
         """Edit selected user"""
-        # Placeholder for user editing
-        pass
+        selection = self.user_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a user to edit.")
+            return
+        
+        # Get selected user data
+        item = self.user_tree.item(selection[0])
+        username = item['values'][0]
+        
+        # Open edit dialog
+        dialog = UserEditDialog(self, self.db, username)
+        dialog.show()
+        
+        if dialog.result:
+            self.load_users()
+
+    def delete_selected_user(self):
+        """Delete selected user"""
+        selection = self.user_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a user to delete.")
+            return
+        
+        # Get selected user data
+        item = self.user_tree.item(selection[0])
+        username = item['values'][0]
+        
+        # Confirm deletion
+        if messagebox.askyesno("Confirm Deletion", 
+                              f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
+            try:
+                conn = sqlite3.connect(self.db.users_db)
+                cursor = conn.cursor()
+                cursor.execute("DELETE FROM users WHERE username = ?", (username,))
+                conn.commit()
+                conn.close()
+                
+                messagebox.showinfo("Success", f"User '{username}' deleted successfully!")
+                self.load_users()
+                self.update_sidebar_stats()
+                
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
+
+    def reset_user_password(self):
+        """Reset user password"""
+        selection = self.user_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a user to reset password.")
+            return
+        
+        # Get selected user data
+        item = self.user_tree.item(selection[0])
+        username = item['values'][0]
+        
+        # Get new password
+        new_password = simpledialog.askstring("Reset Password", 
+                                            f"Enter new password for user '{username}':", 
+                                            show='*')
+        
+        if new_password:
+            try:
+                conn = sqlite3.connect(self.db.users_db)
+                cursor = conn.cursor()
+                cursor.execute("UPDATE users SET password = ? WHERE username = ?", 
+                             (new_password, username))
+                conn.commit()
+                conn.close()
+                
+                messagebox.showinfo("Success", f"Password reset successfully for user '{username}'!")
+                
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to reset password: {str(e)}")
+
+    def change_user_role(self):
+        """Change user role"""
+        selection = self.user_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a user to change role.")
+            return
+        
+        # Get selected user data
+        item = self.user_tree.item(selection[0])
+        username = item['values'][0]
+        current_role = item['values'][1].lower()
+        
+        # Create role selection dialog
+        dialog = UserRoleDialog(self, username, current_role)
+        dialog.show()
+        
+        if dialog.result:
+            self.load_users()
 
     def import_users(self):
         """Import users from file"""
@@ -1934,7 +2355,7 @@ class UserWizardDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Add New User")
-        self.dialog.geometry("400x300")
+        self.dialog.geometry("500x400")
         self.dialog.resizable(False, False)
         
         # Center the dialog
@@ -1949,47 +2370,62 @@ class UserWizardDialog:
     
     def create_form(self):
         """Create user form"""
-        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame = ttk.Frame(self.dialog, padding=25)
         main_frame.pack(fill="both", expand=True)
         
         # Title
         title_label = ttk.Label(main_frame, text="Create New User Account", 
-                               font=("Segoe UI", 14, "bold"))
-        title_label.pack(pady=(0, 20))
+                               font=("Segoe UI", 16, "bold"))
+        title_label.pack(pady=(0, 25))
         
-        # Form fields
-        form_frame = ttk.Frame(main_frame)
-        form_frame.pack(fill="x", pady=(0, 20))
+        # Form fields in a card
+        form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
+        form_card.pack(fill="x", pady=(0, 20))
         
         # Username
-        ttk.Label(form_frame, text="Username:").pack(anchor="w")
+        username_frame = ttk.Frame(form_card)
+        username_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(username_frame, text="Username:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.username_var = tk.StringVar()
-        username_entry = ttk.Entry(form_frame, textvariable=self.username_var)
-        username_entry.pack(fill="x", pady=(2, 10))
+        username_entry = ttk.Entry(username_frame, textvariable=self.username_var, font=("Segoe UI", 11))
+        username_entry.pack(fill="x", pady=(5, 0))
         
         # Password
-        ttk.Label(form_frame, text="Password:").pack(anchor="w")
+        password_frame = ttk.Frame(form_card)
+        password_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(password_frame, text="Password:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.password_var = tk.StringVar()
-        password_entry = ttk.Entry(form_frame, textvariable=self.password_var, show="*")
-        password_entry.pack(fill="x", pady=(2, 10))
+        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*", font=("Segoe UI", 11))
+        password_entry.pack(fill="x", pady=(5, 0))
         
         # Role
-        ttk.Label(form_frame, text="Role:").pack(anchor="w")
+        role_frame = ttk.Frame(form_card)
+        role_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(role_frame, text="Role:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.role_var = tk.StringVar(value="user")
-        role_combo = ttk.Combobox(form_frame, textvariable=self.role_var,
-                                 values=["user", "admin"], state="readonly")
-        role_combo.pack(fill="x", pady=(2, 10))
+        role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
+                                 values=["user", "admin"], state="readonly", font=("Segoe UI", 11))
+        role_combo.pack(fill="x", pady=(5, 0))
         
         # Buttons
         button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x")
+        button_frame.pack(fill="x", pady=(10, 0))
+        
+        # Add spacer
+        spacer = ttk.Frame(button_frame)
+        spacer.pack(side="left", fill="x", expand=True)
         
         cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
+                               command=self.cancel, bootstyle="secondary",
+                               width=12)
         cancel_btn.pack(side="right", padx=(10, 0))
         
         create_btn = ttk.Button(button_frame, text="Create User", 
-                               command=self.create_user, bootstyle="success")
+                               command=self.create_user, bootstyle="success",
+                               width=12)
         create_btn.pack(side="right")
         
         # Focus on username
@@ -2018,9 +2454,9 @@ class UserWizardDialog:
                 return
             
             # Insert new user
-            cursor.execute("""INSERT INTO users (username, password, role, created_at) 
-                            VALUES (?, ?, ?, ?)""",
-                          (username, password, role, datetime.now().isoformat()))
+            cursor.execute("""INSERT INTO users (username, password, role) 
+                            VALUES (?, ?, ?)""",
+                          (username, password, role))
             conn.commit()
             conn.close()
             
@@ -2050,7 +2486,7 @@ class CompanyWizardDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Create New Company")
-        self.dialog.geometry("450x350")
+        self.dialog.geometry("600x500")
         self.dialog.resizable(False, False)
         
         # Center the dialog
@@ -2065,52 +2501,70 @@ class CompanyWizardDialog:
     
     def create_form(self):
         """Create company form"""
-        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame = ttk.Frame(self.dialog, padding=25)
         main_frame.pack(fill="both", expand=True)
         
         # Title
         title_label = ttk.Label(main_frame, text="Create New Company Database", 
-                               font=("Segoe UI", 14, "bold"))
-        title_label.pack(pady=(0, 20))
+                               font=("Segoe UI", 16, "bold"))
+        title_label.pack(pady=(0, 25))
         
-        # Form fields
-        form_frame = ttk.Frame(main_frame)
-        form_frame.pack(fill="x", pady=(0, 20))
+        # Form fields in a card
+        form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
+        form_card.pack(fill="x", pady=(0, 20))
         
         # Company name
-        ttk.Label(form_frame, text="Company Name:").pack(anchor="w")
+        name_frame = ttk.Frame(form_card)
+        name_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(name_frame, text="Company Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.company_name_var = tk.StringVar()
-        company_entry = ttk.Entry(form_frame, textvariable=self.company_name_var)
-        company_entry.pack(fill="x", pady=(2, 10))
+        company_entry = ttk.Entry(name_frame, textvariable=self.company_name_var, font=("Segoe UI", 11))
+        company_entry.pack(fill="x", pady=(5, 0))
         
         # Company address
-        ttk.Label(form_frame, text="Address (Optional):").pack(anchor="w")
+        address_frame = ttk.Frame(form_card)
+        address_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(address_frame, text="Address (Optional):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.address_var = tk.StringVar()
-        address_entry = ttk.Entry(form_frame, textvariable=self.address_var)
-        address_entry.pack(fill="x", pady=(2, 10))
+        address_entry = ttk.Entry(address_frame, textvariable=self.address_var, font=("Segoe UI", 11))
+        address_entry.pack(fill="x", pady=(5, 0))
         
         # Phone number
-        ttk.Label(form_frame, text="Phone (Optional):").pack(anchor="w")
+        phone_frame = ttk.Frame(form_card)
+        phone_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(phone_frame, text="Phone (Optional):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.phone_var = tk.StringVar()
-        phone_entry = ttk.Entry(form_frame, textvariable=self.phone_var)
-        phone_entry.pack(fill="x", pady=(2, 10))
+        phone_entry = ttk.Entry(phone_frame, textvariable=self.phone_var, font=("Segoe UI", 11))
+        phone_entry.pack(fill="x", pady=(5, 0))
         
         # Email
-        ttk.Label(form_frame, text="Email (Optional):").pack(anchor="w")
+        email_frame = ttk.Frame(form_card)
+        email_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(email_frame, text="Email (Optional):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.email_var = tk.StringVar()
-        email_entry = ttk.Entry(form_frame, textvariable=self.email_var)
-        email_entry.pack(fill="x", pady=(2, 10))
+        email_entry = ttk.Entry(email_frame, textvariable=self.email_var, font=("Segoe UI", 11))
+        email_entry.pack(fill="x", pady=(5, 0))
         
         # Buttons
         button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x")
+        button_frame.pack(fill="x", pady=(10, 0))
+        
+        # Add spacer
+        spacer = ttk.Frame(button_frame)
+        spacer.pack(side="left", fill="x", expand=True)
         
         cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
+                               command=self.cancel, bootstyle="secondary",
+                               width=12)
         cancel_btn.pack(side="right", padx=(10, 0))
         
         create_btn = ttk.Button(button_frame, text="Create Company", 
-                               command=self.create_company, bootstyle="success")
+                               command=self.create_company, bootstyle="success",
+                               width=12)
         create_btn.pack(side="right")
         
         # Focus on company name
@@ -2350,6 +2804,508 @@ class BackupScheduleDialog:
         # Here you would save the schedule settings
         messagebox.showinfo("Schedule Saved", "Backup schedule has been saved successfully!")
         self.dialog.destroy()
+    
+    def cancel(self):
+        """Cancel dialog"""
+        self.dialog.destroy()
+
+
+class UserEditDialog:
+    """Dialog for editing existing users"""
+    
+    def __init__(self, parent, db, username):
+        self.parent = parent
+        self.db = db
+        self.username = username
+        self.result = None
+        
+    def show(self):
+        """Show the user edit dialog"""
+        # Create dialog window
+        self.dialog = tk.Toplevel(self.parent)
+        self.dialog.title("Edit User")
+        self.dialog.geometry("500x400")
+        self.dialog.resizable(False, False)
+        
+        # Center the dialog
+        self.dialog.transient(self.parent)
+        self.dialog.grab_set()
+        
+        # Load current user data
+        self.load_user_data()
+        
+        # Create form
+        self.create_form()
+        
+        # Wait for dialog to close
+        self.dialog.wait_window()
+    
+    def load_user_data(self):
+        """Load current user data"""
+        try:
+            conn = sqlite3.connect(self.db.users_db)
+            cursor = conn.cursor()
+            cursor.execute("SELECT password, role FROM users WHERE username = ?", (self.username,))
+            result = cursor.fetchone()
+            conn.close()
+            
+            if result:
+                self.current_password, self.current_role = result
+            else:
+                self.current_password, self.current_role = "", "user"
+        except:
+            self.current_password, self.current_role = "", "user"
+    
+    def create_form(self):
+        """Create user edit form"""
+        main_frame = ttk.Frame(self.dialog, padding=25)
+        main_frame.pack(fill="both", expand=True)
+        
+        # Title
+        title_label = ttk.Label(main_frame, text=f"Edit User: {self.username}", 
+                               font=("Segoe UI", 16, "bold"))
+        title_label.pack(pady=(0, 25))
+        
+        # Form fields in a card
+        form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
+        form_card.pack(fill="x", pady=(0, 20))
+        
+        # Username (readonly)
+        username_frame = ttk.Frame(form_card)
+        username_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(username_frame, text="Username:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        username_entry = ttk.Entry(username_frame, state="readonly", font=("Segoe UI", 11))
+        username_entry.insert(0, self.username)
+        username_entry.pack(fill="x", pady=(5, 0))
+        
+        # New Password
+        password_frame = ttk.Frame(form_card)
+        password_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(password_frame, text="New Password (leave blank to keep current):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.password_var = tk.StringVar()
+        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*", font=("Segoe UI", 11))
+        password_entry.pack(fill="x", pady=(5, 0))
+        
+        # Role
+        role_frame = ttk.Frame(form_card)
+        role_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(role_frame, text="Role:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.role_var = tk.StringVar(value=self.current_role)
+        role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
+                                 values=["user", "admin"], state="readonly", font=("Segoe UI", 11))
+        role_combo.pack(fill="x", pady=(5, 0))
+        
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x", pady=(10, 0))
+        
+        # Add spacer
+        spacer = ttk.Frame(button_frame)
+        spacer.pack(side="left", fill="x", expand=True)
+        
+        cancel_btn = ttk.Button(button_frame, text="Cancel", 
+                               command=self.cancel, bootstyle="secondary",
+                               width=12)
+        cancel_btn.pack(side="right", padx=(10, 0))
+        
+        save_btn = ttk.Button(button_frame, text="Save Changes", 
+                             command=self.save_changes, bootstyle="success",
+                             width=12)
+        save_btn.pack(side="right")
+    
+    def save_changes(self):
+        """Save user changes"""
+        new_password = self.password_var.get().strip()
+        role = self.role_var.get()
+        
+        try:
+            conn = sqlite3.connect(self.db.users_db)
+            cursor = conn.cursor()
+            
+            # Update role
+            cursor.execute("UPDATE users SET role = ? WHERE username = ?", 
+                          (role, self.username))
+            
+            # Update password if provided
+            if new_password:
+                cursor.execute("UPDATE users SET password = ? WHERE username = ?", 
+                              (new_password, self.username))
+            
+            conn.commit()
+            conn.close()
+            
+            self.result = True
+            messagebox.showinfo("Success", f"User '{self.username}' updated successfully!")
+            self.dialog.destroy()
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to update user: {str(e)}")
+    
+    def cancel(self):
+        """Cancel dialog"""
+        self.result = None
+        self.dialog.destroy()
+
+
+class UserRoleDialog:
+    """Dialog for changing user role"""
+    
+    def __init__(self, parent, username, current_role):
+        self.parent = parent
+        self.username = username
+        self.current_role = current_role
+        self.result = None
+        
+    def show(self):
+        """Show the role change dialog"""
+        # Create dialog window
+        self.dialog = tk.Toplevel(self.parent)
+        self.dialog.title("Change User Role")
+        self.dialog.geometry("450x300")
+        self.dialog.resizable(False, False)
+        
+        # Center the dialog
+        self.dialog.transient(self.parent)
+        self.dialog.grab_set()
+        
+        # Create form
+        self.create_form()
+        
+        # Wait for dialog to close
+        self.dialog.wait_window()
+    
+    def create_form(self):
+        """Create role change form"""
+        main_frame = ttk.Frame(self.dialog, padding=25)
+        main_frame.pack(fill="both", expand=True)
+        
+        # Title
+        title_label = ttk.Label(main_frame, text=f"Change Role for: {self.username}", 
+                               font=("Segoe UI", 14, "bold"))
+        title_label.pack(pady=(0, 25))
+        
+        # Form fields in a card
+        form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
+        form_card.pack(fill="x", pady=(0, 20))
+        
+        # Current role
+        current_label = ttk.Label(form_card, text=f"Current Role: {self.current_role.title()}", 
+                                 font=("Segoe UI", 11))
+        current_label.pack(pady=(0, 15))
+        
+        # New role
+        role_frame = ttk.Frame(form_card)
+        role_frame.pack(fill="x")
+        
+        ttk.Label(role_frame, text="New Role:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.role_var = tk.StringVar(value=self.current_role)
+        role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
+                                 values=["user", "admin"], state="readonly", font=("Segoe UI", 11))
+        role_combo.pack(fill="x", pady=(5, 0))
+        
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x", pady=(10, 0))
+        
+        # Add spacer
+        spacer = ttk.Frame(button_frame)
+        spacer.pack(side="left", fill="x", expand=True)
+        
+        cancel_btn = ttk.Button(button_frame, text="Cancel", 
+                               command=self.cancel, bootstyle="secondary",
+                               width=12)
+        cancel_btn.pack(side="right", padx=(10, 0))
+        
+        change_btn = ttk.Button(button_frame, text="Change Role", 
+                               command=self.change_role, bootstyle="primary",
+                               width=12)
+        change_btn.pack(side="right")
+    
+    def change_role(self):
+        """Change user role"""
+        new_role = self.role_var.get()
+        
+        if new_role == self.current_role:
+            messagebox.showinfo("No Change", "Role is already set to the selected value.")
+            return
+        
+        try:
+            conn = sqlite3.connect(self.parent.db.users_db)
+            cursor = conn.cursor()
+            cursor.execute("UPDATE users SET role = ? WHERE username = ?", 
+                          (new_role, self.username))
+            conn.commit()
+            conn.close()
+            
+            self.result = True
+            messagebox.showinfo("Success", f"Role changed successfully for user '{self.username}'!")
+            self.dialog.destroy()
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to change role: {str(e)}")
+    
+    def cancel(self):
+        """Cancel dialog"""
+        self.result = None
+        self.dialog.destroy()
+
+
+class CompanyEditDialog:
+    """Dialog for editing company information"""
+    
+    def __init__(self, parent, db, company_name):
+        self.parent = parent
+        self.db = db
+        self.company_name = company_name
+        self.result = None
+        
+    def show(self):
+        """Show the company edit dialog"""
+        # Create dialog window
+        self.dialog = tk.Toplevel(self.parent)
+        self.dialog.title("Edit Company")
+        self.dialog.geometry("600x500")
+        self.dialog.resizable(False, False)
+        
+        # Center the dialog
+        self.dialog.transient(self.parent)
+        self.dialog.grab_set()
+        
+        # Load current company data
+        self.load_company_data()
+        
+        # Create form
+        self.create_form()
+        
+        # Wait for dialog to close
+        self.dialog.wait_window()
+    
+    def load_company_data(self):
+        """Load current company data"""
+        try:
+            company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
+            conn = sqlite3.connect(company_db_filename)
+            cursor = conn.cursor()
+            
+            # Get metadata
+            cursor.execute("SELECT key, value FROM metadata")
+            metadata = dict(cursor.fetchall())
+            
+            self.current_address = metadata.get('company_address', '')
+            self.current_phone = metadata.get('company_phone', '')
+            self.current_email = metadata.get('company_email', '')
+            
+            conn.close()
+        except:
+            self.current_address = ''
+            self.current_phone = ''
+            self.current_email = ''
+    
+    def create_form(self):
+        """Create company edit form"""
+        main_frame = ttk.Frame(self.dialog, padding=25)
+        main_frame.pack(fill="both", expand=True)
+        
+        # Title
+        title_label = ttk.Label(main_frame, text=f"Edit Company: {self.company_name}", 
+                               font=("Segoe UI", 16, "bold"))
+        title_label.pack(pady=(0, 25))
+        
+        # Form fields in a card
+        form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
+        form_card.pack(fill="x", pady=(0, 20))
+        
+        # Company name (readonly)
+        name_frame = ttk.Frame(form_card)
+        name_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(name_frame, text="Company Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        name_entry = ttk.Entry(name_frame, state="readonly", font=("Segoe UI", 11))
+        name_entry.insert(0, self.company_name)
+        name_entry.pack(fill="x", pady=(5, 0))
+        
+        # Address
+        address_frame = ttk.Frame(form_card)
+        address_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(address_frame, text="Address:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.address_var = tk.StringVar(value=self.current_address)
+        address_entry = ttk.Entry(address_frame, textvariable=self.address_var, font=("Segoe UI", 11))
+        address_entry.pack(fill="x", pady=(5, 0))
+        
+        # Phone
+        phone_frame = ttk.Frame(form_card)
+        phone_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(phone_frame, text="Phone:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.phone_var = tk.StringVar(value=self.current_phone)
+        phone_entry = ttk.Entry(phone_frame, textvariable=self.phone_var, font=("Segoe UI", 11))
+        phone_entry.pack(fill="x", pady=(5, 0))
+        
+        # Email
+        email_frame = ttk.Frame(form_card)
+        email_frame.pack(fill="x", pady=(0, 15))
+        
+        ttk.Label(email_frame, text="Email:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.email_var = tk.StringVar(value=self.current_email)
+        email_entry = ttk.Entry(email_frame, textvariable=self.email_var, font=("Segoe UI", 11))
+        email_entry.pack(fill="x", pady=(5, 0))
+        
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x", pady=(10, 0))
+        
+        # Add spacer
+        spacer = ttk.Frame(button_frame)
+        spacer.pack(side="left", fill="x", expand=True)
+        
+        cancel_btn = ttk.Button(button_frame, text="Cancel", 
+                               command=self.cancel, bootstyle="secondary",
+                               width=12)
+        cancel_btn.pack(side="right", padx=(10, 0))
+        
+        save_btn = ttk.Button(button_frame, text="Save Changes", 
+                             command=self.save_changes, bootstyle="success",
+                             width=12)
+        save_btn.pack(side="right")
+    
+    def save_changes(self):
+        """Save company changes"""
+        address = self.address_var.get().strip()
+        phone = self.phone_var.get().strip()
+        email = self.email_var.get().strip()
+        
+        try:
+            company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
+            conn = sqlite3.connect(company_db_filename)
+            cursor = conn.cursor()
+            
+            # Update metadata
+            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                          ("company_address", address))
+            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                          ("company_phone", phone))
+            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                          ("company_email", email))
+            
+            conn.commit()
+            conn.close()
+            
+            self.result = True
+            messagebox.showinfo("Success", f"Company '{self.company_name}' updated successfully!")
+            self.dialog.destroy()
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to update company: {str(e)}")
+    
+    def cancel(self):
+        """Cancel dialog"""
+        self.result = None
+        self.dialog.destroy()
+
+
+class CompanyBackupDialog:
+    """Dialog for backing up company data"""
+    
+    def __init__(self, parent, company_name):
+        self.parent = parent
+        self.company_name = company_name
+        
+    def show(self):
+        """Show the backup dialog"""
+        # Create dialog window
+        self.dialog = tk.Toplevel(self.parent)
+        self.dialog.title("Backup Company")
+        self.dialog.geometry("450x300")
+        self.dialog.resizable(False, False)
+        
+        # Center the dialog
+        self.dialog.transient(self.parent)
+        self.dialog.grab_set()
+        
+        # Create form
+        self.create_form()
+        
+        # Wait for dialog to close
+        self.dialog.wait_window()
+    
+    def create_form(self):
+        """Create backup form"""
+        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+        
+        # Title
+        title_label = ttk.Label(main_frame, text=f"Backup Company: {self.company_name}", 
+                               font=("Segoe UI", 14, "bold"))
+        title_label.pack(pady=(0, 20))
+        
+        # Description
+        desc_label = ttk.Label(main_frame, 
+                              text="This will create a backup of all company data including:\n" +
+                                   "• All transactions\n• All accounts\n• All invoices\n• All reports\n• All settings",
+                              font=("Segoe UI", 10))
+        desc_label.pack(pady=(0, 20))
+        
+        # Backup location
+        location_frame = ttk.Frame(main_frame)
+        location_frame.pack(fill="x", pady=(0, 20))
+        
+        ttk.Label(location_frame, text="Backup Location:").pack(anchor="w")
+        self.location_var = tk.StringVar(value=f"{self.company_name.lower().replace(' ', '_')}_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
+        location_entry = ttk.Entry(location_frame, textvariable=self.location_var)
+        location_entry.pack(fill="x", pady=(2, 5))
+        
+        browse_btn = ttk.Button(location_frame, text="Browse...", 
+                               command=self.browse_location, bootstyle="outline")
+        browse_btn.pack(anchor="e")
+        
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x")
+        
+        cancel_btn = ttk.Button(button_frame, text="Cancel", 
+                               command=self.cancel, bootstyle="secondary")
+        cancel_btn.pack(side="right", padx=(10, 0))
+        
+        backup_btn = ttk.Button(button_frame, text="Create Backup", 
+                               command=self.create_backup, bootstyle="success")
+        backup_btn.pack(side="right")
+    
+    def browse_location(self):
+        """Browse for backup location"""
+        from tkinter import filedialog
+        
+        filename = filedialog.asksaveasfilename(
+            title="Save Backup As",
+            defaultextension=".db",
+            filetypes=[("Database files", "*.db"), ("All files", "*.*")]
+        )
+        
+        if filename:
+            self.location_var.set(filename)
+    
+    def create_backup(self):
+        """Create company backup"""
+        backup_location = self.location_var.get().strip()
+        
+        if not backup_location:
+            messagebox.showerror("Error", "Please specify a backup location.")
+            return
+        
+        try:
+            company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
+            
+            # Copy database file
+            shutil.copy2(company_db_filename, backup_location)
+            
+            messagebox.showinfo("Success", f"Company backup created successfully at:\n{backup_location}")
+            self.dialog.destroy()
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to create backup: {str(e)}")
     
     def cancel(self):
         """Cancel dialog"""
