@@ -5,9 +5,10 @@ from ttkbootstrap.constants import *
 
 from model.chart_of_accounts import ChartOfAccounts
 from model.account import Account
+from utils.responsive_utils import ResponsiveFrame
 
 
-class ChartOfAccountsFrame(ttk.Frame):
+class ChartOfAccountsFrame(ResponsiveFrame):
     """Frame for managing the chart of accounts"""
 
     def __init__(self, parent, company_name, db_path, close_callback):
@@ -88,7 +89,7 @@ class ChartOfAccountsFrame(ttk.Frame):
 
         # Create treeview with hierarchical structure
         columns = ("number", "name", "classification", "type", "balance", "status")
-        self.chart_tree = ttk.Treeview(tree_frame, columns=columns, show="tree headings", height=15)
+        self.chart_tree = ttk.Treeview(tree_frame, columns=columns, show="tree headings")
 
         # Define headings
         self.chart_tree.heading("#0", text="Account Hierarchy")
@@ -102,7 +103,7 @@ class ChartOfAccountsFrame(ttk.Frame):
         # Define columns
         self.chart_tree.column("#0", width=200)
         self.chart_tree.column("number", width=80, stretch=False)
-        self.chart_tree.column("name", width=150)
+        self.chart_tree.column("name", width=150, stretch=True)
         self.chart_tree.column("classification", width=100)
         self.chart_tree.column("type", width=120)
         self.chart_tree.column("balance", width=100, anchor="e")

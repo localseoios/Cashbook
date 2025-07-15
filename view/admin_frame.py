@@ -17,9 +17,10 @@ from ttkbootstrap.tooltip import ToolTip
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from version_info import VersionInfo
+from utils.responsive_utils import ResponsiveFrame
 
 
-class AdminFrame(ttk.Frame):
+class AdminFrame(ResponsiveFrame):
     """Admin dashboard as a frame instead of a standalone window"""
 
     def __init__(self, parent, username, logout_callback, db=None):
@@ -5409,10 +5410,10 @@ echo "Benchmarks: " . json_encode($result) . "\\n";
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to update company: {e}", parent=edit_dialog)
 
-        save_btn = ttk.Button(button_frame, text="Save Changes", command=save_changes, bootstyle="success", width=15)
+        save_btn = ttk.Button(button_frame, text="Save Changes", command=save_changes, bootstyle="success")
         save_btn.pack(side="left", padx=(0, 10))
 
-        cancel_btn = ttk.Button(button_frame, text="Cancel", command=edit_dialog.destroy, bootstyle="secondary", width=10)
+        cancel_btn = ttk.Button(button_frame, text="Cancel", command=edit_dialog.destroy, bootstyle="secondary")
         cancel_btn.pack(side="left")
 
     def open_help_documentation_window(self):

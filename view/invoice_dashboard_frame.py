@@ -20,9 +20,10 @@ from view.invoice_email_dialog import InvoiceEmailDialog
 from view.invoice_entry_frame import InvoiceEntryFrame
 from view.invoice_payment_frame import InvoicePaymentFrame
 from view.invoice_template_frame import InvoiceTemplateFrame
+from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
 
 
-class InvoiceDashboardFrame(ttk.Frame):
+class InvoiceDashboardFrame(ResponsiveFrame):
     """Dashboard for managing invoices"""
 
     def __init__(self, parent, company_name, db_path, close_callback=None):
@@ -103,7 +104,7 @@ class InvoiceDashboardFrame(ttk.Frame):
         search_frame.pack(side="left", padx=(0, 10))
 
         self.search_var = tk.StringVar()
-        search_entry = ttk.Entry(search_frame, textvariable=self.search_var, width=20)
+        search_entry = ttk.Entry(search_frame, textvariable=self.search_var)
         search_entry.pack(side="left", padx=(0, 5))
         search_entry.bind("<Return>", lambda e: self.search_invoices())
 
@@ -124,7 +125,7 @@ class InvoiceDashboardFrame(ttk.Frame):
                         Invoice.STATUS_CANCELLED]
 
         status_combobox = ttk.Combobox(filter_frame, textvariable=self.status_var,
-                                      values=status_values, state="readonly", width=10)
+                                      values=status_values, state="readonly")
         status_combobox.pack(side="left", padx=(0, 10))
 
         # Date range filter
@@ -136,7 +137,7 @@ class InvoiceDashboardFrame(ttk.Frame):
         date_labels = ["All Dates", "This Month", "Last Month", "This Year", "Overdue"]
 
         date_dropdown = ttk.Combobox(date_frame, textvariable=self.date_filter_var,
-                                   values=date_labels, state="readonly", width=12)
+                                   values=date_labels, state="readonly")
         date_dropdown.pack(side="left")
 
         # Create mapping between labels and values
@@ -218,12 +219,12 @@ class InvoiceDashboardFrame(ttk.Frame):
         treeview.heading("total_amount", text="Total")
 
         treeview.column("id", width=50, stretch=False)
-        treeview.column("invoice_number", width=100)
-        treeview.column("client", width=200)
-        treeview.column("issue_date", width=100)
-        treeview.column("due_date", width=100)
-        treeview.column("status", width=100)
-        treeview.column("total_amount", width=100, anchor="e")
+        treeview.column("invoice_number", width=100, stretch=False)
+        treeview.column("client", width=200, stretch=True)
+        treeview.column("issue_date", width=100, stretch=False)
+        treeview.column("due_date", width=100, stretch=False)
+        treeview.column("status", width=100, stretch=False)
+        treeview.column("total_amount", width=100, anchor="e", stretch=False)
 
         # Pack treeview and scrollbars
         scrollbar_y.pack(side="right", fill="y")
@@ -1033,11 +1034,11 @@ class InvoiceDashboardFrame(ttk.Frame):
         payments_tree.heading("transaction", text="Transaction")
 
         payments_tree.column("id", width=50, stretch=False)
-        payments_tree.column("date", width=100)
-        payments_tree.column("amount", width=100, anchor="e")
-        payments_tree.column("method", width=100)
-        payments_tree.column("notes", width=200)
-        payments_tree.column("transaction", width=100)
+        payments_tree.column("date", width=100, stretch=False)
+        payments_tree.column("amount", width=100, anchor="e", stretch=False)
+        payments_tree.column("method", width=100, stretch=False)
+        payments_tree.column("notes", width=200, stretch=True)
+        payments_tree.column("transaction", width=100, stretch=False)
 
         # Add payments to treeview
         if not payments:
@@ -1065,8 +1066,7 @@ class InvoiceDashboardFrame(ttk.Frame):
         close_button = ttk.Button(
             button_frame,
             text="Close",
-            command=dialog.destroy,
-            width=10
+            command=dialog.destroy
         )
         close_button.pack(side="right", padx=5)
 
@@ -1074,8 +1074,7 @@ class InvoiceDashboardFrame(ttk.Frame):
             button_frame,
             text="Record New Payment",
             command=lambda: [dialog.destroy(), self.open_payment_form(invoice['id'])],
-            bootstyle=SUCCESS,
-            width=20
+            bootstyle=SUCCESS
         )
 
         # Only show record button if there's a remaining balance

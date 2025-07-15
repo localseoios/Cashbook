@@ -6,9 +6,10 @@ from ttkbootstrap.constants import *
 
 from model.journal_entry import JournalEntry
 from view.components.date_picker import DatePicker
+from utils.responsive_utils import ResponsiveFrame
 
 
-class JournalEntryListFrame(ttk.Frame):
+class JournalEntryListFrame(ResponsiveFrame):
     """Frame for viewing and managing journal entries"""
 
     def __init__(self, parent, company_name, db_path, close_callback):
@@ -96,7 +97,7 @@ class JournalEntryListFrame(ttk.Frame):
 
         # Create treeview
         columns = ("entry_number", "date", "description", "reference", "total_debits", "total_credits", "status", "created_by")
-        self.journal_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=15)
+        self.journal_tree = ttk.Treeview(tree_frame, columns=columns, show="headings")
 
         # Define headings
         self.journal_tree.heading("entry_number", text="Entry #")
@@ -111,8 +112,8 @@ class JournalEntryListFrame(ttk.Frame):
         # Define columns
         self.journal_tree.column("entry_number", width=100, stretch=False)
         self.journal_tree.column("date", width=100, stretch=False)
-        self.journal_tree.column("description", width=200)
-        self.journal_tree.column("reference", width=100)
+        self.journal_tree.column("description", width=200, stretch=True)
+        self.journal_tree.column("reference", width=100, stretch=True)
         self.journal_tree.column("total_debits", width=100, anchor="e")
         self.journal_tree.column("total_credits", width=100, anchor="e")
         self.journal_tree.column("status", width=80, anchor="center")
@@ -322,7 +323,7 @@ class JournalEntryListFrame(ttk.Frame):
 
         # Create treeview for lines
         line_columns = ("line_number", "account", "description", "debit", "credit")
-        lines_tree = ttk.Treeview(lines_frame, columns=line_columns, show="headings", height=10)
+        lines_tree = ttk.Treeview(lines_frame, columns=line_columns, show="headings")
 
         # Define headings
         lines_tree.heading("line_number", text="Line #")
@@ -333,8 +334,8 @@ class JournalEntryListFrame(ttk.Frame):
 
         # Define columns
         lines_tree.column("line_number", width=60, stretch=False)
-        lines_tree.column("account", width=200)
-        lines_tree.column("description", width=200)
+        lines_tree.column("account", width=200, stretch=True)
+        lines_tree.column("description", width=200, stretch=True)
         lines_tree.column("debit", width=100, anchor="e")
         lines_tree.column("credit", width=100, anchor="e")
 

@@ -11,9 +11,10 @@ from model.client import Client
 from view.components.date_picker import DatePicker
 from view.components.invoice_item_entry import InvoiceItemEntry
 from view.client_management_frame import ClientManagementFrame
+from utils.responsive_utils import ResponsiveFrame
 
 
-class InvoiceEntryFrame(ttk.Frame):
+class InvoiceEntryFrame(ResponsiveFrame):
     """Frame for creating and editing invoices"""
     
     def __init__(self, parent, company_name, db_path, close_callback, invoice_id=None):
@@ -227,7 +228,7 @@ class InvoiceEntryFrame(ttk.Frame):
         notes_frame.pack(fill="x", pady=5)
         
         ttk.Label(notes_frame, text="Notes:", anchor="nw").pack(side="top", anchor="w")
-        notes_text = ttk.Text(notes_frame, height=5, width=50)
+        notes_text = ttk.Text(notes_frame, height=5)
         notes_text.pack(fill="both", expand=True, pady=(5, 0))
         
         # Connect text widget to StringVar
@@ -241,7 +242,7 @@ class InvoiceEntryFrame(ttk.Frame):
         terms_frame.pack(fill="x", pady=(15, 5))
         
         ttk.Label(terms_frame, text="Terms and Conditions:", anchor="nw").pack(side="top", anchor="w")
-        terms_text = ttk.Text(terms_frame, height=5, width=50)
+        terms_text = ttk.Text(terms_frame, height=5)
         terms_text.pack(fill="both", expand=True, pady=(5, 0))
         
         # Connect text widget to StringVar

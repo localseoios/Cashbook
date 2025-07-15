@@ -6,9 +6,10 @@ from datetime import datetime, date
 import sqlite3
 
 from model.currency import Currency
+from utils.responsive_utils import ResponsiveFrame
 
 
-class CurrencyManagementFrame(ttk.Frame):
+class CurrencyManagementFrame(ResponsiveFrame):
     """Frame for managing currencies and exchange rates"""
 
     def __init__(self, parent, db_path, close_callback):
@@ -84,7 +85,14 @@ class CurrencyManagementFrame(ttk.Frame):
             self.currency_tree.heading(col, text=col)
             self.currency_tree.column(col, width=80)
 
-        self.currency_tree.pack(fill="both", expand=True)
+        # Add scrollbars to currency tree
+        currency_scrollbar_y = ttk.Scrollbar(left_frame, orient="vertical", command=self.currency_tree.yview)
+        currency_scrollbar_x = ttk.Scrollbar(left_frame, orient="horizontal", command=self.currency_tree.xview)
+        self.currency_tree.configure(yscrollcommand=currency_scrollbar_y.set, xscrollcommand=currency_scrollbar_x.set)
+        
+        self.currency_tree.pack(side="left", fill="both", expand=True)
+        currency_scrollbar_y.pack(side="right", fill="y")
+        currency_scrollbar_x.pack(side="bottom", fill="x")
         self.currency_tree.bind("<<TreeviewSelect>>", self.on_currency_select)
 
         # Currency buttons
@@ -161,10 +169,10 @@ class CurrencyManagementFrame(ttk.Frame):
         to_combo.grid(row=0, column=3, padx=(0, 10))
 
         ttk.Label(form_frame, text="Rate:").grid(row=0, column=4, sticky="w", padx=(0, 5))
-        ttk.Entry(form_frame, textvariable=self.rate_var, width=12).grid(row=0, column=5, padx=(0, 10))
+        ttk.Entry(form_frame, textvariable=self.rate_var, width=12).grid(row=0, column=5, sticky="ew", padx=(0, 10))
 
         ttk.Label(form_frame, text="Date:").grid(row=0, column=6, sticky="w", padx=(0, 5))
-        ttk.Entry(form_frame, textvariable=self.rate_date_var, width=12).grid(row=0, column=7, padx=(0, 10))
+        ttk.Entry(form_frame, textvariable=self.rate_date_var, width=12).grid(row=0, column=7, sticky="ew", padx=(0, 10))
 
         ttk.Button(form_frame, text="Add Rate", command=self.add_exchange_rate, bootstyle=PRIMARY).grid(row=0, column=8, padx=(10, 0))
 
@@ -186,7 +194,14 @@ class CurrencyManagementFrame(ttk.Frame):
             self.rates_tree.heading(col, text=col)
             self.rates_tree.column(col, width=100)
 
-        self.rates_tree.pack(fill="both", expand=True)
+        # Add scrollbars to rates tree
+        rates_scrollbar_y = ttk.Scrollbar(bottom_frame, orient="vertical", command=self.rates_tree.yview)
+        rates_scrollbar_x = ttk.Scrollbar(bottom_frame, orient="horizontal", command=self.rates_tree.xview)
+        self.rates_tree.configure(yscrollcommand=rates_scrollbar_y.set, xscrollcommand=rates_scrollbar_x.set)
+        
+        self.rates_tree.pack(side="left", fill="both", expand=True)
+        rates_scrollbar_y.pack(side="right", fill="y")
+        rates_scrollbar_x.pack(side="bottom", fill="x")
         self.rates_tree.bind("<<TreeviewSelect>>", self.on_rate_select)
 
         # Rate buttons
@@ -212,15 +227,15 @@ class CurrencyManagementFrame(ttk.Frame):
         self.conv_result_var = tk.StringVar()
 
         ttk.Label(calc_frame, text="Amount:").grid(row=0, column=0, sticky="w", padx=(0, 10), pady=10)
-        ttk.Entry(calc_frame, textvariable=self.conv_amount_var, width=15).grid(row=0, column=1, padx=(0, 10), pady=10)
+        ttk.Entry(calc_frame, textvariable=self.conv_amount_var, width=15).grid(row=0, column=1, sticky="ew", padx=(0, 10), pady=10)
 
         ttk.Label(calc_frame, text="From:").grid(row=0, column=2, sticky="w", padx=(0, 10), pady=10)
         conv_from_combo = ttk.Combobox(calc_frame, textvariable=self.conv_from_var, width=10, state="readonly")
-        conv_from_combo.grid(row=0, column=3, padx=(0, 10), pady=10)
+        conv_from_combo.grid(row=0, column=3, sticky="ew", padx=(0, 10), pady=10)
 
         ttk.Label(calc_frame, text="To:").grid(row=0, column=4, sticky="w", padx=(0, 10), pady=10)
         conv_to_combo = ttk.Combobox(calc_frame, textvariable=self.conv_to_var, width=10, state="readonly")
-        conv_to_combo.grid(row=0, column=5, padx=(0, 10), pady=10)
+        conv_to_combo.grid(row=0, column=5, sticky="ew", padx=(0, 10), pady=10)
 
         ttk.Button(calc_frame, text="Convert", command=self.convert_currency, bootstyle=PRIMARY).grid(row=0, column=6, padx=(10, 0), pady=10)
 
@@ -258,7 +273,14 @@ class CurrencyManagementFrame(ttk.Frame):
             self.gains_tree.heading(col, text=col)
             self.gains_tree.column(col, width=100)
 
-        self.gains_tree.pack(fill="both", expand=True)
+        # Add scrollbars to gains tree
+        gains_scrollbar_y = ttk.Scrollbar(gains_frame, orient="vertical", command=self.gains_tree.yview)
+        gains_scrollbar_x = ttk.Scrollbar(gains_frame, orient="horizontal", command=self.gains_tree.xview)
+        self.gains_tree.configure(yscrollcommand=gains_scrollbar_y.set, xscrollcommand=gains_scrollbar_x.set)
+        
+        self.gains_tree.pack(side="left", fill="both", expand=True)
+        gains_scrollbar_y.pack(side="right", fill="y")
+        gains_scrollbar_x.pack(side="bottom", fill="x")
 
     def load_currencies(self):
         """Load currencies into the treeview"""

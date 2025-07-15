@@ -7,9 +7,10 @@ from ttkbootstrap.constants import *
 
 from model.account import Account
 from model.transaction import TransactionManager
+from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
 
 
-class AccountDashboardFrame(ttk.Frame):
+class AccountDashboardFrame(ResponsiveFrame):
     """Account dashboard frame for viewing account summaries and recent transactions"""
     
     def __init__(self, parent, company_name, db_path, close_callback, open_account_callback):
@@ -70,7 +71,7 @@ class AccountDashboardFrame(ttk.Frame):
         
         # Create treeview for transactions
         columns = ("id", "date", "description", "amount", "category", "type", "account")
-        self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings", height=10)
+        self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings")
         
         # Define headings
         self.tree.heading("id", text="ID")
@@ -83,12 +84,12 @@ class AccountDashboardFrame(ttk.Frame):
         
         # Define columns
         self.tree.column("id", width=50, stretch=False)
-        self.tree.column("date", width=100)
-        self.tree.column("description", width=200)
-        self.tree.column("amount", width=100)
-        self.tree.column("category", width=100)
-        self.tree.column("type", width=100)
-        self.tree.column("account", width=100)
+        self.tree.column("date", width=100, stretch=False)
+        self.tree.column("description", width=200, stretch=True)
+        self.tree.column("amount", width=100, stretch=False)
+        self.tree.column("category", width=100, stretch=True)
+        self.tree.column("type", width=100, stretch=False)
+        self.tree.column("account", width=100, stretch=True)
         
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(transactions_frame, orient="vertical", command=self.tree.yview)
