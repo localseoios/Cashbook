@@ -1,6 +1,7 @@
 {
   "permissions": {
     "allow": [
+<<<<<<< HEAD
       "Bash(grep:*)",
       "Bash(rg:*)",
       "Bash(python3:*)",
@@ -9,6 +10,9 @@
       "Bash(mv:*)",
       "Bash(sqlite3:*)",
       "Bash(ls:*)"
+=======
+      "Bash(grep:*)"
+>>>>>>> e367d2cda65dd313efff64a3c5f90a08081aa23f
     ],
     "deny": []
   }

@@ -22,7 +22,11 @@ from utils.responsive_utils import ResponsiveFrame
 
 
 class AdminFrame(ResponsiveFrame):
+<<<<<<< HEAD
     """Redesigned Admin Dashboard - User-friendly interface for non-technical users"""
+=======
+    """Admin dashboard as a frame instead of a standalone window"""
+>>>>>>> e367d2cda65dd313efff64a3c5f90a08081aa23f
 
     def __init__(self, parent, username, logout_callback, db=None):
         super().__init__(parent)
@@ -1546,6 +1550,7 @@ class AdminFrame(ResponsiveFrame):
         feature_btn.pack(side="left")
         ToolTip(feature_btn, text="Suggest a new feature")
 
+<<<<<<< HEAD
     def create_system_info(self):
         """Create system information section"""
         info_frame = ttk.LabelFrame(self.content_frame, text="System Information", 
@@ -1557,6 +1562,209 @@ class AdminFrame(ResponsiveFrame):
         info_grid.pack(fill="x")
         
         # Get version info
+=======
+        def save_changes():
+            try:
+                new_name = name_var.get().strip()
+                industry = industry_var.get()
+                currency = currency_var.get()
+                description = desc_text.get(1.0, tk.END).strip()
+                status = status_var.get()
+
+                if not new_name:
+                    messagebox.showerror("Error", "Company name is required", parent=edit_dialog)
+                    return
+
+                # Update company in database (mock implementation)
+                # In real implementation, this would update the database
+
+                # Update treeview
+                import datetime
+                current_date = datetime.datetime.now().strftime("%Y-%m-%d")
+                updated_values = list(company_data)
+                updated_values[0] = new_name  # Update name
+                updated_values[5] = status    # Update status
+
+                self.company_tree.item(selection[0], values=updated_values)
+
+                messagebox.showinfo("Success", f"Company '{new_name}' updated successfully!", parent=edit_dialog)
+                edit_dialog.destroy()
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to update company: {e}", parent=edit_dialog)
+
+        save_btn = ttk.Button(button_frame, text="Save Changes", command=save_changes, bootstyle="success")
+        save_btn.pack(side="left", padx=(0, 10))
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel", command=edit_dialog.destroy, bootstyle="secondary")
+        cancel_btn.pack(side="left")
+
+    def open_help_documentation_window(self):
+        """Open Help & API Documentation in a new window with syntax highlighting"""
+        # Create new window
+        help_window = tk.Toplevel(self)
+        help_window.title("Help & API Documentation")
+        help_window.geometry("1000x700")
+        help_window.resizable(True, True)
+
+        # Center the window
+        help_window.transient(self)
+        help_window.grab_set()
+
+        # Main content frame
+        main_frame = ttk.Frame(help_window, padding=15)
+        main_frame.pack(fill="both", expand=True)
+
+        # Title
+        title_label = ttk.Label(main_frame, text="Help & API Documentation",
+                               font=("Segoe UI", 16, "bold"))
+        title_label.pack(anchor="w", pady=(0, 15))
+
+        # Create notebook for help sections
+        help_notebook = ttk.Notebook(main_frame)
+        help_notebook.pack(fill="both", expand=True)
+
+        # Quick Start Tab
+        quickstart_tab = ttk.Frame(help_notebook, padding=15)
+        help_notebook.add(quickstart_tab, text="🚀 Quick Start")
+
+        # API Documentation Tab
+        api_docs_tab = ttk.Frame(help_notebook, padding=15)
+        help_notebook.add(api_docs_tab, text="📚 API Documentation")
+
+        # Code Examples Tab
+        examples_tab = ttk.Frame(help_notebook, padding=15)
+        help_notebook.add(examples_tab, text="💡 Code Examples")
+
+        # Troubleshooting Tab
+        troubleshooting_tab = ttk.Frame(help_notebook, padding=15)
+        help_notebook.add(troubleshooting_tab, text="🔧 Troubleshooting")
+
+        # Create content for each help tab
+        self.create_help_quickstart_content(quickstart_tab)
+        self.create_help_api_docs_content(api_docs_tab)
+        self.create_help_examples_content(examples_tab)
+        self.create_help_troubleshooting_content(troubleshooting_tab)
+
+        # Close button
+        close_frame = ttk.Frame(main_frame)
+        close_frame.pack(fill="x", pady=(15, 0))
+
+        close_btn = ttk.Button(close_frame, text="Close",
+                              command=help_window.destroy, bootstyle=SECONDARY)
+        close_btn.pack(side="right")
+
+    def create_help_quickstart_content(self, parent):
+        """Create quick start guide content with syntax highlighting"""
+        # Control buttons
+        control_frame = ttk.Frame(parent)
+        control_frame.pack(fill="x", pady=(0, 10))
+
+        copy_btn = ttk.Button(control_frame, text="📋 Copy All",
+                             command=lambda: self.copy_text_content(quickstart_text),
+                             bootstyle=SUCCESS)
+        copy_btn.pack(side="right")
+
+        # Scrollable text widget with syntax highlighting
+        text_frame = ttk.Frame(parent)
+        text_frame.pack(fill="both", expand=True)
+
+        quickstart_text = scrolledtext.ScrolledText(text_frame, wrap=tk.WORD, height=25, width=80,
+                                                   font=("Consolas", 10))
+        quickstart_text.pack(fill="both", expand=True)
+
+        # Quick start content with syntax highlighting
+        quickstart_content = self.get_quickstart_content()
+        quickstart_text.insert(tk.END, quickstart_content)
+
+        # Apply syntax highlighting
+        self.apply_syntax_highlighting(quickstart_text)
+        quickstart_text.config(state=tk.DISABLED)
+
+    def create_help_api_docs_content(self, parent):
+        """Create API documentation content"""
+        # Control buttons
+        control_frame = ttk.Frame(parent)
+        control_frame.pack(fill="x", pady=(0, 10))
+
+        export_btn = ttk.Button(control_frame, text="📄 Export Documentation",
+                               command=self.export_api_documentation,
+                               bootstyle=INFO)
+        export_btn.pack(side="left")
+
+        copy_btn = ttk.Button(control_frame, text="📋 Copy All",
+                             command=lambda: self.copy_text_content(api_docs_text),
+                             bootstyle=SUCCESS)
+        copy_btn.pack(side="right")
+
+        # API Documentation text
+        docs_frame = ttk.Frame(parent)
+        docs_frame.pack(fill="both", expand=True)
+
+        api_docs_text = scrolledtext.ScrolledText(docs_frame, wrap=tk.WORD, height=25, width=100,
+                                                 font=("Consolas", 10))
+        api_docs_text.pack(fill="both", expand=True)
+
+        # Load API documentation
+        self.load_api_documentation_content(api_docs_text)
+
+    def create_help_examples_content(self, parent):
+        """Create code examples content with syntax highlighting"""
+        # Language selection
+        lang_frame = ttk.Frame(parent)
+        lang_frame.pack(fill="x", pady=(0, 10))
+
+        ttk.Label(lang_frame, text="Language:").pack(side="left", padx=(0, 5))
+
+        self.help_example_lang_var = tk.StringVar(value="Python")
+        lang_combo = ttk.Combobox(lang_frame, textvariable=self.help_example_lang_var,
+                                 values=["Python", "JavaScript", "cURL", "PHP"],
+                                 state="readonly", width=15)
+        lang_combo.pack(side="left", padx=(0, 10))
+        lang_combo.bind("<<ComboboxSelected>>", lambda e: self.load_help_examples())
+
+        copy_btn = ttk.Button(lang_frame, text="📋 Copy Example",
+                             command=self.copy_help_example,
+                             bootstyle=SUCCESS)
+        copy_btn.pack(side="right")
+
+        # Examples text with syntax highlighting
+        examples_frame = ttk.Frame(parent)
+        examples_frame.pack(fill="both", expand=True)
+
+        self.help_examples_text = scrolledtext.ScrolledText(examples_frame, wrap=tk.WORD, height=25, width=100,
+                                                           font=("Consolas", 10))
+        self.help_examples_text.pack(fill="both", expand=True)
+
+        # Load initial examples
+        self.load_help_examples()
+
+    def create_help_troubleshooting_content(self, parent):
+        """Create troubleshooting guide content"""
+        # Control buttons
+        control_frame = ttk.Frame(parent)
+        control_frame.pack(fill="x", pady=(0, 10))
+
+        copy_btn = ttk.Button(control_frame, text="📋 Copy All",
+                             command=lambda: self.copy_text_content(troubleshooting_text),
+                             bootstyle=SUCCESS)
+        copy_btn.pack(side="right")
+
+        # Troubleshooting text
+        troubleshooting_frame = ttk.Frame(parent)
+        troubleshooting_frame.pack(fill="both", expand=True)
+
+        troubleshooting_text = scrolledtext.ScrolledText(troubleshooting_frame, wrap=tk.WORD, height=25, width=100,
+                                                        font=("Consolas", 10))
+        troubleshooting_text.pack(fill="both", expand=True)
+
+        troubleshooting_content = self.get_troubleshooting_content()
+        troubleshooting_text.insert(tk.END, troubleshooting_content)
+        troubleshooting_text.config(state=tk.DISABLED)
+
+    def apply_syntax_highlighting(self, text_widget):
+        """Apply basic syntax highlighting to code blocks"""
+>>>>>>> e367d2cda65dd313efff64a3c5f90a08081aa23f
         try:
             version_info = VersionInfo()
             app_version = f"{version_info.version} ({version_info.build_date})"
