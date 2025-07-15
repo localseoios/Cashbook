@@ -11,9 +11,10 @@ from model.account import Account
 from model.category import Category
 from view.components.date_picker import DatePicker
 from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedTour
+from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
 
 
-class CompanyFrame(ttk.Frame):
+class CompanyFrame(ResponsiveFrame):
     """Company window as a frame instead of a standalone window"""
 
     def __init__(self, parent, company_name, transaction_manager, close_callback):
@@ -86,11 +87,13 @@ class CompanyFrame(ttk.Frame):
             button_frame = ttk.Frame(parent)
             button_frame.pack(side="left", padx=5)
 
-            button = ttk.Button(button_frame, image=icon, style="Transparent.TButton", command=command)
+            # Use ColoredIcon button style for colored clickable buttons
+            button = ttk.Button(button_frame, image=icon, style="ColoredIcon.TButton", command=command)
             button.image = icon  # Keep reference
             button.pack()
 
-            label = ttk.Label(button_frame, text=text, font=("Segoe UI", 8))
+            # Create colored label to match button
+            label = ttk.Label(button_frame, text=text, font=("Segoe UI", 8), foreground="#0078D4")
             label.pack()
 
             # Add enhanced help tooltip with context
@@ -98,8 +101,8 @@ class CompanyFrame(ttk.Frame):
             help_manager.add_help_tooltip(button, tooltip, context)
             return button, button_frame
         else:
-            # Create text-style button (old style)
-            button = ttk.Button(parent, text=text, command=command, width=width or 8)
+            # Create text-style button (old style) - remove fixed width
+            button = ttk.Button(parent, text=text, command=command)
             if bootstyle:
                 button.configure(bootstyle=bootstyle)
             button.pack(side="left", padx=2)
@@ -187,6 +190,25 @@ class CompanyFrame(ttk.Frame):
                  background=[("active", bg_color)],  # Keep background on hover
                  relief=[("active", "flat")])        # Keep flat on hover
 
+        # Configure colored icon button style for navigation
+        style.configure("ColoredIcon.TButton",
+                       background="#E3F2FD",      # Light blue background
+                       foreground="#0078D4",      # Blue foreground
+                       borderwidth=1,             # Thin border
+                       focusthickness=2,          # Focus thickness
+                       focuscolor="#0078D4",      # Blue focus color
+                       relief="flat",             # Flat appearance
+                       padding=8,                 # Good padding for icons
+                       bordercolor="#90CAF9")     # Light blue border
+
+        # Configure hover and active effects
+        style.map("ColoredIcon.TButton",
+                 background=[("active", "#BBDEFB"),     # Darker blue on hover
+                            ("pressed", "#90CAF9")],    # Even darker when pressed
+                 bordercolor=[("active", "#0078D4"),    # Darker border on hover
+                             ("focus", "#0078D4")],     # Blue border on focus
+                 relief=[("pressed", "sunken")])        # Sunken when pressed
+
         # Load icons for search and filter
         search_icon = self.load_icon("resources/icons/icons8-search-48.png", (24, 24))
         filter_icon = self.load_icon("resources/icons/icons8-filter-48.png", (24, 24))
@@ -273,70 +295,70 @@ class CompanyFrame(ttk.Frame):
 
         # Transaction Management Group
         self.create_toolbar_button(transaction_group, self.add_icon, "Add", self.add_transaction,
-                                  "Add a new transaction", bootstyle=SUCCESS, width=8)
+                                  "Add a new transaction", bootstyle=SUCCESS)
 
         self.create_toolbar_button(transaction_group, self.edit_icon, "Edit", self.edit_transaction,
-                                  "Edit the selected transaction", width=8)
+                                  "Edit the selected transaction")
 
         self.create_toolbar_button(transaction_group, self.delete_icon, "Delete", self.delete_transaction,
-                                  "Delete the selected transaction", bootstyle=DANGER, width=8)
+                                  "Delete the selected transaction", bootstyle=DANGER)
 
         # Data Management Group
         self.create_toolbar_button(data_group, self.accounts_icon, "Accounts", self.manage_accounts,
-                                  "Manage bank accounts and credit cards", width=10)
+                                  "Manage bank accounts and credit cards")
 
         self.create_toolbar_button(data_group, self.categories_icon, "Categories", self.manage_categories,
-                                  "Manage income and expense categories", width=10)
+                                  "Manage income and expense categories")
 
         self.create_toolbar_button(data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
-                                  "View account dashboard with balances and statistics", width=10)
+                                  "View account dashboard with balances and statistics")
 
         # Financial Operations Group
         self.create_toolbar_button(operations_group, self.journal_icon, "Journal", self.open_journal_entry,
-                                  "Create journal entries for accounting adjustments", width=10)
+                                  "Create journal entries for accounting adjustments")
 
         self.create_toolbar_button(operations_group, self.reconcile_icon, "Reconcile", self.open_reconciliation,
-                                  "Reconcile accounts with bank statements", width=10)
+                                  "Reconcile accounts with bank statements")
 
         self.create_toolbar_button(operations_group, self.split_icon, "Splits", self.open_split_management,
-                                  "Manage split transactions", bootstyle=INFO, width=10)
+                                  "Manage split transactions", bootstyle=INFO)
 
         self.create_toolbar_button(operations_group, self.bill_icon, "Bills", self.open_bills_dashboard,
-                                  "Manage bills and recurring payments", bootstyle=WARNING, width=10)
+                                  "Manage bills and recurring payments", bootstyle=WARNING)
 
         self.create_toolbar_button(operations_group, self.invoice_icon, "Invoices", self.open_invoice_dashboard,
-                                  "Create and manage invoices", bootstyle=INFO, width=10)
+                                  "Create and manage invoices", bootstyle=INFO)
 
         self.create_toolbar_button(operations_group, self.reminder_icon, "Reminders", self.open_reminder_settings,
-                                  "Configure bill reminders and notifications", width=10)
+                                  "Configure bill reminders and notifications")
 
         # Data Analysis Group
         self.create_toolbar_button(analysis_group, self.report_icon, "Reports", self.open_reports,
-                                  "Generate financial reports", bootstyle=INFO, width=8)
+                                  "Generate financial reports", bootstyle=INFO)
 
         self.create_toolbar_button(analysis_group, self.chart_icon, "Charts", self.open_charts,
-                                  "View financial charts and visualizations", bootstyle=INFO, width=8)
+                                  "View financial charts and visualizations", bootstyle=INFO)
 
         # Import/Export Group
         self.create_toolbar_button(import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
-                                  "Import transactions from bank statements", width=8)
+                                  "Import transactions from bank statements")
 
         self.create_toolbar_button(import_export_group, self.share_icon, "Share", self.share_data,
-                                  "Share transaction data", width=8)
+                                  "Share transaction data")
 
         # Add company-level import/export buttons
         self.create_toolbar_button(import_export_group, self.export_icon, "Export Co.", self.export_company,
-                                  "Export complete company data for collaboration", width=8)
+                                  "Export complete company data for collaboration")
 
         self.create_toolbar_button(import_export_group, self.import_icon, "Import Co.", self.import_company,
-                                  "Import complete company data from another user", width=8)
+                                  "Import complete company data from another user")
 
         # Help Group
         help_group = ttk.LabelFrame(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
         help_group.pack(side="right", padx=(10, 0), fill="y")
 
         self.create_toolbar_button(help_group, self.help_icon, "Help", self.show_help_menu,
-                                  "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO, width=8)
+                                  "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
 
         # Search frame - initially hidden
         self.search_frame = ttk.Frame(main_frame)
@@ -350,18 +372,18 @@ class CompanyFrame(ttk.Frame):
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *_: self.filter_transactions())
 
-        search_entry = ttk.Entry(self.search_frame, textvariable=self.search_var, width=30)
-        search_entry.pack(side="left", padx=5)
+        search_entry = ttk.Entry(self.search_frame, textvariable=self.search_var)
+        search_entry.pack(side="left", padx=5, fill="x", expand=True)
 
         # Quick search buttons
         quick_search_frame = ttk.Frame(self.search_frame)
         quick_search_frame.pack(side="left", padx=10)
 
-        ttk.Button(quick_search_frame, text="Today", width=8,
+        ttk.Button(quick_search_frame, text="Today",
                   command=lambda: self.quick_search("today")).pack(side="left", padx=3)
-        ttk.Button(quick_search_frame, text="This Week", width=8,
+        ttk.Button(quick_search_frame, text="This Week",
                   command=lambda: self.quick_search("week")).pack(side="left", padx=3)
-        ttk.Button(quick_search_frame, text="This Month", width=8,
+        ttk.Button(quick_search_frame, text="This Month",
                   command=lambda: self.quick_search("month")).pack(side="left", padx=3)
 
         # Filter frame - initially hidden
@@ -371,26 +393,30 @@ class CompanyFrame(ttk.Frame):
         # Date range filter
         date_filter_frame = ttk.Frame(self.filter_frame)
         date_filter_frame.pack(side="left", padx=10)
+        
+        # Configure grid weights
+        date_filter_frame.grid_columnconfigure(2, weight=1)  # From date entry
+        date_filter_frame.grid_columnconfigure(4, weight=1)  # To date entry
 
-        ttk.Label(date_filter_frame, text="Date Range:").grid(row=0, column=0, padx=5)
+        ttk.Label(date_filter_frame, text="Date Range:").grid(row=0, column=0, padx=5, sticky="w")
 
         # From date
-        ttk.Label(date_filter_frame, text="From:").grid(row=0, column=1, padx=5)
+        ttk.Label(date_filter_frame, text="From:").grid(row=0, column=1, padx=5, sticky="w")
         self.from_date_var = tk.StringVar()
-        from_date_entry = ttk.Entry(date_filter_frame, textvariable=self.from_date_var, width=10)
-        from_date_entry.grid(row=0, column=2, padx=5)
+        from_date_entry = ttk.Entry(date_filter_frame, textvariable=self.from_date_var)
+        from_date_entry.grid(row=0, column=2, padx=5, sticky="ew")
 
         # To date
-        ttk.Label(date_filter_frame, text="To:").grid(row=0, column=3, padx=5)
+        ttk.Label(date_filter_frame, text="To:").grid(row=0, column=3, padx=5, sticky="w")
         self.to_date_var = tk.StringVar()
-        to_date_entry = ttk.Entry(date_filter_frame, textvariable=self.to_date_var, width=10)
-        to_date_entry.grid(row=0, column=4, padx=5)
+        to_date_entry = ttk.Entry(date_filter_frame, textvariable=self.to_date_var)
+        to_date_entry.grid(row=0, column=4, padx=5, sticky="ew")
 
         # Account filter
         account_filter_frame = ttk.Frame(self.filter_frame)
         account_filter_frame.pack(side="left", padx=10)
 
-        ttk.Label(account_filter_frame, text="Account:").grid(row=0, column=0, padx=5)
+        ttk.Label(account_filter_frame, text="Account:").grid(row=0, column=0, padx=5, sticky="w")
 
         # Get accounts from database
         from model.account import Account
@@ -512,7 +538,7 @@ class CompanyFrame(ttk.Frame):
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
         self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
         self.tree.column("type", width=100, anchor="center", stretch=False, minwidth=80)
-        self.tree.column("category", width=180, anchor="w", stretch=False, minwidth=150)
+        self.tree.column("category", width=180, anchor="w", stretch=True, minwidth=150)
         self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
         self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
         self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)

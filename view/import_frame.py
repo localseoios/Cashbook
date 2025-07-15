@@ -12,10 +12,11 @@ from model.bank_format_template import BankFormatTemplate
 from model.transaction import TransactionManager
 from utils.bank_statement_importer import BankStatementImporter
 from utils.duplicate_detector import DuplicateDetector
+from utils.responsive_utils import ResponsiveFrame, responsive_pack
 
 
-class ImportFrame(ttk.Frame):
-    """Frame for importing transactions from CSV files"""
+class ImportFrame(ResponsiveFrame):
+    """Frame for importing transactions from CSV files with responsive design"""
 
     def __init__(self, parent, company_name, db_path, close_callback, refresh_callback=None):
         super().__init__(parent)
@@ -54,8 +55,30 @@ class ImportFrame(ttk.Frame):
         self.load_bank_templates()
 
     def create_widgets(self):
-        # Main frame
-        main_frame = ttk.Frame(self, padding=20)
+        # Main scrollable container
+        canvas = tk.Canvas(self, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(self, orient="vertical", command=canvas.yview)
+        scrollable_frame = ttk.Frame(canvas)
+        
+        scrollable_frame.bind(
+            "<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
+        
+        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        
+        # Pack scrollbar and canvas
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        
+        # Bind mouse wheel to canvas
+        def _on_mousewheel(event):
+            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)
+        
+        # Main frame inside scrollable area
+        main_frame = ttk.Frame(scrollable_frame, padding=20)
         main_frame.pack(fill="both", expand=True)
 
         # Header with title and close button
@@ -95,18 +118,22 @@ class ImportFrame(ttk.Frame):
         # Enable drag and drop
         self.setup_drag_drop()
 
-        # File path entry - more prominent
+        # File path entry - responsive layout
         file_path_frame = ttk.Frame(file_frame)
         file_path_frame.pack(fill="x", pady=(0, 10))
-
+        
+        # Configure grid for responsive layout
+        file_path_frame.grid_columnconfigure(0, weight=1)
+        file_path_frame.grid_columnconfigure(1, weight=0)
+        
         self.file_path_var = tk.StringVar()
         file_path_entry = ttk.Entry(file_path_frame, textvariable=self.file_path_var,
                                    state="readonly")
-        file_path_entry.pack(side="left", padx=(0, 10), fill="x", expand=True)
-
+        file_path_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10))
+        
         browse_button = ttk.Button(file_path_frame, text="📁 Browse Files",
                                   command=self.browse_file, bootstyle=PRIMARY)
-        browse_button.pack(side="right")
+        browse_button.grid(row=0, column=1, sticky="e")
 
         # Auto-detected info frame (initially hidden)
         self.auto_info_frame = ttk.Frame(file_frame)
@@ -117,15 +144,17 @@ class ImportFrame(ttk.Frame):
         # Advanced options (initially hidden)
         self.advanced_frame = ttk.LabelFrame(main_frame, text="⚙️ Advanced Options", padding=10)
 
-        # Bank template selection (moved to advanced)
+        # Bank template selection - responsive layout
         template_frame = ttk.Frame(self.advanced_frame)
         template_frame.pack(fill="x", pady=5)
-
-        ttk.Label(template_frame, text="Bank Template:").pack(side="left", padx=(0, 10))
+        
+        template_frame.grid_columnconfigure(1, weight=1)
+        
+        ttk.Label(template_frame, text="Bank Template:").grid(row=0, column=0, sticky="w", padx=(0, 10))
         self.template_var = tk.StringVar()
         self.template_combo = ttk.Combobox(template_frame, textvariable=self.template_var,
-                                          state="readonly", width=30)
-        self.template_combo.pack(side="left", padx=(0, 10))
+                                          state="readonly")
+        self.template_combo.grid(row=0, column=1, sticky="ew")
         self.template_combo.bind('<<ComboboxSelected>>', self.on_template_selected)
 
         # File format options (moved to advanced)
@@ -138,12 +167,12 @@ class ImportFrame(ttk.Frame):
                                    values=["Auto-detect", "CSV", "QIF"], width=15, state="readonly")
         format_combo.pack(side="left", padx=5)
 
-        # Delimiter options (moved to advanced)
+        # Delimiter options - responsive layout
         ttk.Label(format_frame, text="Delimiter:").pack(side="left", padx=5)
         self.delimiter_var = tk.StringVar(value="Auto-detect")
         delimiter_combo = ttk.Combobox(format_frame, textvariable=self.delimiter_var,
-                                      values=["Auto-detect", ",", ";", "Tab", "|"], width=12)
-        delimiter_combo.pack(side="left", padx=5)
+                                      values=["Auto-detect", ",", ";", "Tab", "|"])
+        delimiter_combo.pack(side="left", padx=5, fill="x", expand=True)
 
         # Has header row (moved to advanced)
         self.header_var = tk.BooleanVar(value=True)
@@ -159,6 +188,9 @@ class ImportFrame(ttk.Frame):
         # Transaction Preview frame - shows how data will look in the system
         self.preview_frame = ttk.LabelFrame(main_frame, text="📊 Transaction Preview", padding=15)
         self.preview_frame.pack(fill="both", expand=True, pady=(0, 20))
+        
+        # Set minimum height to prevent buttons from being hidden
+        self.preview_frame.configure(height=300)
 
         # Preview info
         preview_info_frame = ttk.Frame(self.preview_frame)
@@ -168,13 +200,14 @@ class ImportFrame(ttk.Frame):
                                       text="Preview shows how your transactions will appear in the system:")
         preview_info_label.pack(anchor="w")
 
-        # Transaction preview treeview - matches main transaction table
+        # Transaction preview treeview - responsive design
         preview_tree_frame = ttk.Frame(self.preview_frame)
         preview_tree_frame.pack(fill="both", expand=True)
 
         # Create columns matching the main transaction table
         self.preview_columns = ["selected", "id", "date", "type", "category", "description", "income", "expense", "balance"]
-        self.preview_tree = ttk.Treeview(preview_tree_frame, columns=self.preview_columns, show="headings", height=8)
+        # Remove fixed height for responsive design
+        self.preview_tree = ttk.Treeview(preview_tree_frame, columns=self.preview_columns, show="headings")
 
         # Define headings with icons (matching main transaction table)
         self.preview_tree.heading("selected", text="☑", anchor="center")
@@ -187,26 +220,30 @@ class ImportFrame(ttk.Frame):
         self.preview_tree.heading("expense", text="💸 Expense", anchor="e")
         self.preview_tree.heading("balance", text="💳 Balance", anchor="e")
 
-        # Define columns with appropriate widths
-        self.preview_tree.column("selected", width=50, stretch=False)
-        self.preview_tree.column("id", width=60, stretch=False)
-        self.preview_tree.column("date", width=100, stretch=False)
-        self.preview_tree.column("type", width=80, stretch=False)
-        self.preview_tree.column("category", width=120, stretch=True)
-        self.preview_tree.column("description", width=200, stretch=True)
-        self.preview_tree.column("income", width=100, stretch=False)
-        self.preview_tree.column("expense", width=100, stretch=False)
-        self.preview_tree.column("balance", width=100, stretch=False)
+        # Define columns with responsive widths
+        self.preview_tree.column("selected", width=50, minwidth=40, stretch=False)
+        self.preview_tree.column("id", width=60, minwidth=50, stretch=False)
+        self.preview_tree.column("date", width=100, minwidth=80, stretch=False)
+        self.preview_tree.column("type", width=80, minwidth=60, stretch=False)
+        self.preview_tree.column("category", width=120, minwidth=80, stretch=True)
+        self.preview_tree.column("description", width=200, minwidth=100, stretch=True)
+        self.preview_tree.column("income", width=100, minwidth=70, stretch=False)
+        self.preview_tree.column("expense", width=100, minwidth=70, stretch=False)
+        self.preview_tree.column("balance", width=100, minwidth=70, stretch=False)
 
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(preview_tree_frame, orient="vertical", command=self.preview_tree.yview)
         scrollbar_x = ttk.Scrollbar(preview_tree_frame, orient="horizontal", command=self.preview_tree.xview)
         self.preview_tree.configure(yscrollcommand=scrollbar_y.set, xscrollcommand=scrollbar_x.set)
 
-        # Pack scrollbars and treeview
-        scrollbar_y.pack(side="right", fill="y")
-        scrollbar_x.pack(side="bottom", fill="x")
-        self.preview_tree.pack(fill="both", expand=True)
+        # Grid layout for better control
+        self.preview_tree.grid(row=0, column=0, sticky="nsew")
+        scrollbar_y.grid(row=0, column=1, sticky="ns")
+        scrollbar_x.grid(row=1, column=0, sticky="ew")
+        
+        # Configure grid weights
+        preview_tree_frame.grid_rowconfigure(0, weight=1)
+        preview_tree_frame.grid_columnconfigure(0, weight=1)
 
         # Field mapping frame (moved to advanced)
         self.mapping_frame = ttk.LabelFrame(self.advanced_frame, text="Field Mapping", padding=10)
@@ -231,22 +268,24 @@ class ImportFrame(ttk.Frame):
         self.mapping_fields_frame = ttk.Frame(self.mapping_frame)
         self.mapping_fields_frame.pack(fill="x", pady=5)
 
-        # Duplicate handling (moved to advanced)
+        # Duplicate handling - responsive layout
         duplicate_frame = ttk.Frame(self.advanced_frame)
         duplicate_frame.pack(fill="x", pady=5)
-
-        ttk.Label(duplicate_frame, text="Duplicate Handling:").pack(side="left", padx=5)
+        
+        duplicate_frame.grid_columnconfigure(1, weight=1)
+        
+        ttk.Label(duplicate_frame, text="Duplicate Handling:").grid(row=0, column=0, sticky="w", padx=5)
         self.duplicate_var = tk.StringVar(value="Skip duplicates")
         duplicate_combo = ttk.Combobox(duplicate_frame, textvariable=self.duplicate_var,
                                        values=["Skip duplicates", "Replace duplicates", "Import all"],
-                                       width=20, state="readonly")
-        duplicate_combo.pack(side="left", padx=5)
+                                       state="readonly")
+        duplicate_combo.grid(row=0, column=1, sticky="ew", padx=5)
 
         # Simple import options frame
         options_frame = ttk.LabelFrame(main_frame, text="💳 Import Settings", padding=15)
         options_frame.pack(fill="x", pady=(0, 20))
 
-        # Account selection - more prominent
+        # Account selection - responsive layout
         account_frame = ttk.Frame(options_frame)
         account_frame.pack(fill="x", pady=(0, 10))
 
@@ -259,9 +298,10 @@ class ImportFrame(ttk.Frame):
         self.account_map = {account["name"]: account["id"] for account in accounts}
 
         self.account_var = tk.StringVar()
+        # Remove fixed width for responsive design
         account_combo = ttk.Combobox(account_frame, textvariable=self.account_var,
-                                    values=account_names, width=40, state="readonly")
-        account_combo.pack(anchor="w")
+                                    values=account_names, state="readonly")
+        account_combo.pack(anchor="w", fill="x")
 
         # Auto-categorization info
         auto_cat_frame = ttk.Frame(options_frame)
@@ -270,22 +310,26 @@ class ImportFrame(ttk.Frame):
         auto_cat_label = ttk.Label(auto_cat_frame, text="✨ Smart categorization will automatically assign categories based on transaction descriptions")
         auto_cat_label.pack(anchor="w")
 
-        # Import button section
+        # Import button section with responsive layout
         button_frame = ttk.Frame(main_frame)
         button_frame.pack(fill="x", pady=(0, 15))
-
+        
+        # Configure grid for responsive layout
+        button_frame.grid_columnconfigure(0, weight=1)  # Left side expands
+        button_frame.grid_columnconfigure(1, weight=0)  # Right side fixed
+        
         # Left side - advanced options
         left_buttons = ttk.Frame(button_frame)
-        left_buttons.pack(side="left")
-
+        left_buttons.grid(row=0, column=0, sticky="w", padx=(0, 10))
+        
         # Manage Rules button (moved to advanced area)
         self.rules_button = ttk.Button(left_buttons, text="📋 Manage Rules",
                                       command=self.open_rules_manager, bootstyle=SECONDARY)
-
+        
         # Right side - main action
         right_buttons = ttk.Frame(button_frame)
-        right_buttons.pack(side="right")
-
+        right_buttons.grid(row=0, column=1, sticky="e")
+        
         self.import_button = ttk.Button(right_buttons, text="📥 Import Transactions",
                                         command=self.smart_import_transactions,
                                         bootstyle=SUCCESS, state="disabled")
@@ -899,6 +943,11 @@ class ImportFrame(ttk.Frame):
         # Create mapping grid
         mapping_grid = ttk.Frame(self.mapping_fields_frame)
         mapping_grid.pack(fill="x", padx=10, pady=5)
+        
+        # Configure grid columns for responsiveness
+        mapping_grid.grid_columnconfigure(0, weight=1)  # CSV field
+        mapping_grid.grid_columnconfigure(1, weight=1)  # Transaction field
+        mapping_grid.grid_columnconfigure(2, weight=2)  # Sample value (more space)
 
         # Column headers
         ttk.Label(mapping_grid, text="CSV Field").grid(row=0, column=0, sticky="w", padx=5, pady=2)
@@ -917,11 +966,11 @@ class ImportFrame(ttk.Frame):
             # CSV field name
             ttk.Label(mapping_grid, text=header).grid(row=i+1, column=0, sticky="w", padx=5, pady=2)
 
-            # Transaction field dropdown
+            # Transaction field dropdown - responsive width
             self.mapping_vars[header] = tk.StringVar(value="Ignore")
             field_combo = ttk.Combobox(mapping_grid, textvariable=self.mapping_vars[header],
-                                       values=transaction_fields, width=20, state="readonly")
-            field_combo.grid(row=i+1, column=1, sticky="w", padx=5, pady=2)
+                                       values=transaction_fields, state="readonly")
+            field_combo.grid(row=i+1, column=1, sticky="ew", padx=5, pady=2)
 
             # Sample value
             sample_value = self.preview_data[0][i] if self.preview_data and i < len(self.preview_data[0]) else ""

@@ -9,9 +9,10 @@ from ttkbootstrap.scrolled import ScrolledFrame
 
 from model.invoice_template import InvoiceTemplate
 from utils.pdf_generator import InvoicePDFGenerator
+from utils.responsive_utils import ResponsiveFrame
 
 
-class InvoiceTemplateFrame(ttk.Frame):
+class InvoiceTemplateFrame(ResponsiveFrame):
     """Frame for managing invoice templates"""
 
     def __init__(self, parent, company_name, db_path, close_callback):
@@ -273,7 +274,7 @@ class InvoiceTemplateFrame(ttk.Frame):
 
         ttk.Label(payment_info_frame, text="Payment Info:", width=15).pack(side="top", anchor="nw")
         self.payment_info_var = tk.StringVar()
-        payment_info_text = ttk.Text(payment_info_frame, height=3, width=50)
+        payment_info_text = ttk.Text(payment_info_frame, height=3)
         payment_info_text.pack(fill="x", expand=True, pady=(5, 0))
 
         # Connect text widget to StringVar
@@ -288,7 +289,7 @@ class InvoiceTemplateFrame(ttk.Frame):
 
         ttk.Label(footer_frame, text="Footer Text:", width=15).pack(side="top", anchor="nw")
         self.footer_text_var = tk.StringVar()
-        footer_text = ttk.Text(footer_frame, height=2, width=50)
+        footer_text = ttk.Text(footer_frame, height=2)
         footer_text.pack(fill="x", expand=True, pady=(5, 0))
 
         # Connect text widget to StringVar
