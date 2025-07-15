@@ -20,6 +20,9 @@ from version_info import VersionInfo
 # Import font management
 from utils.font_manager import get_font_manager
 
+# Import activity logging
+from utils.activity_logger import log_user_login, log_user_logout, log_company_selection, log_system_startup
+
 # Import database migration utility
 try:
     from utils.database_migration import DatabaseMigration
@@ -121,6 +124,9 @@ class CashbookApp:
             self.current_user = username
             self.current_role = role
 
+            # Log successful login
+            log_user_login(username, self.db.users_db)
+
             if role == "Admin":
                 self.show_admin_dashboard()
             else:
@@ -131,6 +137,10 @@ class CashbookApp:
         return False
 
     def logout(self):
+        # Log logout before clearing user info
+        if self.current_user:
+            log_user_logout(self.current_user, self.db.users_db)
+        
         self.current_user = None
         self.current_role = None
         self.current_company = None
@@ -140,7 +150,7 @@ class CashbookApp:
     def show_admin_dashboard(self):
         # Create admin dashboard if it doesn't exist
         if "admin_dashboard" not in self.main_app.screens:
-            admin_frame = AdminFrame(self.main_app, self.current_user, self.logout, self.db)
+            admin_frame = AdminFrame(self.main_app, self.current_user, self.logout, self.db, self)
             self.main_app.add_screen("admin_dashboard", admin_frame)
 
         # Show admin dashboard
@@ -250,6 +260,10 @@ class CashbookApp:
         # Set current company and create transaction manager
         self.current_company = company_name
         self.transaction_manager = TransactionManager(db_name)
+        
+        # Log company selection activity
+        if self.current_user:
+            log_company_selection(self.current_user, company_name, self.db.users_db)
 
         # Create company frame
         company_key = f"company_{company_name}"
@@ -316,6 +330,9 @@ if __name__ == "__main__":
     root.minsize(800, 600)  # Set minimum window size
 
     app = CashbookApp(root)
+    
+    # Log system startup
+    log_system_startup(app.db.users_db)
 
     root.mainloop()
 

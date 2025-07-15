@@ -33,6 +33,9 @@ class CompanyFrame(ResponsiveFrame):
         self.load_transactions()
         self.update_summary()
         self.setup_keyboard_shortcuts()
+        
+        # Setup responsive behavior for window resize
+        self.bind("<Configure>", self.on_window_resize)
 
     def load_icon(self, path, size=None):
         """Load an icon from the specified path and resize if needed"""
@@ -153,6 +156,177 @@ class CompanyFrame(ResponsiveFrame):
         }
         return context_map.get(button_text, "dashboard")
 
+    def setup_responsive_toolbar(self):
+        """Setup responsive behavior for the toolbar"""
+        # Configure the toolbar frame to respond to resize events
+        self.toolbar_frame.bind("<Configure>", self.on_toolbar_resize)
+        
+        # Track current layout mode
+        self.current_layout_mode = "normal"  # "normal", "compact", "minimal"
+        
+        # Group sizes for responsive calculations
+        self.group_min_widths = {
+            "Transaction": 200,
+            "Data Management": 250, 
+            "Operations": 450,
+            "Analysis": 150,
+            "Import/Export": 300,
+            "Help": 80
+        }
+
+    def on_toolbar_resize(self, event=None):
+        """Handle toolbar resize events to apply responsive layout"""
+        if event and event.widget == self.toolbar_frame:
+            # Get current width
+            current_width = self.toolbar_frame.winfo_width()
+            
+            # Determine layout mode based on available width
+            new_layout_mode = self.determine_layout_mode(current_width)
+            
+            # Apply layout if mode changed
+            if new_layout_mode != self.current_layout_mode:
+                self.current_layout_mode = new_layout_mode
+                self.apply_responsive_toolbar_layout()
+
+    def determine_layout_mode(self, width):
+        """Determine the appropriate layout mode based on available width"""
+        # Calculate total minimum width needed for all groups in one row
+        total_min_width = sum(self.group_min_widths.values()) + (len(self.toolbar_groups) * 20)  # padding
+        
+        if width >= total_min_width:
+            return "normal"      # All groups in one row
+        elif width >= total_min_width * 0.7:
+            return "compact"     # Two rows
+        else:
+            return "minimal"     # Vertical layout or very compact
+
+    def apply_responsive_toolbar_layout(self):
+        """Apply the appropriate layout based on current mode"""
+        # Clear current grid layout
+        for group in self.toolbar_groups:
+            group.grid_forget()
+        
+        # Configure toolbar frame grid
+        for i in range(10):  # Clear any existing grid configuration
+            self.toolbar_frame.grid_columnconfigure(i, weight=0)
+            self.toolbar_frame.grid_rowconfigure(i, weight=0)
+        
+        if self.current_layout_mode == "normal":
+            self.apply_normal_layout()
+        elif self.current_layout_mode == "compact":
+            self.apply_compact_layout()
+        else:
+            self.apply_minimal_layout()
+
+    def apply_normal_layout(self):
+        """Apply normal single-row layout"""
+        # Configure columns to expand proportionally
+        for i, group in enumerate(self.toolbar_groups):
+            # Configure grid weights for responsive behavior
+            if group == self.help_group:
+                # Help group stays on the right
+                self.toolbar_frame.grid_columnconfigure(i, weight=0)
+                group.grid(row=0, column=i, sticky="ew", padx=(5, 0 if i == len(self.toolbar_groups)-1 else 5), pady=2)
+            else:
+                self.toolbar_frame.grid_columnconfigure(i, weight=1)
+                group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
+
+    def apply_compact_layout(self):
+        """Apply compact two-row layout"""
+        # First row: Transaction, Data Management, Operations
+        primary_groups = [self.transaction_group, self.data_group, self.operations_group]
+        for i, group in enumerate(primary_groups):
+            self.toolbar_frame.grid_columnconfigure(i, weight=1)
+            group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
+        
+        # Second row: Analysis, Import/Export, Help
+        secondary_groups = [self.analysis_group, self.import_export_group, self.help_group]
+        for i, group in enumerate(secondary_groups):
+            self.toolbar_frame.grid_columnconfigure(i, weight=1 if group != self.help_group else 0)
+            group.grid(row=1, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
+
+    def apply_minimal_layout(self):
+        """Apply minimal vertical or very compact layout"""
+        # Stack groups vertically in pairs
+        row = 0
+        for i in range(0, len(self.toolbar_groups), 2):
+            # Two groups per row
+            group1 = self.toolbar_groups[i]
+            self.toolbar_frame.grid_columnconfigure(0, weight=1)
+            group1.grid(row=row, column=0, sticky="ew", padx=(0, 5), pady=2)
+            
+            if i + 1 < len(self.toolbar_groups):
+                group2 = self.toolbar_groups[i + 1]
+                self.toolbar_frame.grid_columnconfigure(1, weight=1 if group2 != self.help_group else 0)
+                group2.grid(row=row, column=1, sticky="ew", padx=(5, 0), pady=2)
+            
+            row += 1
+
+    def on_window_resize(self, event=None):
+        """Handle main window resize to trigger toolbar responsive layout"""
+        # Only trigger if this is the main frame resize, not child widgets
+        if event and event.widget == self:
+            # Schedule a toolbar layout check after a short delay to avoid excessive calls
+            self.after_idle(self.check_toolbar_layout)
+
+    def check_toolbar_layout(self):
+        """Force a check of toolbar layout"""
+        try:
+            # Trigger a toolbar resize check
+            self.on_toolbar_resize(type('Event', (), {'widget': self.toolbar_frame})())
+            # Also check summary layout
+            self.check_summary_layout()
+            # Check search layout if visible
+            if self.search_panel_visible:
+                self.check_search_layout()
+        except Exception as e:
+            print(f"Error checking toolbar layout: {e}")
+    
+    def check_search_layout(self):
+        """Check and apply responsive layout for search panel"""
+        try:
+            # Get current width
+            current_width = self.search_frame.winfo_width()
+            
+            # Hide quick search buttons on very small screens
+            if current_width < 800:
+                self.quick_search_frame.pack_forget()
+            else:
+                self.quick_search_frame.pack(side="left", padx=10)
+        except Exception as e:
+            print(f"Error checking search layout: {e}")
+
+    def check_summary_layout(self):
+        """Check and apply responsive layout for summary section"""
+        try:
+            # Get current width
+            current_width = self.summary_frame.winfo_width()
+            
+            # Determine if we need vertical layout for summary (very small screens)
+            if current_width < 600:  # Very small screens
+                self.apply_vertical_summary_layout()
+            else:
+                self.apply_horizontal_summary_layout()
+        except Exception as e:
+            print(f"Error checking summary layout: {e}")
+
+    def apply_horizontal_summary_layout(self):
+        """Apply horizontal layout for summary components"""
+        for i, component in enumerate(self.summary_components):
+            component.grid(row=0, column=i, sticky="ew", 
+                          padx=(0 if i == 0 else 5, 0 if i == len(self.summary_components)-1 else 5), 
+                          pady=2)
+
+    def apply_vertical_summary_layout(self):
+        """Apply vertical layout for summary components on very small screens"""
+        for i, component in enumerate(self.summary_components):
+            component.grid(row=i, column=0, sticky="ew", padx=5, pady=2)
+            self.summary_frame.grid_columnconfigure(0, weight=1)
+
+    def force_responsive_update(self):
+        """Force a complete responsive layout update - useful for external calls"""
+        self.after_idle(self.check_toolbar_layout)
+
     def toggle_search_panel(self):
         """Toggle the visibility of the search panel"""
         self.search_panel_visible = not self.search_panel_visible
@@ -269,116 +443,132 @@ class CompanyFrame(ResponsiveFrame):
                                  command=self.close_callback, bootstyle=DANGER)
         close_button.pack(side="left", padx=5)
 
-        # Summary frame
-        summary_frame = ttk.Frame(main_frame)
-        summary_frame.pack(fill="x", pady=(0, 10))
+        # Summary frame with responsive grid
+        self.summary_frame = ttk.Frame(main_frame)
+        self.summary_frame.pack(fill="x", pady=(0, 10))
+
+        # Configure responsive grid for summary
+        self.summary_frame.grid_columnconfigure(0, weight=1)
+        self.summary_frame.grid_columnconfigure(1, weight=1)
+        self.summary_frame.grid_columnconfigure(2, weight=1)
 
         # Income
-        income_frame = ttk.LabelFrame(summary_frame, text="Income", bootstyle=SUCCESS)
-        income_frame.pack(side="left", fill="x", expand=True, padx=(0, 5))
+        self.income_frame = ttk.LabelFrame(self.summary_frame, text="Income", bootstyle=SUCCESS)
+        self.income_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=2)
 
-        self.income_label = ttk.Label(income_frame, text="$0.00", font=("Segoe UI", 14, "bold"), foreground="green")
+        self.income_label = ttk.Label(self.income_frame, text="$0.00", font=("Segoe UI", 14, "bold"), foreground="green")
         self.income_label.pack(pady=10)
 
         # Expenses
-        expenses_frame = ttk.LabelFrame(summary_frame, text="Expenses", bootstyle=DANGER)
-        expenses_frame.pack(side="left", fill="x", expand=True, padx=5)
+        self.expenses_frame = ttk.LabelFrame(self.summary_frame, text="Expenses", bootstyle=DANGER)
+        self.expenses_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
 
-        self.expenses_label = ttk.Label(expenses_frame, text="$0.00", font=("Segoe UI", 14, "bold"), foreground="red")
+        self.expenses_label = ttk.Label(self.expenses_frame, text="$0.00", font=("Segoe UI", 14, "bold"), foreground="red")
         self.expenses_label.pack(pady=10)
 
         # Balance
-        balance_frame = ttk.LabelFrame(summary_frame, text="Balance", bootstyle=INFO)
-        balance_frame.pack(side="left", fill="x", expand=True, padx=(5, 0))
+        self.balance_frame = ttk.LabelFrame(self.summary_frame, text="Balance", bootstyle=INFO)
+        self.balance_frame.grid(row=0, column=2, sticky="ew", padx=(5, 0), pady=2)
 
-        self.balance_label = ttk.Label(balance_frame, text="$0.00", font=("Segoe UI", 14, "bold"))
+        self.balance_label = ttk.Label(self.balance_frame, text="$0.00", font=("Segoe UI", 14, "bold"))
         self.balance_label.pack(pady=10)
+        
+        # Store summary components for responsive behavior
+        self.summary_components = [self.income_frame, self.expenses_frame, self.balance_frame]
 
-        # Button toolbar frame
+        # Button toolbar frame with responsive grid
         self.toolbar_frame = ttk.Frame(main_frame)
         self.toolbar_frame.pack(fill="x", pady=10)
+        
+        # Configure responsive grid for toolbar
+        self.setup_responsive_toolbar()
 
-        # Create button groups
-        transaction_group = ttk.LabelFrame(self.toolbar_frame, text="Transaction", padding=(5, 0, 5, 5))
-        transaction_group.pack(side="left", padx=(0, 10), fill="y")
-
-        data_group = ttk.LabelFrame(self.toolbar_frame, text="Data Management", padding=(5, 0, 5, 5))
-        data_group.pack(side="left", padx=(0, 10), fill="y")
-
-        operations_group = ttk.LabelFrame(self.toolbar_frame, text="Operations", padding=(5, 0, 5, 5))
-        operations_group.pack(side="left", padx=(0, 10), fill="y")
-
-        analysis_group = ttk.LabelFrame(self.toolbar_frame, text="Analysis", padding=(5, 0, 5, 5))
-        analysis_group.pack(side="left", padx=(0, 10), fill="y")
-
-        import_export_group = ttk.LabelFrame(self.toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
-        import_export_group.pack(side="left", padx=(0, 10), fill="y")
+        # Create button groups with responsive layout
+        self.transaction_group = ttk.LabelFrame(self.toolbar_frame, text="Transaction", padding=(5, 0, 5, 5))
+        self.data_group = ttk.LabelFrame(self.toolbar_frame, text="Data Management", padding=(5, 0, 5, 5))
+        self.operations_group = ttk.LabelFrame(self.toolbar_frame, text="Operations", padding=(5, 0, 5, 5))
+        self.analysis_group = ttk.LabelFrame(self.toolbar_frame, text="Analysis", padding=(5, 0, 5, 5))
+        self.import_export_group = ttk.LabelFrame(self.toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
+        self.help_group = ttk.LabelFrame(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
+        
+        # Store groups for responsive layout
+        self.toolbar_groups = [
+            self.transaction_group,
+            self.data_group, 
+            self.operations_group,
+            self.analysis_group,
+            self.import_export_group,
+            self.help_group
+        ]
+        
+        # Apply initial responsive layout
+        self.apply_responsive_toolbar_layout()
+        
+        # Schedule an initial layout check after the UI is fully constructed
+        self.after(100, self.check_toolbar_layout)
 
         # Transaction Management Group
-        self.create_toolbar_button(transaction_group, self.add_icon, "Add", self.add_transaction,
+        self.create_toolbar_button(self.transaction_group, self.add_icon, "Add", self.add_transaction,
                                   "Add a new transaction", bootstyle=SUCCESS)
 
-        self.create_toolbar_button(transaction_group, self.edit_icon, "Edit", self.edit_transaction,
+        self.create_toolbar_button(self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
                                   "Edit the selected transaction")
 
-        self.create_toolbar_button(transaction_group, self.delete_icon, "Delete", self.delete_transaction,
+        self.create_toolbar_button(self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
                                   "Delete the selected transaction", bootstyle=DANGER)
 
         # Data Management Group
-        self.create_toolbar_button(data_group, self.accounts_icon, "Accounts", self.manage_accounts,
+        self.create_toolbar_button(self.data_group, self.accounts_icon, "Accounts", self.manage_accounts,
                                   "Manage bank accounts and credit cards")
 
-        self.create_toolbar_button(data_group, self.categories_icon, "Categories", self.manage_categories,
+        self.create_toolbar_button(self.data_group, self.categories_icon, "Categories", self.manage_categories,
                                   "Manage income and expense categories")
 
-        self.create_toolbar_button(data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
+        self.create_toolbar_button(self.data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
                                   "View account dashboard with balances and statistics")
 
         # Financial Operations Group
-        self.create_toolbar_button(operations_group, self.journal_icon, "Journal", self.open_journal_entry,
+        self.create_toolbar_button(self.operations_group, self.journal_icon, "Journal", self.open_journal_entry,
                                   "Create journal entries for accounting adjustments")
 
-        self.create_toolbar_button(operations_group, self.reconcile_icon, "Reconcile", self.open_reconciliation,
+        self.create_toolbar_button(self.operations_group, self.reconcile_icon, "Reconcile", self.open_reconciliation,
                                   "Reconcile accounts with bank statements")
 
-        self.create_toolbar_button(operations_group, self.split_icon, "Splits", self.open_split_management,
+        self.create_toolbar_button(self.operations_group, self.split_icon, "Splits", self.open_split_management,
                                   "Manage split transactions", bootstyle=INFO)
 
-        self.create_toolbar_button(operations_group, self.bill_icon, "Bills", self.open_bills_dashboard,
+        self.create_toolbar_button(self.operations_group, self.bill_icon, "Bills", self.open_bills_dashboard,
                                   "Manage bills and recurring payments", bootstyle=WARNING)
 
-        self.create_toolbar_button(operations_group, self.invoice_icon, "Invoices", self.open_invoice_dashboard,
+        self.create_toolbar_button(self.operations_group, self.invoice_icon, "Invoices", self.open_invoice_dashboard,
                                   "Create and manage invoices", bootstyle=INFO)
 
-        self.create_toolbar_button(operations_group, self.reminder_icon, "Reminders", self.open_reminder_settings,
+        self.create_toolbar_button(self.operations_group, self.reminder_icon, "Reminders", self.open_reminder_settings,
                                   "Configure bill reminders and notifications")
 
         # Data Analysis Group
-        self.create_toolbar_button(analysis_group, self.report_icon, "Reports", self.open_reports,
+        self.create_toolbar_button(self.analysis_group, self.report_icon, "Reports", self.open_reports,
                                   "Generate financial reports", bootstyle=INFO)
 
-        self.create_toolbar_button(analysis_group, self.chart_icon, "Charts", self.open_charts,
+        self.create_toolbar_button(self.analysis_group, self.chart_icon, "Charts", self.open_charts,
                                   "View financial charts and visualizations", bootstyle=INFO)
 
         # Import/Export Group
-        self.create_toolbar_button(import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
+        self.create_toolbar_button(self.import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
                                   "Import transactions from bank statements")
 
-        self.create_toolbar_button(import_export_group, self.share_icon, "Share", self.share_data,
+        self.create_toolbar_button(self.import_export_group, self.share_icon, "Share", self.share_data,
                                   "Share transaction data")
 
         # Add company-level import/export buttons
-        self.create_toolbar_button(import_export_group, self.export_icon, "Export Co.", self.export_company,
+        self.create_toolbar_button(self.import_export_group, self.export_icon, "Export Co.", self.export_company,
                                   "Export complete company data for collaboration")
 
-        self.create_toolbar_button(import_export_group, self.import_icon, "Import Co.", self.import_company,
+        self.create_toolbar_button(self.import_export_group, self.import_icon, "Import Co.", self.import_company,
                                   "Import complete company data from another user")
 
         # Help Group
-        help_group = ttk.LabelFrame(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
-        help_group.pack(side="right", padx=(10, 0), fill="y")
-
-        self.create_toolbar_button(help_group, self.help_icon, "Help", self.show_help_menu,
+        self.create_toolbar_button(self.help_group, self.help_icon, "Help", self.show_help_menu,
                                   "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
 
         # Search frame - initially hidden
@@ -396,16 +586,23 @@ class CompanyFrame(ResponsiveFrame):
         search_entry = ttk.Entry(self.search_frame, textvariable=self.search_var)
         search_entry.pack(side="left", padx=5, fill="x", expand=True)
 
-        # Quick search buttons
-        quick_search_frame = ttk.Frame(self.search_frame)
-        quick_search_frame.pack(side="left", padx=10)
+        # Quick search buttons with responsive layout
+        self.quick_search_frame = ttk.Frame(self.search_frame)
+        self.quick_search_frame.pack(side="left", padx=10)
 
-        ttk.Button(quick_search_frame, text="Today",
-                  command=lambda: self.quick_search("today")).pack(side="left", padx=3)
-        ttk.Button(quick_search_frame, text="This Week",
-                  command=lambda: self.quick_search("week")).pack(side="left", padx=3)
-        ttk.Button(quick_search_frame, text="This Month",
-                  command=lambda: self.quick_search("month")).pack(side="left", padx=3)
+        # Store quick search buttons for responsive behavior
+        self.quick_search_buttons = []
+        
+        quick_search_data = [
+            ("Today", lambda: self.quick_search("today")),
+            ("This Week", lambda: self.quick_search("week")),
+            ("This Month", lambda: self.quick_search("month"))
+        ]
+        
+        for text, command in quick_search_data:
+            btn = ttk.Button(self.quick_search_frame, text=text, command=command)
+            btn.pack(side="left", padx=3)
+            self.quick_search_buttons.append(btn)
 
         # Filter frame - initially hidden
         self.filter_frame = ttk.LabelFrame(main_frame, text="Filters", padding=10)
