@@ -14,6 +14,8 @@ a = Analysis(
         # Include all necessary data files
         ('../resources', 'resources'),  # Resources folder with images, icons, etc.
         ('../resources/icons', 'resources/icons'),  # Icons subfolder
+        ('../assets', 'assets'),        # Assets folder with fonts
+        ('../assets/fonts', 'assets/fonts'),  # Fonts subfolder
         # Include specific database files that should be bundled
         ('../users.db', '.'),           # Users database
         ('../settings.db', '.'),        # Settings database
@@ -114,6 +116,8 @@ a = Analysis(
         'utils.bank_statement_importer',
         'utils.import_handlers',
         'utils.export_handlers',
+        'utils.font_manager',
+        'utils.font_helper',
     ],
     hookspath=[],
     hooksconfig={},

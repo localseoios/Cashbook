@@ -17,6 +17,9 @@ from view.main_app import MainApplication
 from view.reports_frame import ReportsFrame
 from version_info import VersionInfo
 
+# Import font management
+from utils.font_manager import get_font_manager
+
 # Import database migration utility
 try:
     from utils.database_migration import DatabaseMigration
@@ -33,6 +36,10 @@ except ImportError:
 class CashbookApp:
     def __init__(self, root):
         self.root = root
+        
+        # Initialize font manager early
+        self.font_manager = get_font_manager()
+        
         self.db = Database()
         self.current_user = None
         self.current_role = None

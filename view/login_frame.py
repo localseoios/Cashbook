@@ -23,6 +23,9 @@ except ImportError:
         """Fallback function if import fails"""
         return os.path.join(os.path.abspath("."), relative_path)
 
+# Import font management
+from utils.font_helper import FontHelper
+
 
 class LoginFrame(ttk.Frame):
     """Login screen as a frame instead of a standalone window"""
@@ -65,7 +68,7 @@ class LoginFrame(ttk.Frame):
         title_label = ttk.Label(
             self.frame,
             text="Cashbook Login",
-            font=("Segoe UI", 18, "bold"),
+            font=FontHelper.get_segoe_ui_font(18, "bold"),
             foreground=self.PRIMARY,
             style='TLabel'
         )
@@ -75,29 +78,29 @@ class LoginFrame(ttk.Frame):
         username_label = ttk.Label(
             self.frame,
             text="Username",
-            font=("Segoe UI", 11),
+            font=FontHelper.get_segoe_ui_font(11),
             style='TLabel'
         )
         username_label.pack(anchor="w", pady=(5, 2))
         
-        self.username_entry = ttk.Entry(self.frame, font=("Segoe UI", 11))
+        self.username_entry = ttk.Entry(self.frame, font=FontHelper.get_segoe_ui_font(11))
         self.username_entry.pack(fill="x", pady=(0, 15))
         
         # --- Password Field ---
         password_label = ttk.Label(
             self.frame,
             text="Password",
-            font=("Segoe UI", 11),
+            font=FontHelper.get_segoe_ui_font(11),
             style='TLabel'
         )
         password_label.pack(anchor="w", pady=(5, 2))
         
-        self.password_entry = ttk.Entry(self.frame, show="•", font=("Segoe UI", 11))
+        self.password_entry = ttk.Entry(self.frame, show="•", font=FontHelper.get_segoe_ui_font(11))
         self.password_entry.pack(fill="x", pady=(0, 15))
         
         # --- Remember Me Checkbox ---
         self.remember_var = tk.BooleanVar(value=False)
-        self.style.configure('TCheckbutton', font=("Segoe UI", 10), background=self.BACKGROUND_WHITE)
+        self.style.configure('TCheckbutton', font=FontHelper.get_segoe_ui_font(10), background=self.BACKGROUND_WHITE)
         remember_check = ttk.Checkbutton(
             self.frame,
             text="Remember me",
@@ -120,7 +123,7 @@ class LoginFrame(ttk.Frame):
         version_label = ttk.Label(
             self.frame,
             text="Version 1.0.0",
-            font=("Segoe UI", 9),
+            font=FontHelper.get_segoe_ui_font(9),
             foreground=self.SECONDARY_TEXT,
             style='TLabel'
         )
