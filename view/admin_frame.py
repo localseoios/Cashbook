@@ -99,7 +99,16 @@ class AdminFrame(ResponsiveFrame):
                        background=card_color,
                        relief="solid",
                        borderwidth=1,
-                       bordercolor="#E0E0E0")
+                       bordercolor="#E0E0E0",
+                       padding=10)
+        
+        # Card frame style for better visibility
+        style.configure("Card.TFrame", 
+                       background=card_color,
+                       relief="solid",
+                       borderwidth=1,
+                       bordercolor="#E0E0E0",
+                       padding=10)
         
         # Navigation button styles
         style.configure("NavButton.TButton",
@@ -639,20 +648,23 @@ class AdminFrame(ResponsiveFrame):
         # Add user button
         add_btn = ttk.Button(btn_frame, text="Add New User", 
                             command=self.show_add_user_wizard,
-                            bootstyle="success")
-        add_btn.pack(side="left", padx=(0, 10), ipadx=15)
+                            bootstyle="success",
+                            width=15)
+        add_btn.pack(side="left", padx=(0, 10), pady=5)
         
         # Import users button
         import_btn = ttk.Button(btn_frame, text="Import Users", 
                                command=self.import_users,
-                               bootstyle="info-outline")
-        import_btn.pack(side="left", padx=(0, 10), ipadx=15)
+                               bootstyle="info-outline",
+                               width=13)
+        import_btn.pack(side="left", padx=(0, 10), pady=5)
         
         # Export users button
         export_btn = ttk.Button(btn_frame, text="Export Users", 
                                command=self.export_users,
-                               bootstyle="secondary-outline")
-        export_btn.pack(side="left", ipadx=15)
+                               bootstyle="secondary-outline",
+                               width=13)
+        export_btn.pack(side="left", pady=5)
 
     def create_user_list(self):
         """Create user list with modern card-based interface"""
@@ -663,8 +675,9 @@ class AdminFrame(ResponsiveFrame):
         # Instructions for users
         instructions = ttk.Label(list_frame, 
                                text="💡 Double-click on a user to edit • Right-click for more options",
-                               font=("Segoe UI", 9), foreground="#666666")
-        instructions.pack(pady=(0, 10))
+                               font=("Segoe UI", 9), foreground="#666666",
+                               wraplength=800)
+        instructions.pack(pady=(0, 10), anchor="w")
         
         # User cards container with responsive layout
         self.user_cards_container = ttk.Frame(list_frame)
@@ -1100,20 +1113,23 @@ class AdminFrame(ResponsiveFrame):
         # Add company button
         add_btn = ttk.Button(btn_frame, text="Create New Company", 
                             command=self.show_add_company_wizard,
-                            bootstyle="success")
-        add_btn.pack(side="left", padx=(0, 10), ipadx=15)
+                            bootstyle="success",
+                            width=18)
+        add_btn.pack(side="left", padx=(0, 10), pady=5)
         
         # Import company button
         import_btn = ttk.Button(btn_frame, text="Import Company", 
                                command=self.import_company,
-                               bootstyle="info-outline")
-        import_btn.pack(side="left", padx=(0, 10), ipadx=15)
+                               bootstyle="info-outline",
+                               width=15)
+        import_btn.pack(side="left", padx=(0, 10), pady=5)
         
         # Archive companies button
         archive_btn = ttk.Button(btn_frame, text="Archive Companies", 
                                command=self.archive_companies,
-                               bootstyle="secondary-outline")
-        archive_btn.pack(side="left", ipadx=15)
+                               bootstyle="secondary-outline",
+                               width=17)
+        archive_btn.pack(side="left", pady=5)
 
     def create_company_list(self):
         """Create company list with modern card-based interface"""
@@ -1124,8 +1140,9 @@ class AdminFrame(ResponsiveFrame):
         # Instructions for companies
         instructions = ttk.Label(list_frame, 
                                text="💡 Double-click on a company to open dashboard • Right-click for more options",
-                               font=("Segoe UI", 9), foreground="#666666")
-        instructions.pack(pady=(0, 10))
+                               font=("Segoe UI", 9), foreground="#666666",
+                               wraplength=800)
+        instructions.pack(pady=(0, 10), anchor="w")
         
         # Company cards container with responsive layout
         self.company_cards_container = ttk.Frame(list_frame)
@@ -3357,24 +3374,185 @@ class AdminFrame(ResponsiveFrame):
         for item in self.backup_tree.get_children():
             self.backup_tree.delete(item)
         
-        # Sample backup history - replace with actual data
-        backup_history = [
-            ("2024-01-15 14:30:15", "125 MB", "Full", "Completed"),
-            ("2024-01-14 14:30:10", "118 MB", "Full", "Completed"),
-            ("2024-01-13 14:30:05", "115 MB", "Full", "Completed"),
-            ("2024-01-12 14:30:00", "112 MB", "Full", "Completed"),
-            ("2024-01-11 14:29:58", "110 MB", "Full", "Completed"),
-        ]
+        # Load actual backup files from backup directory
+        backup_history = self.get_actual_backup_history()
         
-        for date, size, backup_type, status in backup_history:
-            self.backup_tree.insert("", "end", values=(date, size, backup_type, status))
+        if not backup_history:
+            # If no backups exist, show a message
+            self.backup_tree.insert("", "end", values=("No backups found", "-", "-", "Ready"))
+        else:
+            for date, size, backup_type, status in backup_history:
+                self.backup_tree.insert("", "end", values=(date, size, backup_type, status))
+    
+    def get_actual_backup_history(self):
+        """Get actual backup files from backup directory"""
+        import os
+        import glob
+        from datetime import datetime
+        
+        backup_history = []
+        
+        try:
+            # Get backup directory from settings
+            backup_dir = self.get_backup_directory()
+            
+            if not os.path.exists(backup_dir):
+                return backup_history
+            
+            # Look for backup files (*.db, *.backup, *.sql, *.zip)
+            backup_patterns = [
+                os.path.join(backup_dir, "*.db"),
+                os.path.join(backup_dir, "*.backup"),
+                os.path.join(backup_dir, "*.sql"),
+                os.path.join(backup_dir, "*.zip"),
+                os.path.join(backup_dir, "backup_*.db"),
+                os.path.join(backup_dir, "*_backup.db"),
+            ]
+            
+            backup_files = []
+            for pattern in backup_patterns:
+                backup_files.extend(glob.glob(pattern))
+            
+            # Sort by modification time (newest first)
+            backup_files.sort(key=lambda x: os.path.getmtime(x), reverse=True)
+            
+            for file_path in backup_files:
+                try:
+                    # Get file stats
+                    stat = os.stat(file_path)
+                    file_size = stat.st_size
+                    mod_time = datetime.fromtimestamp(stat.st_mtime)
+                    
+                    # Format file size
+                    if file_size < 1024:
+                        size_str = f"{file_size} B"
+                    elif file_size < 1024 * 1024:
+                        size_str = f"{file_size / 1024:.1f} KB"
+                    else:
+                        size_str = f"{file_size / (1024 * 1024):.1f} MB"
+                    
+                    # Format date
+                    date_str = mod_time.strftime("%Y-%m-%d %H:%M:%S")
+                    
+                    # Determine backup type
+                    file_name = os.path.basename(file_path).lower()
+                    if "full" in file_name or file_name.endswith(".db"):
+                        backup_type = "Full"
+                    elif "incremental" in file_name:
+                        backup_type = "Incremental"
+                    else:
+                        backup_type = "Auto"
+                    
+                    backup_history.append((date_str, size_str, backup_type, "Completed"))
+                    
+                except Exception as e:
+                    print(f"Error processing backup file {file_path}: {e}")
+                    continue
+                    
+        except Exception as e:
+            print(f"Error loading backup history: {e}")
+            
+        return backup_history
+    
+    def get_backup_directory(self):
+        """Get backup directory from settings"""
+        try:
+            # Try to load from settings file
+            if hasattr(self, 'backup_location_var') and self.backup_location_var.get():
+                return self.backup_location_var.get()
+            
+            # Try to load from admin_settings.json
+            import json
+            try:
+                with open('admin_settings.json', 'r') as f:
+                    settings = json.load(f)
+                    backup_dir = settings.get('backup_location', '')
+                    if backup_dir and os.path.exists(backup_dir):
+                        return backup_dir
+            except:
+                pass
+            
+            # Default backup directory
+            default_backup_dir = os.path.join(os.getcwd(), "backups")
+            if not os.path.exists(default_backup_dir):
+                os.makedirs(default_backup_dir, exist_ok=True)
+            return default_backup_dir
+            
+        except Exception as e:
+            print(f"Error getting backup directory: {e}")
+            return os.path.join(os.getcwd(), "backups")
 
     def create_backup_now(self):
         """Create an immediate backup"""
         if messagebox.askyesno("Create Backup", "This will create a backup of all your data. Continue?"):
-            # Show progress dialog
-            progress_dialog = BackupProgressDialog(self)
-            progress_dialog.show()
+            try:
+                # Create backup
+                backup_result = self.perform_backup()
+                if backup_result:
+                    messagebox.showinfo("Backup Complete", 
+                                      f"Backup created successfully!\n\nLocation: {backup_result}")
+                    # Reload backup history to show new backup
+                    self.load_backup_history()
+                else:
+                    messagebox.showerror("Backup Failed", "Failed to create backup. Please check logs for details.")
+            except Exception as e:
+                messagebox.showerror("Backup Error", f"Error creating backup: {str(e)}")
+    
+    def perform_backup(self):
+        """Perform the actual backup operation"""
+        import shutil
+        from datetime import datetime
+        
+        try:
+            # Get backup directory
+            backup_dir = self.get_backup_directory()
+            
+            # Create backup filename with timestamp
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_filename = f"cashbook_backup_{timestamp}.db"
+            backup_path = os.path.join(backup_dir, backup_filename)
+            
+            # Find all database files to backup
+            db_files = []
+            
+            # Main databases
+            if os.path.exists("users.db"):
+                db_files.append(("users.db", "users_backup.db"))
+            if os.path.exists("company.db"):
+                db_files.append(("company.db", "company_backup.db"))
+            if os.path.exists("settings.db"):
+                db_files.append(("settings.db", "settings_backup.db"))
+            
+            # Company-specific databases
+            import glob
+            company_dbs = glob.glob("*.db")
+            for db_file in company_dbs:
+                if db_file not in ["users.db", "company.db", "settings.db"]:
+                    db_files.append((db_file, f"company_{db_file}"))
+            
+            if not db_files:
+                print("No database files found to backup")
+                return None
+            
+            # Create a combined backup
+            combined_backup_path = os.path.join(backup_dir, f"full_backup_{timestamp}.zip")
+            
+            import zipfile
+            with zipfile.ZipFile(combined_backup_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+                for source_file, archive_name in db_files:
+                    if os.path.exists(source_file):
+                        zipf.write(source_file, archive_name)
+                
+                # Also backup admin settings
+                if os.path.exists("admin_settings.json"):
+                    zipf.write("admin_settings.json", "admin_settings.json")
+            
+            print(f"Backup created: {combined_backup_path}")
+            return combined_backup_path
+            
+        except Exception as e:
+            print(f"Error creating backup: {e}")
+            return None
 
     def schedule_backup(self):
         """Schedule automatic backups"""
@@ -3791,10 +3969,13 @@ class AdminFrame(ResponsiveFrame):
         
         if new_password:
             try:
+                import hashlib
+                hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
+                
                 conn = sqlite3.connect(self.db.users_db)
                 cursor = conn.cursor()
                 cursor.execute("UPDATE users SET password = ? WHERE username = ?", 
-                             (new_password, username))
+                             (hashed_password, username))
                 conn.commit()
                 conn.close()
                 
@@ -3844,7 +4025,7 @@ class UserWizardDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Add New User")
-        self.dialog.geometry("550x500")
+        self.dialog.geometry("550x520")
         self.dialog.resizable(False, False)
         
         # Center the dialog
@@ -3905,9 +4086,9 @@ class UserWizardDialog:
                                  values=["user", "admin"], state="readonly", font=("Segoe UI", 11))
         role_combo.pack(fill="x", pady=(5, 0))
         
-        # Buttons section with better visibility
+        # Buttons section with better visibility - always at bottom
         button_section = ttk.Frame(main_frame)
-        button_section.pack(fill="x", pady=(20, 0))
+        button_section.pack(side="bottom", fill="x", pady=(20, 10))
         
         # Button container with background
         button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
@@ -3922,12 +4103,14 @@ class UserWizardDialog:
         spacer.pack(side="left", fill="x", expand=True)
         
         cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
-        cancel_btn.pack(side="right", padx=(15, 0), ipadx=15)
+                               command=self.cancel, bootstyle="secondary",
+                               width=12)
+        cancel_btn.pack(side="right", padx=(15, 0), pady=5)
         
         create_btn = ttk.Button(button_frame, text="Create User", 
-                               command=self.create_user, bootstyle="success")
-        create_btn.pack(side="right", ipadx=15)
+                               command=self.create_user, bootstyle="success",
+                               width=12)
+        create_btn.pack(side="right", pady=5)
         
         # Focus on username
         username_entry.focus()
@@ -3991,7 +4174,7 @@ class CompanyWizardDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Create New Company")
-        self.dialog.geometry("650x600")
+        self.dialog.geometry("650x620")
         self.dialog.resizable(False, False)
         
         # Center the dialog
@@ -4060,9 +4243,9 @@ class CompanyWizardDialog:
         email_entry = ttk.Entry(email_frame, textvariable=self.email_var, font=("Segoe UI", 11))
         email_entry.pack(fill="x", pady=(5, 0))
         
-        # Buttons section with better visibility
+        # Buttons section with better visibility - always at bottom
         button_section = ttk.Frame(main_frame)
-        button_section.pack(fill="x", pady=(20, 0))
+        button_section.pack(side="bottom", fill="x", pady=(20, 10))
         
         # Button container with background
         button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
@@ -4077,12 +4260,14 @@ class CompanyWizardDialog:
         spacer.pack(side="left", fill="x", expand=True)
         
         cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
-        cancel_btn.pack(side="right", padx=(15, 0), ipadx=15)
+                               command=self.cancel, bootstyle="secondary",
+                               width=15)
+        cancel_btn.pack(side="right", padx=(15, 0), pady=5)
         
         create_btn = ttk.Button(button_frame, text="Create Company", 
-                               command=self.create_company, bootstyle="success")
-        create_btn.pack(side="right", ipadx=15)
+                               command=self.create_company, bootstyle="success",
+                               width=15)
+        create_btn.pack(side="right", pady=5)
         
         # Focus on company name
         company_entry.focus()
@@ -4353,7 +4538,7 @@ class UserEditDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Edit User")
-        self.dialog.geometry("550x500")
+        self.dialog.geometry("550x520")
         self.dialog.resizable(False, False)
         
         # Center the dialog
@@ -4433,9 +4618,9 @@ class UserEditDialog:
                                  values=["user", "admin"], state="readonly", font=("Segoe UI", 11))
         role_combo.pack(fill="x", pady=(5, 0))
         
-        # Buttons section with better visibility
+        # Buttons section with better visibility - always at bottom
         button_section = ttk.Frame(main_frame)
-        button_section.pack(fill="x", pady=(20, 0))
+        button_section.pack(side="bottom", fill="x", pady=(20, 10))
         
         # Button container with background
         button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
@@ -4450,12 +4635,14 @@ class UserEditDialog:
         spacer.pack(side="left", fill="x", expand=True)
         
         cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
-        cancel_btn.pack(side="right", padx=(15, 0), ipadx=10)
+                               command=self.cancel, bootstyle="secondary",
+                               width=12)
+        cancel_btn.pack(side="right", padx=(15, 0), pady=5)
         
         save_btn = ttk.Button(button_frame, text="Save Changes", 
-                             command=self.save_changes, bootstyle="success")
-        save_btn.pack(side="right", ipadx=10)
+                             command=self.save_changes, bootstyle="success",
+                             width=12)
+        save_btn.pack(side="right", pady=5)
     
     def save_changes(self):
         """Save user changes"""
@@ -4472,8 +4659,10 @@ class UserEditDialog:
             
             # Update password if provided
             if new_password:
+                import hashlib
+                hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
                 cursor.execute("UPDATE users SET password = ? WHERE username = ?", 
-                              (new_password, self.username))
+                              (hashed_password, self.username))
             
             conn.commit()
             conn.close()
@@ -4927,39 +5116,46 @@ class BackupDeletionDialog:
         # Instructions
         instructions = ttk.Label(main_frame, 
                                text="Select backup files to delete. This will permanently remove them from storage.",
-                               font=("Segoe UI", 10), foreground="#666666")
-        instructions.pack(pady=(0, 15))
+                               font=("Segoe UI", 10), foreground="#666666",
+                               wraplength=550)
+        instructions.pack(pady=(0, 15), anchor="w")
         
         # Backup list with checkboxes
         list_frame = ttk.LabelFrame(main_frame, text="Available Backups", padding=15)
         list_frame.pack(fill="both", expand=True, pady=(0, 20))
         
-        # Create backup list
+        # Create backup list from actual files
         self.backup_vars = []
-        backup_files = [
-            ("2024-01-15 14:30:15", "125 MB", "Full Backup"),
-            ("2024-01-14 14:30:10", "118 MB", "Full Backup"),
-            ("2024-01-13 14:30:05", "115 MB", "Full Backup"),
-            ("2024-01-12 14:30:00", "112 MB", "Full Backup"),
-            ("2024-01-11 14:29:58", "110 MB", "Full Backup"),
-            ("2024-01-10 14:29:55", "108 MB", "Full Backup"),
-        ]
+        self.backup_files = []
         
-        for i, (date, size, backup_type) in enumerate(backup_files):
-            backup_var = tk.BooleanVar()
-            self.backup_vars.append(backup_var)
-            
-            backup_frame = ttk.Frame(list_frame)
-            backup_frame.pack(fill="x", pady=2)
-            
-            # Checkbox
-            checkbox = ttk.Checkbutton(backup_frame, variable=backup_var)
-            checkbox.pack(side="left", padx=(0, 10))
-            
-            # Backup info
-            info_label = ttk.Label(backup_frame, text=f"{date} - {size} ({backup_type})", 
-                                 font=("Segoe UI", 10))
-            info_label.pack(side="left")
+        # Get actual backup files
+        backup_history = self.parent.get_actual_backup_history()
+        
+        if not backup_history:
+            # No backups found message
+            no_backups_label = ttk.Label(list_frame, 
+                                       text="No backup files found in the backup directory.",
+                                       font=("Segoe UI", 10), foreground="#666666")
+            no_backups_label.pack(pady=20)
+        else:
+            for i, (date, size, backup_type, status) in enumerate(backup_history):
+                backup_var = tk.BooleanVar()
+                self.backup_vars.append(backup_var)
+                
+                # Store backup file info for deletion
+                self.backup_files.append((date, size, backup_type))
+                
+                backup_frame = ttk.Frame(list_frame)
+                backup_frame.pack(fill="x", pady=2)
+                
+                # Checkbox
+                checkbox = ttk.Checkbutton(backup_frame, variable=backup_var)
+                checkbox.pack(side="left", padx=(0, 10))
+                
+                # Backup info
+                info_label = ttk.Label(backup_frame, text=f"{date} - {size} ({backup_type})", 
+                                     font=("Segoe UI", 10))
+                info_label.pack(side="left")
         
         # Quick selection buttons
         quick_frame = ttk.Frame(main_frame)
@@ -4998,13 +5194,13 @@ class BackupDeletionDialog:
         
         cancel_btn = ttk.Button(button_frame, text="Cancel", 
                                command=self.cancel, bootstyle="secondary",
-                               width=20)
-        cancel_btn.pack(side="right", padx=(10, 0))
+                               width=15)
+        cancel_btn.pack(side="right", padx=(10, 0), pady=5)
         
         delete_btn = ttk.Button(button_frame, text="Delete Selected", 
                                command=self.delete_selected, bootstyle="danger",
-                               width=20)
-        delete_btn.pack(side="right")
+                               width=15)
+        delete_btn.pack(side="right", pady=5)
     
     def select_all(self):
         """Select all backups"""
@@ -5033,13 +5229,84 @@ class BackupDeletionDialog:
             messagebox.showwarning("No Selection", "Please select at least one backup to delete.")
             return
         
-        if messagebox.askyesno("Confirm Deletion", 
-                              f"Are you sure you want to delete {selected_count} backup file(s)?\n\n"
-                              "This action cannot be undone and will permanently remove the selected backups."):
-            # Simulate deletion
-            self.deletions_made = True
-            messagebox.showinfo("Deletion Complete", f"Successfully deleted {selected_count} backup file(s).")
-            self.dialog.destroy()
+        # Confirm deletion
+        if not messagebox.askyesno("Confirm Deletion", 
+                                  f"Are you sure you want to delete {selected_count} backup file(s)?\n\n"
+                                  "This action cannot be undone."):
+            return
+        
+        # Get backup directory
+        backup_dir = self.parent.get_backup_directory()
+        deleted_count = 0
+        
+        try:
+            # Delete selected backups
+            for i, backup_var in enumerate(self.backup_vars):
+                if backup_var.get() and i < len(self.backup_files):
+                    date, size, backup_type = self.backup_files[i]
+                    
+                    # Find the actual backup file
+                    backup_files = self.find_backup_files_by_date(backup_dir, date)
+                    for file_path in backup_files:
+                        try:
+                            os.remove(file_path)
+                            deleted_count += 1
+                            print(f"Deleted backup: {file_path}")
+                        except Exception as e:
+                            print(f"Error deleting {file_path}: {e}")
+            
+            # Show result
+            if deleted_count > 0:
+                messagebox.showinfo("Deletion Complete", 
+                                  f"Successfully deleted {deleted_count} backup file(s).")
+                self.deletions_made = True
+                self.dialog.destroy()
+            else:
+                messagebox.showwarning("Deletion Failed", "No backup files were deleted.")
+                
+        except Exception as e:
+            messagebox.showerror("Error", f"Error deleting backups: {str(e)}")
+    
+    def find_backup_files_by_date(self, backup_dir, date_str):
+        """Find backup files that match the given date"""
+        import glob
+        from datetime import datetime
+        
+        try:
+            # Parse the date string
+            target_date = datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S")
+            
+            # Get all backup files
+            backup_patterns = [
+                os.path.join(backup_dir, "*.db"),
+                os.path.join(backup_dir, "*.backup"), 
+                os.path.join(backup_dir, "*.sql"),
+                os.path.join(backup_dir, "*.zip"),
+                os.path.join(backup_dir, "backup_*.db"),
+                os.path.join(backup_dir, "*_backup.db"),
+                os.path.join(backup_dir, "full_backup_*.zip"),
+            ]
+            
+            backup_files = []
+            for pattern in backup_patterns:
+                backup_files.extend(glob.glob(pattern))
+            
+            # Find files with matching modification time
+            matching_files = []
+            for file_path in backup_files:
+                try:
+                    file_mtime = datetime.fromtimestamp(os.path.getmtime(file_path))
+                    # Allow 2 second tolerance for matching
+                    if abs((file_mtime - target_date).total_seconds()) <= 2:
+                        matching_files.append(file_path)
+                except:
+                    continue
+            
+            return matching_files
+            
+        except Exception as e:
+            print(f"Error finding backup files: {e}")
+            return []
     
     def cancel(self):
         """Cancel dialog"""

@@ -2,6 +2,7 @@ import csv
 import datetime
 import json
 import os
+import re
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 
@@ -189,7 +190,7 @@ class ImportFrame(ResponsiveFrame):
         self.file_details_label.pack(anchor="w", pady=(5, 0))
 
     def create_preview_tab(self):
-        """Create preview tab to show file contents"""
+        """Create preview tab to show file contents matching transaction table format"""
         preview_tab = ttk.Frame(self.notebook)
         self.notebook.add(preview_tab, text="👀 Preview", state="disabled")
         
@@ -203,7 +204,7 @@ class ImportFrame(ResponsiveFrame):
         info_frame = ttk.Frame(content_frame)
         info_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         
-        info_label = ttk.Label(info_frame, text="Review your data before importing:", 
+        info_label = ttk.Label(info_frame, text="Preview: How transactions will appear in your table", 
                               font=("Segoe UI", 12, "bold"))
         info_label.pack(anchor="w")
         
@@ -211,12 +212,62 @@ class ImportFrame(ResponsiveFrame):
                                            font=("Segoe UI", 10), bootstyle="secondary")
         self.preview_info_label.pack(anchor="w", pady=(5, 0))
         
-        # Preview table
-        self.preview_frame = ttk.Frame(content_frame)
+        # Preview table with same styling as company frame
+        self.preview_frame = ttk.Frame(content_frame, padding=5)
         self.preview_frame.grid(row=1, column=0, sticky="nsew")
         
-        # Create Treeview for data preview
-        self.preview_tree = ttk.Treeview(self.preview_frame, show="headings", height=15)
+        # Transaction table columns matching company frame exactly
+        columns = ("selected", "id", "date", "type", "category", "description", "income", "expense", "balance")
+        
+        # Create custom style matching company frame
+        style = ttk.Style()
+        
+        # Configure the custom Treeview style with striping and modern look
+        style.configure("Preview.Treeview",
+                       rowheight=28,
+                       fieldbackground="white",
+                       background="white",
+                       foreground="#333333",
+                       borderwidth=0)
+
+        # Configure the heading style
+        style.configure("Preview.Treeview.Heading",
+                       font=("Segoe UI", 10, "bold"),
+                       borderwidth=1,
+                       relief="solid",
+                       background="#f0f0f0",
+                       foreground="#333333")
+
+        # Configure selection colors
+        style.map("Preview.Treeview",
+                 background=[("selected", "#e6f2ff")],
+                 foreground=[("selected", "#000000")])
+        
+        # Create the treeview with exact same style as company frame
+        self.preview_tree = ttk.Treeview(self.preview_frame, columns=columns, show="headings",
+                                       style="Preview.Treeview", selectmode="extended")
+        
+        # Define modern headings with icons exactly matching company frame
+        self.preview_tree.heading("selected", text="☑", anchor="center")
+        self.preview_tree.heading("id", text="🆔 ID", anchor="center")
+        self.preview_tree.heading("date", text="📅 Date", anchor="center")
+        self.preview_tree.heading("type", text="🔄 Type", anchor="center")
+        self.preview_tree.heading("category", text="📂 Category", anchor="w")
+        self.preview_tree.heading("description", text="📝 Notes", anchor="w")
+        self.preview_tree.heading("income", text="💰 Income", anchor="e")
+        self.preview_tree.heading("expense", text="💸 Expense", anchor="e")
+        self.preview_tree.heading("balance", text="💳 Balance", anchor="e")
+
+        # Define columns with exact same widths and alignment as company frame
+        self.preview_tree.column("selected", width=60, anchor="center", stretch=False, minwidth=60)
+        self.preview_tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
+        self.preview_tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
+        self.preview_tree.column("type", width=100, anchor="center", stretch=False, minwidth=80)
+        self.preview_tree.column("category", width=180, anchor="w", stretch=True, minwidth=150)
+        self.preview_tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
+        self.preview_tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
+        self.preview_tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
+        self.preview_tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
         
         # Add scrollbars
         v_scrollbar = ttk.Scrollbar(self.preview_frame, orient="vertical", 
@@ -228,9 +279,9 @@ class ImportFrame(ResponsiveFrame):
                                    xscrollcommand=h_scrollbar.set)
         
         # Pack widgets
-        self.preview_tree.grid(row=0, column=0, sticky="nsew")
-        v_scrollbar.grid(row=0, column=1, sticky="ns")
-        h_scrollbar.grid(row=1, column=0, sticky="ew")
+        v_scrollbar.pack(side="right", fill="y")
+        h_scrollbar.pack(side="bottom", fill="x")
+        self.preview_tree.pack(fill="both", expand=True)
         
         self.preview_frame.grid_rowconfigure(0, weight=1)
         self.preview_frame.grid_columnconfigure(0, weight=1)
@@ -429,29 +480,164 @@ class ImportFrame(ResponsiveFrame):
             messagebox.showerror("Error", f"Error reading Excel file: {str(e)}")
 
     def update_preview_display(self):
-        """Update the preview display"""
+        """Update the preview display to match transaction table format"""
         # Clear existing data
         for item in self.preview_tree.get_children():
             self.preview_tree.delete(item)
         
-        # Configure columns
-        self.preview_tree["columns"] = self.headers
+        # Process data to match transaction table format
+        running_balance = 0.0
+        preview_rows = []
         
-        for header in self.headers:
-            self.preview_tree.heading(header, text=header)
-            self.preview_tree.column(header, width=120, anchor="w")
+        for i, row in enumerate(self.csv_data[:20]):  # Limit to first 20 rows for preview
+            # Try to auto-detect and format transaction data
+            transaction_row = self.format_row_as_transaction(row, i + 1, running_balance)
+            if transaction_row:
+                preview_rows.append(transaction_row)
+                # Update running balance
+                income_amt = float(transaction_row[6].replace(',', '')) if transaction_row[6] else 0  # income
+                expense_amt = float(transaction_row[7].replace(',', '')) if transaction_row[7] else 0  # expense
+                
+                # Income adds to balance, expense subtracts from balance
+                amount = income_amt - expense_amt
+                running_balance += amount
+                # Update balance in the row
+                transaction_row[8] = f"{running_balance:,.2f}"
         
-        # Insert data
-        for row in self.csv_data:
-            # Ensure row has same number of columns as headers
-            while len(row) < len(self.headers):
-                row.append("")
-            self.preview_tree.insert("", "end", values=row[:len(self.headers)])
+        # Insert formatted data
+        for i, row_data in enumerate(preview_rows):
+            # Determine row styling based on transaction type
+            if row_data[3] == "Income":  # type column
+                tags = ("income_row",)
+            else:
+                tags = ("expense_row",)
+            
+            item_id = self.preview_tree.insert("", "end", values=row_data, tags=tags)
+            
+            # Apply alternating row colors
+            if i % 2 == 0:
+                self.preview_tree.set(item_id, "selected", "")
+            else:
+                self.preview_tree.set(item_id, "selected", "")
+        
+        # Configure row styling to match company frame
+        self.preview_tree.tag_configure("income_row", background="#f0fff0")
+        self.preview_tree.tag_configure("expense_row", background="#fff5f5")
         
         # Update info
         self.preview_info_label.config(
-            text=f"Format: {self.detected_format} | Columns: {len(self.headers)} | Rows: {len(self.csv_data)}"
+            text=f"Format: {self.detected_format} | Preview: {len(preview_rows)} transactions | Total in file: {len(self.csv_data)} rows"
         )
+    
+    def format_row_as_transaction(self, row, transaction_id, current_balance):
+        """Format a data row to match transaction table structure"""
+        try:
+            # Auto-detect likely fields from the raw data
+            date_val = self.detect_date_field(row)
+            amount_val = self.detect_amount_field(row)
+            desc_val = self.detect_description_field(row)
+            
+            if not date_val or not amount_val or not desc_val:
+                return None
+            
+            # Determine if income or expense
+            is_income = float(amount_val) > 0
+            transaction_type = "Income" if is_income else "Expense"
+            
+            # Format amounts
+            income_amount = f"{float(amount_val):,.2f}" if is_income else ""
+            expense_amount = f"{abs(float(amount_val)):,.2f}" if not is_income else ""
+            
+            # Return transaction row in exact format:
+            # (selected, id, date, type, category, description, income, expense, balance)
+            return [
+                "☐",  # selected checkbox (unchecked)
+                str(transaction_id),  # transaction ID
+                self.format_date(date_val),  # formatted date
+                transaction_type,  # Income/Expense
+                "Uncategorized",  # category (default)
+                desc_val,  # description
+                income_amount,  # income amount
+                expense_amount,  # expense amount
+                f"{current_balance:,.2f}"  # running balance (will be updated)
+            ]
+            
+        except (ValueError, TypeError, IndexError):
+            return None
+    
+    def detect_date_field(self, row):
+        """Try to detect date field from row data"""
+        date_patterns = [
+            r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}',  # MM/DD/YYYY or DD/MM/YYYY
+            r'\d{4}[/-]\d{1,2}[/-]\d{1,2}',    # YYYY/MM/DD
+            r'\d{1,2}\s+\w+\s+\d{4}',          # DD Month YYYY
+        ]
+        
+        for field in row:
+            if isinstance(field, str):
+                for pattern in date_patterns:
+                    if re.search(pattern, field):
+                        return field
+        return row[0] if row else ""  # Default to first column
+    
+    def detect_amount_field(self, row):
+        """Try to detect amount/numeric field from row data"""
+        for field in row:
+            if isinstance(field, (int, float)):
+                return field
+            elif isinstance(field, str):
+                # Remove currency symbols and try to parse
+                cleaned = re.sub(r'[^\d.-]', '', field)
+                try:
+                    return float(cleaned)
+                except ValueError:
+                    continue
+        return "0"  # Default amount
+    
+    def detect_description_field(self, row):
+        """Try to detect description field (usually longest text field)"""
+        text_fields = []
+        for field in row:
+            if isinstance(field, str) and len(field) > 3:
+                # Skip if it looks like a date or amount
+                if not re.search(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', field) and \
+                   not re.search(r'^\s*[\d.,]+\s*$', field):
+                    text_fields.append(field)
+        
+        # Return longest text field, or first available field
+        if text_fields:
+            return max(text_fields, key=len)
+        return row[1] if len(row) > 1 else "Imported Transaction"
+    
+    def format_date(self, date_str):
+        """Format date string to consistent format"""
+        try:
+            # Try common date formats and convert to MM/DD/YYYY
+            # Already in MM/DD/YYYY format
+            if re.match(r'\d{1,2}/\d{1,2}/\d{4}', str(date_str)):
+                return str(date_str)
+            
+            # Try to parse and reformat
+            from datetime import datetime
+            
+            # Common formats to try
+            formats = [
+                '%Y-%m-%d', '%m/%d/%Y', '%d/%m/%Y', '%m-%d-%Y', '%d-%m-%Y',
+                '%Y/%m/%d', '%m/%d/%y', '%d/%m/%y'
+            ]
+            
+            for fmt in formats:
+                try:
+                    parsed_date = datetime.strptime(str(date_str), fmt)
+                    return parsed_date.strftime('%m/%d/%Y')
+                except ValueError:
+                    continue
+            
+            # If all parsing fails, return original
+            return str(date_str)
+            
+        except Exception:
+            return str(date_str)
 
     def next_step(self):
         """Handle next step button"""
