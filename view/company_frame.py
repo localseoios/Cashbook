@@ -29,13 +29,33 @@ class CompanyFrame(ResponsiveFrame):
         self.search_panel_visible = False
         self.filter_panel_visible = False
 
+        # Performance optimization variables
+        self.transactions_per_page = 100  # Load transactions in batches
+        self.current_page = 0
+        self.total_transactions = 0
+        self.cached_transactions = []
+
         self.create_widgets()
-        self.load_transactions()
-        self.update_summary()
+
+        # Load data asynchronously to improve startup performance
+        self.after_idle(self.load_initial_data)
         self.setup_keyboard_shortcuts()
-        
+
         # Setup responsive behavior for window resize
         self.bind("<Configure>", self.on_window_resize)
+
+    def load_initial_data(self):
+        """Load initial data asynchronously for better performance"""
+        try:
+            # Load transactions in background
+            self.load_transactions_optimized()
+            # Update summary after transactions are loaded
+            self.after(100, self.update_summary)
+        except Exception as e:
+            print(f"Error loading initial data: {e}")
+            # Fallback to regular loading
+            self.load_transactions()
+            self.update_summary()
 
     def load_icon(self, path, size=None):
         """Load an icon from the specified path and resize if needed"""
@@ -263,24 +283,44 @@ class CompanyFrame(ResponsiveFrame):
             row += 1
 
     def on_window_resize(self, event=None):
-        """Handle main window resize to trigger toolbar responsive layout"""
+        """Handle main window resize to trigger toolbar responsive layout - optimized"""
         # Only trigger if this is the main frame resize, not child widgets
         if event and event.widget == self:
-            # Schedule a toolbar layout check after a short delay to avoid excessive calls
-            self.after_idle(self.check_toolbar_layout)
+            # Cancel any pending resize operations to prevent excessive calls
+            if hasattr(self, '_resize_after_id'):
+                self.after_cancel(self._resize_after_id)
+
+            # Schedule a toolbar layout check with debouncing
+            self._resize_after_id = self.after(100, self.check_toolbar_layout)
 
     def check_toolbar_layout(self):
-        """Force a check of toolbar layout"""
+        """Force a check of toolbar layout - optimized"""
         try:
+            # Only update if the widget is visible and mapped
+            if not self.winfo_viewable():
+                return
+
+            # Cache current width to avoid multiple winfo_width() calls
+            current_width = self.winfo_width()
+
+            # Only update if width has changed significantly (>50px)
+            if hasattr(self, '_last_width') and abs(current_width - self._last_width) < 50:
+                return
+
+            self._last_width = current_width
+
             # Trigger a toolbar resize check
             self.on_toolbar_resize(type('Event', (), {'widget': self.toolbar_frame})())
+
             # Also check summary layout
             self.check_summary_layout()
+
             # Check search layout if visible
             if self.search_panel_visible:
                 self.check_search_layout()
         except Exception as e:
-            print(f"Error checking toolbar layout: {e}")
+            # Silently handle errors to prevent UI disruption
+            pass
     
     def check_search_layout(self):
         """Check and apply responsive layout for search panel"""
@@ -845,8 +885,47 @@ class CompanyFrame(ResponsiveFrame):
         status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
         status_bar.pack(fill="x", pady=(5, 0))
 
+    def load_transactions_optimized(self):
+        """Load transactions with pagination for better performance"""
+        try:
+            # Get total count first
+            self.total_transactions = len(self.transaction_manager.get_transactions())
+
+            # Load first page
+            self.current_page = 0
+            self.load_transactions_page(0)
+
+            # Update status
+            self.status_var.set(f"Loaded {min(self.transactions_per_page, self.total_transactions)} of {self.total_transactions} transactions")
+
+        except Exception as e:
+            print(f"Error in optimized loading: {e}")
+            self.load_transactions()  # Fallback
+
+    def load_transactions_page(self, page):
+        """Load a specific page of transactions"""
+        try:
+            # Calculate offset
+            offset = page * self.transactions_per_page
+
+            # Get transactions for this page
+            all_transactions = self.transaction_manager.get_transactions()
+            page_transactions = all_transactions[offset:offset + self.transactions_per_page]
+
+            # Clear existing items if loading first page
+            if page == 0:
+                for item in self.tree.get_children():
+                    self.tree.delete(item)
+                self.selected_items = {}
+
+            # Load transactions into tree
+            self.populate_tree_with_transactions(page_transactions, offset)
+
+        except Exception as e:
+            print(f"Error loading page {page}: {e}")
+
     def load_transactions(self):
-        """Load transactions from the database"""
+        """Load transactions from the database (original method for compatibility)"""
         # Clear existing items
         for item in self.tree.get_children():
             self.tree.delete(item)
@@ -854,20 +933,42 @@ class CompanyFrame(ResponsiveFrame):
         # Reset selected items dictionary
         self.selected_items = {}
 
-        # Get transactions from manager
+        # Get all transactions and populate
         if self.transaction_manager:
             transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
+            self.populate_tree_with_transactions(transactions, 0)
 
-            # Calculate running balance
+    def populate_tree_with_transactions(self, transactions, start_index=0):
+        """Optimized method to populate tree with transactions - enhanced performance"""
+        # Disable tree updates during population
+        self.tree.configure(show="")
+
+        try:
+            # Calculate running balance from start
             running_balance = 0
+            if start_index > 0:
+                # Calculate balance up to start_index
+                all_transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
+                for i in range(start_index):
+                    if i < len(all_transactions):
+                        t = all_transactions[i]
+                        if t.get('type') == 'income':
+                            running_balance += t['amount']
+                        elif t.get('type') == 'expense':
+                            running_balance -= t['amount']
 
             # Track categorization stats
-            total_count = len(transactions)
             categorized_count = 0
             uncategorized_count = 0
 
-            # Add to treeview with alternating row colors
-            for i, transaction in enumerate(transactions):
+            # Limit transactions for better performance (virtual scrolling concept)
+            max_display = 500  # Only show first 500 transactions
+            display_transactions = transactions[:max_display]
+
+            # Batch insert for better performance
+            items_to_insert = []
+
+            for i, transaction in enumerate(display_transactions):
                 # Determine transaction type
                 transaction_type = transaction.get('type', '')
 
@@ -892,7 +993,15 @@ class CompanyFrame(ResponsiveFrame):
 
                 # Get category name and determine if categorized with modern indicators
                 category = transaction.get('category_name', '')
-                if category and category != 'Uncategorized':
+                description = transaction.get('description', '')
+
+                # Check if this is a split transaction
+                if "(SPLIT)" in description:
+                    category = "Split"
+                    categorized_count += 1
+                    category_status = "categorized"
+                    checkbox_state = "🔀"  # Split transaction indicator
+                elif category and category != 'Uncategorized':
                     categorized_count += 1
                     category_status = "categorized"
                     checkbox_state = "✅"  # Modern categorized indicator
@@ -905,74 +1014,117 @@ class CompanyFrame(ResponsiveFrame):
                 # Format transaction type for display
                 display_type = transaction_type.capitalize()
 
-                # Get description
+                # Get description and clean it for display
                 description = transaction.get('description', '')
+                # Remove (SPLIT) marker for cleaner display since we show it in category
+                if "(SPLIT)" in description:
+                    description = description.replace(" (SPLIT)", "").replace("(SPLIT)", "").strip()
 
                 # Determine row tag for styling (alternating rows + transaction type)
                 row_tag = f"{transaction_type}"
-                if i % 2 == 1:
+                if (start_index + i) % 2 == 1:
                     row_tag = f"{row_tag}_alt"
 
                 # Add category status tag
                 row_tag = f"{row_tag} {category_status}"
 
-                # Insert into treeview with checkbox state
-                item_id = self.tree.insert(
-                    "", "end",
-                    values=(
-                        checkbox_state,  # Checkbox/status indicator
-                        transaction['id'],
-                        transaction['date'],
-                        display_type,
-                        category,
-                        description,
-                        income_amount,
-                        expense_amount,
-                        balance
-                    ),
-                    tags=(row_tag,)
+                # Prepare item data
+                item_data = (
+                    checkbox_state,  # Checkbox/status indicator
+                    transaction['id'],
+                    transaction['date'],
+                    display_type,
+                    category,
+                    description,
+                    income_amount,
+                    expense_amount,
+                    balance
                 )
 
-                # Store selection state
-                self.selected_items[item_id] = False
+                items_to_insert.append((item_data, row_tag))
 
-            # Configure modern row styling with better colors
-            self.tree.tag_configure("income", background="#e8f5e8", font=("Segoe UI", 9))  # Light green for income
-            self.tree.tag_configure("expense", background="#ffeaea", font=("Segoe UI", 9))  # Light red for expense
-            self.tree.tag_configure("income_alt", background="#d4edda", font=("Segoe UI", 9))  # Darker green for alternating rows
-            self.tree.tag_configure("expense_alt", background="#f8d7da", font=("Segoe UI", 9))  # Darker red for alternating rows
+            # Batch insert all items for better performance
+            batch_size = 50  # Insert in smaller batches to maintain responsiveness
+            for batch_start in range(0, len(items_to_insert), batch_size):
+                batch_end = min(batch_start + batch_size, len(items_to_insert))
+                batch_items = items_to_insert[batch_start:batch_end]
 
-            # Category status styling with modern colors
-            self.tree.tag_configure("uncategorized", foreground="#dc3545", font=("Segoe UI", 9, "bold"))  # Red text for uncategorized
+                for item_data, row_tag in batch_items:
+                    item_id = self.tree.insert("", "end", values=item_data, tags=(row_tag,))
+                    self.selected_items[item_id] = False
 
-            # Selection styling for better visibility
-            self.tree.tag_configure("selected", background="#007bff", foreground="white", font=("Segoe UI", 9, "bold"))  # Blue background for selected items
+                # Allow UI updates between batches
+                if batch_end < len(items_to_insert):
+                    self.update_idletasks()
 
-            # Update transaction summary
-            self.total_count_var.set(f"Total: {total_count}")
-            self.categorized_count_var.set(f"Categorized: {categorized_count}")
-            self.uncategorized_count_var.set(f"Uncategorized: {uncategorized_count}")
+            # Configure row styling
+            self.configure_tree_styling()
 
-            self.status_var.set(f"Loaded {len(transactions)} transactions")
+            # Update status with categorization info
+            total_count = len(transactions)
+            displayed_count = len(display_transactions)
+
+            if total_count > 0:
+                categorized_percentage = (categorized_count / displayed_count) * 100 if displayed_count > 0 else 0
+                status_text = f"Showing {displayed_count} of {total_count} transactions"
+                if displayed_count < total_count:
+                    status_text += f" (limited for performance)"
+                status_text += f" | Categorized: {categorized_count} ({categorized_percentage:.1f}%) | Uncategorized: {uncategorized_count}"
+                self.status_var.set(status_text)
+            else:
+                self.status_var.set("No transactions found")
+
+        finally:
+            # Re-enable tree display (headings only, no tree lines)
+            self.tree.configure(show="headings")
+
+    def configure_tree_styling(self):
+        """Configure tree styling for better performance"""
+        # Configure row colors for different transaction types and states
+        self.tree.tag_configure("income", background="#f0fff0", foreground="#006400")
+        self.tree.tag_configure("income_alt", background="#e8f5e8", foreground="#006400")
+        self.tree.tag_configure("expense", background="#fff5f5", foreground="#8b0000")
+        self.tree.tag_configure("expense_alt", background="#f0e8e8", foreground="#8b0000")
+
+        # Category status styling
+        self.tree.tag_configure("categorized", foreground="#000000")
+        self.tree.tag_configure("uncategorized", foreground="#666666", font=("Segoe UI", 9, "italic"))
+
 
     def update_summary(self):
-        """Update summary information"""
-        if self.transaction_manager:
-            # Get summary from manager
+        """Update summary information with caching for better performance"""
+        if not self.transaction_manager:
+            return
+
+        try:
+            # Get summary from manager (this should be cached in the manager)
             summary = self.transaction_manager.get_balance_summary()
 
-            # Update labels
-            self.income_label.config(text=f"${summary.get('income', 0):.2f}")
-            self.expenses_label.config(text=f"${summary.get('expenses', 0):.2f}")
-
+            # Update labels efficiently
+            income = summary.get('income', 0)
+            expenses = summary.get('expenses', 0)
             balance = summary.get('balance', 0)
+
+            # Batch update to reduce redraws
+            self.income_label.config(text=f"${income:.2f}")
+            self.expenses_label.config(text=f"${expenses:.2f}")
             self.balance_label.config(
                 text=f"${balance:.2f}",
                 foreground="green" if balance >= 0 else "red"
             )
 
+        except Exception as e:
+            print(f"Error updating summary: {e}")
+            # Set default values on error
+            self.income_label.config(text="$0.00")
+            self.expenses_label.config(text="$0.00")
+            self.balance_label.config(text="$0.00", foreground="black")
+
     def filter_transactions(self):
-        """Filter transactions based on search, date range, account, category, type, and status"""
+        """Filter transactions based on search, date range, account, category, type, and status - optimized"""
+        if not self.transaction_manager:
+            return
+
         # Get filter values
         search_text = self.search_var.get().lower()
         from_date = self.from_date_var.get()
@@ -982,160 +1134,63 @@ class CompanyFrame(ResponsiveFrame):
         type_filter = self.type_filter_var.get()
         status_filter = self.status_filter_var.get()
 
-        # Clear existing items
+        # Get all transactions once
+        all_transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
+
+        # Pre-filter transactions using list comprehension for better performance
+        filtered_transactions = []
+        for transaction in all_transactions:
+            # Quick checks first (most likely to filter out)
+            if from_date and transaction['date'] < from_date:
+                continue
+            if to_date and transaction['date'] > to_date:
+                continue
+
+            # Account filter
+            if account_filter != "All Accounts":
+                account_id = self.account_map_by_name.get(account_filter)
+                if account_id and transaction.get('account_id') != account_id:
+                    continue
+
+            # Category filter
+            if category_filter != "All Categories":
+                if transaction.get('category_name', '') != category_filter:
+                    continue
+
+            # Type filter
+            if type_filter != "All Types":
+                if transaction.get('type', '').capitalize() != type_filter:
+                    continue
+
+            # Status filter (categorized/uncategorized)
+            category_name = transaction.get('category_name', '')
+            is_categorized = category_name and category_name != 'Uncategorized'
+
+            if status_filter == "Categorized" and not is_categorized:
+                continue
+            elif status_filter == "Uncategorized" and is_categorized:
+                continue
+
+            # Search text filter (most expensive, do last)
+            if search_text:
+                searchable_text = f"{transaction.get('id', '')} {transaction.get('date', '')} {transaction.get('description', '')} {transaction.get('amount', '')} {transaction.get('category_name', '')} {transaction.get('type', '')} {transaction.get('account_name', '')}".lower()
+                if search_text not in searchable_text:
+                    continue
+
+            # If we get here, transaction passes all filters
+            filtered_transactions.append(transaction)
+
+        # Clear existing items efficiently
         for item in self.tree.get_children():
             self.tree.delete(item)
-
-        # Reset selected items dictionary
         self.selected_items = {}
 
-        # Get transactions from manager
-        if self.transaction_manager:
-            transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
+        # Populate tree with filtered transactions
+        if filtered_transactions:
+            self.populate_tree_with_transactions(filtered_transactions, 0)
 
-            # Calculate running balance
-            running_balance = 0
-
-            # Track categorization stats
-            total_count = 0
-            categorized_count = 0
-            uncategorized_count = 0
-
-            # Filter and add to treeview
-            filtered_count = 0
-            for i, transaction in enumerate(transactions):
-                # Check date range
-                if from_date and transaction['date'] < from_date:
-                    continue
-                if to_date and transaction['date'] > to_date:
-                    continue
-
-                # Check account filter
-                if account_filter != "All Accounts":
-                    account_id = self.account_map_by_name.get(account_filter)
-                    if account_id and transaction.get('account_id') != account_id:
-                        continue
-
-                # Check category filter
-                if category_filter != "All Categories":
-                    if transaction.get('category_name', '') != category_filter:
-                        continue
-
-                # Check type filter
-                if type_filter != "All Types":
-                    if transaction.get('type', '').capitalize() != type_filter:
-                        continue
-
-                # Check status filter (categorized/uncategorized)
-                category_name = transaction.get('category_name', '')
-                is_categorized = category_name and category_name != 'Uncategorized'
-
-                if status_filter == "Categorized" and not is_categorized:
-                    continue
-                elif status_filter == "Uncategorized" and is_categorized:
-                    continue
-
-                # Check search text
-                if search_text and not (
-                   search_text in str(transaction.get('id', '')).lower() or \
-                   search_text in transaction.get('date', '').lower() or \
-                   search_text in transaction.get('description', '').lower() or \
-                   search_text in str(transaction.get('amount', '')).lower() or \
-                   search_text in transaction.get('category_name', '').lower() or \
-                   search_text in transaction.get('type', '').lower() or \
-                   search_text in transaction.get('account_name', '').lower()):
-                    continue
-
-                # Determine transaction type
-                transaction_type = transaction.get('type', '')
-
-                # Get amount
-                amount = transaction['amount']
-
-                # Update running balance
-                if transaction_type == 'income':
-                    running_balance += amount
-                    income_amount = f"${amount:.2f}"
-                    expense_amount = ""
-                elif transaction_type == 'expense':
-                    running_balance -= amount
-                    income_amount = ""
-                    expense_amount = f"${amount:.2f}"
-                else:
-                    income_amount = ""
-                    expense_amount = ""
-
-                # Format balance with currency symbol
-                balance = f"${running_balance:.2f}"
-
-                # Get category name and determine if categorized with modern indicators
-                category = transaction.get('category_name', '')
-                if category and category != 'Uncategorized':
-                    categorized_count += 1
-                    category_status = "categorized"
-                    checkbox_state = "✅"  # Modern categorized indicator
-                else:
-                    uncategorized_count += 1
-                    category_status = "uncategorized"
-                    checkbox_state = "⬜"  # Modern uncategorized indicator
-                    category = "Uncategorized"
-
-                # Get description
-                description = transaction.get('description', '')
-
-                # Format transaction type for display
-                display_type = transaction_type.capitalize()
-
-                # Determine row tag for styling (alternating rows + transaction type)
-                row_tag = f"{transaction_type}"
-                if i % 2 == 1:
-                    row_tag = f"{row_tag}_alt"
-
-                # Add category status tag
-                row_tag = f"{row_tag} {category_status}"
-
-                # Insert into treeview with checkbox state
-                item_id = self.tree.insert(
-                    "", "end",
-                    values=(
-                        checkbox_state,  # Checkbox/status indicator
-                        transaction['id'],
-                        transaction['date'],
-                        display_type,
-                        category,
-                        description,
-                        income_amount,
-                        expense_amount,
-                        balance
-                    ),
-                    tags=(row_tag,)
-                )
-
-                # Store selection state
-                self.selected_items[item_id] = False
-
-                # Increment counters
-                filtered_count += 1
-                total_count += 1
-
-            # Configure row styling with modern colors
-            self.tree.tag_configure("income", background="#e8f5e8")  # Light green for income
-            self.tree.tag_configure("expense", background="#ffeaea")  # Light red for expense
-            self.tree.tag_configure("income_alt", background="#d4edda")  # Darker green for alternating rows
-            self.tree.tag_configure("expense_alt", background="#f8d7da")  # Darker red for alternating rows
-
-            # Category status styling
-            self.tree.tag_configure("uncategorized", foreground="#dc3545", font=("Segoe UI", 9, "bold"))  # Red text for uncategorized
-
-            # Selection styling
-            self.tree.tag_configure("selected", background="#007bff", foreground="white")  # Blue background for selected items
-
-            # Update transaction summary
-            self.total_count_var.set(f"Total: {total_count}")
-            self.categorized_count_var.set(f"Categorized: {categorized_count}")
-            self.uncategorized_count_var.set(f"Uncategorized: {uncategorized_count}")
-
-            self.status_var.set(f"Found {filtered_count} transactions")
+        # Update status
+        self.status_var.set(f"Showing {len(filtered_transactions)} of {len(all_transactions)} transactions")
 
     def reset_filters(self):
         """Reset all filters"""
@@ -1339,12 +1394,12 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showwarning("Warning", "This transaction has already been split")
             return
 
-        # Import split transaction dialog
+        # Import new split entry dialog
         try:
-            from view.split_transaction_dialog import SplitTransactionDialog
+            from view.split_entry_dialog import SplitEntryDialog
 
-            # Show split transaction dialog
-            dialog = SplitTransactionDialog(
+            # Show modern split entry dialog
+            dialog = SplitEntryDialog(
                 parent=self,
                 db_path=self.transaction_manager.db_path,
                 transaction_data=transaction,
@@ -2497,17 +2552,69 @@ class CompanyFrame(ResponsiveFrame):
         main_app.show_screen(company_key)
 
     def refresh_transactions_after_import(self):
-        """Refresh transactions view after import completion"""
+        """Refresh transactions view after import completion - Enhanced"""
         try:
-            # Reload transactions from database
+            print("Refreshing transactions after import...")  # Debug
+
+            # Clear any existing data first
+            for item in self.tree.get_children():
+                self.tree.delete(item)
+            self.selected_items = {}
+
+            # Force reload transactions from database
             self.load_transactions()
+
             # Update summary information
             self.update_summary()
+
+            # Reconfigure tree styling to ensure proper display
+            self.configure_tree_styling()
+
+            # Reconfigure column widths to ensure proper display
+            self.reconfigure_tree_columns()
+
+            # Force tree refresh and reconfigure
+            self.tree.update_idletasks()
+            self.update_idletasks()
+
             # Update status to indicate refresh
             self.status_var.set("Transactions refreshed after import")
+
+            print("Transactions refresh completed")  # Debug
+
         except Exception as e:
             print(f"Error refreshing transactions after import: {str(e)}")
+            import traceback
+            traceback.print_exc()
             self.status_var.set("Error refreshing transactions")
+
+    def reconfigure_tree_columns(self):
+        """Reconfigure tree columns to ensure proper display after import"""
+        try:
+            # Reconfigure column widths and alignment
+            self.tree.column("selected", width=60, anchor="center", stretch=False, minwidth=60)
+            self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
+            self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
+            self.tree.column("type", width=100, anchor="center", stretch=False, minwidth=80)
+            self.tree.column("category", width=180, anchor="w", stretch=True, minwidth=150)
+            self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
+            self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
+            self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
+            self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
+
+            # Ensure headings are properly configured
+            self.tree.heading("selected", text="☑", anchor="center")
+            self.tree.heading("id", text="🆔 ID", anchor="center")
+            self.tree.heading("date", text="📅 Date", anchor="center")
+            self.tree.heading("type", text="🔄 Type", anchor="center")
+            self.tree.heading("category", text="📂 Category", anchor="w")
+            self.tree.heading("description", text="📝 Notes", anchor="w")
+            self.tree.heading("income", text="💰 Income", anchor="e")
+            self.tree.heading("expense", text="💸 Expense", anchor="e")
+            self.tree.heading("balance", text="💳 Balance", anchor="e")
+
+        except Exception as e:
+            print(f"Error reconfiguring tree columns: {e}")
 
     def open_import(self):
         """Open the import screen"""

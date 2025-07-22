@@ -7,7 +7,7 @@ from ttkbootstrap.constants import *
 
 from model.account import Account
 from model.split_transaction import SplitTransaction
-from view.split_transaction_dialog import SplitTransactionDialog
+from view.split_entry_dialog import SplitEntryDialog
 
 
 class SplitTransactionFrame(ttk.Frame):
@@ -124,12 +124,22 @@ class SplitTransactionFrame(ttk.Frame):
                                      command=self.delete_selected_split, bootstyle=DANGER)
         delete_split_btn.pack(side="left", padx=(0, 10))
         
-        view_details_btn = ttk.Button(action_frame, text="View Details", 
+        view_details_btn = ttk.Button(action_frame, text="📋 View Details",
                                      command=self.view_split_details, bootstyle=INFO)
-        view_details_btn.pack(side="left")
-        
+        view_details_btn.pack(side="left", padx=(0, 10))
+
+        # Calculator button
+        calc_btn = ttk.Button(action_frame, text="🧮 Calculator",
+                             command=self.open_calculator, bootstyle=WARNING)
+        calc_btn.pack(side="left", padx=(0, 10))
+
+        # Split transactions table view button
+        table_btn = ttk.Button(action_frame, text="📊 Split Transactions Table",
+                              command=self.view_split_transactions_table, bootstyle=INFO)
+        table_btn.pack(side="left", padx=(0, 10))
+
         # Refresh button on the right
-        refresh_btn = ttk.Button(action_frame, text="🔄 Refresh", 
+        refresh_btn = ttk.Button(action_frame, text="🔄 Refresh",
                                 command=self.load_split_transactions, bootstyle=SECONDARY)
         refresh_btn.pack(side="right")
         
@@ -299,7 +309,7 @@ class SplitTransactionFrame(ttk.Frame):
     
     def create_new_split(self):
         """Create a new split transaction"""
-        dialog = SplitTransactionDialog(
+        dialog = SplitEntryDialog(
             parent=self,
             db_path=self.db_path,
             callback=self.load_split_transactions
@@ -314,7 +324,7 @@ class SplitTransactionFrame(ttk.Frame):
         
         split_id = self.splits_tree.item(selection[0], "values")[0]
         
-        dialog = SplitTransactionDialog(
+        dialog = SplitEntryDialog(
             parent=self,
             db_path=self.db_path,
             split_transaction_id=int(split_id),
@@ -362,68 +372,279 @@ class SplitTransactionFrame(ttk.Frame):
                 messagebox.showerror("Error", "Split transaction not found")
                 return
             
-            # Create details dialog
+            # Create enhanced details dialog
             details_dialog = tk.Toplevel(self)
             details_dialog.title(f"Split Transaction Details - ID {split_id}")
-            details_dialog.geometry("700x600")
+            details_dialog.geometry("800x700")
             details_dialog.transient(self)
+            details_dialog.grab_set()
+
+            main_frame = ttk.Frame(details_dialog, padding=20)
+            main_frame.pack(fill="both", expand=True)
+
+            # Header with title and close button
+            header_frame = ttk.Frame(main_frame)
+            header_frame.pack(fill="x", pady=(0, 15))
+
+            ttk.Label(header_frame, text=f"Split Transaction Details - ID {split_id}",
+                     font=("Segoe UI", 14, "bold")).pack(side="left")
+
+            close_btn = ttk.Button(header_frame, text="✕ Close",
+                                  command=details_dialog.destroy, bootstyle=DANGER)
+            close_btn.pack(side="right")
+
+            # Transaction details in a modern layout
+            details_frame = ttk.LabelFrame(main_frame, text="📋 Transaction Information", padding=15)
+            details_frame.pack(fill="x", pady=(0, 15))
+
+            # Create a grid layout for details
+            details_grid = ttk.Frame(details_frame)
+            details_grid.pack(fill="x")
+
+            # Row 1
+            ttk.Label(details_grid, text="ID:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(details_grid, text=str(split_data['id'])).grid(row=0, column=1, sticky="w", padx=(0, 30), pady=2)
+
+            ttk.Label(details_grid, text="Date:", font=("Segoe UI", 10, "bold")).grid(row=0, column=2, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(details_grid, text=split_data['date']).grid(row=0, column=3, sticky="w", pady=2)
+
+            # Row 2
+            ttk.Label(details_grid, text="Total Amount:", font=("Segoe UI", 10, "bold")).grid(row=1, column=0, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(details_grid, text=f"${split_data['total_amount']:.2f}",
+                     font=("Segoe UI", 10, "bold"), foreground="green").grid(row=1, column=1, sticky="w", padx=(0, 30), pady=2)
+
+            ttk.Label(details_grid, text="Type:", font=("Segoe UI", 10, "bold")).grid(row=1, column=2, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(details_grid, text=split_data['type'].title()).grid(row=1, column=3, sticky="w", pady=2)
+
+            # Row 3
+            ttk.Label(details_grid, text="Account:", font=("Segoe UI", 10, "bold")).grid(row=2, column=0, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(details_grid, text=split_data.get('account_name', 'N/A')).grid(row=2, column=1, sticky="w", padx=(0, 30), pady=2)
+
+            ttk.Label(details_grid, text="Created:", font=("Segoe UI", 10, "bold")).grid(row=2, column=2, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(details_grid, text=split_data.get('created_date', 'N/A')).grid(row=2, column=3, sticky="w", pady=2)
+
+            # Description (full width)
+            ttk.Label(details_grid, text="Description:", font=("Segoe UI", 10, "bold")).grid(row=3, column=0, sticky="w", padx=(0, 10), pady=(10, 2))
+            desc_label = ttk.Label(details_grid, text=split_data['description'], wraplength=600)
+            desc_label.grid(row=3, column=1, columnspan=3, sticky="w", pady=(10, 2))
             
-            frame = ttk.Frame(details_dialog, padding=20)
-            frame.pack(fill="both", expand=True)
-            
-            # Transaction details
-            details_frame = ttk.LabelFrame(frame, text="Transaction Details", padding=10)
-            details_frame.pack(fill="x", pady=(0, 10))
-            
-            details_text = f"""ID: {split_data['id']}
-Date: {split_data['date']}
-Description: {split_data['description']}
-Total Amount: ${split_data['total_amount']:.2f}
-Account: {split_data.get('account_name', 'N/A')}
-Type: {split_data['type'].title()}
-Created: {split_data.get('created_date', 'N/A')}
-Created By: {split_data.get('created_by', 'N/A')}
-Notes: {split_data.get('notes', 'N/A')}"""
-            
-            details_label = ttk.Label(details_frame, text=details_text, font=("Courier", 10))
-            details_label.pack(anchor="w")
-            
-            # Split lines
-            lines_frame = ttk.LabelFrame(frame, text="Split Lines", padding=10)
-            lines_frame.pack(fill="both", expand=True, pady=(0, 10))
-            
-            # Treeview for lines
-            lines_columns = ("category", "account", "amount", "percentage", "description")
-            lines_tree = ttk.Treeview(lines_frame, columns=lines_columns, show="headings", height=10)
-            
-            lines_tree.heading("category", text="Category")
-            lines_tree.heading("account", text="Account")
-            lines_tree.heading("amount", text="Amount")
-            lines_tree.heading("percentage", text="Percentage")
-            lines_tree.heading("description", text="Description")
-            
-            lines_tree.column("category", width=150)
-            lines_tree.column("account", width=150)
-            lines_tree.column("amount", width=100)
-            lines_tree.column("percentage", width=80)
-            lines_tree.column("description", width=200)
-            
-            lines_tree.pack(fill="both", expand=True)
-            
-            # Populate lines
-            for line in split_data.get('lines', []):
+            # Split lines with enhanced display
+            lines_frame = ttk.LabelFrame(main_frame, text="🔀 Split Lines Details", padding=15)
+            lines_frame.pack(fill="both", expand=True, pady=(0, 15))
+
+            # Treeview for lines with modern styling
+            lines_columns = ("category", "amount", "percentage", "type", "description")
+            lines_tree = ttk.Treeview(lines_frame, columns=lines_columns, show="headings",
+                                     height=8, style="Modern.Treeview")
+
+            # Configure headers with icons
+            lines_tree.heading("category", text="📂 Category", anchor="w")
+            lines_tree.heading("amount", text="💰 Amount", anchor="e")
+            lines_tree.heading("percentage", text="📊 Percentage", anchor="e")
+            lines_tree.heading("type", text="🔄 Type", anchor="center")
+            lines_tree.heading("description", text="📝 Description", anchor="w")
+
+            # Configure columns
+            lines_tree.column("category", width=180, anchor="w", stretch=True)
+            lines_tree.column("amount", width=120, anchor="e", stretch=False)
+            lines_tree.column("percentage", width=100, anchor="e", stretch=False)
+            lines_tree.column("type", width=100, anchor="center", stretch=False)
+            lines_tree.column("description", width=250, anchor="w", stretch=True)
+
+            # Add scrollbar
+            lines_scrollbar = ttk.Scrollbar(lines_frame, orient="vertical", command=lines_tree.yview)
+            lines_tree.configure(yscrollcommand=lines_scrollbar.set)
+
+            # Pack tree and scrollbar
+            lines_tree.pack(side="left", fill="both", expand=True)
+            lines_scrollbar.pack(side="right", fill="y")
+
+            # Populate lines with enhanced formatting
+            total_amount = 0
+            for i, line in enumerate(split_data.get('lines', [])):
+                amount = float(line.get('amount', 0))
+                total_amount += amount
+
+                # Determine type based on amount (you might want to store this in the model)
+                line_type = "Income" if amount > 0 else "Expense"
+
+                # Row styling
+                row_tag = "income" if amount > 0 else "expense"
+                if i % 2 == 1:
+                    row_tag = f"{row_tag}_alt"
+
                 lines_tree.insert("", "end", values=(
-                    line.get('category_name', 'N/A'),
-                    line.get('account_name', 'N/A'),
-                    f"${line['amount']:.2f}",
+                    line.get('category_name', 'Uncategorized'),
+                    f"${abs(amount):.2f}",
                     f"{line.get('percentage', 0):.1f}%",
+                    line_type,
                     line.get('description', '')
-                ))
-            
-            # Close button
-            close_btn = ttk.Button(frame, text="Close", command=details_dialog.destroy, 
+                ), tags=(row_tag,))
+
+            # Configure line styling
+            lines_tree.tag_configure("income", background="#f0fff0", foreground="#006400")
+            lines_tree.tag_configure("income_alt", background="#e8f5e8", foreground="#006400")
+            lines_tree.tag_configure("expense", background="#fff5f5", foreground="#8b0000")
+            lines_tree.tag_configure("expense_alt", background="#f0e8e8", foreground="#8b0000")
+
+            # Summary section
+            summary_frame = ttk.Frame(main_frame)
+            summary_frame.pack(fill="x", pady=(0, 15))
+
+            ttk.Label(summary_frame, text=f"Total Split Lines: {len(split_data.get('lines', []))}",
+                     font=("Segoe UI", 10, "bold")).pack(side="left")
+            ttk.Label(summary_frame, text=f"Total Amount: ${split_data['total_amount']:.2f}",
+                     font=("Segoe UI", 10, "bold"), foreground="green").pack(side="right")
+
+            # Action buttons
+            button_frame = ttk.Frame(main_frame)
+            button_frame.pack(fill="x")
+
+            edit_btn = ttk.Button(button_frame, text="✏️ Edit Split",
+                                 command=lambda: self.edit_split_from_details(split_id, details_dialog),
+                                 bootstyle=PRIMARY)
+            edit_btn.pack(side="left", padx=(0, 10))
+
+            close_btn = ttk.Button(button_frame, text="Close", command=details_dialog.destroy,
                                   bootstyle=SECONDARY)
-            close_btn.pack(pady=10)
+            close_btn.pack(side="right")
             
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load split transaction details: {str(e)}")
+
+    def edit_split_from_details(self, split_id, details_dialog):
+        """Edit split transaction from details view"""
+        details_dialog.destroy()  # Close details dialog
+        self.edit_split_transaction()  # Open edit dialog
+
+    def open_calculator(self):
+        """Open Windows calculator for easy calculations"""
+        try:
+            import subprocess
+            subprocess.Popen("calc.exe")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open calculator: {str(e)}")
+
+    def view_split_transactions_table(self):
+        """View split transactions in a detailed table format"""
+        try:
+            # Create split transactions table dialog
+            split_dialog = tk.Toplevel(self)
+            split_dialog.title("Split Transactions - Detailed Table View")
+            split_dialog.geometry("1400x800")
+            split_dialog.transient(self)
+
+            main_frame = ttk.Frame(split_dialog, padding=10)
+            main_frame.pack(fill="both", expand=True)
+
+            # Header
+            header_frame = ttk.Frame(main_frame)
+            header_frame.pack(fill="x", pady=(0, 10))
+
+            ttk.Label(header_frame, text="Split Transactions - Detailed View",
+                     font=("Segoe UI", 14, "bold")).pack(side="left")
+
+            close_btn = ttk.Button(header_frame, text="✕ Close",
+                                  command=split_dialog.destroy, bootstyle=DANGER)
+            close_btn.pack(side="right")
+
+            # Split transactions table
+            table_frame = ttk.Frame(main_frame)
+            table_frame.pack(fill="both", expand=True)
+
+            # Create treeview for split transactions with detailed columns
+            columns = ("split_id", "date", "description", "total_amount", "account", "type",
+                      "lines_count", "categories", "created_date", "status")
+            split_tree = ttk.Treeview(table_frame, columns=columns, show="headings",
+                                     style="Modern.Treeview")
+
+            # Configure columns for split transactions
+            split_tree.heading("split_id", text="🆔 Split ID", anchor="center")
+            split_tree.heading("date", text="📅 Date", anchor="center")
+            split_tree.heading("description", text="📝 Description", anchor="w")
+            split_tree.heading("total_amount", text="💰 Total Amount", anchor="e")
+            split_tree.heading("account", text="🏦 Account", anchor="w")
+            split_tree.heading("type", text="🔄 Type", anchor="center")
+            split_tree.heading("lines_count", text="📊 Lines", anchor="center")
+            split_tree.heading("categories", text="📂 Categories", anchor="w")
+            split_tree.heading("created_date", text="📅 Created", anchor="center")
+            split_tree.heading("status", text="✅ Status", anchor="center")
+
+            split_tree.column("split_id", width=80, anchor="center", stretch=False)
+            split_tree.column("date", width=120, anchor="center", stretch=False)
+            split_tree.column("description", width=200, anchor="w", stretch=True)
+            split_tree.column("total_amount", width=120, anchor="e", stretch=False)
+            split_tree.column("account", width=150, anchor="w", stretch=False)
+            split_tree.column("type", width=100, anchor="center", stretch=False)
+            split_tree.column("lines_count", width=80, anchor="center", stretch=False)
+            split_tree.column("categories", width=200, anchor="w", stretch=True)
+            split_tree.column("created_date", width=140, anchor="center", stretch=False)
+            split_tree.column("status", width=100, anchor="center", stretch=False)
+
+            # Add scrollbars
+            v_scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=split_tree.yview)
+            h_scrollbar = ttk.Scrollbar(table_frame, orient="horizontal", command=split_tree.xview)
+            split_tree.configure(yscrollcommand=v_scrollbar.set, xscrollcommand=h_scrollbar.set)
+
+            # Pack table and scrollbars
+            split_tree.pack(side="left", fill="both", expand=True)
+            v_scrollbar.pack(side="right", fill="y")
+            h_scrollbar.pack(side="bottom", fill="x")
+
+            # Load split transactions data
+            self.load_split_transactions_into_table(split_tree)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open split transactions table: {str(e)}")
+
+    def load_split_transactions_into_table(self, tree):
+        """Load split transactions into the detailed table view"""
+        try:
+            # Get all split transactions
+            splits = self.split_transaction_model.get_all_split_transactions()
+
+            for split in splits:
+                # Get split lines to extract categories
+                lines = split.get('lines', [])
+                categories_list = []
+                for line in lines:
+                    cat_name = line.get('category_name', 'Uncategorized')
+                    if cat_name not in categories_list:
+                        categories_list.append(cat_name)
+
+                categories_str = ", ".join(categories_list) if categories_list else "Uncategorized"
+
+                # Format created date
+                created_date = split.get('created_date', '')
+                if created_date:
+                    try:
+                        dt = datetime.strptime(created_date, '%Y-%m-%d %H:%M:%S')
+                        created_date = dt.strftime('%Y-%m-%d %H:%M')
+                    except:
+                        pass
+
+                # Determine status
+                status = "Active"
+                if split.get('parent_transaction_id'):
+                    status = "Linked"
+
+                # Insert into tree
+                tree.insert("", "end", values=(
+                    split['id'],
+                    split['date'],
+                    split['description'][:50] + "..." if len(split['description']) > 50 else split['description'],
+                    f"${split['total_amount']:.2f}",
+                    split.get('account_name', 'N/A'),
+                    split['type'].title(),
+                    len(lines),
+                    categories_str[:40] + "..." if len(categories_str) > 40 else categories_str,
+                    created_date,
+                    status
+                ))
+
+        except Exception as e:
+            print(f"Error loading split transactions: {e}")
+            # Add error row if loading fails
+            tree.insert("", "end", values=(
+                "N/A", "N/A", "Error loading split transactions", "", "", "", "", "", "", ""
+            ))

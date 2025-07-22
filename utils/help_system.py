@@ -381,13 +381,20 @@ class HelpTooltipManager:
     def load_help_icon(self):
         """Load the help icon for tooltips"""
         try:
+            # Check if we have a root window before creating images
+            import tkinter as tk
+            if not tk._default_root:
+                # No root window yet, skip icon loading
+                return
+
             icon_path = os.path.join("resources", "Help", "icons8-help-48.png")
             if os.path.exists(icon_path):
                 image = Image.open(icon_path)
                 image = image.resize((16, 16), Image.Resampling.LANCZOS)
                 self.help_icon = ImageTk.PhotoImage(image)
         except Exception as e:
-            print(f"Could not load help icon: {e}")
+            # Silently skip icon loading if there's an issue
+            pass
     
     def add_help_tooltip(self, widget, help_text: str, context: str = None):
         """Add a help tooltip to a widget"""

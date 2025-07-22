@@ -398,216 +398,458 @@ class ImportFrame(ResponsiveFrame):
         self.auto_detect_and_preview()
 
     def auto_detect_and_preview(self):
-        """Auto-detect file format and load preview"""
+        """Auto-detect file format and load preview - Enhanced"""
+        if not self.file_path or not os.path.exists(self.file_path):
+            messagebox.showerror("Error", "Please select a valid file first.")
+            return
+
         try:
+            # Update status
+            self.status_label.config(text="Analyzing file...")
+            self.update_idletasks()
+
             # Detect format
             ext = os.path.splitext(self.file_path)[1].lower()
-            
+            print(f"File extension detected: {ext}")  # Debug
+
             if ext == '.csv':
                 self.detected_format = 'CSV'
-                self.load_csv_preview()
+                success = self.load_csv_preview()
             elif ext == '.qif':
                 self.detected_format = 'QIF'
-                self.load_qif_preview()
+                success = self.load_qif_preview()
             elif ext in ['.xlsx', '.xls']:
                 self.detected_format = 'Excel'
-                self.load_excel_preview()
-            
-            # Enable preview tab
-            self.notebook.tab(1, state="normal")
-            
+                success = self.load_excel_preview()
+            else:
+                messagebox.showerror("Error", f"Unsupported file format: {ext}")
+                return
+
+            if success:
+                # Enable preview tab and switch to it
+                self.notebook.tab(1, state="normal")
+                self.notebook.select(1)  # Switch to preview tab
+                self.status_label.config(text="File loaded successfully - Review the preview")
+
+                # Update button text to show import is ready
+                self.next_button.config(text="Import Transactions")
+                self.current_step = 1
+                self.back_button.config(state="normal")
+
+                print("Preview tab enabled and selected")  # Debug
+            else:
+                self.status_label.config(text="Failed to load file preview")
+
         except Exception as e:
+            print(f"Error in auto_detect_and_preview: {e}")  # Debug print
+            self.status_label.config(text="Error loading file")
             messagebox.showerror("Error", f"Error reading file: {str(e)}")
 
     def load_csv_preview(self):
-        """Load CSV file preview"""
+        """Load CSV file preview - Enhanced with better error handling"""
         try:
-            with open(self.file_path, 'r', newline='', encoding='utf-8') as file:
-                # Auto-detect delimiter
-                sample = file.read(1024)
-                file.seek(0)
-                
-                delimiter = ','
-                for test_delimiter in [',', ';', '\t', '|']:
-                    if sample.count(test_delimiter) > sample.count(delimiter):
-                        delimiter = test_delimiter
-                
-                self.detected_delimiter = delimiter
-                
-                # Read CSV
-                reader = csv.reader(file, delimiter=delimiter)
-                rows = list(reader)
-                
-                if not rows:
-                    raise ValueError("File appears to be empty")
-                
-                # Assume first row contains headers
-                self.headers = rows[0]
-                self.csv_data = rows[1:20]  # Preview first 20 rows
-                
-                self.update_preview_display()
-                
+            print(f"Loading CSV file: {self.file_path}")  # Debug
+
+            # Try different encodings
+            encodings = ['utf-8', 'utf-8-sig', 'latin-1', 'cp1252']
+            file_content = None
+
+            for encoding in encodings:
+                try:
+                    with open(self.file_path, 'r', newline='', encoding=encoding) as file:
+                        file_content = file.read()
+                        print(f"Successfully read file with encoding: {encoding}")  # Debug
+                        break
+                except UnicodeDecodeError:
+                    continue
+
+            if file_content is None:
+                raise ValueError("Could not read file with any supported encoding")
+
+            # Auto-detect delimiter
+            sample = file_content[:1024]
+            delimiter = ','
+            max_count = 0
+
+            for test_delimiter in [',', ';', '\t', '|']:
+                count = sample.count(test_delimiter)
+                if count > max_count:
+                    max_count = count
+                    delimiter = test_delimiter
+
+            self.detected_delimiter = delimiter
+            print(f"Detected delimiter: '{delimiter}' (count: {max_count})")  # Debug
+
+            # Parse CSV content
+            import io
+            csv_file = io.StringIO(file_content)
+            reader = csv.reader(csv_file, delimiter=delimiter)
+            rows = list(reader)
+
+            if not rows:
+                raise ValueError("File appears to be empty")
+
+            print(f"Total rows read: {len(rows)}")  # Debug
+
+            # Filter out empty rows
+            rows = [row for row in rows if any(cell.strip() for cell in row)]
+
+            if not rows:
+                raise ValueError("File contains no valid data")
+
+            # Assume first row contains headers
+            self.headers = rows[0]
+            self.csv_data = rows[1:] if len(rows) > 1 else []
+
+            print(f"Headers: {self.headers}")  # Debug
+            print(f"Data rows: {len(self.csv_data)}")  # Debug
+            if self.csv_data:
+                print(f"First data row: {self.csv_data[0]}")  # Debug
+
+            # Update preview display
+            success = self.update_preview_display()
+            return success
+
         except Exception as e:
+            print(f"Error in load_csv_preview: {e}")  # Debug
             messagebox.showerror("Error", f"Error reading CSV file: {str(e)}")
+            return False
 
     def load_qif_preview(self):
-        """Load QIF file preview - simplified for now"""
+        """Load QIF file preview - Enhanced"""
         try:
-            # For QIF files, we'll show a simple message for now
+            print(f"Loading QIF file: {self.file_path}")  # Debug
+
+            with open(self.file_path, 'r', encoding='utf-8') as file:
+                content = file.read()
+
+            # Parse QIF format
+            transactions = []
+            current_transaction = {}
+
+            for line in content.split('\n'):
+                line = line.strip()
+                if not line:
+                    continue
+
+                if line.startswith('D'):  # Date
+                    current_transaction['date'] = line[1:]
+                elif line.startswith('T'):  # Amount
+                    current_transaction['amount'] = line[1:]
+                elif line.startswith('P'):  # Payee/Description
+                    current_transaction['description'] = line[1:]
+                elif line.startswith('L'):  # Category
+                    current_transaction['category'] = line[1:]
+                elif line.startswith('^'):  # End of transaction
+                    if current_transaction:
+                        transactions.append(current_transaction.copy())
+                        current_transaction = {}
+
+            # Convert to CSV-like format for preview
             self.headers = ["Date", "Description", "Amount", "Category"]
-            self.csv_data = [["QIF Preview", "File format detected", "Will be processed", "on import"]]
-            self.update_preview_display()
-            
+            self.csv_data = []
+
+            for trans in transactions:
+                row = [
+                    trans.get('date', ''),
+                    trans.get('description', ''),
+                    trans.get('amount', '0'),
+                    trans.get('category', 'Uncategorized')
+                ]
+                self.csv_data.append(row)
+
+            print(f"Parsed {len(self.csv_data)} QIF transactions")  # Debug
+            return self.update_preview_display()
+
         except Exception as e:
+            print(f"Error in load_qif_preview: {e}")  # Debug
             messagebox.showerror("Error", f"Error reading QIF file: {str(e)}")
+            return False
 
     def load_excel_preview(self):
-        """Load Excel file preview"""
+        """Load Excel file preview - Enhanced"""
         try:
+            print(f"Loading Excel file: {self.file_path}")  # Debug
+
             import pandas as pd
-            
-            # Read first sheet
-            df = pd.read_excel(self.file_path, nrows=20)
-            
-            self.headers = list(df.columns)
-            self.csv_data = df.values.tolist()
-            
-            self.update_preview_display()
-            
+
+            # Read first sheet with more rows for better preview
+            df = pd.read_excel(self.file_path, nrows=100)
+
+            # Convert to string and handle NaN values
+            df = df.fillna('')  # Replace NaN with empty strings
+
+            self.headers = [str(col) for col in df.columns]
+            self.csv_data = df.astype(str).values.tolist()
+
+            print(f"Excel file loaded: {len(self.headers)} columns, {len(self.csv_data)} rows")  # Debug
+            return self.update_preview_display()
+
         except ImportError:
+            print("Pandas not available for Excel support")  # Debug
             messagebox.showerror("Error", "Excel support requires pandas. Please install pandas or use CSV format.")
+            return False
         except Exception as e:
+            print(f"Error in load_excel_preview: {e}")  # Debug
             messagebox.showerror("Error", f"Error reading Excel file: {str(e)}")
+            return False
 
     def update_preview_display(self):
-        """Update the preview display to match transaction table format"""
-        # Clear existing data
-        for item in self.preview_tree.get_children():
-            self.preview_tree.delete(item)
-        
-        # Process data to match transaction table format
-        running_balance = 0.0
-        preview_rows = []
-        
-        for i, row in enumerate(self.csv_data[:20]):  # Limit to first 20 rows for preview
-            # Try to auto-detect and format transaction data
-            transaction_row = self.format_row_as_transaction(row, i + 1, running_balance)
-            if transaction_row:
-                preview_rows.append(transaction_row)
-                # Update running balance
-                income_amt = float(transaction_row[6].replace(',', '')) if transaction_row[6] else 0  # income
-                expense_amt = float(transaction_row[7].replace(',', '')) if transaction_row[7] else 0  # expense
-                
-                # Income adds to balance, expense subtracts from balance
-                amount = income_amt - expense_amt
-                running_balance += amount
-                # Update balance in the row
-                transaction_row[8] = f"{running_balance:,.2f}"
-        
-        # Insert formatted data
-        for i, row_data in enumerate(preview_rows):
-            # Determine row styling based on transaction type
-            if row_data[3] == "Income":  # type column
-                tags = ("income_row",)
-            else:
-                tags = ("expense_row",)
-            
-            item_id = self.preview_tree.insert("", "end", values=row_data, tags=tags)
-            
-            # Apply alternating row colors
-            if i % 2 == 0:
-                self.preview_tree.set(item_id, "selected", "")
-            else:
-                self.preview_tree.set(item_id, "selected", "")
-        
-        # Configure row styling to match company frame
-        self.preview_tree.tag_configure("income_row", background="#f0fff0")
-        self.preview_tree.tag_configure("expense_row", background="#fff5f5")
-        
-        # Update info
-        self.preview_info_label.config(
-            text=f"Format: {self.detected_format} | Preview: {len(preview_rows)} transactions | Total in file: {len(self.csv_data)} rows"
-        )
+        """Update the preview display to match transaction table format - Enhanced"""
+        try:
+            # Clear existing data
+            for item in self.preview_tree.get_children():
+                self.preview_tree.delete(item)
+
+            # Check if we have data to display
+            if not hasattr(self, 'csv_data') or not self.csv_data:
+                self.preview_info_label.config(text="No data to preview")
+                print("No CSV data available for preview")  # Debug
+                return False
+
+            print(f"Updating preview with {len(self.csv_data)} rows")  # Debug
+
+            # Process data to match transaction table format
+            running_balance = 0.0
+            preview_rows = []
+            successful_rows = 0
+
+            # Limit preview to first 50 rows for performance
+            preview_limit = min(50, len(self.csv_data))
+
+            for i, row in enumerate(self.csv_data[:preview_limit]):
+                # Try to auto-detect and format transaction data
+                transaction_row = self.format_row_as_transaction(row, i + 1, running_balance)
+                if transaction_row:
+                    preview_rows.append(transaction_row)
+                    successful_rows += 1
+
+                    # Update running balance safely
+                    try:
+                        income_str = transaction_row[6].replace(',', '') if transaction_row[6] else '0'
+                        expense_str = transaction_row[7].replace(',', '') if transaction_row[7] else '0'
+                        income_amt = float(income_str) if income_str else 0
+                        expense_amt = float(expense_str) if expense_str else 0
+
+                        # Income adds to balance, expense subtracts from balance
+                        amount = income_amt - expense_amt
+                        running_balance += amount
+                        # Update balance in the row
+                        transaction_row[8] = f"{running_balance:,.2f}"
+                    except (ValueError, IndexError) as e:
+                        print(f"Error updating balance for row {i+1}: {e}")
+
+            print(f"Successfully processed {successful_rows} out of {preview_limit} rows")  # Debug
+
+            # Insert formatted data into tree
+            for i, row_data in enumerate(preview_rows):
+                try:
+                    # Determine row styling based on transaction type
+                    if len(row_data) > 3 and row_data[3] == "Income":  # type column
+                        tags = ("income_row",)
+                    else:
+                        tags = ("expense_row",)
+
+                    item_id = self.preview_tree.insert("", "end", values=row_data, tags=tags)
+                except Exception as e:
+                    print(f"Error inserting row {i}: {e}")
+
+            # Configure row styling to match company frame
+            self.preview_tree.tag_configure("income_row", background="#f0fff0", foreground="#006400")
+            self.preview_tree.tag_configure("expense_row", background="#fff5f5", foreground="#8b0000")
+
+            # Update info
+            total_rows = len(self.csv_data) if hasattr(self, 'csv_data') else 0
+            self.preview_info_label.config(
+                text=f"Format: {getattr(self, 'detected_format', 'Unknown')} | Preview: {len(preview_rows)} transactions | Total in file: {total_rows} rows"
+            )
+
+            print(f"Preview updated: {len(preview_rows)} transactions displayed")  # Debug
+            return len(preview_rows) > 0
+
+        except Exception as e:
+            print(f"Error in update_preview_display: {e}")
+            self.preview_info_label.config(text="Error displaying preview")
+            return False
     
     def format_row_as_transaction(self, row, transaction_id, current_balance):
-        """Format a data row to match transaction table structure"""
+        """Format a data row to match transaction table structure - Enhanced"""
         try:
+            # Skip empty rows
+            if not row or all(not str(cell).strip() for cell in row):
+                return None
+
             # Auto-detect likely fields from the raw data
             date_val = self.detect_date_field(row)
             amount_val = self.detect_amount_field(row)
             desc_val = self.detect_description_field(row)
-            
-            if not date_val or not amount_val or not desc_val:
-                return None
-            
-            # Determine if income or expense
-            is_income = float(amount_val) > 0
+
+            print(f"Row {transaction_id}: date='{date_val}', amount='{amount_val}', desc='{desc_val}'")  # Debug
+
+            # Provide better defaults for missing fields
+            if not date_val:
+                # Try to use today's date
+                date_val = datetime.datetime.now().strftime("%Y-%m-%d")
+            if amount_val is None or amount_val == "":
+                amount_val = 0
+            if not desc_val:
+                # Try to use other fields as description
+                desc_val = " ".join(str(cell) for cell in row if str(cell).strip())[:50]
+                if not desc_val:
+                    desc_val = f"Transaction {transaction_id}"
+
+            # Convert amount to float safely
+            try:
+                amount_float = float(amount_val)
+            except (ValueError, TypeError):
+                amount_float = 0.0
+
+            # Determine if income or expense based on amount
+            is_income = amount_float > 0
             transaction_type = "Income" if is_income else "Expense"
-            
-            # Format amounts
-            income_amount = f"{float(amount_val):,.2f}" if is_income else ""
-            expense_amount = f"{abs(float(amount_val)):,.2f}" if not is_income else ""
-            
+
+            # Format amounts with proper currency formatting
+            if is_income:
+                income_amount = f"{amount_float:,.2f}"
+                expense_amount = ""
+            else:
+                income_amount = ""
+                expense_amount = f"{abs(amount_float):,.2f}"
+
+            # Format date properly
+            formatted_date = self.format_date(date_val)
+
             # Return transaction row in exact format:
             # (selected, id, date, type, category, description, income, expense, balance)
             return [
                 "☐",  # selected checkbox (unchecked)
                 str(transaction_id),  # transaction ID
-                self.format_date(date_val),  # formatted date
+                formatted_date,  # formatted date
                 transaction_type,  # Income/Expense
                 "Uncategorized",  # category (default)
-                desc_val,  # description
+                str(desc_val)[:50],  # description (truncated)
                 income_amount,  # income amount
                 expense_amount,  # expense amount
                 f"{current_balance:,.2f}"  # running balance (will be updated)
             ]
-            
-        except (ValueError, TypeError, IndexError):
-            return None
+
+        except Exception as e:
+            print(f"Error formatting row {transaction_id}: {e}")  # Debug
+            # Return a basic transaction even if there are errors
+            return [
+                "☐", str(transaction_id), datetime.datetime.now().strftime("%Y-%m-%d"),
+                "Expense", "Uncategorized", f"Row {transaction_id} (parsing error)",
+                "", "0.00", f"{current_balance:,.2f}"
+            ]
     
     def detect_date_field(self, row):
-        """Try to detect date field from row data"""
+        """Try to detect date field from row data - Enhanced"""
         date_patterns = [
             r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}',  # MM/DD/YYYY or DD/MM/YYYY
             r'\d{4}[/-]\d{1,2}[/-]\d{1,2}',    # YYYY/MM/DD
             r'\d{1,2}\s+\w+\s+\d{4}',          # DD Month YYYY
+            r'\d{4}-\d{2}-\d{2}',              # YYYY-MM-DD
+            r'\d{2}-\d{2}-\d{4}',              # DD-MM-YYYY
         ]
-        
+
+        # First, look for fields that match date patterns
         for field in row:
-            if isinstance(field, str):
+            if isinstance(field, str) and field.strip():
                 for pattern in date_patterns:
-                    if re.search(pattern, field):
-                        return field
-        return row[0] if row else ""  # Default to first column
+                    if re.search(pattern, field.strip()):
+                        return field.strip()
+
+        # If no pattern match, look for fields with date-like keywords
+        date_keywords = ['date', 'time', 'day', 'month', 'year']
+        for i, field in enumerate(row):
+            if isinstance(field, str) and field.strip():
+                field_lower = field.lower()
+                if any(keyword in field_lower for keyword in date_keywords):
+                    return field.strip()
+
+        # Default to first column if it looks like a date
+        if row and isinstance(row[0], str):
+            return row[0].strip()
+
+        return ""
     
     def detect_amount_field(self, row):
-        """Try to detect amount/numeric field from row data"""
+        """Try to detect amount/numeric field from row data - Enhanced"""
+        best_amount = None
+        best_confidence = 0
+
         for field in row:
-            if isinstance(field, (int, float)):
+            if isinstance(field, (int, float)) and field != 0:
                 return field
-            elif isinstance(field, str):
-                # Remove currency symbols and try to parse
-                cleaned = re.sub(r'[^\d.-]', '', field)
-                try:
-                    return float(cleaned)
-                except ValueError:
-                    continue
-        return "0"  # Default amount
+            elif isinstance(field, str) and field.strip():
+                # Remove currency symbols and whitespace
+                cleaned = re.sub(r'[^\d.-]', '', field.strip())
+                if cleaned:
+                    try:
+                        amount = float(cleaned)
+                        # Calculate confidence based on field characteristics
+                        confidence = 1
+
+                        # Higher confidence for fields with currency symbols
+                        if any(symbol in field for symbol in ['$', '€', '£', '¥', '₹']):
+                            confidence += 2
+
+                        # Higher confidence for fields with decimal places
+                        if '.' in cleaned and len(cleaned.split('.')[1]) == 2:
+                            confidence += 1
+
+                        # Higher confidence for larger absolute values
+                        if abs(amount) > 1:
+                            confidence += 1
+
+                        if confidence > best_confidence:
+                            best_confidence = confidence
+                            best_amount = amount
+
+                    except ValueError:
+                        continue
+
+        return best_amount if best_amount is not None else 0
     
     def detect_description_field(self, row):
-        """Try to detect description field (usually longest text field)"""
+        """Try to detect description field (usually longest text field) - Enhanced"""
         text_fields = []
+
         for field in row:
-            if isinstance(field, str) and len(field) > 3:
-                # Skip if it looks like a date or amount
-                if not re.search(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', field) and \
-                   not re.search(r'^\s*[\d.,]+\s*$', field):
-                    text_fields.append(field)
-        
-        # Return longest text field, or first available field
+            if isinstance(field, str) and field.strip() and len(field.strip()) > 2:
+                field_clean = field.strip()
+
+                # Skip if it looks like a date
+                if re.search(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', field_clean):
+                    continue
+
+                # Skip if it looks like an amount
+                if re.search(r'^\s*[\d.,\-$€£¥₹]+\s*$', field_clean):
+                    continue
+
+                # Skip if it's too short or just numbers
+                if len(field_clean) < 3 or field_clean.isdigit():
+                    continue
+
+                text_fields.append(field_clean)
+
+        # Return longest meaningful text field
         if text_fields:
+            # Prefer fields with common transaction keywords
+            transaction_keywords = ['payment', 'transfer', 'deposit', 'withdrawal', 'purchase', 'sale']
+            for field in text_fields:
+                if any(keyword in field.lower() for keyword in transaction_keywords):
+                    return field
+
+            # Otherwise return longest field
             return max(text_fields, key=len)
-        return row[1] if len(row) > 1 else "Imported Transaction"
+
+        # Fallback to any non-empty field
+        for field in row:
+            if isinstance(field, str) and field.strip():
+                return field.strip()
+
+        return "Imported Transaction"
     
     def format_date(self, date_str):
         """Format date string to consistent format"""
@@ -640,7 +882,7 @@ class ImportFrame(ResponsiveFrame):
             return str(date_str)
 
     def next_step(self):
-        """Handle next step button"""
+        """Handle next step button - Simplified for better UX"""
         if self.current_step == 0:  # File selection
             if not self.file_path:
                 self.browse_file()
@@ -648,30 +890,18 @@ class ImportFrame(ResponsiveFrame):
                 self.notebook.select(1)  # Go to preview tab
                 self.current_step = 1
                 self.back_button.config(state="normal")
-                self.next_button.config(text="Configure →")
-                
-        elif self.current_step == 1:  # Preview
-            self.notebook.select(2)  # Go to mapping tab
-            self.current_step = 2
-            self.next_button.config(text="Import Transactions")
-            self.create_mapping_fields()
-            self.notebook.tab(2, state="normal")
-            
-        elif self.current_step == 2:  # Mapping/Import
+                self.next_button.config(text="Import Transactions")
+
+        elif self.current_step == 1:  # Preview - Skip mapping, go directly to import
             self.import_transactions()
 
     def previous_step(self):
-        """Handle back button"""
+        """Handle back button - Simplified"""
         if self.current_step == 1:
             self.notebook.select(0)
             self.current_step = 0
             self.back_button.config(state="disabled")
             self.next_button.config(text="Select File" if not self.file_path else "Preview →")
-            
-        elif self.current_step == 2:
-            self.notebook.select(1)
-            self.current_step = 1
-            self.next_button.config(text="Configure →")
 
     def create_mapping_fields(self):
         """Create field mapping interface"""
@@ -761,58 +991,76 @@ class ImportFrame(ResponsiveFrame):
         parent.grid_columnconfigure(0, weight=1)
 
     def import_transactions(self):
-        """Import transactions with progress feedback"""
+        """Import transactions with progress feedback - Simplified and Enhanced"""
         try:
-            # Validate mappings
-            required_mappings = ["Date", "Amount", "Description"]
-            missing_fields = []
-            
-            for field in required_mappings:
-                if field not in self.field_mappings or self.field_mappings[field].get() == "None":
-                    missing_fields.append(field)
-            
-            if missing_fields:
-                messagebox.showerror("Missing Required Fields", 
-                                   f"Please map the following required fields:\n" + 
-                                   "\n".join(f"• {field}" for field in missing_fields))
+            # Check if we have data to import
+            if not hasattr(self, 'csv_data') or not self.csv_data:
+                messagebox.showerror("No Data", "No transaction data to import. Please select and preview a file first.")
                 return
-            
+
+            # Confirm import
+            result = messagebox.askyesno("Confirm Import",
+                                       f"Import {len(self.csv_data)} transactions?\n\n"
+                                       f"This will add them to your {self.company_name} company.")
+            if not result:
+                return
+
             # Update status
             self.status_label.config(text="Importing transactions...")
-            self.progress_bar.config(mode="indeterminate")
-            self.progress_bar.start()
-            
-            # Process transactions
+            self.progress_bar.config(mode="determinate", maximum=len(self.csv_data))
+            self.progress_bar['value'] = 0
+            self.update_idletasks()
+
+            # Process transactions using the same logic as preview
             imported_count = 0
             duplicate_count = 0
             error_count = 0
-            
+            running_balance = 0.0
+
             for i, row in enumerate(self.csv_data):
                 try:
-                    # Map row to transaction
-                    transaction_data = {}
-                    
-                    for field, mapping_var in self.field_mappings.items():
-                        column_name = mapping_var.get()
-                        if column_name != "None" and column_name in self.headers:
-                            column_index = self.headers.index(column_name)
-                            if column_index < len(row):
-                                transaction_data[field.lower()] = row[column_index]
-                    
-                    # Validate and format data
-                    if self.validate_transaction_data(transaction_data):
-                        # Add transaction
-                        self.transaction_manager.add_transaction(
-                            transaction_data.get('date', ''),
-                            float(transaction_data.get('amount', 0)),
-                            transaction_data.get('description', ''),
-                            transaction_data.get('category', ''),
-                            transaction_data.get('account', '')
-                        )
-                        imported_count += 1
+                    # Update progress
+                    self.progress_bar['value'] = i + 1
+                    self.update_idletasks()
+
+                    # Format row as transaction (same as preview)
+                    transaction_row = self.format_row_as_transaction(row, i + 1, running_balance)
+
+                    if transaction_row:
+                        # Extract data from formatted transaction
+                        date_str = transaction_row[2]  # date
+                        transaction_type = transaction_row[3]  # type
+                        description = transaction_row[5]  # description
+                        income_str = transaction_row[6]  # income
+                        expense_str = transaction_row[7]  # expense
+
+                        # Calculate amount
+                        amount = 0.0
+                        if income_str:
+                            amount = float(income_str.replace(',', ''))
+                        elif expense_str:
+                            amount = -float(expense_str.replace(',', ''))
+
+                        # Add transaction to database
+                        if amount != 0:  # Only import non-zero transactions
+                            # Get or create default account
+                            account_id = self.get_default_account_id()
+
+                            self.transaction_manager.add_transaction(
+                                date=date_str,
+                                amount=abs(amount),
+                                account_id=account_id,
+                                description=description,
+                                category_id=None,  # Use None for uncategorized
+                                type_name="income" if amount > 0 else "expense"
+                            )
+                            imported_count += 1
+                            running_balance += amount
+                        else:
+                            error_count += 1
                     else:
                         error_count += 1
-                        
+
                 except Exception as e:
                     print(f"Error processing row {i}: {e}")
                     error_count += 1
@@ -829,13 +1077,13 @@ class ImportFrame(ResponsiveFrame):
                 result_message += f"❌ Errors: {error_count}\n"
             
             messagebox.showinfo("Import Complete", result_message)
-            
-            # Refresh parent view if callback provided
-            if self.refresh_callback:
-                self.refresh_callback()
-            
-            # Close import frame
+
+            # Close import frame first
             self.close_callback()
+
+            # Then refresh parent view after a short delay to ensure UI is ready
+            if self.refresh_callback:
+                self.after(100, self.refresh_callback)
             
         except Exception as e:
             self.progress_bar.stop()
@@ -864,12 +1112,23 @@ class ImportFrame(ResponsiveFrame):
     def load_bank_templates(self):
         """Load available bank templates"""
         try:
-            self.bank_templates = self.bank_template_manager.get_all_templates()
+            # Get all templates as a list
+            templates_list = self.bank_template_manager.get_all_templates()
+
+            # Convert to dictionary format for easier access
+            self.bank_templates = {}
+            for template in templates_list:
+                template_key = f"{template['bank_name']} - {template['name']}"
+                self.bank_templates[template_key] = template
+
+            # Update combobox with template names
             template_names = ["Auto-detect"] + list(self.bank_templates.keys())
             self.template_combo.config(values=template_names)
             self.template_var.set("Auto-detect")
         except Exception as e:
             print(f"Error loading bank templates: {e}")
+            # Initialize empty templates dict to prevent further errors
+            self.bank_templates = {}
 
     def on_template_selected(self, event=None):
         """Handle template selection"""
@@ -885,3 +1144,32 @@ class ImportFrame(ResponsiveFrame):
             for field, column in template.mapping.items():
                 if field in self.field_mappings and column in self.headers:
                     self.field_mappings[field].set(column)
+
+    def get_default_account_id(self):
+        """Get or create a default account for importing transactions"""
+        try:
+            from model.account import Account
+            account_manager = Account(self.db_path)
+
+            # Try to get existing accounts
+            accounts = account_manager.get_all_accounts()
+            if accounts:
+                # Use the first available account
+                print(f"Using existing account: {accounts[0]['name']} (ID: {accounts[0]['id']})")
+                return accounts[0]['id']
+
+            # Create a default account if none exists
+            account_id = account_manager.create_account(
+                name="Default Account",
+                account_type="checking",
+                currency="USD",
+                opening_balance=0.0,
+                description="Default account for imported transactions"
+            )
+            print(f"Created default account with ID: {account_id}")
+            return account_id
+
+        except Exception as e:
+            print(f"Error getting default account: {e}")
+            # Return 1 as fallback (assuming first account has ID 1)
+            return 1

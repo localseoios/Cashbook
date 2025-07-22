@@ -1,0 +1,242 @@
+🏦 CASHBOOK v2.2.0 - QUICK START GUIDE
+=====================================
+
+Welcome to Cashbook - Professional Financial Management Software!
+This guide will help you get started quickly with all the essential features.
+
+📋 SYSTEM REQUIREMENTS
+======================
+- Windows 10/11 (64-bit recommended)
+- 4GB RAM minimum, 8GB recommended
+- 500MB free disk space
+- Internet connection (for cloud features)
+
+🚀 GETTING STARTED
+==================
+
+1. FIRST LAUNCH
+   - Double-click Cashbook.exe or Launch_Cashbook.bat
+   - Default login: Username: admin, Password: admin
+   - Change the admin password immediately after first login
+
+2. INITIAL SETUP
+   - Go to Settings → User Management to create additional users
+   - Go to Settings → Company Management to create your first company
+   - Configure your preferred currency in Settings → Multi-Currency
+
+💼 COMPANY MANAGEMENT
+====================
+
+CREATING A COMPANY:
+1. Click Settings → Company Management
+2. Click "Add Company" button
+3. Enter company name and select owner
+4. Click "Create Company"
+
+OPENING A COMPANY:
+1. From admin dashboard, click "Open" next to company name
+2. Or use "Quick Open" button for recently accessed companies
+
+💰 TRANSACTION MANAGEMENT
+=========================
+
+ADDING TRANSACTIONS:
+1. Open a company dashboard
+2. Click "Add Transaction" button (+ icon)
+3. Fill in date, amount, description, and category
+4. Select transaction type (Income/Expense)
+5. Click "Save Transaction"
+
+EDITING TRANSACTIONS:
+1. Right-click on any transaction in the table
+2. Select "Edit Transaction"
+3. Modify details and click "Save"
+
+BULK OPERATIONS:
+1. Select multiple transactions using checkboxes
+2. Use toolbar buttons for bulk actions:
+   - Set Category (folder icon)
+   - Delete Selected (trash icon)
+   - Export Selected (export icon)
+
+📊 IMPORT/EXPORT FEATURES
+=========================
+
+IMPORTING TRANSACTIONS:
+1. Click Import/Export → Import Transactions
+2. Select your file (CSV, QIF, or Excel)
+3. Use drag & drop or click "Browse Files"
+4. Preview your data in the preview table
+5. Map fields if needed (Date, Amount, Description)
+6. Click "Import Transactions"
+7. Transactions appear automatically - no refresh needed!
+
+SUPPORTED IMPORT FORMATS:
+- CSV files with headers
+- QIF (Quicken Interchange Format)
+- Excel files (.xlsx, .xls)
+
+EXPORTING DATA:
+1. Click Import/Export → Export Transactions
+2. Choose export format and date range
+3. Select destination folder
+4. Click "Export"
+
+COMPANY EXPORT/IMPORT:
+- Export complete company data for sharing
+- Import company data from other users
+- Maintains all transactions, categories, and settings
+
+🔍 SEARCH & FILTERING
+=====================
+
+QUICK SEARCH:
+- Use the search box in the toolbar
+- Search by description, amount, or category
+- Results update in real-time
+
+ADVANCED FILTERING:
+- Category filter: Select specific categories
+- Type filter: Income, Expense, or All
+- Status filter: Categorized, Uncategorized, or All
+- Date range: Use date pickers for custom ranges
+
+📈 REPORTS & ANALYSIS
+=====================
+
+GENERATING REPORTS:
+1. Click Analysis → Generate Reports
+2. Select report type:
+   - Income Statement
+   - Balance Sheet
+   - Transaction Summary
+   - Category Analysis
+3. Choose date range and format
+4. Click "Generate Report"
+
+DASHBOARD STATISTICS:
+- Real-time income, expense, and balance totals
+- Visual indicators for financial health
+- Quick overview of recent transactions
+
+⚙️ SETTINGS & CONFIGURATION
+===========================
+
+USER MANAGEMENT:
+- Create multiple user accounts
+- Set different permission levels
+- Reset passwords for users
+
+COMPANY MANAGEMENT:
+- Create unlimited companies
+- Assign owners and users
+- Backup and restore company data
+
+MULTI-CURRENCY SUPPORT:
+- Add multiple currencies
+- Set exchange rates
+- Convert between currencies
+
+CLOUD INTEGRATION:
+- Dropbox, Google Drive, OneDrive, AWS S3
+- Automatic backup scheduling
+- Sync across multiple devices
+
+🎯 KEYBOARD SHORTCUTS
+=====================
+
+GENERAL:
+- Ctrl+N: New Transaction
+- Ctrl+S: Save Current Form
+- Ctrl+F: Focus Search Box
+- Ctrl+R: Refresh Transaction List
+- F1: Help Documentation
+
+TRANSACTION TABLE:
+- Space: Toggle Selection
+- Ctrl+A: Select All
+- Delete: Delete Selected
+- Enter: Edit Selected Transaction
+
+NAVIGATION:
+- Ctrl+1: Dashboard
+- Ctrl+2: Transactions
+- Ctrl+3: Reports
+- Ctrl+4: Import/Export
+- Ctrl+5: Settings
+
+🛠️ TROUBLESHOOTING
+==================
+
+COMMON ISSUES:
+
+1. "Cannot connect to database"
+   - Ensure Cashbook.exe has write permissions
+   - Check if antivirus is blocking the application
+   - Try running as administrator
+
+2. "Import failed"
+   - Check file format (CSV, QIF, Excel)
+   - Ensure file has proper headers
+   - Verify date format (MM/DD/YYYY or DD/MM/YYYY)
+
+3. "Transactions not showing after import"
+   - This is fixed in v2.2.0 - transactions appear automatically
+   - If still having issues, try refreshing (Ctrl+R)
+
+4. "Application won't start"
+   - Check Windows compatibility mode
+   - Ensure all files are in the same folder
+   - Try launching Launch_Cashbook.bat instead
+
+📞 SUPPORT & HELP
+=================
+
+BUILT-IN HELP:
+- Press F1 for context-sensitive help
+- Settings → Help Documentation for full guides
+- Guided tour available for new users
+
+SAMPLE DATA:
+- Check sample_data folder for example files
+- Use test_bank_statement.csv for import testing
+- test_bank_statement.qif for QIF format testing
+
+BACKUP RECOMMENDATIONS:
+- Regular company exports for data safety
+- Use cloud integration for automatic backups
+- Keep local copies of important data
+
+🎉 ADVANCED FEATURES
+===================
+
+SPLIT TRANSACTIONS:
+- Right-click transaction → "Split Transaction"
+- Divide single transaction into multiple categories
+- Useful for mixed-purpose transactions
+
+TRANSACTION CATEGORIES:
+- Create custom categories for better organization
+- Assign colors and icons to categories
+- Use for detailed financial analysis
+
+RECURRING TRANSACTIONS:
+- Set up automatic recurring entries
+- Monthly bills, salaries, subscriptions
+- Saves time on repetitive data entry
+
+MULTI-ACCOUNT SUPPORT:
+- Manage multiple bank accounts
+- Transfer between accounts
+- Consolidated reporting across accounts
+
+=====================================
+🏦 Cashbook v2.2.0 - Build Date: July 16, 2025
+© 2025 Cashbook Application - All Rights Reserved
+Developed with ❤️ for better financial management
+=====================================
+
+For technical support or feature requests, please refer to the documentation
+or contact your system administrator.
+
+Happy financial management! 💰📊✨

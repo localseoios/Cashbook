@@ -1,6 +1,34 @@
 # Cashbook Application Update Log
 
-## July 16, 2025
+## July 16, 2025 - Version 2.2.0
+
+**CRITICAL: Import Transaction System Fixes & Auto-Refresh Implementation**
+
+- **Import Auto-Refresh Fix**: Fixed critical issue where imported transactions required manual company close/reopen to appear in dashboard
+- **Table Display Restoration**: Resolved transaction table formatting issues that occurred after import operations
+- **Enhanced Import Workflow**: Improved import completion flow with proper timing and comprehensive UI refresh
+- **Real-Time Transaction Updates**: Implemented automatic transaction list refresh immediately after successful import
+- **UI State Management**: Enhanced tree view configuration management to prevent display artifacts after import
+
+**Import System Enhancements**:
+
+- **Seamless User Experience**: Transactions now appear immediately after import without requiring any manual refresh
+- **Comprehensive Refresh Logic**: Complete transaction data reload with proper tree view reconfiguration
+- **Enhanced Error Handling**: Improved error recovery and debugging capabilities for import operations
+- **Professional Import Flow**: Optimized dialog timing and callback execution for smooth user experience
+- **Table Formatting Preservation**: Maintains proper column widths, styling, and alignment after import operations
+
+**Technical Improvements**:
+
+- **Delayed Refresh Mechanism**: Implemented proper timing for UI refresh after import dialog closure
+- **Tree View Reconfiguration**: Added comprehensive tree styling and column restoration after import
+- **Debug Logging**: Enhanced logging system for troubleshooting import and refresh operations
+- **State Management**: Improved selected items tracking and UI state preservation during refresh
+- **Performance Optimization**: Efficient refresh operations with minimal UI disruption
+
+---
+
+## July 16, 2025 - Version 2.1.1
 
 **MAJOR: Import Transaction Screen Overhaul & Navigation Responsiveness**
 

@@ -42,11 +42,68 @@ class AdminFrame(ResponsiveFrame):
             self.db = db
 
         # Initialize UI state
-        self.current_section = "overview"
+        self.current_section = None  # Start with None to force initial load
         self.pending_tasks = []
-        
+
+        # Initialize settings variables early to prevent attribute errors
+        self.initialize_settings_variables()
+
         self.create_modern_interface()
-        self.load_initial_data()
+
+        # Ensure dashboard loads immediately
+        self.after_idle(self.load_initial_data)
+        self.after_idle(lambda: self.show_section("overview"))
+
+    def initialize_settings_variables(self):
+        """Initialize all settings variables to prevent attribute errors"""
+        import tkinter as tk
+
+        # General settings
+        self.autosave_var = tk.StringVar(value="5 minutes")
+        self.retention_var = tk.StringVar(value="30 days")
+        self.currency_var = tk.StringVar(value="USD")
+        self.date_format_var = tk.StringVar(value="DD/MM/YYYY")
+        self.auto_save_var = tk.BooleanVar(value=True)
+        self.confirm_delete_var = tk.BooleanVar(value=True)
+        self.show_tooltips_var = tk.BooleanVar(value=True)
+
+        # Display settings
+        self.theme_var = tk.StringVar(value="litera")
+        self.font_size_var = tk.StringVar(value="10")
+        self.font_family_var = tk.StringVar(value="Segoe UI")
+        self.display_tooltips_var = tk.BooleanVar(value=True)
+        self.show_status_bar_var = tk.BooleanVar(value=True)
+        self.animated_transitions_var = tk.BooleanVar(value=True)
+        self.button_style_var = tk.StringVar(value="icon_text")
+
+        # Security settings
+        self.session_timeout_var = tk.StringVar(value="30 minutes")
+        self.password_complexity_var = tk.StringVar(value="Medium")
+        self.enable_2fa = tk.BooleanVar(value=False)
+
+        # Backup settings
+        self.backup_auto_enabled_var = tk.BooleanVar(value=True)
+        self.backup_frequency_var = tk.StringVar(value="Daily")
+        self.backup_retention_var = tk.StringVar(value="30 days")
+        self.backup_location_var = tk.StringVar(value="./backups")
+
+        # Database settings
+        self.auto_optimize_var = tk.BooleanVar(value=True)
+        self.auto_vacuum_var = tk.BooleanVar(value=True)
+
+        # Performance settings
+        self.cache_size_var = tk.StringVar(value="100 MB")
+        self.memory_limit_var = tk.StringVar(value="512 MB")
+        self.lazy_loading_var = tk.BooleanVar(value=True)
+        self.compression_var = tk.BooleanVar(value=True)
+        self.parallel_processing_var = tk.BooleanVar(value=True)
+
+        # Advanced settings
+        self.debug_mode = tk.BooleanVar(value=False)
+        self.performance_monitoring = tk.BooleanVar(value=True)
+        self.auto_updates = tk.BooleanVar(value=True)
+        self.deleted_account_recovery = tk.BooleanVar(value=True)
+        self.show_tips = tk.BooleanVar(value=True)
 
     def create_modern_interface(self):
         """Create the main admin interface with modern, professional design"""
@@ -345,19 +402,26 @@ class AdminFrame(ResponsiveFrame):
 
     def show_section(self, section_id):
         """Show the selected section with smooth transition"""
+        # If it's the same section, don't do anything
+        if self.current_section == section_id:
+            return
+
+        # Disable updates during transition to prevent flicker
+        self.update_idletasks()
+
         # Update navigation
         self.update_nav_buttons(section_id)
-        
-        # Clear current content
+
+        # Clear current content efficiently
         for widget in self.content_frame.winfo_children():
             widget.destroy()
-        
+
         # Update header
         self.update_page_header(section_id)
-        
+
         # Show the requested section
         self.current_section = section_id
-        
+
         if section_id == "overview":
             self.create_dashboard_overview()
         elif section_id == "users":
@@ -370,6 +434,11 @@ class AdminFrame(ResponsiveFrame):
             self.create_backup_management()
         elif section_id == "help":
             self.create_help_support()
+
+        # Update scroll region after content is loaded and force update
+        self.update_idletasks()
+        self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
+        self.update_idletasks()
 
     def update_nav_buttons(self, active_section):
         """Update navigation button styles with professional appearance"""
@@ -709,7 +778,11 @@ class AdminFrame(ResponsiveFrame):
     # Helper methods for data operations
     def load_initial_data(self):
         """Load initial data for the dashboard"""
+        # Update sidebar stats
         self.after(100, self.update_sidebar_stats)
+
+        # Load the initial dashboard overview
+        self.after(200, lambda: self.show_section("overview"))
 
     def update_sidebar_stats(self):
         """Update sidebar statistics with professional formatting"""
@@ -4050,40 +4123,39 @@ class UserWizardDialog:
         main_frame.pack(fill="both", expand=True)
         
         # Title
-        title_label = ttk.Label(main_frame, text="Create New User Account", 
-                               font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(main_frame, text="Create New User Account")
         title_label.pack(pady=(0, 25))
-        
+
         # Form fields in a card
-        form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
+        form_card = ttk.Frame(main_frame, padding=20)
         form_card.pack(fill="x", pady=(0, 20))
-        
+
         # Username
         username_frame = ttk.Frame(form_card)
         username_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(username_frame, text="Username:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(username_frame, text="Username:").pack(anchor="w")
         self.username_var = tk.StringVar()
-        username_entry = ttk.Entry(username_frame, textvariable=self.username_var, font=("Segoe UI", 11))
+        username_entry = ttk.Entry(username_frame, textvariable=self.username_var)
         username_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Password
         password_frame = ttk.Frame(form_card)
         password_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(password_frame, text="Password:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(password_frame, text="Password:").pack(anchor="w")
         self.password_var = tk.StringVar()
-        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*", font=("Segoe UI", 11))
+        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*")
         password_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Role
         role_frame = ttk.Frame(form_card)
         role_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(role_frame, text="Role:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(role_frame, text="Role:").pack(anchor="w")
         self.role_var = tk.StringVar(value="user")
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                 values=["user", "admin"], state="readonly", font=("Segoe UI", 11))
+                                 values=["user", "admin"], state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
         
         # Buttons section with better visibility - always at bottom
@@ -4091,7 +4163,7 @@ class UserWizardDialog:
         button_section.pack(side="bottom", fill="x", pady=(20, 10))
         
         # Button container with background
-        button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
+        button_container = ttk.Frame(button_section, padding=15)
         button_container.pack(fill="x")
         
         # Button frame
@@ -4211,36 +4283,36 @@ class CompanyWizardDialog:
         name_frame = ttk.Frame(form_card)
         name_frame.pack(fill="x", pady=(0, 15))
         
-        ttk.Label(name_frame, text="Company Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(name_frame, text="Company Name:").pack(anchor="w")
         self.company_name_var = tk.StringVar()
-        company_entry = ttk.Entry(name_frame, textvariable=self.company_name_var, font=("Segoe UI", 11))
+        company_entry = ttk.Entry(name_frame, textvariable=self.company_name_var)
         company_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Company address
         address_frame = ttk.Frame(form_card)
         address_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(address_frame, text="Address (Optional):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(address_frame, text="Address (Optional):").pack(anchor="w")
         self.address_var = tk.StringVar()
-        address_entry = ttk.Entry(address_frame, textvariable=self.address_var, font=("Segoe UI", 11))
+        address_entry = ttk.Entry(address_frame, textvariable=self.address_var)
         address_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Phone number
         phone_frame = ttk.Frame(form_card)
         phone_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(phone_frame, text="Phone (Optional):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(phone_frame, text="Phone (Optional):").pack(anchor="w")
         self.phone_var = tk.StringVar()
-        phone_entry = ttk.Entry(phone_frame, textvariable=self.phone_var, font=("Segoe UI", 11))
+        phone_entry = ttk.Entry(phone_frame, textvariable=self.phone_var)
         phone_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Email
         email_frame = ttk.Frame(form_card)
         email_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(email_frame, text="Email (Optional):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(email_frame, text="Email (Optional):").pack(anchor="w")
         self.email_var = tk.StringVar()
-        email_entry = ttk.Entry(email_frame, textvariable=self.email_var, font=("Segoe UI", 11))
+        email_entry = ttk.Entry(email_frame, textvariable=self.email_var)
         email_entry.pack(fill="x", pady=(5, 0))
         
         # Buttons section with better visibility - always at bottom
@@ -4582,40 +4654,39 @@ class UserEditDialog:
         main_frame.pack(fill="both", expand=True)
         
         # Title
-        title_label = ttk.Label(main_frame, text=f"Edit User: {self.username}", 
-                               font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(main_frame, text=f"Edit User: {self.username}")
         title_label.pack(pady=(0, 25))
-        
+
         # Form fields in a card
-        form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
+        form_card = ttk.Frame(main_frame, padding=20)
         form_card.pack(fill="x", pady=(0, 20))
-        
+
         # Username (readonly)
         username_frame = ttk.Frame(form_card)
         username_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(username_frame, text="Username:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        username_entry = ttk.Entry(username_frame, state="readonly", font=("Segoe UI", 11))
+
+        ttk.Label(username_frame, text="Username:").pack(anchor="w")
+        username_entry = ttk.Entry(username_frame, state="readonly")
         username_entry.insert(0, self.username)
         username_entry.pack(fill="x", pady=(5, 0))
-        
+
         # New Password
         password_frame = ttk.Frame(form_card)
         password_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(password_frame, text="New Password (leave blank to keep current):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(password_frame, text="New Password (leave blank to keep current):").pack(anchor="w")
         self.password_var = tk.StringVar()
-        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*", font=("Segoe UI", 11))
+        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*")
         password_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Role
         role_frame = ttk.Frame(form_card)
         role_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(role_frame, text="Role:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(role_frame, text="Role:").pack(anchor="w")
         self.role_var = tk.StringVar(value=self.current_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                 values=["user", "admin"], state="readonly", font=("Segoe UI", 11))
+                                 values=["user", "admin"], state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
         
         # Buttons section with better visibility - always at bottom
@@ -4623,7 +4694,7 @@ class UserEditDialog:
         button_section.pack(side="bottom", fill="x", pady=(20, 10))
         
         # Button container with background
-        button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
+        button_container = ttk.Frame(button_section, padding=15)
         button_container.pack(fill="x")
         
         # Button frame
@@ -4736,10 +4807,10 @@ class UserRoleDialog:
         role_frame = ttk.Frame(form_card)
         role_frame.pack(fill="x")
         
-        ttk.Label(role_frame, text="New Role:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(role_frame, text="New Role:").pack(anchor="w")
         self.role_var = tk.StringVar(value=self.current_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                 values=["user", "admin"], state="readonly", font=("Segoe UI", 11))
+                                 values=["user", "admin"], state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
         
         # Buttons section with better visibility
@@ -4870,36 +4941,36 @@ class CompanyEditDialog:
         name_frame = ttk.Frame(form_card)
         name_frame.pack(fill="x", pady=(0, 15))
         
-        ttk.Label(name_frame, text="Company Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        name_entry = ttk.Entry(name_frame, state="readonly", font=("Segoe UI", 11))
+        ttk.Label(name_frame, text="Company Name:").pack(anchor="w")
+        name_entry = ttk.Entry(name_frame, state="readonly")
         name_entry.insert(0, self.company_name)
         name_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Address
         address_frame = ttk.Frame(form_card)
         address_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(address_frame, text="Address:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(address_frame, text="Address:").pack(anchor="w")
         self.address_var = tk.StringVar(value=self.current_address)
-        address_entry = ttk.Entry(address_frame, textvariable=self.address_var, font=("Segoe UI", 11))
+        address_entry = ttk.Entry(address_frame, textvariable=self.address_var)
         address_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Phone
         phone_frame = ttk.Frame(form_card)
         phone_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(phone_frame, text="Phone:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(phone_frame, text="Phone:").pack(anchor="w")
         self.phone_var = tk.StringVar(value=self.current_phone)
-        phone_entry = ttk.Entry(phone_frame, textvariable=self.phone_var, font=("Segoe UI", 11))
+        phone_entry = ttk.Entry(phone_frame, textvariable=self.phone_var)
         phone_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Email
         email_frame = ttk.Frame(form_card)
         email_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(email_frame, text="Email:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+
+        ttk.Label(email_frame, text="Email:").pack(anchor="w")
         self.email_var = tk.StringVar(value=self.current_email)
-        email_entry = ttk.Entry(email_frame, textvariable=self.email_var, font=("Segoe UI", 11))
+        email_entry = ttk.Entry(email_frame, textvariable=self.email_var)
         email_entry.pack(fill="x", pady=(5, 0))
         
         # Buttons section with better visibility

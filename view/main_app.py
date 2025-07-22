@@ -23,18 +23,33 @@ class MainApplication(ttk.Frame):
         self.screens[name] = screen
         
     def show_screen(self, name):
-        """Show a specific screen"""
+        """Show a specific screen with smooth transition"""
+        if name not in self.screens:
+            return
+
+        new_screen = self.screens[name]
+
+        # If it's the same screen, don't do anything
+        if self.current_screen == new_screen:
+            return
+
+        # Disable updates during transition to prevent flicker
+        self.update_idletasks()
+
         # Hide current screen if exists
         if self.current_screen:
             self.current_screen.pack_forget()
-        
+
         # Show new screen
-        self.screens[name].pack(fill="both", expand=True)
-        self.current_screen = self.screens[name]
-        
+        new_screen.pack(fill="both", expand=True)
+        self.current_screen = new_screen
+
         # Update window title based on screen
-        if hasattr(self.screens[name], "title"):
-            self.root.title(self.screens[name].title)
+        if hasattr(new_screen, "title"):
+            self.root.title(new_screen.title)
+
+        # Force update to complete the transition
+        self.update_idletasks()
         
     def remove_screen(self, name):
         """Remove a screen from the application"""

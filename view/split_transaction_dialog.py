@@ -52,21 +52,24 @@ class SplitTransactionDialog:
     def create_dialog(self):
         """Create the split transaction dialog"""
         self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Split Transaction")
-        self.dialog.geometry("800x700")
+        self.dialog.title("Cashbook Split Entry")
+        self.dialog.geometry("900x650")
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
-        # Main frame
-        main_frame = ttk.Frame(self.dialog, padding=20)
+
+        # Configure dialog style
+        self.dialog.configure(bg='#f0f0f0')
+
+        # Main frame with modern styling
+        main_frame = ttk.Frame(self.dialog, padding=15)
         main_frame.pack(fill="both", expand=True)
-        
-        # Header
+
+        # Header with transaction info
         header_frame = ttk.Frame(main_frame)
-        header_frame.pack(fill="x", pady=(0, 20))
-        
-        title_text = "Edit Split Transaction" if self.split_transaction_id else "Create Split Transaction"
-        title_label = ttk.Label(header_frame, text=title_text, font=("Segoe UI", 16, "bold"))
+        header_frame.pack(fill="x", pady=(0, 15))
+
+        title_text = "Split Transaction Entry"
+        title_label = ttk.Label(header_frame, text=title_text, font=("Segoe UI", 14, "bold"))
         title_label.pack(side="left")
         
         close_btn = ttk.Button(header_frame, text="✕", command=self.close_dialog, 

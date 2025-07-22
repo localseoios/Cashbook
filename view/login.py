@@ -152,9 +152,10 @@ class LoginWindow:
         login_button.pack(pady=(5, 15), ipady=6, fill='x', padx=30)
 
         # --- Version Info ---
+        from version_info import VersionInfo
         version_label = ttk.Label(
             self.frame,
-            text="Version 1.0.0",
+            text=f"Version {VersionInfo.get_version_string()}",
             font=("Segoe UI", 9),
             foreground=self.SECONDARY_TEXT,
             style='TLabel'

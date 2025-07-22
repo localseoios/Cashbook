@@ -56,7 +56,7 @@ echo.
 
 REM Create the executable using PyInstaller
 echo Building executable with PyInstaller...
-pyinstaller --clean cashbook.spec
+python -m PyInstaller --clean cashbook.spec
 if errorlevel 1 (
     echo Build failed! Check the output above for errors.
     pause
@@ -115,17 +115,38 @@ start "" "dist\Cashbook.exe"
 timeout /t 5 /nobreak >nul
 taskkill /f /im "Cashbook.exe" 2>nul
 
+REM Create exe_dist folder for client distribution
+echo Creating exe_dist folder for client distribution...
+if not exist "%PROJECT_ROOT%\exe_dist" mkdir "%PROJECT_ROOT%\exe_dist"
+
+REM Copy all files from dist to exe_dist
+xcopy "dist\*.*" "%PROJECT_ROOT%\exe_dist\" /E /Y /I
+
+REM Copy sample data and additional files
+if not exist "%PROJECT_ROOT%\exe_dist\sample_data" mkdir "%PROJECT_ROOT%\exe_dist\sample_data"
+if exist "%PROJECT_ROOT%\sample_data\*.*" copy "%PROJECT_ROOT%\sample_data\*.*" "%PROJECT_ROOT%\exe_dist\sample_data\" /Y
+
+REM Copy QUICK_START.txt if it exists
+if exist "%PROJECT_ROOT%\QUICK_START.txt" copy "%PROJECT_ROOT%\QUICK_START.txt" "%PROJECT_ROOT%\exe_dist\" /Y
+
+REM Create Launch_Cashbook.bat for easier launching
+(
+echo @echo off
+echo echo Starting Cashbook...
+echo start "" "Cashbook.exe"
+) > "%PROJECT_ROOT%\exe_dist\Launch_Cashbook.bat"
+
 echo.
 echo ========================================
 echo Build Complete!
 echo ========================================
 echo.
-echo The executable and all required files are in the 'dist' folder.
-echo You can now distribute the entire 'dist' folder.
+echo The executable and all required files are in the 'exe_dist' folder.
+echo You can now distribute the entire 'exe_dist' folder to clients.
 echo.
-echo Files created:
-dir "dist" /b
+echo Files created in exe_dist:
+dir "%PROJECT_ROOT%\exe_dist" /b
 echo.
-echo To test the application, run: dist\Cashbook.exe
+echo To test the application, run: exe_dist\Cashbook.exe
 echo.
 pause

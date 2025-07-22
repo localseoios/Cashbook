@@ -127,7 +127,7 @@ class CashbookApp:
             # Log successful login
             log_user_login(username, self.db.users_db)
 
-            if role == "Admin":
+            if role.lower() == "admin":
                 self.show_admin_dashboard()
             else:
                 self.show_client_dashboard()
