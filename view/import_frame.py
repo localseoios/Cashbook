@@ -132,7 +132,7 @@ class ImportFrame(ResponsiveFrame):
     def create_file_selection_tab(self):
         """Create file selection tab with drag & drop"""
         file_tab = ttk.Frame(self.notebook)
-        self.notebook.add(file_tab, text="📁 Select File")
+        self.notebook.add(file_tab, text="Select File")
         
         # Main content frame
         content_frame = ttk.Frame(file_tab, padding=30)
@@ -164,8 +164,8 @@ class ImportFrame(ResponsiveFrame):
         drop_subtitle.pack(pady=(0, 30))
         
         # Browse button
-        browse_btn = ttk.Button(self.drop_frame, text="📁 Browse Files", 
-                               command=self.browse_file, bootstyle="primary", 
+        browse_btn = ttk.Button(self.drop_frame, text="Browse Files",
+                               command=self.browse_file, bootstyle="primary",
                                style="Large.TButton")
         browse_btn.pack()
         
@@ -334,22 +334,189 @@ class ImportFrame(ResponsiveFrame):
         """Setup drag and drop functionality"""
         # Enable drag and drop on the drop frame
         self.drop_frame.bind("<Button-1>", lambda e: self.browse_file())
-        
+
         # Add hover effects
         def on_enter(event):
             self.drop_frame.configure(relief="raised")
-        
+
         def on_leave(event):
             self.drop_frame.configure(relief="solid")
-        
+
+        def on_drag_enter(event):
+            self.drop_frame.configure(relief="raised", borderwidth=3)
+            return "copy"
+
+        def on_drag_leave(event):
+            self.drop_frame.configure(relief="solid", borderwidth=2)
+
+        def on_drop(event):
+            self.drop_frame.configure(relief="solid", borderwidth=2)
+            try:
+                # Get the dropped file path - handle different formats
+                file_data = event.data
+                print(f"Drop event data: {file_data}")  # Debug
+
+                # Handle different data formats
+                if isinstance(file_data, str):
+                    # Split by spaces and take first file
+                    files = file_data.split()
+                    if files:
+                        file_path = files[0].strip('{}').strip('"').strip("'")
+                    else:
+                        file_path = file_data.strip('{}').strip('"').strip("'")
+                else:
+                    file_path = str(file_data).strip('{}').strip('"').strip("'")
+
+                print(f"Processed file path: {file_path}")  # Debug
+
+                # Validate file
+                if os.path.exists(file_path):
+                    # Check if it's a supported file type
+                    ext = os.path.splitext(file_path)[1].lower()
+                    if ext in ['.csv', '.qif', '.xlsx', '.xls']:
+                        self.process_selected_file(file_path)
+                    else:
+                        messagebox.showerror("Error", f"Unsupported file format: {ext}\nSupported formats: CSV, QIF, Excel")
+                else:
+                    messagebox.showerror("Error", f"File not found: {file_path}")
+            except Exception as e:
+                print(f"Error processing drop: {e}")  # Debug
+                messagebox.showerror("Error", f"Error processing dropped file: {str(e)}")
+
+        # Bind drag and drop events
         self.drop_frame.bind("<Enter>", on_enter)
         self.drop_frame.bind("<Leave>", on_leave)
-        
+
+        # Try to enable drag and drop using tkinterdnd2 if available
+        try:
+            import tkinterdnd2 as tkdnd
+
+            # Check if the root window supports tkinterdnd2
+            root_window = self.winfo_toplevel()
+
+            # Try to enable drag and drop
+            self.drop_frame.drop_target_register(tkdnd.DND_FILES)
+            self.drop_frame.dnd_bind('<<DropEnter>>', on_drag_enter)
+            self.drop_frame.dnd_bind('<<DropLeave>>', on_drag_leave)
+            self.drop_frame.dnd_bind('<<Drop>>', on_drop)
+            self.drag_drop_enabled = True
+            print("Drag and drop enabled with tkinterdnd2")  # Debug
+        except ImportError:
+            print("tkinterdnd2 not available, using clipboard fallback")  # Debug
+            # tkinterdnd2 not available, implement basic clipboard monitoring
+            self.drag_drop_enabled = False
+            self.setup_clipboard_monitoring()
+        except Exception as e:
+            print(f"Error setting up drag and drop: {e}")  # Debug
+            # Try alternative approach - create a separate DnD-enabled window
+            try:
+                self.setup_alternative_drag_drop()
+            except:
+                self.drag_drop_enabled = False
+                self.setup_clipboard_monitoring()
+
         # Make all child widgets in drop frame clickable
         for child in self.drop_frame.winfo_children():
             child.bind("<Button-1>", lambda e: self.browse_file())
             child.bind("<Enter>", on_enter)
             child.bind("<Leave>", on_leave)
+
+            # Try to enable drag and drop on child widgets too
+            if self.drag_drop_enabled:
+                try:
+                    import tkinterdnd2 as tkdnd
+                    child.drop_target_register(tkdnd.DND_FILES)
+                    child.dnd_bind('<<DropEnter>>', on_drag_enter)
+                    child.dnd_bind('<<DropLeave>>', on_drag_leave)
+                    child.dnd_bind('<<Drop>>', on_drop)
+                except ImportError:
+                    pass
+
+    def setup_alternative_drag_drop(self):
+        """Alternative drag and drop setup using native OS integration"""
+        try:
+            import tkinterdnd2 as tkdnd
+
+            # Create a hidden DnD-enabled window for handling drops
+            self.dnd_window = tkdnd.Tk()
+            self.dnd_window.withdraw()  # Hide the window
+
+            # Register the main drop frame with the hidden window
+            self.drop_frame.drop_target_register(tkdnd.DND_FILES)
+            self.drop_frame.dnd_bind('<<Drop>>', self.handle_alternative_drop)
+
+            self.drag_drop_enabled = True
+            print("Alternative drag and drop enabled")  # Debug
+        except Exception as e:
+            print(f"Alternative drag and drop failed: {e}")  # Debug
+            raise
+
+    def handle_alternative_drop(self, event):
+        """Handle drop events from alternative setup"""
+        try:
+            # Process the drop event similar to the main handler
+            file_data = event.data
+            print(f"Alternative drop event data: {file_data}")  # Debug
+
+            # Handle different data formats
+            if isinstance(file_data, str):
+                files = file_data.split()
+                if files:
+                    file_path = files[0].strip('{}').strip('"').strip("'")
+                else:
+                    file_path = file_data.strip('{}').strip('"').strip("'")
+            else:
+                file_path = str(file_data).strip('{}').strip('"').strip("'")
+
+            print(f"Alternative processed file path: {file_path}")  # Debug
+
+            # Validate and process file
+            if os.path.exists(file_path):
+                ext = os.path.splitext(file_path)[1].lower()
+                if ext in ['.csv', '.qif', '.xlsx', '.xls']:
+                    self.process_selected_file(file_path)
+                else:
+                    messagebox.showerror("Error", f"Unsupported file format: {ext}\nSupported formats: CSV, QIF, Excel")
+            else:
+                messagebox.showerror("Error", f"File not found: {file_path}")
+        except Exception as e:
+            print(f"Error in alternative drop handler: {e}")  # Debug
+            messagebox.showerror("Error", f"Error processing dropped file: {str(e)}")
+
+    def setup_clipboard_monitoring(self):
+        """Setup basic clipboard monitoring as fallback for drag and drop"""
+        # Add a paste button as alternative to drag and drop
+        paste_frame = ttk.Frame(self.drop_frame)
+        paste_frame.pack(pady=(10, 0))
+
+        paste_btn = ttk.Button(paste_frame, text="Paste File Path",
+                              command=self.paste_file_path, bootstyle="secondary")
+        paste_btn.pack()
+
+        # Add instruction
+        paste_label = ttk.Label(paste_frame,
+                               text="Copy file path and click 'Paste File Path'",
+                               font=("Segoe UI", 8), bootstyle="secondary")
+        paste_label.pack(pady=(5, 0))
+
+    def paste_file_path(self):
+        """Handle pasting file path from clipboard"""
+        try:
+            # Get clipboard content
+            clipboard_content = self.clipboard_get()
+
+            # Check if it's a valid file path
+            if os.path.exists(clipboard_content):
+                # Check if it's a supported file type
+                ext = os.path.splitext(clipboard_content)[1].lower()
+                if ext in ['.csv', '.qif', '.xlsx', '.xls']:
+                    self.process_selected_file(clipboard_content)
+                else:
+                    messagebox.showerror("Error", f"Unsupported file format: {ext}")
+            else:
+                messagebox.showerror("Error", "Clipboard does not contain a valid file path")
+        except tk.TclError:
+            messagebox.showerror("Error", "No text found in clipboard")
 
     def browse_file(self):
         """Browse for file to import"""
@@ -536,12 +703,92 @@ class ImportFrame(ResponsiveFrame):
                     current_transaction['date'] = line[1:]
                 elif line.startswith('T'):  # Amount
                     current_transaction['amount'] = line[1:]
-                elif line.startswith('P'):  # Payee/Description
-                    current_transaction['description'] = line[1:]
+                elif line.startswith('P'):  # Payee - will be part of Notes/Description
+                    current_transaction['payee'] = line[1:]
+                elif line.startswith('M'):  # Memo/Description - will be part of Notes/Description
+                    current_transaction['memo'] = line[1:]
+                elif line.startswith('N'):  # Number field - could be transaction type or reference number
+                    n_value = line[1:].strip()
+
+                    # Check if this looks like a transaction type
+                    # Common patterns: POS, DD, AP, BP, FEE, FT, DC, or with N prefix like NPOS, NBP
+                    transaction_type_patterns = ['POS', 'DD', 'AP', 'BP', 'FEE', 'FT', 'DC', 'DEP', 'CHK', 'ATM', 'TFR', 'INT', 'DIV']
+
+                    # Check if it's a known transaction type (with or without N prefix)
+                    is_transaction_type = False
+                    clean_type = n_value
+
+                    # Check direct match
+                    if n_value.upper() in transaction_type_patterns:
+                        is_transaction_type = True
+                        clean_type = n_value.upper()
+                    # Check with N prefix (NPOS, NBP, etc.)
+                    elif n_value.upper().startswith('N') and n_value[1:].upper() in transaction_type_patterns:
+                        is_transaction_type = True
+                        clean_type = n_value[1:].upper()  # Remove N prefix
+
+                    if is_transaction_type:
+                        # Store as transaction type
+                        current_transaction['type'] = clean_type
+                    else:
+                        # Store as reference number
+                        current_transaction['reference'] = n_value
                 elif line.startswith('L'):  # QIF L field maps to Type (POS, DD, AP, BP)
                     current_transaction['type'] = line[1:]
                 elif line.startswith('^'):  # End of transaction
                     if current_transaction:
+                        # Build clean description like original Cashbook (no prefixes)
+                        description_parts = []
+
+                        # Add payee if available (no "Payee:" prefix)
+                        payee = current_transaction.get('payee', '')
+                        if payee:
+                            description_parts.append(payee)
+
+                        # Add memo if available (no "Memo:" prefix)
+                        memo = current_transaction.get('memo', '')
+                        if memo and memo != payee:
+                            description_parts.append(memo)
+
+                        # Add reference number if available (but not as "Ref: XXX")
+                        if 'reference' in current_transaction and current_transaction['reference']:
+                            description_parts.append(current_transaction['reference'])
+
+                        # Combine all parts to create full description
+                        if description_parts:
+                            full_description = ' | '.join(description_parts)
+                        else:
+                            # Fallback to just payee or memo if available
+                            full_description = payee or memo or 'QIF Import'
+
+                        # Extract "Ref: XXX" from description and use XXX as type
+                        import re
+                        ref_match = re.search(r'\|\s*Ref:\s*([A-Z]+)', full_description)
+                        if ref_match:
+                            # Extract the reference type (POS, BP, DD, etc.)
+                            ref_type = ref_match.group(1)
+                            current_transaction['type'] = ref_type
+
+                            # Check if the Ref was in the payee field
+                            ref_in_payee = payee and '| Ref:' in payee
+
+                            if ref_in_payee and memo:
+                                # The Ref was in payee and we have a separate memo
+                                # Use only the cleaned payee (without Ref) as the description
+                                cleaned_payee = re.sub(r'\|\s*Ref:\s*[A-Z]+', '', payee).strip()
+                                current_transaction['description'] = cleaned_payee
+                            else:
+                                # Remove the "| Ref: XXX" part from full description
+                                clean_description = re.sub(r'\|\s*Ref:\s*[A-Z]+', '', full_description).strip()
+                                # Also clean up any trailing separators
+                                clean_description = re.sub(r'\s*\|\s*$', '', clean_description).strip()
+                                current_transaction['description'] = clean_description
+                        else:
+                            # No Ref found, use the full description and default type
+                            current_transaction['description'] = full_description
+                            if 'type' not in current_transaction:
+                                current_transaction['type'] = 'Unassigned'
+
                         transactions.append(current_transaction.copy())
                         current_transaction = {}
 
@@ -734,7 +981,7 @@ class ImportFrame(ResponsiveFrame):
                 formatted_date,  # formatted date
                 transaction_type,  # QIF L field value (POS, DD, AP) or Income/Expense fallback
                 "Uncategorized",  # category (default)
-                str(desc_val)[:50],  # description (truncated)
+                str(desc_val),  # description (full length like original Cashbook)
                 income_amount,  # income amount
                 expense_amount,  # expense amount
                 f"{current_balance:,.2f}"  # running balance (will be updated)
@@ -1065,17 +1312,35 @@ class ImportFrame(ResponsiveFrame):
                             # Get or create default account
                             account_id = self.get_default_account_id()
 
-                            # Use QIF L field value as type, fallback to income/expense
-                            type_name = transaction_type if transaction_type and transaction_type not in ['Income', 'Expense'] else ("income" if amount > 0 else "expense")
+                            # Determine actual income/expense type based on amount sign
+                            # Store QIF reference type separately for display
+                            actual_type = "income" if amount > 0 else "expense"
+                            qif_ref_type = transaction_type if transaction_type not in ['Income', 'Expense', 'Unassigned'] else ''
 
-                            self.transaction_manager.add_transaction(
+                            # Add transaction with proper type and QIF reference
+                            transaction_id = self.transaction_manager.add_transaction(
                                 date=date_str,
                                 amount=abs(amount),
                                 account_id=account_id,
                                 description=description,
                                 category_id=None,  # Use None for uncategorized
-                                type_name=type_name
+                                type_name=actual_type
                             )
+
+                            # If we have a QIF reference type, store it in bank_reference for display
+                            if qif_ref_type and transaction_id:
+                                try:
+                                    import sqlite3
+                                    conn = sqlite3.connect(self.db_path, timeout=30)
+                                    cursor = conn.cursor()
+                                    cursor.execute(
+                                        "UPDATE transactions SET bank_reference = ? WHERE id = ?",
+                                        (qif_ref_type, transaction_id)
+                                    )
+                                    conn.commit()
+                                    conn.close()
+                                except Exception as e:
+                                    print(f"Error updating bank_reference: {e}")
                             imported_count += 1
                             running_balance += amount
                         else:

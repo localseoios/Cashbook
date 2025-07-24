@@ -183,7 +183,7 @@ class SearchResultsManager(ttk.Frame):
         
         self.view_btn = ttk.Button(
             buttons_frame,
-            text="👁️ View",
+            text="View",
             command=self.view_selected_result,
             bootstyle="primary",
             state="disabled"
@@ -193,7 +193,7 @@ class SearchResultsManager(ttk.Frame):
         
         self.edit_btn = ttk.Button(
             buttons_frame,
-            text="✏️ Edit",
+            text="Edit",
             command=self.edit_selected_result,
             bootstyle="info",
             state="disabled"
@@ -203,7 +203,7 @@ class SearchResultsManager(ttk.Frame):
         
         self.copy_btn = ttk.Button(
             buttons_frame,
-            text="📋 Copy",
+            text="Copy",
             command=self.copy_selected_result,
             bootstyle="secondary",
             state="disabled"
@@ -213,7 +213,7 @@ class SearchResultsManager(ttk.Frame):
         
         self.bookmark_btn = ttk.Button(
             buttons_frame,
-            text="🔖 Bookmark",
+            text="Bookmark",
             command=self.bookmark_selected_result,
             bootstyle="warning",
             state="disabled"
@@ -515,13 +515,13 @@ Raw Data:
         context_menu = tk.Menu(self, tearoff=0)
 
         context_menu.add_command(
-            label="👁️ View",
+            label="View",
             command=self.view_selected_result,
             state="normal" if self.selected_result_index >= 0 else "disabled"
         )
 
         context_menu.add_command(
-            label="✏️ Edit",
+            label="Edit",
             command=self.edit_selected_result,
             state="normal" if self.selected_result_index >= 0 else "disabled"
         )
@@ -529,13 +529,13 @@ Raw Data:
         context_menu.add_separator()
 
         context_menu.add_command(
-            label="📋 Copy Details",
+            label="Copy Details",
             command=self.copy_selected_result,
             state="normal" if self.selected_result_index >= 0 else "disabled"
         )
 
         context_menu.add_command(
-            label="🔖 Bookmark",
+            label="Bookmark",
             command=self.bookmark_selected_result,
             state="normal" if self.selected_result_index >= 0 else "disabled"
         )
@@ -543,12 +543,12 @@ Raw Data:
         context_menu.add_separator()
 
         context_menu.add_command(
-            label="📤 Export All Results",
+            label="Export All Results",
             command=self.export_results
         )
 
         context_menu.add_command(
-            label="🗑️ Clear Results",
+            label="Clear Results",
             command=self.clear_results
         )
 

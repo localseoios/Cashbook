@@ -228,44 +228,98 @@ class BankStatementImporter:
                         # Store the actual QIF L field value as the transaction type
                         current_transaction['type'] = qif_type.strip()
                     elif line.startswith('N'):
-                        # Number (check number, etc.) - will be part of Notes
-                        current_transaction['reference'] = line[1:]
+                        # Number field - could be transaction type or reference number
+                        n_value = line[1:].strip()
+
+                        # Check if this looks like a transaction type
+                        # Common patterns: POS, DD, AP, BP, FEE, FT, DC, or with N prefix like NPOS, NBP
+                        transaction_type_patterns = ['POS', 'DD', 'AP', 'BP', 'FEE', 'FT', 'DC', 'DEP', 'CHK', 'ATM', 'TFR', 'INT', 'DIV']
+
+                        # Check if it's a known transaction type (with or without N prefix)
+                        is_transaction_type = False
+                        clean_type = n_value
+
+                        # Check direct match
+                        if n_value.upper() in transaction_type_patterns:
+                            is_transaction_type = True
+                            clean_type = n_value.upper()
+                        # Check with N prefix (NPOS, NBP, etc.)
+                        elif n_value.upper().startswith('N') and n_value[1:].upper() in transaction_type_patterns:
+                            is_transaction_type = True
+                            clean_type = n_value[1:].upper()  # Remove N prefix
+
+                        if is_transaction_type:
+                            # Store as transaction type
+                            current_transaction['type'] = clean_type
+                        else:
+                            # Store as reference number
+                            current_transaction['reference'] = n_value
                     elif line.startswith('C'):
                         # Cleared status - can be used for reconciliation
                         current_transaction['cleared'] = line[1:]
                     elif line.startswith('^'):
                         # End of transaction - process and add to list
                         if 'date' in current_transaction and 'amount' in current_transaction:
-                            # Build comprehensive description/notes from available fields
-                            notes_parts = []
+                            # Build clean description like original Cashbook (no prefixes)
+                            description_parts = []
 
-                            # Add payee if available
-                            if 'payee' in current_transaction and current_transaction['payee']:
-                                notes_parts.append(f"Payee: {current_transaction['payee']}")
+                            # Add payee if available (no "Payee:" prefix)
+                            payee = current_transaction.get('payee', '')
+                            if payee:
+                                description_parts.append(payee)
 
-                            # Add memo if available
-                            if 'memo' in current_transaction and current_transaction['memo']:
-                                notes_parts.append(f"Memo: {current_transaction['memo']}")
+                            # Add memo if available (no "Memo:" prefix)
+                            memo = current_transaction.get('memo', '')
+                            if memo and memo != payee:
+                                description_parts.append(memo)
 
-                            # Add reference number if available
+                            # Add reference number if available (but not as "Ref: XXX")
                             if 'reference' in current_transaction and current_transaction['reference']:
-                                notes_parts.append(f"Ref: {current_transaction['reference']}")
+                                description_parts.append(current_transaction['reference'])
 
-                            # Combine all parts or use a default
-                            if notes_parts:
-                                current_transaction['description'] = ' | '.join(notes_parts)
+                            # Combine all parts to create full description
+                            if description_parts:
+                                full_description = ' | '.join(description_parts)
                             else:
                                 # Fallback to just payee or memo if available
-                                current_transaction['description'] = (
-                                    current_transaction.get('payee', '') or
-                                    current_transaction.get('memo', '') or
-                                    'QIF Import'
-                                )
+                                full_description = payee or memo or 'QIF Import'
 
-                            # Ensure we have a transaction type from QIF L field
+                            # Extract "Ref: XXX" from description and use XXX as type
+                            import re
+                            ref_match = re.search(r'\|\s*Ref:\s*([A-Z]+)', full_description)
+                            if ref_match:
+                                # Extract the reference type (POS, BP, DD, etc.)
+                                ref_type = ref_match.group(1)
+                                current_transaction['type'] = ref_type
+
+                                # Check if the Ref was in the payee field
+                                ref_in_payee = payee and '| Ref:' in payee
+
+                                if ref_in_payee and memo:
+                                    # The Ref was in payee and we have a separate memo
+                                    # Use only the cleaned payee (without Ref) as the description
+                                    cleaned_payee = re.sub(r'\|\s*Ref:\s*[A-Z]+', '', payee).strip()
+                                    current_transaction['description'] = cleaned_payee
+                                else:
+                                    # Remove the "| Ref: XXX" part from full description
+                                    clean_description = re.sub(r'\|\s*Ref:\s*[A-Z]+', '', full_description).strip()
+                                    # Also clean up any trailing separators
+                                    clean_description = re.sub(r'\s*\|\s*$', '', clean_description).strip()
+                                    current_transaction['description'] = clean_description
+                            else:
+                                # No Ref found, use the full description and keep existing type
+                                current_transaction['description'] = full_description
+
+                            # Ensure we have a transaction type from QIF L or N field
                             if 'type' not in current_transaction or not current_transaction['type']:
-                                # Fallback to income/expense if no L field was provided
+                                # Fallback to income/expense if no type field was provided
                                 current_transaction['type'] = current_transaction.get('income_expense_type', 'expense')
+
+                            # Store the QIF-specific type for display purposes
+                            qif_specific_type = current_transaction.get('type', '')
+                            # Check if this is a QIF-specific type (not just income/expense)
+                            if qif_specific_type not in ['income', 'expense']:
+                                current_transaction['qif_type'] = qif_specific_type
 
                             # All imported transactions start as Unassigned for rule processing
                             current_transaction['category'] = 'Unassigned'
@@ -400,6 +454,16 @@ class BankStatementImporter:
                     account_id
                 )
 
+                # For QIF imports, we need to determine the actual income/expense type
+                # based on the original amount sign, not just the QIF type value
+                actual_type = transaction.get('income_expense_type', 'expense')
+
+                # If we have a QIF-specific type (POS, BP, DD, etc.), store it in bank_reference
+                # but use the actual income/expense type for the type field in database
+                qif_specific_type = transaction.get('qif_type', '') or (
+                    transaction['type'] if transaction['type'] not in ['income', 'expense', 'Unassigned'] else ''
+                )
+
                 # Insert transaction with extended fields
                 cursor.execute('''
                     INSERT INTO transactions
@@ -412,10 +476,10 @@ class BankStatementImporter:
                     account_id,
                     transaction.get('description', ''),
                     category_id,
-                    transaction['type'],  # This now contains the QIF L field value (POS, DD, AP, etc.)
+                    actual_type,  # Use actual income/expense type for proper display
                     reconciled,
                     import_hash,
-                    transaction.get('reference', ''),
+                    f"{qif_specific_type}|{transaction.get('reference', '')}" if qif_specific_type else transaction.get('reference', ''),  # Store QIF specific type in bank_reference
                     'QIF Import',
                     datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 ))

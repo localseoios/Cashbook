@@ -862,7 +862,7 @@ class CompanyFrame(ResponsiveFrame):
         self.context_menu.add_command(label="Edit Transaction", command=self.edit_transaction)
         self.context_menu.add_command(label="Split Transaction", command=self.split_transaction)
         self.context_menu.add_command(label="Set Category", command=self.set_category)
-        self.context_menu.add_command(label="🔧 Create Rule from Reference", command=self.create_rule_from_transaction)
+        self.context_menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
         self.context_menu.add_separator()
 
         # Edit options
@@ -881,9 +881,9 @@ class CompanyFrame(ResponsiveFrame):
         self.context_menu.add_separator()
 
         # Bulk operations
-        self.context_menu.add_command(label="✅ Select All", command=self.select_all_transactions,
+        self.context_menu.add_command(label="Select All", command=self.select_all_transactions,
                                      accelerator="Ctrl+A")
-        self.context_menu.add_command(label="🗑️ Delete Selected", command=self.delete_selected_transactions,
+        self.context_menu.add_command(label="Delete Selected", command=self.delete_selected_transactions,
                                      accelerator="Delete")
         self.context_menu.add_separator()
 
@@ -1001,12 +1001,15 @@ class CompanyFrame(ResponsiveFrame):
                 # Get amount
                 amount = transaction['amount']
 
-                # Update running balance
-                if transaction_type == 'income':
+                # Update running balance - now that we store correct income/expense type in database
+                is_income_transaction = transaction_type == 'income'
+                is_expense_transaction = transaction_type == 'expense'
+
+                if is_income_transaction:
                     running_balance += amount
                     income_amount = f"${amount:.2f}"
                     expense_amount = ""
-                elif transaction_type == 'expense':
+                elif is_expense_transaction:
                     running_balance -= amount
                     income_amount = ""
                     expense_amount = f"${amount:.2f}"
@@ -1037,9 +1040,22 @@ class CompanyFrame(ResponsiveFrame):
                     checkbox_state = "⬜"  # Modern uncategorized indicator
                     category = "Uncategorized"
 
-                # Format transaction type for display (this is the key field for rules)
+                # Format transaction type for display (show QIF reference type if available)
                 transaction_type = transaction.get('type', 'expense')
-                display_type = transaction_type.capitalize()
+                bank_reference = transaction.get('bank_reference', '')
+
+                # Extract QIF reference type from bank_reference if it exists
+                if bank_reference and '|' in bank_reference:
+                    qif_ref_type = bank_reference.split('|')[0]
+                    if qif_ref_type:
+                        display_type = qif_ref_type  # Show QIF reference type (POS, DD, AP, etc.)
+                    else:
+                        display_type = transaction_type.capitalize()
+                elif bank_reference and bank_reference.strip():
+                    # If bank_reference exists but no pipe, use it directly
+                    display_type = bank_reference.strip()
+                else:
+                    display_type = transaction_type.capitalize()
 
                 # Get description and clean it for display
                 description = transaction.get('description', '')
