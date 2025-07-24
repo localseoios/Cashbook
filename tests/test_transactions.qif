@@ -1,0 +1,37 @@
+!Type:Bank
+D01/15/2024
+T-50.00
+PStarbucks Coffee
+LPOS
+MDaily coffee purchase
+^
+D01/16/2024
+T-25.00
+PShell Gas Station
+LDD
+MFuel purchase
+^
+D01/17/2024
+T-120.00
+PGrocery Store
+LAP
+MWeekly groceries
+^
+D01/18/2024
+T-15.00
+PBank Fee
+LBP
+MMonthly maintenance fee
+^
+D01/19/2024
+T2500.00
+PSalary Deposit
+LDD
+MMonthly salary
+^
+D01/20/2024
+T-75.00
+PRestaurant
+LPOS
+MLunch with clients
+^

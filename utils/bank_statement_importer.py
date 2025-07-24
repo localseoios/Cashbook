@@ -201,14 +201,14 @@ class BankStatementImporter:
                         except:
                             pass
                     elif line.startswith('T'):
-                        # Amount - determines Type and Income/Expense columns
+                        # Amount - store amount and determine income/expense for database
                         amount_str = line[1:].replace(',', '')
                         try:
                             amount = float(amount_str)
                             # Store the absolute amount for the database
                             current_transaction['amount'] = abs(amount)
-                            # Determine transaction type based on sign
-                            current_transaction['type'] = 'income' if amount > 0 else 'expense'
+                            # Store income/expense type for database (separate from QIF type)
+                            current_transaction['income_expense_type'] = 'income' if amount > 0 else 'expense'
                             # Store original amount for balance calculation
                             current_transaction['original_amount'] = amount
                         except ValueError:
@@ -220,12 +220,13 @@ class BankStatementImporter:
                         # Memo/Description - will be part of Notes/Description
                         current_transaction['memo'] = line[1:]
                     elif line.startswith('L'):
-                        # Category - maps to Category column
-                        category = line[1:]
+                        # Category/Class - maps directly to Type column (POS, DD, AP, BP, etc.)
+                        qif_type = line[1:]
                         # Remove any subcategory separators and clean up
-                        if ':' in category:
-                            category = category.split(':')[0]
-                        current_transaction['category'] = category.strip()
+                        if ':' in qif_type:
+                            qif_type = qif_type.split(':')[0]
+                        # Store the actual QIF L field value as the transaction type
+                        current_transaction['type'] = qif_type.strip()
                     elif line.startswith('N'):
                         # Number (check number, etc.) - will be part of Notes
                         current_transaction['reference'] = line[1:]
@@ -261,9 +262,13 @@ class BankStatementImporter:
                                     'QIF Import'
                                 )
 
-                            # Ensure category is set
-                            if 'category' not in current_transaction or not current_transaction['category']:
-                                current_transaction['category'] = 'Uncategorized'
+                            # Ensure we have a transaction type from QIF L field
+                            if 'type' not in current_transaction or not current_transaction['type']:
+                                # Fallback to income/expense if no L field was provided
+                                current_transaction['type'] = current_transaction.get('income_expense_type', 'expense')
+
+                            # All imported transactions start as Unassigned for rule processing
+                            current_transaction['category'] = 'Unassigned'
 
                             # Add cleared status for potential reconciliation
                             if 'cleared' in current_transaction:
@@ -366,24 +371,17 @@ class BankStatementImporter:
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
 
-            # Auto-categorize if enabled and category not already set
+            # Auto-categorize using rules engine if enabled
             category_id = None
             if auto_categorize:
-                # First try to find category by name if provided in QIF
-                if 'category' in transaction and transaction['category'] and transaction['category'] != 'Uncategorized':
-                    cursor.execute("SELECT id FROM categories WHERE name = ?", (transaction['category'],))
-                    result = cursor.fetchone()
-                    if result:
-                        category_id = result[0]
-                    else:
-                        # Create new category if it doesn't exist
-                        cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)",
-                                     (transaction['category'], 'expense'))
-                        category_id = cursor.lastrowid
+                # Apply rules based on transaction type (from QIF L field) and description
+                transaction_type = transaction.get('type', '')
+                description = transaction.get('description', '')
 
-                # If still no category, try rules engine
-                if not category_id:
-                    category_id = self.rules_engine.apply_rules(transaction.get('description', ''))
+                # Try rules engine with type as primary matching field
+                category_id = self.rules_engine.apply_rules(transaction_type, description, transaction.get('amount'))
+
+                # If no rule matches, leave as None (will be Unassigned)
 
             # Check if table has extended fields (import_hash, etc.)
             cursor.execute("PRAGMA table_info(transactions)")
@@ -414,7 +412,7 @@ class BankStatementImporter:
                     account_id,
                     transaction.get('description', ''),
                     category_id,
-                    transaction['type'],
+                    transaction['type'],  # This now contains the QIF L field value (POS, DD, AP, etc.)
                     reconciled,
                     import_hash,
                     transaction.get('reference', ''),

@@ -538,15 +538,15 @@ class ImportFrame(ResponsiveFrame):
                     current_transaction['amount'] = line[1:]
                 elif line.startswith('P'):  # Payee/Description
                     current_transaction['description'] = line[1:]
-                elif line.startswith('L'):  # Category
-                    current_transaction['category'] = line[1:]
+                elif line.startswith('L'):  # QIF L field maps to Type (POS, DD, AP, BP)
+                    current_transaction['type'] = line[1:]
                 elif line.startswith('^'):  # End of transaction
                     if current_transaction:
                         transactions.append(current_transaction.copy())
                         current_transaction = {}
 
             # Convert to CSV-like format for preview
-            self.headers = ["Date", "Description", "Amount", "Category"]
+            self.headers = ["Date", "Description", "Amount", "Type"]
             self.csv_data = []
 
             for trans in transactions:
@@ -554,7 +554,7 @@ class ImportFrame(ResponsiveFrame):
                     trans.get('date', ''),
                     trans.get('description', ''),
                     trans.get('amount', '0'),
-                    trans.get('category', 'Uncategorized')
+                    trans.get('type', 'Unassigned')
                 ]
                 self.csv_data.append(row)
 
@@ -683,6 +683,7 @@ class ImportFrame(ResponsiveFrame):
             date_val = self.detect_date_field(row)
             amount_val = self.detect_amount_field(row)
             desc_val = self.detect_description_field(row)
+            type_val = self.detect_type_field(row)  # Get QIF L field value
 
             print(f"Row {transaction_id}: date='{date_val}', amount='{amount_val}', desc='{desc_val}'")  # Debug
 
@@ -704,9 +705,15 @@ class ImportFrame(ResponsiveFrame):
             except (ValueError, TypeError):
                 amount_float = 0.0
 
-            # Determine if income or expense based on amount
-            is_income = amount_float > 0
-            transaction_type = "Income" if is_income else "Expense"
+            # Use QIF L field value as transaction type, fallback to Income/Expense
+            if type_val and type_val.strip():
+                transaction_type = type_val.strip()
+                # For QIF types, determine income/expense from amount for display
+                is_income = amount_float > 0
+            else:
+                # Fallback to income/expense based on amount
+                is_income = amount_float > 0
+                transaction_type = "Income" if is_income else "Expense"
 
             # Format amounts with proper currency formatting
             if is_income:
@@ -725,7 +732,7 @@ class ImportFrame(ResponsiveFrame):
                 "☐",  # selected checkbox (unchecked)
                 str(transaction_id),  # transaction ID
                 formatted_date,  # formatted date
-                transaction_type,  # Income/Expense
+                transaction_type,  # QIF L field value (POS, DD, AP) or Income/Expense fallback
                 "Uncategorized",  # category (default)
                 str(desc_val)[:50],  # description (truncated)
                 income_amount,  # income amount
@@ -850,7 +857,19 @@ class ImportFrame(ResponsiveFrame):
                 return field.strip()
 
         return "Imported Transaction"
-    
+
+    def detect_type_field(self, row):
+        """Detect type field from row data (QIF L field)"""
+        if not hasattr(self, 'headers') or not self.headers:
+            return ""
+
+        # Look for type in headers
+        for i, header in enumerate(self.headers):
+            if i < len(row) and header.lower() in ['type', 'category', 'class']:
+                return str(row[i]).strip()
+
+        return ""
+
     def format_date(self, date_str):
         """Format date string to consistent format"""
         try:
@@ -1046,13 +1065,16 @@ class ImportFrame(ResponsiveFrame):
                             # Get or create default account
                             account_id = self.get_default_account_id()
 
+                            # Use QIF L field value as type, fallback to income/expense
+                            type_name = transaction_type if transaction_type and transaction_type not in ['Income', 'Expense'] else ("income" if amount > 0 else "expense")
+
                             self.transaction_manager.add_transaction(
                                 date=date_str,
                                 amount=abs(amount),
                                 account_id=account_id,
                                 description=description,
                                 category_id=None,  # Use None for uncategorized
-                                type_name="income" if amount > 0 else "expense"
+                                type_name=type_name
                             )
                             imported_count += 1
                             running_balance += amount

@@ -149,37 +149,44 @@ class RulesEngine:
                 conn.close()
             raise Exception(f"Error getting rules: {str(e)}")
     
-    def apply_rules(self, description):
-        """Apply rules to a transaction description and return the matching category ID"""
+    def apply_rules(self, transaction_type, description="", amount=None):
+        """Apply rules to transaction type (primary), description, and amount"""
         try:
             # Get all rules
             rules = self.get_all_rules()
-            
+
             # Apply rules in priority order
             for rule in rules:
                 pattern = rule["pattern"]
                 is_regex = rule["is_regex"] == 1
                 is_case_sensitive = rule["is_case_sensitive"] == 1
-                
-                if is_regex:
-                    # Apply regex pattern
-                    flags = 0 if is_case_sensitive else re.IGNORECASE
-                    if re.search(pattern, description, flags):
-                        return rule["category_id"]
-                else:
-                    # Apply simple pattern matching
-                    if is_case_sensitive:
-                        if pattern in description:
-                            return rule["category_id"]
-                    else:
-                        if pattern.lower() in description.lower():
-                            return rule["category_id"]
-            
+
+                # Test against transaction type first (primary matching field)
+                if self._test_pattern_match(pattern, transaction_type, is_regex, is_case_sensitive):
+                    return rule["category_id"]
+
+                # If no type match and description available, try description as fallback
+                if description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive):
+                    return rule["category_id"]
+
             # No matching rule found
             return None
-            
+
         except Exception as e:
             raise Exception(f"Error applying rules: {str(e)}")
+
+    def _test_pattern_match(self, pattern, text, is_regex, is_case_sensitive):
+        """Helper method to test pattern matching"""
+        if is_regex:
+            # Apply regex pattern
+            flags = 0 if is_case_sensitive else re.IGNORECASE
+            return bool(re.search(pattern, text, flags))
+        else:
+            # Apply simple pattern matching
+            if is_case_sensitive:
+                return pattern in text
+            else:
+                return pattern.lower() in text.lower()
     
     def test_rule(self, pattern, description, is_regex=False, is_case_sensitive=False):
         """Test if a rule pattern matches a description"""

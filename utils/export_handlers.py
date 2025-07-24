@@ -30,12 +30,23 @@ class ExportHandler:
             filename = f"{self.exports_dir}/{self.company_name}_{timestamp}.csv"
         
         with open(filename, 'w', newline='') as csvfile:
-            fieldnames = ['id', 'date', 'description', 'amount', 'category', 'type', 'source']
+            # Updated fieldnames to match new transaction table structure
+            fieldnames = ['id', 'date', 'type', 'description', 'amount', 'category', 'source']
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-            
+
             writer.writeheader()
             for transaction in transactions:
-                writer.writerow(transaction)
+                # Ensure type field contains QIF L field values (POS, DD, AP) not Income/Expense
+                export_row = {
+                    'id': transaction.get('id', ''),
+                    'date': transaction.get('date', ''),
+                    'type': transaction.get('type', ''),  # QIF L field values
+                    'description': transaction.get('description', ''),
+                    'amount': transaction.get('amount', 0),
+                    'category': transaction.get('category', ''),
+                    'source': transaction.get('source', 'Manual')
+                }
+                writer.writerow(export_row)
         
         return filename
     
@@ -93,17 +104,17 @@ class ExportHandler:
             elements.append(transactions_title)
             elements.append(Spacer(1, 6))
             
-            # Table headers
-            transaction_data = [["Date", "Description", "Amount", "Category", "Type"]]
-            
+            # Table headers - updated order to match new structure
+            transaction_data = [["Date", "Type", "Description", "Amount", "Category"]]
+
             # Add transaction rows
             for t in transactions:
                 transaction_data.append([
                     t['date'],
+                    t['type'],  # QIF L field values (POS, DD, AP) shown first
                     t['description'],
                     f"${t['amount']:.2f}",
-                    t['category'],
-                    t['type']
+                    t['category']
                 ])
             
             # Create table

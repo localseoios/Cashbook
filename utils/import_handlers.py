@@ -146,33 +146,12 @@ class ImportHandler:
             raise Exception(f"Error importing .cb file: {str(e)}")
     
     def import_qif_file(self, file_path):
-        """Import transactions from a .qif file"""
-        try:
-            qif_file = qif.parse(open(file_path, 'r'))
-            transactions = []
-            
-            for qif_transaction in qif_file.get_transactions():
-                # QIF date format conversion
-                date_str = qif_transaction.date.strftime("%Y-%m-%d")
-                
-                # Determine if it's income or expense based on amount
-                amount = float(qif_transaction.amount)
-                transaction_type = "Income" if amount > 0 else "Expense"
-                amount = abs(amount)  # Make amount positive for consistency
-                
-                transactions.append({
-                    'date': date_str,
-                    'description': qif_transaction.payee or qif_transaction.memo or '',
-                    'amount': amount,
-                    'category': qif_transaction.category or '',
-                    'type': transaction_type,
-                    'source': 'Imported'
-                })
-            
-            return transactions
-            
-        except Exception as e:
-            raise Exception(f"Error importing .qif file: {str(e)}")
+        """Import transactions from a .qif file - DEPRECATED: Use BankStatementImporter instead"""
+        # This method is deprecated - use BankStatementImporter.parse_qif_file() instead
+        # which correctly maps QIF L field to Type column
+        from utils.bank_statement_importer import BankStatementImporter
+        importer = BankStatementImporter(self.transaction_manager.db_path)
+        return importer.parse_qif_file(file_path)
     
     def preview_and_import(self, file_path):
         """Preview imported transactions and add them to the database"""

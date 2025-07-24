@@ -23,6 +23,9 @@ class CompanyFrame(ResponsiveFrame):
         self.company_name = company_name
         self.transaction_manager = transaction_manager
         self.close_callback = close_callback
+
+        # Initialize models
+        self.category_model = Category(transaction_manager.db_path)
         self.title = f"Cashbook - {company_name}"
 
         # State variables for panels
@@ -607,6 +610,15 @@ class CompanyFrame(ResponsiveFrame):
         self.create_toolbar_button(self.import_export_group, self.import_icon, "Import Co.", self.import_company,
                                   "Import complete company data from another user")
 
+        # Add Rules Management button with icon
+        try:
+            self.rules_icon = self.load_icon("resources/Import Export/icons8-rules-48.png")
+        except:
+            self.rules_icon = None
+
+        self.create_toolbar_button(self.import_export_group, self.rules_icon, "Rules", self.open_rules_management,
+                                  "Manage transaction categorization rules", bootstyle=WARNING)
+
         # Help Group
         self.create_toolbar_button(self.help_group, self.help_icon, "Help", self.show_help_menu,
                                   "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
@@ -795,7 +807,7 @@ class CompanyFrame(ResponsiveFrame):
         self.tree.column("selected", width=60, anchor="center", stretch=False, minwidth=60)
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
         self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
-        self.tree.column("type", width=100, anchor="center", stretch=False, minwidth=80)
+        self.tree.column("type", width=150, anchor="center", stretch=False, minwidth=120)
         self.tree.column("category", width=180, anchor="w", stretch=True, minwidth=150)
         self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
         self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
@@ -850,6 +862,7 @@ class CompanyFrame(ResponsiveFrame):
         self.context_menu.add_command(label="Edit Transaction", command=self.edit_transaction)
         self.context_menu.add_command(label="Split Transaction", command=self.split_transaction)
         self.context_menu.add_command(label="Set Category", command=self.set_category)
+        self.context_menu.add_command(label="🔧 Create Rule from Reference", command=self.create_rule_from_transaction)
         self.context_menu.add_separator()
 
         # Edit options
@@ -867,6 +880,13 @@ class CompanyFrame(ResponsiveFrame):
         self.context_menu.add_command(label="Undo Line", command=self.undo_line)
         self.context_menu.add_separator()
 
+        # Bulk operations
+        self.context_menu.add_command(label="✅ Select All", command=self.select_all_transactions,
+                                     accelerator="Ctrl+A")
+        self.context_menu.add_command(label="🗑️ Delete Selected", command=self.delete_selected_transactions,
+                                     accelerator="Delete")
+        self.context_menu.add_separator()
+
         # Additional options
         self.context_menu.add_command(label="Spell Check", command=self.spell_check)
         self.context_menu.add_command(label="Sort A - Z", command=self.sort_transactions)
@@ -877,8 +897,14 @@ class CompanyFrame(ResponsiveFrame):
         # Bind right-click to show context menu
         self.tree.bind("<Button-3>", self.show_context_menu)
 
-        # Double-click to edit category
-        self.tree.bind("<Double-1>", self.handle_double_click)
+        # Double-click for inline editing
+        self.tree.bind("<Double-1>", self.start_inline_edit)
+        self.tree.bind("<Return>", self.start_inline_edit)  # Enter key for editing
+
+        # Variables for inline editing
+        self.editing_item = None
+        self.editing_column = None
+        self.edit_widget = None
 
         # Status bar
         self.status_var = tk.StringVar(value="Ready")
@@ -1011,7 +1037,8 @@ class CompanyFrame(ResponsiveFrame):
                     checkbox_state = "⬜"  # Modern uncategorized indicator
                     category = "Uncategorized"
 
-                # Format transaction type for display
+                # Format transaction type for display (this is the key field for rules)
+                transaction_type = transaction.get('type', 'expense')
                 display_type = transaction_type.capitalize()
 
                 # Get description and clean it for display
@@ -1213,15 +1240,20 @@ class CompanyFrame(ResponsiveFrame):
         frame = ttk.Frame(add_window, padding=20)
         frame.pack(fill="both", expand=True)
 
-        # Transaction type selection
+        # Transaction type selection - updated to support QIF L field values
         ttk.Label(frame, text="Transaction Type:", font=("Segoe UI", 11)).grid(row=0, column=0, sticky="w", pady=(0, 10))
 
         type_var = tk.StringVar(value="expense")
-        type_frame = ttk.Frame(frame)
-        type_frame.grid(row=0, column=1, sticky="w", pady=(0, 10))
+        type_combobox = ttk.Combobox(frame, textvariable=type_var, width=20, state="readonly")
 
-        ttk.Radiobutton(type_frame, text="Expense", variable=type_var, value="expense").pack(side="left", padx=(0, 10))
-        ttk.Radiobutton(type_frame, text="Income", variable=type_var, value="income").pack(side="left")
+        # Common transaction types including QIF L field values
+        type_values = [
+            "income", "expense", "transfer",  # Standard types
+            "POS", "DD", "AP", "BP",  # QIF L field values
+            "ATM", "CHK", "DEP", "INT", "DIV", "FEE"  # Additional QIF types
+        ]
+        type_combobox['values'] = type_values
+        type_combobox.grid(row=0, column=1, sticky="ew", pady=(0, 10))
 
         # Date field with date picker
         ttk.Label(frame, text="Date:", font=("Segoe UI", 11)).grid(row=1, column=0, sticky="w", pady=(0, 10))
@@ -1414,6 +1446,371 @@ class CompanyFrame(ResponsiveFrame):
         """Refresh the transaction list after splitting"""
         self.load_transactions()
         self.update_summary()
+
+    def start_inline_edit(self, event=None):
+        """Start inline editing of selected cell"""
+        selection = self.tree.selection()
+        if not selection:
+            return
+
+        item = selection[0]
+        column = self.tree.identify_column(event.x) if event else "#5"  # Default to category column
+
+        # Convert column number to column name
+        column_map = {"#1": "selected", "#2": "id", "#3": "date", "#4": "type",
+                     "#5": "category", "#6": "description", "#7": "income", "#8": "expense", "#9": "balance"}
+        column_name = column_map.get(column, "category")
+
+        # Only allow editing of category, description, and type columns
+        if column_name not in ["category", "description", "type"]:
+            return
+
+        self.editing_item = item
+        self.editing_column = column_name
+
+        # Get current value
+        values = self.tree.item(item, "values")
+        if column_name == "category":
+            current_value = values[4] if len(values) > 4 else ""
+        elif column_name == "description":
+            current_value = values[5] if len(values) > 5 else ""
+        elif column_name == "type":
+            current_value = values[3] if len(values) > 3 else ""
+        else:
+            current_value = ""
+
+        # Get cell position
+        bbox = self.tree.bbox(item, column)
+        if not bbox:
+            return
+
+        x, y, width, height = bbox
+
+        # Create edit widget based on column
+        if column_name == "category":
+            # Load categories for dropdown
+            try:
+                if not hasattr(self, 'category_model'):
+                    self.category_model = Category(self.transaction_manager.db_path)
+
+                categories = self.category_model.get_all_categories()
+                category_names = [cat['name'] for cat in categories]
+
+                self.edit_widget = ttk.Combobox(self.tree, values=category_names, state="readonly")
+                self.edit_widget.set(current_value)
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+                return
+        else:  # description or type
+            self.edit_widget = ttk.Entry(self.tree)
+            self.edit_widget.insert(0, current_value)
+
+        # Position and show edit widget
+        self.edit_widget.place(x=x, y=y, width=width, height=height)
+        self.edit_widget.focus_set()
+        self.edit_widget.bind("<Return>", lambda e: self.finish_inline_edit())
+        self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
+        self.edit_widget.bind("<FocusOut>", lambda e: self.finish_inline_edit())
+
+    def finish_inline_edit(self):
+        """Finish inline editing and save changes"""
+        if not self.edit_widget or not self.editing_item:
+            return
+
+        # Get new value
+        new_value = self.edit_widget.get()
+
+        # Get transaction ID
+        values = self.tree.item(self.editing_item, "values")
+        transaction_id = values[1] if len(values) > 1 else None
+
+        if transaction_id:
+            try:
+                # Update database based on column
+                if self.editing_column == "category":
+                    # Find category ID
+                    try:
+                        if not hasattr(self, 'category_model'):
+                            self.category_model = Category(self.transaction_manager.db_path)
+
+                        categories = self.category_model.get_all_categories()
+                        category_id = None
+                        for cat in categories:
+                            if cat['name'] == new_value:
+                                category_id = cat['id']
+                                break
+
+                        if category_id:
+                            self.transaction_manager.update_transaction_category(transaction_id, category_id)
+                    except Exception as e:
+                        messagebox.showerror("Error", f"Failed to update category: {str(e)}")
+                        self.cancel_inline_edit()
+                        return
+
+                elif self.editing_column == "description":
+                    self.transaction_manager.update_transaction_description(transaction_id, new_value)
+
+                elif self.editing_column == "type":
+                    self.transaction_manager.update_transaction_type(transaction_id, new_value)
+
+                # Refresh the display
+                self.load_transactions()
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to update transaction: {str(e)}")
+
+        # Clean up
+        self.cancel_inline_edit()
+
+    def cancel_inline_edit(self):
+        """Cancel inline editing"""
+        if self.edit_widget:
+            self.edit_widget.destroy()
+            self.edit_widget = None
+        self.editing_item = None
+        self.editing_column = None
+
+    def create_rule_from_transaction(self):
+        """Create a categorization rule from selected transaction"""
+        selection = self.tree.selection()
+        if not selection:
+            messagebox.showwarning("Warning", "Please select a transaction to create a rule from")
+            return
+
+        # Get transaction data
+        values = self.tree.item(selection[0], "values")
+        if len(values) < 6:
+            messagebox.showerror("Error", "Invalid transaction data")
+            return
+
+        transaction_id = values[1]
+        transaction_type = values[3]  # Type column (key field for rules)
+        category = values[4]   # Category column
+        description = values[5]  # Description column
+
+        # Use transaction type as the primary pattern for rules (this is the key field)
+        pattern = transaction_type
+
+        # Check if we have a useful type for creating rules
+        if not pattern or pattern.strip() == "":
+            # Try to use description instead
+            if description and description.strip():
+                pattern = description
+                messagebox.showinfo("Info", f"Using transaction description '{description}' as pattern since no transaction type is available.")
+            else:
+                messagebox.showwarning("Warning", "This transaction doesn't have a useful type or description for creating rules. Please edit the transaction to add a type or description first.")
+                return
+
+        # Create rule dialog
+        self.show_create_rule_dialog(pattern, category, description)
+
+    def show_create_rule_dialog(self, pattern, category, description):
+        """Show dialog to create a new rule"""
+        rule_dialog = tk.Toplevel(self)
+        rule_dialog.title("Create Transaction Rule")
+        rule_dialog.geometry("500x400")
+        rule_dialog.transient(self)
+        rule_dialog.grab_set()
+
+        main_frame = ttk.Frame(rule_dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Header
+        ttk.Label(main_frame, text="Create Categorization Rule",
+                 font=("Segoe UI", 14, "bold")).pack(pady=(0, 20))
+
+        # Rule name
+        ttk.Label(main_frame, text="Rule Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        name_var = tk.StringVar(value=f"Rule for {pattern}")
+        name_entry = ttk.Entry(main_frame, textvariable=name_var, width=50)
+        name_entry.pack(fill="x", pady=(5, 15))
+
+        # Pattern
+        ttk.Label(main_frame, text="Type Pattern:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        pattern_var = tk.StringVar(value=pattern)
+        pattern_entry = ttk.Entry(main_frame, textvariable=pattern_var, width=50)
+        pattern_entry.pack(fill="x", pady=(5, 5))
+
+        # Pattern help
+        help_text = "Use * for wildcards. Example: 'Bank*' matches any type starting with Bank"
+        ttk.Label(main_frame, text=help_text, font=("Segoe UI", 8), foreground="gray").pack(anchor="w", pady=(0, 15))
+
+        # Category
+        ttk.Label(main_frame, text="Category:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        category_var = tk.StringVar(value=category)
+
+        # Load categories
+        try:
+            if not hasattr(self, 'category_model'):
+                self.category_model = Category(self.transaction_manager.db_path)
+
+            categories = self.category_model.get_all_categories()
+            category_names = [f"{cat['name']} ({cat['type']})" for cat in categories]
+            category_map = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+            rule_dialog.destroy()
+            return
+
+        category_combo = ttk.Combobox(main_frame, textvariable=category_var,
+                                     values=category_names, state="readonly", width=47)
+        category_combo.pack(fill="x", pady=(5, 15))
+
+        # Set current category if it exists
+        for cat_name in category_names:
+            if category in cat_name:
+                category_var.set(cat_name)
+                break
+
+        # Options
+        options_frame = ttk.Frame(main_frame)
+        options_frame.pack(fill="x", pady=(0, 20))
+
+        case_sensitive_var = tk.BooleanVar()
+        ttk.Checkbutton(options_frame, text="Case Sensitive",
+                       variable=case_sensitive_var).pack(side="left")
+
+        # Priority
+        ttk.Label(options_frame, text="Priority:").pack(side="right", padx=(0, 5))
+        priority_var = tk.IntVar(value=0)
+        priority_spin = ttk.Spinbox(options_frame, from_=0, to=100, textvariable=priority_var, width=10)
+        priority_spin.pack(side="right")
+
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x")
+
+        def save_rule():
+            try:
+                name = name_var.get().strip()
+                pattern = pattern_var.get().strip()
+                category_name = category_var.get()
+
+                if not name or not pattern or not category_name:
+                    messagebox.showerror("Error", "Please fill in all fields")
+                    return
+
+                category_id = category_map.get(category_name)
+                if not category_id:
+                    messagebox.showerror("Error", "Invalid category selected")
+                    return
+
+                # Create rule
+                from model.rules_engine import RulesEngine
+                rules_engine = RulesEngine(self.transaction_manager.db_path)
+
+                rule_id = rules_engine.add_rule(
+                    name=name,
+                    pattern=pattern,
+                    category_id=category_id,
+                    is_case_sensitive=case_sensitive_var.get(),
+                    priority=priority_var.get()
+                )
+
+                if rule_id:
+                    messagebox.showinfo("Success", f"Rule '{name}' created successfully!")
+                    rule_dialog.destroy()
+
+                    # Ask if user wants to apply the rule now
+                    if messagebox.askyesno("Apply Rule", "Would you like to apply this rule to existing transactions now?"):
+                        self.apply_single_rule(rule_id, rules_engine)
+                else:
+                    messagebox.showerror("Error", "Failed to create rule")
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to create rule: {str(e)}")
+
+        ttk.Button(button_frame, text="💾 Save Rule", command=save_rule,
+                  bootstyle=SUCCESS).pack(side="right", padx=(10, 0))
+        ttk.Button(button_frame, text="❌ Cancel", command=rule_dialog.destroy,
+                  bootstyle=SECONDARY).pack(side="right")
+
+    def apply_single_rule(self, rule_id, rules_engine):
+        """Apply a single rule to existing transactions"""
+        try:
+            # Get the rule
+            rules = rules_engine.get_all_rules()
+            rule = next((r for r in rules if r['id'] == rule_id), None)
+
+            if not rule:
+                return
+
+            # Get all transactions with references
+            transactions = self.transaction_manager.get_transactions()
+
+            updated_count = 0
+            for transaction in transactions:
+                transaction_type = transaction.get('type', '')
+                description = transaction.get('description', '')
+
+                # Test if this rule matches (type first, then description)
+                is_match = (
+                    rules_engine.test_rule(
+                        pattern=rule['pattern'],
+                        description=transaction_type,
+                        is_regex=rule['is_regex'],
+                        is_case_sensitive=rule['is_case_sensitive']
+                    ) or
+                    rules_engine.test_rule(
+                        pattern=rule['pattern'],
+                        description=description,
+                        is_regex=rule['is_regex'],
+                        is_case_sensitive=rule['is_case_sensitive']
+                    )
+                )
+
+                if is_match:
+                    self.transaction_manager.update_transaction_category(
+                        transaction['id'], rule['category_id'])
+                    updated_count += 1
+
+            if updated_count > 0:
+                messagebox.showinfo("Success", f"Applied rule to {updated_count} transactions")
+                self.load_transactions()  # Refresh display
+            else:
+                messagebox.showinfo("Info", "No transactions matched this rule")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to apply rule: {str(e)}")
+
+    def open_rules_management(self):
+        """Open the rules management interface"""
+        try:
+            from view.transaction_rules_frame import TransactionRulesFrame
+
+            # Get the main application container
+            main_app = self.parent
+
+            # Create rules management frame
+            rules_mgmt_key = f"rules_management_{self.company_name}"
+
+            if rules_mgmt_key in main_app.screens:
+                # Remove existing rules management frame
+                main_app.remove_screen(rules_mgmt_key)
+
+            # Create new rules management frame
+            rules_mgmt_frame = TransactionRulesFrame(
+                main_app,
+                self.transaction_manager.db_path,
+                getattr(self, 'user_role', 'admin'),
+                lambda: self.return_to_company()
+            )
+
+            # Add to main app screens
+            main_app.add_screen(rules_mgmt_key, rules_mgmt_frame)
+            main_app.show_screen(rules_mgmt_key)
+
+        except ImportError as e:
+            messagebox.showerror("Error", f"Rules management feature not available: {str(e)}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open rules management: {str(e)}")
+
+    def return_to_company(self):
+        """Return to company view from rules management"""
+        main_app = self.parent
+        company_key = f"company_{self.company_name}"
+        if company_key in main_app.screens:
+            main_app.show_screen(company_key)
 
     def edit_transaction(self):
         """Show dialog to edit the selected transaction"""
@@ -1646,6 +2043,120 @@ class CompanyFrame(ResponsiveFrame):
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete transaction: {str(e)}")
+
+    def handle_ctrl_a(self):
+        """Handle Ctrl+A - select all transactions if tree has focus, otherwise add transaction"""
+        # Check if the tree widget has focus
+        if self.focus_get() == self.tree:
+            self.select_all_transactions()
+        else:
+            self.add_transaction()
+
+    def select_all_transactions(self):
+        """Select all transactions in the table"""
+        try:
+            # Get all items in the tree
+            all_items = self.tree.get_children()
+
+            if not all_items:
+                self.status_var.set("No transactions to select")
+                return
+
+            # Mark all items as selected
+            for item in all_items:
+                self.selected_items[item] = True
+                # Update the checkbox display
+                values = list(self.tree.item(item, "values"))
+                values[0] = "✅"
+                self.tree.item(item, values=values)
+
+                # Apply visual styling for selected items
+                current_tags = list(self.tree.item(item, "tags"))
+                if "selected" not in current_tags:
+                    current_tags.append("selected")
+                self.tree.item(item, tags=current_tags)
+
+            selected_count = len(all_items)
+            self.status_var.set(f"Selected all {selected_count} transactions")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to select all transactions: {str(e)}")
+
+    def delete_selected_transactions(self):
+        """Delete all transactions that are marked as selected (checked)"""
+        try:
+            # Get all selected (checked) transactions
+            selected_transactions = []
+            for item, is_selected in self.selected_items.items():
+                if is_selected:
+                    # Get transaction ID (column 1) and description (column 5)
+                    values = self.tree.item(item, "values")
+                    if len(values) > 5:
+                        transaction_id = values[1]
+                        description = values[5]
+                        selected_transactions.append((transaction_id, description))
+
+            if not selected_transactions:
+                messagebox.showinfo("Information", "No transactions are selected for deletion")
+                return
+
+            # Confirm bulk deletion
+            count = len(selected_transactions)
+            if count == 1:
+                transaction_id, description = selected_transactions[0]
+                message = f"Are you sure you want to delete the transaction '{description}'?"
+            else:
+                message = f"Are you sure you want to delete {count} selected transactions?"
+
+            message += "\n\nThis action cannot be undone."
+
+            if not messagebox.askyesno("Confirm Bulk Deletion", message):
+                return
+
+            # Delete transactions
+            deleted_count = 0
+            failed_count = 0
+
+            for transaction_id, description in selected_transactions:
+                try:
+                    self.transaction_manager.delete_transaction(transaction_id)
+                    deleted_count += 1
+                except Exception as e:
+                    print(f"Failed to delete transaction {transaction_id}: {e}")
+                    failed_count += 1
+
+            # Refresh transaction list
+            self.load_transactions()
+            self.update_summary()
+
+            # Show result message
+            if failed_count == 0:
+                self.status_var.set(f"Successfully deleted {deleted_count} transactions")
+            else:
+                self.status_var.set(f"Deleted {deleted_count} transactions, {failed_count} failed")
+                if failed_count > 0:
+                    messagebox.showwarning("Partial Success",
+                                         f"Deleted {deleted_count} transactions successfully.\n"
+                                         f"{failed_count} transactions could not be deleted.")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to delete selected transactions: {str(e)}")
+
+    def update_selection_status(self):
+        """Update the status bar with current selection count"""
+        try:
+            selected_count = sum(1 for is_selected in self.selected_items.values() if is_selected)
+            total_count = len(self.tree.get_children())
+
+            if selected_count == 0:
+                self.status_var.set(f"Ready - {total_count} transactions")
+            elif selected_count == 1:
+                self.status_var.set(f"1 transaction selected ({total_count} total)")
+            else:
+                self.status_var.set(f"{selected_count} transactions selected ({total_count} total)")
+
+        except Exception as e:
+            print(f"Error updating selection status: {e}")
 
     def share_data(self):
         """Open the Share Frame for company data sharing"""
@@ -1892,6 +2403,9 @@ class CompanyFrame(ResponsiveFrame):
                 if "selected" in current_tags:
                     current_tags.remove("selected")
             self.tree.item(item, tags=current_tags)
+
+            # Update status with selection count
+            self.update_selection_status()
 
             # Don't change the selection
             return "break"
@@ -2595,7 +3109,7 @@ class CompanyFrame(ResponsiveFrame):
             self.tree.column("selected", width=60, anchor="center", stretch=False, minwidth=60)
             self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
             self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
-            self.tree.column("type", width=100, anchor="center", stretch=False, minwidth=80)
+            self.tree.column("type", width=150, anchor="center", stretch=False, minwidth=120)
             self.tree.column("category", width=180, anchor="w", stretch=True, minwidth=150)
             self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
             self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
@@ -2826,8 +3340,9 @@ class CompanyFrame(ResponsiveFrame):
         self.bind_all("<Control-Key-6>", lambda e: self.open_import())
 
         # Transaction management shortcuts
-        self.bind_all("<Control-a>", lambda e: self.add_transaction())
+        self.bind_all("<Control-a>", lambda e: self.handle_ctrl_a())
         self.bind_all("<Control-d>", lambda e: self.delete_transaction())
+        self.bind_all("<Delete>", lambda e: self.delete_selected_transactions())
         self.bind_all("<Control-u>", lambda e: self.edit_transaction())
         self.bind_all("<Control-r>", lambda e: self.reconcile_selected())
         self.bind_all("<Control-Shift-s>", lambda e: self.split_selected_transaction())

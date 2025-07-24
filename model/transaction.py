@@ -349,6 +349,22 @@ class TransactionManager:
             if conn:
                 conn.close()
 
+    def update_transaction_category(self, transaction_id, category_id):
+        """Update transaction category"""
+        return self.edit_transaction(transaction_id, {"category_id": category_id})
+
+    def update_transaction_description(self, transaction_id, description):
+        """Update transaction description"""
+        return self.edit_transaction(transaction_id, {"description": description})
+
+    def update_transaction_reference(self, transaction_id, reference):
+        """Update transaction bank reference"""
+        return self.edit_transaction(transaction_id, {"bank_reference": reference})
+
+    def update_transaction_type(self, transaction_id, transaction_type):
+        """Update transaction type (key field for rules)"""
+        return self.edit_transaction(transaction_id, {"type": transaction_type})
+
     def delete_transaction(self, transaction_id):
         """Delete a transaction by ID"""
         conn = None
