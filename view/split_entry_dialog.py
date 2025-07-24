@@ -62,11 +62,7 @@ class SplitEntryDialog:
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 10))
 
-        # Help and Exit buttons (like in screenshot)
-        help_btn = ttk.Button(header_frame, text="Help", command=self.show_help,
-                             bootstyle=INFO, width=8)
-        help_btn.pack(side="right", padx=(0, 5))
-
+        # Exit button
         exit_btn = ttk.Button(header_frame, text="Exit", command=self.close_dialog,
                              bootstyle=SECONDARY, width=8)
         exit_btn.pack(side="right", padx=(0, 5))
@@ -700,58 +696,7 @@ class SplitEntryDialog:
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save split transaction: {str(e)}")
 
-    def show_help(self):
-        """Show help information for split transactions"""
-        help_text = """
-🔀 SPLIT TRANSACTION HELP
 
-OVERVIEW:
-Split transactions allow you to divide a single transaction across multiple categories.
-
-HOW TO USE:
-1. Enter the transaction date and reference
-2. Add split rows using "Add Row" button
-3. For each row:
-   - Select a category from dropdown
-   - Enter notes/description
-   - Enter amount
-   - Choose Income or Expense type
-4. Use the calculator for quick calculations
-5. Check the summary totals at bottom
-6. Click "Save Split" when done
-
-TIPS:
-• Total split amounts should equal original transaction amount
-• Use calculator button for quick calculations
-• Income amounts show in green, expenses in red
-• Split transactions will show as "Split" in main transaction table
-
-KEYBOARD SHORTCUTS:
-• Double-click row to edit
-• Tab to navigate between fields
-• Enter to save row changes
-        """
-
-        # Create help dialog
-        help_dialog = tk.Toplevel(self.dialog)
-        help_dialog.title("Split Transaction Help")
-        help_dialog.geometry("600x500")
-        help_dialog.transient(self.dialog)
-        help_dialog.grab_set()
-
-        # Help content
-        help_frame = ttk.Frame(help_dialog, padding=20)
-        help_frame.pack(fill="both", expand=True)
-
-        # Help text
-        help_label = ttk.Label(help_frame, text=help_text, font=("Segoe UI", 10),
-                              justify="left", wraplength=550)
-        help_label.pack(fill="both", expand=True)
-
-        # Close button
-        close_btn = ttk.Button(help_frame, text="Close", command=help_dialog.destroy,
-                              bootstyle=SECONDARY)
-        close_btn.pack(pady=(20, 0))
 
     def open_calculator(self):
         """Open Windows calculator for easy calculations"""

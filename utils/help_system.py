@@ -854,29 +854,47 @@ class GuidedTour:
             target_widget = self.find_widget_by_name(self.parent, target_selector)
 
             if target_widget:
-                # Create highlight overlay with specified color
-                self.create_highlight_overlay(target_widget, color)
+                try:
+                    # Verify widget still exists before highlighting
+                    if target_widget.winfo_exists():
+                        # Create highlight overlay with specified color
+                        self.create_highlight_overlay(target_widget, color)
+                    else:
+                        # Widget no longer exists, skip silently
+                        pass
+                except:
+                    # Widget might be destroyed, skip silently
+                    pass
             else:
-                print(f"Tour: Could not find target widget '{target_selector}'")
+                # Only print debug message, don't show to user
+                pass  # Silently skip missing widgets
 
         except Exception as e:
-            print(f"Error highlighting target: {e}")
+            # Silently handle errors to avoid disrupting tour
+            pass
 
     def find_widget_by_name(self, parent, name):
         """Recursively find a widget by its name or attribute"""
         try:
             # Check if parent has the attribute
             if hasattr(parent, name):
-                return getattr(parent, name)
+                widget = getattr(parent, name)
+                # Verify it's actually a widget
+                if hasattr(widget, 'winfo_exists') and widget.winfo_exists():
+                    return widget
 
             # Search through children
-            for child in parent.winfo_children():
-                result = self.find_widget_by_name(child, name)
-                if result:
-                    return result
+            try:
+                for child in parent.winfo_children():
+                    result = self.find_widget_by_name(child, name)
+                    if result:
+                        return result
+            except:
+                pass  # Parent might not have children or be destroyed
 
             return None
-        except:
+        except Exception as e:
+            # Silently handle errors to avoid tour disruption
             return None
 
     def create_highlight_overlay(self, target_widget, color="red"):

@@ -1520,12 +1520,185 @@ class AdminFrame(ResponsiveFrame):
             self.update_sidebar_stats()
 
     def import_company(self):
-        """Import company from file"""
-        messagebox.showinfo("Coming Soon", "Company import feature will be implemented")
+        """Import complete company data from another user"""
+        try:
+            from tkinter import filedialog, simpledialog
+            from utils.company_export_import import CompanyExportImport
+
+            # Ask user to select import file
+            import_path = filedialog.askopenfilename(
+                title="Import Company Data",
+                filetypes=[
+                    ("Cashbook Export Files", "*.cbx"),
+                    ("ZIP Files", "*.zip"),
+                    ("All Files", "*.*")
+                ]
+            )
+
+            if not import_path:
+                return  # User cancelled
+
+            # Validate the import file first
+            temp_importer = CompanyExportImport("")  # Empty path for validation
+            validation_result = temp_importer.validate_export_file(import_path)
+
+            if not validation_result['valid']:
+                messagebox.showerror(
+                    "Invalid Import File",
+                    f"The selected file is not a valid company export:\n{validation_result['error']}"
+                )
+                return
+
+            # Show import preview
+            metadata = validation_result['metadata']
+            preview_message = (
+                f"Company Export File Information:\n\n"
+                f"Company Name: {metadata['company_name']}\n"
+                f"Export Date: {metadata['export_date']}\n"
+                f"Total Records: {metadata['total_records']}\n"
+                f"Total Tables: {metadata['total_tables']}\n\n"
+                f"Do you want to import this company data?"
+            )
+
+            if not messagebox.askyesno("Confirm Import", preview_message):
+                return
+
+            # Ask for new company name (optional)
+            new_name = simpledialog.askstring(
+                "Company Name",
+                f"Enter name for imported company:\n(Leave empty to use: {metadata['company_name']})",
+                initialvalue=metadata['company_name']
+            )
+
+            if new_name is None:  # User cancelled
+                return
+
+            # Show progress dialog
+            progress_window = tk.Toplevel(self)
+            progress_window.title("Importing Company Data")
+            progress_window.geometry("400x150")
+            progress_window.transient(self)
+            progress_window.grab_set()
+
+            # Center the window
+            progress_window.geometry("+%d+%d" % (
+                self.winfo_rootx() + 50,
+                self.winfo_rooty() + 50
+            ))
+
+            progress_label = ttk.Label(progress_window, text="Importing company data...", font=("Segoe UI", 10))
+            progress_label.pack(pady=20)
+
+            progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')
+            progress_bar.pack(pady=10, padx=20, fill="x")
+            progress_bar.start()
+
+            # Update display
+            progress_window.update()
+
+            # Perform import
+            importer = CompanyExportImport("")  # Empty path for import
+            result = importer.import_company(import_path, new_name)
+
+            progress_bar.stop()
+            progress_window.destroy()
+
+            if result['success']:
+                messagebox.showinfo(
+                    "Import Successful",
+                    f"Company data imported successfully!\n\n"
+                    f"Company: {result['company_name']}\n"
+                    f"Records imported: {result['import_results']['total_imported']}\n"
+                    f"Tables imported: {result['import_results']['tables_imported']}\n\n"
+                    f"The imported company is now available in the company list."
+                )
+                # Refresh the company list to show the new company
+                self.load_companies()
+                self.update_sidebar_stats()
+            else:
+                messagebox.showerror(
+                    "Import Failed",
+                    f"Failed to import company data:\n{result['message']}"
+                )
+
+        except ImportError:
+            messagebox.showerror(
+                "Error",
+                "The import functionality is not available. Please ensure all required modules are installed."
+            )
+        except Exception as e:
+            messagebox.showerror("Import Error", f"An error occurred during import:\n{str(e)}")
 
     def archive_companies(self):
         """Archive old companies"""
-        messagebox.showinfo("Coming Soon", "Company archiving feature will be implemented")
+        try:
+            from tkinter import simpledialog
+            import os
+            import shutil
+            from datetime import datetime, timedelta
+
+            # Ask user for archive criteria
+            days_old = simpledialog.askinteger(
+                "Archive Companies",
+                "Archive companies older than how many days?\n(Companies not accessed for this many days will be archived)",
+                initialvalue=365,
+                minvalue=30,
+                maxvalue=3650
+            )
+
+            if not days_old:
+                return
+
+            # Create archive directory
+            archive_dir = "archived_companies"
+            os.makedirs(archive_dir, exist_ok=True)
+
+            # Get cutoff date
+            cutoff_date = datetime.now() - timedelta(days=days_old)
+
+            # Find companies to archive
+            companies_to_archive = []
+            for root, dirs, files in os.walk("."):
+                for file in files:
+                    if file.endswith('.db') and 'company_' in file:
+                        file_path = os.path.join(root, file)
+                        try:
+                            # Check last modified time
+                            mod_time = datetime.fromtimestamp(os.path.getmtime(file_path))
+                            if mod_time < cutoff_date:
+                                companies_to_archive.append(file_path)
+                        except:
+                            pass
+
+            if not companies_to_archive:
+                messagebox.showinfo("Archive Complete", f"No companies found older than {days_old} days.")
+                return
+
+            # Confirm archiving
+            if not messagebox.askyesno("Confirm Archive",
+                                     f"Found {len(companies_to_archive)} companies to archive.\n"
+                                     f"These will be moved to '{archive_dir}' folder. Continue?"):
+                return
+
+            # Archive companies
+            archived_count = 0
+            for company_file in companies_to_archive:
+                try:
+                    filename = os.path.basename(company_file)
+                    archive_path = os.path.join(archive_dir, filename)
+                    shutil.move(company_file, archive_path)
+                    archived_count += 1
+                except Exception as e:
+                    print(f"Failed to archive {company_file}: {e}")
+
+            messagebox.showinfo("Archive Complete",
+                              f"Successfully archived {archived_count} companies to '{archive_dir}' folder.")
+
+            # Refresh company list
+            self.load_companies()
+
+        except Exception as e:
+            messagebox.showerror("Archive Error", f"Failed to archive companies: {str(e)}")
 
     def show_company_context_menu(self, event):
         """Show context menu for company management"""
@@ -2465,7 +2638,59 @@ class AdminFrame(ResponsiveFrame):
     
     def backup_now(self):
         """Perform immediate backup"""
-        messagebox.showinfo("Backup", "Backup functionality will be implemented soon.")
+        try:
+            from tkinter import filedialog
+            import shutil
+            import os
+            from datetime import datetime
+
+            # Ask user where to save backup
+            backup_path = filedialog.askdirectory(title="Select Backup Location")
+            if not backup_path:
+                return
+
+            # Create backup filename with timestamp
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_name = f"cashbook_backup_{timestamp}"
+            full_backup_path = os.path.join(backup_path, backup_name)
+
+            # Create backup directory
+            os.makedirs(full_backup_path, exist_ok=True)
+
+            # Copy all database files
+            db_files = []
+            for root, dirs, files in os.walk("."):
+                for file in files:
+                    if file.endswith(('.db', '.sqlite', '.sqlite3')):
+                        db_files.append(os.path.join(root, file))
+
+            if not db_files:
+                messagebox.showwarning("No Databases", "No database files found to backup.")
+                return
+
+            # Copy files
+            for db_file in db_files:
+                try:
+                    dest_file = os.path.join(full_backup_path, os.path.basename(db_file))
+                    shutil.copy2(db_file, dest_file)
+                except Exception as e:
+                    print(f"Failed to backup {db_file}: {e}")
+
+            # Copy settings files
+            settings_files = ['admin_settings.json', 'app_settings.json', 'user_preferences.json']
+            for settings_file in settings_files:
+                if os.path.exists(settings_file):
+                    try:
+                        shutil.copy2(settings_file, full_backup_path)
+                    except Exception as e:
+                        print(f"Failed to backup {settings_file}: {e}")
+
+            messagebox.showinfo("Backup Complete",
+                              f"Backup completed successfully!\n\nLocation: {full_backup_path}\n"
+                              f"Files backed up: {len(db_files)} databases + settings")
+
+        except Exception as e:
+            messagebox.showerror("Backup Error", f"Failed to create backup: {str(e)}")
     
     def restore_backup(self):
         """Restore from backup"""
@@ -2477,21 +2702,264 @@ class AdminFrame(ResponsiveFrame):
     
     def optimize_database(self):
         """Optimize database"""
-        messagebox.showinfo("Optimize", "Database optimization will be implemented soon.")
+        try:
+            import sqlite3
+            import os
+
+            # Get all database files
+            db_files = []
+            for root, dirs, files in os.walk("."):
+                for file in files:
+                    if file.endswith(('.db', '.sqlite', '.sqlite3')):
+                        db_files.append(os.path.join(root, file))
+
+            if not db_files:
+                messagebox.showwarning("No Databases", "No database files found to optimize.")
+                return
+
+            # Confirm optimization
+            if not messagebox.askyesno("Confirm Optimization",
+                                     f"This will optimize {len(db_files)} database(s).\n"
+                                     "This may take a few minutes. Continue?"):
+                return
+
+            optimized_count = 0
+            for db_file in db_files:
+                try:
+                    conn = sqlite3.connect(db_file)
+                    cursor = conn.cursor()
+
+                    # Run optimization commands
+                    cursor.execute("ANALYZE")
+                    cursor.execute("REINDEX")
+
+                    conn.commit()
+                    conn.close()
+                    optimized_count += 1
+
+                except Exception as e:
+                    print(f"Failed to optimize {db_file}: {e}")
+
+            messagebox.showinfo("Optimization Complete",
+                              f"Successfully optimized {optimized_count} of {len(db_files)} databases.")
+
+            # Update database info display
+            self.update_database_info()
+
+        except Exception as e:
+            messagebox.showerror("Optimization Error", f"Failed to optimize databases: {str(e)}")
     
     def vacuum_database(self):
         """Vacuum database"""
-        messagebox.showinfo("Vacuum", "Database vacuum will be implemented soon.")
+        try:
+            import sqlite3
+            import os
+
+            # Get all database files
+            db_files = []
+            for root, dirs, files in os.walk("."):
+                for file in files:
+                    if file.endswith(('.db', '.sqlite', '.sqlite3')):
+                        db_files.append(os.path.join(root, file))
+
+            if not db_files:
+                messagebox.showwarning("No Databases", "No database files found to vacuum.")
+                return
+
+            # Confirm vacuum operation
+            if not messagebox.askyesno("Confirm Vacuum",
+                                     f"This will vacuum {len(db_files)} database(s) to reclaim space.\n"
+                                     "This may take a few minutes. Continue?"):
+                return
+
+            vacuumed_count = 0
+            total_space_saved = 0
+
+            for db_file in db_files:
+                try:
+                    # Get file size before vacuum
+                    size_before = os.path.getsize(db_file)
+
+                    conn = sqlite3.connect(db_file)
+                    cursor = conn.cursor()
+
+                    # Run vacuum command
+                    cursor.execute("VACUUM")
+
+                    conn.commit()
+                    conn.close()
+
+                    # Get file size after vacuum
+                    size_after = os.path.getsize(db_file)
+                    space_saved = size_before - size_after
+                    total_space_saved += space_saved
+
+                    vacuumed_count += 1
+
+                except Exception as e:
+                    print(f"Failed to vacuum {db_file}: {e}")
+
+            # Format space saved
+            if total_space_saved > 1024 * 1024:
+                space_str = f"{total_space_saved / (1024 * 1024):.1f} MB"
+            elif total_space_saved > 1024:
+                space_str = f"{total_space_saved / 1024:.1f} KB"
+            else:
+                space_str = f"{total_space_saved} bytes"
+
+            messagebox.showinfo("Vacuum Complete",
+                              f"Successfully vacuumed {vacuumed_count} of {len(db_files)} databases.\n"
+                              f"Space reclaimed: {space_str}")
+
+            # Update database info display
+            self.update_database_info()
+
+        except Exception as e:
+            messagebox.showerror("Vacuum Error", f"Failed to vacuum databases: {str(e)}")
     
     def repair_database(self):
         """Repair database"""
-        messagebox.showinfo("Repair", "Database repair will be implemented soon.")
+        try:
+            import sqlite3
+            import os
+
+            # Get all database files
+            db_files = []
+            for root, dirs, files in os.walk("."):
+                for file in files:
+                    if file.endswith(('.db', '.sqlite', '.sqlite3')):
+                        db_files.append(os.path.join(root, file))
+
+            if not db_files:
+                messagebox.showwarning("No Databases", "No database files found to repair.")
+                return
+
+            # Confirm repair operation
+            if not messagebox.askyesno("Confirm Repair",
+                                     f"This will attempt to repair {len(db_files)} database(s).\n"
+                                     "This operation will check for corruption and fix issues. Continue?"):
+                return
+
+            repaired_count = 0
+            issues_found = 0
+
+            for db_file in db_files:
+                try:
+                    conn = sqlite3.connect(db_file)
+                    cursor = conn.cursor()
+
+                    # Check database integrity
+                    cursor.execute("PRAGMA integrity_check")
+                    integrity_result = cursor.fetchall()
+
+                    if integrity_result and integrity_result[0][0] != "ok":
+                        issues_found += 1
+                        print(f"Issues found in {db_file}: {integrity_result}")
+
+                        # Attempt to repair by rebuilding indexes
+                        cursor.execute("REINDEX")
+
+                        # Re-check integrity
+                        cursor.execute("PRAGMA integrity_check")
+                        new_result = cursor.fetchall()
+
+                        if new_result and new_result[0][0] == "ok":
+                            repaired_count += 1
+
+                    conn.commit()
+                    conn.close()
+
+                except Exception as e:
+                    print(f"Failed to repair {db_file}: {e}")
+
+            if issues_found == 0:
+                messagebox.showinfo("Repair Complete",
+                                  f"All {len(db_files)} databases are healthy. No repairs needed.")
+            else:
+                messagebox.showinfo("Repair Complete",
+                                  f"Found issues in {issues_found} database(s).\n"
+                                  f"Successfully repaired {repaired_count} database(s).")
+
+            # Update database info display
+            self.update_database_info()
+
+        except Exception as e:
+            messagebox.showerror("Repair Error", f"Failed to repair databases: {str(e)}")
     
     def update_database_info(self):
         """Update database information display"""
-        # This will be implemented to show actual database info
-        self.db_size_label.config(text="Database size: Calculating...")
-        self.last_optimize_label.config(text="Last optimization: Never")
+        try:
+            import sqlite3
+            import os
+
+            total_size = 0
+            total_tables = 0
+            total_records = 0
+
+            # Get all database files
+            db_files = []
+            for root, dirs, files in os.walk("."):
+                for file in files:
+                    if file.endswith(('.db', '.sqlite', '.sqlite3')):
+                        db_files.append(os.path.join(root, file))
+
+            for db_file in db_files:
+                try:
+                    # Get file size
+                    total_size += os.path.getsize(db_file)
+
+                    # Get table and record counts
+                    conn = sqlite3.connect(db_file)
+                    cursor = conn.cursor()
+
+                    # Count tables
+                    cursor.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'")
+                    table_count = cursor.fetchone()[0]
+                    total_tables += table_count
+
+                    # Count records in all tables
+                    cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                    tables = cursor.fetchall()
+
+                    for table in tables:
+                        table_name = table[0]
+                        if not table_name.startswith('sqlite_'):  # Skip system tables
+                            try:
+                                cursor.execute(f"SELECT COUNT(*) FROM `{table_name}`")
+                                record_count = cursor.fetchone()[0]
+                                total_records += record_count
+                            except:
+                                pass  # Skip if table access fails
+
+                    conn.close()
+
+                except Exception as e:
+                    print(f"Failed to analyze {db_file}: {e}")
+
+            # Format size
+            if total_size > 1024 * 1024:
+                size_str = f"{total_size / (1024 * 1024):.1f} MB"
+            elif total_size > 1024:
+                size_str = f"{total_size / 1024:.1f} KB"
+            else:
+                size_str = f"{total_size} bytes"
+
+            # Update labels if they exist
+            if hasattr(self, 'db_size_label'):
+                self.db_size_label.config(text=f"Database size: {size_str}")
+            if hasattr(self, 'db_tables_label'):
+                self.db_tables_label.config(text=f"Tables: {total_tables}")
+            if hasattr(self, 'db_records_label'):
+                self.db_records_label.config(text=f"Records: {total_records:,}")
+            if hasattr(self, 'last_optimize_label'):
+                self.last_optimize_label.config(text="Last optimization: Just completed")
+
+        except Exception as e:
+            if hasattr(self, 'db_size_label'):
+                self.db_size_label.config(text="Database size: Error calculating")
+            if hasattr(self, 'last_optimize_label'):
+                self.last_optimize_label.config(text="Last optimization: Error")
+            print(f"Failed to update database info: {e}")
     
     def create_save_settings_button(self):
         """Create save settings button"""

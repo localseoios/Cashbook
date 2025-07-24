@@ -603,12 +603,9 @@ class CompanyFrame(ResponsiveFrame):
         self.create_toolbar_button(self.import_export_group, self.share_icon, "Share", self.share_data,
                                   "Share transaction data")
 
-        # Add company-level import/export buttons
+        # Add company-level export button
         self.create_toolbar_button(self.import_export_group, self.export_icon, "Export Co.", self.export_company,
                                   "Export complete company data for collaboration")
-
-        self.create_toolbar_button(self.import_export_group, self.import_icon, "Import Co.", self.import_company,
-                                  "Import complete company data from another user")
 
         # Add Rules Management button with icon
         try:
@@ -1624,7 +1621,7 @@ class CompanyFrame(ResponsiveFrame):
         """Show dialog to create a new rule"""
         rule_dialog = tk.Toplevel(self)
         rule_dialog.title("Create Transaction Rule")
-        rule_dialog.geometry("500x400")
+        rule_dialog.geometry("500x500")
         rule_dialog.transient(self)
         rule_dialog.grab_set()
 
@@ -2286,111 +2283,7 @@ class CompanyFrame(ResponsiveFrame):
         except Exception as e:
             messagebox.showerror("Export Error", f"An error occurred during export:\n{str(e)}")
 
-    def import_company(self):
-        """Import complete company data from another user"""
-        try:
-            from tkinter import filedialog, simpledialog
-            from utils.company_export_import import CompanyExportImport
-            # Ask user to select import file
-            import_path = filedialog.askopenfilename(
-                title="Import Company Data",
-                filetypes=[
-                    ("Cashbook Export Files", "*.cbx"),
-                    ("ZIP Files", "*.zip"),
-                    ("All Files", "*.*")
-                ]
-            )
 
-            if not import_path:
-                return  # User cancelled
-
-            # Validate the import file first
-            temp_importer = CompanyExportImport("")  # Empty path for validation
-            validation_result = temp_importer.validate_export_file(import_path)
-
-            if not validation_result['valid']:
-                messagebox.showerror(
-                    "Invalid Import File",
-                    f"The selected file is not a valid company export:\n{validation_result['error']}"
-                )
-                return
-
-            # Show import preview
-            metadata = validation_result['metadata']
-            preview_message = (
-                f"Company Export File Information:\n\n"
-                f"Company Name: {metadata['company_name']}\n"
-                f"Export Date: {metadata['export_date']}\n"
-                f"Total Records: {metadata['total_records']}\n"
-                f"Total Tables: {metadata['total_tables']}\n\n"
-                f"Do you want to import this company data?"
-            )
-
-            if not messagebox.askyesno("Confirm Import", preview_message):
-                return
-
-            # Ask for new company name (optional)
-            new_name = simpledialog.askstring(
-                "Company Name",
-                f"Enter name for imported company:\n(Leave empty to use: {metadata['company_name']})",
-                initialvalue=metadata['company_name']
-            )
-
-            if new_name is None:  # User cancelled
-                return
-
-            # Show progress dialog
-            progress_window = tk.Toplevel(self)
-            progress_window.title("Importing Company Data")
-            progress_window.geometry("400x150")
-            progress_window.transient(self)
-            progress_window.grab_set()
-
-            # Center the window
-            progress_window.geometry("+%d+%d" % (
-                self.winfo_rootx() + 50,
-                self.winfo_rooty() + 50
-            ))
-
-            progress_label = ttk.Label(progress_window, text="Importing company data...", font=("Segoe UI", 10))
-            progress_label.pack(pady=20)
-
-            progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')
-            progress_bar.pack(pady=10, padx=20, fill="x")
-            progress_bar.start()
-
-            # Update display
-            progress_window.update()
-
-            # Perform import
-            importer = CompanyExportImport("")  # Empty path for import
-            result = importer.import_company(import_path, new_name)
-
-            progress_bar.stop()
-            progress_window.destroy()
-
-            if result['success']:
-                messagebox.showinfo(
-                    "Import Successful",
-                    f"Company data imported successfully!\n\n"
-                    f"Company: {result['company_name']}\n"
-                    f"Records imported: {result['import_results']['total_imported']}\n"
-                    f"Tables imported: {result['import_results']['tables_imported']}\n\n"
-                    f"The imported company is now available in your company list."
-                )
-            else:
-                messagebox.showerror(
-                    "Import Failed",
-                    f"Failed to import company data:\n{result['message']}"
-                )
-
-        except ImportError:
-            messagebox.showerror(
-                "Error", 
-                "The import functionality is not available. Please ensure all required modules are installed."
-            )
-        except Exception as e:
-            messagebox.showerror("Import Error", f"An error occurred during import:\n{str(e)}")
 
     def toggle_selection(self, event):
         """Toggle the selection state of a row when clicking on the checkbox column"""
@@ -2628,7 +2521,7 @@ class CompanyFrame(ResponsiveFrame):
         # Create a dialog for category selection
         dialog = tk.Toplevel(self)
         dialog.title("Set Category")
-        dialog.geometry("400x300")
+        dialog.geometry("400x400")
         dialog.transient(self)  # Set to be on top of the main window
         dialog.grab_set()  # Modal
 
@@ -3342,7 +3235,6 @@ class CompanyFrame(ResponsiveFrame):
         self.bind_all("<Control-s>", lambda e: self.save_current_changes())
         self.bind_all("<Control-f>", lambda e: self.toggle_search_panel())
         self.bind_all("<Control-e>", lambda e: self.export_company())
-        self.bind_all("<Control-i>", lambda e: self.import_company())
         self.bind_all("<F1>", lambda e: self.show_context_help())
         self.bind_all("<F5>", lambda e: self.refresh_data())
         self.bind_all("<Escape>", lambda e: self.close_current_dialog())

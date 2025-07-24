@@ -120,9 +120,15 @@ class LoginFrame(ttk.Frame):
         login_button.pack(pady=(5, 15), ipady=6, fill='x', padx=30)
         
         # --- Version Info ---
+        try:
+            from version_info import VersionInfo
+            version_text = f"Version {VersionInfo.get_version_string()}"
+        except ImportError:
+            version_text = "Version 1.0.0"
+
         version_label = ttk.Label(
             self.frame,
-            text="Version 1.0.0",
+            text=version_text,
             font=FontHelper.get_segoe_ui_font(9),
             foreground=self.SECONDARY_TEXT,
             style='TLabel'

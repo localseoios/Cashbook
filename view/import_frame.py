@@ -14,6 +14,7 @@ from model.transaction import TransactionManager
 from utils.bank_statement_importer import BankStatementImporter
 from utils.duplicate_detector import DuplicateDetector
 from utils.responsive_utils import ResponsiveFrame, responsive_pack
+from utils.intelligent_qif_parser import IntelligentQIFParser
 
 
 class ImportFrame(ResponsiveFrame):
@@ -35,6 +36,7 @@ class ImportFrame(ResponsiveFrame):
         self.bank_template_manager = BankFormatTemplate(self.db_path)
         self.bank_importer = BankStatementImporter(self.db_path)
         self.duplicate_detector = DuplicateDetector(self.db_path)
+        self.intelligent_qif_parser = IntelligentQIFParser()
 
         # Import data
         self.file_path = None
@@ -394,26 +396,32 @@ class ImportFrame(ResponsiveFrame):
             # Check if the root window supports tkinterdnd2
             root_window = self.winfo_toplevel()
 
-            # Try to enable drag and drop
-            self.drop_frame.drop_target_register(tkdnd.DND_FILES)
-            self.drop_frame.dnd_bind('<<DropEnter>>', on_drag_enter)
-            self.drop_frame.dnd_bind('<<DropLeave>>', on_drag_leave)
-            self.drop_frame.dnd_bind('<<Drop>>', on_drop)
-            self.drag_drop_enabled = True
-            print("Drag and drop enabled with tkinterdnd2")  # Debug
+            # Check if tkdnd commands are available
+            try:
+                root_window.tk.call('package', 'require', 'tkdnd')
+                tkdnd_available = True
+            except:
+                tkdnd_available = False
+
+            if tkdnd_available:
+                # Try to enable drag and drop
+                self.drop_frame.drop_target_register(tkdnd.DND_FILES)
+                self.drop_frame.dnd_bind('<<DropEnter>>', on_drag_enter)
+                self.drop_frame.dnd_bind('<<DropLeave>>', on_drag_leave)
+                self.drop_frame.dnd_bind('<<Drop>>', on_drop)
+                self.drag_drop_enabled = True
+                print("Drag and drop enabled with tkinterdnd2")  # Debug
+            else:
+                raise Exception("tkdnd package not available")
+
         except ImportError:
             print("tkinterdnd2 not available, using clipboard fallback")  # Debug
-            # tkinterdnd2 not available, implement basic clipboard monitoring
             self.drag_drop_enabled = False
             self.setup_clipboard_monitoring()
         except Exception as e:
             print(f"Error setting up drag and drop: {e}")  # Debug
-            # Try alternative approach - create a separate DnD-enabled window
-            try:
-                self.setup_alternative_drag_drop()
-            except:
-                self.drag_drop_enabled = False
-                self.setup_clipboard_monitoring()
+            self.drag_drop_enabled = False
+            self.setup_clipboard_monitoring()
 
         # Make all child widgets in drop frame clickable
         for child in self.drop_frame.winfo_children():
@@ -425,12 +433,16 @@ class ImportFrame(ResponsiveFrame):
             if self.drag_drop_enabled:
                 try:
                     import tkinterdnd2 as tkdnd
+                    # Check if tkdnd is actually working before trying to register
+                    root_window = self.winfo_toplevel()
+                    root_window.tk.call('package', 'require', 'tkdnd')
+
                     child.drop_target_register(tkdnd.DND_FILES)
                     child.dnd_bind('<<DropEnter>>', on_drag_enter)
                     child.dnd_bind('<<DropLeave>>', on_drag_leave)
                     child.dnd_bind('<<Drop>>', on_drop)
-                except ImportError:
-                    pass
+                except (ImportError, Exception):
+                    pass  # Silently fail for child widgets
 
     def setup_alternative_drag_drop(self):
         """Alternative drag and drop setup using native OS integration"""
