@@ -260,7 +260,7 @@ class AdminDashboard:
         import sqlite3
 
         # Get all .db files in the current directory, excluding system databases
-        excluded_files = ['users.db', 'settings.db']
+        excluded_files = ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']
         db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
 
         # Process each database file

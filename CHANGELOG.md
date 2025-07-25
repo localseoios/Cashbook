@@ -1,5 +1,123 @@
 # Cashbook Application Update Log
 
+## July 25, 2025 - Version 2.4.0
+
+**MAJOR: Settings Consolidation, Admin Panel Enhancements & Currency Display Improvements**
+
+- **Settings Database Consolidation**: Unified all application settings into single `settings.db` database, eliminating redundant `admin_settings.db` and JSON files
+- **Admin Panel Logo Integration**: Added professional application logo to admin panel header matching login frame styling with proper resource path management
+- **Currency Display in Company Cards**: Enhanced both admin and client company cards to display currency information (e.g., "USD ($)", "LKR (Rs)") for better visibility
+- **Enhanced Create/Edit Company Dialogs**: Fixed admin panel company creation and editing dialogs with proper button visibility and variable initialization
+- **Currency System Improvements**: Resolved "no such table: company_settings" error by updating currency manager to use correct metadata table structure
+- **Admin Settings Persistence**: Fixed font size and all other admin settings to properly save and load from unified database system
+
+**Settings Consolidation Features**:
+
+- **Unified Database System**: All settings now stored in `settings.db` using ApplicationSettings model with proper database transactions
+- **Enhanced Settings Loading**: Complete settings loading system with fallbacks for all 40+ configuration options including font size, theme, and display preferences
+- **Database Integration**: Replaced JSON file storage with robust SQLite database backend for better reliability and consistency
+- **Backward Compatibility**: Graceful migration from old JSON settings to new database system with automatic fallback handling
+- **Performance Improvements**: Faster settings access and reduced file I/O operations through database caching
+
+**Admin Panel Enhancements**:
+
+- **Professional Logo Display**: Application logo (60x60px) displayed in admin panel header with Pillow image resizing and multiple fallback paths
+- **Brand Consistency**: Matching logo implementation between login frame and admin panel for unified visual experience
+- **Resource Management**: Proper resource path handling for bundled applications with graceful error handling for missing logo files
+- **Enhanced Visual Branding**: Professional appearance with logo positioned above "Cashbook Admin" title in sidebar
+
+**Currency Display Improvements**:
+
+- **Company Card Currency Info**: Both admin and client panels now show currency information in company cards with format "CODE (Symbol)"
+- **Dynamic Currency Loading**: Real-time currency retrieval from company databases with proper symbol resolution using CurrencyManager
+- **Enhanced Card Layout**: Expanded admin company cards from 3 to 4 columns to accommodate currency display with proper grid configuration
+- **Client Panel Integration**: Added currency information to client dashboard company cards with 💰 icon for visual consistency
+- **Automatic Currency Detection**: Smart currency detection with USD fallback for companies without specified currency
+
+**Critical Bug Fixes**:
+
+- **Currency Table Error Resolution**: Fixed "no such table: company_settings" error by updating currency manager to use metadata table instead
+- **Admin Dialog Button Fix**: Resolved missing buttons in admin create/edit company dialogs through proper variable initialization
+- **Settings Persistence Fix**: All admin settings including font size now properly save and load from database
+- **Currency Cache Management**: Implemented proper currency cache clearing for fresh data when opening companies
+- **Database Migration**: Automatic migration for existing companies to include currency metadata with USD default
+
+**Technical Improvements**:
+
+- **Metadata Table Usage**: Updated currency operations to use company metadata table structure for better compatibility
+- **Settings Manager Integration**: Full integration with ApplicationSettings model for consistent settings management across application
+- **Enhanced Error Handling**: Improved error handling for currency operations, settings loading, and logo display
+- **Resource Path Utilities**: Proper resource path management for logo files with multiple fallback mechanisms
+- **Database Consistency**: Unified database approach eliminates file system dependencies and improves data integrity
+
+---
+
+## July 25, 2025 - Version 2.3.0
+
+**MAJOR: Multi-Currency System Implementation & Critical Bug Fixes**
+
+- **Comprehensive Multi-Currency Support**: Implemented complete multi-currency system with admin management, company-specific currency selection, and global currency formatting
+- **Admin Panel Currency Management**: Added full CRUD operations for currencies with 40+ pre-loaded world currencies including symbols and decimal place configurations
+- **Company Currency Selection**: Enhanced company creation with currency selection dropdown, defaulting to USD with option to choose from all available currencies
+- **Global QIF Patterns Database**: Fixed QIF patterns database to be global instead of per-company, improving intelligent parsing across all companies
+- **Import Company Data Relocation**: Moved Import Company Data functionality from company view to proper locations (Client Dashboard and Admin Panel)
+- **Critical Error Resolution**: Fixed drag-and-drop errors, tour widget finding issues, version display problems, and admin panel settings functionality
+
+**Multi-Currency System Features**:
+
+- **Currency Database Management**: Complete currency management with 40+ world currencies including USD, EUR, GBP, JPY, CAD, AUD, CHF, CNY, INR, LKR, and many more
+- **Admin Currency Interface**: Professional currency management dialog with add/edit/delete operations, currency status tracking, and validation
+- **Company-Specific Currency**: Each company can have its own default currency selected during creation or changed in settings
+- **Currency Service Layer**: Robust currency service with formatting, symbol management, and company-specific currency operations
+- **UI Currency Integration**: Currency-aware widgets and formatters for consistent currency display throughout the application
+- **Decimal Place Support**: Proper handling of currencies with different decimal place requirements (0-6 decimal places)
+
+**Critical Bug Fixes**:
+
+- **Version Display Fix**: Login screen now correctly shows current version (2.3.0) from centralized version system
+- **Admin Panel Settings**: Implemented full functionality for backup, database optimization, vacuum, repair, and archive operations
+- **Drag & Drop Error Handling**: Enhanced tkdnd error handling with graceful fallbacks when drag-and-drop is not available
+- **Tour System Robustness**: Fixed widget finding errors in guided tour system with proper existence checking
+- **QIF Patterns Global**: Made QIF learning patterns global across all companies for better import intelligence
+
+**Technical Improvements**:
+
+- **Currency Manager Class**: Complete currency management system with database operations, formatting, and validation
+- **Currency Service**: Global currency service for company-specific operations and caching
+- **Currency Utilities**: Helper functions and widgets for UI currency integration
+- **Enhanced Error Handling**: Robust error handling for currency operations and admin panel functions
+- **Database Schema Updates**: Added currency support to company settings and metadata tables
+
+**Previous Session Fixes (July 24, 2025)**:
+
+- **QIF Import Type Field Mapping**: Fixed QIF L field mapping to properly extract transaction types (POS, DD, AP, BP) instead of deriving from amount signs
+- **Transaction Rules Engine**: Updated rules engine to match against Type field from QIF L field for accurate auto-categorization
+- **Transaction Display Enhancement**: Improved transaction table to show proper Type column data with QIF L field values
+- **Import Preview Accuracy**: Fixed import preview to display actual QIF L field values in Type column instead of Income/Expense
+- **Bulk Transaction Operations**: Implemented Ctrl+A select all and bulk deletion functionality for transaction management
+- **Context Menu Cleanup**: Removed emoji icons from context menus for more professional appearance
+- **Drag and Drop Implementation**: Added proper drag and drop support for file import with fallback mechanisms
+- **Transaction Data Integrity**: Ensured imported transactions capture and display data exactly like original Cashbook application
+- **Notes Format Cleanup**: Removed 'Payee:' prefix from notes to show clean descriptions matching original format
+- **Income/Expense/Balance Display**: Fixed proper population of financial columns in main transaction table after import
+
+**Import/Export System Enhancements**:
+
+- **QIF Parser Intelligence**: Enhanced QIF parser to analyze file structure dynamically and detect patterns across all fields
+- **Multi-Bank Format Support**: Improved support for different bank QIF formats that store transaction types in different fields (N vs L)
+- **Learning System**: Implemented pattern learning that saves successful parsing configurations for future imports
+- **Field Mapping Flexibility**: Dynamic field mapping that adapts to various bank export formats automatically
+- **Transaction Type Accuracy**: Proper extraction and display of bank-specific transaction types (POS, DD, AP, BP, etc.)
+
+**User Experience Improvements**:
+
+- **Professional Interface**: Removed emojis and enhanced visual consistency across all dialogs and menus
+- **Responsive Design**: Improved layout handling and component sizing for better user experience
+- **Error Prevention**: Enhanced validation and error handling to prevent data loss during import operations
+- **Intuitive Workflows**: Streamlined import process with clear visual feedback and progress indicators
+
+---
+
 ## July 16, 2025 - Version 2.2.0
 
 **CRITICAL: Import Transaction System Fixes & Auto-Refresh Implementation**

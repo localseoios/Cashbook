@@ -25,7 +25,12 @@ class SplitEntryDialog:
         self.split_transaction_model = SplitTransaction(db_path)
         self.account_model = Account(db_path)
         self.category_model = Category(db_path)
-        
+
+        # Initialize currency support
+        self.company_db_path = db_path
+        self.currency_symbol = self.get_company_currency_symbol()
+        self.currency_code = self.get_company_currency_code()
+
         # Data storage
         self.split_lines = []
         self.categories = {}
@@ -35,6 +40,34 @@ class SplitEntryDialog:
         self.date_var = tk.StringVar()
         self.ref_var = tk.StringVar()
         self.total_amount = 0.0
+
+    def get_company_currency_symbol(self):
+        """Get currency symbol for this company"""
+        try:
+            from utils.currency_utils import get_currency_symbol
+            return get_currency_symbol(self.company_db_path)
+        except:
+            return "$"  # Fallback to USD
+
+    def get_company_currency_code(self):
+        """Get currency code for this company"""
+        try:
+            from utils.currency_utils import get_currency_code
+            return get_currency_code(self.company_db_path)
+        except:
+            return "USD"  # Fallback to USD
+
+    def format_currency(self, amount, show_symbol=True):
+        """Format amount with company currency"""
+        try:
+            from utils.currency_utils import format_currency
+            return format_currency(amount, self.company_db_path, show_symbol)
+        except:
+            # Fallback formatting
+            if show_symbol:
+                return f"{self.currency_symbol}{amount:,.2f}"
+            else:
+                return f"{amount:,.2f}"
         
         # Create and show dialog
         self.create_dialog()
@@ -97,9 +130,9 @@ class SplitEntryDialog:
         summary_frame.pack(fill="x", pady=(10, 10))
 
         # Summary labels
-        self.total_income_var = tk.StringVar(value="$0.00")
-        self.total_expense_var = tk.StringVar(value="$0.00")
-        self.balance_var = tk.StringVar(value="$0.00")
+        self.total_income_var = tk.StringVar(value=self.format_currency(0))
+        self.total_expense_var = tk.StringVar(value=self.format_currency(0))
+        self.balance_var = tk.StringVar(value=self.format_currency(0))
 
         ttk.Label(summary_frame, text="Total Income:", font=("Segoe UI", 10, "bold")).pack(side="left")
         ttk.Label(summary_frame, textvariable=self.total_income_var, font=("Segoe UI", 10),
@@ -318,8 +351,8 @@ class SplitEntryDialog:
             split_type = split_line['type']
             
             # Format amounts
-            income_amount = f"${amount:.2f}" if split_type == 'income' else ""
-            expense_amount = f"${amount:.2f}" if split_type == 'expense' else ""
+            income_amount = self.format_currency(amount) if split_type == 'income' else ""
+            expense_amount = self.format_currency(amount) if split_type == 'expense' else ""
             
             # Determine row tag for styling
             row_tag = split_type
@@ -343,9 +376,9 @@ class SplitEntryDialog:
         total_expense = sum(line['amount'] for line in self.split_lines if line['type'] == 'expense')
         balance = total_income - total_expense
 
-        self.total_income_var.set(f"${total_income:.2f}")
-        self.total_expense_var.set(f"${total_expense:.2f}")
-        self.balance_var.set(f"${balance:.2f}")
+        self.total_income_var.set(self.format_currency(total_income))
+        self.total_expense_var.set(self.format_currency(total_expense))
+        self.balance_var.set(self.format_currency(balance))
 
     def on_tree_click(self, event):
         """Handle tree click events"""
@@ -637,7 +670,7 @@ class SplitEntryDialog:
             total_split = sum(line['amount'] for line in self.split_lines)
             if self.total_amount > 0 and abs(total_split - self.total_amount) > 0.01:
                 result = messagebox.askyesno("Warning",
-                    f"Split total (${total_split:.2f}) doesn't match transaction amount (${self.total_amount:.2f}). Continue anyway?")
+                    f"Split total ({self.format_currency(total_split)}) doesn't match transaction amount ({self.format_currency(self.total_amount)}). Continue anyway?")
                 if not result:
                     return
 

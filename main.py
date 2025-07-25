@@ -178,28 +178,96 @@ class CashbookApp:
         # Show a dialog to create a new company
         create_window = ttk.Toplevel(self.root)
         create_window.title("Create New Company")
-        create_window.geometry("400x200")
+        create_window.geometry("650x620")
         create_window.transient(self.root)
         create_window.grab_set()
+        create_window.resizable(False, False)
 
-        frame = ttk.Frame(create_window, padding=20)
-        frame.pack(fill="both", expand=True)
+        # Center the dialog
+        create_window.update_idletasks()
+        x = (create_window.winfo_screenwidth() // 2) - (create_window.winfo_width() // 2)
+        y = (create_window.winfo_screenheight() // 2) - (create_window.winfo_height() // 2)
+        create_window.geometry(f"+{x}+{y}")
 
-        ttk.Label(frame, text="Company Name:").grid(row=0, column=0, sticky="w", pady=10)
+        # Main frame with padding
+        main_frame = ttk.Frame(create_window, padding=30)
+        main_frame.pack(fill="both", expand=True)
+
+        # Header
+        header_label = ttk.Label(main_frame, text="Create New Company Database",
+                                font=("Segoe UI", 16, "bold"))
+        header_label.pack(pady=(0, 30))
+
+        # Form frame
+        form_frame = ttk.Frame(main_frame)
+        form_frame.pack(fill="x", pady=(0, 20))
+
+        # Company Name (Required)
+        ttk.Label(form_frame, text="Company Name:", font=("Segoe UI", 11)).grid(row=0, column=0, sticky="w", pady=(0, 15))
         name_var = tk.StringVar()
-        name_entry = ttk.Entry(frame, textvariable=name_var, width=30)
-        name_entry.grid(row=0, column=1, sticky="ew", pady=10)
+        name_entry = ttk.Entry(form_frame, textvariable=name_var, width=40, font=("Segoe UI", 11))
+        name_entry.grid(row=0, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
-        ttk.Label(frame, text="Description (optional):").grid(row=1, column=0, sticky="w", pady=10)
-        desc_var = tk.StringVar()
-        desc_entry = ttk.Entry(frame, textvariable=desc_var, width=30)
-        desc_entry.grid(row=1, column=1, sticky="ew", pady=10)
+        # Address (Optional)
+        ttk.Label(form_frame, text="Address (Optional):", font=("Segoe UI", 11)).grid(row=1, column=0, sticky="w", pady=(0, 15))
+        address_var = tk.StringVar()
+        address_entry = ttk.Entry(form_frame, textvariable=address_var, width=40, font=("Segoe UI", 11))
+        address_entry.grid(row=1, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
-        button_frame = ttk.Frame(frame)
-        button_frame.grid(row=2, column=0, columnspan=2, pady=15)
+        # Phone (Optional)
+        ttk.Label(form_frame, text="Phone (Optional):", font=("Segoe UI", 11)).grid(row=2, column=0, sticky="w", pady=(0, 15))
+        phone_var = tk.StringVar()
+        phone_entry = ttk.Entry(form_frame, textvariable=phone_var, width=40, font=("Segoe UI", 11))
+        phone_entry.grid(row=2, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
+
+        # Email (Optional)
+        ttk.Label(form_frame, text="Email (Optional):", font=("Segoe UI", 11)).grid(row=3, column=0, sticky="w", pady=(0, 15))
+        email_var = tk.StringVar()
+        email_entry = ttk.Entry(form_frame, textvariable=email_var, width=40, font=("Segoe UI", 11))
+        email_entry.grid(row=3, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
+
+        # Default Currency
+        ttk.Label(form_frame, text="Default Currency:", font=("Segoe UI", 11)).grid(row=4, column=0, sticky="w", pady=(0, 15))
+        currency_var = tk.StringVar(value="USD - US Dollar ($)")
+        currency_combo = ttk.Combobox(form_frame, textvariable=currency_var, state="readonly", width=37, font=("Segoe UI", 11))
+        currency_combo.grid(row=4, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
+
+        # Load currencies
+        try:
+            from model.currency_manager import CurrencyManager
+            currency_manager = CurrencyManager()
+            currencies = currency_manager.get_all_currencies()
+            currency_choices = [f"{curr['code']} - {curr['name']} ({curr['symbol']})" for curr in currencies]
+            currency_combo['values'] = currency_choices
+
+            # Set default to USD
+            for choice in currency_choices:
+                if choice.startswith('USD'):
+                    currency_var.set(choice)
+                    break
+        except Exception as e:
+            print(f"Error loading currencies: {e}")
+            currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)", "LKR - Sri Lankan Rupee (Rs)"]
+            currency_var.set("USD - US Dollar ($)")
+
+        # Configure grid weights
+        form_frame.columnconfigure(1, weight=1)
+
+        # Button frame
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x")
+
+        # Add spacer
+        spacer = ttk.Frame(button_frame)
+        spacer.pack(side="left", fill="x", expand=True)
 
         def save_company():
             company_name = name_var.get().strip()
+            address = address_var.get().strip()
+            phone = phone_var.get().strip()
+            email = email_var.get().strip()
+            currency_selection = currency_var.get()
+            currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
 
             if not company_name:
                 messagebox.showerror(title="Error",
@@ -209,9 +277,37 @@ class CashbookApp:
 
             try:
                 # Create company database
-                self.db.init_company_db(company_name)
+                company_db_path = self.db.init_company_db(company_name)
+
+                # Add company metadata
+                import sqlite3
+                conn = sqlite3.connect(company_db_path)
+                cursor = conn.cursor()
+
+                # Update metadata with additional info
+                if address:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                  ("company_address", address))
+                if phone:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                  ("company_phone", phone))
+                if email:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                  ("company_email", email))
+
+                # Set company currency
+                try:
+                    from model.currency_manager import CurrencyService
+                    currency_service = CurrencyService()
+                    currency_service.set_company_currency(company_db_path, currency_code)
+                except Exception as e:
+                    print(f"Warning: Failed to set company currency: {e}")
+
+                conn.commit()
+                conn.close()
 
                 create_window.destroy()
+                messagebox.showinfo("Success", f"Company '{company_name}' created successfully!")
 
                 # Open the new company
                 self.open_company(company_name)
@@ -221,15 +317,23 @@ class CashbookApp:
                                       message=f"Failed to create company: {str(e)}",
                                       parent=create_window)
 
-        save_button = ttk.Button(button_frame, text="Create", bootstyle=SUCCESS, command=save_company)
-        save_button.pack(side="left", padx=5)
+        # Cancel button
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
+                               command=create_window.destroy, bootstyle="secondary",
+                               width=15)
+        cancel_btn.pack(side="right", padx=(15, 0), pady=5)
 
-        cancel_button = ttk.Button(button_frame, text="Cancel", bootstyle=SECONDARY,
-                                  command=create_window.destroy)
-        cancel_button.pack(side="left", padx=5)
+        # Create button
+        create_btn = ttk.Button(button_frame, text="Create Company",
+                               command=save_company, bootstyle="success",
+                               width=15)
+        create_btn.pack(side="right", pady=5)
 
         # Focus on name entry
         name_entry.focus_set()
+
+        # Make Enter key trigger create
+        create_window.bind('<Return>', lambda e: save_company())
 
     def open_company(self, company_name):
         # Convert company name to database file name

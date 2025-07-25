@@ -134,6 +134,99 @@ class AdminFrame(ResponsiveFrame):
         # Load saved settings
         self.load_saved_settings()
 
+    def load_admin_logo(self, parent_frame):
+        """Load and display the application logo in admin panel"""
+        try:
+            # Import Pillow for image resizing
+            from PIL import Image, ImageTk
+            PIL_AVAILABLE = True
+        except ImportError:
+            PIL_AVAILABLE = False
+
+        try:
+            # Import resource path utility
+            from utils.app_initialization import get_resource_path
+        except ImportError:
+            def get_resource_path(relative_path):
+                return os.path.join(os.path.abspath("."), relative_path)
+
+        # Logo size for admin panel
+        ADMIN_LOGO_SIZE = (60, 60)
+
+        # Use the resource path function to get the correct path
+        logo_path = get_resource_path(os.path.join("resources", "logo.png"))
+
+        if os.path.exists(logo_path):
+            try:
+                if PIL_AVAILABLE:
+                    # Open and resize the image with Pillow
+                    original = Image.open(logo_path)
+                    resized = original.resize(ADMIN_LOGO_SIZE, Image.LANCZOS)
+                    logo_img = ImageTk.PhotoImage(resized)
+                else:
+                    # Use the original size if Pillow is not available
+                    logo_img = tk.PhotoImage(file=logo_path)
+
+                logo_label = ttk.Label(parent_frame, image=logo_img)
+                logo_label.image = logo_img  # Keep a reference to prevent garbage collection
+                logo_label.pack(pady=(0, 10))
+
+            except Exception as e:
+                print(f"Error loading/processing admin logo: {e}")
+        else:
+            print(f"Admin logo file not found at {logo_path}")
+            # Try alternative paths
+            alt_paths = [
+                os.path.join("resources", "logo.png"),
+                "logo.png",
+                os.path.join("..", "resources", "logo.png")
+            ]
+            for alt_path in alt_paths:
+                if os.path.exists(alt_path):
+                    print(f"Found admin logo at alternative path: {alt_path}")
+                    try:
+                        if PIL_AVAILABLE:
+                            original = Image.open(alt_path)
+                            resized = original.resize(ADMIN_LOGO_SIZE, Image.LANCZOS)
+                            logo_img = ImageTk.PhotoImage(resized)
+                        else:
+                            logo_img = tk.PhotoImage(file=alt_path)
+
+                        logo_label = ttk.Label(parent_frame, image=logo_img)
+                        logo_label.image = logo_img
+                        logo_label.pack(pady=(0, 10))
+                        return
+                    except Exception as e:
+                        print(f"Error loading admin logo from {alt_path}: {e}")
+                        continue
+
+    def get_company_currency(self, company_name):
+        """Get the currency for a specific company"""
+        try:
+            # Convert company name to database filename
+            db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+
+            if not os.path.exists(db_filename):
+                return "USD"  # Default fallback
+
+            # Get currency using currency manager
+            from model.currency_manager import currency_service
+            currency_code = currency_service.get_company_currency(db_filename)
+
+            # Get currency symbol
+            from model.currency_manager import CurrencyManager
+            currency_manager = CurrencyManager()
+            currency = currency_manager.get_currency_by_code(currency_code)
+
+            if currency:
+                return f"{currency_code} ({currency['symbol']})"
+            else:
+                return currency_code
+
+        except Exception as e:
+            print(f"Error getting currency for {company_name}: {e}")
+            return "USD"
+
     def configure_styles(self):
         """Configure professional styles for the admin interface"""
         style = ttk.Style()
@@ -216,10 +309,13 @@ class AdminFrame(ResponsiveFrame):
         # App branding section with gradient effect
         brand_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=20)
         brand_frame.pack(fill="x", pady=(0, 2))
-        
-        # App logo and title with professional styling
-        app_title = ttk.Label(brand_frame, text="🏢 Cashbook Admin", 
-                             font=("Segoe UI", 18, "bold"), 
+
+        # Load and display logo
+        self.load_admin_logo(brand_frame)
+
+        # App title with professional styling
+        app_title = ttk.Label(brand_frame, text="Cashbook Admin",
+                             font=("Segoe UI", 18, "bold"),
                              foreground="#2E7D32")
         app_title.pack()
         
@@ -1126,6 +1222,7 @@ class AdminFrame(ResponsiveFrame):
     def quick_add_company(self):
         """Quick add company"""
         self.show_section("companies")
+        self.after(100, self.show_add_company_wizard)
 
     def quick_backup(self):
         """Quick backup"""
@@ -1184,10 +1281,10 @@ class AdminFrame(ResponsiveFrame):
         btn_frame.pack(fill="x")
         
         # Add company button
-        add_btn = ttk.Button(btn_frame, text="Create New Company", 
+        add_btn = ttk.Button(btn_frame, text="Create New Company",
                             command=self.show_add_company_wizard,
                             bootstyle="success",
-                            width=18)
+                            width=20)
         add_btn.pack(side="left", padx=(0, 10), pady=5)
         
         # Import company button
@@ -1260,7 +1357,7 @@ class AdminFrame(ResponsiveFrame):
             widget.destroy()
         
         try:
-            excluded_files = ['users.db', 'settings.db']
+            excluded_files = ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']
             db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
             
             # Calculate optimal number of columns based on company count and available space
@@ -1322,12 +1419,15 @@ class AdminFrame(ResponsiveFrame):
     
     def create_company_card(self, company_name, created_date, db_size, tx_count, row, col):
         """Create a company card widget"""
+        # Get company currency
+        company_currency = self.get_company_currency(company_name)
+
         # Main card frame
         card_frame = ttk.Frame(self.company_frame, style="AdminCard.TFrame", padding=20)
         card_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
-        
+
         # Set minimum size for proper visibility
-        card_frame.configure(width=350, height=200)
+        card_frame.configure(width=350, height=220)  # Increased height for currency
         card_frame.grid_propagate(False)
         
         # Company header
@@ -1365,33 +1465,42 @@ class AdminFrame(ResponsiveFrame):
         stats_grid = ttk.Frame(stats_frame)
         stats_grid.pack(fill="x")
         
-        # Configure stats grid
+        # Configure stats grid - now 4 columns to include currency
         stats_grid.grid_columnconfigure(0, weight=1)
         stats_grid.grid_columnconfigure(1, weight=1)
         stats_grid.grid_columnconfigure(2, weight=1)
-        
+        stats_grid.grid_columnconfigure(3, weight=1)
+
         # Database size
         size_frame = ttk.Frame(stats_grid)
         size_frame.grid(row=0, column=0, sticky="w")
-        
+
         ttk.Label(size_frame, text="💾", font=("Segoe UI", 12)).pack(side="left")
-        ttk.Label(size_frame, text=f"Size: {db_size}", 
+        ttk.Label(size_frame, text=f"Size: {db_size}",
                  font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
-        
+
         # Transaction count
         tx_frame = ttk.Frame(stats_grid)
         tx_frame.grid(row=0, column=1, sticky="w")
-        
+
         ttk.Label(tx_frame, text="📊", font=("Segoe UI", 12)).pack(side="left")
-        ttk.Label(tx_frame, text=f"Transactions: {tx_count}", 
+        ttk.Label(tx_frame, text=f"Transactions: {tx_count}",
                  font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
-        
+
+        # Currency
+        currency_frame = ttk.Frame(stats_grid)
+        currency_frame.grid(row=0, column=2, sticky="w")
+
+        ttk.Label(currency_frame, text="💰", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(currency_frame, text=f"Currency: {company_currency}",
+                 font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
+
         # Last access
         access_frame = ttk.Frame(stats_grid)
-        access_frame.grid(row=0, column=2, sticky="w")
-        
+        access_frame.grid(row=0, column=3, sticky="w")
+
         ttk.Label(access_frame, text="🕒", font=("Segoe UI", 12)).pack(side="left")
-        ttk.Label(access_frame, text="Last: Recent", 
+        ttk.Label(access_frame, text="Last: Recent",
                  font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
         
         # Action buttons
@@ -1399,27 +1508,27 @@ class AdminFrame(ResponsiveFrame):
         button_frame.pack(fill="x")
         
         # Open dashboard button
-        open_btn = ttk.Button(button_frame, text="📊 Open Dashboard", 
+        open_btn = ttk.Button(button_frame, text="Open Dashboard",
                              command=lambda: self.open_company_dashboard_by_name(company_name),
-                             bootstyle="success", width=15)
+                             bootstyle="success", width=18)
         open_btn.pack(side="left", padx=(0, 8))
-        
+
         # Edit button
-        edit_btn = ttk.Button(button_frame, text="✏️ Edit", 
+        edit_btn = ttk.Button(button_frame, text="Edit Company",
                              command=lambda: self.edit_company_by_name(company_name),
-                             bootstyle="info-outline", width=10)
+                             bootstyle="info-outline", width=15)
         edit_btn.pack(side="left", padx=(0, 8))
-        
+
         # Backup button
-        backup_btn = ttk.Button(button_frame, text="💾 Backup", 
+        backup_btn = ttk.Button(button_frame, text="Backup Company",
                                command=lambda: self.backup_company_by_name(company_name),
-                               bootstyle="warning-outline", width=10)
+                               bootstyle="warning-outline", width=16)
         backup_btn.pack(side="left", padx=(0, 8))
-        
+
         # Delete button
-        delete_btn = ttk.Button(button_frame, text="🗑️ Delete", 
+        delete_btn = ttk.Button(button_frame, text="Delete Company",
                                command=lambda: self.delete_company_by_name(company_name),
-                               bootstyle="danger-outline", width=10)
+                               bootstyle="danger-outline", width=16)
         delete_btn.pack(side="left")
         
         # Bind double-click to open dashboard
@@ -1904,16 +2013,7 @@ class AdminFrame(ResponsiveFrame):
                                  font=("Segoe UI", 11, "bold"))
         regional_label.pack(anchor="w", pady=(0, 10))
         
-        # Currency setting
-        currency_frame = ttk.Frame(regional_frame)
-        currency_frame.pack(fill="x", pady=2)
-        
-        ttk.Label(currency_frame, text="Default Currency:").pack(side="left")
-        self.currency_var = tk.StringVar(value="USD")
-        currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
-                                     values=["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "INR", "LKR", "CNY"],
-                                     state="readonly", width=15)
-        currency_combo.pack(side="right")
+
         
         # Date format setting
         date_frame = ttk.Frame(regional_frame)
@@ -3025,12 +3125,15 @@ class AdminFrame(ResponsiveFrame):
                 'deleted_account_recovery': self.deleted_account_recovery.get(),
             }
             
-            # Save to JSON file
-            import json
-            with open('admin_settings.json', 'w') as f:
-                json.dump(settings, f, indent=2)
-            
-            messagebox.showinfo("Settings Saved", "All settings have been saved successfully!")
+            # Save to settings.db database instead of JSON
+            from model.application_settings import SettingsManager
+            settings_manager = SettingsManager()
+
+            # Save all settings to the database
+            for key, value in settings.items():
+                settings_manager.set(key, value)
+
+            messagebox.showinfo("Settings Saved", "All settings have been saved successfully to settings.db!")
             
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save settings: {str(e)}")
@@ -3093,30 +3196,50 @@ class AdminFrame(ResponsiveFrame):
                 messagebox.showerror("Error", f"Failed to reset settings: {str(e)}")
     
     def load_saved_settings(self):
-        """Load saved settings from configuration file"""
+        """Load saved settings from settings.db database"""
         try:
-            import json
-            with open('admin_settings.json', 'r') as f:
-                settings = json.load(f)
+            from model.application_settings import SettingsManager
+            settings_manager = SettingsManager()
+
+            # Load settings from database with fallback to defaults
             
-            # Apply loaded settings to variables
-            if 'autosave_interval' in settings:
-                self.autosave_var.set(settings['autosave_interval'])
-            if 'backup_retention' in settings:
-                self.retention_var.set(settings['backup_retention'])
-            if 'default_currency' in settings:
-                self.currency_var.set(settings['default_currency'])
-            if 'date_format' in settings:
-                self.date_format_var.set(settings['date_format'])
-            if 'theme' in settings:
-                self.theme_var.set(settings['theme'])
-            # ... load other settings as needed
-            
-        except (FileNotFoundError, json.JSONDecodeError):
-            # Settings file doesn't exist or is corrupted, use defaults
-            pass
+            # Apply loaded settings to variables using settings manager
+            self.autosave_var.set(settings_manager.get('autosave_interval', '5 minutes'))
+            self.retention_var.set(settings_manager.get('backup_retention', '30 days'))
+            self.currency_var.set(settings_manager.get('default_currency', 'USD'))
+            self.date_format_var.set(settings_manager.get('date_format', 'DD/MM/YYYY'))
+            self.theme_var.set(settings_manager.get('theme', 'litera'))
+            self.font_size_var.set(settings_manager.get('font_size', '12'))
+            self.font_family_var.set(settings_manager.get('font_family', 'Segoe UI'))
+            self.auto_save_var.set(settings_manager.get('auto_save', 'true') == 'true')
+            self.confirm_delete_var.set(settings_manager.get('confirm_delete', 'true') == 'true')
+            self.show_tooltips_var.set(settings_manager.get('show_tooltips', 'true') == 'true')
+            self.display_tooltips_var.set(settings_manager.get('display_tooltips', 'true') == 'true')
+            self.show_status_bar_var.set(settings_manager.get('show_status_bar', 'true') == 'true')
+            self.animated_transitions_var.set(settings_manager.get('animated_transitions', 'true') == 'true')
+            self.button_style_var.set(settings_manager.get('button_style', 'icon_text'))
+            self.session_timeout_var.set(settings_manager.get('session_timeout', '30 minutes'))
+            self.password_complexity_var.set(settings_manager.get('password_complexity', 'Medium'))
+            self.enable_2fa.set(settings_manager.get('enable_2fa', 'false') == 'true')
+            self.backup_auto_enabled_var.set(settings_manager.get('backup_auto_enabled', 'true') == 'true')
+            self.backup_frequency_var.set(settings_manager.get('backup_frequency', 'Daily'))
+            self.backup_retention_var.set(settings_manager.get('backup_retention_period', '30 days'))
+            self.backup_location_var.set(settings_manager.get('backup_location', './backups'))
+            self.auto_optimize_var.set(settings_manager.get('auto_optimize', 'true') == 'true')
+            self.auto_vacuum_var.set(settings_manager.get('auto_vacuum', 'true') == 'true')
+            self.cache_size_var.set(settings_manager.get('cache_size', '100 MB'))
+            self.memory_limit_var.set(settings_manager.get('memory_limit', '512 MB'))
+            self.lazy_loading_var.set(settings_manager.get('lazy_loading', 'true') == 'true')
+            self.compression_var.set(settings_manager.get('compression', 'true') == 'true')
+            self.parallel_processing_var.set(settings_manager.get('parallel_processing', 'true') == 'true')
+            self.debug_mode.set(settings_manager.get('debug_mode', 'false') == 'true')
+            self.performance_monitoring.set(settings_manager.get('performance_monitoring', 'false') == 'true')
+            self.auto_updates.set(settings_manager.get('auto_updates', 'false') == 'true')
+            self.deleted_account_recovery.set(settings_manager.get('deleted_account_recovery', 'false') == 'true')
+
         except Exception as e:
-            print(f"Error loading settings: {e}")
+            print(f"Error loading settings from database: {e}")
+            # Use default values if database loading fails
 
     def create_general_settings_tab(self):
         """Create general settings tab"""
@@ -3251,10 +3374,46 @@ class AdminFrame(ResponsiveFrame):
         # Regional Settings
         regional_frame = ttk.Frame(app_frame)
         regional_frame.pack(fill="x", pady=(15, 0))
-        
-        regional_label = ttk.Label(regional_frame, text="Regional Settings", 
+
+        regional_label = ttk.Label(regional_frame, text="Regional Settings",
                                  font=("Segoe UI", 11, "bold"))
         regional_label.pack(anchor="w", pady=(0, 10))
+
+        # Currency Management Section
+        currency_section = ttk.LabelFrame(regional_frame, text="Currency Management", padding=10)
+        currency_section.pack(fill="x", pady=5)
+
+        # Default currency setting
+        currency_frame = ttk.Frame(currency_section)
+        currency_frame.pack(fill="x", pady=2)
+
+        ttk.Label(currency_frame, text="Default Currency:").pack(side="left")
+        self.currency_var = tk.StringVar(value="USD")
+        self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
+                                          state="readonly", width=20)
+        self.currency_combo.pack(side="right")
+
+        # Currency management buttons
+        currency_buttons = ttk.Frame(currency_section)
+        currency_buttons.pack(fill="x", pady=(10, 0))
+
+        manage_btn = ttk.Button(currency_buttons, text="Manage Currencies",
+                               command=self.open_currency_management, bootstyle=INFO,
+                               width=18)
+        manage_btn.pack(side="left", padx=(0, 10))
+
+        refresh_btn = ttk.Button(currency_buttons, text="Refresh",
+                                command=self.refresh_currency_list, bootstyle=SECONDARY,
+                                width=12)
+        refresh_btn.pack(side="left")
+
+        # Currency status
+        self.currency_status_label = ttk.Label(currency_section, text="Loading currency info...",
+                                              font=("Segoe UI", 9), foreground="#666666")
+        self.currency_status_label.pack(anchor="w", pady=(5, 0))
+
+        # Load currencies
+        self.refresh_currency_list()
         
         # Currency setting
         currency_frame = ttk.Frame(regional_frame)
@@ -4552,6 +4711,363 @@ class AdminFrame(ResponsiveFrame):
         """Export users to file"""
         messagebox.showinfo("Coming Soon", "User export feature will be implemented")
 
+    def refresh_currency_list(self):
+        """Refresh the currency dropdown list"""
+        try:
+            from model.currency_manager import CurrencyManager
+            currency_manager = CurrencyManager()
+
+            # Get all active currencies
+            currencies = currency_manager.get_all_currencies()
+            currency_choices = [f"{curr['code']} - {curr['name']} ({curr['symbol']})" for curr in currencies]
+
+            # Update combobox values
+            self.currency_combo['values'] = currency_choices
+
+            # Update status
+            self.currency_status_label.config(text=f"{len(currencies)} currencies available")
+
+        except Exception as e:
+            self.currency_status_label.config(text=f"Error loading currencies: {str(e)}")
+
+    def open_currency_management(self):
+        """Open currency management dialog"""
+        try:
+            dialog = CurrencyManagementDialog(self)
+            dialog.show()
+
+            # Refresh currency list after dialog closes
+            self.refresh_currency_list()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open currency management: {str(e)}")
+
+
+class CurrencyManagementDialog:
+    """Currency management dialog for admin panel"""
+
+    def __init__(self, parent):
+        self.parent = parent
+        self.dialog = None
+        self.currency_manager = None
+        self.currency_tree = None
+        self.currencies = []
+
+    def show(self):
+        """Show the currency management dialog"""
+        try:
+            from model.currency_manager import CurrencyManager
+            self.currency_manager = CurrencyManager()
+
+            # Create dialog window
+            self.dialog = tk.Toplevel(self.parent)
+            self.dialog.title("Currency Management")
+            self.dialog.geometry("800x600")
+            self.dialog.transient(self.parent)
+            self.dialog.grab_set()
+
+            # Center the dialog
+            self.dialog.geometry("+%d+%d" % (
+                self.parent.winfo_rootx() + 50,
+                self.parent.winfo_rooty() + 50
+            ))
+
+            self.create_widgets()
+            self.load_currencies()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to initialize currency management: {str(e)}")
+
+    def create_widgets(self):
+        """Create dialog widgets"""
+        # Main frame
+        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Title
+        title_label = ttk.Label(main_frame, text="Currency Management",
+                               font=("Segoe UI", 16, "bold"))
+        title_label.pack(anchor="w", pady=(0, 20))
+
+        # Toolbar
+        toolbar_frame = ttk.Frame(main_frame)
+        toolbar_frame.pack(fill="x", pady=(0, 10))
+
+        add_btn = ttk.Button(toolbar_frame, text="Add Currency",
+                            command=self.add_currency, bootstyle=SUCCESS)
+        add_btn.pack(side="left", padx=(0, 10))
+
+        edit_btn = ttk.Button(toolbar_frame, text="Edit Currency",
+                             command=self.edit_currency, bootstyle=INFO)
+        edit_btn.pack(side="left", padx=(0, 10))
+
+        delete_btn = ttk.Button(toolbar_frame, text="Delete Currency",
+                               command=self.delete_currency, bootstyle=DANGER)
+        delete_btn.pack(side="left", padx=(0, 10))
+
+        refresh_btn = ttk.Button(toolbar_frame, text="Refresh",
+                                command=self.load_currencies, bootstyle=SECONDARY)
+        refresh_btn.pack(side="right")
+
+        # Currency list
+        list_frame = ttk.Frame(main_frame)
+        list_frame.pack(fill="both", expand=True, pady=(0, 20))
+
+        # Treeview for currencies
+        columns = ("Code", "Name", "Symbol", "Decimal Places", "Status")
+        self.currency_tree = ttk.Treeview(list_frame, columns=columns, show="headings", height=15)
+
+        # Configure columns
+        self.currency_tree.heading("Code", text="Code")
+        self.currency_tree.heading("Name", text="Name")
+        self.currency_tree.heading("Symbol", text="Symbol")
+        self.currency_tree.heading("Decimal Places", text="Decimal Places")
+        self.currency_tree.heading("Status", text="Status")
+
+        self.currency_tree.column("Code", width=80)
+        self.currency_tree.column("Name", width=200)
+        self.currency_tree.column("Symbol", width=80)
+        self.currency_tree.column("Decimal Places", width=120)
+        self.currency_tree.column("Status", width=100)
+
+        # Scrollbar
+        scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=self.currency_tree.yview)
+        self.currency_tree.configure(yscrollcommand=scrollbar.set)
+
+        # Pack treeview and scrollbar
+        self.currency_tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        # Double-click to edit
+        self.currency_tree.bind("<Double-1>", lambda e: self.edit_currency())
+
+        # Close button
+        close_btn = ttk.Button(main_frame, text="Close",
+                              command=self.dialog.destroy, bootstyle=SECONDARY)
+        close_btn.pack(pady=(10, 0))
+
+    def load_currencies(self):
+        """Load currencies into the tree"""
+        try:
+            # Clear existing items
+            for item in self.currency_tree.get_children():
+                self.currency_tree.delete(item)
+
+            # Load currencies
+            self.currencies = self.currency_manager.get_all_currencies(active_only=False)
+
+            for currency in self.currencies:
+                status = "Active" if currency['is_active'] else "Inactive"
+                self.currency_tree.insert("", "end", values=(
+                    currency['code'],
+                    currency['name'],
+                    currency['symbol'],
+                    currency['decimal_places'],
+                    status
+                ))
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load currencies: {str(e)}")
+
+    def add_currency(self):
+        """Add a new currency"""
+        dialog = CurrencyEditDialog(self.dialog, self.currency_manager)
+        dialog.show()
+
+        if dialog.result:
+            self.load_currencies()
+
+    def edit_currency(self):
+        """Edit selected currency"""
+        selection = self.currency_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a currency to edit.")
+            return
+
+        # Get selected currency
+        item = self.currency_tree.item(selection[0])
+        currency_code = item['values'][0]
+
+        # Find currency data
+        currency = None
+        for curr in self.currencies:
+            if curr['code'] == currency_code:
+                currency = curr
+                break
+
+        if currency:
+            dialog = CurrencyEditDialog(self.dialog, self.currency_manager, currency)
+            dialog.show()
+
+            if dialog.result:
+                self.load_currencies()
+
+    def delete_currency(self):
+        """Delete selected currency"""
+        selection = self.currency_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a currency to delete.")
+            return
+
+        # Get selected currency
+        item = self.currency_tree.item(selection[0])
+        currency_code = item['values'][0]
+        currency_name = item['values'][1]
+
+        # Confirm deletion
+        if messagebox.askyesno("Confirm Delete",
+                              f"Are you sure you want to delete the currency '{currency_code} - {currency_name}'?\n\n"
+                              "This will deactivate the currency but preserve historical data."):
+
+            # Find currency ID
+            currency_id = None
+            for curr in self.currencies:
+                if curr['code'] == currency_code:
+                    currency_id = curr['id']
+                    break
+
+            if currency_id:
+                if self.currency_manager.delete_currency(currency_id):
+                    messagebox.showinfo("Success", "Currency deleted successfully.")
+                    self.load_currencies()
+                else:
+                    messagebox.showerror("Error", "Failed to delete currency.")
+
+
+class CurrencyEditDialog:
+    """Dialog for adding/editing currencies"""
+
+    def __init__(self, parent, currency_manager, currency=None):
+        self.parent = parent
+        self.currency_manager = currency_manager
+        self.currency = currency  # None for new currency
+        self.dialog = None
+        self.result = False
+
+        # Form variables
+        self.code_var = tk.StringVar()
+        self.name_var = tk.StringVar()
+        self.symbol_var = tk.StringVar()
+        self.decimal_places_var = tk.IntVar(value=2)
+
+        # Pre-fill if editing
+        if currency:
+            self.code_var.set(currency['code'])
+            self.name_var.set(currency['name'])
+            self.symbol_var.set(currency['symbol'])
+            self.decimal_places_var.set(currency['decimal_places'])
+
+    def show(self):
+        """Show the currency edit dialog"""
+        # Create dialog
+        self.dialog = tk.Toplevel(self.parent)
+        title = "Edit Currency" if self.currency else "Add Currency"
+        self.dialog.title(title)
+        self.dialog.geometry("400x300")
+        self.dialog.transient(self.parent)
+        self.dialog.grab_set()
+
+        # Center the dialog
+        self.dialog.geometry("+%d+%d" % (
+            self.parent.winfo_rootx() + 100,
+            self.parent.winfo_rooty() + 100
+        ))
+
+        self.create_widgets()
+
+    def create_widgets(self):
+        """Create dialog widgets"""
+        # Main frame
+        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Title
+        title = "Edit Currency" if self.currency else "Add New Currency"
+        title_label = ttk.Label(main_frame, text=title, font=("Segoe UI", 14, "bold"))
+        title_label.pack(anchor="w", pady=(0, 20))
+
+        # Form fields
+        # Currency Code
+        code_frame = ttk.Frame(main_frame)
+        code_frame.pack(fill="x", pady=5)
+        ttk.Label(code_frame, text="Currency Code:").pack(side="left")
+        code_entry = ttk.Entry(code_frame, textvariable=self.code_var, width=10)
+        code_entry.pack(side="right")
+
+        # Currency Name
+        name_frame = ttk.Frame(main_frame)
+        name_frame.pack(fill="x", pady=5)
+        ttk.Label(name_frame, text="Currency Name:").pack(side="left")
+        name_entry = ttk.Entry(name_frame, textvariable=self.name_var, width=30)
+        name_entry.pack(side="right")
+
+        # Currency Symbol
+        symbol_frame = ttk.Frame(main_frame)
+        symbol_frame.pack(fill="x", pady=5)
+        ttk.Label(symbol_frame, text="Currency Symbol:").pack(side="left")
+        symbol_entry = ttk.Entry(symbol_frame, textvariable=self.symbol_var, width=10)
+        symbol_entry.pack(side="right")
+
+        # Decimal Places
+        decimal_frame = ttk.Frame(main_frame)
+        decimal_frame.pack(fill="x", pady=5)
+        ttk.Label(decimal_frame, text="Decimal Places:").pack(side="left")
+        decimal_spin = ttk.Spinbox(decimal_frame, from_=0, to=6, textvariable=self.decimal_places_var, width=10)
+        decimal_spin.pack(side="right")
+
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x", pady=(20, 0))
+
+        save_btn = ttk.Button(button_frame, text="Save", command=self.save_currency, bootstyle=SUCCESS)
+        save_btn.pack(side="right", padx=(10, 0))
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel", command=self.dialog.destroy, bootstyle=SECONDARY)
+        cancel_btn.pack(side="right")
+
+    def save_currency(self):
+        """Save the currency"""
+        try:
+            # Validate inputs
+            code = self.code_var.get().strip().upper()
+            name = self.name_var.get().strip()
+            symbol = self.symbol_var.get().strip()
+            decimal_places = self.decimal_places_var.get()
+
+            if not code:
+                messagebox.showerror("Validation Error", "Currency code is required.")
+                return
+
+            if not name:
+                messagebox.showerror("Validation Error", "Currency name is required.")
+                return
+
+            if not symbol:
+                messagebox.showerror("Validation Error", "Currency symbol is required.")
+                return
+
+            # Save currency
+            if self.currency:
+                # Update existing currency
+                success = self.currency_manager.update_currency(
+                    self.currency['id'], code, name, symbol, decimal_places
+                )
+                action = "updated"
+            else:
+                # Add new currency
+                success = self.currency_manager.add_currency(code, name, symbol, decimal_places)
+                action = "added"
+
+            if success:
+                messagebox.showinfo("Success", f"Currency {action} successfully.")
+                self.result = True
+                self.dialog.destroy()
+            else:
+                messagebox.showerror("Error", f"Failed to {action.replace('ed', '')} currency. Currency code may already exist.")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to save currency: {str(e)}")
+
 
 class UserWizardDialog:
     """Simplified user creation wizard"""
@@ -4703,18 +5219,25 @@ class UserWizardDialog:
 
 class CompanyWizardDialog:
     """Simplified company creation wizard"""
-    
+
     def __init__(self, parent, db):
         self.parent = parent
         self.db = db
         self.result = None
+
+        # Form variables
+        self.company_name_var = tk.StringVar()
+        self.address_var = tk.StringVar()
+        self.phone_var = tk.StringVar()
+        self.email_var = tk.StringVar()
+        self.currency_var = tk.StringVar(value="USD")
         
     def show(self):
         """Show the company creation dialog"""
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Create New Company")
-        self.dialog.geometry("650x620")
+        self.dialog.geometry("650x700")
         self.dialog.resizable(False, False)
         
         # Center the dialog
@@ -4782,6 +5305,21 @@ class CompanyWizardDialog:
         self.email_var = tk.StringVar()
         email_entry = ttk.Entry(email_frame, textvariable=self.email_var)
         email_entry.pack(fill="x", pady=(5, 0))
+
+        # Currency selection
+        currency_frame = ttk.Frame(form_card)
+        currency_frame.pack(fill="x", pady=(0, 15))
+
+        ttk.Label(currency_frame, text="Default Currency:").pack(anchor="w")
+        # Ensure currency_var is properly initialized
+        if not hasattr(self, 'currency_var'):
+            self.currency_var = tk.StringVar(value="USD - US Dollar ($)")
+        self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
+                                          state="readonly")
+        self.currency_combo.pack(fill="x", pady=(5, 0))
+
+        # Load currencies
+        self.load_currencies()
         
         # Buttons section with better visibility - always at bottom
         button_section = ttk.Frame(main_frame)
@@ -4811,6 +5349,35 @@ class CompanyWizardDialog:
         
         # Focus on company name
         company_entry.focus()
+
+    def load_currencies(self):
+        """Load available currencies into the combobox"""
+        try:
+            from model.currency_manager import CurrencyManager
+            currency_manager = CurrencyManager()
+
+            # Get all active currencies
+            currencies = currency_manager.get_all_currencies()
+            currency_choices = [f"{curr['code']} - {curr['name']} ({curr['symbol']})" for curr in currencies]
+
+            # Update combobox values
+            self.currency_combo['values'] = currency_choices
+
+            # Set default to USD if available
+            for choice in currency_choices:
+                if choice.startswith('USD'):
+                    self.currency_var.set(choice)
+                    break
+            else:
+                # If USD not found, set first currency
+                if currency_choices:
+                    self.currency_var.set(currency_choices[0])
+
+        except Exception as e:
+            print(f"Error loading currencies: {e}")
+            # Fallback to basic currencies
+            self.currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
+            self.currency_var.set("USD - US Dollar ($)")
     
     def create_company(self):
         """Create the company"""
@@ -4818,6 +5385,10 @@ class CompanyWizardDialog:
         address = self.address_var.get().strip()
         phone = self.phone_var.get().strip()
         email = self.email_var.get().strip()
+
+        # Extract currency code from selection
+        currency_selection = self.currency_var.get()
+        currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
         
         if not company_name:
             messagebox.showerror("Error", "Please enter a company name")
@@ -4846,6 +5417,15 @@ class CompanyWizardDialog:
                           ("company_phone", phone))
             cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
                           ("company_email", email))
+
+            # Set company currency using CurrencyService
+            try:
+                from model.currency_manager import CurrencyService
+                currency_service = CurrencyService()
+                currency_service.set_company_currency(company_db_path, currency_code)
+            except Exception as e:
+                print(f"Warning: Failed to set company currency: {e}")
+                # Continue with company creation even if currency setting fails
             
             conn.commit()
             conn.close()
@@ -5348,7 +5928,7 @@ class CompanyEditDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Edit Company")
-        self.dialog.geometry("650x600")
+        self.dialog.geometry("650x700")
         self.dialog.resizable(False, False)
         
         # Center the dialog
@@ -5384,12 +5964,22 @@ class CompanyEditDialog:
             self.current_address = metadata.get('company_address', '')
             self.current_phone = metadata.get('company_phone', '')
             self.current_email = metadata.get('company_email', '')
+
+            # Get current currency
+            try:
+                from model.currency_manager import CurrencyService
+                currency_service = CurrencyService()
+                company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
+                self.current_currency = currency_service.get_company_currency(company_db_filename)
+            except:
+                self.current_currency = 'USD'
             
             conn.close()
         except:
             self.current_address = ''
             self.current_phone = ''
             self.current_email = ''
+            self.current_currency = 'USD'
     
     def create_form(self):
         """Create company edit form"""
@@ -5440,6 +6030,19 @@ class CompanyEditDialog:
         self.email_var = tk.StringVar(value=self.current_email)
         email_entry = ttk.Entry(email_frame, textvariable=self.email_var)
         email_entry.pack(fill="x", pady=(5, 0))
+
+        # Currency selection
+        currency_frame = ttk.Frame(form_card)
+        currency_frame.pack(fill="x", pady=(0, 15))
+
+        ttk.Label(currency_frame, text="Default Currency:").pack(anchor="w")
+        self.currency_var = tk.StringVar()
+        self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
+                                          state="readonly")
+        self.currency_combo.pack(fill="x", pady=(5, 0))
+
+        # Load currencies and set current
+        self.load_currencies_for_edit()
         
         # Buttons section with better visibility
         button_section = ttk.Frame(main_frame)
@@ -5461,15 +6064,48 @@ class CompanyEditDialog:
                                command=self.cancel, bootstyle="secondary")
         cancel_btn.pack(side="right", padx=(15, 0), ipadx=10)
         
-        save_btn = ttk.Button(button_frame, text="Save Changes", 
+        save_btn = ttk.Button(button_frame, text="Save Changes",
                              command=self.save_changes, bootstyle="success")
         save_btn.pack(side="right", ipadx=10)
+
+    def load_currencies_for_edit(self):
+        """Load available currencies for editing"""
+        try:
+            from model.currency_manager import CurrencyManager
+            currency_manager = CurrencyManager()
+
+            # Get all active currencies
+            currencies = currency_manager.get_all_currencies()
+            currency_choices = [f"{curr['code']} - {curr['name']} ({curr['symbol']})" for curr in currencies]
+
+            # Update combobox values
+            self.currency_combo['values'] = currency_choices
+
+            # Set current currency
+            for choice in currency_choices:
+                if choice.startswith(self.current_currency):
+                    self.currency_var.set(choice)
+                    break
+            else:
+                # If current currency not found, set first available
+                if currency_choices:
+                    self.currency_var.set(currency_choices[0])
+
+        except Exception as e:
+            print(f"Error loading currencies: {e}")
+            # Fallback to basic currencies
+            self.currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
+            self.currency_var.set("USD - US Dollar ($)")
     
     def save_changes(self):
         """Save company changes"""
         address = self.address_var.get().strip()
         phone = self.phone_var.get().strip()
         email = self.email_var.get().strip()
+
+        # Extract currency code from selection
+        currency_selection = self.currency_var.get()
+        currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
         
         try:
             company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
@@ -5483,9 +6119,18 @@ class CompanyEditDialog:
                           ("company_phone", phone))
             cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
                           ("company_email", email))
-            
+
             conn.commit()
             conn.close()
+
+            # Update company currency using CurrencyService
+            try:
+                from model.currency_manager import CurrencyService
+                currency_service = CurrencyService()
+                currency_service.set_company_currency(company_db_filename, currency_code)
+            except Exception as e:
+                print(f"Warning: Failed to update company currency: {e}")
+                # Continue with save even if currency update fails
             
             self.result = True
             messagebox.showinfo("Success", f"Company '{self.company_name}' updated successfully!")

@@ -120,8 +120,8 @@ class ClientFrame(ttk.Frame):
 
         # Get all company databases with metadata
         companies_data = []
-        # Exclude system databases: users.db, settings.db, and test files
-        excluded_files = ['users.db', 'settings.db']
+        # Exclude system databases: users.db, settings.db, admin_settings.db, qif_patterns.db, and test files
+        excluded_files = ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']
         db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
 
         for db_file in db_files:
@@ -182,6 +182,28 @@ class ClientFrame(ttk.Frame):
                     company_info['balance'] = balance or 0.0
                 except:
                     pass
+
+                # Get company currency
+                try:
+                    cursor.execute("SELECT value FROM metadata WHERE key = 'currency_code'")
+                    result = cursor.fetchone()
+                    if result:
+                        currency_code = result[0]
+                        # Get currency symbol
+                        try:
+                            from model.currency_manager import CurrencyManager
+                            currency_manager = CurrencyManager()
+                            currency = currency_manager.get_currency_by_code(currency_code)
+                            if currency:
+                                company_info['currency'] = f"{currency_code} ({currency['symbol']})"
+                            else:
+                                company_info['currency'] = currency_code
+                        except:
+                            company_info['currency'] = currency_code
+                    else:
+                        company_info['currency'] = "USD ($)"
+                except:
+                    company_info['currency'] = "USD ($)"
 
                 companies_data.append(company_info)
                 conn.close()
@@ -284,6 +306,10 @@ class ClientFrame(ttk.Frame):
             # Transaction count
             ttk.Label(stats_frame, text=f"📊 Transactions: {company['transaction_count']}",
                      font=("Segoe UI", 9)).pack(anchor="w", pady=(5, 0))
+
+            # Currency
+            ttk.Label(stats_frame, text=f"💰 Currency: {company['currency']}",
+                     font=("Segoe UI", 9)).pack(anchor="w")
 
             # Created date
             ttk.Label(stats_frame, text=f"📅 Created: {company['created_date']}",

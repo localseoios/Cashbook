@@ -28,6 +28,19 @@ class CompanyFrame(ResponsiveFrame):
         self.category_model = Category(transaction_manager.db_path)
         self.title = f"Cashbook - {company_name}"
 
+        # Initialize currency support
+        self.company_db_path = transaction_manager.db_path
+
+        # Clear currency cache to ensure fresh data
+        try:
+            from model.currency_manager import currency_service
+            currency_service.clear_cache()
+        except:
+            pass
+
+        self.currency_symbol = self.get_company_currency_symbol()
+        self.currency_code = self.get_company_currency_code()
+
         # State variables for panels
         self.search_panel_visible = False
         self.filter_panel_visible = False
@@ -46,6 +59,34 @@ class CompanyFrame(ResponsiveFrame):
 
         # Setup responsive behavior for window resize
         self.bind("<Configure>", self.on_window_resize)
+
+    def get_company_currency_symbol(self):
+        """Get currency symbol for this company"""
+        try:
+            from utils.currency_utils import get_currency_symbol
+            return get_currency_symbol(self.company_db_path)
+        except:
+            return "$"  # Fallback to USD
+
+    def get_company_currency_code(self):
+        """Get currency code for this company"""
+        try:
+            from utils.currency_utils import get_currency_code
+            return get_currency_code(self.company_db_path)
+        except:
+            return "USD"  # Fallback to USD
+
+    def format_currency(self, amount, show_symbol=True):
+        """Format amount with company currency"""
+        try:
+            from utils.currency_utils import format_currency
+            return format_currency(amount, self.company_db_path, show_symbol)
+        except:
+            # Fallback formatting
+            if show_symbol:
+                return f"{self.currency_symbol}{amount:,.2f}"
+            else:
+                return f"{amount:,.2f}"
 
     def load_initial_data(self):
         """Load initial data asynchronously for better performance"""
@@ -499,21 +540,21 @@ class CompanyFrame(ResponsiveFrame):
         self.income_frame = ttk.LabelFrame(self.summary_frame, text="Income", bootstyle=SUCCESS)
         self.income_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=2)
 
-        self.income_label = ttk.Label(self.income_frame, text="$0.00", font=("Segoe UI", 14, "bold"), foreground="green")
+        self.income_label = ttk.Label(self.income_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"), foreground="green")
         self.income_label.pack(pady=10)
 
         # Expenses
         self.expenses_frame = ttk.LabelFrame(self.summary_frame, text="Expenses", bootstyle=DANGER)
         self.expenses_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
 
-        self.expenses_label = ttk.Label(self.expenses_frame, text="$0.00", font=("Segoe UI", 14, "bold"), foreground="red")
+        self.expenses_label = ttk.Label(self.expenses_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"), foreground="red")
         self.expenses_label.pack(pady=10)
 
         # Balance
         self.balance_frame = ttk.LabelFrame(self.summary_frame, text="Balance", bootstyle=INFO)
         self.balance_frame.grid(row=0, column=2, sticky="ew", padx=(5, 0), pady=2)
 
-        self.balance_label = ttk.Label(self.balance_frame, text="$0.00", font=("Segoe UI", 14, "bold"))
+        self.balance_label = ttk.Label(self.balance_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"))
         self.balance_label.pack(pady=10)
         
         # Store summary components for responsive behavior
@@ -1004,18 +1045,18 @@ class CompanyFrame(ResponsiveFrame):
 
                 if is_income_transaction:
                     running_balance += amount
-                    income_amount = f"${amount:.2f}"
+                    income_amount = self.format_currency(amount)
                     expense_amount = ""
                 elif is_expense_transaction:
                     running_balance -= amount
                     income_amount = ""
-                    expense_amount = f"${amount:.2f}"
+                    expense_amount = self.format_currency(amount)
                 else:
                     income_amount = ""
                     expense_amount = ""
 
                 # Format balance with currency symbol
-                balance = f"${running_balance:.2f}"
+                balance = self.format_currency(running_balance)
 
                 # Get category name and determine if categorized with modern indicators
                 category = transaction.get('category_name', '')
@@ -1146,19 +1187,19 @@ class CompanyFrame(ResponsiveFrame):
             balance = summary.get('balance', 0)
 
             # Batch update to reduce redraws
-            self.income_label.config(text=f"${income:.2f}")
-            self.expenses_label.config(text=f"${expenses:.2f}")
+            self.income_label.config(text=self.format_currency(income))
+            self.expenses_label.config(text=self.format_currency(expenses))
             self.balance_label.config(
-                text=f"${balance:.2f}",
+                text=self.format_currency(balance),
                 foreground="green" if balance >= 0 else "red"
             )
 
         except Exception as e:
             print(f"Error updating summary: {e}")
             # Set default values on error
-            self.income_label.config(text="$0.00")
-            self.expenses_label.config(text="$0.00")
-            self.balance_label.config(text="$0.00", foreground="black")
+            self.income_label.config(text=self.format_currency(0))
+            self.expenses_label.config(text=self.format_currency(0))
+            self.balance_label.config(text=self.format_currency(0), foreground="black")
 
     def filter_transactions(self):
         """Filter transactions based on search, date range, account, category, type, and status - optimized"""
@@ -1280,7 +1321,7 @@ class CompanyFrame(ResponsiveFrame):
         desc_entry.grid(row=2, column=1, sticky="ew", pady=(0, 10))
 
         # Amount field
-        ttk.Label(frame, text="Amount ($):", font=("Segoe UI", 11)).grid(row=3, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text=f"Amount ({self.currency_symbol}):", font=("Segoe UI", 11)).grid(row=3, column=0, sticky="w", pady=(0, 10))
         amount_var = tk.DoubleVar(value=0.0)
         amount_entry = ttk.Entry(frame, textvariable=amount_var)
         amount_entry.grid(row=3, column=1, sticky="ew", pady=(0, 10))
