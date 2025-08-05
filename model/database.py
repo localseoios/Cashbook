@@ -31,6 +31,37 @@ class Database:
             )
             ''')
 
+            # Create company_categories table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS company_categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                description TEXT,
+                color TEXT DEFAULT '#3498db',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            ''')
+
+            # Create companies table for tracking company metadata
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS companies (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                db_filename TEXT NOT NULL,
+                address TEXT,
+                phone TEXT,
+                email TEXT,
+                trd_no TEXT,
+                description TEXT,
+                category_id INTEGER,
+                currency_code TEXT DEFAULT 'USD',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (category_id) REFERENCES company_categories(id)
+            )
+            ''')
+
             # Add default admin if no users exist
             cursor.execute("SELECT COUNT(*) FROM users")
             if cursor.fetchone()[0] == 0:
@@ -40,6 +71,26 @@ class Database:
                     "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
                     ("admin", hashed_password, "Admin")
                 )
+
+            # Add default company categories if none exist
+            cursor.execute("SELECT COUNT(*) FROM company_categories")
+            if cursor.fetchone()[0] == 0:
+                default_categories = [
+                    ("General", "General business companies", "#3498db"),
+                    ("Retail", "Retail and commerce businesses", "#e74c3c"),
+                    ("Manufacturing", "Manufacturing and production companies", "#f39c12"),
+                    ("Services", "Service-based businesses", "#2ecc71"),
+                    ("Technology", "Technology and software companies", "#9b59b6"),
+                    ("Healthcare", "Healthcare and medical services", "#1abc9c"),
+                    ("Education", "Educational institutions", "#34495e"),
+                    ("Non-Profit", "Non-profit organizations", "#95a5a6")
+                ]
+
+                for name, description, color in default_categories:
+                    cursor.execute(
+                        "INSERT INTO company_categories (name, description, color) VALUES (?, ?, ?)",
+                        (name, description, color)
+                    )
 
             conn.commit()
         except sqlite3.Error as e:

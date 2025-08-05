@@ -1321,8 +1321,14 @@ class ImportFrame(ResponsiveFrame):
 
                         # Add transaction to database
                         if amount != 0:  # Only import non-zero transactions
-                            # Get or create default account
-                            account_id = self.get_default_account_id()
+                            # Get account for import (ask user if needed)
+                            if not hasattr(self, '_selected_account_id'):
+                                self._selected_account_id = self.get_account_for_import()
+                                if self._selected_account_id is None:
+                                    messagebox.showinfo("Import Cancelled", "Import cancelled - no account selected.")
+                                    return
+
+                            account_id = self._selected_account_id
 
                             # Determine actual income/expense type based on amount sign
                             # Store QIF reference type separately for display
@@ -1444,31 +1450,171 @@ class ImportFrame(ResponsiveFrame):
                 if field in self.field_mappings and column in self.headers:
                     self.field_mappings[field].set(column)
 
-    def get_default_account_id(self):
-        """Get or create a default account for importing transactions"""
+    def get_account_for_import(self):
+        """Ask user to select account for importing transactions"""
         try:
             from model.account import Account
             account_manager = Account(self.db_path)
 
-            # Try to get existing accounts
+            # Get existing accounts
             accounts = account_manager.get_all_accounts()
-            if accounts:
-                # Use the first available account
-                print(f"Using existing account: {accounts[0]['name']} (ID: {accounts[0]['id']})")
-                return accounts[0]['id']
 
-            # Create a default account if none exists
-            account_id = account_manager.create_account(
-                name="Default Account",
-                account_type="checking",
-                currency="USD",
-                opening_balance=0.0,
-                description="Default account for imported transactions"
-            )
-            print(f"Created default account with ID: {account_id}")
-            return account_id
+            if not accounts:
+                # No accounts exist, create a default one
+                result = messagebox.askyesno("No Accounts Found",
+                                           "No accounts found in this company.\n\n"
+                                           "Would you like to create a default account for importing transactions?")
+                if result:
+                    account_id = account_manager.create_account(
+                        name="Default Account",
+                        account_type="checking",
+                        currency="USD",
+                        opening_balance=0.0,
+                        description="Default account for imported transactions"
+                    )
+                    print(f"Created default account with ID: {account_id}")
+                    return account_id
+                else:
+                    return None
+
+            # Multiple accounts exist, ask user to choose
+            if len(accounts) == 1:
+                # Only one account, ask for confirmation
+                account = accounts[0]
+                result = messagebox.askyesno("Confirm Account",
+                                           f"Import transactions to account:\n\n"
+                                           f"Account: {account['name']}\n"
+                                           f"Type: {account['type']}\n"
+                                           f"Currency: {account.get('currency', 'USD')}\n\n"
+                                           f"Continue with this account?")
+                if result:
+                    return account['id']
+                else:
+                    return None
+
+            # Multiple accounts, show selection dialog
+            return self.show_account_selection_dialog(accounts)
 
         except Exception as e:
-            print(f"Error getting default account: {e}")
-            # Return 1 as fallback (assuming first account has ID 1)
-            return 1
+            print(f"Error getting account for import: {e}")
+            messagebox.showerror("Error", f"Failed to get account information: {str(e)}")
+            return None
+
+    def show_account_selection_dialog(self, accounts):
+        """Show dialog for user to select account for import"""
+        import tkinter as tk
+        from tkinter import ttk
+
+        # Create dialog
+        dialog = tk.Toplevel(self)
+        dialog.title("Select Account for Import")
+        dialog.geometry("500x400")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.resizable(False, False)
+
+        # Center the dialog
+        dialog.update_idletasks()
+        x = (dialog.winfo_screenwidth() // 2) - (500 // 2)
+        y = (dialog.winfo_screenheight() // 2) - (400 // 2)
+        dialog.geometry(f"500x400+{x}+{y}")
+
+        selected_account_id = None
+
+        # Main frame
+        main_frame = ttk.Frame(dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Header
+        header_label = ttk.Label(main_frame, text="Select Account for Import",
+                                font=("Segoe UI", 14, "bold"))
+        header_label.pack(pady=(0, 10))
+
+        info_label = ttk.Label(main_frame,
+                              text="Choose which account to import the transactions into:",
+                              font=("Segoe UI", 10))
+        info_label.pack(pady=(0, 20))
+
+        # Account list frame
+        list_frame = ttk.LabelFrame(main_frame, text="Available Accounts", padding=10)
+        list_frame.pack(fill="both", expand=True, pady=(0, 20))
+
+        # Treeview for accounts
+        columns = ("name", "type", "currency", "balance")
+        account_tree = ttk.Treeview(list_frame, columns=columns, show="headings", height=8)
+
+        # Configure columns
+        account_tree.heading("name", text="Account Name")
+        account_tree.heading("type", text="Type")
+        account_tree.heading("currency", text="Currency")
+        account_tree.heading("balance", text="Balance")
+
+        account_tree.column("name", width=150, anchor="w")
+        account_tree.column("type", width=100, anchor="center")
+        account_tree.column("currency", width=80, anchor="center")
+        account_tree.column("balance", width=100, anchor="e")
+
+        # Scrollbar
+        scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=account_tree.yview)
+        account_tree.configure(yscrollcommand=scrollbar.set)
+
+        account_tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        # Populate accounts
+        for account in accounts:
+            balance = account.get('balance', 0.0)
+            balance_str = f"${balance:,.2f}" if balance else "$0.00"
+
+            item = account_tree.insert("", "end", values=(
+                account['name'],
+                account['type'],
+                account.get('currency', 'USD'),
+                balance_str
+            ))
+            # Store account ID
+            account_tree.set(item, "account_id", account['id'])
+
+        # Button frame
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x")
+
+        def on_select():
+            nonlocal selected_account_id
+            selection = account_tree.selection()
+            if not selection:
+                messagebox.showwarning("No Selection", "Please select an account.")
+                return
+
+            # Get account ID from stored data
+            item = selection[0]
+            values = account_tree.item(item, "values")
+            # Find the account by name
+            account_name = values[0]
+            for account in accounts:
+                if account['name'] == account_name:
+                    selected_account_id = account['id']
+                    break
+
+            dialog.destroy()
+
+        def on_cancel():
+            nonlocal selected_account_id
+            selected_account_id = None
+            dialog.destroy()
+
+        # Buttons
+        cancel_btn = ttk.Button(button_frame, text="Cancel", command=on_cancel)
+        cancel_btn.pack(side="right", padx=(10, 0))
+
+        select_btn = ttk.Button(button_frame, text="Select Account", command=on_select,
+                               bootstyle="primary")
+        select_btn.pack(side="right")
+
+        # Double-click to select
+        account_tree.bind("<Double-1>", lambda e: on_select())
+
+        # Wait for dialog to close
+        dialog.wait_window()
+
+        return selected_account_id

@@ -73,23 +73,23 @@ class AccountDashboardFrame(ResponsiveFrame):
         columns = ("id", "date", "description", "amount", "category", "type", "account")
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings")
         
-        # Define headings
-        self.tree.heading("id", text="ID")
-        self.tree.heading("date", text="Date")
-        self.tree.heading("description", text="Description")
-        self.tree.heading("amount", text="Amount")
-        self.tree.heading("category", text="Category")
-        self.tree.heading("type", text="Type")
-        self.tree.heading("account", text="Account")
-        
-        # Define columns
-        self.tree.column("id", width=50, stretch=False)
-        self.tree.column("date", width=100, stretch=False)
-        self.tree.column("description", width=200, stretch=True)
-        self.tree.column("amount", width=100, stretch=False)
-        self.tree.column("category", width=100, stretch=True)
-        self.tree.column("type", width=100, stretch=False)
-        self.tree.column("account", width=100, stretch=True)
+        # Define headings with proper alignment
+        self.tree.heading("id", text="ID", anchor="center")
+        self.tree.heading("date", text="Date", anchor="center")
+        self.tree.heading("description", text="Description", anchor="w")
+        self.tree.heading("amount", text="Amount", anchor="e")
+        self.tree.heading("category", text="Category", anchor="w")
+        self.tree.heading("type", text="Type", anchor="center")
+        self.tree.heading("account", text="Account", anchor="w")
+
+        # Define columns with better alignment and sizing
+        self.tree.column("id", width=60, minwidth=50, anchor="center", stretch=False)
+        self.tree.column("date", width=120, minwidth=100, anchor="center", stretch=False)
+        self.tree.column("description", width=250, minwidth=200, anchor="w", stretch=True)
+        self.tree.column("amount", width=120, minwidth=100, anchor="e", stretch=False)
+        self.tree.column("category", width=140, minwidth=120, anchor="w", stretch=True)
+        self.tree.column("type", width=100, minwidth=80, anchor="center", stretch=False)
+        self.tree.column("account", width=140, minwidth=120, anchor="w", stretch=True)
         
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(transactions_frame, orient="vertical", command=self.tree.yview)

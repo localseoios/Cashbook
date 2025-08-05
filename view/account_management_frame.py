@@ -24,6 +24,16 @@ class AccountManagementFrame(ttk.Frame):
         self.create_widgets()
         self.load_accounts()
 
+    def get_company_currency(self):
+        """Get the company's default currency"""
+        try:
+            from model.currency_manager import CurrencyService
+            currency_service = CurrencyService()
+            return currency_service.get_company_currency(self.db_path)
+        except Exception as e:
+            print(f"Error getting company currency: {e}")
+            return "USD"  # Default fallback
+
     def create_widgets(self):
         # Main frame
         main_frame = ttk.Frame(self, padding=20)
@@ -33,10 +43,18 @@ class AccountManagementFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Account Management", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="🏦 Banking Accounts", font=("Segoe UI", 18, "bold"))
         title_label.pack(side="left")
 
-        close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
+        # Get company currency first
+        self.company_currency = self.get_company_currency()
+
+        # Currency info
+        currency_info = ttk.Label(header_frame, text=f"Currency: {self.company_currency}",
+                                 font=("Segoe UI", 10), foreground="#666666")
+        currency_info.pack(side="left", padx=(20, 0))
+
+        close_button = ttk.Button(header_frame, text="✕ Close", command=self.close_callback, bootstyle=DANGER)
         close_button.pack(side="right")
 
         # Split view: Account list on left, details on right
@@ -51,14 +69,16 @@ class AccountManagementFrame(ttk.Frame):
         button_frame = ttk.Frame(list_frame)
         button_frame.pack(fill="x", pady=(0, 10))
 
-        add_button = ttk.Button(button_frame, text="Add Account", command=self.add_account, bootstyle=SUCCESS)
-        add_button.pack(side="left", padx=(0, 5))
+        add_button = ttk.Button(button_frame, text="Add Account", command=self.add_account,
+                               bootstyle=SUCCESS, width=15)
+        add_button.pack(side="left", padx=(0, 10))
 
-        edit_button = ttk.Button(button_frame, text="Edit Account", command=self.edit_account)
-        edit_button.pack(side="left", padx=5)
+        edit_button = ttk.Button(button_frame, text="Edit Selected", command=self.edit_account, width=15)
+        edit_button.pack(side="left", padx=(0, 10))
 
-        delete_button = ttk.Button(button_frame, text="Delete Account", command=self.delete_account, bootstyle=DANGER)
-        delete_button.pack(side="left", padx=5)
+        delete_button = ttk.Button(button_frame, text="Delete Selected", command=self.delete_account,
+                                  bootstyle=DANGER, width=15)
+        delete_button.pack(side="left")
 
         # Account treeview
         columns = ("id", "number", "name", "classification", "type", "currency", "balance")
@@ -70,23 +90,23 @@ class AccountManagementFrame(ttk.Frame):
         # Create the treeview
         self.account_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=10)
 
-        # Define headings
-        self.account_tree.heading("id", text="ID")
-        self.account_tree.heading("number", text="Number")
-        self.account_tree.heading("name", text="Account Name")
-        self.account_tree.heading("classification", text="Classification")
-        self.account_tree.heading("type", text="Type")
-        self.account_tree.heading("currency", text="Currency")
-        self.account_tree.heading("balance", text="Balance")
+        # Define headings with proper alignment
+        self.account_tree.heading("id", text="ID", anchor="center")
+        self.account_tree.heading("number", text="Number", anchor="w")
+        self.account_tree.heading("name", text="Account Name", anchor="w")
+        self.account_tree.heading("classification", text="Classification", anchor="w")
+        self.account_tree.heading("type", text="Type", anchor="w")
+        self.account_tree.heading("currency", text="Currency", anchor="center")
+        self.account_tree.heading("balance", text="Balance", anchor="e")
 
-        # Define columns
-        self.account_tree.column("id", width=50, stretch=False)
-        self.account_tree.column("number", width=80, stretch=False)
-        self.account_tree.column("name", width=150)
-        self.account_tree.column("classification", width=100)
-        self.account_tree.column("type", width=120)
-        self.account_tree.column("currency", width=80, anchor="center")
-        self.account_tree.column("balance", width=100, anchor="e")
+        # Define columns with better alignment and sizing
+        self.account_tree.column("id", width=50, minwidth=40, anchor="center", stretch=False)
+        self.account_tree.column("number", width=100, minwidth=80, anchor="w", stretch=False)
+        self.account_tree.column("name", width=180, minwidth=120, anchor="w", stretch=True)
+        self.account_tree.column("classification", width=120, minwidth=100, anchor="w", stretch=False)
+        self.account_tree.column("type", width=140, minwidth=120, anchor="w", stretch=True)
+        self.account_tree.column("currency", width=80, minwidth=60, anchor="center", stretch=False)
+        self.account_tree.column("balance", width=120, minwidth=100, anchor="e", stretch=False)
 
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical", command=self.account_tree.yview)
@@ -118,64 +138,66 @@ class AccountManagementFrame(ttk.Frame):
         form_frame.pack(fill="both", expand=True)
 
         # Account name
-        ttk.Label(form_frame, text="Account Name:").grid(row=0, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Account Name:", font=("Segoe UI", 11, "bold")).grid(row=0, column=0, sticky="w", pady=5)
         self.name_var = tk.StringVar()
-        name_entry = ttk.Entry(form_frame, textvariable=self.name_var)
+        name_entry = ttk.Entry(form_frame, textvariable=self.name_var, font=("Segoe UI", 10))
         name_entry.grid(row=0, column=1, sticky="ew", pady=5)
 
         # Account Classification
-        ttk.Label(form_frame, text="Classification:").grid(row=1, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Classification:", font=("Segoe UI", 11, "bold")).grid(row=1, column=0, sticky="w", pady=5)
         self.classification_var = tk.StringVar()
         from model.account import Account
         classifications = Account.get_all_classifications()
-        classification_combo = ttk.Combobox(form_frame, textvariable=self.classification_var, values=classifications, state="readonly")
+        classification_combo = ttk.Combobox(form_frame, textvariable=self.classification_var, values=classifications,
+                                          state="readonly", font=("Segoe UI", 10))
         classification_combo.grid(row=1, column=1, sticky="ew", pady=5)
         classification_combo.bind("<<ComboboxSelected>>", self.on_classification_changed)
 
         # Account type
-        ttk.Label(form_frame, text="Account Type:").grid(row=2, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Account Type:", font=("Segoe UI", 11, "bold")).grid(row=2, column=0, sticky="w", pady=5)
         self.type_var = tk.StringVar()
-        self.type_combo = ttk.Combobox(form_frame, textvariable=self.type_var, state="readonly")
+        self.type_combo = ttk.Combobox(form_frame, textvariable=self.type_var, state="readonly", font=("Segoe UI", 10))
         self.type_combo.grid(row=2, column=1, sticky="ew", pady=5)
 
         # Account Number
-        ttk.Label(form_frame, text="Account Number:").grid(row=3, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Account Number:", font=("Segoe UI", 11, "bold")).grid(row=3, column=0, sticky="w", pady=5)
         self.account_number_var = tk.StringVar()
-        account_number_entry = ttk.Entry(form_frame, textvariable=self.account_number_var)
+        account_number_entry = ttk.Entry(form_frame, textvariable=self.account_number_var, font=("Segoe UI", 10))
         account_number_entry.grid(row=3, column=1, sticky="ew", pady=5)
 
-        # Currency
-        ttk.Label(form_frame, text="Currency:").grid(row=4, column=0, sticky="w", pady=5)
-        self.currency_var = tk.StringVar(value="USD")
-        currencies = ["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "CNY", "INR"]
-        currency_combo = ttk.Combobox(form_frame, textvariable=self.currency_var, values=currencies, state="readonly")
-        currency_combo.grid(row=4, column=1, sticky="ew", pady=5)
+        # Currency (display only - uses company currency)
+        ttk.Label(form_frame, text="Currency:", font=("Segoe UI", 11, "bold")).grid(row=4, column=0, sticky="w", pady=5)
+        currency_label = ttk.Label(form_frame, text=f"{self.company_currency} (Company Currency)",
+                                  font=("Segoe UI", 10), foreground="#28a745")
+        currency_label.grid(row=4, column=1, sticky="w", pady=5)
 
         # Opening balance
-        ttk.Label(form_frame, text="Opening Balance:").grid(row=5, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Opening Balance:", font=("Segoe UI", 11, "bold")).grid(row=5, column=0, sticky="w", pady=5)
         self.balance_var = tk.DoubleVar(value=0.0)
         balance_entry = ttk.Entry(form_frame, textvariable=self.balance_var)
         balance_entry.grid(row=5, column=1, sticky="ew", pady=5)
 
         # Description
-        ttk.Label(form_frame, text="Description:").grid(row=6, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Description:", font=("Segoe UI", 11, "bold")).grid(row=6, column=0, sticky="w", pady=5)
         self.description_var = tk.StringVar()
-        description_entry = ttk.Entry(form_frame, textvariable=self.description_var)
+        description_entry = ttk.Entry(form_frame, textvariable=self.description_var, font=("Segoe UI", 10))
         description_entry.grid(row=6, column=1, sticky="ew", pady=5)
 
-        # Error message
+        # Error message with better styling
         self.error_var = tk.StringVar()
-        error_label = ttk.Label(form_frame, textvariable=self.error_var, foreground="red")
+        error_label = ttk.Label(form_frame, textvariable=self.error_var, foreground="red", font=("Segoe UI", 10))
         error_label.grid(row=7, column=0, columnspan=2, sticky="ew", pady=5)
 
-        # Form buttons
+        # Form buttons with better styling
         button_frame = ttk.Frame(form_frame)
-        button_frame.grid(row=8, column=0, columnspan=2, pady=10)
+        button_frame.grid(row=8, column=0, columnspan=2, pady=15)
 
-        self.save_button = ttk.Button(button_frame, text="Save", command=self.save_account, bootstyle=SUCCESS)
-        self.save_button.pack(side="left", padx=(0, 5))
+        self.save_button = ttk.Button(button_frame, text="Save Account", command=self.save_account,
+                                     bootstyle=SUCCESS, width=15)
+        self.save_button.pack(side="left", padx=(0, 10))
 
-        self.cancel_button = ttk.Button(button_frame, text="Cancel", command=self.cancel_edit, bootstyle=SECONDARY)
+        self.cancel_button = ttk.Button(button_frame, text="Cancel", command=self.cancel_edit,
+                                       bootstyle=SECONDARY, width=12)
         self.cancel_button.pack(side="left")
 
         # Configure grid weights
@@ -246,7 +268,6 @@ class AccountManagementFrame(ttk.Frame):
         self.classification_var.set("")
         self.type_var.set("")
         self.account_number_var.set("")
-        self.currency_var.set("USD")
         self.balance_var.set(0.0)
         self.description_var.set("")
         self.error_var.set("")
@@ -291,7 +312,6 @@ class AccountManagementFrame(ttk.Frame):
 
             self.type_var.set(account["type"])
             self.account_number_var.set(account.get("account_number", ""))
-            self.currency_var.set(account["currency"])
             self.balance_var.set(account["opening_balance"])
             self.description_var.set(account.get("description", ""))
             self.error_var.set("")
@@ -346,7 +366,7 @@ class AccountManagementFrame(ttk.Frame):
             classification = self.classification_var.get()
             account_type = self.type_var.get()
             account_number = self.account_number_var.get().strip()
-            currency = self.currency_var.get()
+            currency = self.company_currency  # Use company currency
             opening_balance = self.balance_var.get()
             description = self.description_var.get().strip()
 
@@ -361,10 +381,6 @@ class AccountManagementFrame(ttk.Frame):
 
             if not account_type:
                 self.error_var.set("Account type is required")
-                return
-
-            if not currency:
-                self.error_var.set("Currency is required")
                 return
 
             # Save account

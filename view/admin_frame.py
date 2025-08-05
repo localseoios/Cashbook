@@ -50,9 +50,22 @@ class AdminFrame(ResponsiveFrame):
 
         self.create_modern_interface()
 
+        # Initialize category system
+        self.initialize_category_system()
+
         # Ensure dashboard loads immediately
         self.after_idle(self.load_initial_data)
         self.after_idle(lambda: self.show_section("overview"))
+
+    def initialize_category_system(self):
+        """Initialize the company category system"""
+        try:
+            from model.company_category import CompanyCategory
+            category_model = CompanyCategory(self.db.users_db)
+            # This will create the table if it doesn't exist
+            category_model.get_all_categories()
+        except Exception as e:
+            print(f"Error initializing category system: {e}")
 
     def initialize_settings_variables(self):
         """Initialize all settings variables to prevent attribute errors"""
@@ -905,13 +918,20 @@ class AdminFrame(ResponsiveFrame):
             return 0
 
     def get_company_count(self):
-        """Get total number of companies"""
+        """Get total number of companies from registry"""
         try:
-            excluded_files = ['users.db', 'settings.db']
-            db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
-            return len(db_files)
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            companies = company_registry.get_all_companies()
+            return len(companies)
         except:
-            return 0
+            # Fallback to file count method
+            try:
+                excluded_files = ['users.db', 'settings.db']
+                db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+                return len(db_files)
+            except:
+                return 0
 
     def get_admin_count(self):
         """Get number of admin users"""
@@ -1245,9 +1265,54 @@ class AdminFrame(ResponsiveFrame):
         
         # Company actions
         self.create_company_actions()
-        
+
         # Company list
         self.create_company_list()
+
+    def create_category_management_section(self):
+        """Create company category management section"""
+        category_frame = ttk.LabelFrame(self.content_frame, text="Company Categories", padding=15)
+        category_frame.pack(fill="x", pady=(10, 0))
+
+        # Category management description
+        desc_label = ttk.Label(category_frame,
+                              text="Manage company categories to organize your companies by type or industry.",
+                              font=("Segoe UI", 10), foreground="#666666")
+        desc_label.pack(anchor="w", pady=(0, 10))
+
+        # Category management button
+        manage_categories_btn = ttk.Button(category_frame, text="Manage Categories",
+                                          command=self.show_category_management,
+                                          bootstyle="info", width=20)
+        manage_categories_btn.pack(anchor="w")
+
+    def show_category_management(self):
+        """Show company category management interface"""
+        try:
+            # Get the main application container
+            main_app = self.parent
+
+            # Create category management frame
+            from view.company_category_management_frame import CompanyCategoryManagementFrame
+            category_key = "company_category_management"
+
+            if category_key in main_app.screens:
+                # Remove existing category management frame
+                main_app.remove_screen(category_key)
+
+            # Create new category management frame
+            category_frame = CompanyCategoryManagementFrame(
+                main_app,
+                self.db.users_db,
+                lambda: main_app.show_screen("admin_dashboard")
+            )
+            main_app.add_screen(category_key, category_frame)
+
+            # Show category management frame
+            main_app.show_screen(category_key)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open category management: {str(e)}")
 
     def create_company_summary(self):
         """Create company summary section"""
@@ -1288,18 +1353,45 @@ class AdminFrame(ResponsiveFrame):
         add_btn.pack(side="left", padx=(0, 10), pady=5)
         
         # Import company button
-        import_btn = ttk.Button(btn_frame, text="Import Company", 
+        import_btn = ttk.Button(btn_frame, text="Import Company",
                                command=self.import_company,
                                bootstyle="info-outline",
                                width=15)
         import_btn.pack(side="left", padx=(0, 10), pady=5)
-        
+
+        # Category management button
+        category_btn = ttk.Button(btn_frame, text="Manage Categories",
+                                 command=self.show_category_management,
+                                 bootstyle="warning-outline",
+                                 width=18)
+        category_btn.pack(side="left", padx=(0, 10), pady=5)
+
         # Archive companies button
-        archive_btn = ttk.Button(btn_frame, text="Archive Companies", 
+        archive_btn = ttk.Button(btn_frame, text="Archive Companies",
                                command=self.archive_companies,
                                bootstyle="secondary-outline",
                                width=17)
-        archive_btn.pack(side="left", pady=5)
+        archive_btn.pack(side="left", padx=(0, 10), pady=5)
+
+        # Category filter
+        category_label = ttk.Label(btn_frame, text="Category:")
+        category_label.pack(side="left", padx=(0, 5), pady=5)
+
+        self.category_filter_var = tk.StringVar()
+        category_combo = ttk.Combobox(btn_frame, textvariable=self.category_filter_var,
+                                     width=15, state="readonly")
+        category_combo.pack(side="left", padx=(0, 10), pady=5)
+        self.category_filter_combo = category_combo
+
+        # Apply filter button
+        filter_btn = ttk.Button(btn_frame, text="Apply Filter",
+                               command=self.apply_company_filters,
+                               bootstyle="primary-outline",
+                               width=12)
+        filter_btn.pack(side="left", pady=5)
+
+        # Initialize filter options
+        self.load_filter_options()
 
     def create_company_list(self):
         """Create company list with modern card-based interface"""
@@ -1351,11 +1443,30 @@ class AdminFrame(ResponsiveFrame):
             return 0
 
     def load_companies(self):
-        """Load companies into card-based interface"""
+        """Load companies into card-based interface using filters"""
+        # Initialize filter options if they exist
+        if hasattr(self, 'category_filter_var'):
+            # Load filter options (in case new categories were added)
+            self.load_filter_options()
+
+            # Reset filters to show all companies
+            self.category_filter_var.set("All Categories")
+
+            # Clear any stored filters
+            self.current_category_filter = "All Categories"
+
+            # Load all companies
+            self._load_companies_with_filters()
+        else:
+            # Fallback to original loading method if filters not initialized yet
+            self._load_companies_fallback()
+
+    def _load_companies_fallback(self):
+        """Fallback method to load companies without filters"""
         # Clear existing cards
         for widget in self.company_frame.winfo_children():
             widget.destroy()
-        
+
         try:
             excluded_files = ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']
             db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
@@ -1422,8 +1533,22 @@ class AdminFrame(ResponsiveFrame):
         # Get company currency
         company_currency = self.get_company_currency(company_name)
 
-        # Main card frame
-        card_frame = ttk.Frame(self.company_frame, style="AdminCard.TFrame", padding=20)
+        # Get company category information
+        category_info = self.get_company_category(company_name)
+
+        # Create a subtle background color based on category
+        card_bg_color = self.get_subtle_category_color(category_info)
+
+        # Main card frame with category-based background using ttk with custom style
+        style_name = f"CategoryCard{row}{col}.TFrame"
+        try:
+            # Create a custom style for this card with the background color
+            style = ttk.Style()
+            style.configure(style_name, background=card_bg_color, relief="raised", borderwidth=1)
+        except:
+            style_name = "AdminCard.TFrame"  # Fallback to default style
+
+        card_frame = ttk.Frame(self.company_frame, style=style_name, padding=20)
         card_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
 
         # Set minimum size for proper visibility
@@ -1433,30 +1558,47 @@ class AdminFrame(ResponsiveFrame):
         # Company header
         header_frame = ttk.Frame(card_frame)
         header_frame.pack(fill="x", pady=(0, 15))
-        
-        # Company icon
-        icon_label = ttk.Label(header_frame, text="🏢", font=("Segoe UI", 24))
-        icon_label.pack(side="left")
-        
+
+        # Company icon with category indicator
+        icon_frame = ttk.Frame(header_frame)
+        icon_frame.pack(side="left")
+
+        # Main company icon
+        icon_label = ttk.Label(icon_frame, text="🏢", font=("Segoe UI", 24))
+        icon_label.pack()
+
+        # Category color indicator (small circle) - now more prominent since card has subtle background
+        if category_info:
+            category_indicator = ttk.Label(icon_frame, text="●",
+                                        font=("Segoe UI", 12),
+                                        foreground=category_info['color'])
+            category_indicator.pack(pady=(2, 0))
+
         # Company info
         info_frame = ttk.Frame(header_frame)
         info_frame.pack(side="left", fill="x", expand=True, padx=(15, 0))
         
         # Company name
-        name_label = ttk.Label(info_frame, text=company_name, 
+        name_label = ttk.Label(info_frame, text=company_name,
                               font=("Segoe UI", 14, "bold"))
         name_label.pack(anchor="w")
-        
+
+        # Category (if available)
+        if category_info:
+            category_label = ttk.Label(info_frame, text=f"Category: {category_info['name']}",
+                                     font=("Segoe UI", 9), foreground=category_info['color'])
+            category_label.pack(anchor="w")
+
         # Status
-        status_label = ttk.Label(info_frame, text="Status: Active", 
+        status_label = ttk.Label(info_frame, text="Status: Active",
                                font=("Segoe UI", 10), foreground="#28a745")
         status_label.pack(anchor="w")
-        
+
         # Created date
-        created_label = ttk.Label(info_frame, text=f"Created: {created_date}", 
+        created_label = ttk.Label(info_frame, text=f"Created: {created_date}",
                                 font=("Segoe UI", 9), foreground="#666666")
         created_label.pack(anchor="w")
-        
+
         # Statistics
         stats_frame = ttk.Frame(card_frame)
         stats_frame.pack(fill="x", pady=(0, 15))
@@ -1536,7 +1678,197 @@ class AdminFrame(ResponsiveFrame):
         
         # Bind right-click to context menu
         card_frame.bind("<Button-3>", lambda e: self.show_company_context_menu_by_name(e, company_name))
-    
+
+    def get_company_category(self, company_name):
+        """Get company category information"""
+        try:
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            company_info = company_registry.get_company_by_name(company_name)
+
+            if company_info and company_info.get('category_name'):
+                return {
+                    'name': company_info['category_name'],
+                    'color': company_info.get('category_color', '#3498db')
+                }
+            return None
+        except Exception as e:
+            print(f"Error getting company category: {e}")
+            return None
+
+    def get_subtle_category_color(self, category_info):
+        """Convert category color to a subtle background shade"""
+        if not category_info:
+            return "#f8f9fa"  # Default light gray
+
+        try:
+            # Get the category color
+            color = category_info['color']
+
+            # Convert hex to RGB
+            if color.startswith('#'):
+                color = color[1:]
+
+            r = int(color[0:2], 16)
+            g = int(color[2:4], 16)
+            b = int(color[4:6], 16)
+
+            # Create a very subtle tint by mixing with white (95% white, 5% color)
+            r = int(r * 0.05 + 255 * 0.95)
+            g = int(g * 0.05 + 255 * 0.95)
+            b = int(b * 0.05 + 255 * 0.95)
+
+            # Convert back to hex
+            return f"#{r:02x}{g:02x}{b:02x}"
+
+        except Exception:
+            return "#f8f9fa"  # Default light gray on error
+
+    def load_filter_options(self):
+        """Load filter options for categories"""
+        try:
+            # Load categories
+            from model.company_category import CompanyCategory
+            category_model = CompanyCategory(self.db.users_db)
+            categories = category_model.get_all_categories()
+
+            category_options = ["All Categories"] + [cat['name'] for cat in categories]
+            self.category_filter_combo['values'] = category_options
+            self.category_filter_var.set("All Categories")
+
+        except Exception as e:
+            print(f"Error loading filter options: {e}")
+
+    def apply_company_filters(self):
+        """Apply filter criteria to company list"""
+        try:
+            # Get filter criteria
+            category_filter = self.category_filter_var.get()
+
+            # Store current filters for use in load_companies
+            self.current_category_filter = category_filter
+
+            # Reload companies with filters applied
+            self._load_companies_with_filters()
+
+        except Exception as e:
+            print(f"Error applying filters: {e}")
+            messagebox.showerror("Error", f"Failed to apply filters: {str(e)}")
+
+    def _load_companies_with_filters(self):
+        """Load companies with current filters applied"""
+        try:
+            # Get all companies from registry
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            companies = company_registry.get_all_companies()
+
+            # Apply filters
+            filtered_companies = []
+            for company in companies:
+                # Category filter
+                if hasattr(self, 'current_category_filter') and self.current_category_filter != "All Categories":
+                    if company.get('category_name') != self.current_category_filter:
+                        continue
+
+                filtered_companies.append(company)
+
+            # Use the existing fallback method but with filtered companies
+            self._display_companies_from_registry(filtered_companies, len(companies))
+
+        except Exception as e:
+            print(f"Error loading companies with filters: {e}")
+            # Fallback to original method
+            self._load_companies_fallback()
+
+    def _display_companies_from_registry(self, companies, total_count):
+        """Display companies from registry data"""
+        # Clear existing cards
+        for widget in self.company_frame.winfo_children():
+            widget.destroy()
+
+        if not companies:
+            # No results
+            no_results_label = ttk.Label(self.company_frame,
+                                       text="No companies match the current filters",
+                                       font=("Segoe UI", 12), foreground="#666666")
+            no_results_label.pack(pady=50)
+            return
+
+        # Calculate grid layout
+        company_count = len(companies)
+        if company_count <= 2:
+            cols_per_row = company_count if company_count > 0 else 1
+        elif company_count <= 4:
+            cols_per_row = 2
+        else:
+            cols_per_row = 3
+
+        # Configure grid
+        for i in range(cols_per_row):
+            self.company_frame.grid_columnconfigure(i, weight=1)
+
+        # Display companies
+        row = 0
+        col = 0
+        for company in companies:
+            # Create company card using registry data
+            self.create_company_card_from_registry(company, row, col)
+
+            col += 1
+            if col >= cols_per_row:
+                col = 0
+                row += 1
+
+        # Update status (optional - could add status bar later if needed)
+        filtered_count = len(companies)
+        print(f"Displaying {filtered_count} of {total_count} companies")
+
+    def create_company_card_from_registry(self, company, row, col):
+        """Create company card from registry data"""
+        try:
+            # Get company stats
+            db_size = "Unknown"
+            tx_count = 0
+
+            # Try to get actual stats
+            try:
+                company_name = company['name']
+                # Check if database file exists
+                db_file = f"{company_name.lower().replace(' ', '_')}.db"
+                if os.path.exists(db_file):
+                    db_size = f"{os.path.getsize(db_file) / (1024*1024):.1f} MB"
+
+                    # Get transaction count
+                    import sqlite3
+                    conn = sqlite3.connect(db_file)
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT COUNT(*) FROM transactions")
+                    tx_count = cursor.fetchone()[0]
+                    conn.close()
+            except:
+                pass
+
+            # Create the card using existing method
+            # Use created_at field from registry, format it properly
+            created_date = company.get('created_at', 'Unknown')
+            if created_date and created_date != 'Unknown':
+                try:
+                    # Parse and format the date
+                    from datetime import datetime
+                    if isinstance(created_date, str):
+                        # Try to parse the date string
+                        dt = datetime.fromisoformat(created_date.replace('Z', '+00:00'))
+                        created_date = dt.strftime('%Y-%m-%d')
+                except:
+                    created_date = 'Unknown'
+
+            self.create_company_card(company['name'], created_date,
+                                   db_size, tx_count, row, col)
+
+        except Exception as e:
+            print(f"Error creating company card from registry: {e}")
+
     def open_company_dashboard_by_name(self, company_name):
         """Open company dashboard by name using main app system"""
         try:
@@ -1571,9 +1903,12 @@ class AdminFrame(ResponsiveFrame):
         """Edit company by name"""
         dialog = CompanyEditDialog(self, self.db, company_name)
         dialog.show()
-        
+
         if dialog.result:
-            self.load_companies()
+            # Force refresh the company list to show updated categories
+            self.after_idle(self.load_companies)
+            # Also refresh the sidebar stats
+            self.after_idle(self.update_sidebar_stats)
     
     def backup_company_by_name(self, company_name):
         """Backup company by name"""
@@ -2472,14 +2807,13 @@ class AdminFrame(ResponsiveFrame):
                                          variable=self.button_style_var, value="icon_only")
         icon_only_radio.pack(anchor="w", pady=2)
         
-        text_only_radio = ttk.Radiobutton(button_section, text="Text Only", 
+        text_only_radio = ttk.Radiobutton(button_section, text="Text Only",
                                          variable=self.button_style_var, value="text_only")
         text_only_radio.pack(anchor="w", pady=2)
-        desc_label.pack(fill="x", pady=(2, 5))
-        
+
         # Show tips
         self.show_tips = tk.BooleanVar(value=True)
-        ttk.Checkbutton(display_grid, text="Show helpful tips and hints",
+        ttk.Checkbutton(button_section, text="Show helpful tips and hints",
                        variable=self.show_tips).pack(anchor="w", pady=5)
 
     def create_advanced_settings(self):
@@ -5227,9 +5561,11 @@ class CompanyWizardDialog:
 
         # Form variables
         self.company_name_var = tk.StringVar()
-        self.address_var = tk.StringVar()
         self.phone_var = tk.StringVar()
         self.email_var = tk.StringVar()
+        self.trd_no_var = tk.StringVar()
+        self.description_var = tk.StringVar()
+        self.category_var = tk.StringVar()
         self.currency_var = tk.StringVar(value="USD")
         
     def show(self):
@@ -5237,8 +5573,9 @@ class CompanyWizardDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Create New Company")
-        self.dialog.geometry("650x700")
-        self.dialog.resizable(False, False)
+        self.dialog.geometry("650x850")
+        self.dialog.resizable(True, True)
+        self.dialog.minsize(600, 800)
         
         # Center the dialog
         self.dialog.transient(self.parent)
@@ -5273,20 +5610,20 @@ class CompanyWizardDialog:
         # Company name
         name_frame = ttk.Frame(form_card)
         name_frame.pack(fill="x", pady=(0, 15))
-        
+
         ttk.Label(name_frame, text="Company Name:").pack(anchor="w")
         self.company_name_var = tk.StringVar()
         company_entry = ttk.Entry(name_frame, textvariable=self.company_name_var)
         company_entry.pack(fill="x", pady=(5, 0))
 
-        # Company address
-        address_frame = ttk.Frame(form_card)
-        address_frame.pack(fill="x", pady=(0, 15))
+        # TRD No (moved to second position)
+        trd_frame = ttk.Frame(form_card)
+        trd_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(address_frame, text="Address (Optional):").pack(anchor="w")
-        self.address_var = tk.StringVar()
-        address_entry = ttk.Entry(address_frame, textvariable=self.address_var)
-        address_entry.pack(fill="x", pady=(5, 0))
+        ttk.Label(trd_frame, text="TRD No (Optional):").pack(anchor="w")
+        self.trd_no_var = tk.StringVar()
+        trd_entry = ttk.Entry(trd_frame, textvariable=self.trd_no_var)
+        trd_entry.pack(fill="x", pady=(5, 0))
 
         # Phone number
         phone_frame = ttk.Frame(form_card)
@@ -5306,6 +5643,28 @@ class CompanyWizardDialog:
         email_entry = ttk.Entry(email_frame, textvariable=self.email_var)
         email_entry.pack(fill="x", pady=(5, 0))
 
+        # Description
+        description_frame = ttk.Frame(form_card)
+        description_frame.pack(fill="x", pady=(0, 15))
+
+        ttk.Label(description_frame, text="Description (Optional):").pack(anchor="w")
+        self.description_var = tk.StringVar()
+        description_entry = ttk.Entry(description_frame, textvariable=self.description_var)
+        description_entry.pack(fill="x", pady=(5, 0))
+
+        # Category selection
+        category_frame = ttk.Frame(form_card)
+        category_frame.pack(fill="x", pady=(0, 15))
+
+        ttk.Label(category_frame, text="Category (Optional):").pack(anchor="w")
+        self.category_var = tk.StringVar()
+        self.category_combo = ttk.Combobox(category_frame, textvariable=self.category_var,
+                                          state="readonly")
+        self.category_combo.pack(fill="x", pady=(5, 0))
+
+        # Load categories
+        self.load_categories()
+
         # Currency selection
         currency_frame = ttk.Frame(form_card)
         currency_frame.pack(fill="x", pady=(0, 15))
@@ -5320,29 +5679,33 @@ class CompanyWizardDialog:
 
         # Load currencies
         self.load_currencies()
-        
-        # Buttons section with better visibility - always at bottom
+
+        # Spacer to push buttons to bottom
+        spacer_frame = ttk.Frame(main_frame)
+        spacer_frame.pack(fill="both", expand=True, pady=(20, 0))
+
+        # Buttons section - fixed at bottom
         button_section = ttk.Frame(main_frame)
-        button_section.pack(side="bottom", fill="x", pady=(20, 10))
-        
+        button_section.pack(side="bottom", fill="x", pady=(10, 20))
+
         # Button container with background
         button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
         button_container.pack(fill="x")
-        
+
         # Button frame
         button_frame = ttk.Frame(button_container)
         button_frame.pack(fill="x")
-        
+
         # Add spacer
         spacer = ttk.Frame(button_frame)
         spacer.pack(side="left", fill="x", expand=True)
-        
-        cancel_btn = ttk.Button(button_frame, text="Cancel", 
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
                                command=self.cancel, bootstyle="secondary",
                                width=15)
         cancel_btn.pack(side="right", padx=(15, 0), pady=5)
-        
-        create_btn = ttk.Button(button_frame, text="Create Company", 
+
+        create_btn = ttk.Button(button_frame, text="Create Company",
                                command=self.create_company, bootstyle="success",
                                width=15)
         create_btn.pack(side="right", pady=5)
@@ -5378,45 +5741,139 @@ class CompanyWizardDialog:
             # Fallback to basic currencies
             self.currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
             self.currency_var.set("USD - US Dollar ($)")
+
+    def load_categories(self):
+        """Load available company categories into the combobox"""
+        try:
+            from model.company_category import CompanyCategory
+            category_model = CompanyCategory(self.db.users_db)
+
+            # Get all categories
+            categories = category_model.get_all_categories()
+            category_choices = [""] + [f"{cat['name']}" for cat in categories]
+
+            # Update combobox values
+            self.category_combo['values'] = category_choices
+
+            # Set default to empty (no category selected)
+            self.category_var.set("")
+
+        except Exception as e:
+            print(f"Error loading categories: {e}")
+            # Only show empty option if no categories exist
+            self.category_combo['values'] = [""]
+            self.category_var.set("")
     
     def create_company(self):
-        """Create the company"""
+        """Create the company with progress indication"""
         company_name = self.company_name_var.get().strip()
-        address = self.address_var.get().strip()
         phone = self.phone_var.get().strip()
         email = self.email_var.get().strip()
+        trd_no = self.trd_no_var.get().strip()
+        description = self.description_var.get().strip()
+        category_name = self.category_var.get().strip()
 
         # Extract currency code from selection
         currency_selection = self.currency_var.get()
         currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
-        
+
         if not company_name:
             messagebox.showerror("Error", "Please enter a company name")
             return
-        
+
+        # Show progress dialog
+        progress_dialog = self.create_progress_dialog()
+
+        # Use after() to run creation in background
+        self.dialog.after(100, lambda: self._create_company_async(
+            progress_dialog, company_name, phone, email,
+            trd_no, description, category_name, currency_code
+        ))
+
+    def create_progress_dialog(self):
+        """Create a progress dialog"""
+        progress_dialog = tk.Toplevel(self.dialog)
+        progress_dialog.title("Creating Company")
+        progress_dialog.geometry("400x150")
+        progress_dialog.resizable(False, False)
+        progress_dialog.transient(self.dialog)
+        progress_dialog.grab_set()
+
+        # Center the dialog
+        progress_dialog.update_idletasks()
+        x = (progress_dialog.winfo_screenwidth() // 2) - (progress_dialog.winfo_width() // 2)
+        y = (progress_dialog.winfo_screenheight() // 2) - (progress_dialog.winfo_height() // 2)
+        progress_dialog.geometry(f"+{x}+{y}")
+
+        # Progress content
+        main_frame = ttk.Frame(progress_dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        ttk.Label(main_frame, text="Creating company database...",
+                 font=("Segoe UI", 12)).pack(pady=(0, 15))
+
+        progress_bar = ttk.Progressbar(main_frame, mode='indeterminate')
+        progress_bar.pack(fill="x", pady=(0, 15))
+        progress_bar.start()
+
+        status_label = ttk.Label(main_frame, text="Initializing...",
+                                font=("Segoe UI", 10), foreground="#666666")
+        status_label.pack()
+
+        progress_dialog.progress_bar = progress_bar
+        progress_dialog.status_label = status_label
+
+        return progress_dialog
+
+    def _create_company_async(self, progress_dialog, company_name, phone, email,
+                             trd_no, description, category_name, currency_code):
+        """Create company asynchronously with progress updates"""
         try:
+            # Update progress
+            progress_dialog.status_label.config(text="Checking for existing company...")
+            progress_dialog.update()
+
             # Create company database using the proper method
             company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
-            
+
             # Check if company already exists
             if os.path.exists(company_db_filename):
+                progress_dialog.destroy()
                 messagebox.showerror("Error", "Company database already exists")
                 return
-            
+
+            # Update progress
+            progress_dialog.status_label.config(text="Creating database structure...")
+            progress_dialog.update()
+
             # Create company database using the Database class method
             company_db_path = self.db.init_company_db(company_name)
-            
+
+            # Update progress
+            progress_dialog.status_label.config(text="Adding company metadata...")
+            progress_dialog.update()
+
             # Add company metadata
             conn = sqlite3.connect(company_db_path)
             cursor = conn.cursor()
-            
+
             # Update metadata with additional info
-            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                          ("company_address", address))
-            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                          ("company_phone", phone))
-            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                          ("company_email", email))
+            if phone:
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                              ("company_phone", phone))
+            if email:
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                              ("company_email", email))
+            if trd_no:
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                              ("company_trd_no", trd_no))
+            if description:
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                              ("company_description", description))
+
+            # Update progress
+            progress_dialog.status_label.config(text="Setting up currency...")
+            progress_dialog.update()
 
             # Set company currency using CurrencyService
             try:
@@ -5426,15 +5883,55 @@ class CompanyWizardDialog:
             except Exception as e:
                 print(f"Warning: Failed to set company currency: {e}")
                 # Continue with company creation even if currency setting fails
-            
+
             conn.commit()
             conn.close()
-            
+
+            # Update progress
+            progress_dialog.status_label.config(text="Registering company...")
+            progress_dialog.update()
+
+            # Register company in admin database with category
+            try:
+                from model.company_registry import CompanyRegistry
+                from model.company_category import CompanyCategory
+
+                company_registry = CompanyRegistry(self.db.users_db)
+
+                # Get category ID if category is selected
+                category_id = None
+                if category_name:
+                    category_model = CompanyCategory(self.db.users_db)
+                    categories = category_model.get_all_categories()
+                    for cat in categories:
+                        if cat['name'] == category_name:
+                            category_id = cat['id']
+                            break
+
+                company_registry.register_company(
+                    name=company_name,
+                    db_filename=company_db_filename,
+                    address=None,  # Address field removed
+                    phone=phone,
+                    email=email,
+                    trd_no=trd_no,
+                    description=description,
+                    category_id=category_id,
+                    currency_code=currency_code
+                )
+            except Exception as e:
+                print(f"Warning: Failed to register company in admin database: {e}")
+                # Continue even if registration fails
+
+            # Close progress dialog
+            progress_dialog.destroy()
+
             self.result = True
             messagebox.showinfo("Success", f"Company '{company_name}' created successfully!")
             self.dialog.destroy()
-            
+
         except Exception as e:
+            progress_dialog.destroy()
             messagebox.showerror("Error", f"Failed to create company: {str(e)}")
     
     def cancel(self):
@@ -5928,8 +6425,9 @@ class CompanyEditDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Edit Company")
-        self.dialog.geometry("650x700")
-        self.dialog.resizable(False, False)
+        self.dialog.geometry("650x850")
+        self.dialog.resizable(True, True)
+        self.dialog.minsize(600, 800)
         
         # Center the dialog
         self.dialog.transient(self.parent)
@@ -5956,14 +6454,15 @@ class CompanyEditDialog:
             company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
             conn = sqlite3.connect(company_db_filename)
             cursor = conn.cursor()
-            
+
             # Get metadata
             cursor.execute("SELECT key, value FROM metadata")
             metadata = dict(cursor.fetchall())
-            
-            self.current_address = metadata.get('company_address', '')
+
             self.current_phone = metadata.get('company_phone', '')
             self.current_email = metadata.get('company_email', '')
+            self.current_trd_no = metadata.get('company_trd_no', '')
+            self.current_description = metadata.get('company_description', '')
 
             # Get current currency
             try:
@@ -5973,13 +6472,27 @@ class CompanyEditDialog:
                 self.current_currency = currency_service.get_company_currency(company_db_filename)
             except:
                 self.current_currency = 'USD'
-            
+
+            # Get current category from admin database
+            try:
+                from model.company_registry import CompanyRegistry
+                company_registry = CompanyRegistry(self.db.users_db)
+                company_info = company_registry.get_company_by_name(self.company_name)
+                self.current_category_id = company_info['category_id'] if company_info else None
+                self.current_category_name = company_info['category_name'] if company_info else ''
+            except:
+                self.current_category_id = None
+                self.current_category_name = ''
+
             conn.close()
         except:
-            self.current_address = ''
             self.current_phone = ''
             self.current_email = ''
+            self.current_trd_no = ''
+            self.current_description = ''
             self.current_currency = 'USD'
+            self.current_category_id = None
+            self.current_category_name = ''
     
     def create_form(self):
         """Create company edit form"""
@@ -5998,26 +6511,26 @@ class CompanyEditDialog:
         # Company name (readonly)
         name_frame = ttk.Frame(form_card)
         name_frame.pack(fill="x", pady=(0, 15))
-        
+
         ttk.Label(name_frame, text="Company Name:").pack(anchor="w")
         name_entry = ttk.Entry(name_frame, state="readonly")
         name_entry.insert(0, self.company_name)
         name_entry.pack(fill="x", pady=(5, 0))
 
-        # Address
-        address_frame = ttk.Frame(form_card)
-        address_frame.pack(fill="x", pady=(0, 15))
+        # TRD No
+        trd_frame = ttk.Frame(form_card)
+        trd_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(address_frame, text="Address:").pack(anchor="w")
-        self.address_var = tk.StringVar(value=self.current_address)
-        address_entry = ttk.Entry(address_frame, textvariable=self.address_var)
-        address_entry.pack(fill="x", pady=(5, 0))
+        ttk.Label(trd_frame, text="TRD No (Optional):").pack(anchor="w")
+        self.trd_no_var = tk.StringVar(value=self.current_trd_no)
+        trd_entry = ttk.Entry(trd_frame, textvariable=self.trd_no_var)
+        trd_entry.pack(fill="x", pady=(5, 0))
 
         # Phone
         phone_frame = ttk.Frame(form_card)
         phone_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(phone_frame, text="Phone:").pack(anchor="w")
+        ttk.Label(phone_frame, text="Phone (Optional):").pack(anchor="w")
         self.phone_var = tk.StringVar(value=self.current_phone)
         phone_entry = ttk.Entry(phone_frame, textvariable=self.phone_var)
         phone_entry.pack(fill="x", pady=(5, 0))
@@ -6026,10 +6539,32 @@ class CompanyEditDialog:
         email_frame = ttk.Frame(form_card)
         email_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(email_frame, text="Email:").pack(anchor="w")
+        ttk.Label(email_frame, text="Email (Optional):").pack(anchor="w")
         self.email_var = tk.StringVar(value=self.current_email)
         email_entry = ttk.Entry(email_frame, textvariable=self.email_var)
         email_entry.pack(fill="x", pady=(5, 0))
+
+        # Description
+        description_frame = ttk.Frame(form_card)
+        description_frame.pack(fill="x", pady=(0, 15))
+
+        ttk.Label(description_frame, text="Description (Optional):").pack(anchor="w")
+        self.description_var = tk.StringVar(value=self.current_description)
+        description_entry = ttk.Entry(description_frame, textvariable=self.description_var)
+        description_entry.pack(fill="x", pady=(5, 0))
+
+        # Category selection
+        category_frame = ttk.Frame(form_card)
+        category_frame.pack(fill="x", pady=(0, 15))
+
+        ttk.Label(category_frame, text="Category (Optional):").pack(anchor="w")
+        self.category_var = tk.StringVar(value=self.current_category_name)
+        self.category_combo = ttk.Combobox(category_frame, textvariable=self.category_var,
+                                          state="readonly")
+        self.category_combo.pack(fill="x", pady=(5, 0))
+
+        # Load categories
+        self.load_categories_for_edit()
 
         # Currency selection
         currency_frame = ttk.Frame(form_card)
@@ -6043,30 +6578,64 @@ class CompanyEditDialog:
 
         # Load currencies and set current
         self.load_currencies_for_edit()
-        
-        # Buttons section with better visibility
+
+        # Spacer to push buttons to bottom
+        spacer_frame = ttk.Frame(main_frame)
+        spacer_frame.pack(fill="both", expand=True, pady=(20, 0))
+
+        # Buttons section - fixed at bottom
         button_section = ttk.Frame(main_frame)
-        button_section.pack(fill="x", pady=(20, 0))
-        
+        button_section.pack(side="bottom", fill="x", pady=(10, 20))
+
         # Button container with background
         button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
         button_container.pack(fill="x")
-        
+
         # Button frame
         button_frame = ttk.Frame(button_container)
         button_frame.pack(fill="x")
-        
+
         # Add spacer
         spacer = ttk.Frame(button_frame)
         spacer.pack(side="left", fill="x", expand=True)
-        
-        cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
-        cancel_btn.pack(side="right", padx=(15, 0), ipadx=10)
-        
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
+                               command=self.cancel, bootstyle="secondary",
+                               width=15)
+        cancel_btn.pack(side="right", padx=(15, 0), pady=5)
+
         save_btn = ttk.Button(button_frame, text="Save Changes",
-                             command=self.save_changes, bootstyle="success")
-        save_btn.pack(side="right", ipadx=10)
+                             command=self.save_changes, bootstyle="success",
+                             width=15)
+        save_btn.pack(side="right", pady=5)
+
+    def load_categories_for_edit(self):
+        """Load available company categories into the combobox for editing"""
+        try:
+            from model.company_category import CompanyCategory
+            category_model = CompanyCategory(self.db.users_db)
+
+            # Get all categories
+            categories = category_model.get_all_categories()
+            category_choices = [""] + [f"{cat['name']}" for cat in categories]
+
+            # Update combobox values
+            self.category_combo['values'] = category_choices
+
+            # Set current category if exists
+            if self.current_category_name:
+                self.category_var.set(self.current_category_name)
+            else:
+                self.category_var.set("")
+
+        except Exception as e:
+            print(f"Error loading categories: {e}")
+            # Only show empty option if no categories exist
+            self.category_combo['values'] = [""]
+            if self.current_category_name:
+                self.category_var.set(self.current_category_name)
+            else:
+                self.category_var.set("")
 
     def load_currencies_for_edit(self):
         """Load available currencies for editing"""
@@ -6099,26 +6668,45 @@ class CompanyEditDialog:
     
     def save_changes(self):
         """Save company changes"""
-        address = self.address_var.get().strip()
         phone = self.phone_var.get().strip()
         email = self.email_var.get().strip()
+        trd_no = self.trd_no_var.get().strip()
+        description = self.description_var.get().strip()
+        category_name = self.category_var.get().strip()
 
         # Extract currency code from selection
         currency_selection = self.currency_var.get()
         currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
-        
+
         try:
             company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
             conn = sqlite3.connect(company_db_filename)
             cursor = conn.cursor()
-            
+
             # Update metadata
-            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                          ("company_address", address))
-            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                          ("company_phone", phone))
-            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                          ("company_email", email))
+            if phone:
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                              ("company_phone", phone))
+            else:
+                cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_phone",))
+
+            if email:
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                              ("company_email", email))
+            else:
+                cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_email",))
+
+            if trd_no:
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                              ("company_trd_no", trd_no))
+            else:
+                cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_trd_no",))
+
+            if description:
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                              ("company_description", description))
+            else:
+                cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_description",))
 
             conn.commit()
             conn.close()
@@ -6131,11 +6719,49 @@ class CompanyEditDialog:
             except Exception as e:
                 print(f"Warning: Failed to update company currency: {e}")
                 # Continue with save even if currency update fails
-            
+
+            # Update company registry with category
+            try:
+                from model.company_registry import CompanyRegistry
+                from model.company_category import CompanyCategory
+
+                company_registry = CompanyRegistry(self.db.users_db)
+
+                # Get category ID if category is selected
+                category_id = None
+                if category_name:
+                    category_model = CompanyCategory(self.db.users_db)
+                    categories = category_model.get_all_categories()
+                    for cat in categories:
+                        if cat['name'] == category_name:
+                            category_id = cat['id']
+                            break
+
+                # Update company in registry
+                company_info = company_registry.get_company_by_name(self.company_name)
+                if company_info:
+                    company_registry.update_company(
+                        company_id=company_info['id'],
+                        phone=phone,
+                        email=email,
+                        trd_no=trd_no,
+                        description=description,
+                        category_id=category_id,
+                        currency_code=currency_code
+                    )
+            except Exception as e:
+                print(f"Warning: Failed to update company in admin database: {e}")
+                # Continue even if registry update fails
+
             self.result = True
             messagebox.showinfo("Success", f"Company '{self.company_name}' updated successfully!")
+
+            # Refresh the company list to show updated category
+            if hasattr(self.parent, 'load_companies'):
+                self.parent.after_idle(self.parent.load_companies)
+
             self.dialog.destroy()
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to update company: {str(e)}")
     

@@ -178,7 +178,8 @@ class CashbookApp:
         # Show a dialog to create a new company
         create_window = ttk.Toplevel(self.root)
         create_window.title("Create New Company")
-        create_window.geometry("650x620")
+        create_window.geometry("650x800")
+        create_window.minsize(600, 750)
         create_window.transient(self.root)
         create_window.grab_set()
         create_window.resizable(False, False)
@@ -208,11 +209,11 @@ class CashbookApp:
         name_entry = ttk.Entry(form_frame, textvariable=name_var, width=40, font=("Segoe UI", 11))
         name_entry.grid(row=0, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
-        # Address (Optional)
-        ttk.Label(form_frame, text="Address (Optional):", font=("Segoe UI", 11)).grid(row=1, column=0, sticky="w", pady=(0, 15))
-        address_var = tk.StringVar()
-        address_entry = ttk.Entry(form_frame, textvariable=address_var, width=40, font=("Segoe UI", 11))
-        address_entry.grid(row=1, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
+        # TRD No (Optional) - moved to second position
+        ttk.Label(form_frame, text="TRD No (Optional):", font=("Segoe UI", 11)).grid(row=1, column=0, sticky="w", pady=(0, 15))
+        trd_no_var = tk.StringVar()
+        trd_no_entry = ttk.Entry(form_frame, textvariable=trd_no_var, width=40, font=("Segoe UI", 11))
+        trd_no_entry.grid(row=1, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
         # Phone (Optional)
         ttk.Label(form_frame, text="Phone (Optional):", font=("Segoe UI", 11)).grid(row=2, column=0, sticky="w", pady=(0, 15))
@@ -226,11 +227,36 @@ class CashbookApp:
         email_entry = ttk.Entry(form_frame, textvariable=email_var, width=40, font=("Segoe UI", 11))
         email_entry.grid(row=3, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
+        # Description (Optional)
+        ttk.Label(form_frame, text="Description (Optional):", font=("Segoe UI", 11)).grid(row=4, column=0, sticky="w", pady=(0, 15))
+        description_var = tk.StringVar()
+        description_entry = ttk.Entry(form_frame, textvariable=description_var, width=40, font=("Segoe UI", 11))
+        description_entry.grid(row=4, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
+
+        # Category (Optional) - Client can only select from existing categories
+        ttk.Label(form_frame, text="Category (Optional):", font=("Segoe UI", 11)).grid(row=5, column=0, sticky="w", pady=(0, 15))
+        category_var = tk.StringVar()
+        category_combo = ttk.Combobox(form_frame, textvariable=category_var, state="readonly", width=37, font=("Segoe UI", 11))
+        category_combo.grid(row=5, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
+
+        # Load categories
+        try:
+            from model.company_category import CompanyCategory
+            category_model = CompanyCategory(self.db.users_db)
+            categories = category_model.get_all_categories()
+            category_choices = [""] + [f"{cat['name']}" for cat in categories]
+            category_combo['values'] = category_choices
+            category_var.set("")
+        except Exception as e:
+            print(f"Error loading categories: {e}")
+            category_combo['values'] = ["", "General", "Retail", "Manufacturing", "Services"]
+            category_var.set("")
+
         # Default Currency
-        ttk.Label(form_frame, text="Default Currency:", font=("Segoe UI", 11)).grid(row=4, column=0, sticky="w", pady=(0, 15))
+        ttk.Label(form_frame, text="Default Currency:", font=("Segoe UI", 11)).grid(row=6, column=0, sticky="w", pady=(0, 15))
         currency_var = tk.StringVar(value="USD - US Dollar ($)")
         currency_combo = ttk.Combobox(form_frame, textvariable=currency_var, state="readonly", width=37, font=("Segoe UI", 11))
-        currency_combo.grid(row=4, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
+        currency_combo.grid(row=6, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
         # Load currencies
         try:
@@ -253,9 +279,13 @@ class CashbookApp:
         # Configure grid weights
         form_frame.columnconfigure(1, weight=1)
 
-        # Button frame
+        # Spacer to push buttons to bottom
+        spacer_frame = ttk.Frame(main_frame)
+        spacer_frame.pack(fill="both", expand=True, pady=(20, 0))
+
+        # Button frame - fixed at bottom
         button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x")
+        button_frame.pack(side="bottom", fill="x", pady=(10, 20))
 
         # Add spacer
         spacer = ttk.Frame(button_frame)
@@ -263,9 +293,11 @@ class CashbookApp:
 
         def save_company():
             company_name = name_var.get().strip()
-            address = address_var.get().strip()
             phone = phone_var.get().strip()
             email = email_var.get().strip()
+            trd_no = trd_no_var.get().strip()
+            description = description_var.get().strip()
+            category_name = category_var.get().strip()
             currency_selection = currency_var.get()
             currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
 
@@ -275,9 +307,75 @@ class CashbookApp:
                                       parent=create_window)
                 return
 
+            # Show progress dialog
+            progress_dialog = create_progress_dialog()
+
+            # Use after() to run creation in background
+            create_window.after(100, lambda: create_company_async(
+                progress_dialog, company_name, phone, email,
+                trd_no, description, category_name, currency_code
+            ))
+
+        def create_progress_dialog():
+            """Create a progress dialog"""
+            progress_dialog = tk.Toplevel(create_window)
+            progress_dialog.title("Creating Company")
+            progress_dialog.geometry("400x150")
+            progress_dialog.resizable(False, False)
+            progress_dialog.transient(create_window)
+            progress_dialog.grab_set()
+
+            # Center the dialog
+            progress_dialog.update_idletasks()
+            x = (progress_dialog.winfo_screenwidth() // 2) - (progress_dialog.winfo_width() // 2)
+            y = (progress_dialog.winfo_screenheight() // 2) - (progress_dialog.winfo_height() // 2)
+            progress_dialog.geometry(f"+{x}+{y}")
+
+            # Progress content
+            main_frame = ttk.Frame(progress_dialog, padding=20)
+            main_frame.pack(fill="both", expand=True)
+
+            ttk.Label(main_frame, text="Creating company database...",
+                     font=("Segoe UI", 12)).pack(pady=(0, 15))
+
+            progress_bar = ttk.Progressbar(main_frame, mode='indeterminate')
+            progress_bar.pack(fill="x", pady=(0, 15))
+            progress_bar.start()
+
+            status_label = ttk.Label(main_frame, text="Initializing...",
+                                    font=("Segoe UI", 10), foreground="#666666")
+            status_label.pack()
+
+            progress_dialog.progress_bar = progress_bar
+            progress_dialog.status_label = status_label
+
+            return progress_dialog
+
+        def create_company_async(progress_dialog, company_name, phone, email,
+                                trd_no, description, category_name, currency_code):
+            """Create company asynchronously with progress updates"""
             try:
+                # Update progress
+                progress_dialog.status_label.config(text="Checking for existing company...")
+                progress_dialog.update()
+
+                # Check if company already exists
+                company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+                if os.path.exists(company_db_filename):
+                    progress_dialog.destroy()
+                    messagebox.showerror("Error", "Company database already exists")
+                    return
+
+                # Update progress
+                progress_dialog.status_label.config(text="Creating database structure...")
+                progress_dialog.update()
+
                 # Create company database
                 company_db_path = self.db.init_company_db(company_name)
+
+                # Update progress
+                progress_dialog.status_label.config(text="Adding company metadata...")
+                progress_dialog.update()
 
                 # Add company metadata
                 import sqlite3
@@ -285,15 +383,22 @@ class CashbookApp:
                 cursor = conn.cursor()
 
                 # Update metadata with additional info
-                if address:
-                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                                  ("company_address", address))
                 if phone:
                     cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
                                   ("company_phone", phone))
                 if email:
                     cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
                                   ("company_email", email))
+                if trd_no:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                  ("company_trd_no", trd_no))
+                if description:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                  ("company_description", description))
+
+                # Update progress
+                progress_dialog.status_label.config(text="Setting up currency...")
+                progress_dialog.update()
 
                 # Set company currency
                 try:
@@ -306,6 +411,45 @@ class CashbookApp:
                 conn.commit()
                 conn.close()
 
+                # Update progress
+                progress_dialog.status_label.config(text="Registering company...")
+                progress_dialog.update()
+
+                # Register company in admin database with category (for clients too)
+                try:
+                    from model.company_registry import CompanyRegistry
+                    from model.company_category import CompanyCategory
+
+                    company_registry = CompanyRegistry(self.db.users_db)
+
+                    # Get category ID if category is selected
+                    category_id = None
+                    if category_name:
+                        category_model = CompanyCategory(self.db.users_db)
+                        categories = category_model.get_all_categories()
+                        for cat in categories:
+                            if cat['name'] == category_name:
+                                category_id = cat['id']
+                                break
+
+                    company_registry.register_company(
+                        name=company_name,
+                        db_filename=company_db_filename,
+                        address=None,  # Address field removed
+                        phone=phone,
+                        email=email,
+                        trd_no=trd_no,
+                        description=description,
+                        category_id=category_id,
+                        currency_code=currency_code
+                    )
+                except Exception as e:
+                    print(f"Warning: Failed to register company in admin database: {e}")
+                    # Continue even if registration fails
+
+                # Close progress dialog
+                progress_dialog.destroy()
+
                 create_window.destroy()
                 messagebox.showinfo("Success", f"Company '{company_name}' created successfully!")
 
@@ -313,6 +457,7 @@ class CashbookApp:
                 self.open_company(company_name)
 
             except Exception as e:
+                progress_dialog.destroy()
                 messagebox.showerror(title="Error",
                                       message=f"Failed to create company: {str(e)}",
                                       parent=create_window)
