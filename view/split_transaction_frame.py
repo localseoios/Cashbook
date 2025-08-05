@@ -314,6 +314,8 @@ class SplitTransactionFrame(ttk.Frame):
             db_path=self.db_path,
             callback=self.load_split_transactions
         )
+        # Show the dialog
+        dialog.show()
     
     def edit_selected_split(self):
         """Edit the selected split transaction"""
@@ -330,6 +332,8 @@ class SplitTransactionFrame(ttk.Frame):
             split_transaction_id=int(split_id),
             callback=self.load_split_transactions
         )
+        # Show the dialog
+        dialog.show()
     
     def delete_selected_split(self):
         """Delete the selected split transaction"""

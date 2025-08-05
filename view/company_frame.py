@@ -1491,6 +1491,8 @@ class CompanyFrame(ResponsiveFrame):
                 transaction_data=transaction,
                 callback=self.refresh_after_split
             )
+            # Show the dialog
+            dialog.show()
         except ImportError as e:
             messagebox.showerror("Error", f"Split transaction feature not available: {str(e)}")
         except Exception as e:

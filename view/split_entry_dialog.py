@@ -68,11 +68,13 @@ class SplitEntryDialog:
                 return f"{self.currency_symbol}{amount:,.2f}"
             else:
                 return f"{amount:,.2f}"
-        
+
+    def show(self):
+        """Create and show the dialog"""
         # Create and show dialog
         self.create_dialog()
         self.load_data()
-        
+
         if self.transaction_data:
             self.load_from_transaction()
         elif self.split_transaction_id:
