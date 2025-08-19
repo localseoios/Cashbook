@@ -1286,7 +1286,40 @@ class CompanyFrame(ResponsiveFrame):
         self.filter_transactions()
 
     def add_transaction(self):
-        """Show dialog to add a new transaction"""
+        """Show improved dialog to add a new transaction"""
+        try:
+            from view.improved_transaction_dialog import ImprovedTransactionDialog
+
+            dialog = ImprovedTransactionDialog(
+                parent=self,
+                transaction_manager=self.transaction_manager,
+                mode="add"
+            )
+
+            result = dialog.show()
+
+            if result and result['action'] == 'added':
+                # Refresh the transaction list
+                self.load_transactions()
+                self.update_summary()
+
+                # Show success message
+                transaction_id = result['transaction_id']
+                data = result['data']
+                self.status_var.set(f"✅ Added new {data['type']} transaction (ID: {transaction_id})")
+
+                # If no category was assigned, mention auto-categorization
+                if not data['category_id']:
+                    self.status_var.set(f"✅ Added transaction (ID: {transaction_id}) - Auto-categorization may suggest categories")
+
+        except ImportError:
+            # Fallback to original dialog if import fails
+            self._add_transaction_fallback()
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open add transaction dialog: {str(e)}")
+
+    def _add_transaction_fallback(self):
+        """Fallback add transaction dialog (original implementation)"""
         # Create a new toplevel window
         add_window = tk.Toplevel(self)
         add_window.title("Add Transaction")
@@ -1902,6 +1935,36 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showerror("Error", f"Failed to get transaction details: {str(e)}")
             return
 
+        try:
+            from view.improved_transaction_dialog import ImprovedTransactionDialog
+
+            dialog = ImprovedTransactionDialog(
+                parent=self,
+                transaction_manager=self.transaction_manager,
+                mode="edit",
+                transaction_data=transaction
+            )
+
+            result = dialog.show()
+
+            if result and result['action'] == 'updated':
+                # Refresh the transaction list
+                self.load_transactions()
+                self.update_summary()
+
+                # Show success message
+                updated_id = result['transaction_id']
+                data = result['data']
+                self.status_var.set(f"✅ Updated transaction {updated_id} ({data['type']})")
+
+        except ImportError:
+            # Fallback to original dialog if import fails
+            self._edit_transaction_fallback(transaction)
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open edit transaction dialog: {str(e)}")
+
+    def _edit_transaction_fallback(self, transaction):
+        """Fallback edit transaction dialog (original implementation)"""
         # Create a new toplevel window
         edit_window = tk.Toplevel(self)
         edit_window.title("Edit Transaction")
