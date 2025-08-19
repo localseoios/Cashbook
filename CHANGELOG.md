@@ -1,5 +1,74 @@
 # Cashbook Application Update Log
 
+## August 5, 2025 - Version 2.5.0
+
+**MAJOR: Split Transaction Functionality, Company Management Fixes & Import Enhancements**
+
+- **Split Transaction Functionality Restored**: Completely fixed split transaction feature with proper dialog creation and display across all interfaces
+- **Company Registry Cleanup**: Resolved orphaned company entries causing incorrect counts and non-existent companies appearing in admin panel
+- **Enhanced Import Process**: Added intelligent account selection for transaction imports with user-friendly dialogs for single/multiple account scenarios
+- **Category Management Fixes**: Fixed category display issues in management table with proper color representation and edit/delete functionality
+- **Company Card Visual Improvements**: Restored professional company card appearance with subtle category-based background colors and proper styling
+- **System Status Accuracy**: Fixed admin panel system status to show correct company counts using registry instead of file-based counting
+
+**Split Transaction System Restoration**:
+
+- **Dialog Architecture Fix**: Resolved critical structural issue where SplitEntryDialog creation code was misplaced inside format_currency method
+- **Proper Dialog Display**: Implemented separate show() method for dialog creation, ensuring dialogs appear when triggered
+- **Context Menu Integration**: Fixed right-click "Split Transaction" option in transaction tables to properly open split dialog
+- **Split Management Interface**: Restored "New Split Transaction" button functionality in Split Transaction Management screen
+- **Database Table Verification**: Ensured all company databases have required split_transactions and split_transaction_lines tables
+- **Complete CRUD Operations**: Full create, read, update, delete functionality for split transactions across all interfaces
+
+**Company Management Enhancements**:
+
+- **Registry Synchronization**: Implemented comprehensive company registry cleanup to remove orphaned entries pointing to deleted database files
+- **Accurate Company Counting**: Updated system status and admin panel to use company registry for accurate counts instead of file-based counting
+- **Company Card Display Fix**: Resolved 'created_date' field errors by properly mapping registry 'created_at' field to display format
+- **Visual Appeal Restoration**: Restored professional company card styling with ttk.Frame, proper padding, and category-based subtle background colors
+- **Category Color Integration**: Enhanced company cards with subtle background shading based on assigned category colors for better visual organization
+
+**Import Transaction Improvements**:
+
+- **Intelligent Account Selection**: Enhanced import process to ask users which account to use instead of automatically creating accounts
+- **Smart Account Handling**: Different dialog flows for no accounts (offer to create), single account (confirmation), and multiple accounts (selection dialog)
+- **Professional Selection Interface**: Account selection dialog shows account name, type, currency, and balance for informed decision-making
+- **User Control Enhancement**: Full user control over import destination with ability to cancel if no suitable account selected
+- **Account Creation Options**: Option to create default account during import if no accounts exist in company
+
+**Category Management Fixes**:
+
+- **Table Display Resolution**: Fixed category management table to properly display all 8 default categories with correct data structure
+- **Color Representation**: Changed from generic dots to actual hex color codes for clear color identification in management table
+- **Edit/Delete Functionality**: Restored proper category selection, editing, and deletion operations with correct data retrieval
+- **Hidden ID Column**: Implemented proper treeview structure with hidden ID column for data storage while maintaining clean user interface
+- **Error Handling**: Enhanced error handling for category operations with proper exception management and user feedback
+
+**User Interface Improvements**:
+
+- **Filter System Simplification**: Removed unnecessary currency filter from company management, keeping only category filter for cleaner interface
+- **Professional Styling**: Consistent ttk.Frame usage across company cards with proper visual hierarchy and spacing
+- **Category Color Backgrounds**: Subtle category-based background colors (95% white, 5% category color) for visual organization without overwhelming interface
+- **Clean Filter Interface**: Inline filter controls without emojis for professional appearance with manual "Apply Filter" button
+- **Responsive Design**: Proper grid configuration and responsive layout for company cards and management interfaces
+
+**Critical Bug Fixes**:
+
+- **Split Dialog Creation**: Fixed critical bug where split transaction dialogs were never created due to misplaced initialization code
+- **Orphaned Entry Cleanup**: Removed orphaned "Agro" company entry from registry that pointed to non-existent database file
+- **System Status Accuracy**: Fixed admin panel showing incorrect company count (4 instead of actual 2) by using registry-based counting
+- **Category Selection Errors**: Resolved "Invalid column index category_id" errors in category management through proper column structure
+- **Company Card Errors**: Fixed "created_date" field errors by properly accessing "created_at" field from company registry
+- **Status Variable Errors**: Removed undefined status_var references causing crashes in company filtering operations
+
+**Technical Improvements**:
+
+- **Database Structure Validation**: Comprehensive validation and creation of missing split transaction tables across all company databases
+- **Registry-Based Operations**: Migrated from file-based to registry-based company management for better data consistency
+- **Proper Field Mapping**: Correct mapping between registry fields (created_at) and display requirements (created_date)
+- **Enhanced Error Handling**: Improved error handling across split transactions, company management, and import operations
+- **Code Structure Cleanup**: Fixed method structure issues and proper separation of concerns in dialog creation and display
+
 ## July 25, 2025 - Version 2.4.0
 
 **MAJOR: Settings Consolidation, Admin Panel Enhancements & Currency Display Improvements**

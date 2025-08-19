@@ -1462,17 +1462,27 @@ class AdminFrame(ResponsiveFrame):
             self._load_companies_fallback()
 
     def _load_companies_fallback(self):
-        """Fallback method to load companies without filters"""
+        """Fallback method to load companies without filters - now uses registry"""
         # Clear existing cards
         for widget in self.company_frame.winfo_children():
             widget.destroy()
 
         try:
-            excluded_files = ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']
-            db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+            # Use registry instead of file listing
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            companies = company_registry.get_all_companies()
+
+            # Filter to only companies with existing database files
+            valid_companies = []
+            for company in companies:
+                company_name = company['name']
+                db_file = f"{company_name.lower().replace(' ', '_')}.db"
+                if os.path.exists(db_file):
+                    valid_companies.append(company)
             
             # Calculate optimal number of columns based on company count and available space
-            company_count = len(db_files)
+            company_count = len(valid_companies)
             if company_count <= 2:
                 cols_per_row = company_count if company_count > 0 else 1
             elif company_count <= 4:
@@ -1481,49 +1491,21 @@ class AdminFrame(ResponsiveFrame):
                 cols_per_row = 3
             else:
                 cols_per_row = 3
-            
+
             # Configure grid for responsive cards
             for i in range(cols_per_row):
                 self.company_frame.grid_columnconfigure(i, weight=1)
-            
+
             row = 0
             col = 0
-            
-            for db_file in db_files:
-                # Extract company name from filename
-                company_name = db_file.replace('.db', '').replace('_', ' ').title()
-                
-                try:
-                    # Connect to individual company database to get metadata
-                    conn = sqlite3.connect(db_file)
-                    cursor = conn.cursor()
-                    
-                    # Get creation date from metadata table
-                    cursor.execute("SELECT value FROM metadata WHERE key = 'created_date'")
-                    created_result = cursor.fetchone()
-                    created_date = created_result[0][:10] if created_result else "Unknown"
-                    
-                    # Get database size
-                    db_size = f"{os.path.getsize(db_file) / (1024*1024):.1f} MB"
-                    
-                    # Get transaction count
-                    cursor.execute("SELECT COUNT(*) FROM transactions")
-                    tx_count = cursor.fetchone()[0]
-                    
-                    conn.close()
-                    
-                    # Create company card
-                    self.create_company_card(company_name, created_date, db_size, tx_count, row, col)
-                    
-                except Exception as e:
-                    # If metadata is not available, use fallback values
-                    self.create_company_card(company_name, "Unknown", "Unknown", 0, row, col)
-                
-                # Update grid position
-                col += 1
-                if col >= cols_per_row:
-                    col = 0
-                    row += 1
+
+            for company in valid_companies:
+                # Create company card using registry data
+                if self.create_company_card_from_registry(company, row, col):
+                    col += 1
+                    if col >= cols_per_row:
+                        col = 0
+                        row += 1
                 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load companies: {str(e)}")
@@ -1808,46 +1790,59 @@ class AdminFrame(ResponsiveFrame):
         for i in range(cols_per_row):
             self.company_frame.grid_columnconfigure(i, weight=1)
 
-        # Display companies
+        # Display companies (only those with existing database files)
         row = 0
         col = 0
+        cards_created = 0
         for company in companies:
-            # Create company card using registry data
-            self.create_company_card_from_registry(company, row, col)
+            # Create company card using registry data (only if database exists)
+            if self.create_company_card_from_registry(company, row, col):
+                cards_created += 1
+                col += 1
+                if col >= cols_per_row:
+                    col = 0
+                    row += 1
 
-            col += 1
-            if col >= cols_per_row:
-                col = 0
-                row += 1
-
-        # Update status (optional - could add status bar later if needed)
-        filtered_count = len(companies)
-        print(f"Displaying {filtered_count} of {total_count} companies")
+        # Update status and show message if some companies were skipped
+        if cards_created < len(companies):
+            skipped_count = len(companies) - cards_created
+            print(f"Displaying {cards_created} companies, skipped {skipped_count} (missing database files)")
+            # Optionally show a message to user about cleanup
+            if skipped_count > 0:
+                self.cleanup_orphaned_registry_entries()
+        else:
+            print(f"Displaying {cards_created} of {total_count} companies")
 
     def create_company_card_from_registry(self, company, row, col):
-        """Create company card from registry data"""
+        """Create company card from registry data - only if database file exists"""
         try:
+            company_name = company['name']
+            # Check if database file exists
+            db_file = f"{company_name.lower().replace(' ', '_')}.db"
+
+            # Only create card if database file exists
+            if not os.path.exists(db_file):
+                print(f"Warning: Database file {db_file} not found for company {company_name}")
+                return False  # Don't create card for non-existent database
+
             # Get company stats
             db_size = "Unknown"
             tx_count = 0
 
             # Try to get actual stats
             try:
-                company_name = company['name']
-                # Check if database file exists
-                db_file = f"{company_name.lower().replace(' ', '_')}.db"
-                if os.path.exists(db_file):
-                    db_size = f"{os.path.getsize(db_file) / (1024*1024):.1f} MB"
+                db_size = f"{os.path.getsize(db_file) / (1024*1024):.1f} MB"
 
-                    # Get transaction count
-                    import sqlite3
-                    conn = sqlite3.connect(db_file)
-                    cursor = conn.cursor()
-                    cursor.execute("SELECT COUNT(*) FROM transactions")
-                    tx_count = cursor.fetchone()[0]
-                    conn.close()
-            except:
-                pass
+                # Get transaction count
+                import sqlite3
+                conn = sqlite3.connect(db_file)
+                cursor = conn.cursor()
+                cursor.execute("SELECT COUNT(*) FROM transactions")
+                tx_count = cursor.fetchone()[0]
+                conn.close()
+            except Exception as e:
+                print(f"Error getting stats for {company_name}: {e}")
+                # Still create card but with default values
 
             # Create the card using existing method
             # Use created_at field from registry, format it properly
@@ -1865,9 +1860,41 @@ class AdminFrame(ResponsiveFrame):
 
             self.create_company_card(company['name'], created_date,
                                    db_size, tx_count, row, col)
+            return True  # Card created successfully
 
         except Exception as e:
             print(f"Error creating company card from registry: {e}")
+            return False  # Card creation failed
+
+    def cleanup_orphaned_registry_entries(self):
+        """Remove registry entries for companies whose database files don't exist"""
+        try:
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            companies = company_registry.get_all_companies()
+
+            orphaned_companies = []
+            for company in companies:
+                company_name = company['name']
+                db_file = f"{company_name.lower().replace(' ', '_')}.db"
+
+                if not os.path.exists(db_file):
+                    orphaned_companies.append(company)
+
+            if orphaned_companies:
+                print(f"Found {len(orphaned_companies)} orphaned registry entries")
+                for company in orphaned_companies:
+                    try:
+                        company_registry.delete_company(company['id'])
+                        print(f"Removed orphaned registry entry for: {company['name']}")
+                    except Exception as e:
+                        print(f"Error removing orphaned entry for {company['name']}: {e}")
+
+                # Update sidebar stats after cleanup
+                self.update_sidebar_stats()
+
+        except Exception as e:
+            print(f"Error during registry cleanup: {e}")
 
     def open_company_dashboard_by_name(self, company_name):
         """Open company dashboard by name using main app system"""
@@ -1916,8 +1943,8 @@ class AdminFrame(ResponsiveFrame):
         dialog.show()
     
     def delete_company_by_name(self, company_name):
-        """Delete company by name"""
-        if messagebox.askyesno("Confirm Deletion", 
+        """Delete company by name - removes both database file and registry entry"""
+        if messagebox.askyesno("Confirm Deletion",
                               f"Are you sure you want to delete company '{company_name}'?\n\n" +
                               "This will permanently delete all company data including:\n" +
                               "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
@@ -1925,16 +1952,41 @@ class AdminFrame(ResponsiveFrame):
             try:
                 # Get company database file
                 company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
-                
+
+                # Remove from registry first
+                try:
+                    from model.company_registry import CompanyRegistry
+                    company_registry = CompanyRegistry(self.db.users_db)
+                    companies = company_registry.get_all_companies()
+
+                    # Find the company in registry
+                    company_id = None
+                    for company in companies:
+                        if company['name'] == company_name:
+                            company_id = company['id']
+                            break
+
+                    if company_id:
+                        company_registry.delete_company(company_id)
+                        print(f"Removed company '{company_name}' from registry")
+                    else:
+                        print(f"Company '{company_name}' not found in registry")
+
+                except Exception as e:
+                    print(f"Error removing from registry: {e}")
+                    # Continue with file deletion even if registry removal fails
+
                 # Delete the database file
                 if os.path.exists(company_db_filename):
                     os.remove(company_db_filename)
-                    messagebox.showinfo("Success", f"Company '{company_name}' deleted successfully!")
-                    self.load_companies()
-                    self.update_sidebar_stats()
+                    print(f"Deleted database file: {company_db_filename}")
                 else:
-                    messagebox.showwarning("Warning", f"Company database file not found: {company_db_filename}")
-                    
+                    print(f"Database file not found: {company_db_filename}")
+
+                messagebox.showinfo("Success", f"Company '{company_name}' deleted successfully!")
+                self.load_companies()
+                self.update_sidebar_stats()
+
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
     
@@ -4766,10 +4818,10 @@ class AdminFrame(ResponsiveFrame):
         
         # Get version info
         try:
-            version_info = VersionInfo()
-            app_version = f"{version_info.version} ({version_info.build_date})"
+            from version_info import VersionInfo
+            app_version = f"{VersionInfo.get_version_string()} ({VersionInfo.get_build_info()['build_date']})"
         except:
-            app_version = "1.0.0"
+            app_version = "2.5.0"
         
         # Version information
         version_frame = ttk.Frame(info_grid)
