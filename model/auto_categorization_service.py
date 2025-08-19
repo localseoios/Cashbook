@@ -77,12 +77,12 @@ class AutoCategorizationService:
                 if t.get('similarity_score', 0) >= self.min_similarity_for_suggestion
             ]
 
-            # Only proceed if we have enough high-quality matches
-            if len(high_quality_similar) >= self.min_similar_transactions:
+            # Only proceed if we have enough high-quality matches (at least 2)
+            if len(high_quality_similar) >= 2:  # Explicitly require at least 2 matches
                 print(f"Found {len(high_quality_similar)} high-quality similar transactions (scores: {[f'{t.get('similarity_score', 0):.2f}' for t in high_quality_similar[:3]]})")
                 self._handle_similar_transactions(transaction_data, high_quality_similar)
             else:
-                print(f"Not enough high-quality similar transactions found. Found {len(similar_transactions)} total, {len(high_quality_similar)} high-quality (need {self.min_similar_transactions})")
+                print(f"Not enough high-quality similar transactions found. Found {len(similar_transactions)} total, {len(high_quality_similar)} high-quality (need at least 2)")
                 
         except Exception as e:
             print(f"Error in auto-categorization: {str(e)}")
@@ -111,12 +111,14 @@ class AutoCategorizationService:
             # Group similar transactions
             groups = self.similarity_engine.group_similar_transactions(transactions)
             
-            # Process each group
+            # Process each group (require at least 2 transactions)
             for group_key, group_transactions in groups.items():
-                if len(group_transactions) >= self.min_similar_transactions:
+                if len(group_transactions) >= 2:  # Explicitly require at least 2 transactions
                     # Use the first transaction as representative
                     representative = group_transactions[0]
-                    self._handle_similar_transactions(representative, group_transactions[1:])
+                    similar_in_group = group_transactions[1:]  # Other transactions in the group
+                    if len(similar_in_group) >= 1:  # At least 1 other similar transaction
+                        self._handle_similar_transactions(representative, similar_in_group)
                     
         except Exception as e:
             print(f"Error in batch auto-categorization: {str(e)}")
@@ -171,7 +173,22 @@ class AutoCategorizationService:
     
     def _trigger_categorization_suggestion(self, target_transaction: Dict, similar_transactions: List[Dict]):
         """Trigger categorization suggestion dialog"""
-        
+
+        # Ensure similarity scores are preserved in the similar transactions
+        for transaction in similar_transactions:
+            if 'similarity_score' not in transaction:
+                # Recalculate similarity if missing
+                similarity = self.similarity_engine._calculate_similarity(
+                    target_transaction.get('description', ''),
+                    target_transaction.get('type', ''),
+                    target_transaction.get('amount', 0),
+                    transaction.get('description', ''),
+                    transaction.get('type', ''),
+                    transaction.get('amount', 0)
+                )
+                transaction['similarity_score'] = similarity
+                print(f"Debug: Recalculated similarity for {transaction.get('description', 'Unknown')}: {similarity:.3f}")
+
         suggestion_data = {
             'target_transaction': target_transaction,
             'similar_transactions': similar_transactions,

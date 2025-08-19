@@ -21,7 +21,17 @@ class CategorizationSuggestionDialog:
         self.similar_transactions = suggestion_data['similar_transactions']
         self.suggested_patterns = suggestion_data['suggested_patterns']
         self.available_categories = suggestion_data['available_categories']
-        
+
+        # Validate that we have at least 2 similar transactions
+        if len(self.similar_transactions) < 2:
+            raise ValueError(f"Need at least 2 similar transactions, got {len(self.similar_transactions)}")
+
+        # Debug: Print similarity scores
+        print(f"Debug: Dialog created with {len(self.similar_transactions)} similar transactions:")
+        for i, t in enumerate(self.similar_transactions):
+            score = t.get('similarity_score', 0)
+            print(f"  {i+1}. {t.get('description', 'Unknown')} - Similarity: {score:.3f}")
+
         # Variables
         self.selected_category = tk.StringVar()
         self.create_rule_var = tk.BooleanVar(value=True)
@@ -34,16 +44,16 @@ class CategorizationSuggestionDialog:
         """Create the suggestion dialog"""
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("🤖 Smart Categorization Assistant")
-        self.dialog.geometry("800x600")
+        self.dialog.geometry("1000x700")  # Increased size
         self.dialog.resizable(True, True)
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center the dialog
         self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (800 // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (600 // 2)
-        self.dialog.geometry(f"800x600+{x}+{y}")
+        x = (self.dialog.winfo_screenwidth() // 2) - (1000 // 2)
+        y = (self.dialog.winfo_screenheight() // 2) - (700 // 2)
+        self.dialog.geometry(f"1000x700+{x}+{y}")
         
         # Main container
         main_frame = ttk.Frame(self.dialog, padding=20)
@@ -132,12 +142,15 @@ class CategorizationSuggestionDialog:
         
     def create_similar_transactions_list(self, parent):
         """Create similar transactions list with proper scrolling"""
-        # Info label
+        # Info label with better explanation
         count = len(self.similar_transactions)
+        new_desc = self.target_transaction.get('description', 'Unknown')
+
         info_label = ttk.Label(
             parent,
-            text=f"Found {count} similar transaction{'s' if count != 1 else ''}:",
-            font=("Segoe UI", 10, "bold")
+            text=f"Found {count} transaction{'s' if count != 1 else ''} similar to '{new_desc}':",
+            font=("Segoe UI", 10, "bold"),
+            wraplength=450
         )
         info_label.pack(anchor="w", pady=(0, 10))
 
@@ -242,11 +255,14 @@ class CategorizationSuggestionDialog:
         similarity = transaction.get('similarity_score', 0)
         similarity_percent = similarity * 100
 
+        # Debug: Print similarity value
+        print(f"Debug: Transaction {transaction.get('id')} similarity: {similarity} ({similarity_percent:.1f}%)")
+
         # Color code similarity
         if similarity >= 0.9:
             color = "darkgreen"
             icon = "🟢"
-        elif similarity >= 0.8:
+        elif similarity >= 0.75:
             color = "orange"
             icon = "🟡"
         else:
@@ -255,7 +271,7 @@ class CategorizationSuggestionDialog:
 
         similarity_frame = ttk.Frame(details_frame)
         similarity_frame.pack(fill="x", pady=(2, 0))
-        similarity_text = f"{icon} Similarity: {similarity_percent:.0f}%"
+        similarity_text = f"{icon} Similarity: {similarity_percent:.1f}%"
         ttk.Label(similarity_frame, text=similarity_text, font=("Segoe UI", 8, "bold"), foreground=color).pack(anchor="w")
         
     def create_categorization_options(self, parent):
