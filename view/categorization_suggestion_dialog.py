@@ -131,89 +131,132 @@ class CategorizationSuggestionDialog:
         details_frame.grid_columnconfigure(1, weight=1)
         
     def create_similar_transactions_list(self, parent):
-        """Create similar transactions list"""
+        """Create similar transactions list with proper scrolling"""
         # Info label
         count = len(self.similar_transactions)
         info_label = ttk.Label(
-            parent, 
+            parent,
             text=f"Found {count} similar transaction{'s' if count != 1 else ''}:",
             font=("Segoe UI", 10, "bold")
         )
         info_label.pack(anchor="w", pady=(0, 10))
-        
-        # Scrollable frame
-        canvas = tk.Canvas(parent, height=200)
-        scrollbar = ttk.Scrollbar(parent, orient="vertical", command=canvas.yview)
-        scrollable_frame = ttk.Frame(canvas)
-        
-        scrollable_frame.bind(
+
+        # Create container for scrollable area
+        scroll_container = ttk.Frame(parent)
+        scroll_container.pack(fill="both", expand=True, pady=(0, 10))
+
+        # Create canvas and scrollbar
+        canvas = tk.Canvas(scroll_container, height=250, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(scroll_container, orient="vertical", command=canvas.yview)
+        self.scrollable_frame = ttk.Frame(canvas)
+
+        # Configure scrolling
+        self.scrollable_frame.bind(
             "<Configure>",
             lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
         )
-        
-        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+
+        canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
         canvas.configure(yscrollcommand=scrollbar.set)
-        
-        # Add transactions
-        for i, transaction in enumerate(self.similar_transactions):
-            self.create_transaction_item(scrollable_frame, transaction, i)
-        
+
+        # Bind mousewheel to canvas
+        def _on_mousewheel(event):
+            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+
+        canvas.bind("<MouseWheel>", _on_mousewheel)
+
+        # Pack canvas and scrollbar
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
-        
-        # Select all button
+
+        # Add transactions to scrollable frame
+        for i, transaction in enumerate(self.similar_transactions):
+            self.create_transaction_item(self.scrollable_frame, transaction, i)
+
+        # Update scroll region after adding all items
+        self.scrollable_frame.update_idletasks()
+        canvas.configure(scrollregion=canvas.bbox("all"))
+
+        # Select all/none buttons
         select_frame = ttk.Frame(parent)
         select_frame.pack(fill="x", pady=(10, 0))
-        
+
         ttk.Button(
-            select_frame, 
-            text="✓ Select All", 
+            select_frame,
+            text="✓ Select All",
             command=self.select_all_transactions,
             bootstyle=INFO
         ).pack(side="left")
-        
+
         ttk.Button(
-            select_frame, 
-            text="✗ Select None", 
+            select_frame,
+            text="✗ Select None",
             command=self.select_no_transactions,
             bootstyle=SECONDARY
         ).pack(side="left", padx=(10, 0))
         
     def create_transaction_item(self, parent, transaction, index):
-        """Create a single transaction item"""
-        # Frame for this transaction
-        item_frame = ttk.Frame(parent, relief="solid", borderwidth=1, padding=10)
-        item_frame.pack(fill="x", pady=2)
-        
+        """Create a single transaction item with better layout"""
+        # Frame for this transaction with better styling
+        item_frame = ttk.Frame(parent, relief="solid", borderwidth=1, padding=12)
+        item_frame.pack(fill="x", pady=3, padx=5)
+
         # Checkbox
         var = tk.BooleanVar(value=True)
         self.selected_transactions[transaction['id']] = var
-        
+
         checkbox = ttk.Checkbutton(item_frame, variable=var)
         checkbox.pack(side="left")
-        
+
         # Transaction details
         details_frame = ttk.Frame(item_frame)
-        details_frame.pack(side="left", fill="x", expand=True, padx=(10, 0))
-        
+        details_frame.pack(side="left", fill="x", expand=True, padx=(15, 0))
+
         # First row: Date and Amount
         row1 = ttk.Frame(details_frame)
         row1.pack(fill="x")
-        
-        ttk.Label(row1, text=transaction.get('date', 'N/A'), font=("Segoe UI", 9, "bold")).pack(side="left")
+
+        date_text = transaction.get('date', 'N/A')
+        ttk.Label(row1, text=f"📅 {date_text}", font=("Segoe UI", 9, "bold")).pack(side="left")
+
         amount = transaction.get('amount', 0)
-        ttk.Label(row1, text=f"${amount:,.2f}", font=("Segoe UI", 9, "bold")).pack(side="right")
-        
-        # Second row: Description
+        ttk.Label(row1, text=f"💰 ${amount:,.2f}", font=("Segoe UI", 9, "bold"), foreground="darkgreen").pack(side="right")
+
+        # Second row: Type (if available)
+        transaction_type = transaction.get('type', '')
+        if transaction_type:
+            type_frame = ttk.Frame(details_frame)
+            type_frame.pack(fill="x", pady=(2, 0))
+            ttk.Label(type_frame, text=f"🏷️ Type: {transaction_type}", font=("Segoe UI", 8), foreground="blue").pack(anchor="w")
+
+        # Third row: Description (with better wrapping)
         desc = transaction.get('description', 'N/A')
-        if len(desc) > 50:
-            desc = desc[:47] + "..."
-        ttk.Label(details_frame, text=desc, font=("Segoe UI", 8)).pack(anchor="w")
-        
-        # Third row: Similarity score
+        if len(desc) > 60:
+            desc = desc[:57] + "..."
+
+        desc_frame = ttk.Frame(details_frame)
+        desc_frame.pack(fill="x", pady=(2, 0))
+        ttk.Label(desc_frame, text=f"📝 {desc}", font=("Segoe UI", 9), wraplength=400).pack(anchor="w")
+
+        # Fourth row: Similarity score with better visualization
         similarity = transaction.get('similarity_score', 0)
-        similarity_text = f"Similarity: {similarity:.0%}"
-        ttk.Label(details_frame, text=similarity_text, font=("Segoe UI", 8), foreground="green").pack(anchor="w")
+        similarity_percent = similarity * 100
+
+        # Color code similarity
+        if similarity >= 0.9:
+            color = "darkgreen"
+            icon = "🟢"
+        elif similarity >= 0.8:
+            color = "orange"
+            icon = "🟡"
+        else:
+            color = "red"
+            icon = "🔴"
+
+        similarity_frame = ttk.Frame(details_frame)
+        similarity_frame.pack(fill="x", pady=(2, 0))
+        similarity_text = f"{icon} Similarity: {similarity_percent:.0f}%"
+        ttk.Label(similarity_frame, text=similarity_text, font=("Segoe UI", 8, "bold"), foreground=color).pack(anchor="w")
         
     def create_categorization_options(self, parent):
         """Create categorization options"""

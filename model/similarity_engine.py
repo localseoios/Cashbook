@@ -13,10 +13,11 @@ class SimilarityDetectionEngine:
     
     def __init__(self, db_path):
         self.db_path = db_path
-        self.similarity_threshold = 0.6  # Minimum similarity score to consider a match
+        self.similarity_threshold = 0.75  # Balanced threshold for precise but not too strict matching
         self.exact_match_score = 1.0
-        self.partial_match_score = 0.8
-        self.pattern_match_score = 0.7
+        self.partial_match_score = 0.9  # Higher score for partial matches
+        self.pattern_match_score = 0.8  # Higher score for pattern matches
+        self.min_partial_length = 4  # Minimum length for partial matches
         
     def find_similar_transactions(self, target_transaction: Dict, limit: int = 10) -> List[Dict]:
         """
@@ -36,21 +37,42 @@ class SimilarityDetectionEngine:
             
             # Get all transactions except the target (if it has an ID)
             target_id = target_transaction.get('id')
-            if target_id:
-                cursor.execute("""
-                    SELECT t.*, c.name as category_name 
-                    FROM transactions t
-                    LEFT JOIN categories c ON t.category_id = c.id
-                    WHERE t.id != ?
-                    ORDER BY t.date DESC
-                """, (target_id,))
+
+            # Check if categories table exists
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='categories'")
+            has_categories = cursor.fetchone() is not None
+
+            if has_categories:
+                if target_id:
+                    cursor.execute("""
+                        SELECT t.*, c.name as category_name
+                        FROM transactions t
+                        LEFT JOIN categories c ON t.category_id = c.id
+                        WHERE t.id != ?
+                        ORDER BY t.date DESC
+                    """, (target_id,))
+                else:
+                    cursor.execute("""
+                        SELECT t.*, c.name as category_name
+                        FROM transactions t
+                        LEFT JOIN categories c ON t.category_id = c.id
+                        ORDER BY t.date DESC
+                    """)
             else:
-                cursor.execute("""
-                    SELECT t.*, c.name as category_name 
-                    FROM transactions t
-                    LEFT JOIN categories c ON t.category_id = c.id
-                    ORDER BY t.date DESC
-                """)
+                # Fallback for databases without categories table
+                if target_id:
+                    cursor.execute("""
+                        SELECT t.*, NULL as category_name
+                        FROM transactions t
+                        WHERE t.id != ?
+                        ORDER BY t.date DESC
+                    """, (target_id,))
+                else:
+                    cursor.execute("""
+                        SELECT t.*, NULL as category_name
+                        FROM transactions t
+                        ORDER BY t.date DESC
+                    """)
             
             all_transactions = [dict(row) for row in cursor.fetchall()]
             conn.close()
@@ -83,54 +105,132 @@ class SimilarityDetectionEngine:
     
     def _calculate_similarity(self, desc1: str, type1: str, amount1: float,
                             desc2: str, type2: str, amount2: float) -> float:
-        """Calculate similarity score between two transactions"""
-        
+        """Calculate similarity score between two transactions with stricter matching"""
+
+        # Clean and normalize text
+        desc1_clean = self._clean_text(desc1)
+        desc2_clean = self._clean_text(desc2)
+        type1_clean = self._clean_text(type1)
+        type2_clean = self._clean_text(type2)
+
+        # If descriptions are too short, require exact match
+        if len(desc1_clean) < 5 or len(desc2_clean) < 5:
+            if desc1_clean != desc2_clean:
+                return 0.0
+
         # Initialize scores
         desc_score = 0.0
         type_score = 0.0
         amount_score = 0.0
-        
-        # Description similarity (weighted 50%)
-        desc_score = self._calculate_text_similarity(desc1, desc2)
-        
-        # Type similarity (weighted 30%)
-        type_score = self._calculate_text_similarity(type1, type2)
-        
-        # Amount similarity (weighted 20%)
+
+        # Description similarity (weighted 70% - more important)
+        desc_score = self._calculate_text_similarity_strict(desc1_clean, desc2_clean)
+
+        # Type similarity (weighted 20%)
+        type_score = self._calculate_text_similarity_strict(type1_clean, type2_clean)
+
+        # Amount similarity (weighted 10% - less important)
         if amount1 > 0 and amount2 > 0:
             amount_diff = abs(amount1 - amount2) / max(amount1, amount2)
-            amount_score = max(0, 1.0 - amount_diff)
-        
-        # Weighted final score
-        final_score = (desc_score * 0.5) + (type_score * 0.3) + (amount_score * 0.2)
-        
+            # Only consider amounts similar if within 50% of each other
+            if amount_diff <= 0.5:
+                amount_score = max(0, 1.0 - amount_diff)
+            else:
+                amount_score = 0.0
+
+        # Weighted final score with stricter requirements
+        final_score = (desc_score * 0.7) + (type_score * 0.2) + (amount_score * 0.1)
+
+        # Additional penalty for very different descriptions
+        if desc_score < 0.5:
+            final_score *= 0.5  # Reduce score significantly
+
         return final_score
+
+    def _clean_text(self, text: str) -> str:
+        """Clean and normalize text for comparison"""
+        if not text:
+            return ""
+
+        # Convert to lowercase and strip whitespace
+        cleaned = text.lower().strip()
+
+        # Remove extra spaces
+        import re
+        cleaned = re.sub(r'\s+', ' ', cleaned)
+
+        return cleaned
     
-    def _calculate_text_similarity(self, text1: str, text2: str) -> float:
-        """Calculate similarity between two text strings using multiple methods"""
-        
+    def _calculate_text_similarity_strict(self, text1: str, text2: str) -> float:
+        """Calculate similarity between two text strings with stricter matching"""
+
         if not text1 or not text2:
             return 0.0
-        
-        text1_lower = text1.lower()
-        text2_lower = text2.lower()
-        
-        # Exact match
-        if text1_lower == text2_lower:
+
+        # Exact match gets highest score
+        if text1 == text2:
             return self.exact_match_score
-        
-        # Check for substring matches
-        if text1_lower in text2_lower or text2_lower in text1_lower:
-            return self.partial_match_score
-        
-        # Sequence matching for similar patterns
-        sequence_score = SequenceMatcher(None, text1_lower, text2_lower).ratio()
-        
-        # Pattern-based matching (common prefixes, suffixes, keywords)
-        pattern_score = self._calculate_pattern_similarity(text1_lower, text2_lower)
-        
-        # Return the highest score
-        return max(sequence_score, pattern_score)
+
+        # Check for meaningful substring matches (minimum length required)
+        longer_text = text1 if len(text1) > len(text2) else text2
+        shorter_text = text2 if len(text1) > len(text2) else text1
+
+        # For partial matches, require minimum length and meaningful overlap
+        if len(shorter_text) >= self.min_partial_length:
+            if shorter_text in longer_text:
+                # Calculate overlap percentage
+                overlap_ratio = len(shorter_text) / len(longer_text)
+                if overlap_ratio >= 0.3:  # At least 30% overlap
+                    return self.partial_match_score
+
+        # Check for common prefix/suffix patterns (like "VILLA FONTAINE")
+        words1 = text1.split()
+        words2 = text2.split()
+
+        if len(words1) >= 2 and len(words2) >= 2:
+            # Check if first two words match (common company/brand names)
+            if words1[0] == words2[0] and words1[1] == words2[1]:
+                return self.partial_match_score
+
+        # Check for common meaningful words (not just any sequence match)
+        common_words_score = self._calculate_meaningful_word_similarity(text1, text2)
+        if common_words_score >= 0.5:  # More lenient for word similarity
+            return self.pattern_match_score * common_words_score  # Scale by actual similarity
+
+        # Use sequence matching for similar strings
+        sequence_score = SequenceMatcher(None, text1, text2).ratio()
+        if sequence_score >= 0.75:  # Reasonable threshold for sequence matching
+            return sequence_score * self.pattern_match_score
+
+        return 0.0  # No meaningful similarity found
+
+    def _calculate_meaningful_word_similarity(self, text1: str, text2: str) -> float:
+        """Calculate similarity based on meaningful words, not just any text"""
+        import re
+
+        # Extract meaningful words (3+ characters, not common words)
+        stop_words = {'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'ltd', 'inc', 'co'}
+
+        words1 = set(word for word in re.findall(r'\b\w{3,}\b', text1.lower()) if word not in stop_words)
+        words2 = set(word for word in re.findall(r'\b\w{3,}\b', text2.lower()) if word not in stop_words)
+
+        if not words1 or not words2:
+            return 0.0
+
+        # Calculate Jaccard similarity
+        intersection = len(words1.intersection(words2))
+        union = len(words1.union(words2))
+
+        if union == 0:
+            return 0.0
+
+        jaccard_score = intersection / union
+
+        # Require at least one meaningful word in common
+        if intersection == 0:
+            return 0.0
+
+        return jaccard_score
     
     def _calculate_pattern_similarity(self, text1: str, text2: str) -> float:
         """Calculate pattern-based similarity"""

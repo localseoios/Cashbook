@@ -19,9 +19,10 @@ class AutoCategorizationService:
         self.rules_engine = RulesEngine(db_path)
         self.category_model = Category(db_path)
         
-        # Configuration
+        # Configuration - balanced requirements
         self.min_similar_transactions = 2  # Minimum similar transactions to trigger suggestion
         self.auto_apply_threshold = 0.95   # Auto-apply if similarity is very high
+        self.min_similarity_for_suggestion = 0.75  # Minimum similarity to show suggestions (balanced)
         self.suggestion_callbacks = []     # Callbacks for UI notifications
         
         # State
@@ -65,13 +66,23 @@ class AutoCategorizationService:
                 self._update_transaction_category(transaction_id, category_id)
                 return
             
-            # Find similar transactions
+            # Find similar transactions with stricter filtering
             similar_transactions = self.similarity_engine.find_similar_transactions(
-                transaction_data, limit=20
+                transaction_data, limit=10  # Reduced limit for better quality
             )
-            
-            if len(similar_transactions) >= self.min_similar_transactions:
-                self._handle_similar_transactions(transaction_data, similar_transactions)
+
+            # Filter out transactions with low similarity scores
+            high_quality_similar = [
+                t for t in similar_transactions
+                if t.get('similarity_score', 0) >= self.min_similarity_for_suggestion
+            ]
+
+            # Only proceed if we have enough high-quality matches
+            if len(high_quality_similar) >= self.min_similar_transactions:
+                print(f"Found {len(high_quality_similar)} high-quality similar transactions (scores: {[f'{t.get('similarity_score', 0):.2f}' for t in high_quality_similar[:3]]})")
+                self._handle_similar_transactions(transaction_data, high_quality_similar)
+            else:
+                print(f"Not enough high-quality similar transactions found. Found {len(similar_transactions)} total, {len(high_quality_similar)} high-quality (need {self.min_similar_transactions})")
                 
         except Exception as e:
             print(f"Error in auto-categorization: {str(e)}")
