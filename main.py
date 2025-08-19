@@ -9,6 +9,7 @@ from ttkbootstrap.constants import *
 # Import our modules
 from model.database import Database
 from model.transaction import TransactionManager
+from model.service_manager import initialize_services
 from view.admin_frame import AdminFrame
 from view.client_frame import ClientFrame
 from view.company_frame import CompanyFrame
@@ -509,7 +510,10 @@ class CashbookApp:
         # Set current company and create transaction manager
         self.current_company = company_name
         self.transaction_manager = TransactionManager(db_name)
-        
+
+        # Initialize services for this company
+        initialize_services(db_name, self.main_app)
+
         # Log company selection activity
         if self.current_user:
             log_company_selection(self.current_user, company_name, self.db.users_db)

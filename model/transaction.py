@@ -27,6 +27,11 @@ class TransactionManager:
     def __init__(self, db_path):
         self.db_path = db_path
         self.connection = None
+        self.auto_categorization_service = None  # Will be set by the application
+
+    def set_auto_categorization_service(self, service):
+        """Set the auto-categorization service"""
+        self.auto_categorization_service = service
 
     def _get_connection(self):
         """Get a database connection with proper settings"""
@@ -107,6 +112,23 @@ class TransactionManager:
             self._update_account_balance(cursor, account_id)
 
             conn.commit()
+
+            # Trigger auto-categorization if service is available and transaction is uncategorized
+            if self.auto_categorization_service and not category_id:
+                try:
+                    transaction_data = {
+                        'id': transaction_id,
+                        'date': date,
+                        'amount': amount,
+                        'description': description,
+                        'type': type_name,
+                        'category_id': category_id
+                    }
+                    self.auto_categorization_service.process_new_transaction(transaction_id, transaction_data)
+                except Exception as e:
+                    # Don't fail the transaction if auto-categorization fails
+                    print(f"Auto-categorization failed: {str(e)}")
+
             return transaction_id
         except sqlite3.Error as e:
             if conn:

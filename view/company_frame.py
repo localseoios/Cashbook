@@ -9,6 +9,7 @@ from ttkbootstrap.tooltip import ToolTip
 
 from model.account import Account
 from model.category import Category
+from model.service_manager import setup_auto_categorization
 from view.components.date_picker import DatePicker
 from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedTour
 from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
@@ -52,6 +53,9 @@ class CompanyFrame(ResponsiveFrame):
         self.cached_transactions = []
 
         self.create_widgets()
+
+        # Setup auto-categorization service
+        setup_auto_categorization(self.transaction_manager, self)
 
         # Load data asynchronously to improve startup performance
         self.after_idle(self.load_initial_data)

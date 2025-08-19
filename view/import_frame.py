@@ -1380,8 +1380,17 @@ class ImportFrame(ResponsiveFrame):
                 result_message += f"⚠️ Duplicates skipped: {duplicate_count}\n"
             if error_count > 0:
                 result_message += f"❌ Errors: {error_count}\n"
-            
-            messagebox.showinfo("Import Complete", result_message)
+
+            # Add auto-categorization option
+            if imported_count > 0:
+                result_message += f"\n🤖 Smart Auto-Categorization is available!\n"
+                result_message += f"Would you like to automatically categorize similar transactions?"
+
+                response = messagebox.askyesno("Import Complete", result_message)
+                if response:
+                    self._trigger_manual_auto_categorization()
+            else:
+                messagebox.showinfo("Import Complete", result_message)
 
             # Close import frame first
             self.close_callback()
@@ -1393,6 +1402,34 @@ class ImportFrame(ResponsiveFrame):
         except Exception as e:
             self.progress_bar.stop()
             messagebox.showerror("Import Error", f"Error during import: {str(e)}")
+
+    def _trigger_manual_auto_categorization(self):
+        """Manually trigger auto-categorization for imported transactions"""
+        try:
+            from model.service_manager import get_service_manager
+
+            service_manager = get_service_manager()
+            auto_service = service_manager.get_auto_categorization_service() if service_manager else None
+
+            if auto_service:
+                # Get all uncategorized transactions
+                transactions = self.transaction_manager.get_transactions()
+                uncategorized_ids = [t['id'] for t in transactions if not t.get('category_id')]
+
+                if uncategorized_ids:
+                    print(f"Manually triggering auto-categorization for {len(uncategorized_ids)} transactions...")
+                    service_manager.process_imported_transactions(uncategorized_ids)
+                    messagebox.showinfo("Auto-Categorization",
+                                      f"🤖 Processing {len(uncategorized_ids)} transactions for auto-categorization.\n\n"
+                                      f"Similar transactions will be grouped and you'll be asked to categorize them.")
+                else:
+                    messagebox.showinfo("Auto-Categorization", "No uncategorized transactions found.")
+            else:
+                messagebox.showwarning("Auto-Categorization", "Auto-categorization service is not available.")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to trigger auto-categorization: {str(e)}")
+            print(f"Manual auto-categorization error: {e}")
 
     def validate_transaction_data(self, data):
         """Validate transaction data"""

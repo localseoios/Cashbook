@@ -1,0 +1,710 @@
+import tkinter as tk
+from tkinter import messagebox, simpledialog
+import ttkbootstrap as ttk
+from ttkbootstrap.constants import *
+
+from model.category import Category
+from model.rules_engine import RulesEngine
+from model.transaction import TransactionManager
+
+
+class SimpleRulesFrame(ttk.Frame):
+    """
+    Simplified rule management frame for non-technical users.
+    Focuses on easy understanding and basic operations.
+    """
+    
+    def __init__(self, parent, db_path, user_role="admin", close_callback=None):
+        super().__init__(parent)
+        self.db_path = db_path
+        self.user_role = user_role
+        self.close_callback = close_callback
+        self.title = "Smart Rules - Easy Management"
+        
+        # Initialize models
+        self.rules_engine = RulesEngine(db_path)
+        self.category_model = Category(db_path)
+        self.transaction_manager = TransactionManager(db_path)
+        
+        # Variables
+        self.selected_rule_id = None
+        
+        # Create UI
+        self.create_widgets()
+        self.load_rules()
+        self.load_categories()
+
+        # Configure minimum size
+        self.update_idletasks()
+        self.configure(width=900, height=600)
+    
+    def create_widgets(self):
+        """Create the simplified interface"""
+        # Main container
+        main_container = ttk.Frame(self, padding=20)
+        main_container.pack(fill="both", expand=True)
+        
+        # Header
+        self.create_header(main_container)
+        
+        # Content area
+        content_frame = ttk.Frame(main_container)
+        content_frame.pack(fill="both", expand=True, pady=(20, 0))
+        content_frame.grid_columnconfigure(0, weight=1)
+        content_frame.grid_rowconfigure(1, weight=1)
+        
+        # Info panel
+        self.create_info_panel(content_frame)
+        
+        # Rules list
+        self.create_rules_list(content_frame)
+        
+        # Action buttons
+        self.create_action_buttons(content_frame)
+        
+        # Bottom panel
+        self.create_bottom_panel(main_container)
+    
+    def create_header(self, parent):
+        """Create header section"""
+        header_frame = ttk.Frame(parent)
+        header_frame.pack(fill="x", pady=(0, 20))
+        
+        # Title
+        title_label = ttk.Label(
+            header_frame, 
+            text="🤖 Smart Rules Manager", 
+            font=("Segoe UI", 18, "bold")
+        )
+        title_label.pack(side="left")
+        
+        # Help button
+        help_btn = ttk.Button(
+            header_frame, 
+            text="❓ Help", 
+            command=self.show_help,
+            bootstyle=INFO
+        )
+        help_btn.pack(side="right")
+    
+    def create_info_panel(self, parent):
+        """Create information panel"""
+        info_frame = ttk.LabelFrame(parent, text="ℹ️ What are Smart Rules?", padding=15)
+        info_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
+        
+        info_text = (
+            "Smart Rules automatically categorize your transactions based on patterns. "
+            "For example, a rule can categorize all transactions containing 'VILLA FONTAINE' as 'Travel'. "
+            "Rules with 🤖 are created automatically, rules with 👤 are created manually."
+        )
+        
+        info_label = ttk.Label(
+            info_frame, 
+            text=info_text, 
+            wraplength=800,
+            font=("Segoe UI", 10)
+        )
+        info_label.pack()
+    
+    def create_rules_list(self, parent):
+        """Create simplified rules list"""
+        rules_frame = ttk.LabelFrame(parent, text="📋 Your Smart Rules", padding=15)
+        rules_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 15))
+        rules_frame.grid_columnconfigure(0, weight=1)
+        rules_frame.grid_rowconfigure(0, weight=1)
+        
+        # Rules treeview with simplified columns
+        columns = ("status", "type", "name", "pattern", "category", "matches")
+        self.rules_tree = ttk.Treeview(rules_frame, columns=columns, show="headings", height=12)
+        
+        # Configure columns with user-friendly headers
+        self.rules_tree.heading("status", text="✅ Active", anchor="center")
+        self.rules_tree.heading("type", text="🤖 Type", anchor="center")
+        self.rules_tree.heading("name", text="📝 Rule Name", anchor="w")
+        self.rules_tree.heading("pattern", text="🔍 Looks For", anchor="w")
+        self.rules_tree.heading("category", text="📂 Assigns Category", anchor="w")
+        self.rules_tree.heading("matches", text="📊 Used", anchor="center")
+        
+        self.rules_tree.column("status", width=60, anchor="center", stretch=False)
+        self.rules_tree.column("type", width=50, anchor="center", stretch=False)
+        self.rules_tree.column("name", width=180, anchor="w", stretch=True)
+        self.rules_tree.column("pattern", width=200, anchor="w", stretch=True)
+        self.rules_tree.column("category", width=150, anchor="w", stretch=False)
+        self.rules_tree.column("matches", width=80, anchor="center", stretch=False)
+        
+        # Add scrollbars
+        v_scrollbar = ttk.Scrollbar(rules_frame, orient="vertical", command=self.rules_tree.yview)
+        self.rules_tree.configure(yscrollcommand=v_scrollbar.set)
+        
+        self.rules_tree.grid(row=0, column=0, sticky="nsew")
+        v_scrollbar.grid(row=0, column=1, sticky="ns")
+        
+        # Bind events
+        self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_select)
+        self.rules_tree.bind("<Double-1>", self.toggle_rule_status)
+        self.rules_tree.bind("<Button-3>", self.show_context_menu)
+        
+        # Create context menu
+        self.create_context_menu()
+    
+    def create_action_buttons(self, parent):
+        """Create action buttons"""
+        button_frame = ttk.Frame(parent)
+        button_frame.grid(row=2, column=0, sticky="ew", pady=(0, 15))
+        
+        # Left side - Rule actions
+        left_buttons = ttk.Frame(button_frame)
+        left_buttons.pack(side="left")
+        
+        ttk.Button(
+            left_buttons, 
+            text="➕ Create New Rule", 
+            command=self.create_new_rule,
+            bootstyle=SUCCESS
+        ).pack(side="left", padx=(0, 10))
+        
+        ttk.Button(
+            left_buttons, 
+            text="✏️ Edit Selected", 
+            command=self.edit_selected_rule,
+            bootstyle=PRIMARY
+        ).pack(side="left", padx=(0, 10))
+        
+        ttk.Button(
+            left_buttons, 
+            text="🗑️ Delete Selected", 
+            command=self.delete_selected_rule,
+            bootstyle=DANGER
+        ).pack(side="left", padx=(0, 10))
+        
+        # Right side - Apply actions
+        right_buttons = ttk.Frame(button_frame)
+        right_buttons.pack(side="right")
+        
+        ttk.Button(
+            right_buttons, 
+            text="🚀 Apply All Rules", 
+            command=self.apply_all_rules,
+            bootstyle=WARNING
+        ).pack(side="left", padx=(10, 0))
+    
+    def create_bottom_panel(self, parent):
+        """Create bottom panel with statistics"""
+        bottom_frame = ttk.LabelFrame(parent, text="📊 Statistics", padding=15)
+        bottom_frame.pack(fill="x", pady=(20, 0))
+        
+        # Statistics labels
+        stats_frame = ttk.Frame(bottom_frame)
+        stats_frame.pack(fill="x")
+        
+        self.stats_label = ttk.Label(
+            stats_frame, 
+            text="Loading statistics...", 
+            font=("Segoe UI", 10)
+        )
+        self.stats_label.pack(side="left")
+        
+        # Refresh button
+        ttk.Button(
+            stats_frame, 
+            text="🔄 Refresh", 
+            command=self.refresh_all,
+            bootstyle=SECONDARY
+        ).pack(side="right")
+    
+    def create_context_menu(self):
+        """Create right-click context menu"""
+        self.context_menu = tk.Menu(self, tearoff=0)
+        self.context_menu.add_command(label="✅ Enable Rule", command=self.enable_selected_rule)
+        self.context_menu.add_command(label="❌ Disable Rule", command=self.disable_selected_rule)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="✏️ Edit Rule", command=self.edit_selected_rule)
+        self.context_menu.add_command(label="📊 View Statistics", command=self.show_rule_statistics)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="🗑️ Delete Rule", command=self.delete_selected_rule)
+    
+    def show_context_menu(self, event):
+        """Show context menu on right-click"""
+        item = self.rules_tree.identify_row(event.y)
+        if item:
+            self.rules_tree.selection_set(item)
+            self.context_menu.post(event.x_root, event.y_root)
+    
+    def load_rules(self):
+        """Load rules with simplified display"""
+        # Clear existing items
+        for item in self.rules_tree.get_children():
+            self.rules_tree.delete(item)
+        
+        try:
+            rules = self.rules_engine.get_all_rules()
+            
+            for rule in rules:
+                # Get category name
+                category_name = "Unknown"
+                if rule['category_id']:
+                    category = self.category_model.get_category(rule['category_id'])
+                    if category:
+                        category_name = category['name']
+                
+                # Determine rule type and status
+                rule_type = "🤖" if rule['name'].startswith('Auto:') else "👤"
+                status = "✅" if rule.get('is_active', 1) else "❌"
+                
+                # Calculate usage
+                matches = self._calculate_rule_usage(rule)
+                
+                # Simplify rule name for display
+                display_name = rule['name']
+                if display_name.startswith('Auto:'):
+                    display_name = display_name[5:].strip()  # Remove "Auto:" prefix
+                
+                # Color coding
+                tags = [str(rule['id'])]
+                if rule['name'].startswith('Auto:'):
+                    tags.append('auto_rule')
+                else:
+                    tags.append('manual_rule')
+                
+                if not rule.get('is_active', 1):
+                    tags.append('disabled_rule')
+                
+                self.rules_tree.insert("", "end", values=(
+                    status,
+                    rule_type,
+                    display_name,
+                    rule['pattern'],
+                    category_name,
+                    matches
+                ), tags=tuple(tags))
+            
+            # Configure visual styling
+            self.rules_tree.tag_configure('auto_rule', background='#e8f5e8')
+            self.rules_tree.tag_configure('manual_rule', background='#f0f8ff')
+            self.rules_tree.tag_configure('disabled_rule', foreground='gray')
+            
+            # Update statistics
+            self.update_statistics()
+                
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load rules: {str(e)}")
+    
+    def _calculate_rule_usage(self, rule):
+        """Calculate how many transactions use this rule"""
+        try:
+            transactions = self.transaction_manager.get_transactions()
+            matches = 0
+            
+            for transaction in transactions:
+                transaction_type = transaction.get('type', '')
+                description = transaction.get('description', '')
+                
+                # Test if this rule matches
+                is_match = (
+                    self.rules_engine.test_rule(
+                        pattern=rule['pattern'],
+                        description=transaction_type,
+                        is_regex=rule['is_regex'],
+                        is_case_sensitive=rule['is_case_sensitive']
+                    ) or
+                    self.rules_engine.test_rule(
+                        pattern=rule['pattern'],
+                        description=description,
+                        is_regex=rule['is_regex'],
+                        is_case_sensitive=rule['is_case_sensitive']
+                    )
+                )
+                
+                if is_match:
+                    matches += 1
+            
+            return f"{matches} times" if matches > 0 else "Not used"
+                
+        except Exception:
+            return "Unknown"
+
+    def load_categories(self):
+        """Load categories for dropdowns"""
+        try:
+            categories = self.category_model.get_all_categories()
+            self.categories = {cat['name']: cat['id'] for cat in categories}
+        except Exception as e:
+            print(f"Error loading categories: {e}")
+            self.categories = {}
+
+    def on_rule_select(self, event=None):
+        """Handle rule selection"""
+        selection = self.rules_tree.selection()
+        if selection:
+            item = selection[0]
+            rule_id = self.rules_tree.item(item, "tags")[0]
+            self.selected_rule_id = int(rule_id)
+
+    def toggle_rule_status(self, event=None):
+        """Toggle rule on/off with double-click"""
+        selection = self.rules_tree.selection()
+        if not selection:
+            return
+
+        try:
+            item = selection[0]
+            rule_id = int(self.rules_tree.item(item, "tags")[0])
+            values = self.rules_tree.item(item, "values")
+            current_status = values[0]  # Status column
+
+            # Toggle status
+            new_status = 0 if current_status == "✅" else 1
+            self._update_rule_status(rule_id, new_status)
+            self.load_rules()
+
+            status_text = "enabled" if new_status else "disabled"
+            messagebox.showinfo("Success", f"Rule {status_text} successfully!")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to toggle rule: {str(e)}")
+
+    def enable_selected_rule(self):
+        """Enable selected rule"""
+        self._set_rule_status(1)
+
+    def disable_selected_rule(self):
+        """Disable selected rule"""
+        self._set_rule_status(0)
+
+    def _set_rule_status(self, status):
+        """Set rule status"""
+        if not self.selected_rule_id:
+            messagebox.showwarning("Warning", "Please select a rule first")
+            return
+
+        try:
+            self._update_rule_status(self.selected_rule_id, status)
+            self.load_rules()
+
+            status_text = "enabled" if status else "disabled"
+            messagebox.showinfo("Success", f"Rule {status_text} successfully!")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to update rule: {str(e)}")
+
+    def _update_rule_status(self, rule_id, status):
+        """Update rule status in database"""
+        import sqlite3
+
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute("UPDATE import_rules SET is_active = ? WHERE id = ?", (status, rule_id))
+        conn.commit()
+        conn.close()
+
+    def create_new_rule(self):
+        """Create a new rule with simple dialog"""
+        dialog = SimpleRuleDialog(self, "Create New Rule", self.categories)
+        result = dialog.show()
+
+        if result:
+            try:
+                self.rules_engine.add_rule(
+                    name=result['name'],
+                    pattern=result['pattern'],
+                    category_id=result['category_id'],
+                    is_regex=False,
+                    is_case_sensitive=False,
+                    priority=5
+                )
+                self.load_rules()
+                messagebox.showinfo("Success", "Rule created successfully!")
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to create rule: {str(e)}")
+
+    def edit_selected_rule(self):
+        """Edit selected rule"""
+        if not self.selected_rule_id:
+            messagebox.showwarning("Warning", "Please select a rule to edit")
+            return
+
+        try:
+            # Get current rule data
+            rules = self.rules_engine.get_all_rules()
+            current_rule = next((r for r in rules if r['id'] == self.selected_rule_id), None)
+
+            if not current_rule:
+                messagebox.showerror("Error", "Rule not found")
+                return
+
+            dialog = SimpleRuleDialog(self, "Edit Rule", self.categories, current_rule)
+            result = dialog.show()
+
+            if result:
+                self.rules_engine.update_rule(
+                    rule_id=self.selected_rule_id,
+                    name=result['name'],
+                    pattern=result['pattern'],
+                    category_id=result['category_id'],
+                    is_regex=False,
+                    is_case_sensitive=False,
+                    priority=current_rule.get('priority', 5)
+                )
+                self.load_rules()
+                messagebox.showinfo("Success", "Rule updated successfully!")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to edit rule: {str(e)}")
+
+    def delete_selected_rule(self):
+        """Delete selected rule"""
+        if not self.selected_rule_id:
+            messagebox.showwarning("Warning", "Please select a rule to delete")
+            return
+
+        try:
+            selection = self.rules_tree.selection()
+            if selection:
+                values = self.rules_tree.item(selection[0], "values")
+                rule_name = values[2]  # Rule name column
+
+                if messagebox.askyesno("Confirm Delete", f"Are you sure you want to delete the rule '{rule_name}'?"):
+                    self.rules_engine.delete_rule(self.selected_rule_id)
+                    self.load_rules()
+                    messagebox.showinfo("Success", "Rule deleted successfully!")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to delete rule: {str(e)}")
+
+    def show_rule_statistics(self):
+        """Show statistics for selected rule"""
+        if not self.selected_rule_id:
+            messagebox.showwarning("Warning", "Please select a rule first")
+            return
+
+        try:
+            selection = self.rules_tree.selection()
+            if selection:
+                values = self.rules_tree.item(selection[0], "values")
+                rule_name = values[2]
+                pattern = values[3]
+                usage = values[5]
+
+                stats_text = f"Rule: {rule_name}\n"
+                stats_text += f"Pattern: {pattern}\n"
+                stats_text += f"Usage: {usage}\n\n"
+                stats_text += "This rule automatically categorizes transactions that match the pattern."
+
+                messagebox.showinfo("Rule Statistics", stats_text)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to show statistics: {str(e)}")
+
+    def apply_all_rules(self):
+        """Apply all rules to uncategorized transactions"""
+        if not messagebox.askyesno("Apply Rules",
+                                  "This will apply all active rules to uncategorized transactions. Continue?"):
+            return
+
+        try:
+            transactions = self.transaction_manager.get_transactions()
+            uncategorized = [t for t in transactions if not t.get('category_id')]
+
+            if not uncategorized:
+                messagebox.showinfo("Apply Rules", "No uncategorized transactions found.")
+                return
+
+            updated_count = 0
+            for transaction in uncategorized:
+                transaction_type = transaction.get('type', '')
+                description = transaction.get('description', '')
+
+                category_id = self.rules_engine.apply_rules(transaction_type, description)
+                if category_id:
+                    self.transaction_manager.update_transaction_category(transaction['id'], category_id)
+                    updated_count += 1
+
+            messagebox.showinfo("Success", f"Applied rules to {updated_count} transactions!")
+            self.load_rules()  # Refresh to update usage counts
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to apply rules: {str(e)}")
+
+    def update_statistics(self):
+        """Update statistics display"""
+        try:
+            rules = self.rules_engine.get_all_rules()
+            transactions = self.transaction_manager.get_transactions()
+
+            total_rules = len(rules)
+            active_rules = len([r for r in rules if r.get('is_active', 1)])
+            auto_rules = len([r for r in rules if r['name'].startswith('Auto:')])
+
+            total_transactions = len(transactions)
+            categorized = len([t for t in transactions if t.get('category_id')])
+
+            stats_text = f"📊 {total_rules} total rules ({active_rules} active, {auto_rules} automatic) • "
+            stats_text += f"📋 {categorized}/{total_transactions} transactions categorized"
+
+            if total_transactions > 0:
+                percentage = (categorized / total_transactions) * 100
+                stats_text += f" ({percentage:.1f}%)"
+
+            self.stats_label.config(text=stats_text)
+
+        except Exception as e:
+            self.stats_label.config(text="Error loading statistics")
+
+    def refresh_all(self):
+        """Refresh all data"""
+        self.load_rules()
+        self.load_categories()
+
+    def show_help(self):
+        """Show help dialog"""
+        help_text = """🤖 Smart Rules Help
+
+WHAT ARE SMART RULES?
+Smart Rules automatically categorize your transactions based on patterns you define.
+
+HOW TO USE:
+• Double-click a rule to enable/disable it
+• Right-click for more options
+• Green background = Automatic rules (🤖)
+• Blue background = Manual rules (👤)
+
+CREATING RULES:
+1. Click "Create New Rule"
+2. Enter a name (e.g., "Hotel Expenses")
+3. Enter what to look for (e.g., "VILLA FONTAINE")
+4. Choose the category to assign
+
+EXAMPLES:
+• Pattern "VILLA FONTAINE" → Category "Travel"
+• Pattern "AUTO ADVANCE" → Category "Transportation"
+• Pattern "POS" → Category "General Expenses"
+
+The system will automatically find transactions containing these patterns and categorize them!"""
+
+        messagebox.showinfo("Smart Rules Help", help_text)
+
+    def close_frame(self):
+        """Close the frame"""
+        if self.close_callback:
+            self.close_callback()
+        else:
+            self.destroy()
+
+
+class SimpleRuleDialog:
+    """Simple dialog for creating/editing rules"""
+
+    def __init__(self, parent, title, categories, existing_rule=None):
+        self.parent = parent
+        self.title = title
+        self.categories = categories
+        self.existing_rule = existing_rule
+        self.result = None
+
+    def show(self):
+        """Show the dialog and return result"""
+        self.dialog = tk.Toplevel(self.parent)
+        self.dialog.title(self.title)
+        self.dialog.geometry("500x400")
+        self.dialog.transient(self.parent)
+        self.dialog.grab_set()
+
+        # Center dialog
+        self.dialog.update_idletasks()
+        x = (self.dialog.winfo_screenwidth() // 2) - (500 // 2)
+        y = (self.dialog.winfo_screenheight() // 2) - (400 // 2)
+        self.dialog.geometry(f"500x400+{x}+{y}")
+
+        # Main frame
+        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Title
+        title_label = ttk.Label(main_frame, text=self.title, font=("Segoe UI", 14, "bold"))
+        title_label.pack(pady=(0, 20))
+
+        # Form
+        form_frame = ttk.Frame(main_frame)
+        form_frame.pack(fill="x", pady=(0, 20))
+
+        # Rule name
+        ttk.Label(form_frame, text="Rule Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.name_var = tk.StringVar()
+        name_entry = ttk.Entry(form_frame, textvariable=self.name_var, width=50)
+        name_entry.pack(fill="x", pady=(5, 15))
+
+        # Pattern
+        ttk.Label(form_frame, text="Look for this text in transactions:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.pattern_var = tk.StringVar()
+        pattern_entry = ttk.Entry(form_frame, textvariable=self.pattern_var, width=50)
+        pattern_entry.pack(fill="x", pady=(5, 15))
+
+        # Category
+        ttk.Label(form_frame, text="Assign to this category:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.category_var = tk.StringVar()
+        category_combo = ttk.Combobox(form_frame, textvariable=self.category_var,
+                                     values=list(self.categories.keys()), state="readonly")
+        category_combo.pack(fill="x", pady=(5, 15))
+
+        # Example
+        example_frame = ttk.LabelFrame(form_frame, text="💡 Example", padding=10)
+        example_frame.pack(fill="x", pady=(10, 0))
+
+        example_text = ("Example: If you enter 'VILLA FONTAINE' as the pattern, "
+                       "all transactions containing 'VILLA FONTAINE KOBE', 'VILLA FONTAINE TOKYO', etc. "
+                       "will be automatically categorized.")
+
+        ttk.Label(example_frame, text=example_text, wraplength=450, font=("Segoe UI", 9)).pack()
+
+        # Fill existing data if editing
+        if self.existing_rule:
+            self.name_var.set(self.existing_rule['name'])
+            self.pattern_var.set(self.existing_rule['pattern'])
+
+            # Find category name
+            for cat_name, cat_id in self.categories.items():
+                if cat_id == self.existing_rule['category_id']:
+                    self.category_var.set(cat_name)
+                    break
+
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x")
+
+        ttk.Button(button_frame, text="Cancel", command=self.cancel).pack(side="right", padx=(10, 0))
+        ttk.Button(button_frame, text="Save Rule", command=self.save, bootstyle=SUCCESS).pack(side="right")
+
+        # Focus on name entry
+        name_entry.focus_set()
+
+        # Wait for dialog
+        self.dialog.wait_window()
+        return self.result
+
+    def save(self):
+        """Save the rule"""
+        name = self.name_var.get().strip()
+        pattern = self.pattern_var.get().strip()
+        category_name = self.category_var.get()
+
+        if not name or not pattern or not category_name:
+            messagebox.showerror("Error", "Please fill in all fields")
+            return
+
+        category_id = self.categories.get(category_name)
+        if not category_id:
+            messagebox.showerror("Error", "Please select a valid category")
+            return
+
+        self.result = {
+            'name': name,
+            'pattern': pattern,
+            'category_id': category_id
+        }
+
+        self.dialog.destroy()
+
+    def cancel(self):
+        """Cancel the dialog"""
+        self.result = None
+        self.dialog.destroy()

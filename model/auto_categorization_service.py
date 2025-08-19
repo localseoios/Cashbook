@@ -1,0 +1,566 @@
+import sqlite3
+import threading
+import time
+from typing import Dict, List, Optional, Callable
+from model.similarity_engine import SimilarityDetectionEngine
+from model.rules_engine import RulesEngine
+from model.category import Category
+
+
+class AutoCategorizationService:
+    """
+    Background service for automatic transaction categorization.
+    Detects similar transactions and triggers user-friendly categorization suggestions.
+    """
+    
+    def __init__(self, db_path: str):
+        self.db_path = db_path
+        self.similarity_engine = SimilarityDetectionEngine(db_path)
+        self.rules_engine = RulesEngine(db_path)
+        self.category_model = Category(db_path)
+        
+        # Configuration
+        self.min_similar_transactions = 2  # Minimum similar transactions to trigger suggestion
+        self.auto_apply_threshold = 0.95   # Auto-apply if similarity is very high
+        self.suggestion_callbacks = []     # Callbacks for UI notifications
+        
+        # State
+        self.is_enabled = True
+        self.processing_queue = []
+        self.processing_lock = threading.Lock()
+        
+    def register_suggestion_callback(self, callback: Callable):
+        """Register a callback function for categorization suggestions"""
+        self.suggestion_callbacks.append(callback)
+    
+    def enable_service(self, enabled: bool = True):
+        """Enable or disable the auto-categorization service"""
+        self.is_enabled = enabled
+    
+    def process_new_transaction(self, transaction_id: int, transaction_data: Dict = None):
+        """
+        Process a newly added transaction for auto-categorization.
+        
+        Args:
+            transaction_id: ID of the new transaction
+            transaction_data: Optional transaction data to avoid database lookup
+        """
+        if not self.is_enabled:
+            return
+        
+        try:
+            # Get transaction data if not provided
+            if not transaction_data:
+                transaction_data = self._get_transaction_by_id(transaction_id)
+                if not transaction_data:
+                    return
+            
+            # Skip if already categorized
+            if transaction_data.get('category_id'):
+                return
+            
+            # Try existing rules first
+            category_id = self._apply_existing_rules(transaction_data)
+            if category_id:
+                self._update_transaction_category(transaction_id, category_id)
+                return
+            
+            # Find similar transactions
+            similar_transactions = self.similarity_engine.find_similar_transactions(
+                transaction_data, limit=20
+            )
+            
+            if len(similar_transactions) >= self.min_similar_transactions:
+                self._handle_similar_transactions(transaction_data, similar_transactions)
+                
+        except Exception as e:
+            print(f"Error in auto-categorization: {str(e)}")
+    
+    def process_imported_transactions(self, transaction_ids: List[int]):
+        """
+        Process multiple imported transactions for batch auto-categorization.
+        
+        Args:
+            transaction_ids: List of transaction IDs to process
+        """
+        if not self.is_enabled:
+            return
+        
+        try:
+            # Get all transactions
+            transactions = []
+            for tid in transaction_ids:
+                transaction_data = self._get_transaction_by_id(tid)
+                if transaction_data and not transaction_data.get('category_id'):
+                    transactions.append(transaction_data)
+            
+            if not transactions:
+                return
+            
+            # Group similar transactions
+            groups = self.similarity_engine.group_similar_transactions(transactions)
+            
+            # Process each group
+            for group_key, group_transactions in groups.items():
+                if len(group_transactions) >= self.min_similar_transactions:
+                    # Use the first transaction as representative
+                    representative = group_transactions[0]
+                    self._handle_similar_transactions(representative, group_transactions[1:])
+                    
+        except Exception as e:
+            print(f"Error in batch auto-categorization: {str(e)}")
+    
+    def _apply_existing_rules(self, transaction_data: Dict) -> Optional[int]:
+        """Apply existing rules to a transaction"""
+        try:
+            transaction_type = str(transaction_data.get('type', ''))
+            description = str(transaction_data.get('description', ''))
+            amount = transaction_data.get('amount', 0)
+            
+            return self.rules_engine.apply_rules(transaction_type, description, amount)
+            
+        except Exception:
+            return None
+    
+    def _handle_similar_transactions(self, target_transaction: Dict, similar_transactions: List[Dict]):
+        """Handle similar transactions found for a target transaction"""
+        
+        # Check if we should auto-apply based on high similarity
+        high_similarity_transactions = [
+            t for t in similar_transactions 
+            if t.get('similarity_score', 0) >= self.auto_apply_threshold
+        ]
+        
+        # Check if similar transactions have consistent categories
+        categorized_similar = [t for t in similar_transactions if t.get('category_id')]
+        
+        if categorized_similar:
+            # Find the most common category
+            category_counts = {}
+            for transaction in categorized_similar:
+                cat_id = transaction['category_id']
+                category_counts[cat_id] = category_counts.get(cat_id, 0) + 1
+            
+            # Get the most frequent category
+            most_common_category = max(category_counts.items(), key=lambda x: x[1])
+            category_id, count = most_common_category
+            
+            # Auto-apply if high confidence
+            confidence = count / len(categorized_similar)
+            if confidence >= 0.8 and len(high_similarity_transactions) >= 2:
+                # Auto-apply the category
+                target_id = target_transaction.get('id')
+                if target_id:
+                    self._update_transaction_category(target_id, category_id)
+                    self._create_auto_rule(target_transaction, category_id)
+                return
+        
+        # Trigger suggestion dialog for user input
+        self._trigger_categorization_suggestion(target_transaction, similar_transactions)
+    
+    def _trigger_categorization_suggestion(self, target_transaction: Dict, similar_transactions: List[Dict]):
+        """Trigger categorization suggestion dialog"""
+        
+        suggestion_data = {
+            'target_transaction': target_transaction,
+            'similar_transactions': similar_transactions,
+            'suggested_patterns': self.similarity_engine.suggest_category_patterns(
+                [target_transaction] + similar_transactions
+            ),
+            'available_categories': self._get_available_categories()
+        }
+        
+        # Notify all registered callbacks
+        for callback in self.suggestion_callbacks:
+            try:
+                callback(suggestion_data)
+            except Exception as e:
+                print(f"Error in suggestion callback: {str(e)}")
+    
+    def apply_categorization_choice(self, target_transaction_id: int, category_id: int, 
+                                  similar_transaction_ids: List[int], create_rule: bool = True,
+                                  rule_pattern: str = None):
+        """
+        Apply user's categorization choice to transactions and optionally create a rule.
+        
+        Args:
+            target_transaction_id: ID of the target transaction
+            category_id: Selected category ID
+            similar_transaction_ids: IDs of similar transactions to categorize
+            create_rule: Whether to create an automatic rule
+            rule_pattern: Custom pattern for the rule (if None, auto-generate)
+        """
+        try:
+            # Update target transaction
+            self._update_transaction_category(target_transaction_id, category_id)
+            
+            # Update similar transactions
+            for tid in similar_transaction_ids:
+                self._update_transaction_category(tid, category_id)
+            
+            # Create automatic rule if requested
+            if create_rule:
+                target_transaction = self._get_transaction_by_id(target_transaction_id)
+                if target_transaction:
+                    if rule_pattern:
+                        self._create_custom_rule(rule_pattern, category_id)
+                    else:
+                        self._create_auto_rule(target_transaction, category_id)
+                        
+        except Exception as e:
+            raise Exception(f"Error applying categorization choice: {str(e)}")
+    
+    def _create_auto_rule(self, transaction_data: Dict, category_id: int):
+        """Create an intelligent automatic rule based on transaction data"""
+        try:
+            description = str(transaction_data.get('description', '')).strip()
+            transaction_type = str(transaction_data.get('type', '')).strip()
+
+            # Get similar transactions to analyze patterns
+            similar_transactions = self.similarity_engine.find_similar_transactions(
+                transaction_data, limit=10
+            )
+
+            # Add the target transaction to the analysis
+            all_transactions = [transaction_data] + similar_transactions
+
+            # Generate intelligent patterns
+            patterns = self._generate_intelligent_patterns(all_transactions)
+
+            if not patterns:
+                # Fallback to simple pattern creation
+                patterns = self._generate_simple_patterns(transaction_data)
+
+            # Create the best pattern as a rule
+            if patterns:
+                best_pattern = patterns[0]  # Patterns are sorted by quality
+
+                # Check if similar rule already exists
+                if not self._rule_exists(best_pattern['pattern']):
+                    self.rules_engine.add_rule(
+                        name=best_pattern['name'],
+                        pattern=best_pattern['pattern'],
+                        category_id=category_id,
+                        is_regex=best_pattern.get('is_regex', False),
+                        is_case_sensitive=best_pattern.get('is_case_sensitive', False),
+                        priority=best_pattern.get('priority', 5)
+                    )
+
+        except Exception as e:
+            print(f"Error creating auto rule: {str(e)}")
+
+    def _generate_intelligent_patterns(self, transactions: List[Dict]) -> List[Dict]:
+        """Generate intelligent patterns from multiple transactions"""
+        patterns = []
+
+        if len(transactions) < 2:
+            return patterns
+
+        # Extract text data
+        descriptions = [str(t.get('description', '')) for t in transactions]
+        types = [str(t.get('type', '')) for t in transactions]
+
+        # Generate patterns for descriptions
+        desc_patterns = self._extract_common_patterns(descriptions, 'description')
+        patterns.extend(desc_patterns)
+
+        # Generate patterns for types
+        type_patterns = self._extract_common_patterns(types, 'type')
+        patterns.extend(type_patterns)
+
+        # Sort patterns by quality score
+        patterns.sort(key=lambda x: x['quality_score'], reverse=True)
+
+        return patterns[:3]  # Return top 3 patterns
+
+    def _extract_common_patterns(self, texts: List[str], field_type: str) -> List[Dict]:
+        """Extract common patterns from text data"""
+        patterns = []
+
+        if not texts or len(texts) < 2:
+            return patterns
+
+        # Remove empty texts
+        texts = [t.strip() for t in texts if t.strip()]
+        if len(texts) < 2:
+            return patterns
+
+        # Find exact matches
+        exact_matches = self._find_exact_matches(texts)
+        for match in exact_matches:
+            patterns.append({
+                'pattern': match,
+                'name': f"Auto: {match[:30]}",
+                'field_type': field_type,
+                'quality_score': 0.9,
+                'is_regex': False,
+                'is_case_sensitive': False,
+                'priority': 7
+            })
+
+        # Find prefix patterns
+        prefix_patterns = self._find_prefix_patterns(texts)
+        for pattern in prefix_patterns:
+            if len(pattern) >= 4:  # Minimum meaningful prefix
+                patterns.append({
+                    'pattern': f"{pattern}*",
+                    'name': f"Auto: {pattern}*",
+                    'field_type': field_type,
+                    'quality_score': 0.8,
+                    'is_regex': True,
+                    'is_case_sensitive': False,
+                    'priority': 6
+                })
+
+        # Find keyword patterns
+        keyword_patterns = self._find_keyword_patterns(texts)
+        for pattern in keyword_patterns:
+            patterns.append({
+                'pattern': f".*{pattern}.*",
+                'name': f"Auto: Contains '{pattern}'",
+                'field_type': field_type,
+                'quality_score': 0.7,
+                'is_regex': True,
+                'is_case_sensitive': False,
+                'priority': 5
+            })
+
+        return patterns
+
+    def _find_exact_matches(self, texts: List[str]) -> List[str]:
+        """Find exact matches across all texts"""
+        if not texts:
+            return []
+
+        # Count occurrences of each text
+        text_counts = {}
+        for text in texts:
+            text_lower = text.lower()
+            text_counts[text_lower] = text_counts.get(text_lower, 0) + 1
+
+        # Return texts that appear more than once
+        matches = []
+        for text, count in text_counts.items():
+            if count > 1 and len(text) >= 3:
+                # Return the original case version
+                for original in texts:
+                    if original.lower() == text:
+                        matches.append(original)
+                        break
+
+        return matches
+
+    def _find_prefix_patterns(self, texts: List[str]) -> List[str]:
+        """Find common prefixes in texts"""
+        if len(texts) < 2:
+            return []
+
+        prefixes = []
+
+        # Compare each pair of texts
+        for i, text1 in enumerate(texts):
+            for text2 in texts[i+1:]:
+                # Find common prefix
+                prefix = ""
+                for j in range(min(len(text1), len(text2))):
+                    if text1[j].lower() == text2[j].lower():
+                        prefix += text1[j]
+                    else:
+                        break
+
+                # Add meaningful prefixes
+                if len(prefix) >= 4 and prefix.strip():
+                    prefixes.append(prefix.strip())
+
+        # Return unique prefixes
+        return list(set(prefixes))
+
+    def _find_keyword_patterns(self, texts: List[str]) -> List[str]:
+        """Find common keywords in texts"""
+        import re
+
+        # Extract words from all texts
+        all_words = []
+        for text in texts:
+            words = re.findall(r'\b\w+\b', text.lower())
+            all_words.extend(words)
+
+        # Count word occurrences
+        word_counts = {}
+        for word in all_words:
+            if len(word) >= 3:  # Minimum word length
+                word_counts[word] = word_counts.get(word, 0) + 1
+
+        # Find words that appear in multiple texts
+        keywords = []
+        for word, count in word_counts.items():
+            if count > 1 and word not in ['the', 'and', 'or', 'but', 'for', 'with', 'from']:
+                keywords.append(word)
+
+        return keywords[:5]  # Return top 5 keywords
+
+    def _generate_simple_patterns(self, transaction_data: Dict) -> List[Dict]:
+        """Generate simple patterns as fallback"""
+        patterns = []
+
+        description = str(transaction_data.get('description', '')).strip()
+        transaction_type = str(transaction_data.get('type', '')).strip()
+
+        # Type-based pattern
+        if transaction_type and len(transaction_type) >= 3:
+            patterns.append({
+                'pattern': transaction_type,
+                'name': f"Auto: {transaction_type}",
+                'field_type': 'type',
+                'quality_score': 0.6,
+                'is_regex': False,
+                'is_case_sensitive': False,
+                'priority': 5
+            })
+
+        # Description-based pattern
+        if description and len(description) >= 5:
+            words = description.split()
+            if len(words) >= 2:
+                pattern = ' '.join(words[:min(3, len(words))])
+                patterns.append({
+                    'pattern': pattern,
+                    'name': f"Auto: {pattern[:30]}",
+                    'field_type': 'description',
+                    'quality_score': 0.5,
+                    'is_regex': False,
+                    'is_case_sensitive': False,
+                    'priority': 4
+                })
+
+        return patterns
+
+    def _rule_exists(self, pattern: str) -> bool:
+        """Check if a similar rule already exists"""
+        try:
+            existing_rules = self.rules_engine.get_all_rules()
+            pattern_lower = pattern.lower()
+
+            for rule in existing_rules:
+                existing_pattern = rule['pattern'].lower()
+
+                # Check for exact match
+                if existing_pattern == pattern_lower:
+                    return True
+
+                # Check for very similar patterns
+                if self._patterns_are_similar(existing_pattern, pattern_lower):
+                    return True
+
+            return False
+
+        except Exception:
+            return False
+
+    def _patterns_are_similar(self, pattern1: str, pattern2: str) -> bool:
+        """Check if two patterns are very similar"""
+        from difflib import SequenceMatcher
+
+        # Calculate similarity
+        similarity = SequenceMatcher(None, pattern1, pattern2).ratio()
+
+        # Consider patterns similar if they're 90% alike
+        return similarity >= 0.9
+    
+    def _create_custom_rule(self, pattern: str, category_id: int):
+        """Create a custom rule with specified pattern"""
+        try:
+            rule_name = f"Custom: {pattern[:30]}"
+            
+            self.rules_engine.add_rule(
+                name=rule_name,
+                pattern=pattern,
+                category_id=category_id,
+                is_regex=False,
+                is_case_sensitive=False,
+                priority=7  # Higher priority for user-created rules
+            )
+            
+        except Exception as e:
+            print(f"Error creating custom rule: {str(e)}")
+    
+    def _get_transaction_by_id(self, transaction_id: int) -> Optional[Dict]:
+        """Get transaction data by ID"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            
+            cursor.execute("""
+                SELECT t.*, c.name as category_name 
+                FROM transactions t
+                LEFT JOIN categories c ON t.category_id = c.id
+                WHERE t.id = ?
+            """, (transaction_id,))
+            
+            result = cursor.fetchone()
+            conn.close()
+            
+            return dict(result) if result else None
+            
+        except Exception:
+            return None
+    
+    def _update_transaction_category(self, transaction_id: int, category_id: int):
+        """Update transaction category"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            cursor.execute(
+                "UPDATE transactions SET category_id = ? WHERE id = ?",
+                (category_id, transaction_id)
+            )
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            print(f"Error updating transaction category: {str(e)}")
+    
+    def _get_available_categories(self) -> List[Dict]:
+        """Get all available categories"""
+        try:
+            return self.category_model.get_all_categories()
+        except Exception:
+            return []
+    
+    def get_statistics(self) -> Dict:
+        """Get auto-categorization statistics"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Count auto-generated rules
+            cursor.execute("SELECT COUNT(*) FROM import_rules WHERE name LIKE 'Auto:%'")
+            auto_rules_count = cursor.fetchone()[0]
+            
+            # Count categorized transactions
+            cursor.execute("SELECT COUNT(*) FROM transactions WHERE category_id IS NOT NULL")
+            categorized_count = cursor.fetchone()[0]
+            
+            # Count total transactions
+            cursor.execute("SELECT COUNT(*) FROM transactions")
+            total_count = cursor.fetchone()[0]
+            
+            conn.close()
+            
+            return {
+                'auto_rules_count': auto_rules_count,
+                'categorized_transactions': categorized_count,
+                'total_transactions': total_count,
+                'categorization_rate': (categorized_count / total_count * 100) if total_count > 0 else 0
+            }
+            
+        except Exception:
+            return {
+                'auto_rules_count': 0,
+                'categorized_transactions': 0,
+                'total_transactions': 0,
+                'categorization_rate': 0
+            }

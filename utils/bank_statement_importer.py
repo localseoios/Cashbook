@@ -5,6 +5,7 @@ from datetime import datetime
 
 from model.bank_format_template import BankFormatTemplate
 from model.rules_engine import RulesEngine
+from model.service_manager import get_service_manager
 from utils.duplicate_detector import DuplicateDetector
 from utils.intelligent_qif_parser import IntelligentQIFParser
 
@@ -337,10 +338,45 @@ class BankStatementImporter:
             
             # Record import statistics
             self._record_import_statistics(file_path, account_id, template_id, import_result)
-            
+
+            # Trigger batch auto-categorization for imported transactions
+            if import_result['imported_count'] > 0:
+                try:
+                    service_manager = get_service_manager()
+                    auto_service = service_manager.get_auto_categorization_service() if service_manager else None
+
+                    if auto_service:
+                        print(f"Triggering auto-categorization for {import_result['imported_count']} imported transactions...")
+
+                        # Get recently imported uncategorized transactions
+                        conn = sqlite3.connect(self.db_path, timeout=30)
+                        cursor = conn.cursor()
+                        cursor.execute("""
+                            SELECT id FROM transactions
+                            WHERE account_id = ? AND category_id IS NULL
+                            AND import_source = 'QIF Import'
+                            ORDER BY id DESC LIMIT ?
+                        """, (account_id, import_result['imported_count'] * 2))  # Get more to be safe
+
+                        transaction_ids = [row[0] for row in cursor.fetchall()]
+                        conn.close()
+
+                        if transaction_ids:
+                            print(f"Processing {len(transaction_ids)} transactions for auto-categorization...")
+                            service_manager.process_imported_transactions(transaction_ids)
+                        else:
+                            print("No uncategorized imported transactions found for auto-categorization")
+                    else:
+                        print("Auto-categorization service not available")
+
+                except Exception as e:
+                    print(f"Auto-categorization failed during import: {str(e)}")
+                    import traceback
+                    traceback.print_exc()
+
         except Exception as e:
             raise Exception(f"Error during import: {str(e)}")
-        
+
         return import_result
     
     def _import_single_transaction(self, transaction, account_id, auto_categorize=True):
