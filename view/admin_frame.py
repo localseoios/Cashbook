@@ -41,6 +41,10 @@ class AdminFrame(ResponsiveFrame):
         else:
             self.db = db
 
+        # Initialize company registry
+        from model.company_registry import CompanyRegistry
+        self.company_registry = CompanyRegistry(self.db.users_db)
+
         # Initialize UI state
         self.current_section = None  # Start with None to force initial load
         self.pending_tasks = []
@@ -365,9 +369,13 @@ class AdminFrame(ResponsiveFrame):
                               "Manage user accounts and permissions")
         
         # Company Management
-        self.create_nav_button(nav_frame, "🏢  Company Management", "companies", 
+        self.create_nav_button(nav_frame, "🏢  Company Management", "companies",
                               "Create and manage company databases")
-        
+
+        # Company List
+        self.create_nav_button(nav_frame, "📋  Company List", "company_list",
+                              "View all companies in a simple list")
+
         # System Settings
         self.create_nav_button(nav_frame, "⚙️  System Settings", "settings",
                               "Configure system preferences")
@@ -537,6 +545,8 @@ class AdminFrame(ResponsiveFrame):
             self.create_user_management()
         elif section_id == "companies":
             self.create_company_management()
+        elif section_id == "company_list":
+            self.create_company_list_view()
         elif section_id == "settings":
             self.create_system_settings()
         elif section_id == "backup":
@@ -918,67 +928,20 @@ class AdminFrame(ResponsiveFrame):
             return 0
 
     def get_company_count(self):
-        """Get total number of companies with existing database files"""
+        """Get total number of companies from registry"""
         try:
             from model.company_registry import CompanyRegistry
             company_registry = CompanyRegistry(self.db.users_db)
             companies = company_registry.get_all_companies()
-
-            # Only count companies with existing database files
-            existing_count = 0
-            for company in companies:
-                if os.path.exists(company['db_filename']):
-                    existing_count += 1
-            return existing_count
+            return len(companies)
         except:
             # Fallback to file count method
             try:
-                excluded_files = ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']
+                excluded_files = ['users.db', 'settings.db']
                 db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
                 return len(db_files)
             except:
                 return 0
-
-    def get_active_company_count(self):
-        """Get number of companies accessed in the last 30 days"""
-        try:
-            from model.company_registry import CompanyRegistry
-            company_registry = CompanyRegistry(self.db.users_db)
-            companies = company_registry.get_all_companies()
-
-            active_count = 0
-            current_time = datetime.now()
-
-            for company in companies:
-                if not os.path.exists(company['db_filename']):
-                    continue
-
-                try:
-                    # Check last accessed time
-                    conn = sqlite3.connect(company['db_filename'])
-                    cursor = conn.cursor()
-                    cursor.execute("SELECT value FROM metadata WHERE key = 'last_accessed'")
-                    result = cursor.fetchone()
-                    conn.close()
-
-                    if result:
-                        last_accessed = datetime.fromisoformat(result[0])
-                        days_since_access = (current_time - last_accessed).days
-                        if days_since_access <= 30:
-                            active_count += 1
-                    else:
-                        # If no last_accessed, check file modification time
-                        file_stats = os.stat(company['db_filename'])
-                        last_modified = datetime.fromtimestamp(file_stats.st_mtime)
-                        days_since_modified = (current_time - last_modified).days
-                        if days_since_modified <= 30:
-                            active_count += 1
-                except:
-                    continue
-
-            return active_count
-        except:
-            return 0
 
     def get_admin_count(self):
         """Get number of admin users"""
@@ -1316,6 +1279,319 @@ class AdminFrame(ResponsiveFrame):
         # Company list
         self.create_company_list()
 
+    def create_company_list_view(self):
+        """Create simple company list view - just names and IRD numbers"""
+        # Header section
+        header_frame = ttk.Frame(self.content_frame)
+        header_frame.pack(fill="x", padx=20, pady=(20, 10))
+
+        # Title and description
+        title_label = ttk.Label(
+            header_frame,
+            text="Company List",
+            font=("Segoe UI", 18, "bold"),
+            foreground="#1f2937"
+        )
+        title_label.pack(side="left")
+
+        # Subtitle
+        subtitle_label = ttk.Label(
+            header_frame,
+            text="Quick access to all companies",
+            font=("Segoe UI", 11),
+            foreground="#6b7280"
+        )
+        subtitle_label.pack(side="left", padx=(15, 0))
+
+        # Refresh button
+        refresh_btn = ttk.Button(
+            header_frame,
+            text="Refresh",
+            command=self.refresh_company_list,
+            bootstyle=SECONDARY,
+            width=10
+        )
+        refresh_btn.pack(side="right")
+
+        # Company list container
+        self.create_simple_company_list()
+
+    def create_simple_company_list(self):
+        """Create the simple responsive company list"""
+        # Main container
+        list_container = ttk.Frame(self.content_frame)
+        list_container.pack(fill="both", expand=True, padx=20, pady=(0, 20))
+
+        # Create scrollable area
+        canvas = tk.Canvas(list_container, highlightthickness=0, bg="#ffffff")
+        scrollbar = ttk.Scrollbar(list_container, orient="vertical", command=canvas.yview)
+        self.company_list_frame = ttk.Frame(canvas)
+
+        # Configure scrolling
+        self.company_list_frame.bind(
+            "<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
+
+        canvas.create_window((0, 0), window=self.company_list_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        # Pack canvas and scrollbar
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        # Bind mousewheel
+        def _on_mousewheel(event):
+            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)
+
+        # Load companies
+        self.load_simple_company_list()
+
+    def load_simple_company_list(self):
+        """Load and display companies in simple list format"""
+        # Clear existing content
+        for widget in self.company_list_frame.winfo_children():
+            widget.destroy()
+
+        try:
+            # Get all companies
+            companies = self.company_registry.get_all_companies()
+
+            # Get company metadata and sort by last accessed
+            companies_data = []
+            for company in companies:
+                metadata = self.get_simple_company_metadata(company)
+                if metadata:
+                    companies_data.append(metadata)
+
+            # Sort by last accessed (most recent first)
+            companies_data.sort(key=lambda x: x.get('last_accessed', '1900-01-01'), reverse=True)
+
+            if len(companies_data) == 0:
+                self.show_empty_company_list()
+            else:
+                # Create header
+                self.create_company_list_header(len(companies_data))
+
+                # Create company items
+                for company in companies_data:
+                    self.create_simple_company_item(company)
+
+        except Exception as e:
+            print(f"Error loading companies: {e}")
+            self.show_company_list_error(str(e))
+
+    def refresh_company_list(self):
+        """Refresh the company list"""
+        self.load_simple_company_list()
+
+    def get_simple_company_metadata(self, company):
+        """Get simple company metadata for list display"""
+        try:
+            db_file = company['db_filename']
+            if not os.path.exists(db_file):
+                return None
+
+            # Get basic info
+            company_data = {
+                'name': company['name'],
+                'ird_no': company.get('trd_no', 'Not set'),  # Use trd_no from registry
+                'db_filename': db_file
+            }
+
+            # Get last accessed time
+            try:
+                conn = sqlite3.connect(db_file)
+                cursor = conn.cursor()
+                cursor.execute("SELECT value FROM metadata WHERE key = 'last_accessed'")
+                result = cursor.fetchone()
+                if result:
+                    company_data['last_accessed'] = result[0]
+                else:
+                    # Use file modification time as fallback
+                    file_stats = os.stat(db_file)
+                    last_modified = datetime.fromtimestamp(file_stats.st_mtime)
+                    company_data['last_accessed'] = last_modified.isoformat()
+                conn.close()
+            except:
+                # Fallback to file modification time
+                file_stats = os.stat(db_file)
+                last_modified = datetime.fromtimestamp(file_stats.st_mtime)
+                company_data['last_accessed'] = last_modified.isoformat()
+
+            return company_data
+
+        except Exception as e:
+            print(f"Error getting metadata for {company['name']}: {e}")
+            return None
+
+    def create_company_list_header(self, count):
+        """Create header for company list"""
+        header_frame = ttk.Frame(self.company_list_frame)
+        header_frame.pack(fill="x", pady=(0, 15))
+
+        # Count label
+        count_text = f"{count} {'company' if count == 1 else 'companies'}"
+        if count > 0:
+            count_text += " (sorted by recent access)"
+
+        count_label = ttk.Label(
+            header_frame,
+            text=count_text,
+            font=("Segoe UI", 12, "bold"),
+            foreground="#374151"
+        )
+        count_label.pack(side="left")
+
+    def create_simple_company_item(self, company):
+        """Create a simple company list item with just name and IRD"""
+        # Main item container
+        item_frame = ttk.Frame(self.company_list_frame)
+        item_frame.pack(fill="x", pady=2)
+
+        # Card with clean design
+        card = ttk.Frame(item_frame, relief="solid", borderwidth=1)
+        card.pack(fill="x", padx=5)
+
+        # Content with proper padding
+        content = ttk.Frame(card)
+        content.pack(fill="x", padx=20, pady=12)
+
+        # Company name (left side)
+        name_label = ttk.Label(
+            content,
+            text=company['name'],
+            font=("Segoe UI", 13, "bold"),
+            foreground="#111827"
+        )
+        name_label.pack(side="left")
+
+        # IRD number (right side)
+        ird_label = ttk.Label(
+            content,
+            text=f"IRD: {company['ird_no']}",
+            font=("Segoe UI", 11),
+            foreground="#6b7280"
+        )
+        ird_label.pack(side="right")
+
+        # Double-click functionality
+        def on_double_click(event):
+            self.open_company_from_list(company)
+
+        # Bind double-click to all elements
+        for widget in [card, content, name_label, ird_label]:
+            widget.bind("<Double-Button-1>", on_double_click)
+
+        # Hover effects
+        def on_enter(event):
+            card.configure(relief="solid", borderwidth=2)
+
+        def on_leave(event):
+            card.configure(relief="solid", borderwidth=1)
+
+        card.bind("<Enter>", on_enter)
+        card.bind("<Leave>", on_leave)
+
+    def open_company_from_list(self, company):
+        """Open company dashboard and update last accessed time"""
+        try:
+            # Update last accessed time
+            self.update_company_last_accessed(company['db_filename'])
+
+            # Open company dashboard (reuse existing method)
+            self.open_company_dashboard_by_name(company['name'])
+
+            # Refresh the list to update sorting
+            self.load_simple_company_list()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open company: {str(e)}")
+
+    def update_company_last_accessed(self, db_filename):
+        """Update the last accessed time for a company"""
+        try:
+            conn = sqlite3.connect(db_filename)
+            cursor = conn.cursor()
+
+            # Update or insert last accessed time
+            current_time = datetime.now().isoformat()
+            cursor.execute("""
+                INSERT OR REPLACE INTO metadata (key, value)
+                VALUES ('last_accessed', ?)
+            """, (current_time,))
+
+            conn.commit()
+            conn.close()
+
+        except Exception as e:
+            print(f"Error updating last accessed time: {e}")
+
+    def show_empty_company_list(self):
+        """Show empty state for company list"""
+        empty_frame = ttk.Frame(self.company_list_frame)
+        empty_frame.pack(fill="both", expand=True, pady=50)
+
+        # Center content
+        center_frame = ttk.Frame(empty_frame)
+        center_frame.pack(expand=True)
+        center_frame.place(relx=0.5, rely=0.5, anchor="center")
+
+        # Icon
+        ttk.Label(
+            center_frame,
+            text="📋",
+            font=("Segoe UI", 48)
+        ).pack(pady=(0, 20))
+
+        # Message
+        ttk.Label(
+            center_frame,
+            text="No companies found",
+            font=("Segoe UI", 16, "bold"),
+            foreground="#374151"
+        ).pack()
+
+        ttk.Label(
+            center_frame,
+            text="Create companies in Company Management to see them here",
+            font=("Segoe UI", 10),
+            foreground="#6b7280"
+        ).pack(pady=(10, 0))
+
+    def show_company_list_error(self, error_message):
+        """Show error state for company list"""
+        error_frame = ttk.Frame(self.company_list_frame)
+        error_frame.pack(fill="both", expand=True, pady=50)
+
+        # Center content
+        center_frame = ttk.Frame(error_frame)
+        center_frame.pack(expand=True)
+        center_frame.place(relx=0.5, rely=0.5, anchor="center")
+
+        # Icon
+        ttk.Label(
+            center_frame,
+            text="⚠️",
+            font=("Segoe UI", 48)
+        ).pack(pady=(0, 20))
+
+        # Message
+        ttk.Label(
+            center_frame,
+            text="Error loading companies",
+            font=("Segoe UI", 16, "bold"),
+            foreground="#dc2626"
+        ).pack()
+
+        ttk.Label(
+            center_frame,
+            text=error_message,
+            font=("Segoe UI", 10),
+            foreground="#6b7280"
+        ).pack(pady=(10, 0))
+
     def create_category_management_section(self):
         """Create company category management section"""
         category_frame = ttk.LabelFrame(self.content_frame, text="Company Categories", padding=15)
@@ -1441,61 +1717,26 @@ class AdminFrame(ResponsiveFrame):
         self.load_filter_options()
 
     def create_company_list(self):
-        """Create simple, effective company list interface"""
-        list_frame = ttk.LabelFrame(self.content_frame, text="Company Databases",
+        """Create company list with modern card-based interface"""
+        list_frame = ttk.LabelFrame(self.content_frame, text="Company Databases", 
                                    padding=15)
         list_frame.pack(fill="both", expand=True)
-
-        # Use the simple company list interface with direct company opening
-        from view.simple_company_list import SimpleCompanyList
-        self.company_list = SimpleCompanyList(list_frame, self.db, self.on_company_open)
-
-    def on_company_open(self, company_data):
-        """Handle company opening - just open the company directly"""
-        try:
-            # Update last accessed time
-            self.update_last_accessed(company_data['db_filename'])
-
-            # Here you would integrate with your existing company opening logic
-            messagebox.showinfo("Opening Company", f"Opening {company_data['name']} for editing")
-
-            # TODO: Replace this with actual company opening logic
-            # For example: self.main_app.open_company(company_data['db_filename'])
-
-        except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company: {str(e)}")
-
-    def update_last_accessed(self, db_filename):
-        """Update the last accessed time for a company"""
-        try:
-            import sqlite3
-            from datetime import datetime
-
-            conn = sqlite3.connect(db_filename)
-            cursor = conn.cursor()
-
-            # Create metadata table if it doesn't exist
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS metadata (
-                    key TEXT PRIMARY KEY,
-                    value TEXT
-                )
-            """)
-
-            # Update last accessed time
-            current_time = datetime.now().isoformat()
-            cursor.execute("""
-                INSERT OR REPLACE INTO metadata (key, value)
-                VALUES ('last_accessed', ?)
-            """, (current_time,))
-
-            conn.commit()
-            conn.close()
-
-        except Exception as e:
-            print(f"Error updating last accessed time: {e}")
-
-
+        
+        # Instructions for companies
+        instructions = ttk.Label(list_frame, 
+                               text="💡 Double-click on a company to open dashboard • Right-click for more options",
+                               font=("Segoe UI", 9), foreground="#666666",
+                               wraplength=800)
+        instructions.pack(pady=(0, 10), anchor="w")
+        
+        # Company cards container with responsive layout
+        self.company_cards_container = ttk.Frame(list_frame)
+        self.company_cards_container.pack(fill="both", expand=True, padx=10, pady=10)
+        
+        # Configure responsive grid - this will be updated dynamically
+        self.company_cards_container.grid_columnconfigure(0, weight=1)
+        self.company_cards_container.grid_columnconfigure(1, weight=1)
+        self.company_cards_container.grid_rowconfigure(0, weight=1)
         
         # Create scrollable frame for better handling of many companies
         self.company_scrollable_frame = ttk.Frame(self.company_cards_container)
@@ -5697,10 +5938,10 @@ class CompanyWizardDialog:
         self.company_name_var = tk.StringVar()
         self.phone_var = tk.StringVar()
         self.email_var = tk.StringVar()
-        self.ird_no_var = tk.StringVar()
+        self.trd_no_var = tk.StringVar()
         self.description_var = tk.StringVar()
         self.category_var = tk.StringVar()
-        self.currency_var = tk.StringVar(value="NZD")
+        self.currency_var = tk.StringVar(value="USD")
         
     def show(self):
         """Show the company creation dialog"""
@@ -5751,13 +5992,13 @@ class CompanyWizardDialog:
         company_entry.pack(fill="x", pady=(5, 0))
 
         # IRD No (moved to second position)
-        ird_frame = ttk.Frame(form_card)
-        ird_frame.pack(fill="x", pady=(0, 15))
+        trd_frame = ttk.Frame(form_card)
+        trd_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(ird_frame, text="IRD No (Optional):").pack(anchor="w")
-        self.ird_no_var = tk.StringVar()
-        ird_entry = ttk.Entry(ird_frame, textvariable=self.ird_no_var)
-        ird_entry.pack(fill="x", pady=(5, 0))
+        ttk.Label(trd_frame, text="IRD No (Optional):").pack(anchor="w")
+        self.trd_no_var = tk.StringVar()  # Keep variable name for compatibility
+        trd_entry = ttk.Entry(trd_frame, textvariable=self.trd_no_var)
+        trd_entry.pack(fill="x", pady=(5, 0))
 
         # Phone number
         phone_frame = ttk.Frame(form_card)
@@ -5903,7 +6144,7 @@ class CompanyWizardDialog:
         company_name = self.company_name_var.get().strip()
         phone = self.phone_var.get().strip()
         email = self.email_var.get().strip()
-        ird_no = self.ird_no_var.get().strip()
+        trd_no = self.trd_no_var.get().strip()
         description = self.description_var.get().strip()
         category_name = self.category_var.get().strip()
 
@@ -6048,7 +6289,7 @@ class CompanyWizardDialog:
                     address=None,  # Address field removed
                     phone=phone,
                     email=email,
-                    ird_no=ird_no,
+                    trd_no=trd_no,
                     description=description,
                     category_id=category_id,
                     currency_code=currency_code
@@ -6595,7 +6836,7 @@ class CompanyEditDialog:
 
             self.current_phone = metadata.get('company_phone', '')
             self.current_email = metadata.get('company_email', '')
-            self.current_ird_no = metadata.get('company_ird_no', '')
+            self.current_trd_no = metadata.get('company_trd_no', '')
             self.current_description = metadata.get('company_description', '')
 
             # Get current currency
@@ -6622,7 +6863,7 @@ class CompanyEditDialog:
         except:
             self.current_phone = ''
             self.current_email = ''
-            self.current_ird_no = ''
+            self.current_trd_no = ''
             self.current_description = ''
             self.current_currency = 'USD'
             self.current_category_id = None
@@ -6652,13 +6893,13 @@ class CompanyEditDialog:
         name_entry.pack(fill="x", pady=(5, 0))
 
         # IRD No
-        ird_frame = ttk.Frame(form_card)
-        ird_frame.pack(fill="x", pady=(0, 15))
+        trd_frame = ttk.Frame(form_card)
+        trd_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(ird_frame, text="IRD No (Optional):").pack(anchor="w")
-        self.ird_no_var = tk.StringVar(value=self.current_ird_no)
-        ird_entry = ttk.Entry(ird_frame, textvariable=self.ird_no_var)
-        ird_entry.pack(fill="x", pady=(5, 0))
+        ttk.Label(trd_frame, text="IRD No (Optional):").pack(anchor="w")
+        self.trd_no_var = tk.StringVar(value=self.current_trd_no)  # Keep variable name for compatibility
+        trd_entry = ttk.Entry(trd_frame, textvariable=self.trd_no_var)
+        trd_entry.pack(fill="x", pady=(5, 0))
 
         # Phone
         phone_frame = ttk.Frame(form_card)
@@ -6804,7 +7045,7 @@ class CompanyEditDialog:
         """Save company changes"""
         phone = self.phone_var.get().strip()
         email = self.email_var.get().strip()
-        ird_no = self.ird_no_var.get().strip()
+        trd_no = self.trd_no_var.get().strip()
         description = self.description_var.get().strip()
         category_name = self.category_var.get().strip()
 
@@ -6878,7 +7119,7 @@ class CompanyEditDialog:
                         company_id=company_info['id'],
                         phone=phone,
                         email=email,
-                        ird_no=ird_no,
+                        trd_no=trd_no,
                         description=description,
                         category_id=category_id,
                         currency_code=currency_code

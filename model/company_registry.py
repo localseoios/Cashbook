@@ -19,8 +19,8 @@ class CompanyRegistry(BaseModel):
     def fields(self):
         """Return a list of field names for this model"""
         return [
-            'id', 'name', 'db_filename', 'address', 'phone', 'email',
-            'ird_no', 'description', 'category_id', 'currency_code',
+            'id', 'name', 'db_filename', 'address', 'phone', 'email', 
+            'trd_no', 'description', 'category_id', 'currency_code',
             'created_at', 'updated_at'
         ]
 
@@ -28,8 +28,8 @@ class CompanyRegistry(BaseModel):
         """Return the primary key field name"""
         return "id"
 
-    def register_company(self, name, db_filename, address=None, phone=None, email=None,
-                        ird_no=None, description=None, category_id=None, currency_code='NZD'):
+    def register_company(self, name, db_filename, address=None, phone=None, email=None, 
+                        trd_no=None, description=None, category_id=None, currency_code='USD'):
         """Register a new company in the admin database"""
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
@@ -41,10 +41,10 @@ class CompanyRegistry(BaseModel):
             # Insert the company
             cursor.execute('''
                 INSERT INTO companies (
-                    name, db_filename, address, phone, email, ird_no,
+                    name, db_filename, address, phone, email, trd_no, 
                     description, category_id, currency_code, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            ''', (name, db_filename, address, phone, email, ird_no, description, category_id, currency_code))
+            ''', (name, db_filename, address, phone, email, trd_no, description, category_id, currency_code))
 
             company_id = cursor.lastrowid
             conn.commit()
@@ -67,7 +67,7 @@ class CompanyRegistry(BaseModel):
                 conn.close()
 
     def update_company(self, company_id, name=None, address=None, phone=None, email=None,
-                      ird_no=None, description=None, category_id=None, currency_code=None):
+                      trd_no=None, description=None, category_id=None, currency_code=None):
         """Update an existing company"""
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
@@ -92,9 +92,9 @@ class CompanyRegistry(BaseModel):
             if email is not None:
                 updates.append("email = ?")
                 params.append(email)
-            if ird_no is not None:
-                updates.append("ird_no = ?")
-                params.append(ird_no)
+            if trd_no is not None:
+                updates.append("trd_no = ?")
+                params.append(trd_no)
             if description is not None:
                 updates.append("description = ?")
                 params.append(description)
@@ -170,7 +170,7 @@ class CompanyRegistry(BaseModel):
 
             cursor.execute('''
                 SELECT c.id, c.name, c.db_filename, c.address, c.phone, c.email,
-                       c.ird_no, c.description, c.category_id, c.currency_code,
+                       c.trd_no, c.description, c.category_id, c.currency_code,
                        c.created_at, c.updated_at,
                        cat.name as category_name, cat.color as category_color
                 FROM companies c
@@ -187,7 +187,7 @@ class CompanyRegistry(BaseModel):
                     'address': row[3],
                     'phone': row[4],
                     'email': row[5],
-                    'ird_no': row[6],
+                    'trd_no': row[6],
                     'description': row[7],
                     'category_id': row[8],
                     'currency_code': row[9],
@@ -214,7 +214,7 @@ class CompanyRegistry(BaseModel):
 
             cursor.execute('''
                 SELECT c.id, c.name, c.db_filename, c.address, c.phone, c.email,
-                       c.ird_no, c.description, c.category_id, c.currency_code,
+                       c.trd_no, c.description, c.category_id, c.currency_code,
                        c.created_at, c.updated_at,
                        cat.name as category_name, cat.color as category_color
                 FROM companies c
@@ -231,7 +231,7 @@ class CompanyRegistry(BaseModel):
                     'address': row[3],
                     'phone': row[4],
                     'email': row[5],
-                    'ird_no': row[6],
+                    'trd_no': row[6],
                     'description': row[7],
                     'category_id': row[8],
                     'currency_code': row[9],
@@ -257,7 +257,7 @@ class CompanyRegistry(BaseModel):
 
             cursor.execute('''
                 SELECT c.id, c.name, c.db_filename, c.address, c.phone, c.email,
-                       c.ird_no, c.description, c.category_id, c.currency_code,
+                       c.trd_no, c.description, c.category_id, c.currency_code,
                        c.created_at, c.updated_at,
                        cat.name as category_name, cat.color as category_color
                 FROM companies c
@@ -274,7 +274,7 @@ class CompanyRegistry(BaseModel):
                     'address': row[3],
                     'phone': row[4],
                     'email': row[5],
-                    'ird_no': row[6],
+                    'trd_no': row[6],
                     'description': row[7],
                     'category_id': row[8],
                     'currency_code': row[9],
@@ -300,7 +300,7 @@ class CompanyRegistry(BaseModel):
 
             cursor.execute('''
                 SELECT c.id, c.name, c.db_filename, c.address, c.phone, c.email,
-                       c.ird_no, c.description, c.category_id, c.currency_code,
+                       c.trd_no, c.description, c.category_id, c.currency_code,
                        c.created_at, c.updated_at,
                        cat.name as category_name, cat.color as category_color
                 FROM companies c
@@ -318,7 +318,7 @@ class CompanyRegistry(BaseModel):
                     'address': row[3],
                     'phone': row[4],
                     'email': row[5],
-                    'ird_no': row[6],
+                    'trd_no': row[6],
                     'description': row[7],
                     'category_id': row[8],
                     'currency_code': row[9],

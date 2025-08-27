@@ -52,10 +52,10 @@ class Database:
                 address TEXT,
                 phone TEXT,
                 email TEXT,
-                ird_no TEXT,
+                trd_no TEXT,
                 description TEXT,
                 category_id INTEGER,
-                currency_code TEXT DEFAULT 'NZD',
+                currency_code TEXT DEFAULT 'USD',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (category_id) REFERENCES company_categories(id)
@@ -613,27 +613,6 @@ class Database:
             raise ValueError(f"Company database for '{company_name}' not found")
 
         return db_path
-
-    def get_all_companies(self):
-        """Get all companies from the registry"""
-        try:
-            # Run admin database migration if needed
-            self._ensure_admin_database_migrated()
-
-            from model.company_registry import CompanyRegistry
-            company_registry = CompanyRegistry(self.users_db)
-            return company_registry.get_all_companies()
-        except Exception as e:
-            print(f"Error getting companies: {e}")
-            return []
-
-    def _ensure_admin_database_migrated(self):
-        """Ensure admin database is migrated to latest schema"""
-        try:
-            from utils.database_migration import DatabaseMigration
-            DatabaseMigration.migrate_admin_database()
-        except Exception as e:
-            print(f"Warning: Could not migrate admin database: {e}")
 
     def delete_user(self, user_id):
         """Delete a user from the database"""

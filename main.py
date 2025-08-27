@@ -212,9 +212,9 @@ class CashbookApp:
 
         # IRD No (Optional) - moved to second position
         ttk.Label(form_frame, text="IRD No (Optional):", font=("Segoe UI", 11)).grid(row=1, column=0, sticky="w", pady=(0, 15))
-        ird_no_var = tk.StringVar()
-        ird_no_entry = ttk.Entry(form_frame, textvariable=ird_no_var, width=40, font=("Segoe UI", 11))
-        ird_no_entry.grid(row=1, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
+        trd_no_var = tk.StringVar()  # Keep variable name for compatibility
+        trd_no_entry = ttk.Entry(form_frame, textvariable=trd_no_var, width=40, font=("Segoe UI", 11))
+        trd_no_entry.grid(row=1, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
         # Phone (Optional)
         ttk.Label(form_frame, text="Phone (Optional):", font=("Segoe UI", 11)).grid(row=2, column=0, sticky="w", pady=(0, 15))
@@ -296,11 +296,11 @@ class CashbookApp:
             company_name = name_var.get().strip()
             phone = phone_var.get().strip()
             email = email_var.get().strip()
-            ird_no = ird_no_var.get().strip()
+            trd_no = trd_no_var.get().strip()
             description = description_var.get().strip()
             category_name = category_var.get().strip()
             currency_selection = currency_var.get()
-            currency_code = currency_selection.split(' - ')[0] if currency_selection else 'NZD'
+            currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
 
             if not company_name:
                 messagebox.showerror(title="Error",
@@ -314,7 +314,7 @@ class CashbookApp:
             # Use after() to run creation in background
             create_window.after(100, lambda: create_company_async(
                 progress_dialog, company_name, phone, email,
-                ird_no, description, category_name, currency_code
+                trd_no, description, category_name, currency_code
             ))
 
         def create_progress_dialog():
@@ -353,7 +353,7 @@ class CashbookApp:
             return progress_dialog
 
         def create_company_async(progress_dialog, company_name, phone, email,
-                                ird_no, description, category_name, currency_code):
+                                trd_no, description, category_name, currency_code):
             """Create company asynchronously with progress updates"""
             try:
                 # Update progress
@@ -390,9 +390,9 @@ class CashbookApp:
                 if email:
                     cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
                                   ("company_email", email))
-                if ird_no:
+                if trd_no:
                     cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                                  ("company_ird_no", ird_no))
+                                  ("company_trd_no", trd_no))
                 if description:
                     cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
                                   ("company_description", description))
@@ -439,7 +439,7 @@ class CashbookApp:
                         address=None,  # Address field removed
                         phone=phone,
                         email=email,
-                        ird_no=ird_no,
+                        trd_no=trd_no,
                         description=description,
                         category_id=category_id,
                         currency_code=currency_code
