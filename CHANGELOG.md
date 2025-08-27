@@ -1,5 +1,106 @@
 # Cashbook Application Update Log
 
+## August 27, 2025 - Version 2.5.3
+
+# Changelog - Transaction Table Enhancements
+
+**Enhanced Multi-Selection System**
+
+- Removed checkbox column for a cleaner interface
+- Native treeview selection with `selectmode="extended"`
+- Ctrl+Click support for selecting multiple individual transactions
+- Shift+Click support for selecting ranges of transactions
+- Real-time visual feedback with proper highlighting
+- Status bar updates showing selection count (e.g., "5 transactions selected")
+
+**Advanced Column Sorting**
+
+- Clickable column headers for Date, Notes, Income, Expense, and Balance
+- Visual sort indicators: ↕ (sortable), ↑ (ascending), ↓ (descending)
+- Intelligent data type handling:
+  - Date sorting supports multiple formats with proper parsing
+  - Amount sorting handles currency symbols, commas, and formatting
+  - Text sorting is case-insensitive
+- Toggle sort direction on repeated clicks
+- Efficient sorting algorithms that maintain performance
+
+**Visual Enhancements**
+
+- Modern column headers with icons and sort indicators
+- Improved selection highlighting with professional styling
+- Dynamic header updates showing current sort column and direction
+- Maintained existing color coding for income (green) and expense (red) transactions
+- Responsive design across different screen sizes
+
+**Performance Optimizations**
+
+- Efficient sorting algorithms for large datasets
+- Minimal tree rebuilds during sorting operations
+- Optimized data parsing for dates and amounts
+- Maintained existing pagination and loading mechanisms
+- No performance degradation from original implementation
+
+**Technical Implementation Details**
+**Code Changes**
+
+- Removed checkbox column from table structure
+- Updated column definitions to remove "selected" column
+- Implemented `sort_column()` method with intelligent data type handling
+- Added parsing methods for dates and amounts
+- Created visual indicator system for sort directions
+- Enhanced selection change handler for real-time feedback
+- Updated all transaction ID references to account for removed column
+- Maintained compatibility with existing operations (edit, delete, etc.)
+
+**Key Methods Added**
+
+- `sort_column(column)` – Main sorting logic with visual feedback
+- `_parse_date(date_str)` – Intelligent date parsing for multiple formats
+- `_parse_amount(amount_str)` – Currency-aware amount parsing
+- `_update_sort_indicators()` – Dynamic header updates with sort arrows
+- `on_selection_change()` – Enhanced selection feedback
+
+**User Experience Improvements**
+**Before**
+
+- Checkbox-based selection (non-standard)
+- No column sorting capability
+- Manual selection tracking required
+- Limited visual feedback
+
+**After**
+
+- Native multi-selection (Ctrl+Click, Shift+Click)
+- Sortable columns with visual indicators
+- Professional appearance without checkbox clutter
+- Real-time feedback in status bar
+- Intuitive user experience aligned with desktop standards
+
+**Testing and Validation**
+
+- Functionality testing with comprehensive scripts
+- Verified multi-selection (Ctrl+Click, Shift+Click)
+- Confirmed sorting across all sortable columns
+- Performance tested with large datasets
+- Integration testing for existing operations
+- Visual testing for appearance and responsiveness
+
+**Compatibility Maintained**
+
+- Transaction editing and deletion
+- Category assignment and rules
+- Import/export operations
+- Context menus and keyboard shortcuts
+- Filtering and searching
+- Performance optimizations
+
+\*\*Client Requirements Fulfilled
+
+- Easy multi-selection with standard keyboard interactions
+- Fully sortable columns with visual indicators and proper data handling
+- No performance impact from enhancements
+- Professional, maintainable implementation meeting desktop application standards
+
 ## August 5, 2025 - Version 2.5.0
 
 **MAJOR: Split Transaction Functionality, Company Management Fixes & Import Enhancements**

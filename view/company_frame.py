@@ -52,6 +52,9 @@ class CompanyFrame(ResponsiveFrame):
         self.total_transactions = 0
         self.cached_transactions = []
 
+        # Initialize status variable early to prevent errors
+        self.status_var = tk.StringVar(value="Ready")
+
         self.create_widgets()
 
         # Setup auto-categorization service
@@ -803,8 +806,13 @@ class CompanyFrame(ResponsiveFrame):
         transactions_frame = ttk.Frame(transaction_section, padding=5)
         transactions_frame.pack(fill="both", expand=True)
 
-        # Create a modern styled treeview for transactions
-        columns = ("selected", "id", "date", "type", "category", "description", "income", "expense", "balance")
+        # Create a modern styled treeview for transactions (removed checkbox column for native selection)
+        columns = ("id", "date", "type", "category", "description", "income", "expense", "balance")
+
+        # Initialize sorting state
+        self.sort_column_name = "date"
+        self.sort_reverse = False
+        self.original_data = []  # Cache for sorting
 
         # Create a custom style for the treeview with modern styling
         style = ttk.Style()
@@ -834,19 +842,17 @@ class CompanyFrame(ResponsiveFrame):
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
                                style="Modern.Treeview", selectmode="extended")
 
-        # Define modern headings with icons and better text
-        self.tree.heading("selected", text="☑", anchor="center")
+        # Define modern headings with icons, better text, and sorting capabilities
         self.tree.heading("id", text="🆔 ID", anchor="center")
-        self.tree.heading("date", text="📅 Date", anchor="center")
+        self.tree.heading("date", text="📅 Date ↕", anchor="center", command=lambda: self.sort_column("date"))
         self.tree.heading("type", text="🔄 Type", anchor="center")
         self.tree.heading("category", text="📂 Category", anchor="w")
-        self.tree.heading("description", text="📝 Notes", anchor="w")
-        self.tree.heading("income", text="💰 Income", anchor="e")
-        self.tree.heading("expense", text="💸 Expense", anchor="e")
-        self.tree.heading("balance", text="💳 Balance", anchor="e")
+        self.tree.heading("description", text="📝 Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
+        self.tree.heading("income", text="💰 Income ↕", anchor="e", command=lambda: self.sort_column("income"))
+        self.tree.heading("expense", text="💸 Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
+        self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
 
-        # Define columns with optimized widths and alignment for modern clarity
-        self.tree.column("selected", width=60, anchor="center", stretch=False, minwidth=60)
+        # Define columns with optimized widths and alignment for modern clarity (removed selected column)
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
         self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
         self.tree.column("type", width=150, anchor="center", stretch=False, minwidth=120)
@@ -887,15 +893,151 @@ class CompanyFrame(ResponsiveFrame):
         ttk.Label(counts_frame, textvariable=self.uncategorized_count_var,
                  bootstyle="danger").pack(side="left")
 
-        # Dictionary to track selected state of each row
-        self.selected_items = {}
+        # Enhanced multi-selection with visual feedback
+        self.tree.bind("<<TreeviewSelect>>", self.on_selection_change)
 
-        # Bind click on the checkbox column
-        self.tree.bind("<ButtonRelease-1>", self.toggle_selection)
+        # Add keyboard shortcuts for enhanced selection
+        self.tree.bind("<Control-a>", lambda _: self.select_all_transactions())
+        self.tree.bind("<Delete>", lambda _: self.delete_selected_transactions())
 
-        # Add keyboard shortcuts
-        self.tree.bind("<space>", lambda _: self.toggle_selected_rows())
-        self.tree.bind("<Control-a>", lambda _: self.select_all_rows())
+        # Configure selection styling
+        self.tree.tag_configure("selected_highlight", background="#e6f2ff", foreground="#000000")
+
+        # Variables for inline editing
+        self.editing_item = None
+        self.editing_column = None
+        self.edit_widget = None
+
+        # Status bar (status_var initialized in __init__)
+        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
+        status_bar.pack(fill="x", pady=(5, 0))
+
+    def sort_column(self, column):
+        """Sort the treeview by the specified column with visual feedback"""
+        try:
+            # Toggle sort direction if same column, otherwise default to ascending
+            if self.sort_column_name == column:
+                self.sort_reverse = not self.sort_reverse
+            else:
+                self.sort_column_name = column
+                self.sort_reverse = False
+
+            # Get all current data from treeview
+            data = []
+            for item in self.tree.get_children():
+                values = self.tree.item(item, "values")
+                data.append((item, values))
+
+            # Sort data based on column type
+            if column == "date":
+                # Sort by date
+                data.sort(key=lambda x: self._parse_date(x[1][1]), reverse=self.sort_reverse)
+            elif column == "income":
+                # Sort by income amount (column index 5)
+                data.sort(key=lambda x: self._parse_amount(x[1][5]), reverse=self.sort_reverse)
+            elif column == "expense":
+                # Sort by expense amount (column index 6)
+                data.sort(key=lambda x: self._parse_amount(x[1][6]), reverse=self.sort_reverse)
+            elif column == "balance":
+                # Sort by balance amount (column index 7)
+                data.sort(key=lambda x: self._parse_amount(x[1][7]), reverse=self.sort_reverse)
+            elif column == "description":
+                # Sort by description/notes (column index 4)
+                data.sort(key=lambda x: str(x[1][4]).lower(), reverse=self.sort_reverse)
+
+            # Clear and repopulate treeview with sorted data
+            for item in self.tree.get_children():
+                self.tree.delete(item)
+
+            for _, values in data:
+                # Determine row styling based on transaction type
+                transaction_type = values[2].lower()
+                if "income" in transaction_type:
+                    tag = "income"
+                elif "expense" in transaction_type:
+                    tag = "expense"
+                else:
+                    tag = "neutral"
+
+                self.tree.insert("", "end", values=values, tags=(tag,))
+
+            # Update column headers with sort indicators
+            self._update_sort_indicators()
+
+            # Update status
+            direction = "↓" if self.sort_reverse else "↑"
+            self.status_var.set(f"Sorted by {column.title()} {direction}")
+
+        except Exception as e:
+            print(f"Error sorting column {column}: {e}")
+            self.status_var.set(f"Error sorting by {column}")
+
+    def _parse_date(self, date_str):
+        """Parse date string for sorting"""
+        try:
+            from datetime import datetime
+            # Handle various date formats
+            for fmt in ["%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"]:
+                try:
+                    return datetime.strptime(str(date_str), fmt)
+                except ValueError:
+                    continue
+            return datetime.min  # Default for unparseable dates
+        except:
+            return datetime.min
+
+    def _parse_amount(self, amount_str):
+        """Parse amount string for sorting (handles currency symbols and formatting)"""
+        try:
+            # Remove currency symbols, commas, and whitespace
+            clean_amount = str(amount_str).replace("$", "").replace(",", "").replace(" ", "")
+            # Handle empty or dash values
+            if not clean_amount or clean_amount == "-" or clean_amount == "":
+                return 0.0
+            return float(clean_amount)
+        except:
+            return 0.0
+
+    def _update_sort_indicators(self):
+        """Update column headers with sort direction indicators"""
+        # Reset all headers
+        self.tree.heading("id", text="🆔 ID")
+        self.tree.heading("date", text="📅 Date ↕")
+        self.tree.heading("type", text="🔄 Type")
+        self.tree.heading("category", text="📂 Category")
+        self.tree.heading("description", text="📝 Notes ↕")
+        self.tree.heading("income", text="💰 Income ↕")
+        self.tree.heading("expense", text="💸 Expense ↕")
+        self.tree.heading("balance", text="💳 Balance ↕")
+
+        # Add sort indicator to current column
+        direction = " ↓" if self.sort_reverse else " ↑"
+        if self.sort_column_name == "date":
+            self.tree.heading("date", text="📅 Date" + direction)
+        elif self.sort_column_name == "description":
+            self.tree.heading("description", text="📝 Notes" + direction)
+        elif self.sort_column_name == "income":
+            self.tree.heading("income", text="💰 Income" + direction)
+        elif self.sort_column_name == "expense":
+            self.tree.heading("expense", text="💸 Expense" + direction)
+        elif self.sort_column_name == "balance":
+            self.tree.heading("balance", text="💳 Balance" + direction)
+
+    def on_selection_change(self, event=None):
+        """Handle selection changes with enhanced visual feedback"""
+        try:
+            selected_items = self.tree.selection()
+            count = len(selected_items)
+
+            if count == 0:
+                self.status_var.set("Ready")
+            elif count == 1:
+                self.status_var.set(f"1 transaction selected")
+            else:
+                self.status_var.set(f"{count} transactions selected")
+
+        except Exception as e:
+            print(f"Error in selection change: {e}")
 
         # Add right-click context menu with icons
         self.context_menu = tk.Menu(self, tearoff=0)
@@ -943,15 +1085,7 @@ class CompanyFrame(ResponsiveFrame):
         self.tree.bind("<Double-1>", self.start_inline_edit)
         self.tree.bind("<Return>", self.start_inline_edit)  # Enter key for editing
 
-        # Variables for inline editing
-        self.editing_item = None
-        self.editing_column = None
-        self.edit_widget = None
 
-        # Status bar
-        self.status_var = tk.StringVar(value="Ready")
-        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
-        status_bar.pack(fill="x", pady=(5, 0))
 
     def load_transactions_optimized(self):
         """Load transactions with pagination for better performance"""
@@ -984,7 +1118,7 @@ class CompanyFrame(ResponsiveFrame):
             if page == 0:
                 for item in self.tree.get_children():
                     self.tree.delete(item)
-                self.selected_items = {}
+
 
             # Load transactions into tree
             self.populate_tree_with_transactions(page_transactions, offset)
@@ -998,8 +1132,7 @@ class CompanyFrame(ResponsiveFrame):
         for item in self.tree.get_children():
             self.tree.delete(item)
 
-        # Reset selected items dictionary
-        self.selected_items = {}
+
 
         # Get all transactions and populate
         if self.transaction_manager:
@@ -1071,15 +1204,12 @@ class CompanyFrame(ResponsiveFrame):
                     category = "Split"
                     categorized_count += 1
                     category_status = "categorized"
-                    checkbox_state = "🔀"  # Split transaction indicator
                 elif category and category != 'Uncategorized':
                     categorized_count += 1
                     category_status = "categorized"
-                    checkbox_state = "✅"  # Modern categorized indicator
                 else:
                     uncategorized_count += 1
                     category_status = "uncategorized"
-                    checkbox_state = "⬜"  # Modern uncategorized indicator
                     category = "Uncategorized"
 
                 # Format transaction type for display (show QIF reference type if available)
@@ -1113,9 +1243,8 @@ class CompanyFrame(ResponsiveFrame):
                 # Add category status tag
                 row_tag = f"{row_tag} {category_status}"
 
-                # Prepare item data
+                # Prepare item data (removed checkbox column)
                 item_data = (
-                    checkbox_state,  # Checkbox/status indicator
                     transaction['id'],
                     transaction['date'],
                     display_type,
@@ -1135,8 +1264,7 @@ class CompanyFrame(ResponsiveFrame):
                 batch_items = items_to_insert[batch_start:batch_end]
 
                 for item_data, row_tag in batch_items:
-                    item_id = self.tree.insert("", "end", values=item_data, tags=(row_tag,))
-                    self.selected_items[item_id] = False
+                    self.tree.insert("", "end", values=item_data, tags=(row_tag,))
 
                 # Allow UI updates between batches
                 if batch_end < len(items_to_insert):
@@ -1268,7 +1396,7 @@ class CompanyFrame(ResponsiveFrame):
         # Clear existing items efficiently
         for item in self.tree.get_children():
             self.tree.delete(item)
-        self.selected_items = {}
+
 
         # Populate tree with filtered transactions
         if filtered_transactions:
@@ -1490,8 +1618,8 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showerror("Error", "Please select a transaction to split")
             return
 
-        # Get transaction ID (it's in column 1, not 0 which is the checkbox)
-        transaction_id = self.tree.item(selected[0], "values")[1]
+        # Get transaction ID (now in column 0 after removing checkbox)
+        transaction_id = self.tree.item(selected[0], "values")[0]
 
         # Get transaction details
         transaction = None
@@ -1613,9 +1741,9 @@ class CompanyFrame(ResponsiveFrame):
         # Get new value
         new_value = self.edit_widget.get()
 
-        # Get transaction ID
+        # Get transaction ID (now in column 0 after removing checkbox)
         values = self.tree.item(self.editing_item, "values")
-        transaction_id = values[1] if len(values) > 1 else None
+        transaction_id = values[0] if len(values) > 0 else None
 
         if transaction_id:
             try:
@@ -1676,10 +1804,10 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showerror("Error", "Invalid transaction data")
             return
 
-        transaction_id = values[1]
-        transaction_type = values[3]  # Type column (key field for rules)
-        category = values[4]   # Category column
-        description = values[5]  # Description column
+        transaction_id = values[0]  # ID now in column 0
+        transaction_type = values[2]  # Type column (key field for rules)
+        category = values[3]   # Category column
+        description = values[4]  # Description column
 
         # Use transaction type as the primary pattern for rules (this is the key field)
         pattern = transaction_type
@@ -1913,8 +2041,8 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showerror("Error", "Please select a transaction to edit")
             return
 
-        # Get transaction ID (it's in column 1, not 0 which is the checkbox)
-        transaction_id = self.tree.item(selected[0], "values")[1]
+        # Get transaction ID (now in column 0 after removing checkbox)
+        transaction_id = self.tree.item(selected[0], "values")[0]
 
         # Get transaction details
         transaction = None
@@ -2145,9 +2273,9 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showerror("Error", "Please select a transaction to delete")
             return
 
-        # Get transaction ID and description (ID is in column 1, description in column 5)
-        transaction_id = self.tree.item(selected[0], "values")[1]
-        description = self.tree.item(selected[0], "values")[5]
+        # Get transaction ID and description (ID now in column 0, description in column 4)
+        transaction_id = self.tree.item(selected[0], "values")[0]
+        description = self.tree.item(selected[0], "values")[4]
 
         # Confirm deletion
         if not messagebox.askyesno("Confirm", f"Are you sure you want to delete the transaction '{description}'?\n\nThis action cannot be undone."):
@@ -2176,7 +2304,7 @@ class CompanyFrame(ResponsiveFrame):
             self.add_transaction()
 
     def select_all_transactions(self):
-        """Select all transactions in the table"""
+        """Select all transactions in the table using native treeview selection"""
         try:
             # Get all items in the tree
             all_items = self.tree.get_children()
@@ -2185,19 +2313,8 @@ class CompanyFrame(ResponsiveFrame):
                 self.status_var.set("No transactions to select")
                 return
 
-            # Mark all items as selected
-            for item in all_items:
-                self.selected_items[item] = True
-                # Update the checkbox display
-                values = list(self.tree.item(item, "values"))
-                values[0] = "✅"
-                self.tree.item(item, values=values)
-
-                # Apply visual styling for selected items
-                current_tags = list(self.tree.item(item, "tags"))
-                if "selected" not in current_tags:
-                    current_tags.append("selected")
-                self.tree.item(item, tags=current_tags)
+            # Use native treeview selection
+            self.tree.selection_set(all_items)
 
             selected_count = len(all_items)
             self.status_var.set(f"Selected all {selected_count} transactions")
@@ -2208,16 +2325,16 @@ class CompanyFrame(ResponsiveFrame):
     def delete_selected_transactions(self):
         """Delete all transactions that are marked as selected (checked)"""
         try:
-            # Get all selected (checked) transactions
+            # Get all selected transactions from treeview
             selected_transactions = []
-            for item, is_selected in self.selected_items.items():
-                if is_selected:
-                    # Get transaction ID (column 1) and description (column 5)
-                    values = self.tree.item(item, "values")
-                    if len(values) > 5:
-                        transaction_id = values[1]
-                        description = values[5]
-                        selected_transactions.append((transaction_id, description))
+            selected_items = self.tree.selection()
+
+            for item in selected_items:
+                values = self.tree.item(item, "values")
+                if len(values) > 4:
+                    transaction_id = values[0]  # ID now in column 0
+                    description = values[4]  # Description now in column 4
+                    selected_transactions.append((transaction_id, description))
 
             if not selected_transactions:
                 messagebox.showinfo("Information", "No transactions are selected for deletion")
@@ -2265,21 +2382,7 @@ class CompanyFrame(ResponsiveFrame):
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete selected transactions: {str(e)}")
 
-    def update_selection_status(self):
-        """Update the status bar with current selection count"""
-        try:
-            selected_count = sum(1 for is_selected in self.selected_items.values() if is_selected)
-            total_count = len(self.tree.get_children())
 
-            if selected_count == 0:
-                self.status_var.set(f"Ready - {total_count} transactions")
-            elif selected_count == 1:
-                self.status_var.set(f"1 transaction selected ({total_count} total)")
-            else:
-                self.status_var.set(f"{selected_count} transactions selected ({total_count} total)")
-
-        except Exception as e:
-            print(f"Error updating selection status: {e}")
 
     def share_data(self):
         """Open the Share Frame for company data sharing"""
@@ -2395,79 +2498,7 @@ class CompanyFrame(ResponsiveFrame):
 
 
 
-    def toggle_selection(self, event):
-        """Toggle the selection state of a row when clicking on the checkbox column"""
-        # Get the item and column that was clicked
-        item = self.tree.identify_row(event.y)
-        column = self.tree.identify_column(event.x)
 
-        # Only process clicks on the checkbox column (column #1)
-        if item and column == "#1":
-            # Toggle the selection state
-            current_state = self.selected_items.get(item, False)
-            new_state = not current_state
-            self.selected_items[item] = new_state
-
-            # Update the checkbox display with modern symbols
-            values = list(self.tree.item(item, "values"))
-            values[0] = "✅" if new_state else "⬜"
-            self.tree.item(item, values=values)
-
-            # Apply visual styling for selected items
-            current_tags = list(self.tree.item(item, "tags"))
-            if new_state:
-                if "selected" not in current_tags:
-                    current_tags.append("selected")
-            else:
-                if "selected" in current_tags:
-                    current_tags.remove("selected")
-            self.tree.item(item, tags=current_tags)
-
-            # Update status with selection count
-            self.update_selection_status()
-
-            # Don't change the selection
-            return "break"
-
-    def toggle_selected_rows(self):
-        """Toggle the selection state of all selected rows"""
-        for item in self.tree.selection():
-            # Toggle the selection state
-            current_state = self.selected_items.get(item, False)
-            new_state = not current_state
-            self.selected_items[item] = new_state
-
-            # Update the checkbox display with modern symbols
-            values = list(self.tree.item(item, "values"))
-            values[0] = "✅" if new_state else "⬜"
-            self.tree.item(item, values=values)
-
-            # Apply visual styling for selected items
-            current_tags = list(self.tree.item(item, "tags"))
-            if new_state:
-                if "selected" not in current_tags:
-                    current_tags.append("selected")
-            else:
-                if "selected" in current_tags:
-                    current_tags.remove("selected")
-            self.tree.item(item, tags=current_tags)
-
-    def select_all_rows(self):
-        """Select all rows in the treeview"""
-        for item in self.tree.get_children():
-            # Set selection state to True
-            self.selected_items[item] = True
-
-            # Update the checkbox display with modern symbols
-            values = list(self.tree.item(item, "values"))
-            values[0] = "✅"
-            self.tree.item(item, values=values)
-
-            # Apply visual styling for selected items
-            current_tags = list(self.tree.item(item, "tags"))
-            if "selected" not in current_tags:
-                current_tags.append("selected")
-            self.tree.item(item, tags=current_tags)
 
     def show_context_menu(self, event):
         """Show the context menu on right-click"""
@@ -2536,7 +2567,7 @@ class CompanyFrame(ResponsiveFrame):
     def get_transaction_data(self, item_id):
         """Get transaction data from the treeview item"""
         values = self.tree.item(item_id, "values")
-        transaction_id = values[1]  # ID is in the second column (index 1)
+        transaction_id = values[0]  # ID is now in the first column (index 0)
 
         # Get full transaction data from the database
         return self.transaction_manager.get_transaction(transaction_id)
@@ -2588,8 +2619,8 @@ class CompanyFrame(ResponsiveFrame):
 
     def merge_transactions(self):
         """Merge selected transactions"""
-        # Get selected items
-        selected = [item for item, is_selected in self.selected_items.items() if is_selected]
+        # Get selected items from treeview
+        selected = self.tree.selection()
 
         if len(selected) < 2:
             messagebox.showinfo("Information", "Please select at least two transactions to merge")
@@ -2608,7 +2639,7 @@ class CompanyFrame(ResponsiveFrame):
             return
 
         # If clicked on the category column, open category editor
-        if column == "#6":  # Category column
+        if column == "#4":  # Category column (now column 4 after removing checkbox)
             self.set_category()
         else:
             # Otherwise, open the full transaction editor
@@ -2752,8 +2783,8 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showerror("Error", "Please select a transaction to mark as reconciled")
             return
 
-        # Get transaction ID (it's in column 1, not 0 which is the checkbox)
-        transaction_id = self.tree.item(selected[0], "values")[1]
+        # Get transaction ID (now in column 0 after removing checkbox)
+        transaction_id = self.tree.item(selected[0], "values")[0]
 
         try:
             # Mark as reconciled
@@ -2776,8 +2807,8 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showerror("Error", "Please select a transaction to mark as unreconciled")
             return
 
-        # Get transaction ID (it's in column 1, not 0 which is the checkbox)
-        transaction_id = self.tree.item(selected[0], "values")[1]
+        # Get transaction ID (now in column 0 after removing checkbox)
+        transaction_id = self.tree.item(selected[0], "values")[0]
 
         try:
             # Mark as unreconciled
@@ -3092,7 +3123,7 @@ class CompanyFrame(ResponsiveFrame):
             # Clear any existing data first
             for item in self.tree.get_children():
                 self.tree.delete(item)
-            self.selected_items = {}
+
 
             # Force reload transactions from database
             self.load_transactions()
@@ -3135,13 +3166,12 @@ class CompanyFrame(ResponsiveFrame):
             self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
             self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
-            # Ensure headings are properly configured
-            self.tree.heading("selected", text="☑", anchor="center")
+            # Ensure headings are properly configured (removed selected column)
             self.tree.heading("id", text="🆔 ID", anchor="center")
-            self.tree.heading("date", text="📅 Date", anchor="center")
+            self.tree.heading("date", text="📅 Date ↕", anchor="center", command=lambda: self.sort_column("date"))
             self.tree.heading("type", text="🔄 Type", anchor="center")
             self.tree.heading("category", text="📂 Category", anchor="w")
-            self.tree.heading("description", text="📝 Notes", anchor="w")
+            self.tree.heading("description", text="📝 Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
             self.tree.heading("income", text="💰 Income", anchor="e")
             self.tree.heading("expense", text="💸 Expense", anchor="e")
             self.tree.heading("balance", text="💳 Balance", anchor="e")
