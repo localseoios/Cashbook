@@ -253,7 +253,7 @@ class DatabaseMigration:
             columns = [column[1] for column in cursor.fetchall()]
 
             if 'currency_code' not in columns:
-                cursor.execute("ALTER TABLE transactions ADD COLUMN currency_code TEXT DEFAULT 'USD'")
+                cursor.execute("ALTER TABLE transactions ADD COLUMN currency_code TEXT DEFAULT 'NZD'")
 
             if 'exchange_rate' not in columns:
                 cursor.execute("ALTER TABLE transactions ADD COLUMN exchange_rate DECIMAL(15,6) DEFAULT 1.0")
@@ -294,8 +294,45 @@ class DatabaseMigration:
             )
 
     @staticmethod
+    def _migrate_admin_database_schema(db_path):
+        """Migrate admin database schema from trd_no to ird_no"""
+        try:
+            conn = sqlite3.connect(db_path, timeout=30)
+            cursor = conn.cursor()
+
+            # Check if companies table exists and has trd_no column
+            cursor.execute("PRAGMA table_info(companies)")
+            columns = [row[1] for row in cursor.fetchall()]
+
+            if 'trd_no' in columns and 'ird_no' not in columns:
+                print("Migrating admin database: trd_no → ird_no")
+
+                # Add ird_no column
+                cursor.execute("ALTER TABLE companies ADD COLUMN ird_no TEXT")
+
+                # Copy data from trd_no to ird_no
+                cursor.execute("UPDATE companies SET ird_no = trd_no")
+
+                # Note: We can't drop the trd_no column in SQLite easily, so we'll leave it
+                # The application will use ird_no going forward
+
+                conn.commit()
+                print("✅ Admin database migration completed")
+
+            conn.close()
+            return True
+
+        except Exception as e:
+            print(f"Error migrating admin database: {e}")
+            return False
+
+    @staticmethod
     def migrate_all_company_databases():
         """Migrate all company databases in the current directory"""
+        # First, migrate admin database schema
+        print("🔧 Migrating admin database schema...")
+        DatabaseMigration._migrate_admin_database_schema('users.db')
+
         # Get all .db files except system databases
         excluded_files = ['users.db', 'settings.db']
         db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
@@ -312,6 +349,11 @@ class DatabaseMigration:
 
         print(f"\nMigration complete: {success_count}/{len(db_files)} databases migrated successfully")
         return success_count == len(db_files)
+
+    @staticmethod
+    def migrate_admin_database():
+        """Migrate admin database schema specifically"""
+        return DatabaseMigration._migrate_admin_database_schema('users.db')
 
     @staticmethod
     def check_database_health(db_path):

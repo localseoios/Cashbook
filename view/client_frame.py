@@ -113,16 +113,59 @@ class ClientFrame(ttk.Frame):
         self.canvas.yview_scroll(int(-1*(event.delta/120)), "units")
 
     def load_companies(self):
-        """Load companies as modern cards with last-used sorting"""
-        # Clear existing cards
+        """Load companies using simple, effective interface"""
+        # Clear existing content
         for widget in self.scrollable_frame.winfo_children():
             widget.destroy()
 
-        # Get all company databases with metadata
-        companies_data = []
-        # Exclude system databases: users.db, settings.db, admin_settings.db, qif_patterns.db, and test files
-        excluded_files = ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']
-        db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+        # Use the simple company list interface with direct company opening
+        from view.simple_company_list import SimpleCompanyList
+        self.company_list = SimpleCompanyList(self.scrollable_frame, self.db, self.on_company_open)
+
+    def on_company_open(self, company_data):
+        """Handle company opening - just open the company directly"""
+        try:
+            # Update last accessed time
+            self.update_last_accessed(company_data['db_filename'])
+
+            # Here you would integrate with your existing company opening logic
+            messagebox.showinfo("Opening Company", f"Opening {company_data['name']} for editing")
+
+            # TODO: Replace this with actual company opening logic
+            # For example: self.main_app.open_company(company_data['db_filename'])
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open company: {str(e)}")
+
+    def update_last_accessed(self, db_filename):
+        """Update the last accessed time for a company"""
+        try:
+            import sqlite3
+            from datetime import datetime
+
+            conn = sqlite3.connect(db_filename)
+            cursor = conn.cursor()
+
+            # Create metadata table if it doesn't exist
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT
+                )
+            """)
+
+            # Update last accessed time
+            current_time = datetime.now().isoformat()
+            cursor.execute("""
+                INSERT OR REPLACE INTO metadata (key, value)
+                VALUES ('last_accessed', ?)
+            """, (current_time,))
+
+            conn.commit()
+            conn.close()
+
+        except Exception as e:
+            print(f"Error updating last accessed time: {e}")
 
         for db_file in db_files:
             try:

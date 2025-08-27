@@ -62,7 +62,7 @@ class CurrencyFormatter:
         if company_db_path:
             return currency_service.get_company_currency(company_db_path)
         else:
-            return "USD"  # Default to USD
+            return "NZD"  # Default to NZD
 
 
 class CurrencyAwareWidget:
