@@ -60,6 +60,10 @@ class CategoryManagementFrame(ResponsiveFrame):
         
         delete_button = ttk.Button(button_frame, text="Delete Category", command=self.delete_category, bootstyle=DANGER)
         delete_button.pack(side="left", padx=5)
+
+        # Add reset to default categories button
+        reset_button = ttk.Button(button_frame, text="Reset to Default", command=self.reset_to_default_categories, bootstyle=WARNING)
+        reset_button.pack(side="left", padx=5)
         
         # Category treeview
         columns = ("id", "name", "type", "usage")
@@ -121,7 +125,10 @@ class CategoryManagementFrame(ResponsiveFrame):
         # Category type
         ttk.Label(form_frame, text="Category Type:").grid(row=1, column=0, sticky="w", pady=5)
         self.type_var = tk.StringVar()
-        category_types = ["income", "expense"]
+        category_types = [
+            "Current Asset", "Non-Current Asset", "Current Liability",
+            "Current/Non-Current Liability", "Equity", "Revenue", "Expense"
+        ]
         type_combo = ttk.Combobox(form_frame, textvariable=self.type_var, values=category_types, state="readonly")
         type_combo.grid(row=1, column=1, sticky="ew", pady=5)
         
@@ -355,3 +362,102 @@ class CategoryManagementFrame(ResponsiveFrame):
             self.category_tree.selection_set(item)
             # Show the context menu
             self.context_menu.post(event.x_root, event.y_root)
+
+    def reset_to_default_categories(self):
+        """Reset categories to default accounting categories"""
+        # Confirm with user
+        result = messagebox.askyesno(
+            "Reset Categories",
+            "This will delete all existing categories and replace them with default accounting categories.\n\n"
+            "This action cannot be undone. Are you sure you want to continue?",
+            icon="warning"
+        )
+
+        if not result:
+            return
+
+        try:
+            # Define the default accounting categories
+            default_categories = [
+                # Assets
+                ("Cash and Cash Equivalents", "Current Asset"),
+                ("Accounts Receivable", "Current Asset"),
+                ("Inventory", "Current Asset"),
+                ("Prepaid Expenses", "Current Asset"),
+                ("Fixed Assets", "Non-Current Asset"),
+                ("Intangible Assets", "Non-Current Asset"),
+                ("Withholding tax paid", "Current Asset"),
+
+                # Liabilities
+                ("Accounts Payable", "Current Liability"),
+                ("GST Payable", "Current Liability"),
+                ("PAYE Payable", "Current Liability"),
+                ("Loans and Debts", "Current/Non-Current Liability"),
+                ("Inter Bank Transfers", "Current Liability"),
+
+                # Equity
+                ("Owner's Capital", "Equity"),
+                ("Retained Earnings", "Equity"),
+                ("Drawings", "Equity"),
+
+                # Revenue
+                ("Sales Revenue", "Revenue"),
+                ("Other Income", "Revenue"),
+                ("Service Income", "Revenue"),
+                ("Rental Income", "Revenue"),
+
+                # Expenses
+                ("Operating Expenses", "Expense"),
+                ("Advertising & Promotion", "Expense"),
+                ("Bank Fees", "Expense"),
+                ("Cleaning & Up Keep", "Expense"),
+                ("Custom GST", "Expense"),
+                ("Depreciation", "Expense"),
+                ("Entertainment", "Expense"),
+                ("Equipment Lease & Rental", "Expense"),
+                ("Freight & Courier", "Expense"),
+                ("Home Office", "Expense"),
+                ("Insurance", "Expense"),
+                ("Interest Expense", "Expense"),
+                ("Legal expenses", "Expense"),
+                ("Light, Power, Heating", "Expense"),
+                ("Low Value Assets", "Expense"),
+                ("Merchant Fees", "Expense"),
+                ("Motor Vehicle Expenses", "Expense"),
+                ("Office Expenses", "Expense"),
+                ("Printing & Stationery", "Expense"),
+                ("Professional Fees", "Expense"),
+                ("Rent & Rates", "Expense"),
+                ("Repairs and Maintenance", "Expense"),
+                ("Salaries", "Expense"),
+                ("Software Cost", "Expense"),
+                ("Sub Contractors", "Expense"),
+                ("Subscriptions", "Expense"),
+                ("Telephone & Internet", "Expense"),
+                ("Towing Expenses", "Expense"),
+                ("Travel - International", "Expense"),
+                ("Travel - National", "Expense"),
+            ]
+
+            # Clear existing categories
+            self.category_model.clear_all_categories()
+
+            # Add default categories
+            for name, category_type in default_categories:
+                self.category_model.create_category(name, category_type)
+
+            # Refresh the display
+            self.load_categories()
+            self.cancel_edit()
+
+            # Clear any cached categories in the main application
+            if hasattr(self.parent, 'clear_category_cache'):
+                self.parent.clear_category_cache()
+
+            messagebox.showinfo(
+                "Success",
+                f"Successfully reset to {len(default_categories)} default accounting categories!"
+            )
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to reset categories: {str(e)}")

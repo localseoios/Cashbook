@@ -1669,34 +1669,36 @@ class CompanyFrame(ResponsiveFrame):
         self.update_summary()
 
     def start_inline_edit(self, event=None):
-        """Start inline editing of selected cell"""
+        """Start inline editing of selected cell - optimized for performance"""
         selection = self.tree.selection()
         if not selection:
             return
 
         item = selection[0]
-        column = self.tree.identify_column(event.x) if event else "#5"  # Default to category column
+        column = self.tree.identify_column(event.x) if event else "#4"  # Default to category column
 
-        # Convert column number to column name
-        column_map = {"#1": "selected", "#2": "id", "#3": "date", "#4": "type",
-                     "#5": "category", "#6": "description", "#7": "income", "#8": "expense", "#9": "balance"}
+        # Updated column mapping after removing checkbox column
+        # New structure: id(#1), date(#2), type(#3), category(#4), description(#5), income(#6), expense(#7), balance(#8)
+        column_map = {
+            "#1": "id", "#2": "date", "#3": "type", "#4": "category",
+            "#5": "description", "#6": "income", "#7": "expense", "#8": "balance"
+        }
         column_name = column_map.get(column, "category")
 
-        # Only allow editing of category, description, and type columns
-        if column_name not in ["category", "description", "type"]:
+        # Only allow editing of category and type columns (description removed for performance)
+        if column_name not in ["category", "type"]:
             return
 
         self.editing_item = item
         self.editing_column = column_name
 
-        # Get current value
+        # Get current value with updated column indices (after removing checkbox column)
+        # New structure: id(0), date(1), type(2), category(3), description(4), income(5), expense(6), balance(7)
         values = self.tree.item(item, "values")
         if column_name == "category":
-            current_value = values[4] if len(values) > 4 else ""
-        elif column_name == "description":
-            current_value = values[5] if len(values) > 5 else ""
+            current_value = values[3] if len(values) > 3 else ""  # Category is now column 3
         elif column_name == "type":
-            current_value = values[3] if len(values) > 3 else ""
+            current_value = values[2] if len(values) > 2 else ""  # Type is now column 2
         else:
             current_value = ""
 
@@ -1707,81 +1709,135 @@ class CompanyFrame(ResponsiveFrame):
 
         x, y, width, height = bbox
 
-        # Create edit widget based on column
+        # Create optimized edit widget based on column
         if column_name == "category":
-            # Load categories for dropdown
+            # Create category dropdown with caching for better performance
             try:
-                if not hasattr(self, 'category_model'):
-                    self.category_model = Category(self.transaction_manager.db_path)
+                # Cache categories to avoid repeated database calls
+                if not hasattr(self, '_cached_categories') or not self._cached_categories:
+                    if not hasattr(self, 'category_model'):
+                        self.category_model = Category(self.transaction_manager.db_path)
 
-                categories = self.category_model.get_all_categories()
-                category_names = [cat['name'] for cat in categories]
+                    categories = self.category_model.get_all_categories()
+                    self._cached_categories = [cat['name'] for cat in categories]
 
-                self.edit_widget = ttk.Combobox(self.tree, values=category_names, state="readonly")
+                self.edit_widget = ttk.Combobox(self.tree, values=self._cached_categories, state="readonly")
                 self.edit_widget.set(current_value)
+
+                # Auto-complete on selection for better UX
+                self.edit_widget.bind("<<ComboboxSelected>>", lambda e: self.finish_inline_edit())
+
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
                 return
-        else:  # description or type
+
+        elif column_name == "type":
+            # Create type dropdown with predefined values
+            type_values = ["Income", "Expense", "Transfer"]
+            self.edit_widget = ttk.Combobox(self.tree, values=type_values, state="readonly")
+            self.edit_widget.set(current_value)
+
+            # Auto-complete on selection for better UX
+            self.edit_widget.bind("<<ComboboxSelected>>", lambda e: self.finish_inline_edit())
+
+        else:
+            # Create entry for other fields (fallback)
             self.edit_widget = ttk.Entry(self.tree)
             self.edit_widget.insert(0, current_value)
 
-        # Position and show edit widget
+        # Position and show edit widget with improved event handling
         self.edit_widget.place(x=x, y=y, width=width, height=height)
         self.edit_widget.focus_set()
+
+        # Bind standard events
         self.edit_widget.bind("<Return>", lambda e: self.finish_inline_edit())
         self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
         self.edit_widget.bind("<FocusOut>", lambda e: self.finish_inline_edit())
 
     def finish_inline_edit(self):
-        """Finish inline editing and save changes"""
+        """Finish inline editing and save changes - optimized for performance"""
         if not self.edit_widget or not self.editing_item:
             return
 
         # Get new value
-        new_value = self.edit_widget.get()
+        new_value = self.edit_widget.get().strip()
+
+        # Skip if no change
+        values = self.tree.item(self.editing_item, "values")
+        if self.editing_column == "category":
+            current_value = values[3] if len(values) > 3 else ""
+        elif self.editing_column == "type":
+            current_value = values[2] if len(values) > 2 else ""
+        else:
+            current_value = ""
+
+        if new_value == current_value:
+            self.cancel_inline_edit()
+            return
 
         # Get transaction ID (now in column 0 after removing checkbox)
-        values = self.tree.item(self.editing_item, "values")
         transaction_id = values[0] if len(values) > 0 else None
 
-        if transaction_id:
+        if transaction_id and new_value:
             try:
-                # Update database based on column
+                # Update database based on column with optimized queries
                 if self.editing_column == "category":
-                    # Find category ID
+                    # Find category ID with caching
                     try:
-                        if not hasattr(self, 'category_model'):
-                            self.category_model = Category(self.transaction_manager.db_path)
+                        if not hasattr(self, '_category_id_cache'):
+                            if not hasattr(self, 'category_model'):
+                                self.category_model = Category(self.transaction_manager.db_path)
 
-                        categories = self.category_model.get_all_categories()
-                        category_id = None
-                        for cat in categories:
-                            if cat['name'] == new_value:
-                                category_id = cat['id']
-                                break
+                            categories = self.category_model.get_all_categories()
+                            self._category_id_cache = {cat['name']: cat['id'] for cat in categories}
 
+                        category_id = self._category_id_cache.get(new_value)
                         if category_id:
                             self.transaction_manager.update_transaction_category(transaction_id, category_id)
+                            # Update the tree item directly for immediate feedback
+                            updated_values = list(values)
+                            updated_values[3] = new_value
+                            self.tree.item(self.editing_item, values=updated_values)
+                            self.status_var.set(f"Updated category to '{new_value}'")
+                        else:
+                            messagebox.showerror("Error", f"Category '{new_value}' not found")
+                            self.cancel_inline_edit()
+                            return
                     except Exception as e:
                         messagebox.showerror("Error", f"Failed to update category: {str(e)}")
                         self.cancel_inline_edit()
                         return
 
-                elif self.editing_column == "description":
-                    self.transaction_manager.update_transaction_description(transaction_id, new_value)
-
                 elif self.editing_column == "type":
-                    self.transaction_manager.update_transaction_type(transaction_id, new_value)
+                    # Validate type value
+                    valid_types = ["Income", "Expense", "Transfer"]
+                    if new_value in valid_types:
+                        self.transaction_manager.update_transaction_type(transaction_id, new_value)
+                        # Update the tree item directly for immediate feedback
+                        updated_values = list(values)
+                        updated_values[2] = new_value
+                        self.tree.item(self.editing_item, values=updated_values)
+                        self.status_var.set(f"Updated type to '{new_value}'")
+                    else:
+                        messagebox.showerror("Error", f"Invalid type. Must be one of: {', '.join(valid_types)}")
+                        self.cancel_inline_edit()
+                        return
 
-                # Refresh the display
-                self.load_transactions()
+                # Update summary without full reload for better performance
+                self.update_summary()
 
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to update transaction: {str(e)}")
 
         # Clean up
         self.cancel_inline_edit()
+
+    def clear_category_cache(self):
+        """Clear cached categories when they are updated"""
+        if hasattr(self, '_cached_categories'):
+            self._cached_categories = None
+        if hasattr(self, '_category_id_cache'):
+            self._category_id_cache = None
 
     def cancel_inline_edit(self):
         """Cancel inline editing"""

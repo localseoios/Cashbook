@@ -201,3 +201,34 @@ class Category(BaseModel):
         finally:
             if conn:
                 conn.close()
+
+    def clear_all_categories(self):
+        """Clear all categories from the database"""
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            cursor = conn.cursor()
+
+            # Enable foreign keys
+            cursor.execute("PRAGMA foreign_keys = ON")
+
+            # First, set all transactions with categories to NULL (uncategorized)
+            cursor.execute('''
+                UPDATE transactions SET category_id = NULL WHERE category_id IS NOT NULL
+            ''')
+
+            # Then delete all categories
+            cursor.execute('''
+                DELETE FROM categories
+            ''')
+
+            conn.commit()
+            return True
+
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            print(f"Database error: {e}")
+            raise
+        finally:
+            if conn:
+                conn.close()

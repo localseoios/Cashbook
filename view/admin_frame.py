@@ -496,9 +496,14 @@ class AdminFrame(ResponsiveFrame):
         # Bind canvas resize to update content width
         self.content_canvas.bind("<Configure>", self._on_canvas_configure)
         
-        # Bind mouse wheel with better handling
+        # Bind mouse wheel with better handling and error protection
         def _on_mousewheel(event):
-            self.content_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+            try:
+                if self.content_canvas.winfo_exists():
+                    self.content_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+            except (tk.TclError, AttributeError):
+                # Canvas may have been destroyed, ignore the error
+                pass
         self.content_canvas.bind_all("<MouseWheel>", _on_mousewheel)
         
         # Bind frame resize to update scroll region
@@ -1340,9 +1345,14 @@ class AdminFrame(ResponsiveFrame):
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        # Bind mousewheel
+        # Bind mousewheel with error protection
         def _on_mousewheel(event):
-            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+            try:
+                if canvas.winfo_exists():
+                    canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+            except (tk.TclError, AttributeError):
+                # Canvas may have been destroyed, ignore the error
+                pass
         canvas.bind_all("<MouseWheel>", _on_mousewheel)
 
         # Load companies

@@ -165,7 +165,7 @@ class CompanyWindow:
         self.expenses_label.config(text=f"${summary['expenses']:.2f}")
         self.balance_label.config(
             text=f"${summary['balance']:.2f}",
-            foreground="green" if summary['balance'] &gt;= 0 else "red"
+            foreground="green" if summary['balance'] >= 0 else "red"
         )
     
     def filter_transactions(self):
@@ -266,7 +266,7 @@ class CompanyWindow:
             # Validate inputs
             try:
                 amount = amount_var.get()
-                if amount &lt;= 0:
+                if amount <= 0:
                     messagebox.showerror("Error", "Amount must be greater than zero")
                     return
                 
