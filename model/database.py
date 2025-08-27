@@ -410,17 +410,71 @@ class Database:
                 ("company_name", company_name)
             )
 
-            # Create default categories
-            default_income_categories = ["Salary", "Interest", "Dividends", "Sales", "Other Income"]
-            default_expense_categories = ["Food", "Rent", "Transportation", "Utilities", "Entertainment"]
+            # Create default accounting categories
+            default_categories = [
+                # Assets
+                ("Cash and Cash Equivalents", "Current Asset"),
+                ("Accounts Receivable", "Current Asset"),
+                ("Inventory", "Current Asset"),
+                ("Prepaid Expenses", "Current Asset"),
+                ("Fixed Assets", "Non-Current Asset"),
+                ("Intangible Assets", "Non-Current Asset"),
+                ("Withholding tax paid", "Current Asset"),
 
-            for category in default_income_categories:
-                cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)",
-                              (category, "income"))
+                # Liabilities
+                ("Accounts Payable", "Current Liability"),
+                ("GST Payable", "Current Liability"),
+                ("PAYE Payable", "Current Liability"),
+                ("Loans and Debts", "Current/Non-Current Liability"),
+                ("Inter Bank Transfers", "Current Liability"),
 
-            for category in default_expense_categories:
+                # Equity
+                ("Owner's Capital", "Equity"),
+                ("Retained Earnings", "Equity"),
+                ("Drawings", "Equity"),
+
+                # Revenue
+                ("Sales Revenue", "Revenue"),
+                ("Other Income", "Revenue"),
+                ("Service Income", "Revenue"),
+                ("Rental Income", "Revenue"),
+
+                # Expenses
+                ("Operating Expenses", "Expense"),
+                ("Advertising & Promotion", "Expense"),
+                ("Bank Fees", "Expense"),
+                ("Cleaning & Up Keep", "Expense"),
+                ("Custom GST", "Expense"),
+                ("Depreciation", "Expense"),
+                ("Entertainment", "Expense"),
+                ("Equipment Lease & Rental", "Expense"),
+                ("Freight & Courier", "Expense"),
+                ("Home Office", "Expense"),
+                ("Insurance", "Expense"),
+                ("Interest Expense", "Expense"),
+                ("Legal expenses", "Expense"),
+                ("Light, Power, Heating", "Expense"),
+                ("Low Value Assets", "Expense"),
+                ("Merchant Fees", "Expense"),
+                ("Motor Vehicle Expenses", "Expense"),
+                ("Office Expenses", "Expense"),
+                ("Printing & Stationery", "Expense"),
+                ("Professional Fees", "Expense"),
+                ("Rent & Rates", "Expense"),
+                ("Repairs and Maintenance", "Expense"),
+                ("Salaries", "Expense"),
+                ("Software Cost", "Expense"),
+                ("Sub Contractors", "Expense"),
+                ("Subscriptions", "Expense"),
+                ("Telephone & Internet", "Expense"),
+                ("Towing Expenses", "Expense"),
+                ("Travel - International", "Expense"),
+                ("Travel - National", "Expense"),
+            ]
+
+            for name, category_type in default_categories:
                 cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)",
-                              (category, "expense"))
+                              (name, category_type))
 
             conn.commit()
         except sqlite3.Error as e:

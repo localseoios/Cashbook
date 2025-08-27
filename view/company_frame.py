@@ -55,6 +55,10 @@ class CompanyFrame(ResponsiveFrame):
         # Initialize status variable early to prevent errors
         self.status_var = tk.StringVar(value="Ready")
 
+        # Clear any cached categories to ensure fresh load
+        self._cached_categories = None
+        self._category_id_cache = None
+
         self.create_widgets()
 
         # Setup auto-categorization service
