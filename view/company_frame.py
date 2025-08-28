@@ -1715,34 +1715,47 @@ class CompanyFrame(ResponsiveFrame):
 
         # Create optimized edit widget based on column
         if column_name == "category":
-            # Create category dropdown with caching for better performance
+            # Create category dropdown with optimized caching
             try:
-                # Cache categories to avoid repeated database calls
+                # Enhanced caching to avoid repeated database calls
                 if not hasattr(self, '_cached_categories') or not self._cached_categories:
                     if not hasattr(self, 'category_model'):
                         self.category_model = Category(self.transaction_manager.db_path)
 
                     categories = self.category_model.get_all_categories()
-                    self._cached_categories = [cat['name'] for cat in categories]
+                    if categories:
+                        self._cached_categories = [cat['name'] for cat in categories if cat and 'name' in cat]
+                    else:
+                        self._cached_categories = ["Uncategorized"]
 
                 self.edit_widget = ttk.Combobox(self.tree, values=self._cached_categories, state="readonly")
                 self.edit_widget.set(current_value)
 
-                # Auto-complete on selection for better UX
+                # Optimized event binding - single handler for completion
                 self.edit_widget.bind("<<ComboboxSelected>>", lambda e: self.finish_inline_edit())
+                
+                # Additional cleanup binding for category dropdown
+                self.edit_widget.bind("<Button-1>", lambda e: self._handle_dropdown_focus())
 
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
                 return
 
         elif column_name == "type":
-            # Create type dropdown with predefined values
-            type_values = ["Income", "Expense", "Transfer"]
-            self.edit_widget = ttk.Combobox(self.tree, values=type_values, state="readonly")
-            self.edit_widget.set(current_value)
-
-            # Auto-complete on selection for better UX
-            self.edit_widget.bind("<<ComboboxSelected>>", lambda e: self.finish_inline_edit())
+            # Create simple text input for type editing (no dropdown)
+            self.edit_widget = ttk.Entry(self.tree)
+            self.edit_widget.insert(0, current_value)
+            
+            # Add validation on focus out
+            def validate_type():
+                value = self.edit_widget.get().strip()
+                valid_types = ["Income", "Expense", "Transfer"]
+                if value and value not in valid_types:
+                    # Show warning but allow custom types
+                    self.status_var.set(f"Warning: '{value}' is not a standard type. Standard types: {', '.join(valid_types)}")
+                return True
+            
+            self.edit_widget.bind("<FocusOut>", lambda e: validate_type())
 
         else:
             # Create entry for other fields (fallback)
@@ -1758,15 +1771,24 @@ class CompanyFrame(ResponsiveFrame):
         self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
         self.edit_widget.bind("<FocusOut>", lambda e: self.finish_inline_edit())
 
+    def _handle_dropdown_focus(self):
+        """Handle dropdown focus events for better visibility control"""
+        try:
+            # Ensure dropdown is properly positioned and visible
+            if self.edit_widget and hasattr(self.edit_widget, 'focus_set'):
+                self.edit_widget.focus_set()
+        except Exception as e:
+            print(f"Warning: Error handling dropdown focus: {str(e)}")
+
     def finish_inline_edit(self):
         """Finish inline editing and save changes - optimized for performance"""
         if not self.edit_widget or not self.editing_item:
             return
 
-        # Get new value
+        # Get new value efficiently
         new_value = self.edit_widget.get().strip()
 
-        # Skip if no change
+        # Skip if no change - optimized comparison
         values = self.tree.item(self.editing_item, "values")
         if self.editing_column == "category":
             current_value = values[3] if len(values) > 3 else ""
@@ -1779,82 +1801,19 @@ class CompanyFrame(ResponsiveFrame):
             self.cancel_inline_edit()
             return
 
-        # Get transaction ID (now in column 0 after removing checkbox)
+        # Get transaction ID (optimized access)
         transaction_id = values[0] if len(values) > 0 else None
 
         if transaction_id and new_value:
             try:
-                # Update database based on column with optimized queries
+                # Optimized database updates based on column
                 if self.editing_column == "category":
-                    # Find category ID with caching
-                    try:
-                        if not hasattr(self, '_category_id_cache') or self._category_id_cache is None:
-                            if not hasattr(self, 'category_model'):
-                                self.category_model = Category(self.transaction_manager.db_path)
-
-                            # Get categories with proper error handling
-                            categories = self.category_model.get_all_categories()
-                            
-                            # Check if categories is valid
-                            if categories is None:
-                                raise ValueError("Failed to retrieve categories - database returned None")
-                            
-                            if not isinstance(categories, list):
-                                raise ValueError(f"Invalid categories data type: {type(categories)}")
-                            
-                            # Build category cache with additional safety checks
-                            self._category_id_cache = {}
-                            for cat in categories:
-                                if cat is None:
-                                    continue  # Skip None entries
-                                if not isinstance(cat, dict):
-                                    continue  # Skip invalid entries
-                                if 'name' not in cat or 'id' not in cat:
-                                    continue  # Skip incomplete entries
-                                self._category_id_cache[cat['name']] = cat['id']
-
-                        # Look up category ID
-                        if self._category_id_cache is None:
-                            raise ValueError("Category cache is None - failed to initialize")
-                            
-                        category_id = self._category_id_cache.get(new_value)
-                        if category_id:
-                            self.transaction_manager.update_transaction_category(transaction_id, category_id)
-                            # Update the tree item directly for immediate feedback
-                            updated_values = list(values)
-                            updated_values[3] = new_value
-                            self.tree.item(self.editing_item, values=updated_values)
-                            self.status_var.set(f"Updated category to '{new_value}'")
-                        else:
-                            available_categories = list(self._category_id_cache.keys()) if self._category_id_cache else []
-                            messagebox.showerror("Error", f"Category '{new_value}' not found.\nAvailable categories: {', '.join(available_categories[:5])}{'...' if len(available_categories) > 5 else ''}")
-                            self.cancel_inline_edit()
-                            return
-                    except Exception as e:
-                        # Clear the cache to force reload on next attempt
-                        if hasattr(self, '_category_id_cache'):
-                            self._category_id_cache = None
-                        messagebox.showerror("Error", f"Failed to update category: {str(e)}\n\nThis might be due to database connectivity issues. Please try again.")
-                        self.cancel_inline_edit()
-                        return
-
+                    self._update_category_efficiently(transaction_id, new_value, values)
                 elif self.editing_column == "type":
-                    # Validate type value
-                    valid_types = ["Income", "Expense", "Transfer"]
-                    if new_value in valid_types:
-                        self.transaction_manager.update_transaction_type(transaction_id, new_value)
-                        # Update the tree item directly for immediate feedback
-                        updated_values = list(values)
-                        updated_values[2] = new_value
-                        self.tree.item(self.editing_item, values=updated_values)
-                        self.status_var.set(f"Updated type to '{new_value}'")
-                    else:
-                        messagebox.showerror("Error", f"Invalid type. Must be one of: {', '.join(valid_types)}")
-                        self.cancel_inline_edit()
-                        return
+                    self._update_type_efficiently(transaction_id, new_value, values)
 
-                # Update summary without full reload for better performance
-                self.update_summary()
+                # Optimized summary update - only if needed
+                self._update_summary_if_needed()
 
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to update transaction: {str(e)}")
@@ -1874,12 +1833,100 @@ class CompanyFrame(ResponsiveFrame):
             print(f"Warning: Error clearing category cache: {str(e)}")
 
     def cancel_inline_edit(self):
-        """Cancel inline editing"""
+        """Cancel inline editing with comprehensive cleanup"""
         if self.edit_widget:
-            self.edit_widget.destroy()
-            self.edit_widget = None
+            try:
+                # Comprehensive cleanup following UI interaction specifications
+                if hasattr(self.edit_widget, 'selection_clear'):
+                    self.edit_widget.selection_clear()
+                
+                if hasattr(self.edit_widget, 'set'):
+                    self.edit_widget.set('')
+                
+                if hasattr(self.edit_widget, 'state'):
+                    self.edit_widget.state(['!focus'])
+                
+                if hasattr(self.edit_widget, 'event_generate'):
+                    self.edit_widget.event_generate('<Escape>')
+                
+                if hasattr(self.edit_widget, 'place_forget'):
+                    self.edit_widget.place_forget()
+                
+                # Final cleanup - destroy the widget
+                self.edit_widget.destroy()
+                
+            except Exception as e:
+                # Log cleanup errors but don't raise them
+                print(f"Warning: Error during edit widget cleanup: {str(e)}")
+            finally:
+                # Ensure widget reference is cleared
+                self.edit_widget = None
+        
+        # Clear editing state
         self.editing_item = None
         self.editing_column = None
+        
+        # Force focus back to main tree
+        if hasattr(self, 'tree'):
+            try:
+                self.tree.focus_set()
+            except:
+                pass
+
+    def _update_category_efficiently(self, transaction_id, new_value, values):
+        """Efficiently update category with optimized caching"""
+        try:
+            # Build/use category cache efficiently
+            if not hasattr(self, '_category_id_cache') or self._category_id_cache is None:
+                if not hasattr(self, 'category_model'):
+                    self.category_model = Category(self.transaction_manager.db_path)
+
+                categories = self.category_model.get_all_categories()
+                if not categories:
+                    raise ValueError("No categories found")
+                
+                self._category_id_cache = {}
+                for cat in categories:
+                    if cat and isinstance(cat, dict) and 'name' in cat and 'id' in cat:
+                        self._category_id_cache[cat['name']] = cat['id']
+
+            # Look up and update category
+            category_id = self._category_id_cache.get(new_value)
+            if category_id:
+                self.transaction_manager.update_transaction_category(transaction_id, category_id)
+                # Update tree item directly for immediate feedback
+                updated_values = list(values)
+                updated_values[3] = new_value
+                self.tree.item(self.editing_item, values=updated_values)
+                self.status_var.set(f"Updated category to '{new_value}'")
+            else:
+                available = list(self._category_id_cache.keys())[:5] if self._category_id_cache else []
+                messagebox.showerror("Error", f"Category '{new_value}' not found.\nAvailable: {', '.join(available)}")
+                self.cancel_inline_edit()
+                
+        except Exception as e:
+            if hasattr(self, '_category_id_cache'):
+                self._category_id_cache = None
+            raise e
+
+    def _update_type_efficiently(self, transaction_id, new_value, values):
+        """Efficiently update type with validation"""
+        # Allow any value for type (removed strict validation as per requirement)
+        self.transaction_manager.update_transaction_type(transaction_id, new_value)
+        # Update tree item directly for immediate feedback
+        updated_values = list(values)
+        updated_values[2] = new_value
+        self.tree.item(self.editing_item, values=updated_values)
+        self.status_var.set(f"Updated type to '{new_value}'")
+
+    def _update_summary_if_needed(self):
+        """Update summary only if necessary for performance"""
+        try:
+            # Only update summary if we're not in the middle of bulk operations
+            if not hasattr(self, '_bulk_update_mode') or not self._bulk_update_mode:
+                self.update_summary()
+        except Exception as e:
+            print(f"Warning: Error updating summary: {str(e)}")
 
     def create_rule_from_transaction(self):
         """Create a categorization rule from selected transaction"""

@@ -1,5 +1,12 @@
 # Cashbook Application Update Log
 
+improvements to the transaction table inline editing:
+
+- Remove the dropdown for Type editing - make it a simple text input instead
+- Optimize the system - Make the inline editing more efficient
+- Fix dropdown visibility issue - Hide the dropdown properly after selection or when clicking elsewhere on the table
+  \_ Make sure to dont break the existing functionality or deletion
+
 ## August 27, 2025 - Version 2.5.3
 
 # Changelog - Transaction Table Enhancements
