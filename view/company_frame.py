@@ -1717,7 +1717,7 @@ class CompanyFrame(ResponsiveFrame):
         if column_name == "category":
             # Create category dropdown with optimized caching
             try:
-                # Enhanced caching to avoid repeated database calls
+                # Get categories from database or cache
                 if not hasattr(self, '_cached_categories') or not self._cached_categories:
                     if not hasattr(self, 'category_model'):
                         self.category_model = Category(self.transaction_manager.db_path)
@@ -1728,14 +1728,17 @@ class CompanyFrame(ResponsiveFrame):
                     else:
                         self._cached_categories = ["Uncategorized"]
 
+                # Create the combobox widget
                 self.edit_widget = ttk.Combobox(self.tree, values=self._cached_categories, state="readonly")
-                self.edit_widget.set(current_value)
-
-                # Optimized event binding - single handler for completion
-                self.edit_widget.bind("<<ComboboxSelected>>", lambda e: self.finish_inline_edit())
                 
-                # Additional cleanup binding for category dropdown
-                self.edit_widget.bind("<Button-1>", lambda e: self._handle_dropdown_focus())
+                # Set current value
+                if current_value and current_value in self._cached_categories:
+                    self.edit_widget.set(current_value)
+                elif self._cached_categories:
+                    self.edit_widget.set(self._cached_categories[0])
+
+                # Event binding for dropdown selection
+                self.edit_widget.bind("<<ComboboxSelected>>", lambda e: self.finish_inline_edit())
 
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
@@ -1764,21 +1767,25 @@ class CompanyFrame(ResponsiveFrame):
 
         # Position and show edit widget with improved event handling
         self.edit_widget.place(x=x, y=y, width=width, height=height)
-        self.edit_widget.focus_set()
+        
+        # Special handling for category dropdown to ensure visibility
+        if column_name == "category" and hasattr(self.edit_widget, 'state'):
+            # Ensure the combobox is properly displayed
+            self.edit_widget.focus_set()
+            # Force the dropdown to be ready for user interaction
+            self.winfo_toplevel().update_idletasks()
+        else:
+            self.edit_widget.focus_set()
 
         # Bind standard events
         self.edit_widget.bind("<Return>", lambda e: self.finish_inline_edit())
         self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
-        self.edit_widget.bind("<FocusOut>", lambda e: self.finish_inline_edit())
+        
+        # Only bind FocusOut for non-dropdown widgets to prevent premature closing
+        if column_name != "category":
+            self.edit_widget.bind("<FocusOut>", lambda e: self.finish_inline_edit())
 
-    def _handle_dropdown_focus(self):
-        """Handle dropdown focus events for better visibility control"""
-        try:
-            # Ensure dropdown is properly positioned and visible
-            if self.edit_widget and hasattr(self.edit_widget, 'focus_set'):
-                self.edit_widget.focus_set()
-        except Exception as e:
-            print(f"Warning: Error handling dropdown focus: {str(e)}")
+
 
     def finish_inline_edit(self):
         """Finish inline editing and save changes - optimized for performance"""
@@ -1833,33 +1840,15 @@ class CompanyFrame(ResponsiveFrame):
             print(f"Warning: Error clearing category cache: {str(e)}")
 
     def cancel_inline_edit(self):
-        """Cancel inline editing with comprehensive cleanup"""
-        if self.edit_widget:
+        """Cancel inline editing with simplified cleanup to prevent recursion"""
+        if self.edit_widget is not None:
             try:
-                # Comprehensive cleanup following UI interaction specifications
-                if hasattr(self.edit_widget, 'selection_clear'):
-                    self.edit_widget.selection_clear()
-                
-                if hasattr(self.edit_widget, 'set'):
-                    self.edit_widget.set('')
-                
-                if hasattr(self.edit_widget, 'state'):
-                    self.edit_widget.state(['!focus'])
-                
-                if hasattr(self.edit_widget, 'event_generate'):
-                    self.edit_widget.event_generate('<Escape>')
-                
-                if hasattr(self.edit_widget, 'place_forget'):
-                    self.edit_widget.place_forget()
-                
-                # Final cleanup - destroy the widget
+                # Simple cleanup - just remove and destroy the widget
+                self.edit_widget.place_forget()
                 self.edit_widget.destroy()
-                
-            except Exception as e:
-                # Log cleanup errors but don't raise them
-                print(f"Warning: Error during edit widget cleanup: {str(e)}")
+            except:
+                pass
             finally:
-                # Ensure widget reference is cleared
                 self.edit_widget = None
         
         # Clear editing state
@@ -1867,7 +1856,7 @@ class CompanyFrame(ResponsiveFrame):
         self.editing_column = None
         
         # Force focus back to main tree
-        if hasattr(self, 'tree'):
+        if hasattr(self, 'tree') and self.tree is not None:
             try:
                 self.tree.focus_set()
             except:
