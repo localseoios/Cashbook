@@ -34,32 +34,32 @@ class CategoryManagementFrame(ResponsiveFrame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
         
-        title_label = ttk.Label(header_frame, text="Category Management", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="📂 Category Management", font=("Segoe UI", 16, "bold"))
         title_label.pack(side="left")
         
-        close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
+        close_button = ttk.Button(header_frame, text="❌ Close", command=self.close_callback, style="danger.TButton")
         close_button.pack(side="right")
         
         # Split view: Category list on left, details on right
         content_frame = ttk.Frame(main_frame)
         content_frame.pack(fill="both", expand=True)
         
-        # Left side: Category list
-        list_frame = ttk.LabelFrame(content_frame, text="Categories", padding=10)
+        # Left side: Category list with modern styling
+        list_frame = ttk.LabelFrame(content_frame, text="📂 Categories", padding=15)
         list_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
         
-        # Category list buttons
+        # Category list buttons with modern styling
         button_frame = ttk.Frame(list_frame)
-        button_frame.pack(fill="x", pady=(0, 10))
+        button_frame.pack(fill="x", pady=(0, 15))
         
-        add_button = ttk.Button(button_frame, text="Add Category", command=self.add_category, bootstyle=SUCCESS)
-        add_button.pack(side="left", padx=(0, 5))
+        add_button = ttk.Button(button_frame, text="➕ Add Category", command=self.add_category, style="success.TButton")
+        add_button.pack(side="left", padx=(0, 8))
         
-        edit_button = ttk.Button(button_frame, text="Edit Category", command=self.edit_category)
-        edit_button.pack(side="left", padx=5)
+        edit_button = ttk.Button(button_frame, text="✏️ Edit Category", command=self.edit_category, style="primary.TButton")
+        edit_button.pack(side="left", padx=4)
         
-        delete_button = ttk.Button(button_frame, text="Delete Category", command=self.delete_category, bootstyle=DANGER)
-        delete_button.pack(side="left", padx=5)
+        delete_button = ttk.Button(button_frame, text="🗑️ Delete Category", command=self.delete_category, style="danger.TButton")
+        delete_button.pack(side="left", padx=(8, 0))
         
         # Category treeview
         columns = ("id", "name", "type", "usage")
@@ -68,30 +68,55 @@ class CategoryManagementFrame(ResponsiveFrame):
         tree_frame = ttk.Frame(list_frame)
         tree_frame.pack(fill="both", expand=True)
         
-        # Create the treeview
-        self.category_tree = ttk.Treeview(tree_frame, columns=columns, show="headings")
+        # Configure modern treeview style (similar to company_frame.py)
+        style = ttk.Style()
         
-        # Define headings
-        self.category_tree.heading("id", text="ID")
-        self.category_tree.heading("name", text="Category Name")
-        self.category_tree.heading("type", text="Type")
-        self.category_tree.heading("usage", text="Usage Count")
+        # Configure the main treeview style
+        style.configure("Category.Treeview",
+                       background="white",
+                       foreground="#333333",
+                       rowheight=25,
+                       fieldbackground="white",
+                       borderwidth=0)
+
+        # Configure the heading style with bold font and modern colors
+        style.configure("Category.Treeview.Heading",
+                       font=("Segoe UI", 10, "bold"),
+                       borderwidth=1,
+                       relief="solid",
+                       background="#f8f9fa",
+                       foreground="#495057")
+
+        # Configure selection colors
+        style.map("Category.Treeview",
+                 background=[("selected", "#e3f2fd")],
+                 foreground=[("selected", "#1976d2")])
         
-        # Define columns
-        self.category_tree.column("id", width=50, stretch=False)
-        self.category_tree.column("name", width=150, stretch=True)
-        self.category_tree.column("type", width=100, stretch=False)
-        self.category_tree.column("usage", width=100, anchor="center", stretch=False)
+        # Create the treeview with modern styling
+        self.category_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", 
+                                         style="Category.Treeview", height=12)
+        
+        # Define modern headings with icons and better text
+        self.category_tree.heading("id", text="🆔 ID", anchor="center")
+        self.category_tree.heading("name", text="📂 Category Name", anchor="w")
+        self.category_tree.heading("type", text="🏷️ Type", anchor="center")
+        self.category_tree.heading("usage", text="📊 Usage Count", anchor="center")
+        
+        # Define columns with better spacing and alignment
+        self.category_tree.column("id", width=80, minwidth=60, anchor="center", stretch=False)
+        self.category_tree.column("name", width=200, minwidth=150, anchor="w", stretch=True)
+        self.category_tree.column("type", width=180, minwidth=120, anchor="center", stretch=False)
+        self.category_tree.column("usage", width=120, minwidth=100, anchor="center", stretch=False)
         
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical", command=self.category_tree.yview)
         scrollbar_x = ttk.Scrollbar(tree_frame, orient="horizontal", command=self.category_tree.xview)
         self.category_tree.configure(yscrollcommand=scrollbar_y.set, xscrollcommand=scrollbar_x.set)
         
-        # Pack scrollbars and treeview
+        # Pack scrollbars and treeview with improved spacing
         scrollbar_y.pack(side="right", fill="y")
         scrollbar_x.pack(side="bottom", fill="x")
-        self.category_tree.pack(fill="both", expand=True)
+        self.category_tree.pack(fill="both", expand=True, padx=5, pady=5)
         
         # Add right-click context menu
         self.context_menu = tk.Menu(self, tearoff=0)
@@ -104,43 +129,45 @@ class CategoryManagementFrame(ResponsiveFrame):
         # Double-click to edit
         self.category_tree.bind("<Double-1>", lambda event: self.edit_category())
         
-        # Right side: Category details
-        details_frame = ttk.LabelFrame(content_frame, text="Category Details", padding=10)
+        # Right side: Category details with modern styling
+        details_frame = ttk.LabelFrame(content_frame, text="📋 Category Details", padding=15)
         details_frame.pack(side="right", fill="both", expand=True)
         
         # Category details form
         form_frame = ttk.Frame(details_frame)
         form_frame.pack(fill="both", expand=True)
         
-        # Category name
-        ttk.Label(form_frame, text="Category Name:").grid(row=0, column=0, sticky="w", pady=5)
+        # Category name with icon
+        ttk.Label(form_frame, text="📝 Category Name:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", pady=8)
         self.name_var = tk.StringVar()
-        name_entry = ttk.Entry(form_frame, textvariable=self.name_var)
-        name_entry.grid(row=0, column=1, sticky="ew", pady=5)
+        name_entry = ttk.Entry(form_frame, textvariable=self.name_var, font=("Segoe UI", 10))
+        name_entry.grid(row=0, column=1, sticky="ew", pady=8, padx=(10, 0))
         
-        # Category type
-        ttk.Label(form_frame, text="Category Type:").grid(row=1, column=0, sticky="w", pady=5)
+        # Category type with icon
+        ttk.Label(form_frame, text="🏷️ Category Type:", font=("Segoe UI", 10, "bold")).grid(row=1, column=0, sticky="w", pady=8)
         self.type_var = tk.StringVar()
         category_types = [
             "Current Asset", "Non-Current Asset", "Current Liability",
             "Current/Non-Current Liability", "Equity", "Revenue", "Expense"
         ]
-        type_combo = ttk.Combobox(form_frame, textvariable=self.type_var, values=category_types, state="readonly")
-        type_combo.grid(row=1, column=1, sticky="ew", pady=5)
+        type_combo = ttk.Combobox(form_frame, textvariable=self.type_var, values=category_types, 
+                                 state="readonly", font=("Segoe UI", 10))
+        type_combo.grid(row=1, column=1, sticky="ew", pady=8, padx=(10, 0))
         
-        # Error message
+        # Error message with better styling
         self.error_var = tk.StringVar()
-        error_label = ttk.Label(form_frame, textvariable=self.error_var, foreground="red")
-        error_label.grid(row=2, column=0, columnspan=2, sticky="ew", pady=5)
+        error_label = ttk.Label(form_frame, textvariable=self.error_var, foreground="#dc3545", 
+                               font=("Segoe UI", 9))
+        error_label.grid(row=2, column=0, columnspan=2, sticky="ew", pady=8)
         
-        # Form buttons
+        # Form buttons with modern styling
         button_frame = ttk.Frame(form_frame)
-        button_frame.grid(row=3, column=0, columnspan=2, pady=10, sticky="ew")
+        button_frame.grid(row=3, column=0, columnspan=2, pady=15, sticky="ew")
         
-        self.save_button = ttk.Button(button_frame, text="Save", command=self.save_category, bootstyle=SUCCESS)
-        self.save_button.pack(side="left", padx=(0, 5))
+        self.save_button = ttk.Button(button_frame, text="💾 Save", command=self.save_category, style="success.TButton")
+        self.save_button.pack(side="left", padx=(0, 8))
         
-        self.cancel_button = ttk.Button(button_frame, text="Cancel", command=self.cancel_edit, bootstyle=SECONDARY)
+        self.cancel_button = ttk.Button(button_frame, text="❌ Cancel", command=self.cancel_edit, style="secondary.TButton")
         self.cancel_button.pack(side="left")
         
         # Configure grid weights
@@ -159,7 +186,7 @@ class CategoryManagementFrame(ResponsiveFrame):
         status_bar.pack(fill="x", pady=(10, 0))
     
     def load_categories(self):
-        """Load categories into the treeview"""
+        """Load categories into the treeview with enhanced styling"""
         # Clear existing items
         for item in self.category_tree.get_children():
             self.category_tree.delete(item)
@@ -168,31 +195,72 @@ class CategoryManagementFrame(ResponsiveFrame):
             # Get all categories
             categories = self.category_model.get_all_categories()
             
-            # Add to treeview
-            for category in categories:
+            # Configure enhanced row styling with alternating colors
+            self.category_tree.tag_configure("odd_row", background="#f8f9fa")
+            self.category_tree.tag_configure("even_row", background="white")
+            
+            # Configure type-specific colors
+            self.category_tree.tag_configure("Asset", foreground="#28a745", font=("Segoe UI", 9, "bold"))  # Green for assets
+            self.category_tree.tag_configure("Liability", foreground="#dc3545", font=("Segoe UI", 9))  # Red for liabilities  
+            self.category_tree.tag_configure("Equity", foreground="#6f42c1", font=("Segoe UI", 9))  # Purple for equity
+            self.category_tree.tag_configure("Revenue", foreground="#198754", font=("Segoe UI", 9, "bold"))  # Dark green for revenue
+            self.category_tree.tag_configure("Expense", foreground="#dc3545", font=("Segoe UI", 9))  # Red for expenses
+            
+            # Add categories to treeview with enhanced formatting
+            for index, category in enumerate(categories):
                 # Get usage count
                 usage_count = self.category_model.get_category_usage(category["id"])
                 
+                # Format usage count with better text
+                if usage_count == 0:
+                    usage_text = "Not used"
+                elif usage_count == 1:
+                    usage_text = "1 transaction"
+                else:
+                    usage_text = f"{usage_count} transactions"
+                
+                # Determine category type for color coding
+                category_type = category["type"]
+                type_tag = None
+                
+                if "Asset" in category_type:
+                    type_tag = "Asset"
+                elif "Liability" in category_type:
+                    type_tag = "Liability"
+                elif category_type == "Equity":
+                    type_tag = "Equity"
+                elif category_type == "Revenue":
+                    type_tag = "Revenue"
+                elif category_type == "Expense":
+                    type_tag = "Expense"
+                
+                # Combine row styling with type styling
+                row_tag = "even_row" if index % 2 == 0 else "odd_row"
+                tags = [row_tag]
+                if type_tag:
+                    tags.append(type_tag)
+                
+                # Insert item with enhanced formatting
                 self.category_tree.insert(
                     "", "end",
                     values=(
                         category["id"],
                         category["name"],
                         category["type"],
-                        usage_count
+                        usage_text
                     ),
-                    tags=(category["type"],)
+                    tags=tuple(tags)
                 )
             
-            # Configure row colors
-            self.category_tree.tag_configure("income", foreground="green")
-            self.category_tree.tag_configure("expense", foreground="red")
-            
-            self.status_var.set(f"Loaded {len(categories)} categories")
+            # Update status with better message
+            if len(categories) == 0:
+                self.status_var.set("No categories found. Click 'Add Category' to create your first category.")
+            else:
+                self.status_var.set(f"📊 Successfully loaded {len(categories)} categories")
             
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
-            self.status_var.set("Error loading categories")
+            self.status_var.set("❌ Error loading categories")
     
     def add_category(self):
         """Prepare form for adding a new category"""
