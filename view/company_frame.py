@@ -1788,13 +1788,35 @@ class CompanyFrame(ResponsiveFrame):
                 if self.editing_column == "category":
                     # Find category ID with caching
                     try:
-                        if not hasattr(self, '_category_id_cache'):
+                        if not hasattr(self, '_category_id_cache') or self._category_id_cache is None:
                             if not hasattr(self, 'category_model'):
                                 self.category_model = Category(self.transaction_manager.db_path)
 
+                            # Get categories with proper error handling
                             categories = self.category_model.get_all_categories()
-                            self._category_id_cache = {cat['name']: cat['id'] for cat in categories}
+                            
+                            # Check if categories is valid
+                            if categories is None:
+                                raise ValueError("Failed to retrieve categories - database returned None")
+                            
+                            if not isinstance(categories, list):
+                                raise ValueError(f"Invalid categories data type: {type(categories)}")
+                            
+                            # Build category cache with additional safety checks
+                            self._category_id_cache = {}
+                            for cat in categories:
+                                if cat is None:
+                                    continue  # Skip None entries
+                                if not isinstance(cat, dict):
+                                    continue  # Skip invalid entries
+                                if 'name' not in cat or 'id' not in cat:
+                                    continue  # Skip incomplete entries
+                                self._category_id_cache[cat['name']] = cat['id']
 
+                        # Look up category ID
+                        if self._category_id_cache is None:
+                            raise ValueError("Category cache is None - failed to initialize")
+                            
                         category_id = self._category_id_cache.get(new_value)
                         if category_id:
                             self.transaction_manager.update_transaction_category(transaction_id, category_id)
@@ -1804,11 +1826,15 @@ class CompanyFrame(ResponsiveFrame):
                             self.tree.item(self.editing_item, values=updated_values)
                             self.status_var.set(f"Updated category to '{new_value}'")
                         else:
-                            messagebox.showerror("Error", f"Category '{new_value}' not found")
+                            available_categories = list(self._category_id_cache.keys()) if self._category_id_cache else []
+                            messagebox.showerror("Error", f"Category '{new_value}' not found.\nAvailable categories: {', '.join(available_categories[:5])}{'...' if len(available_categories) > 5 else ''}")
                             self.cancel_inline_edit()
                             return
                     except Exception as e:
-                        messagebox.showerror("Error", f"Failed to update category: {str(e)}")
+                        # Clear the cache to force reload on next attempt
+                        if hasattr(self, '_category_id_cache'):
+                            self._category_id_cache = None
+                        messagebox.showerror("Error", f"Failed to update category: {str(e)}\n\nThis might be due to database connectivity issues. Please try again.")
                         self.cancel_inline_edit()
                         return
 
@@ -1838,10 +1864,14 @@ class CompanyFrame(ResponsiveFrame):
 
     def clear_category_cache(self):
         """Clear cached categories when they are updated"""
-        if hasattr(self, '_cached_categories'):
-            self._cached_categories = None
-        if hasattr(self, '_category_id_cache'):
-            self._category_id_cache = None
+        try:
+            if hasattr(self, '_cached_categories'):
+                self._cached_categories = None
+            if hasattr(self, '_category_id_cache'):
+                self._category_id_cache = None
+        except Exception as e:
+            # Log the error but don't raise it since this is a cleanup operation
+            print(f"Warning: Error clearing category cache: {str(e)}")
 
     def cancel_inline_edit(self):
         """Cancel inline editing"""

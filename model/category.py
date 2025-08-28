@@ -87,7 +87,9 @@ class Category(BaseModel):
         """
         Get all categories
         If category_type is provided, filter by that type ('income' or 'expense')
+        Returns an empty list if no categories found or on error (after logging)
         """
+        conn = None
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
@@ -105,20 +107,30 @@ class Category(BaseModel):
 
             categories = []
             for row in cursor.fetchall():
-                categories.append({
-                    'id': row[0],
-                    'name': row[1],
-                    'type': row[2]
-                })
+                # Validate row data before adding
+                if row and len(row) >= 3:
+                    categories.append({
+                        'id': row[0],
+                        'name': row[1] if row[1] is not None else '',
+                        'type': row[2] if row[2] is not None else 'expense'
+                    })
 
             return categories
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
-            raise
+            print(f"Database error in get_all_categories: {e}")
+            # Return empty list instead of raising exception
+            return []
+        except Exception as e:
+            print(f"Unexpected error in get_all_categories: {e}")
+            # Return empty list instead of raising exception
+            return []
         finally:
             if conn:
-                conn.close()
+                try:
+                    conn.close()
+                except Exception as e:
+                    print(f"Error closing database connection: {e}")
 
     def update_category(self, category_id, name=None, category_type=None):
         """Update category details"""
