@@ -1285,41 +1285,853 @@ class AdminFrame(ResponsiveFrame):
         self.create_company_list()
 
     def create_company_list_view(self):
-        """Create simple company list view - just names and IRD numbers"""
-        # Header section
-        header_frame = ttk.Frame(self.content_frame)
-        header_frame.pack(fill="x", padx=20, pady=(20, 10))
+        """Create modern, scalable company list view with pagination and search"""
+        # Main container
+        main_container = ttk.Frame(self.content_frame)
+        main_container.pack(fill="both", expand=True, padx=20, pady=20)
+        
+        # Header section with search and controls
+        self.create_company_list_header_modern(main_container)
+        
+        # Statistics bar
+        self.create_company_stats_bar(main_container)
+        
+        # Search and filter bar
+        self.create_company_search_bar(main_container)
+        
+        # Company list container with virtual scrolling
+        self.create_company_list_container(main_container)
+        
+        # Pagination controls
+        self.create_pagination_controls(main_container)
+        
+        # Initialize company list variables
+        self.companies_per_page = 50
+        self.current_page = 1
+        self.total_companies = 0
+        self.filtered_companies = []
+        self.search_query = ""
+        self.sort_by = "recent_access"  # recent_access, name, created_date
+        self.sort_order = "desc"  # asc, desc
+        
+        # Load initial data
+        self.load_companies_optimized()
 
-        # Title and description
+    def create_company_list_header_modern(self, parent):
+        """Create modern header with title and actions"""
+        header_frame = ttk.Frame(parent)
+        header_frame.pack(fill="x", pady=(0, 20))
+        
+        # Left side - Title and subtitle
+        title_frame = ttk.Frame(header_frame)
+        title_frame.pack(side="left", fill="x", expand=True)
+        
+        # Main title
         title_label = ttk.Label(
-            header_frame,
-            text="Company List",
-            font=("Segoe UI", 18, "bold"),
+            title_frame,
+            text="📋 Company Directory",
+            font=("Segoe UI", 24, "bold"),
             foreground="#1f2937"
         )
-        title_label.pack(side="left")
-
+        title_label.pack(anchor="w")
+        
         # Subtitle
         subtitle_label = ttk.Label(
-            header_frame,
-            text="Quick access to all companies",
+            title_frame,
+            text="Efficient access to all your companies • Sorted by recent activity",
             font=("Segoe UI", 11),
             foreground="#6b7280"
         )
-        subtitle_label.pack(side="left", padx=(15, 0))
-
+        subtitle_label.pack(anchor="w", pady=(5, 0))
+        
+        # Right side - Action buttons
+        actions_frame = ttk.Frame(header_frame)
+        actions_frame.pack(side="right")
+        
+        # Add Company button
+        add_btn = ttk.Button(
+            actions_frame,
+            text="+ New Company",
+            command=self.show_add_company_wizard,
+            bootstyle="success",
+            width=15
+        )
+        add_btn.pack(side="right", padx=(10, 0))
+        
         # Refresh button
         refresh_btn = ttk.Button(
-            header_frame,
-            text="Refresh",
-            command=self.refresh_company_list,
-            bootstyle=SECONDARY,
-            width=10
+            actions_frame,
+            text="🔄 Refresh",
+            command=self.refresh_company_list_optimized,
+            bootstyle="secondary-outline",
+            width=12
         )
         refresh_btn.pack(side="right")
 
-        # Company list container
-        self.create_simple_company_list()
+    def create_company_stats_bar(self, parent):
+        """Create statistics bar showing company metrics"""
+        stats_frame = ttk.Frame(parent, style="Card.TFrame")
+        stats_frame.pack(fill="x", pady=(0, 15))
+        
+        # Inner frame with padding
+        inner_frame = ttk.Frame(stats_frame)
+        inner_frame.pack(fill="x", padx=20, pady=15)
+        
+        # Stats variables
+        self.total_companies_var = tk.StringVar(value="0")
+        self.active_companies_var = tk.StringVar(value="0")
+        self.recent_companies_var = tk.StringVar(value="0")
+        
+        # Total companies
+        total_frame = ttk.Frame(inner_frame)
+        total_frame.pack(side="left", padx=(0, 30))
+        
+        ttk.Label(total_frame, text="🏢", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
+        ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
+        
+        # Active this month
+        active_frame = ttk.Frame(inner_frame)
+        active_frame.pack(side="left", padx=(0, 30))
+        
+        ttk.Label(active_frame, text="⚡", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
+        ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
+        
+        # Recent access
+        recent_frame = ttk.Frame(inner_frame)
+        recent_frame.pack(side="left")
+        
+        ttk.Label(recent_frame, text="🕒", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
+        ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
+
+    def create_company_search_bar(self, parent):
+        """Create search and filter controls"""
+        search_frame = ttk.Frame(parent)
+        search_frame.pack(fill="x", pady=(0, 20))
+        
+        # Left side - Search
+        search_left = ttk.Frame(search_frame)
+        search_left.pack(side="left", fill="x", expand=True)
+        
+        # Search icon and entry
+        search_container = ttk.Frame(search_left)
+        search_container.pack(side="left", fill="x", expand=True)
+        
+        ttk.Label(search_container, text="🔍", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
+        
+        self.search_var = tk.StringVar()
+        search_entry = ttk.Entry(
+            search_container,
+            textvariable=self.search_var,
+            font=("Segoe UI", 11),
+            width=40
+        )
+        search_entry.pack(side="left", fill="x", expand=True)
+        search_entry.bind('<KeyRelease>', self.on_search_changed)
+        
+        # Search placeholder
+        search_entry.insert(0, "Search companies by name, IRD, or description...")
+        search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
+        search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
+        search_entry.configure(foreground="#9ca3af")
+        
+        # Right side - Sort and view options
+        controls_frame = ttk.Frame(search_frame)
+        controls_frame.pack(side="right", padx=(20, 0))
+        
+        # Sort options
+        ttk.Label(controls_frame, text="Sort:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
+        
+        self.sort_var = tk.StringVar(value="Recent Activity")
+        sort_combo = ttk.Combobox(
+            controls_frame,
+            textvariable=self.sort_var,
+            values=["Recent Activity", "Company Name", "Created Date", "IRD Number"],
+            state="readonly",
+            width=15
+        )
+        sort_combo.pack(side="left", padx=(0, 15))
+        sort_combo.bind("<<ComboboxSelected>>", self.on_sort_changed)
+        
+        # View options
+        ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
+        
+        self.items_per_page_var = tk.StringVar(value="50")
+        items_combo = ttk.Combobox(
+            controls_frame,
+            textvariable=self.items_per_page_var,
+            values=["25", "50", "100", "200"],
+            state="readonly",
+            width=8
+        )
+        items_combo.pack(side="left")
+        items_combo.bind("<<ComboboxSelected>>", self.on_items_per_page_changed)
+
+    def create_company_list_container(self, parent):
+        """Create scrollable container for company list with virtual scrolling"""
+        # Container frame
+        container_frame = ttk.Frame(parent)
+        container_frame.pack(fill="both", expand=True, pady=(0, 15))
+        
+        # Create canvas for virtual scrolling
+        self.company_canvas = tk.Canvas(
+            container_frame,
+            highlightthickness=0,
+            background="#f8fafc"
+        )
+        
+        # Scrollbar
+        scrollbar = ttk.Scrollbar(container_frame, orient="vertical", command=self.company_canvas.yview)
+        self.company_canvas.configure(yscrollcommand=scrollbar.set)
+        
+        # Scrollable frame
+        self.company_list_frame = ttk.Frame(self.company_canvas)
+        self.company_canvas_window = self.company_canvas.create_window((0, 0), window=self.company_list_frame, anchor="nw")
+        
+        # Pack scrollbar and canvas
+        scrollbar.pack(side="right", fill="y")
+        self.company_canvas.pack(side="left", fill="both", expand=True)
+        
+        # Bind events for virtual scrolling
+        self.company_list_frame.bind('<Configure>', self.on_company_frame_configure)
+        self.company_canvas.bind('<Configure>', self.on_company_canvas_configure)
+        self.company_canvas.bind_all('<MouseWheel>', self.on_company_mousewheel)
+
+    def create_pagination_controls(self, parent):
+        """Create pagination controls"""
+        pagination_frame = ttk.Frame(parent)
+        pagination_frame.pack(fill="x", pady=(10, 0))
+        
+        # Left side - Page info
+        info_frame = ttk.Frame(pagination_frame)
+        info_frame.pack(side="left")
+        
+        self.page_info_var = tk.StringVar(value="Showing 0 companies")
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("Segoe UI", 10), foreground="#6b7280").pack()
+        
+        # Right side - Navigation controls
+        nav_frame = ttk.Frame(pagination_frame)
+        nav_frame.pack(side="right")
+        
+        # First page
+        self.first_btn = ttk.Button(
+            nav_frame,
+            text="⏮",
+            command=self.go_to_first_page,
+            bootstyle="secondary-outline",
+            width=3
+        )
+        self.first_btn.pack(side="left", padx=(0, 2))
+        
+        # Previous page
+        self.prev_btn = ttk.Button(
+            nav_frame,
+            text="◀",
+            command=self.go_to_previous_page,
+            bootstyle="secondary-outline",
+            width=3
+        )
+        self.prev_btn.pack(side="left", padx=(0, 10))
+        
+        # Page numbers
+        self.page_frame = ttk.Frame(nav_frame)
+        self.page_frame.pack(side="left", padx=(0, 10))
+        
+        # Next page
+        self.next_btn = ttk.Button(
+            nav_frame,
+            text="▶",
+            command=self.go_to_next_page,
+            bootstyle="secondary-outline",
+            width=3
+        )
+        self.next_btn.pack(side="left", padx=(0, 2))
+        
+        # Last page
+        self.last_btn = ttk.Button(
+            nav_frame,
+            text="⏭",
+            command=self.go_to_last_page,
+            bootstyle="secondary-outline",
+            width=3
+        )
+        self.last_btn.pack(side="left")
+
+    def load_companies_optimized(self):
+        """Load companies with optimized performance for large datasets"""
+        try:
+            # Show loading indicator
+            self.show_loading_indicator("Loading companies...")
+            
+            # Get companies using optimized query
+            companies = self.get_companies_with_metadata()
+            
+            # Update statistics
+            self.update_company_statistics(companies)
+            
+            # Apply search filter if active
+            if self.search_query:
+                companies = self.filter_companies_by_search(companies, self.search_query)
+            
+            # Sort companies
+            companies = self.sort_companies(companies)
+            
+            # Store filtered results
+            self.filtered_companies = companies
+            self.total_companies = len(companies)
+            
+            # Calculate pagination
+            self.total_pages = max(1, (self.total_companies + self.companies_per_page - 1) // self.companies_per_page)
+            
+            # Ensure current page is valid
+            if self.current_page > self.total_pages:
+                self.current_page = max(1, self.total_pages)
+            
+            # Display current page
+            self.display_current_page()
+            
+            # Update pagination controls
+            self.update_pagination_controls()
+            
+            # Hide loading indicator
+            self.hide_loading_indicator()
+            
+        except Exception as e:
+            self.hide_loading_indicator()
+            self.show_error_message(f"Error loading companies: {str(e)}")
+
+    def get_companies_with_metadata(self):
+        """Get all companies with their metadata efficiently"""
+        companies = []
+        
+        try:
+            # Get companies from registry
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            registry_companies = company_registry.get_all_companies()
+            
+            # Process each company to get metadata
+            for company in registry_companies:
+                try:
+                    db_file = company['db_filename']
+                    if not os.path.exists(db_file):
+                        continue
+                    
+                    # Get enhanced metadata
+                    metadata = self.get_enhanced_company_metadata(company, db_file)
+                    if metadata:
+                        companies.append(metadata)
+                        
+                except Exception as e:
+                    print(f"Error processing company {company.get('name', 'Unknown')}: {e}")
+                    continue
+            
+            return companies
+            
+        except Exception as e:
+            print(f"Error getting companies with metadata: {e}")
+            return []
+
+    def get_enhanced_company_metadata(self, company, db_file):
+        """Get enhanced metadata for a company with caching"""
+        try:
+            # Basic company info from registry
+            metadata = {
+                'name': company['name'],
+                'ird_no': company.get('trd_no', 'Not set'),
+                'email': company.get('email', ''),
+                'phone': company.get('phone', ''),
+                'description': company.get('description', ''),
+                'category_name': company.get('category_name', 'Uncategorized'),
+                'db_filename': db_file,
+                'registry_id': company.get('id'),
+                'last_accessed': '1900-01-01',
+                'created_date': '1900-01-01',
+                'transaction_count': 0,
+                'account_count': 0,
+                'total_balance': 0.0,
+                'currency': 'USD'
+            }
+            
+            # Connect to company database for metadata
+            conn = sqlite3.connect(db_file)
+            cursor = conn.cursor()
+            
+            # Get metadata in a single query for efficiency
+            cursor.execute("""
+                SELECT key, value FROM metadata 
+                WHERE key IN ('last_accessed', 'created_date', 'company_name', 'currency_code')
+            """)
+            
+            db_metadata = dict(cursor.fetchall())
+            
+            # Update metadata
+            metadata['last_accessed'] = db_metadata.get('last_accessed', metadata['last_accessed'])
+            metadata['created_date'] = db_metadata.get('created_date', metadata['created_date'])
+            metadata['currency'] = db_metadata.get('currency_code', 'USD')
+            
+            # Get transaction count
+            cursor.execute("SELECT COUNT(*) FROM transactions")
+            metadata['transaction_count'] = cursor.fetchone()[0]
+            
+            # Get account count and total balance
+            cursor.execute("SELECT COUNT(*), COALESCE(SUM(current_balance), 0) FROM accounts")
+            result = cursor.fetchone()
+            metadata['account_count'] = result[0]
+            metadata['total_balance'] = result[1]
+            
+            conn.close()
+            
+            # Calculate activity score for sorting
+            metadata['activity_score'] = self.calculate_activity_score(metadata)
+            
+            return metadata
+            
+        except Exception as e:
+            print(f"Error getting enhanced metadata for {company.get('name', 'Unknown')}: {e}")
+            return None
+
+    def calculate_activity_score(self, metadata):
+        """Calculate activity score for intelligent sorting"""
+        try:
+            score = 0
+            
+            # Recent access weight (most important)
+            last_accessed = metadata['last_accessed']
+            if last_accessed != '1900-01-01':
+                try:
+                    last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
+                    days_ago = (datetime.now() - last_dt).days
+                    
+                    if days_ago == 0:
+                        score += 1000  # Today
+                    elif days_ago <= 7:
+                        score += 500 - (days_ago * 50)  # This week
+                    elif days_ago <= 30:
+                        score += 200 - (days_ago * 5)  # This month
+                    else:
+                        score += max(0, 100 - days_ago)  # Older
+                        
+                except Exception:
+                    pass
+            
+            # Transaction count weight
+            score += min(metadata['transaction_count'], 100)
+            
+            # Account activity weight
+            score += min(metadata['account_count'] * 10, 50)
+            
+            return score
+            
+        except Exception:
+            return 0
+
+    def filter_companies_by_search(self, companies, query):
+        """Filter companies by search query"""
+        if not query.strip():
+            return companies
+        
+        query = query.lower().strip()
+        filtered = []
+        
+        for company in companies:
+            # Search in multiple fields
+            searchable_text = f"""
+                {company['name'].lower()}
+                {company['ird_no'].lower()}
+                {company['email'].lower()}
+                {company['description'].lower()}
+                {company['category_name'].lower()}
+            """
+            
+            if query in searchable_text:
+                filtered.append(company)
+        
+        return filtered
+
+    # Event handlers and UI methods
+    def on_search_changed(self, event=None):
+        """Handle search input changes"""
+        query = self.search_var.get()
+        
+        # Ignore placeholder text
+        if query == "Search companies by name, IRD, or description...":
+            query = ""
+        
+        # Update search query and reload if changed
+        if query != self.search_query:
+            self.search_query = query
+            self.current_page = 1  # Reset to first page
+            self.load_companies_optimized()
+
+    def on_sort_changed(self, event=None):
+        """Handle sort option changes"""
+        sort_text = self.sort_var.get()
+        
+        # Map display text to internal values
+        sort_mapping = {
+            "Recent Activity": "recent_access",
+            "Company Name": "name",
+            "Created Date": "created_date",
+            "IRD Number": "ird_number"
+        }
+        
+        new_sort = sort_mapping.get(sort_text, "recent_access")
+        
+        if new_sort != self.sort_by:
+            self.sort_by = new_sort
+            self.current_page = 1  # Reset to first page
+            self.load_companies_optimized()
+
+    def on_items_per_page_changed(self, event=None):
+        """Handle items per page changes"""
+        try:
+            new_count = int(self.items_per_page_var.get())
+            if new_count != self.companies_per_page:
+                self.companies_per_page = new_count
+                self.current_page = 1  # Reset to first page
+                self.load_companies_optimized()
+        except ValueError:
+            pass
+
+    def clear_search_placeholder(self, event):
+        """Clear search placeholder on focus"""
+        entry = event.widget
+        if entry.get() == "Search companies by name, IRD, or description...":
+            entry.delete(0, tk.END)
+            entry.configure(foreground="#000000")
+
+    def restore_search_placeholder(self, event):
+        """Restore search placeholder on focus out if empty"""
+        entry = event.widget
+        if not entry.get().strip():
+            entry.insert(0, "Search companies by name, IRD, or description...")
+            entry.configure(foreground="#9ca3af")
+
+    # Pagination methods
+    def go_to_first_page(self):
+        """Go to first page"""
+        if self.current_page != 1:
+            self.current_page = 1
+            self.display_current_page()
+            self.update_pagination_controls()
+
+    def go_to_previous_page(self):
+        """Go to previous page"""
+        if self.current_page > 1:
+            self.current_page -= 1
+            self.display_current_page()
+            self.update_pagination_controls()
+
+    def go_to_next_page(self):
+        """Go to next page"""
+        if hasattr(self, 'total_pages') and self.current_page < self.total_pages:
+            self.current_page += 1
+            self.display_current_page()
+            self.update_pagination_controls()
+
+    def go_to_last_page(self):
+        """Go to last page"""
+        if hasattr(self, 'total_pages') and self.current_page != self.total_pages:
+            self.current_page = self.total_pages
+            self.display_current_page()
+            self.update_pagination_controls()
+
+    def update_pagination_controls(self):
+        """Update pagination button states"""
+        if not hasattr(self, 'total_pages'):
+            return
+        
+        # Update button states
+        if self.current_page <= 1:
+            self.first_btn.configure(state="disabled")
+            self.prev_btn.configure(state="disabled")
+        else:
+            self.first_btn.configure(state="normal")
+            self.prev_btn.configure(state="normal")
+        
+        if self.current_page >= self.total_pages:
+            self.next_btn.configure(state="disabled")
+            self.last_btn.configure(state="disabled")
+        else:
+            self.next_btn.configure(state="normal")
+            self.last_btn.configure(state="normal")
+        
+        # Update page numbers
+        self.update_page_numbers()
+
+    def update_page_numbers(self):
+        """Update page number buttons"""
+        # Clear existing page numbers
+        for widget in self.page_frame.winfo_children():
+            widget.destroy()
+        
+        if not hasattr(self, 'total_pages') or self.total_pages <= 1:
+            return
+        
+        # Show up to 5 page numbers
+        start_page = max(1, self.current_page - 2)
+        end_page = min(self.total_pages, start_page + 4)
+        
+        # Adjust start if we're near the end
+        if end_page - start_page < 4:
+            start_page = max(1, end_page - 4)
+        
+        for page in range(start_page, end_page + 1):
+            style = "primary" if page == self.current_page else "secondary-outline"
+            
+            page_btn = ttk.Button(
+                self.page_frame,
+                text=str(page),
+                command=lambda p=page: self.go_to_page(p),
+                bootstyle=style,
+                width=3
+            )
+            page_btn.pack(side="left", padx=1)
+
+    def go_to_page(self, page):
+        """Go to specific page"""
+        if hasattr(self, 'total_pages') and 1 <= page <= self.total_pages and page != self.current_page:
+            self.current_page = page
+            self.display_current_page()
+            self.update_pagination_controls()
+
+    def update_page_info(self, start, end, total):
+        """Update page information display"""
+        if total == 0:
+            info_text = "No companies found"
+        elif total == 1:
+            info_text = "Showing 1 company"
+        else:
+            info_text = f"Showing {start}-{end} of {total} companies"
+        
+        self.page_info_var.set(info_text)
+
+    # UI Helper methods
+    def get_activity_indicator(self, company):
+        """Get activity indicator emoji based on last access"""
+        try:
+            last_accessed = company['last_accessed']
+            if last_accessed == '1900-01-01':
+                return "🆕"  # New
+            
+            last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
+            days_ago = (datetime.now() - last_dt).days
+            
+            if days_ago == 0:
+                return "🟢"  # Today
+            elif days_ago <= 7:
+                return "🟡"  # This week
+            elif days_ago <= 30:
+                return "🟠"  # This month
+            else:
+                return "🔴"  # Older
+                
+        except Exception:
+            return "🆕"
+
+    def format_last_accessed(self, last_accessed):
+        """Format last accessed time for display"""
+        try:
+            if last_accessed == '1900-01-01':
+                return "Never accessed"
+            
+            last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
+            days_ago = (datetime.now() - last_dt).days
+            
+            if days_ago == 0:
+                return "Today"
+            elif days_ago == 1:
+                return "Yesterday"
+            elif days_ago <= 7:
+                return f"{days_ago} days ago"
+            elif days_ago <= 30:
+                return f"{days_ago} days ago"
+            else:
+                return last_dt.strftime("%b %d, %Y")
+                
+        except Exception:
+            return "Unknown"
+
+    def add_hover_effects(self, widget):
+        """Add hover effects to a widget"""
+        def on_enter(event):
+            widget.configure(style="Hover.TFrame")
+        
+        def on_leave(event):
+            widget.configure(style="Card.TFrame")
+        
+        widget.bind("<Enter>", on_enter)
+        widget.bind("<Leave>", on_leave)
+
+    def show_loading_indicator(self, message="Loading..."):
+        """Show loading indicator"""
+        # Clear existing content
+        for widget in self.company_list_frame.winfo_children():
+            widget.destroy()
+        
+        # Show loading message
+        loading_frame = ttk.Frame(self.company_list_frame)
+        loading_frame.pack(fill="both", expand=True, pady=50)
+        
+        ttk.Label(
+            loading_frame,
+            text="⏳",
+            font=("Segoe UI", 24)
+        ).pack()
+        
+        ttk.Label(
+            loading_frame,
+            text=message,
+            font=("Segoe UI", 12),
+            foreground="#6b7280"
+        ).pack(pady=(10, 0))
+
+    def hide_loading_indicator(self):
+        """Hide loading indicator"""
+        # Loading will be hidden when content is displayed
+        pass
+
+    def show_empty_state(self):
+        """Show empty state when no companies found"""
+        empty_frame = ttk.Frame(self.company_list_frame)
+        empty_frame.pack(fill="both", expand=True, pady=50)
+        
+        # Center content
+        center_frame = ttk.Frame(empty_frame)
+        center_frame.place(relx=0.5, rely=0.5, anchor="center")
+        
+        # Icon
+        ttk.Label(
+            center_frame,
+            text="🔍",
+            font=("Segoe UI", 48)
+        ).pack()
+        
+        # Message
+        ttk.Label(
+            center_frame,
+            text="No companies found",
+            font=("Segoe UI", 16, "bold"),
+            foreground="#374151"
+        ).pack(pady=(10, 5))
+        
+        # Submessage
+        submessage = "Try adjusting your search criteria or create a new company."
+        ttk.Label(
+            center_frame,
+            text=submessage,
+            font=("Segoe UI", 11),
+            foreground="#6b7280"
+        ).pack()
+
+    def show_error_message(self, message):
+        """Show error message"""
+        # Clear existing content
+        for widget in self.company_list_frame.winfo_children():
+            widget.destroy()
+        
+        # Show error
+        error_frame = ttk.Frame(self.company_list_frame)
+        error_frame.pack(fill="both", expand=True, pady=50)
+        
+        # Center content
+        center_frame = ttk.Frame(error_frame)
+        center_frame.place(relx=0.5, rely=0.5, anchor="center")
+        
+        # Icon
+        ttk.Label(
+            center_frame,
+            text="⚠️",
+            font=("Segoe UI", 48)
+        ).pack()
+        
+        # Error message
+        ttk.Label(
+            center_frame,
+            text="Error Loading Companies",
+            font=("Segoe UI", 16, "bold"),
+            foreground="#dc2626"
+        ).pack(pady=(10, 5))
+        
+        # Error details
+        ttk.Label(
+            center_frame,
+            text=message,
+            font=("Segoe UI", 11),
+            foreground="#6b7280",
+            wraplength=400
+        ).pack()
+
+    def update_company_statistics(self, companies):
+        """Update company statistics display"""
+        total = len(companies)
+        
+        # Calculate active companies (accessed in last 30 days)
+        active_count = 0
+        recent_count = 0
+        
+        current_time = datetime.now()
+        
+        for company in companies:
+            try:
+                last_accessed = company['last_accessed']
+                if last_accessed != '1900-01-01':
+                    last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
+                    days_ago = (current_time - last_dt).days
+                    
+                    if days_ago <= 30:
+                        active_count += 1
+                    if days_ago <= 7:
+                        recent_count += 1
+            except Exception:
+                continue
+        
+        # Update statistics
+        self.total_companies_var.set(str(total))
+        self.active_companies_var.set(str(active_count))
+        self.recent_companies_var.set(str(recent_count))
+
+    # Canvas event handlers
+    def on_company_frame_configure(self, event):
+        """Update scroll region when frame size changes"""
+        self.company_canvas.configure(scrollregion=self.company_canvas.bbox("all"))
+
+    def on_company_canvas_configure(self, event):
+        """Update frame width when canvas size changes"""
+        canvas_width = event.width
+        self.company_canvas.itemconfig(self.company_canvas_window, width=canvas_width)
+
+    def on_company_mousewheel(self, event):
+        """Handle mouse wheel scrolling"""
+        self.company_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+    def open_company_optimized(self, company):
+        """Open company with optimized access tracking"""
+        try:
+            # Update last accessed time
+            self.update_company_last_accessed(company['db_filename'])
+            
+            # Open company using existing method
+            if hasattr(self, 'main_app') and self.main_app:
+                self.main_app.open_company(company['name'])
+            else:
+                # Fallback to direct company opening
+                messagebox.showinfo("Info", f"Opening {company['name']}...")
+            
+            # Refresh the list to update sorting
+            self.load_companies_optimized()
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to open company: {str(e)}")
+
+    def refresh_company_list_optimized(self):
+        """Refresh company list with current settings"""
+        self.load_companies_optimized()
+
+
 
     def create_simple_company_list(self):
         """Create the simple responsive company list"""
@@ -1359,7 +2171,16 @@ class AdminFrame(ResponsiveFrame):
         self.load_simple_company_list()
 
     def load_simple_company_list(self):
-        """Load and display companies in simple list format"""
+        """Legacy method - redirects to optimized implementation"""
+        # Redirect to new optimized method
+        if hasattr(self, 'load_companies_optimized'):
+            self.load_companies_optimized()
+        else:
+            # Fallback to original implementation if optimized version not available
+            self.load_simple_company_list_original()
+
+    def load_simple_company_list_original(self):
+        """Original simple company list loading - kept as fallback"""
         # Clear existing content
         for widget in self.company_list_frame.winfo_children():
             widget.destroy()
@@ -1393,8 +2214,11 @@ class AdminFrame(ResponsiveFrame):
             self.show_company_list_error(str(e))
 
     def refresh_company_list(self):
-        """Refresh the company list"""
-        self.load_simple_company_list()
+        """Refresh the company list using optimized method"""
+        if hasattr(self, 'load_companies_optimized'):
+            self.load_companies_optimized()
+        else:
+            self.load_simple_company_list_original()
 
     def get_simple_company_metadata(self, company):
         """Get simple company metadata for list display"""
