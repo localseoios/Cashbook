@@ -534,12 +534,28 @@ class AdminFrame(ResponsiveFrame):
         # Update navigation
         self.update_nav_buttons(section_id)
 
+        # CRITICAL: Clean up company list view if switching away from it
+        if self.current_section == "company_list" and section_id != "company_list":
+            self.cleanup_company_list_view()
+
         # Clear current content efficiently
         for widget in self.content_frame.winfo_children():
             widget.destroy()
 
         # Update header
         self.update_page_header(section_id)
+        
+        # Adjust content container padding based on section
+        # Get the content container (parent of content_header)
+        content_container = self.content_header.master
+        if section_id == "company_list":
+            # Use minimal padding for company list to maximize space
+            content_container.configure(padding=(5, 5, 5, 5))
+            # Also ensure the content_container row weights are set for company_list
+            content_container.grid_rowconfigure(1, weight=1)
+        else:
+            # Use normal padding for other sections
+            content_container.configure(padding=(25, 15, 25, 25))
 
         # Show the requested section
         self.current_section = section_id
@@ -561,8 +577,19 @@ class AdminFrame(ResponsiveFrame):
 
         # Update scroll region after content is loaded and force update
         self.update_idletasks()
-        self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
+        if hasattr(self, 'content_canvas') and self.content_canvas.winfo_exists():
+            self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
         self.update_idletasks()
+    
+    def cleanup_company_list_view(self):
+        """Clean up company list view and restore normal content area"""
+        # Remove the company main frame if it exists
+        if hasattr(self, 'company_main_frame') and self.company_main_frame.winfo_exists():
+            self.company_main_frame.destroy()
+        
+        # Restore the content_canvas
+        if hasattr(self, 'content_canvas'):
+            self.content_canvas.grid(row=1, column=0, sticky="nsew")
 
     def update_nav_buttons(self, active_section):
         """Update navigation button styles with professional appearance"""
@@ -578,6 +605,7 @@ class AdminFrame(ResponsiveFrame):
             "overview": ("Dashboard", "System overview and quick actions"),
             "users": ("User Management", "Manage user accounts and permissions"),
             "companies": ("Company Management", "Create and organize company databases"),
+            "company_list": ("Company Directory", "Efficient access to all your companies • Sorted by recent activity"),
             "settings": ("System Settings", "Configure application preferences"),
             "backup": ("Data Management", "Backup, restore, and maintain your data"),
             "help": ("Help & Support", "Documentation and troubleshooting")
@@ -586,6 +614,42 @@ class AdminFrame(ResponsiveFrame):
         title, subtitle = headers.get(section_id, ("Dashboard", ""))
         self.page_title.configure(text=title)
         self.page_subtitle.configure(text=subtitle)
+        
+        # For company_list, also add action buttons to header
+        if section_id == "company_list":
+            self.add_company_list_header_actions()
+        else:
+            self.clear_header_actions()
+    
+    def add_company_list_header_actions(self):
+        """Add Company List action buttons to header"""
+        # Clear existing actions
+        self.clear_header_actions()
+        
+        # Add Company button
+        add_btn = ttk.Button(
+            self.header_actions,
+            text="+ New Company",
+            command=self.show_add_company_wizard,
+            bootstyle="success",
+            width=15
+        )
+        add_btn.pack(side="right", padx=(10, 0))
+        
+        # Refresh button
+        refresh_btn = ttk.Button(
+            self.header_actions,
+            text="🔄 Refresh",
+            command=self.refresh_company_list_optimized,
+            bootstyle="secondary-outline",
+            width=12
+        )
+        refresh_btn.pack(side="right")
+    
+    def clear_header_actions(self):
+        """Clear all header action buttons"""
+        for widget in self.header_actions.winfo_children():
+            widget.destroy()
 
     # DASHBOARD OVERVIEW SECTION
     def create_dashboard_overview(self):
@@ -1285,97 +1349,352 @@ class AdminFrame(ResponsiveFrame):
         self.create_company_list()
 
     def create_company_list_view(self):
-        """Create modern, scalable company list view with pagination and search"""
-        # Main container
-        main_container = ttk.Frame(self.content_frame)
-        main_container.pack(fill="both", expand=True, padx=20, pady=20)
+        """Create company list view with direct content container access to maximize space"""
+        # CRITICAL FIX: Access the content_container directly, bypassing the content_canvas height restrictions
+        content_container = self.content_header.master
         
-        # Header section with search and controls
-        self.create_company_list_header_modern(main_container)
+        # Clear the existing content_frame content
+        for widget in self.content_frame.winfo_children():
+            widget.destroy()
         
-        # Statistics bar
-        self.create_company_stats_bar(main_container)
+        # Create a NEW full-height frame that replaces the scrollable content for company list
+        # This bypasses the content_canvas height limitations
+        company_main_frame = ttk.Frame(content_container)
+        company_main_frame.grid(row=1, column=0, sticky="nsew", padx=0, pady=0)
         
-        # Search and filter bar
-        self.create_company_search_bar(main_container)
+        # Hide the original content_canvas when showing company list
+        if hasattr(self, 'content_canvas'):
+            self.content_canvas.grid_remove()
         
-        # Company list container with virtual scrolling
-        self.create_company_list_container(main_container)
+        # Store reference to restore later
+        self.company_main_frame = company_main_frame
         
-        # Pagination controls
-        self.create_pagination_controls(main_container)
+        # Now create the company list layout in this full-height frame
+        self.setup_company_list_layout(company_main_frame)
         
-        # Initialize company list variables
-        self.companies_per_page = 50
-        self.current_page = 1
-        self.total_companies = 0
-        self.filtered_companies = []
-        self.search_query = ""
-        self.sort_by = "recent_access"  # recent_access, name, created_date
-        self.sort_order = "desc"  # asc, desc
-        
-        # Load initial data
+        # Initialize data and load companies
+        self.initialize_company_list_data()
         self.load_companies_optimized()
-
-    def create_company_list_header_modern(self, parent):
-        """Create modern header with title and actions"""
-        header_frame = ttk.Frame(parent)
-        header_frame.pack(fill="x", pady=(0, 20))
-        
-        # Left side - Title and subtitle
-        title_frame = ttk.Frame(header_frame)
-        title_frame.pack(side="left", fill="x", expand=True)
-        
-        # Main title
-        title_label = ttk.Label(
-            title_frame,
-            text="📋 Company Directory",
-            font=("Segoe UI", 24, "bold"),
-            foreground="#1f2937"
-        )
-        title_label.pack(anchor="w")
-        
-        # Subtitle
-        subtitle_label = ttk.Label(
-            title_frame,
-            text="Efficient access to all your companies • Sorted by recent activity",
-            font=("Segoe UI", 11),
-            foreground="#6b7280"
-        )
-        subtitle_label.pack(anchor="w", pady=(5, 0))
-        
-        # Right side - Action buttons
-        actions_frame = ttk.Frame(header_frame)
-        actions_frame.pack(side="right")
-        
-        # Add Company button
-        add_btn = ttk.Button(
-            actions_frame,
-            text="+ New Company",
-            command=self.show_add_company_wizard,
-            bootstyle="success",
-            width=15
-        )
-        add_btn.pack(side="right", padx=(10, 0))
-        
-        # Refresh button
-        refresh_btn = ttk.Button(
-            actions_frame,
-            text="🔄 Refresh",
-            command=self.refresh_company_list_optimized,
-            bootstyle="secondary-outline",
-            width=12
-        )
-        refresh_btn.pack(side="right")
-
-    def create_company_stats_bar(self, parent):
-        """Create statistics bar showing company metrics"""
+    
+    def setup_company_list_layout(self, parent):
+        """Setup the complete company list layout in the given parent"""
+        # === STATS BAR (Fixed Height) ===
         stats_frame = ttk.Frame(parent, style="Card.TFrame")
-        stats_frame.pack(fill="x", pady=(0, 15))
+        stats_frame.pack(fill="x", padx=5, pady=(5, 10))
         
-        # Inner frame with padding
+        inner_stats = ttk.Frame(stats_frame)
+        inner_stats.pack(fill="x", padx=15, pady=10)
+        
+        # Initialize stats variables
+        if not hasattr(self, 'total_companies_var'):
+            self.total_companies_var = tk.StringVar(value="0")
+            self.active_companies_var = tk.StringVar(value="0")
+            self.recent_companies_var = tk.StringVar(value="0")
+        
+        # Total companies stat
+        total_frame = ttk.Frame(inner_stats)
+        total_frame.pack(side="left", padx=(0, 30))
+        ttk.Label(total_frame, text="🏢", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
+        ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
+        
+        # Active companies stat
+        active_frame = ttk.Frame(inner_stats)
+        active_frame.pack(side="left", padx=(0, 30))
+        ttk.Label(active_frame, text="⚡", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
+        ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
+        
+        # Recent companies stat
+        recent_frame = ttk.Frame(inner_stats)
+        recent_frame.pack(side="left")
+        ttk.Label(recent_frame, text="🕒", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
+        ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
+        
+        # === SEARCH & CONTROLS BAR (Fixed Height) ===
+        search_frame = ttk.Frame(parent)
+        search_frame.pack(fill="x", padx=5, pady=(0, 10))
+        
+        # Search container
+        search_left = ttk.Frame(search_frame)
+        search_left.pack(side="left", fill="x", expand=True)
+        
+        search_container = ttk.Frame(search_left)
+        search_container.pack(side="left", fill="x", expand=True)
+        
+        ttk.Label(search_container, text="🔍", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
+        
+        if not hasattr(self, 'search_var'):
+            self.search_var = tk.StringVar()
+        
+        search_entry = ttk.Entry(search_container, textvariable=self.search_var, font=("Segoe UI", 11), width=40)
+        search_entry.pack(side="left", fill="x", expand=True)
+        search_entry.bind('<KeyRelease>', self.on_search_changed)
+        
+        # Search placeholder
+        search_entry.insert(0, "Search companies by name, IRD, or description...")
+        search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
+        search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
+        search_entry.configure(foreground="#9ca3af")
+        
+        # Controls on the right
+        controls_frame = ttk.Frame(search_frame)
+        controls_frame.pack(side="right", padx=(20, 0))
+        
+        # Sort dropdown
+        ttk.Label(controls_frame, text="Sort:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
+        
+        if not hasattr(self, 'sort_var'):
+            self.sort_var = tk.StringVar(value="Recent Activity")
+        
+        sort_combo = ttk.Combobox(controls_frame, textvariable=self.sort_var,
+                                values=["Recent Activity", "Company Name", "Created Date", "IRD Number"],
+                                state="readonly", width=15)
+        sort_combo.pack(side="left", padx=(0, 15))
+        sort_combo.bind("<<ComboboxSelected>>", self.on_sort_changed)
+        
+        # Items per page dropdown
+        ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
+        
+        if not hasattr(self, 'items_per_page_var'):
+            self.items_per_page_var = tk.StringVar(value="100")
+        
+        items_combo = ttk.Combobox(controls_frame, textvariable=self.items_per_page_var,
+                                  values=["50", "100", "200", "500"],
+                                  state="readonly", width=8)
+        items_combo.pack(side="left")
+        items_combo.bind("<<ComboboxSelected>>", self.on_items_per_page_changed)
+        
+        # === COMPANY LIST AREA (Expands to fill ALL remaining space) ===
+        # This is the critical part - it gets ALL remaining vertical space
+        list_container = ttk.Frame(parent)
+        list_container.pack(fill="both", expand=True, padx=5, pady=(0, 5))
+        
+        # Canvas setup - this will now have maximum possible height
+        self.company_canvas = tk.Canvas(list_container, highlightthickness=0, background="#ffffff")
+        scrollbar = ttk.Scrollbar(list_container, orient="vertical", command=self.company_canvas.yview)
+        self.company_canvas.configure(yscrollcommand=scrollbar.set)
+        
+        # Frame for company items
+        self.company_list_frame = ttk.Frame(self.company_canvas)
+        self.company_canvas_window = self.company_canvas.create_window((0, 0), window=self.company_list_frame, anchor="nw")
+        
+        # Pack scrollbar and canvas
+        scrollbar.pack(side="right", fill="y")
+        self.company_canvas.pack(side="left", fill="both", expand=True)
+        
+        # Bind canvas events
+        self.company_list_frame.bind('<Configure>', self.on_company_frame_configure)
+        self.company_canvas.bind('<Configure>', self.on_company_canvas_configure)
+        self.company_canvas.bind_all('<MouseWheel>', self.on_company_mousewheel)
+        
+        # === PAGINATION BAR (Fixed Height) ===
+        pagination_frame = ttk.Frame(parent)
+        pagination_frame.pack(fill="x", padx=5, pady=(5, 5))
+        
+        # Page info
+        info_frame = ttk.Frame(pagination_frame)
+        info_frame.pack(side="left")
+        
+        if not hasattr(self, 'page_info_var'):
+            self.page_info_var = tk.StringVar(value="Showing 0 companies")
+        
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("Segoe UI", 10), foreground="#6b7280").pack()
+        
+        # Navigation controls
+        nav_frame = ttk.Frame(pagination_frame)
+        nav_frame.pack(side="right")
+        
+        self.first_btn = ttk.Button(nav_frame, text="⏮", command=self.go_to_first_page, bootstyle="secondary-outline", width=3)
+        self.first_btn.pack(side="left", padx=(0, 2))
+        
+        self.prev_btn = ttk.Button(nav_frame, text="◀", command=self.go_to_previous_page, bootstyle="secondary-outline", width=3)
+        self.prev_btn.pack(side="left", padx=(0, 10))
+        
+        self.page_frame = ttk.Frame(nav_frame)
+        self.page_frame.pack(side="left", padx=(0, 10))
+        
+        self.next_btn = ttk.Button(nav_frame, text="▶", command=self.go_to_next_page, bootstyle="secondary-outline", width=3)
+        self.next_btn.pack(side="left", padx=(0, 2))
+        
+        self.last_btn = ttk.Button(nav_frame, text="⏭", command=self.go_to_last_page, bootstyle="secondary-outline", width=3)
+        self.last_btn.pack(side="left")
+    
+    def create_stats_section(self, parent):
+        """Create the statistics bar at the top"""
+        stats_frame = ttk.Frame(parent, style="Card.TFrame")
+        stats_frame.pack(fill="x", pady=(0, 10))
+        
         inner_frame = ttk.Frame(stats_frame)
-        inner_frame.pack(fill="x", padx=20, pady=15)
+        inner_frame.pack(fill="x", padx=15, pady=10)
+        
+        # Initialize stats variables if not exists
+        if not hasattr(self, 'total_companies_var'):
+            self.total_companies_var = tk.StringVar(value="0")
+            self.active_companies_var = tk.StringVar(value="0")
+            self.recent_companies_var = tk.StringVar(value="0")
+        
+        # Total companies
+        total_frame = ttk.Frame(inner_frame)
+        total_frame.pack(side="left", padx=(0, 30))
+        ttk.Label(total_frame, text="🏢", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
+        ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
+        
+        # Active companies
+        active_frame = ttk.Frame(inner_frame)
+        active_frame.pack(side="left", padx=(0, 30))
+        ttk.Label(active_frame, text="⚡", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
+        ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
+        
+        # Recent companies
+        recent_frame = ttk.Frame(inner_frame)
+        recent_frame.pack(side="left")
+        ttk.Label(recent_frame, text="🕒", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
+        ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
+    
+    def create_search_section(self, parent):
+        """Create the search and filter controls"""
+        search_frame = ttk.Frame(parent)
+        search_frame.pack(fill="x", pady=(0, 10))
+        
+        # Left side - Search
+        search_left = ttk.Frame(search_frame)
+        search_left.pack(side="left", fill="x", expand=True)
+        
+        search_container = ttk.Frame(search_left)
+        search_container.pack(side="left", fill="x", expand=True)
+        
+        ttk.Label(search_container, text="🔍", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
+        
+        # Initialize search variable if not exists
+        if not hasattr(self, 'search_var'):
+            self.search_var = tk.StringVar()
+        
+        search_entry = ttk.Entry(search_container, textvariable=self.search_var, font=("Segoe UI", 11), width=40)
+        search_entry.pack(side="left", fill="x", expand=True)
+        search_entry.bind('<KeyRelease>', self.on_search_changed)
+        
+        # Placeholder functionality
+        search_entry.insert(0, "Search companies by name, IRD, or description...")
+        search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
+        search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
+        search_entry.configure(foreground="#9ca3af")
+        
+        # Right side - Controls
+        controls_frame = ttk.Frame(search_frame)
+        controls_frame.pack(side="right", padx=(20, 0))
+        
+        # Sort dropdown
+        ttk.Label(controls_frame, text="Sort:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
+        
+        if not hasattr(self, 'sort_var'):
+            self.sort_var = tk.StringVar(value="Recent Activity")
+        
+        sort_combo = ttk.Combobox(controls_frame, textvariable=self.sort_var,
+                                values=["Recent Activity", "Company Name", "Created Date", "IRD Number"],
+                                state="readonly", width=15)
+        sort_combo.pack(side="left", padx=(0, 15))
+        sort_combo.bind("<<ComboboxSelected>>", self.on_sort_changed)
+        
+        # Items per page dropdown
+        ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
+        
+        if not hasattr(self, 'items_per_page_var'):
+            self.items_per_page_var = tk.StringVar(value="100")
+        
+        items_combo = ttk.Combobox(controls_frame, textvariable=self.items_per_page_var,
+                                  values=["50", "100", "200", "500"],
+                                  state="readonly", width=8)
+        items_combo.pack(side="left")
+        items_combo.bind("<<ComboboxSelected>>", self.on_items_per_page_changed)
+    
+    def setup_company_canvas(self, parent):
+        """Setup the scrollable canvas for company list - this is the critical part"""
+        # Create canvas that fills ALL the available space in the parent
+        self.company_canvas = tk.Canvas(parent, highlightthickness=0, background="#ffffff")
+        
+        # Scrollbar
+        scrollbar = ttk.Scrollbar(parent, orient="vertical", command=self.company_canvas.yview)
+        self.company_canvas.configure(yscrollcommand=scrollbar.set)
+        
+        # Frame inside the canvas to hold company items
+        self.company_list_frame = ttk.Frame(self.company_canvas)
+        self.company_canvas_window = self.company_canvas.create_window((0, 0), window=self.company_list_frame, anchor="nw")
+        
+        # Pack canvas and scrollbar - CRITICAL: canvas must expand to fill all space
+        scrollbar.pack(side="right", fill="y")
+        self.company_canvas.pack(side="left", fill="both", expand=True)
+        
+        # Bind events for proper scrolling and resizing
+        self.company_list_frame.bind('<Configure>', self.on_company_frame_configure)
+        self.company_canvas.bind('<Configure>', self.on_company_canvas_configure)
+        self.company_canvas.bind_all('<MouseWheel>', self.on_company_mousewheel)
+    
+    def create_pagination_section(self, parent):
+        """Create pagination controls at the bottom"""
+        pagination_frame = ttk.Frame(parent)
+        pagination_frame.pack(fill="x", pady=(5, 0))
+        
+        # Left side - Info
+        info_frame = ttk.Frame(pagination_frame)
+        info_frame.pack(side="left")
+        
+        if not hasattr(self, 'page_info_var'):
+            self.page_info_var = tk.StringVar(value="Showing 0 companies")
+        
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("Segoe UI", 10), foreground="#6b7280").pack()
+        
+        # Right side - Navigation
+        nav_frame = ttk.Frame(pagination_frame)
+        nav_frame.pack(side="right")
+        
+        # Navigation buttons
+        self.first_btn = ttk.Button(nav_frame, text="⏮", command=self.go_to_first_page, bootstyle="secondary-outline", width=3)
+        self.first_btn.pack(side="left", padx=(0, 2))
+        
+        self.prev_btn = ttk.Button(nav_frame, text="◀", command=self.go_to_previous_page, bootstyle="secondary-outline", width=3)
+        self.prev_btn.pack(side="left", padx=(0, 10))
+        
+        self.page_frame = ttk.Frame(nav_frame)
+        self.page_frame.pack(side="left", padx=(0, 10))
+        
+        self.next_btn = ttk.Button(nav_frame, text="▶", command=self.go_to_next_page, bootstyle="secondary-outline", width=3)
+        self.next_btn.pack(side="left", padx=(0, 2))
+        
+        self.last_btn = ttk.Button(nav_frame, text="⏭", command=self.go_to_last_page, bootstyle="secondary-outline", width=3)
+        self.last_btn.pack(side="left")
+    
+    def initialize_company_list_data(self):
+        """Initialize variables for company list functionality"""
+        if not hasattr(self, 'companies_per_page'):
+            self.companies_per_page = 100
+        if not hasattr(self, 'current_page'):
+            self.current_page = 1
+        if not hasattr(self, 'total_companies'):
+            self.total_companies = 0
+        if not hasattr(self, 'total_pages'):
+            self.total_pages = 1
+        if not hasattr(self, 'filtered_companies'):
+            self.filtered_companies = []
+        if not hasattr(self, 'search_query'):
+            self.search_query = ""
+        if not hasattr(self, 'sort_by'):
+            self.sort_by = "recent_access"
+        if not hasattr(self, 'sort_order'):
+            self.sort_order = "desc"
+
+    def create_company_stats_bar_content(self, parent):
+        """Create compact statistics bar showing company metrics"""
+        stats_frame = ttk.Frame(parent, style="Card.TFrame")
+        stats_frame.pack(fill="x")
+        
+        # Inner frame with reduced padding
+        inner_frame = ttk.Frame(stats_frame)
+        inner_frame.pack(fill="x", padx=15, pady=10)
         
         # Stats variables
         self.total_companies_var = tk.StringVar(value="0")
@@ -1406,10 +1725,10 @@ class AdminFrame(ResponsiveFrame):
         ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
         ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
 
-    def create_company_search_bar(self, parent):
-        """Create search and filter controls"""
+    def create_company_search_bar_content(self, parent):
+        """Create compact search and filter controls"""
         search_frame = ttk.Frame(parent)
-        search_frame.pack(fill="x", pady=(0, 20))
+        search_frame.pack(fill="x")
         
         # Left side - Search
         search_left = ttk.Frame(search_frame)
@@ -1458,11 +1777,172 @@ class AdminFrame(ResponsiveFrame):
         # View options
         ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
         
-        self.items_per_page_var = tk.StringVar(value="50")
+        self.items_per_page_var = tk.StringVar(value="100")
         items_combo = ttk.Combobox(
             controls_frame,
             textvariable=self.items_per_page_var,
-            values=["25", "50", "100", "200"],
+            values=["50", "100", "200", "500"],
+            state="readonly",
+            width=8
+        )
+        items_combo.pack(side="left")
+        items_combo.bind("<<ComboboxSelected>>", self.on_items_per_page_changed)
+
+    def create_pagination_controls_content(self, parent):
+        """Create pagination controls at bottom"""
+        pagination_frame = ttk.Frame(parent)
+        pagination_frame.pack(fill="x")
+        
+        # Left side - Page info
+        info_frame = ttk.Frame(pagination_frame)
+        info_frame.pack(side="left")
+        
+        self.page_info_var = tk.StringVar(value="Showing 0 companies")
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("Segoe UI", 10), foreground="#6b7280").pack()
+        
+        # Right side - Navigation controls
+        nav_frame = ttk.Frame(pagination_frame)
+        nav_frame.pack(side="right")
+        
+        # First page
+        self.first_btn = ttk.Button(
+            nav_frame,
+            text="⏮",
+            command=self.go_to_first_page,
+            bootstyle="secondary-outline",
+            width=3
+        )
+        self.first_btn.pack(side="left", padx=(0, 2))
+        
+        # Previous page
+        self.prev_btn = ttk.Button(
+            nav_frame,
+            text="◀",
+            command=self.go_to_previous_page,
+            bootstyle="secondary-outline",
+            width=3
+        )
+        self.prev_btn.pack(side="left", padx=(0, 10))
+        
+        # Page numbers
+        self.page_frame = ttk.Frame(nav_frame)
+        self.page_frame.pack(side="left", padx=(0, 10))
+        
+        # Next page
+        self.next_btn = ttk.Button(
+            nav_frame,
+            text="▶",
+            command=self.go_to_next_page,
+            bootstyle="secondary-outline",
+            width=3
+        )
+        self.next_btn.pack(side="left", padx=(0, 2))
+        
+        # Last page
+        self.last_btn = ttk.Button(
+            nav_frame,
+            text="⏭",
+            command=self.go_to_last_page,
+            bootstyle="secondary-outline",
+            width=3
+        )
+        self.last_btn.pack(side="left")
+
+    def create_company_stats_bar(self, parent):
+        """Create compact statistics bar showing company metrics"""
+        stats_frame = ttk.Frame(parent, style="Card.TFrame")
+        stats_frame.pack(fill="x", pady=(0, 10))
+        
+        # Inner frame with reduced padding
+        inner_frame = ttk.Frame(stats_frame)
+        inner_frame.pack(fill="x", padx=15, pady=10)
+        
+        # Stats variables
+        self.total_companies_var = tk.StringVar(value="0")
+        self.active_companies_var = tk.StringVar(value="0")
+        self.recent_companies_var = tk.StringVar(value="0")
+        
+        # Total companies
+        total_frame = ttk.Frame(inner_frame)
+        total_frame.pack(side="left", padx=(0, 30))
+        
+        ttk.Label(total_frame, text="🏢", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
+        ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
+        
+        # Active this month
+        active_frame = ttk.Frame(inner_frame)
+        active_frame.pack(side="left", padx=(0, 30))
+        
+        ttk.Label(active_frame, text="⚡", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
+        ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
+        
+        # Recent access
+        recent_frame = ttk.Frame(inner_frame)
+        recent_frame.pack(side="left")
+        
+        ttk.Label(recent_frame, text="🕒", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
+        ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
+
+    def create_company_search_bar(self, parent):
+        """Create compact search and filter controls"""
+        search_frame = ttk.Frame(parent)
+        search_frame.pack(fill="x", pady=(0, 10))
+        
+        # Left side - Search
+        search_left = ttk.Frame(search_frame)
+        search_left.pack(side="left", fill="x", expand=True)
+        
+        # Search icon and entry
+        search_container = ttk.Frame(search_left)
+        search_container.pack(side="left", fill="x", expand=True)
+        
+        ttk.Label(search_container, text="🔍", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
+        
+        self.search_var = tk.StringVar()
+        search_entry = ttk.Entry(
+            search_container,
+            textvariable=self.search_var,
+            font=("Segoe UI", 11),
+            width=40
+        )
+        search_entry.pack(side="left", fill="x", expand=True)
+        search_entry.bind('<KeyRelease>', self.on_search_changed)
+        
+        # Search placeholder
+        search_entry.insert(0, "Search companies by name, IRD, or description...")
+        search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
+        search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
+        search_entry.configure(foreground="#9ca3af")
+        
+        # Right side - Sort and view options
+        controls_frame = ttk.Frame(search_frame)
+        controls_frame.pack(side="right", padx=(20, 0))
+        
+        # Sort options
+        ttk.Label(controls_frame, text="Sort:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
+        
+        self.sort_var = tk.StringVar(value="Recent Activity")
+        sort_combo = ttk.Combobox(
+            controls_frame,
+            textvariable=self.sort_var,
+            values=["Recent Activity", "Company Name", "Created Date", "IRD Number"],
+            state="readonly",
+            width=15
+        )
+        sort_combo.pack(side="left", padx=(0, 15))
+        sort_combo.bind("<<ComboboxSelected>>", self.on_sort_changed)
+        
+        # View options
+        ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
+        
+        self.items_per_page_var = tk.StringVar(value="100")
+        items_combo = ttk.Combobox(
+            controls_frame,
+            textvariable=self.items_per_page_var,
+            values=["50", "100", "200", "500"],
             state="readonly",
             width=8
         )
@@ -1470,16 +1950,20 @@ class AdminFrame(ResponsiveFrame):
         items_combo.bind("<<ComboboxSelected>>", self.on_items_per_page_changed)
 
     def create_company_list_container(self, parent):
-        """Create scrollable container for company list with virtual scrolling"""
-        # Container frame
+        """Create scrollable container for minimal numbered company list"""
+        # Container frame - use full width and height, no padding
         container_frame = ttk.Frame(parent)
-        container_frame.pack(fill="both", expand=True, pady=(0, 15))
+        container_frame.pack(fill="both", expand=True, padx=0, pady=0)
         
-        # Create canvas for virtual scrolling
+        # Ensure container frame expands properly
+        container_frame.grid_rowconfigure(0, weight=1)
+        container_frame.grid_columnconfigure(0, weight=1)
+        
+        # Create canvas for scrolling with explicit height configuration
         self.company_canvas = tk.Canvas(
             container_frame,
             highlightthickness=0,
-            background="#f8fafc"
+            background="#ffffff"
         )
         
         # Scrollbar
@@ -1490,19 +1974,19 @@ class AdminFrame(ResponsiveFrame):
         self.company_list_frame = ttk.Frame(self.company_canvas)
         self.company_canvas_window = self.company_canvas.create_window((0, 0), window=self.company_list_frame, anchor="nw")
         
-        # Pack scrollbar and canvas
+        # Pack scrollbar and canvas - ensure full expansion
         scrollbar.pack(side="right", fill="y")
         self.company_canvas.pack(side="left", fill="both", expand=True)
         
-        # Bind events for virtual scrolling
+        # Bind events for scrolling
         self.company_list_frame.bind('<Configure>', self.on_company_frame_configure)
         self.company_canvas.bind('<Configure>', self.on_company_canvas_configure)
         self.company_canvas.bind_all('<MouseWheel>', self.on_company_mousewheel)
 
     def create_pagination_controls(self, parent):
-        """Create pagination controls"""
+        """Create pagination controls at bottom"""
         pagination_frame = ttk.Frame(parent)
-        pagination_frame.pack(fill="x", pady=(10, 0))
+        pagination_frame.pack(side="bottom", fill="x", pady=(5, 0))
         
         # Left side - Page info
         info_frame = ttk.Frame(pagination_frame)
@@ -1562,25 +2046,34 @@ class AdminFrame(ResponsiveFrame):
     def load_companies_optimized(self):
         """Load companies with optimized performance for large datasets"""
         try:
+            # Initialize search query if not set
+            if not hasattr(self, 'search_query'):
+                self.search_query = ""
+            
             # Show loading indicator
             self.show_loading_indicator("Loading companies...")
             
             # Get companies using optimized query
             companies = self.get_companies_with_metadata()
+            print(f"Debug: load_companies_optimized - Got {len(companies)} companies from get_companies_with_metadata")
             
             # Update statistics
             self.update_company_statistics(companies)
             
             # Apply search filter if active
             if self.search_query:
+                print(f"Debug: Applying search filter for: '{self.search_query}'")
                 companies = self.filter_companies_by_search(companies, self.search_query)
+                print(f"Debug: After search filter: {len(companies)} companies")
             
             # Sort companies
             companies = self.sort_companies(companies)
+            print(f"Debug: After sorting: {len(companies)} companies")
             
             # Store filtered results
             self.filtered_companies = companies
             self.total_companies = len(companies)
+            print(f"Debug: Set filtered_companies to {len(self.filtered_companies)} companies")
             
             # Calculate pagination
             self.total_pages = max(1, (self.total_companies + self.companies_per_page - 1) // self.companies_per_page)
@@ -1590,7 +2083,9 @@ class AdminFrame(ResponsiveFrame):
                 self.current_page = max(1, self.total_pages)
             
             # Display current page
+            print(f"Debug: About to call display_current_page with {len(self.filtered_companies)} filtered companies")
             self.display_current_page()
+            print(f"Debug: display_current_page completed")
             
             # Update pagination controls
             self.update_pagination_controls()
@@ -1599,8 +2094,20 @@ class AdminFrame(ResponsiveFrame):
             self.hide_loading_indicator()
             
         except Exception as e:
+            print(f"Error in load_companies_optimized: {str(e)}")
+            import traceback
+            traceback.print_exc()
             self.hide_loading_indicator()
-            self.show_error_message(f"Error loading companies: {str(e)}")
+            # Ensure we show something even if there's an error
+            if hasattr(self, 'filtered_companies'):
+                print(f"Debug: Exception occurred, but filtered_companies exists with {len(self.filtered_companies)} items")
+                try:
+                    self.display_current_page()
+                except Exception as e2:
+                    print(f"Error in display_current_page during exception handling: {e2}")
+                    self.show_error_message(f"Error loading companies: {str(e)}")
+            else:
+                self.show_error_message(f"Error loading companies: {str(e)}")
 
     def get_companies_with_metadata(self):
         """Get all companies with their metadata efficiently"""
@@ -1609,29 +2116,40 @@ class AdminFrame(ResponsiveFrame):
         try:
             # Get companies from registry
             from model.company_registry import CompanyRegistry
-            company_registry = CompanyRegistry(self.db.users_db)
-            registry_companies = company_registry.get_all_companies()
+            self.company_registry = CompanyRegistry(self.db.users_db)  # Store as instance variable
+            registry_companies = self.company_registry.get_all_companies()
+            
+            print(f"Debug: Found {len(registry_companies)} companies in registry")
             
             # Process each company to get metadata
             for company in registry_companies:
                 try:
                     db_file = company['db_filename']
+                    print(f"Debug: Processing company {company.get('name', 'Unknown')}, db_file: {db_file}")
+                    
                     if not os.path.exists(db_file):
+                        print(f"Debug: Database file {db_file} does not exist")
                         continue
                     
                     # Get enhanced metadata
                     metadata = self.get_enhanced_company_metadata(company, db_file)
                     if metadata:
                         companies.append(metadata)
+                        print(f"Debug: Successfully added company {metadata['name']}")
+                    else:
+                        print(f"Debug: Failed to get metadata for {company.get('name', 'Unknown')}")
                         
                 except Exception as e:
                     print(f"Error processing company {company.get('name', 'Unknown')}: {e}")
                     continue
             
+            print(f"Debug: Returning {len(companies)} companies with metadata")
             return companies
             
         except Exception as e:
             print(f"Error getting companies with metadata: {e}")
+            import traceback
+            traceback.print_exc()
             return []
 
     def get_enhanced_company_metadata(self, company, db_file):
@@ -1751,6 +2269,41 @@ class AdminFrame(ResponsiveFrame):
         
         return filtered
 
+    def sort_companies(self, companies):
+        """Sort companies based on current sort criteria"""
+        if not companies:
+            return companies
+        
+        try:
+            sort_by = getattr(self, 'sort_by', 'recent_access')
+            sort_order = getattr(self, 'sort_order', 'desc')
+            
+            print(f"Debug: Sorting {len(companies)} companies by {sort_by} ({sort_order})")
+            
+            if sort_by == 'recent_access':
+                # Sort by activity score (higher scores first)
+                companies.sort(key=lambda x: x.get('activity_score', 0), reverse=(sort_order == 'desc'))
+            elif sort_by == 'name':
+                # Sort by company name
+                companies.sort(key=lambda x: x.get('name', '').lower(), reverse=(sort_order == 'desc'))
+            elif sort_by == 'created_date':
+                # Sort by creation date
+                companies.sort(key=lambda x: x.get('created_date', '1900-01-01'), reverse=(sort_order == 'desc'))
+            elif sort_by == 'ird_number':
+                # Sort by IRD number
+                companies.sort(key=lambda x: x.get('ird_no', '').lower(), reverse=(sort_order == 'desc'))
+            else:
+                # Default to activity score
+                companies.sort(key=lambda x: x.get('activity_score', 0), reverse=True)
+            
+            print(f"Debug: Sorted companies successfully")
+            return companies
+            
+        except Exception as e:
+            print(f"Error sorting companies: {e}")
+            # Return unsorted companies if sorting fails
+            return companies
+
     # Event handlers and UI methods
     def on_search_changed(self, event=None):
         """Handle search input changes"""
@@ -1838,6 +2391,180 @@ class AdminFrame(ResponsiveFrame):
             self.current_page = self.total_pages
             self.display_current_page()
             self.update_pagination_controls()
+
+    def display_current_page(self):
+        """Display the current page of companies"""
+        # Clear existing content
+        for widget in self.company_list_frame.winfo_children():
+            widget.destroy()
+        
+        print(f"Debug: display_current_page called, filtered_companies length: {len(getattr(self, 'filtered_companies', []))}")
+        
+        if not hasattr(self, 'filtered_companies') or not self.filtered_companies:
+            print("Debug: No filtered companies, showing empty state")
+            self.show_empty_state()
+            self.update_page_info(0, 0, 0)
+            return
+        
+        # Calculate pagination
+        start_idx = (self.current_page - 1) * self.companies_per_page
+        end_idx = min(start_idx + self.companies_per_page, len(self.filtered_companies))
+        page_companies = self.filtered_companies[start_idx:end_idx]
+        
+        print(f"Debug: Displaying companies {start_idx+1}-{end_idx} of {len(self.filtered_companies)}")
+        
+        # Update page info
+        self.update_page_info(start_idx + 1, end_idx, len(self.filtered_companies))
+        
+        # Display companies
+        if page_companies:
+            print(f"Debug: Creating {len(page_companies)} company cards")
+            cards_created = 0
+            for i, company in enumerate(page_companies):
+                print(f"Debug: Creating card {i+1} for company: {company.get('name', 'Unknown')}")
+                try:
+                    self.create_modern_company_card(company, i)
+                    cards_created += 1
+                    print(f"Debug: Successfully created card for {company.get('name', 'Unknown')}")
+                except Exception as e:
+                    print(f"Debug: Error creating card for {company.get('name', 'Unknown')}: {e}")
+                    # Try simple fallback card
+                    try:
+                        self.create_simple_fallback_card(company, i)
+                        cards_created += 1
+                        print(f"Debug: Created fallback card for {company.get('name', 'Unknown')}")
+                    except Exception as e2:
+                        print(f"Debug: Even fallback card failed for {company.get('name', 'Unknown')}: {e2}")
+                        continue
+                
+            print(f"Debug: Successfully created {cards_created} cards out of {len(page_companies)} companies")
+            
+            # Force update the canvas scroll region multiple times to ensure it works
+            try:
+                self.company_list_frame.update_idletasks()
+                self.update_idletasks()
+                self.company_canvas.configure(scrollregion=self.company_canvas.bbox("all"))
+                print(f"Debug: Updated canvas scroll region")
+            except Exception as e:
+                print(f"Debug: Error updating canvas: {e}")
+                
+            # Verify cards are actually in the frame
+            card_count = len(self.company_list_frame.winfo_children())
+            print(f"Debug: Company list frame now has {card_count} child widgets")
+            
+        else:
+            print("Debug: No companies in current page")
+            self.show_empty_state()
+    
+    def create_modern_company_card(self, company, index):
+        """Create a minimal numbered list item for company display"""
+        # Calculate the actual number based on pagination
+        company_number = (self.current_page - 1) * self.companies_per_page + index + 1
+        
+        # Main list item frame with minimal styling
+        item_frame = ttk.Frame(self.company_list_frame)
+        item_frame.pack(fill="x", padx=5, pady=1)
+        
+        # Inner content frame with minimal padding
+        content_frame = ttk.Frame(item_frame, relief="flat", borderwidth=1)
+        content_frame.pack(fill="x", padx=2, pady=1)
+        
+        # Single row layout: Number + Company Name + Open button
+        row_frame = ttk.Frame(content_frame)
+        row_frame.pack(fill="x", padx=8, pady=6)
+        
+        # Left side - Number and company name
+        left_frame = ttk.Frame(row_frame)
+        left_frame.pack(side="left", fill="x", expand=True)
+        
+        # Company number
+        number_label = ttk.Label(
+            left_frame,
+            text=f"{company_number}.",
+            font=("Segoe UI", 11, "bold"),
+            foreground="#6b7280",
+            width=4
+        )
+        number_label.pack(side="left", padx=(0, 8))
+        
+        # Company name
+        name_label = ttk.Label(
+            left_frame,
+            text=company['name'],
+            font=("Segoe UI", 11),
+            foreground="#1f2937"
+        )
+        name_label.pack(side="left", anchor="w")
+        
+        # Right side - Open button (compact)
+        open_btn = ttk.Button(
+            row_frame,
+            text="Open",
+            command=lambda: self.open_company_optimized(company),
+            bootstyle="primary-outline",
+            width=8
+        )
+        open_btn.pack(side="right")
+        
+        # Add hover effects for better UX
+        self.add_minimal_hover_effects(content_frame)
+        
+        # Double-click to open
+        def on_double_click(event):
+            self.open_company_optimized(company)
+        
+        for widget in [content_frame, row_frame, left_frame, number_label, name_label]:
+            widget.bind("<Double-Button-1>", on_double_click)
+    
+    def add_minimal_hover_effects(self, widget):
+        """Add subtle hover effects for minimal list items"""
+        def on_enter(event):
+            widget.configure(relief="solid", borderwidth=1)
+        
+        def on_leave(event):
+            widget.configure(relief="flat", borderwidth=1)
+        
+        widget.bind("<Enter>", on_enter)
+        widget.bind("<Leave>", on_leave)
+    
+    def create_simple_fallback_card(self, company, index):
+        """Create a minimal fallback list item when full item creation fails"""
+        # Calculate the actual number based on pagination
+        company_number = (self.current_page - 1) * self.companies_per_page + index + 1
+        
+        # Very simple frame
+        item_frame = ttk.Frame(self.company_list_frame)
+        item_frame.pack(fill="x", padx=5, pady=1)
+        
+        # Single line with number and name
+        line_frame = ttk.Frame(item_frame)
+        line_frame.pack(fill="x", padx=10, pady=4)
+        
+        # Simple label with number and company name
+        text = f"{company_number}. {company['name']}"
+        name_label = ttk.Label(
+            line_frame,
+            text=text,
+            font=("Segoe UI", 11),
+            foreground="#374151"
+        )
+        name_label.pack(side="left", anchor="w")
+        
+        # Simple open button
+        open_btn = ttk.Button(
+            line_frame,
+            text="Open",
+            command=lambda: self.open_company_optimized(company),
+            width=6
+        )
+        open_btn.pack(side="right")
+        
+        # Double-click to open
+        def on_double_click(event):
+            self.open_company_optimized(company)
+        
+        item_frame.bind("<Double-Button-1>", on_double_click)
+        name_label.bind("<Double-Button-1>", on_double_click)
 
     def update_pagination_controls(self):
         """Update pagination button states"""
@@ -1996,6 +2723,10 @@ class AdminFrame(ResponsiveFrame):
 
     def show_empty_state(self):
         """Show empty state when no companies found"""
+        # Clear existing content
+        for widget in self.company_list_frame.winfo_children():
+            widget.destroy()
+            
         empty_frame = ttk.Frame(self.company_list_frame)
         empty_frame.pack(fill="both", expand=True, pady=50)
         
@@ -2010,22 +2741,59 @@ class AdminFrame(ResponsiveFrame):
             font=("Segoe UI", 48)
         ).pack()
         
-        # Message
+        # Check if there are any companies in registry vs filtered
+        total_companies = getattr(self, 'total_companies', 0)
+        search_query = getattr(self, 'search_query', "")
+        
+        if hasattr(self, 'company_registry'):
+            try:
+                registry_companies = self.company_registry.get_all_companies()
+                registry_count = len(registry_companies)
+            except:
+                registry_count = 0
+        else:
+            registry_count = 0
+        
+        # Determine the appropriate message
+        if registry_count == 0:
+            # No companies at all
+            title = "No companies found"
+            message = "Get started by creating your first company using the '+ New Company' button above."
+        elif search_query:
+            # Companies exist but search returned no results
+            title = "No companies match your search"
+            message = f"Try adjusting your search criteria. Found {registry_count} total companies."
+        else:
+            # Companies exist but not loading properly
+            title = "Companies not loading"
+            message = f"Found {registry_count} companies in database but they're not displaying properly. Try refreshing the page."
+        
+        # Title
         ttk.Label(
             center_frame,
-            text="No companies found",
+            text=title,
             font=("Segoe UI", 16, "bold"),
             foreground="#374151"
         ).pack(pady=(10, 5))
         
-        # Submessage
-        submessage = "Try adjusting your search criteria or create a new company."
+        # Message
         ttk.Label(
             center_frame,
-            text=submessage,
+            text=message,
             font=("Segoe UI", 11),
-            foreground="#6b7280"
+            foreground="#6b7280",
+            wraplength=400,
+            justify="center"
         ).pack()
+        
+        # Debug info for development
+        debug_text = f"Debug: Registry={registry_count}, Filtered={total_companies}, Search='{search_query}'"
+        ttk.Label(
+            center_frame,
+            text=debug_text,
+            font=("Segoe UI", 8),
+            foreground="#9ca3af"
+        ).pack(pady=(10, 0))
 
     def show_error_message(self, message):
         """Show error message"""
@@ -2105,8 +2873,14 @@ class AdminFrame(ResponsiveFrame):
         self.company_canvas.itemconfig(self.company_canvas_window, width=canvas_width)
 
     def on_company_mousewheel(self, event):
-        """Handle mouse wheel scrolling"""
-        self.company_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        """Handle mouse wheel scrolling with error protection"""
+        try:
+            # Check if the canvas still exists and is valid
+            if hasattr(self, 'company_canvas') and self.company_canvas.winfo_exists():
+                self.company_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        except (tk.TclError, AttributeError):
+            # Canvas may have been destroyed or recreated, ignore the error
+            pass
 
     def open_company_optimized(self, company):
         """Open company with optimized access tracking"""
@@ -2690,8 +3464,8 @@ class AdminFrame(ResponsiveFrame):
         card_frame = ttk.Frame(self.company_frame, style=style_name, padding=20)
         card_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
 
-        # Set minimum size for proper visibility
-        card_frame.configure(width=350, height=220)  # Increased height for currency
+        # Set minimum size for proper visibility - increased width to accommodate all buttons
+        card_frame.configure(width=420, height=220)  # Increased width from 350 to 420
         card_frame.grid_propagate(False)
         
         # Company header
@@ -2784,33 +3558,33 @@ class AdminFrame(ResponsiveFrame):
         ttk.Label(access_frame, text="Last: Recent",
                  font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
         
-        # Action buttons
+        # Action buttons with optimized widths to fit all 4 buttons
         button_frame = ttk.Frame(card_frame)
         button_frame.pack(fill="x")
         
         # Open dashboard button
         open_btn = ttk.Button(button_frame, text="Open Dashboard",
                              command=lambda: self.open_company_dashboard_by_name(company_name),
-                             bootstyle="success", width=18)
-        open_btn.pack(side="left", padx=(0, 8))
+                             bootstyle="success", width=14)  # Reduced from 18 to 14
+        open_btn.pack(side="left", padx=(0, 6))  # Reduced padding
 
         # Edit button
         edit_btn = ttk.Button(button_frame, text="Edit Company",
                              command=lambda: self.edit_company_by_name(company_name),
-                             bootstyle="info-outline", width=15)
-        edit_btn.pack(side="left", padx=(0, 8))
+                             bootstyle="info-outline", width=12)  # Reduced from 15 to 12
+        edit_btn.pack(side="left", padx=(0, 6))  # Reduced padding
 
         # Backup button
         backup_btn = ttk.Button(button_frame, text="Backup Company",
                                command=lambda: self.backup_company_by_name(company_name),
-                               bootstyle="warning-outline", width=16)
-        backup_btn.pack(side="left", padx=(0, 8))
+                               bootstyle="warning-outline", width=13)  # Reduced from 16 to 13
+        backup_btn.pack(side="left", padx=(0, 6))  # Reduced padding
 
-        # Delete button
+        # Delete button - CRITICAL: This was missing due to width constraints
         delete_btn = ttk.Button(button_frame, text="Delete Company",
                                command=lambda: self.delete_company_by_name(company_name),
-                               bootstyle="danger-outline", width=16)
-        delete_btn.pack(side="left")
+                               bootstyle="danger-outline", width=13)  # Reduced from 16 to 13
+        delete_btn.pack(side="left")  # No right padding needed for last button
         
         # Bind double-click to open dashboard
         card_frame.bind("<Double-Button-1>", lambda e: self.open_company_dashboard_by_name(company_name))
@@ -6775,7 +7549,7 @@ class CompanyWizardDialog:
         self.trd_no_var = tk.StringVar()
         self.description_var = tk.StringVar()
         self.category_var = tk.StringVar()
-        self.currency_var = tk.StringVar(value="USD")
+        self.currency_var = tk.StringVar(value="NZD")
         
     def show(self):
         """Show the company creation dialog"""
@@ -6881,7 +7655,7 @@ class CompanyWizardDialog:
         ttk.Label(currency_frame, text="Default Currency:").pack(anchor="w")
         # Ensure currency_var is properly initialized
         if not hasattr(self, 'currency_var'):
-            self.currency_var = tk.StringVar(value="USD - US Dollar ($)")
+            self.currency_var = tk.StringVar(value="NZD - New Zealand Dollar ($)")
         self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
                                           state="readonly")
         self.currency_combo.pack(fill="x", pady=(5, 0))
@@ -6935,21 +7709,27 @@ class CompanyWizardDialog:
             # Update combobox values
             self.currency_combo['values'] = currency_choices
 
-            # Set default to USD if available
+            # Set default to NZD if available, otherwise USD
             for choice in currency_choices:
-                if choice.startswith('USD'):
+                if choice.startswith('NZD'):
                     self.currency_var.set(choice)
                     break
             else:
-                # If USD not found, set first currency
-                if currency_choices:
-                    self.currency_var.set(currency_choices[0])
+                # If NZD not found, try USD
+                for choice in currency_choices:
+                    if choice.startswith('USD'):
+                        self.currency_var.set(choice)
+                        break
+                else:
+                    # If neither found, set first currency
+                    if currency_choices:
+                        self.currency_var.set(currency_choices[0])
 
         except Exception as e:
             print(f"Error loading currencies: {e}")
-            # Fallback to basic currencies
-            self.currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
-            self.currency_var.set("USD - US Dollar ($)")
+            # Fallback to basic currencies with NZD first
+            self.currency_combo['values'] = ["NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
+            self.currency_var.set("NZD - New Zealand Dollar ($)")
 
     def load_categories(self):
         """Load available company categories into the combobox"""
@@ -6984,7 +7764,7 @@ class CompanyWizardDialog:
 
         # Extract currency code from selection
         currency_selection = self.currency_var.get()
-        currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
+        currency_code = currency_selection.split(' - ')[0] if currency_selection else 'NZD'
 
         if not company_name:
             messagebox.showerror("Error", "Please enter a company name")

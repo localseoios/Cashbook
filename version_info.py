@@ -10,19 +10,19 @@ from typing import Dict, Any
 # Version Information
 VERSION_MAJOR = 2
 VERSION_MINOR = 5
-VERSION_PATCH = 0
-VERSION_BUILD = "20250805"  # YYYYMMDD format
+VERSION_PATCH = 4
+VERSION_BUILD = "20250829"  # YYYYMMDD format
 
 # Build Information
-BUILD_DATE = "August 5, 2025"
-BUILD_TIME = "18:00:00 UTC"
-BUILD_NUMBER = "2025.08.05.001"
+BUILD_DATE = "August 29, 2025"
+BUILD_TIME = "16:00:00 UTC"
+BUILD_NUMBER = "2025.08.29.001"
 
 # Application Information
 APP_NAME = "Cashbook"
 APP_TITLE = "Cashbook - Professional Financial Management"
 APP_DESCRIPTION = "Complete financial management solution with cloud integration"
-APP_COMPANY = "Cashbook Development Team"
+APP_COMPANY = "LocalSEO Development Team"
 
 # Author Information
 AUTHORS = [

@@ -255,7 +255,7 @@ class CashbookApp:
 
         # Default Currency
         ttk.Label(form_frame, text="Default Currency:", font=("Segoe UI", 11)).grid(row=6, column=0, sticky="w", pady=(0, 15))
-        currency_var = tk.StringVar(value="USD - US Dollar ($)")
+        currency_var = tk.StringVar(value="NZD - New Zealand Dollar ($)")
         currency_combo = ttk.Combobox(form_frame, textvariable=currency_var, state="readonly", width=37, font=("Segoe UI", 11))
         currency_combo.grid(row=6, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
@@ -267,15 +267,21 @@ class CashbookApp:
             currency_choices = [f"{curr['code']} - {curr['name']} ({curr['symbol']})" for curr in currencies]
             currency_combo['values'] = currency_choices
 
-            # Set default to USD
+            # Set default to NZD if available, otherwise USD
             for choice in currency_choices:
-                if choice.startswith('USD'):
+                if choice.startswith('NZD'):
                     currency_var.set(choice)
                     break
+            else:
+                # If NZD not found, try USD
+                for choice in currency_choices:
+                    if choice.startswith('USD'):
+                        currency_var.set(choice)
+                        break
         except Exception as e:
             print(f"Error loading currencies: {e}")
-            currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)", "LKR - Sri Lankan Rupee (Rs)"]
-            currency_var.set("USD - US Dollar ($)")
+            currency_combo['values'] = ["NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)", "LKR - Sri Lankan Rupee (Rs)"]
+            currency_var.set("NZD - New Zealand Dollar ($)")
 
         # Configure grid weights
         form_frame.columnconfigure(1, weight=1)
@@ -300,7 +306,7 @@ class CashbookApp:
             description = description_var.get().strip()
             category_name = category_var.get().strip()
             currency_selection = currency_var.get()
-            currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
+            currency_code = currency_selection.split(' - ')[0] if currency_selection else 'NZD'
 
             if not company_name:
                 messagebox.showerror(title="Error",

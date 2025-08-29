@@ -16,9 +16,11 @@ a = Analysis(
         ('../resources/icons', 'resources/icons'),  # Icons subfolder
         ('../assets', 'assets'),        # Assets folder with fonts
         ('../assets/fonts', 'assets/fonts'),  # Fonts subfolder
-        # Include specific database files that should be bundled
+        # Include database files that should be bundled
         ('../users.db', '.'),           # Users database
         ('../settings.db', '.'),        # Settings database
+        ('../admin_settings.db', '.'),  # Admin settings database
+        ('../qif_patterns.db', '.'),    # QIF patterns database
         # Include application modules (these are needed for dynamic imports)
         ('../model', 'model'),          # Model directory
         ('../view', 'view'),            # View directory
@@ -28,11 +30,7 @@ a = Analysis(
         ('../analytics', 'analytics'),  # Analytics directory
         ('../reports', 'reports'),      # Reports directory
         ('../report_templates', 'report_templates'),  # Report templates
-        # Include settings files
-        ('../admin_settings.json', '.'),
-        ('../app_settings.json', '.'),
-        ('../cloud_settings.json', '.'),
-        ('../display_settings.json', '.'),
+        # Include settings files and version info
         ('../version_info.py', '.'),
         # Include any template or configuration files
         ('../requirements.txt', '.'),   # Requirements for reference

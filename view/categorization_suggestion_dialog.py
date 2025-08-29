@@ -44,7 +44,7 @@ class CategorizationSuggestionDialog:
         """Create the suggestion dialog"""
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("🤖 Smart Categorization Assistant")
-        self.dialog.geometry("1000x700")  # Increased size
+        self.dialog.geometry("1000x800")  # Increased size
         self.dialog.resizable(True, True)
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
@@ -53,7 +53,7 @@ class CategorizationSuggestionDialog:
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (1000 // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (700 // 2)
-        self.dialog.geometry(f"1000x700+{x}+{y}")
+        self.dialog.geometry(f"1000x800+{x}+{y}")
         
         # Main container
         main_frame = ttk.Frame(self.dialog, padding=20)
