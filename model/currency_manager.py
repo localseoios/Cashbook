@@ -265,7 +265,7 @@ class CurrencyManager:
         try:
             currency = self.get_currency_by_code(currency_code)
             if not currency:
-                currency = self.get_currency_by_code('USD')  # Fallback to USD
+                currency = self.get_currency_by_code('NZD')  # Fallback to NZD
             
             decimal_places = currency['decimal_places']
             symbol = currency['symbol']
@@ -314,7 +314,7 @@ class CurrencyService:
                 currency_code = result[0]
             else:
                 # Set default currency if not found
-                currency_code = 'USD'
+                currency_code = 'NZD'
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES ('currency_code', ?)", (currency_code,))
                 conn.commit()
             
@@ -326,7 +326,7 @@ class CurrencyService:
             
         except Exception as e:
             print(f"Error getting company currency: {e}")
-            return 'USD'  # Default fallback
+            return 'NZD'  # Default fallback
     
     def set_company_currency(self, company_db_path: str, currency_code: str) -> bool:
         """Set the currency for a specific company"""

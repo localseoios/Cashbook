@@ -32,7 +32,7 @@ class AccountManagementFrame(ttk.Frame):
             return currency_service.get_company_currency(self.db_path)
         except Exception as e:
             print(f"Error getting company currency: {e}")
-            return "USD"  # Default fallback
+            return "NZD"  # Default fallback
 
     def create_widgets(self):
         # Main frame

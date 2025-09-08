@@ -1,5 +1,66 @@
 # Cashbook Application Update Log
 
+## January 28, 2025 - Version 3.13.8
+
+# Changelog - Currency and Date Format Localization
+
+**Default Currency Changed from USD to NZD**
+
+- **Company Database Schema**: Updated default currency in companies table from 'USD' to 'NZD' for New Zealand users
+- **Currency Manager Fallbacks**: Changed all fallback currency references from 'USD' to 'NZD' throughout the application
+- **Account Creation**: Fixed default account creation during import to use company's currency instead of hardcoded USD
+- **Import Functionality**: Enhanced QIF import to automatically detect and use company currency for new accounts
+- **UI Currency Display**: Updated all currency fallbacks in account management, company frame, admin panel, and client views
+
+**Date Format Standardized to DD/MM/YYYY**
+
+- **Application Settings**: Changed default date format from '%Y-%m-%d' to '%d/%m/%Y' for international users
+- **Date Picker Component**: Ensured DD/MM/YYYY format is used as default throughout the application
+- **Validation Framework**: Updated date formatting utilities to default to DD/MM/YYYY format
+- **Import Templates**: Maintained DD/MM/YYYY format for New Zealand bank templates (ANZ, ASB, BNZ)
+
+**Technical Implementation Details**
+
+```python
+# Currency Manager Updates
+def get_company_currency(self, company_db_path: str) -> str:
+    # Changed default fallback from 'USD' to 'NZD'
+    currency_code = 'NZD'
+    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES ('currency_code', ?)", (currency_code,))
+
+# Import Frame Currency Detection
+def get_company_currency(self):
+    """Get the currency for the current company"""
+    from model.currency_manager import currency_service
+    return currency_service.get_company_currency(self.db_path)
+
+# Account Creation with Company Currency
+account_id = account_manager.create_account(
+    name="Default Account",
+    account_type="checking",
+    currency=company_currency,  # Now uses company currency instead of hardcoded USD
+    opening_balance=0.0
+)
+
+# Date Format Updates
+def get_date_format(self):
+    """Get current date format"""
+    return self.get('date_format', '%d/%m/%Y')  # Changed from '%Y-%m-%d'
+```
+
+**Files Modified:**
+
+- `model/database.py` - Updated companies table default currency
+- `model/currency_manager.py` - Changed fallback currency to NZD
+- `view/import_frame.py` - Added company currency detection for account creation
+- `utils/bank_statement_importer.py` - Enhanced currency detection for imports
+- `model/application_settings.py` - Updated default date format
+- `utils/validation_framework.py` - Changed date format default
+- `view/account_management_frame.py` - Fixed currency fallback
+- `view/company_frame.py` - Updated currency fallbacks
+- `view/client_frame.py` - Fixed currency display fallback
+- `view/admin_frame.py` - Updated currency fallback
+
 ## August 29, 2025 - Version 2.5.4
 
 # Changelog - Admin Panel UI Layout Optimizations

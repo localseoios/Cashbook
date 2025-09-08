@@ -395,8 +395,8 @@ class InputFormatter:
             return value
     
     @staticmethod
-    def format_date(value: str, input_format: str = "%Y-%m-%d", 
-                   output_format: str = "%m/%d/%Y") -> str:
+    def format_date(value: str, input_format: str = "%Y-%m-%d",
+                   output_format: str = "%d/%m/%Y") -> str:
         """Format date input"""
         if not value:
             return ""

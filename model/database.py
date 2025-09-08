@@ -55,7 +55,7 @@ class Database:
                 trd_no TEXT,
                 description TEXT,
                 category_id INTEGER,
-                currency_code TEXT DEFAULT 'USD',
+                currency_code TEXT DEFAULT 'NZD',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (category_id) REFERENCES company_categories(id)

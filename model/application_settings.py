@@ -414,7 +414,7 @@ class SettingsManager:
 
     def get_date_format(self):
         """Get current date format"""
-        return self.get('date_format', '%Y-%m-%d')
+        return self.get('date_format', '%d/%m/%Y')
 
     def get_currency_symbol(self):
         """Get current currency symbol"""

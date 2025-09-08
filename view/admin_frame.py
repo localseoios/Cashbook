@@ -224,7 +224,7 @@ class AdminFrame(ResponsiveFrame):
             db_filename = f"{company_name.lower().replace(' ', '_')}.db"
 
             if not os.path.exists(db_filename):
-                return "USD"  # Default fallback
+                return "NZD"  # Default fallback
 
             # Get currency using currency manager
             from model.currency_manager import currency_service

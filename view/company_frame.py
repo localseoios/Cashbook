@@ -77,7 +77,7 @@ class CompanyFrame(ResponsiveFrame):
             from utils.currency_utils import get_currency_symbol
             return get_currency_symbol(self.company_db_path)
         except:
-            return "$"  # Fallback to USD
+            return "$"  # Fallback to NZD symbol
 
     def get_company_currency_code(self):
         """Get currency code for this company"""
@@ -85,7 +85,7 @@ class CompanyFrame(ResponsiveFrame):
             from utils.currency_utils import get_currency_code
             return get_currency_code(self.company_db_path)
         except:
-            return "USD"  # Fallback to USD
+            return "NZD"  # Fallback to NZD
 
     def format_currency(self, amount, show_symbol=True):
         """Format amount with company currency"""

@@ -38,6 +38,9 @@ class ImportFrame(ResponsiveFrame):
         self.duplicate_detector = DuplicateDetector(self.db_path)
         self.intelligent_qif_parser = IntelligentQIFParser()
 
+        # Initialize currency manager
+        from model.currency_manager import currency_service
+
         # Import data
         self.file_path = None
         self.csv_data = []
@@ -1612,10 +1615,13 @@ class ImportFrame(ResponsiveFrame):
                                            "No accounts found in this company.\n\n"
                                            "Would you like to create a default account for importing transactions?")
                 if result:
+                    # Get company currency
+                    company_currency = self.get_company_currency()
+
                     account_id = account_manager.create_account(
                         name="Default Account",
                         account_type="checking",
-                        currency="USD",
+                        currency=company_currency,
                         opening_balance=0.0,
                         description="Default account for imported transactions"
                     )
@@ -1646,6 +1652,15 @@ class ImportFrame(ResponsiveFrame):
             print(f"Error getting account for import: {e}")
             messagebox.showerror("Error", f"Failed to get account information: {str(e)}")
             return None
+
+    def get_company_currency(self):
+        """Get the currency for the current company"""
+        try:
+            from model.currency_manager import currency_service
+            return currency_service.get_company_currency(self.db_path)
+        except Exception as e:
+            print(f"Error getting company currency: {e}")
+            return 'NZD'  # Default fallback
 
     def show_account_selection_dialog(self, accounts):
         """Show dialog for user to select account for import"""

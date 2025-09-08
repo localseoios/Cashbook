@@ -404,24 +404,12 @@ class BankStatementImporter:
             columns = [column[1] for column in cursor.fetchall()]
             has_extended_fields = 'import_hash' in columns
 
-            # Get company currency from database or currency manager
-            currency_code = 'USD'  # Default fallback
+            # Get company currency from currency manager
+            currency_code = 'NZD'  # Default fallback
             try:
-                # Try to get company currency from account or settings
-                cursor.execute("SELECT currency FROM accounts WHERE id = ? LIMIT 1", (account_id,))
-                account_result = cursor.fetchone()
-                if account_result and account_result[0]:
-                    currency_code = account_result[0]
-                else:
-                    # Try to get from company metadata
-                    cursor.execute("SELECT value FROM metadata WHERE key = 'company_currency' LIMIT 1")
-                    currency_result = cursor.fetchone()
-                    if currency_result and currency_result[0]:
-                        currency_code = currency_result[0]
-                    else:
-                        # Default to NZD for New Zealand users
-                        currency_code = 'NZD'
-                        print(f"No company currency found, defaulting to {currency_code}")
+                from model.currency_manager import currency_service
+                currency_code = currency_service.get_company_currency(self.db_path)
+                print(f"Using company currency: {currency_code}")
             except Exception as e:
                 print(f"Error determining company currency, using {currency_code}: {e}")
 

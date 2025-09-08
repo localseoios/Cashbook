@@ -201,9 +201,9 @@ class ClientFrame(ttk.Frame):
                         except:
                             company_info['currency'] = currency_code
                     else:
-                        company_info['currency'] = "USD ($)"
+                        company_info['currency'] = "NZD ($)"
                 except:
-                    company_info['currency'] = "USD ($)"
+                    company_info['currency'] = "NZD ($)"
 
                 companies_data.append(company_info)
                 conn.close()
