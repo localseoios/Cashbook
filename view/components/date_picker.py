@@ -59,15 +59,44 @@ class DatePicker(ttk.Frame):
         self.date_entry.bind("<Return>", self.validate_date)
 
     def format_date(self, date):
-        """Format date as YYYY-MM-DD"""
-        return date.strftime("%Y-%m-%d")
+        """Format date according to user preferences"""
+        try:
+            from model.application_settings import ApplicationSettings
+            settings = ApplicationSettings()
+            date_format_setting = settings.get_setting('date_format', 'DD/MM/YYYY')
+            
+            # Map setting to format string
+            if 'DD/MM' in date_format_setting:
+                return date.strftime("%d/%m/%Y")
+            elif 'MM/DD' in date_format_setting:
+                return date.strftime("%m/%d/%Y")
+            elif 'YYYY-MM-DD' in date_format_setting:
+                return date.strftime("%Y-%m-%d")
+            else:
+                return date.strftime("%d/%m/%Y")  # Default to DD/MM/YYYY
+        except:
+            # Fallback to DD/MM/YYYY for international users
+            return date.strftime("%d/%m/%Y")
 
     def parse_date(self, date_str):
-        """Parse date string in YYYY-MM-DD format"""
-        try:
-            return datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
-        except ValueError:
+        """Parse date string in various formats"""
+        if not date_str:
             return None
+            
+        # Try multiple date formats
+        formats = [
+            "%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d",  # Primary formats
+            "%d-%m-%Y", "%m-%d-%Y", "%d.%m.%Y",  # Alternative separators
+            "%d/%m/%y", "%m/%d/%y", "%y-%m-%d"   # 2-digit years
+        ]
+        
+        for fmt in formats:
+            try:
+                return datetime.datetime.strptime(date_str, fmt).date()
+            except ValueError:
+                continue
+        
+        return None
 
     def validate_date(self, event=None):
         """Validate the date entered in the entry field"""

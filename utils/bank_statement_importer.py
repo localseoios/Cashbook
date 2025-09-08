@@ -404,6 +404,27 @@ class BankStatementImporter:
             columns = [column[1] for column in cursor.fetchall()]
             has_extended_fields = 'import_hash' in columns
 
+            # Get company currency from database or currency manager
+            currency_code = 'USD'  # Default fallback
+            try:
+                # Try to get company currency from account or settings
+                cursor.execute("SELECT currency FROM accounts WHERE id = ? LIMIT 1", (account_id,))
+                account_result = cursor.fetchone()
+                if account_result and account_result[0]:
+                    currency_code = account_result[0]
+                else:
+                    # Try to get from company metadata
+                    cursor.execute("SELECT value FROM metadata WHERE key = 'company_currency' LIMIT 1")
+                    currency_result = cursor.fetchone()
+                    if currency_result and currency_result[0]:
+                        currency_code = currency_result[0]
+                    else:
+                        # Default to NZD for New Zealand users
+                        currency_code = 'NZD'
+                        print(f"No company currency found, defaulting to {currency_code}")
+            except Exception as e:
+                print(f"Error determining company currency, using {currency_code}: {e}")
+
             # Prepare transaction data
             reconciled = transaction.get('reconciled', 0)
 
@@ -430,8 +451,8 @@ class BankStatementImporter:
                 cursor.execute('''
                     INSERT INTO transactions
                     (date, amount, account_id, description, category_id, type, reconciled,
-                     import_hash, bank_reference, import_source, import_date)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     import_hash, bank_reference, import_source, import_date, currency_code, exchange_rate, base_amount)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     transaction['date'],
                     transaction['amount'],  # Store as positive amount (already processed)
@@ -443,14 +464,17 @@ class BankStatementImporter:
                     import_hash,
                     f"{qif_specific_type}|{transaction.get('reference', '')}" if qif_specific_type else transaction.get('reference', ''),  # Store QIF specific type in bank_reference
                     'QIF Import',
-                    datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                    datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    currency_code,  # Use detected company currency
+                    1.0,  # Default exchange rate for company currency
+                    transaction['amount']  # Base amount same as amount for company currency
                 ))
             else:
                 # Insert transaction with basic fields only
                 cursor.execute('''
                     INSERT INTO transactions
-                    (date, amount, account_id, description, category_id, type, reconciled)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (date, amount, account_id, description, category_id, type, reconciled, currency_code, exchange_rate, base_amount)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     transaction['date'],
                     transaction['amount'],  # Store as positive amount (already processed)
@@ -458,7 +482,10 @@ class BankStatementImporter:
                     transaction.get('description', ''),
                     category_id,
                     transaction['type'],
-                    reconciled
+                    reconciled,
+                    currency_code,  # Use detected company currency
+                    1.0,  # Default exchange rate
+                    transaction['amount']  # Base amount same as amount
                 ))
 
             conn.commit()

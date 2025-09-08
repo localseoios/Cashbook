@@ -178,7 +178,7 @@ def create_company_card(self, company_data):
 - Filtering and searching
 - Performance optimizations
 
-\*\*Client Requirements Fulfilled
+**Client Requirements Fulfilled**
 
 - Easy multi-selection with standard keyboard interactions
 - Fully sortable columns with visual indicators and proper data handling

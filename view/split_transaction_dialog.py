@@ -230,15 +230,33 @@ class SplitTransactionDialog:
         self.update_summary()
     
     def load_data(self):
-        """Load accounts and categories"""
-        # Load accounts
-        accounts = self.account_model.get_all_accounts()
-        self.accounts = {f"{acc['name']} ({acc['type']})": acc['id'] for acc in accounts}
-        self.account_combo.configure(values=list(self.accounts.keys()))
-        
-        # Load categories
-        categories = self.category_model.get_all_categories()
-        self.categories = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
+        """Load accounts and categories with error handling"""
+        try:
+            # Load accounts
+            accounts = self.account_model.get_all_accounts()
+            if accounts:
+                self.accounts = {f"{acc['name']} ({acc['type']})": acc['id'] for acc in accounts}
+                if hasattr(self, 'account_combo'):
+                    self.account_combo.configure(values=list(self.accounts.keys()))
+            else:
+                messagebox.showwarning("Warning", "No accounts found. Please create an account first.")
+                return
+            
+            # Load categories  
+            categories = self.category_model.get_all_categories()
+            if categories:
+                self.categories = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
+            else:
+                messagebox.showwarning("Warning", "No categories found. Please create categories first.")
+                return
+                
+            # Set default values
+            if not self.type_var.get():
+                self.type_var.set("expense")  # Default to expense
+                
+        except Exception as e:
+            print(f"Error loading data: {e}")
+            messagebox.showerror("Error", f"Failed to load data: {str(e)}")
     
     def load_from_transaction(self):
         """Load data from an existing transaction for splitting"""
@@ -509,35 +527,59 @@ class SplitTransactionDialog:
             messagebox.showerror("Error", f"Validation failed: {str(e)}")
     
     def save_split_transaction(self):
-        """Save the split transaction"""
+        """Save the split transaction with enhanced validation"""
         try:
-            # Validate
+            # Enhanced validation
             if not self.description_var.get().strip():
                 messagebox.showerror("Error", "Description is required")
+                self.notebook.select(0)  # Switch to details tab
                 return
             
             if not self.account_var.get():
                 messagebox.showerror("Error", "Account is required")
+                self.notebook.select(0)  # Switch to details tab
+                return
+            
+            if not self.type_var.get():
+                messagebox.showerror("Error", "Transaction type is required")
+                self.notebook.select(0)  # Switch to details tab
                 return
             
             if not self.split_lines:
                 messagebox.showerror("Error", "At least one split line is required")
+                self.notebook.select(1)  # Switch to split lines tab
                 return
             
             total_amount = self.total_amount_var.get()
+            if total_amount <= 0:
+                messagebox.showerror("Error", "Total amount must be greater than zero")
+                self.notebook.select(0)  # Switch to details tab
+                return
+            
             split_total = sum(line['amount'] for line in self.split_lines)
             
             if abs(total_amount - split_total) > 0.01:
                 messagebox.showerror("Error", 
                                    f"Split total (${split_total:.2f}) does not match transaction total (${total_amount:.2f})")
+                self.notebook.select(1)  # Switch to split lines tab
                 return
             
             # Get data
-            date_str = self.date_picker.get_date().strftime('%Y-%m-%d')
+            selected_date = self.date_picker.get_date()
+            if not selected_date:
+                messagebox.showerror("Error", "Please select a valid date")
+                self.notebook.select(0)  # Switch to details tab
+                return
+                
+            date_str = selected_date.strftime('%Y-%m-%d')
             description = self.description_var.get().strip()
             account_id = self.accounts.get(self.account_var.get())
             transaction_type = self.type_var.get()
             notes = self.notes_var.get().strip()
+            
+            if not account_id:
+                messagebox.showerror("Error", "Invalid account selected")
+                return
             
             parent_transaction_id = None
             if self.transaction_data:
@@ -551,6 +593,9 @@ class SplitTransactionDialog:
                 )
                 if success:
                     messagebox.showinfo("Success", "Split transaction updated successfully!")
+                else:
+                    messagebox.showerror("Error", "Failed to update split transaction")
+                    return
             else:
                 # Create new split
                 split_id = self.split_transaction_model.create_split_transaction(
@@ -559,6 +604,9 @@ class SplitTransactionDialog:
                 )
                 if split_id:
                     messagebox.showinfo("Success", "Split transaction created successfully!")
+                else:
+                    messagebox.showerror("Error", "Failed to create split transaction")
+                    return
             
             # Call callback and close
             if self.callback:
@@ -567,6 +615,7 @@ class SplitTransactionDialog:
             self.close_dialog()
             
         except Exception as e:
+            print(f"Error saving split transaction: {e}")  # Debug logging
             messagebox.showerror("Error", f"Failed to save split transaction: {str(e)}")
     
     def close_dialog(self):

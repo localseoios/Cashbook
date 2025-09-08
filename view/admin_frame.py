@@ -3580,6 +3580,12 @@ class AdminFrame(ResponsiveFrame):
                                bootstyle="warning-outline", width=13)  # Reduced from 16 to 13
         backup_btn.pack(side="left", padx=(0, 6))  # Reduced padding
 
+        # Database Export button - NEW for debugging
+        export_btn = ttk.Button(button_frame, text="Export DB",
+                               command=lambda: self.export_database_for_debugging(company_name),
+                               bootstyle="info-outline", width=11)
+        export_btn.pack(side="left", padx=(0, 6))
+
         # Delete button - CRITICAL: This was missing due to width constraints
         delete_btn = ttk.Button(button_frame, text="Delete Company",
                                command=lambda: self.delete_company_by_name(company_name),
@@ -4127,6 +4133,63 @@ class AdminFrame(ResponsiveFrame):
         except Exception as e:
             messagebox.showerror("Archive Error", f"Failed to archive companies: {str(e)}")
 
+    def export_database_for_debugging(self, company_name):
+        """Export company database for debugging purposes"""
+        try:
+            from tkinter import filedialog
+            import shutil
+            import datetime
+            
+            # Get the database file path
+            db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+            db_path = os.path.join(os.getcwd(), db_filename)
+            
+            if not os.path.exists(db_path):
+                messagebox.showerror("Error", f"Database file not found: {db_filename}")
+                return
+            
+            # Ask user where to save the export
+            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            default_filename = f"{company_name}_database_export_{timestamp}.db"
+            
+            export_path = filedialog.asksaveasfilename(
+                title="Export Database for Debugging",
+                defaultextension=".db",
+                filetypes=[("Database files", "*.db"), ("All files", "*.*")],
+                initialfile=default_filename
+            )
+            
+            if export_path:
+                # Copy the database file
+                shutil.copy2(db_path, export_path)
+                
+                # Get database info for the user
+                db_size = os.path.getsize(export_path)
+                db_size_mb = db_size / (1024 * 1024)
+                
+                messagebox.showinfo(
+                    "Export Complete",
+                    f"Database exported successfully!\n\n"
+                    f"File: {os.path.basename(export_path)}\n"
+                    f"Location: {export_path}\n"
+                    f"Size: {db_size_mb:.2f} MB\n\n"
+                    f"You can now share this file for debugging purposes."
+                )
+                
+        except Exception as e:
+            messagebox.showerror("Export Error", f"Failed to export database: {str(e)}")
+    
+    def export_database_selected_company(self):
+        """Export database for selected company from context menu"""
+        selection = self.company_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a company to export.")
+            return
+        
+        # Get company name from tree
+        company_name = self.company_tree.item(selection[0], "values")[0]
+        self.export_database_for_debugging(company_name)
+
     def show_company_context_menu(self, event):
         """Show context menu for company management"""
         # Get selected item
@@ -4142,6 +4205,7 @@ class AdminFrame(ResponsiveFrame):
         context_menu.add_separator()
         context_menu.add_command(label="Backup Company", command=self.backup_selected_company)
         context_menu.add_command(label="Export Company Data", command=self.export_selected_company)
+        context_menu.add_command(label="Export Database", command=self.export_database_selected_company)
         
         # Show context menu
         try:
@@ -8398,6 +8462,53 @@ class UserRoleDialog:
         """Cancel dialog"""
         self.result = None
         self.dialog.destroy()
+
+
+    def export_database_for_debugging(self, company_name):
+        """Export company database for debugging purposes"""
+        try:
+            from tkinter import filedialog
+            import shutil
+            import datetime
+            
+            # Get the database file path
+            db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+            db_path = os.path.join(os.getcwd(), db_filename)
+            
+            if not os.path.exists(db_path):
+                messagebox.showerror("Error", f"Database file not found: {db_filename}")
+                return
+            
+            # Ask user where to save the export
+            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            default_filename = f"{company_name}_database_export_{timestamp}.db"
+            
+            export_path = filedialog.asksaveasfilename(
+                title="Export Database for Debugging",
+                defaultextension=".db",
+                filetypes=[("Database files", "*.db"), ("All files", "*.*")],
+                initialfile=default_filename
+            )
+            
+            if export_path:
+                # Copy the database file
+                shutil.copy2(db_path, export_path)
+                
+                # Get database info for the user
+                db_size = os.path.getsize(export_path)
+                db_size_mb = db_size / (1024 * 1024)
+                
+                messagebox.showinfo(
+                    "Export Complete",
+                    f"Database exported successfully!\n\n"
+                    f"File: {os.path.basename(export_path)}\n"
+                    f"Location: {export_path}\n"
+                    f"Size: {db_size_mb:.2f} MB\n\n"
+                    f"You can now share this file for debugging purposes."
+                )
+                
+        except Exception as e:
+            messagebox.showerror("Export Error", f"Failed to export database: {str(e)}")
 
 
 class CompanyEditDialog:

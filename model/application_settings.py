@@ -89,7 +89,7 @@ class ApplicationSettings(BaseModel):
             ('toolbar_style', 'icons', 'string', 'appearance', 'Toolbar button style (icons or text)', 'icons'),
 
             # Regional Settings
-            ('date_format', '%Y-%m-%d', 'string', 'regional', 'Date display format', '%Y-%m-%d'),
+            ('date_format', '%d/%m/%Y', 'string', 'regional', 'Date display format', '%d/%m/%Y'),
             ('time_format', '%H:%M:%S', 'string', 'regional', 'Time display format', '%H:%M:%S'),
             ('currency_symbol', '$', 'string', 'regional', 'Default currency symbol', '$'),
             ('currency_position', 'before', 'string', 'regional', 'Currency symbol position', 'before'),

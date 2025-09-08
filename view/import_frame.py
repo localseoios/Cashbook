@@ -1040,7 +1040,7 @@ class ImportFrame(ResponsiveFrame):
         return ""
     
     def detect_amount_field(self, row):
-        """Try to detect amount/numeric field from row data - Enhanced"""
+        """Try to detect amount/numeric field from row data - Enhanced with proper decimal handling"""
         best_amount = None
         best_confidence = 0
 
@@ -1048,34 +1048,121 @@ class ImportFrame(ResponsiveFrame):
             if isinstance(field, (int, float)) and field != 0:
                 return field
             elif isinstance(field, str) and field.strip():
-                # Remove currency symbols and whitespace
-                cleaned = re.sub(r'[^\d.-]', '', field.strip())
-                if cleaned:
-                    try:
-                        amount = float(cleaned)
-                        # Calculate confidence based on field characteristics
-                        confidence = 1
-
-                        # Higher confidence for fields with currency symbols
-                        if any(symbol in field for symbol in ['$', '€', '£', '¥', '₹']):
-                            confidence += 2
-
-                        # Higher confidence for fields with decimal places
-                        if '.' in cleaned and len(cleaned.split('.')[1]) == 2:
-                            confidence += 1
-
-                        # Higher confidence for larger absolute values
-                        if abs(amount) > 1:
-                            confidence += 1
-
-                        if confidence > best_confidence:
-                            best_confidence = confidence
-                            best_amount = amount
-
-                    except ValueError:
-                        continue
+                # Enhanced amount parsing with better decimal/thousand separator handling
+                amount_result = self.parse_amount_with_locale(field.strip())
+                if amount_result['success']:
+                    amount = amount_result['amount']
+                    confidence = amount_result['confidence']
+                    
+                    # Higher confidence for larger absolute values
+                    if abs(amount) > 1:
+                        confidence += 1
+                    
+                    # Higher confidence for values with exactly 2 decimal places
+                    if '.' in str(amount) and len(str(amount).split('.')[1]) == 2:
+                        confidence += 1
+                    
+                    if confidence > best_confidence:
+                        best_confidence = confidence
+                        best_amount = amount
 
         return best_amount if best_amount is not None else 0
+    
+    def parse_amount_with_locale(self, amount_str):
+        """Parse amount string handling various decimal and thousand separators"""
+        try:
+            original = amount_str
+            confidence = 1
+            
+            # Remove currency symbols and whitespace
+            cleaned = amount_str.strip()
+            
+            # Check for currency symbols and increase confidence
+            currency_symbols = ['$', '€', '£', '¥', '₹', 'NZ$', 'USD', 'EUR', 'GBP']
+            for symbol in currency_symbols:
+                if symbol in cleaned:
+                    confidence += 2
+                    cleaned = cleaned.replace(symbol, '')
+            
+            # Remove any remaining whitespace
+            cleaned = cleaned.strip()
+            
+            if not cleaned:
+                return {'success': False, 'amount': 0, 'confidence': 0}
+            
+            # Handle different decimal/thousand separator patterns
+            # Pattern 1: American/UK format: 1,234.56 or 1234.56
+            if re.match(r'^[+-]?\d{1,3}(,\d{3})*\.\d{2}$', cleaned):
+                # Thousands with commas, decimal with dot
+                cleaned = cleaned.replace(',', '')
+                return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 2}
+            
+            # Pattern 2: European format: 1.234,56 or 1234,56
+            elif re.match(r'^[+-]?\d{1,3}(\.\d{3})*,\d{2}$', cleaned):
+                # Thousands with dots, decimal with comma
+                cleaned = cleaned.replace('.', '').replace(',', '.')
+                return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 2}
+            
+            # Pattern 3: Simple decimal with dot: 123.45
+            elif re.match(r'^[+-]?\d+\.\d+$', cleaned):
+                return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 1}
+            
+            # Pattern 4: Simple decimal with comma: 123,45
+            elif re.match(r'^[+-]?\d+,\d+$', cleaned):
+                cleaned = cleaned.replace(',', '.')
+                return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 1}
+            
+            # Pattern 5: Whole number with thousand separators: 1,234 or 1.234
+            elif re.match(r'^[+-]?\d{1,3}[,.](\d{3}[,.])*\d{3}$', cleaned):
+                # Remove all separators for whole numbers
+                cleaned = re.sub(r'[,.]', '', cleaned)
+                return {'success': True, 'amount': float(cleaned), 'confidence': confidence}
+            
+            # Pattern 6: Simple whole number
+            elif re.match(r'^[+-]?\d+$', cleaned):
+                return {'success': True, 'amount': float(cleaned), 'confidence': confidence}
+            
+            # Pattern 7: Handle edge case like "20,625.00" which should be parsed correctly
+            elif re.match(r'^[+-]?\d+,\d{3}\.\d{2}$', cleaned):
+                # This is likely American format: 20,625.00
+                cleaned = cleaned.replace(',', '')
+                return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 1}
+            
+            # Pattern 8: Handle "0.89" or "0,89" type values
+            elif re.match(r'^[+-]?0[,.]\d+$', cleaned):
+                cleaned = cleaned.replace(',', '.')
+                return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 1}
+            
+            # If nothing matches, try removing all non-digit characters except last decimal separator
+            digits_and_separators = re.findall(r'[\d,.]', cleaned)
+            if digits_and_separators:
+                numeric_part = ''.join(digits_and_separators)
+                
+                # Find the last decimal separator
+                last_dot = numeric_part.rfind('.')
+                last_comma = numeric_part.rfind(',')
+                
+                if last_dot > last_comma and last_dot > 0:
+                    # Dot is likely decimal separator
+                    before_dot = numeric_part[:last_dot].replace(',', '').replace('.', '')
+                    after_dot = numeric_part[last_dot + 1:]
+                    if len(after_dot) <= 3:  # Reasonable decimal places
+                        numeric_part = before_dot + '.' + after_dot
+                        return {'success': True, 'amount': float(numeric_part), 'confidence': confidence}
+                
+                elif last_comma > last_dot and last_comma > 0:
+                    # Comma is likely decimal separator
+                    before_comma = numeric_part[:last_comma].replace(',', '').replace('.', '')
+                    after_comma = numeric_part[last_comma + 1:]
+                    if len(after_comma) <= 3:  # Reasonable decimal places
+                        numeric_part = before_comma + '.' + after_comma
+                        return {'success': True, 'amount': float(numeric_part), 'confidence': confidence}
+            
+            return {'success': False, 'amount': 0, 'confidence': 0}
+            
+        except (ValueError, TypeError) as e:
+            print(f"Amount parsing error for '{amount_str}': {e}")
+            return {'success': False, 'amount': 0, 'confidence': 0}
     
     def detect_description_field(self, row):
         """Try to detect description field (usually longest text field) - Enhanced"""
@@ -1130,26 +1217,49 @@ class ImportFrame(ResponsiveFrame):
         return ""
 
     def format_date(self, date_str):
-        """Format date string to consistent format"""
+        """Format date string to consistent format - respects regional settings"""
         try:
-            # Try common date formats and convert to MM/DD/YYYY
-            # Already in MM/DD/YYYY format
-            if re.match(r'\d{1,2}/\d{1,2}/\d{4}', str(date_str)):
-                return str(date_str)
-            
-            # Try to parse and reformat
             from datetime import datetime
+            from model.application_settings import ApplicationSettings
             
-            # Common formats to try
+            # Get date format preference from settings
+            try:
+                settings = ApplicationSettings()
+                date_format_setting = settings.get_setting('date_format', 'DD/MM/YYYY')
+                
+                # Map setting to output format
+                if 'DD/MM' in date_format_setting:
+                    output_format = '%d/%m/%Y'
+                elif 'MM/DD' in date_format_setting:
+                    output_format = '%m/%d/%Y'
+                else:
+                    output_format = '%Y-%m-%d'
+            except:
+                # Default to DD/MM/YYYY for international users
+                output_format = '%d/%m/%Y'
+            
+            # Already in preferred format
+            if output_format == '%d/%m/%Y' and re.match(r'\d{1,2}/\d{1,2}/\d{4}', str(date_str)):
+                # Check if it's already DD/MM/YYYY by trying to parse
+                try:
+                    datetime.strptime(str(date_str), '%d/%m/%Y')
+                    return str(date_str)
+                except ValueError:
+                    pass
+            
+            # Common input formats to try (prioritize DD/MM/YYYY for NZ/international)
             formats = [
-                '%Y-%m-%d', '%m/%d/%Y', '%d/%m/%Y', '%m-%d-%Y', '%d-%m-%Y',
-                '%Y/%m/%d', '%m/%d/%y', '%d/%m/%y'
+                '%d/%m/%Y', '%d-%m-%Y', '%d.%m.%Y',  # DD/MM/YYYY variants
+                '%Y-%m-%d', '%Y/%m/%d',              # ISO formats
+                '%m/%d/%Y', '%m-%d-%Y',              # US formats
+                '%d/%m/%y', '%d-%m-%y',              # 2-digit year DD/MM
+                '%m/%d/%y', '%m-%d-%y'               # 2-digit year MM/DD
             ]
             
             for fmt in formats:
                 try:
                     parsed_date = datetime.strptime(str(date_str), fmt)
-                    return parsed_date.strftime('%m/%d/%Y')
+                    return parsed_date.strftime(output_format)
                 except ValueError:
                     continue
             
