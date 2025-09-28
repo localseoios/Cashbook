@@ -219,7 +219,7 @@ a = Analysis(
         'view.reminder_settings_frame',
         'view.rules_frame',
         'view.share_frame',
-        'view.split_transaction_dialog',
+        'view.simple_split_dialog',
         'view.split_transaction_frame',
         'view.trial_balance_frame',
         'view.ui_components',

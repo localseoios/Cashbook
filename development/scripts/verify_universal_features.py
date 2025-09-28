@@ -108,8 +108,8 @@ def test_feature_integration():
         from model.split_transaction import SplitTransaction
         print("   ✅ Split Transaction model")
         
-        from view.split_transaction_dialog import SplitTransactionDialog
-        print("   ✅ Split Transaction dialog")
+        from view.simple_split_dialog import SimpleSplitDialog
+        print("   ✅ Split Transaction dialog (new simplified version)")
         
         from view.split_transaction_frame import SplitTransactionFrame
         print("   ✅ Split Transaction frame")

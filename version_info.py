@@ -8,15 +8,15 @@ import datetime
 from typing import Dict, Any
 
 # Version Information
-VERSION_MAJOR = 2
-VERSION_MINOR = 5
-VERSION_PATCH = 4
-VERSION_BUILD = "20250829"  # YYYYMMDD format
+VERSION_MAJOR = 3
+VERSION_MINOR = 13
+VERSION_PATCH = 9
+VERSION_BUILD = "20250908"  # YYYYMMDD format
 
 # Build Information
-BUILD_DATE = "August 29, 2025"
-BUILD_TIME = "16:00:00 UTC"
-BUILD_NUMBER = "2025.08.29.001"
+BUILD_DATE = "September 8, 2025"
+BUILD_TIME = "10:34:00 UTC"
+BUILD_NUMBER = "2025.09.08.001"
 
 # Application Information
 APP_NAME = "Cashbook"

@@ -7,7 +7,7 @@ from ttkbootstrap.constants import *
 
 from model.account import Account
 from model.split_transaction import SplitTransaction
-from view.split_entry_dialog import SplitEntryDialog
+# Old import removed - using SimpleSplitDialog instead
 
 
 class SplitTransactionFrame(ttk.Frame):
@@ -309,13 +309,12 @@ class SplitTransactionFrame(ttk.Frame):
     
     def create_new_split(self):
         """Create a new split transaction"""
-        dialog = SplitEntryDialog(
+        from view.simple_split_dialog import SimpleSplitDialog
+        dialog = SimpleSplitDialog(
             parent=self,
             db_path=self.db_path,
             callback=self.load_split_transactions
         )
-        # Show the dialog
-        dialog.show()
     
     def edit_selected_split(self):
         """Edit the selected split transaction"""
@@ -323,17 +322,20 @@ class SplitTransactionFrame(ttk.Frame):
         if not selection:
             messagebox.showwarning("Warning", "Please select a split transaction to edit")
             return
-        
+
         split_id = self.splits_tree.item(selection[0], "values")[0]
-        
-        dialog = SplitEntryDialog(
-            parent=self,
-            db_path=self.db_path,
-            split_transaction_id=int(split_id),
-            callback=self.load_split_transactions
-        )
-        # Show the dialog
-        dialog.show()
+
+        try:
+            from view.simple_split_dialog import SimpleSplitDialog
+            dialog = SimpleSplitDialog(
+                parent=self,
+                db_path=self.db_path,
+                split_transaction_id=int(split_id),
+                callback=self.load_split_transactions
+            )
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to edit split transaction: {str(e)}")
     
     def delete_selected_split(self):
         """Delete the selected split transaction"""
@@ -519,7 +521,13 @@ class SplitTransactionFrame(ttk.Frame):
     def edit_split_from_details(self, split_id, details_dialog):
         """Edit split transaction from details view"""
         details_dialog.destroy()  # Close details dialog
-        self.edit_split_transaction()  # Open edit dialog
+
+        # Select the split in the tree and edit it
+        for item in self.splits_tree.get_children():
+            if self.splits_tree.item(item, "values")[0] == str(split_id):
+                self.splits_tree.selection_set(item)
+                self.edit_selected_split()
+                break
 
     def open_calculator(self):
         """Open Windows calculator for easy calculations"""

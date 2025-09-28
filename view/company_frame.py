@@ -1203,9 +1203,58 @@ class CompanyFrame(ResponsiveFrame):
                 category = transaction.get('category_name', '')
                 description = transaction.get('description', '')
 
-                # Check if this is a split transaction
+                # Check if this is a split transaction and enhance display
                 if "(SPLIT)" in description:
-                    category = "Split"
+                    # Get split transaction details for better display
+                    try:
+                        from model.split_transaction import SplitTransaction
+                        split_model = SplitTransaction(self.transaction_manager.db_path)
+                        splits = split_model.get_transaction_splits(transaction['id'])
+
+                        if splits:
+                            # Calculate total from all split lines and collect categories
+                            total_split_amount = 0
+                            split_categories = []
+
+                            for split in splits:
+                                for line in split.get('lines', []):
+                                    line_amount = float(line.get('amount', 0))
+                                    total_split_amount += abs(line_amount)
+
+                                    # Collect unique categories
+                                    cat_name = line.get('category_name', 'Uncategorized')
+                                    if cat_name not in split_categories:
+                                        split_categories.append(cat_name)
+
+                            # Override the amount with split total (this fixes the "0" display)
+                            amount = total_split_amount
+
+                            # Recalculate income/expense amounts with correct split total
+                            if is_income_transaction:
+                                running_balance = running_balance - float(transaction.get('amount', 0)) + amount  # Adjust balance
+                                income_amount = self.format_currency(amount)
+                                expense_amount = ""
+                            elif is_expense_transaction:
+                                running_balance = running_balance + float(transaction.get('amount', 0)) - amount  # Adjust balance
+                                income_amount = ""
+                                expense_amount = self.format_currency(amount)
+
+                            # Update balance with corrected amount
+                            balance = self.format_currency(running_balance)
+
+                            # Create descriptive category showing split breakdown
+                            if len(split_categories) == 1:
+                                category = f"Split: {split_categories[0]}"
+                            elif len(split_categories) <= 3:
+                                category = f"Split: {', '.join(split_categories)}"
+                            else:
+                                category = f"Split: {split_categories[0]}, {split_categories[1]}... (+{len(split_categories)-2} more)"
+                        else:
+                            category = "Split (No Details)"
+                    except Exception as e:
+                        print(f"Error loading split details for transaction {transaction['id']}: {e}")
+                        category = "Split"
+
                     categorized_count += 1
                     category_status = "categorized"
                 elif category and category != 'Uncategorized':
@@ -1649,19 +1698,17 @@ class CompanyFrame(ResponsiveFrame):
             messagebox.showwarning("Warning", "This transaction has already been split")
             return
 
-        # Import new split entry dialog
+        # Import new simplified split dialog
         try:
-            from view.split_entry_dialog import SplitEntryDialog
+            from view.simple_split_dialog import SimpleSplitDialog
 
-            # Show modern split entry dialog
-            dialog = SplitEntryDialog(
+            # Show simplified split dialog matching the reference image
+            dialog = SimpleSplitDialog(
                 parent=self,
                 db_path=self.transaction_manager.db_path,
                 transaction_data=transaction,
                 callback=self.refresh_after_split
             )
-            # Show the dialog
-            dialog.show()
         except ImportError as e:
             messagebox.showerror("Error", f"Split transaction feature not available: {str(e)}")
         except Exception as e:
@@ -3211,20 +3258,20 @@ class CompanyFrame(ResponsiveFrame):
         main_app.show_screen(reconciliation_key)
 
     def open_split_management(self):
-        """Open the split transaction management screen"""
+        """Open the simplified split transaction management screen"""
         # Get the main application container
         main_app = self.parent
 
-        # Create split transaction management frame
-        from view.split_transaction_frame import SplitTransactionFrame
+        # Create simplified split transaction management frame
+        from view.simple_split_management_frame import SimpleSplitManagementFrame
         split_mgmt_key = f"split_management_{self.company_name}"
 
         if split_mgmt_key in main_app.screens:
             # Remove existing split management frame
             main_app.remove_screen(split_mgmt_key)
 
-        # Create new split management frame
-        split_mgmt_frame = SplitTransactionFrame(
+        # Create new simplified split management frame
+        split_mgmt_frame = SimpleSplitManagementFrame(
             main_app,
             self.transaction_manager.db_path,
             user_role=getattr(self, 'user_role', 'admin'),

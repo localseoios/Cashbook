@@ -1,5 +1,74 @@
 # Cashbook Application Update Log
 
+## September 8, 2025 - Version 3.13.9
+
+# Changelog - Critical Import Functionality Fix
+
+**Import Transaction Syntax Error Fixed**
+
+- **Critical Bug Fix**: Resolved syntax error in `import_frame.py` line 1651 that was preventing import transactions from working
+- **Exception Handling Restored**: Fixed orphaned `except` block in `get_account_for_import()` method
+- **Error Resolution**: Eliminated "expected 'except' or 'finally' block" error that was breaking import functionality
+- **Build System Updated**: Version incremented to 3.13.9 with new build date September 8, 2025
+
+**Technical Implementation Details**
+
+```python
+# Fixed Exception Handling in get_account_for_import()
+def get_account_for_import(self):
+    """Ask user to select account for importing transactions"""
+    try:
+        # ... existing code ...
+        return self.show_account_selection_dialog(accounts)
+
+    except Exception as e:
+        print(f"Error getting account for import: {e}")
+        messagebox.showerror("Error", f"Failed to get account information: {str(e)}")
+        return None
+```
+
+**Files Modified**
+
+- `view/import_frame.py` - Fixed syntax error and restored proper exception handling
+- `version_info.py` - Updated to version 3.13.9, build date September 8, 2025
+- `setup_files/file_version_info.txt` - Updated version information for executable
+
+**Split Transaction System Overhaul**
+
+- **Complete Interface Redesign**: Created new `SimpleSplitDialog` that matches the reference image layout with table-based interface
+- **User-Friendly Design**: Simplified split transaction creation with intuitive Add/Remove/Edit controls
+- **Transaction Table Integration**: Uses the same column format as the main company transaction table (Category, Notes, Income, Expense, GST)
+- **Real-Time Totals**: Automatic calculation and display of income/expense totals during split creation
+- **Enhanced Usability**: Double-click editing, clear error handling, and currency formatting support
+
+**Technical Implementation Details**
+
+```python
+# New Simplified Split Dialog
+class SimpleSplitDialog:
+    """Simple split transaction dialog matching the reference image"""
+
+    def create_dialog(self):
+        # Table with same columns as company frame
+        columns = ("category", "notes", "income", "expense", "gst")
+        self.tree = ttk.Treeview(table_frame, columns=columns, show="headings")
+
+    def add_split_line(self):
+        # Simple form for adding split lines
+        # Real-time total updates
+        self.update_totals()
+```
+
+**Files Modified**
+
+- `view/simple_split_dialog.py` - New simplified split transaction dialog (NEW)
+- `view/company_frame.py` - Updated to use new simplified split dialog
+- `view/split_transaction_frame.py` - Updated to use new dialog for creating splits
+- `tests/test_simple_split_dialog.py` - Test script for new split functionality (NEW)
+- `Docs/SPLIT_TRANSACTION_IMPROVEMENTS.md` - Comprehensive documentation (NEW)
+
+---
+
 ## January 28, 2025 - Version 3.13.8
 
 # Changelog - Currency and Date Format Localization
