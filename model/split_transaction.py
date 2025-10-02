@@ -24,6 +24,75 @@ class SplitTransaction(BaseModel):
     
     def primary_key(self):
         return 'id'
+
+    def _validate_split_transaction_input(self, date, description, total_amount, account_id, transaction_type, split_lines):
+        """Enhanced validation for split transaction input data"""
+        errors = []
+
+        # Date validation
+        if not date:
+            errors.append("Transaction date is required")
+        else:
+            try:
+                datetime.strptime(date, '%Y-%m-%d')
+            except ValueError:
+                errors.append("Invalid date format. Use YYYY-MM-DD")
+
+        # Description validation
+        if not description or not description.strip():
+            errors.append("Transaction description is required")
+        elif len(description.strip()) > 255:
+            errors.append("Description cannot exceed 255 characters")
+
+        # Amount validation
+        if not isinstance(total_amount, (int, float)) or total_amount <= 0:
+            errors.append("Total amount must be a positive number")
+
+        # Account validation
+        if not account_id or not isinstance(account_id, int):
+            errors.append("Valid account ID is required")
+
+        # Transaction type validation
+        if transaction_type not in ['income', 'expense', 'transfer']:
+            errors.append("Transaction type must be 'income', 'expense', or 'transfer'")
+
+        # Split lines validation
+        if not split_lines or not isinstance(split_lines, list):
+            errors.append("At least one split line is required")
+        elif len(split_lines) < 2:
+            errors.append("Split transaction must have at least 2 lines")
+        else:
+            for i, line in enumerate(split_lines):
+                line_errors = self._validate_split_line(line, i + 1)
+                errors.extend(line_errors)
+
+        if errors:
+            raise ValueError("Validation failed:\n" + "\n".join(f"• {error}" for error in errors))
+
+    def _validate_split_line(self, line, line_number):
+        """Validate individual split line data"""
+        errors = []
+
+        if not isinstance(line, dict):
+            errors.append(f"Line {line_number}: Split line must be a dictionary")
+            return errors
+
+        # Amount validation
+        amount = line.get('amount')
+        if not isinstance(amount, (int, float)) or amount <= 0:
+            errors.append(f"Line {line_number}: Amount must be a positive number")
+
+        # Category validation
+        category_id = line.get('category_id')
+        if not category_id or not isinstance(category_id, int):
+            errors.append(f"Line {line_number}: Valid category ID is required")
+
+        # Description validation (optional but if provided, should be reasonable length)
+        description = line.get('description', '')
+        if description and len(description) > 255:
+            errors.append(f"Line {line_number}: Description cannot exceed 255 characters")
+
+        return errors
     
     def _create_tables(self):
         """Create split transaction tables if they don't exist"""
@@ -85,11 +154,11 @@ class SplitTransaction(BaseModel):
             if conn:
                 conn.close()
     
-    def create_split_transaction(self, parent_transaction_id, date, description, total_amount, 
+    def create_split_transaction(self, parent_transaction_id, date, description, total_amount,
                                 account_id, transaction_type, split_lines, created_by=None, notes=None):
         """
-        Create a new split transaction with multiple lines
-        
+        Create a new split transaction with multiple lines and enhanced validation
+
         Args:
             parent_transaction_id: ID of the original transaction (can be None for new splits)
             date: Transaction date
@@ -100,14 +169,19 @@ class SplitTransaction(BaseModel):
             split_lines: List of split line dictionaries with keys: category_id, account_id, amount, description
             created_by: User who created the split
             notes: Additional notes
-        
+
         Returns:
             Split transaction ID if successful, None otherwise
         """
         try:
+            # Enhanced input validation
+            self._validate_split_transaction_input(
+                date, description, total_amount, account_id, transaction_type, split_lines
+            )
+
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
-            
+
             # Validate split lines total equals transaction total
             split_total = sum(line['amount'] for line in split_lines)
             if abs(split_total - total_amount) > 0.01:  # Allow for small rounding differences
@@ -137,12 +211,12 @@ class SplitTransaction(BaseModel):
                       line['amount'], line.get('description', ''), percentage, i))
             
             # If this is splitting an existing transaction, mark it as split
+            # Note: We keep the original amount for reference, the display logic handles showing split details
             if parent_transaction_id:
                 cursor.execute('''
-                    UPDATE transactions 
-                    SET description = description || ' (SPLIT)', 
-                        amount = 0 
-                    WHERE id = ?
+                    UPDATE transactions
+                    SET description = description || ' (SPLIT)'
+                    WHERE id = ? AND description NOT LIKE '%(SPLIT)%'
                 ''', (parent_transaction_id,))
             
             conn.commit()

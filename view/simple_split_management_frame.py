@@ -70,7 +70,20 @@ class SimpleSplitManagementFrame(ttk.Frame):
         
         # Create treeview with same columns as company frame transaction table
         columns = ("id", "date", "type", "category", "description", "income", "expense", "balance")
-        self.tree = ttk.Treeview(table_frame, columns=columns, show="headings", height=15)
+
+        # Configure style for grid lines
+        style = ttk.Style()
+        style.configure("Grid.Treeview",
+                       rowheight=30,
+                       borderwidth=1,
+                       relief="solid")
+        style.configure("Grid.Treeview.Heading",
+                       font=("Segoe UI", 10, "bold"),
+                       background="#e0e0e0",
+                       foreground="#000000")
+
+        self.tree = ttk.Treeview(table_frame, columns=columns, show="headings", height=15,
+                                style="Grid.Treeview")
         
         # Configure columns to match company frame
         self.tree.heading("id", text="🆔 ID", anchor="center")
@@ -91,6 +104,11 @@ class SimpleSplitManagementFrame(ttk.Frame):
         self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
         self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
         self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
+
+        # Add alternating row colors for better grid visibility
+        self.tree.tag_configure('oddrow', background='#ffffff')
+        self.tree.tag_configure('evenrow', background='#f0f0f0')
+        self.tree.tag_configure('split', background='#e3f2fd')  # Light blue for split transactions
         
         # Scrollbars
         v_scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=self.tree.yview)
@@ -186,12 +204,16 @@ class SimpleSplitManagementFrame(ttk.Frame):
         """Add a split transaction to the tree (when no lines available)"""
         amount = float(split.get('total_amount', 0))
         transaction_type = split.get('type', 'expense').lower()
-        
+
         # Determine income/expense display
         income_amount = f"${amount:.2f}" if transaction_type == 'income' else ""
         expense_amount = f"${amount:.2f}" if transaction_type == 'expense' else ""
-        
-        # Insert into tree
+
+        # Determine row tag for alternating colors
+        row_count = len(self.tree.get_children())
+        row_tag = 'evenrow' if row_count % 2 == 0 else 'oddrow'
+
+        # Insert into tree with alternating row colors
         self.tree.insert("", "end", values=(
             f"S{split['id']}",  # Prefix with S for Split
             split['date'],
@@ -201,20 +223,24 @@ class SimpleSplitManagementFrame(ttk.Frame):
             income_amount,
             expense_amount,
             ""  # No balance for split transactions
-        ), tags=("split",))
+        ), tags=(row_tag, "split"))
     
     def add_split_line_to_tree(self, split, line, line_index):
         """Add a split line to the tree"""
         amount = float(line.get('amount', 0))
-        
+
         # Determine income/expense display
         income_amount = f"${amount:.2f}" if amount > 0 else ""
         expense_amount = f"${abs(amount):.2f}" if amount < 0 else ""
-        
+
         # Create description showing this is part of a split
         description = f"Split {split['id']}.{line_index + 1}: {line.get('description', '')}"
-        
-        # Insert into tree
+
+        # Determine row tag for alternating colors
+        row_count = len(self.tree.get_children())
+        row_tag = 'evenrow' if row_count % 2 == 0 else 'oddrow'
+
+        # Insert into tree with alternating row colors
         self.tree.insert("", "end", values=(
             f"S{split['id']}.{line_index + 1}",
             split['date'],
@@ -224,7 +250,7 @@ class SimpleSplitManagementFrame(ttk.Frame):
             income_amount,
             expense_amount,
             ""  # No balance for split lines
-        ), tags=("split_line",))
+        ), tags=(row_tag, "split_line"))
     
     def create_new_split(self):
         """Create a new split transaction"""

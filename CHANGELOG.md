@@ -1,5 +1,46 @@
 # Cashbook Application Update Log
 
+## January 30, 2025 - Version 3.13.10
+
+# Changelog - Split Transaction Critical Fixes
+
+**Split Transaction System - Critical Bug Fixes and UI Improvements (Update 2)**
+
+- **FIXED: Missing Buttons** - Restored all action buttons (Add Line, Remove Line, Edit Line, Duplicate, Save, Cancel)
+  - Fixed code structure issue where buttons were inside unreachable code block
+  - All buttons now properly visible and functional
+- **FIXED: Missing Totals Section** - Restored transaction totals display with income/expense totals and balance indicator
+- **ADDED: Inline Editing** - Double-click on any row to edit split line details
+- **ADDED: Keyboard Shortcuts** - Full keyboard support for power users
+  - Ctrl+N: Add new split line
+  - F2: Edit selected line
+  - Delete: Remove selected line
+  - Ctrl+D: Duplicate selected line
+  - Ctrl+S: Save split transaction
+  - F1: Show help
+  - Escape: Close dialog
+- **FIXED: Duplicate Method** - Removed duplicate `edit_split_line()` method causing conflicts
+- **ENHANCED: User Experience** - Improved dialog flow and interaction patterns
+
+**Split Transaction System - Critical Bug Fixes and UI Improvements (Update 1)**
+
+- **FIXED: Category Loading Error** - Corrected method call from `get_all()` to `get_all_categories()` in SimpleSplitDialog
+- **FIXED: Dialog Sizing** - Increased split transaction dialog size to 1000x800 with minimum size of 950x750 to ensure all buttons are visible
+- **FIXED: Dialog Centering** - All dialogs (main split dialog, add line dialog, edit line dialog) now properly center on screen
+- **ADDED: Grid Lines** - Implemented grid styling for all split transaction tables with alternating row colors
+  - White (#ffffff) for odd rows
+  - Light gray (#f0f0f0) for even rows
+  - Light blue (#e3f2fd) for split transaction rows in management frame
+- **ENHANCED: Table Visibility** - Added proper borders and row height (30px) for better readability
+- **IMPROVED: Column Widths** - Adjusted column widths for better content display
+  - Notes column: 350px (increased from 280px)
+  - Income/Expense columns: 150px (increased from 140px)
+- **VERIFIED: Accounting Logic** - Confirmed split transaction logic correctly handles:
+  - Income and expense categorization
+  - Balance validation against original transaction amounts
+  - Proper display in company frame transaction table
+  - Accurate split line calculations and totals
+
 ## September 8, 2025 - Version 3.13.9
 
 # Changelog - Critical Import Functionality Fix
@@ -10,6 +51,30 @@
 - **Exception Handling Restored**: Fixed orphaned `except` block in `get_account_for_import()` method
 - **Error Resolution**: Eliminated "expected 'except' or 'finally' block" error that was breaking import functionality
 - **Build System Updated**: Version incremented to 3.13.9 with new build date September 8, 2025
+
+**Split Transaction System Completely Redesigned**
+
+- **MAJOR FIX**: Fixed split transactions showing "0" amount in transaction table - now shows actual split breakdown
+- **NEW INTERFACE**: Replaced complex split management with simple table-based layout matching company frame
+- **ENHANCED DISPLAY**: Split transactions now show "Split: Category1, Category2..." with actual amounts
+- **SIMPLIFIED MANAGEMENT**: Created SimpleSplitManagementFrame for easy split transaction management
+- **USER-FRIENDLY**: Removed old complex dialogs (split_entry_dialog.py, split_transaction_dialog.py)
+- **IMPROVED CALCULATION**: Split amounts now calculated correctly from all split lines
+
+**Enhanced Split Transaction Features (Latest Update)**
+
+- **REMOVED GST**: Eliminated GST functionality as not needed in current system
+- **MODERN UX**: Complete UI redesign with better visual hierarchy and user-friendly interface
+- **REAL-TIME VALIDATION**: Added balance validation with visual feedback (✅ balanced, ⚠️ unbalanced)
+- **SMART CATEGORIES**: Enhanced category selection with filtering (Income/Expense/All) and on-the-fly creation
+- **KEYBOARD SHORTCUTS**: Added power user shortcuts (Ctrl+N, F2, Delete, Ctrl+S, F1, Escape)
+- **COMPREHENSIVE HELP**: Built-in help system with detailed guidance for non-technical users
+- **TOOLTIPS**: Added tooltips throughout interface for better user guidance
+- **DUPLICATE FUNCTIONALITY**: Quick duplicate split lines for faster data entry
+- **ENHANCED VALIDATION**: Improved data model with comprehensive input validation and error handling
+- **INTELLIGENT TYPE DETECTION**: Automatic transaction type detection based on split line content
+- **VISUAL FEEDBACK**: Status messages, progress indicators, and color-coded balance information
+- **INTEGRATION TESTING**: Added comprehensive test suite for split transaction functionality
 
 **Technical Implementation Details**
 
