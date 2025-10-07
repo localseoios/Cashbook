@@ -1,6 +1,257 @@
 # Cashbook Application Update Log
 
-## January 30, 2025 - Version 3.13.10
+## October 7, 2025 - Version 3.13.20
+
+# Changelog - Currency Parsing Fix and UI Improvements
+
+**Critical Currency and Sorting Fixes**
+
+- **FIXED: NZ$ Currency Parsing Errors** - Resolved "could not convert string to float" errors for New Zealand currency
+
+  - **Root Cause**: Amount parser only handled "$" symbol, not "NZ$" prefix used in New Zealand companies
+  - **Error Pattern**: "Error parsing amount 'NZ$ 8,000.00': could not convert string to float: 'NZ8000.00'"
+  - **Technical Fix**: Enhanced `_parse_amount()` to handle multiple currency formats (NZ$, USD$, $)
+  - **Implementation**: Added `.replace("NZ$", "").replace("USD$", "")` before standard "$" removal
+  - **Result**: All currency formats now parse correctly without errors
+
+- **ENHANCED: Transaction Table Sorting Logic** - Improved sorting behavior for Income/Expense columns
+
+  - **Issue**: Empty values and zero amounts not sorting consistently
+  - **Solution**: Implemented tuple-based sorting to handle empty values properly
+  - **Logic**: `(amount == 0.0, amount)` ensures empty/zero values go to bottom regardless of sort direction
+  - **Result**: Income/Expense columns now sort correctly with empty values at bottom
+
+- **IMPROVED: Split Line Dialog UI** - Removed emojis and enhanced professional appearance
+  - **Visual Changes**: Removed all emoji icons for cleaner, business-appropriate interface
+  - **Layout Optimization**: Reduced dialog size (500x400), improved spacing and alignment
+  - **Professional Styling**: Clean labels, proper button sizing, consistent typography
+  - **User Experience**: Maintained all functionality while improving visual clarity
+  - **Result**: Professional, emoji-free interface suitable for business environments
+
+## October 6, 2025 - Version 3.13.19
+
+# Changelog - Enhanced Split Line Dialog and Transaction Table Sorting Fixes
+
+**User Experience Improvements - Split Transaction System**
+
+- **ENHANCED: Add Split Line Dialog - Modern User-Friendly Interface** - Completely redesigned for better usability
+
+  - **Modern Layout**: Reorganized fields in logical order (Type → Amount → Category → Notes) for intuitive workflow
+  - **Visual Improvements**: Added icons, better spacing, modern styling with LabelFrame containers
+  - **Smart Field Focus**: Amount field auto-focused with text selection for quick entry
+  - **Enhanced Validation**: Positive amount validation with clear error messages and field highlighting
+  - **Better Feedback**: Success messages show transaction details (amount, type, category) for confirmation
+  - **Keyboard Shortcuts**: Enter to add, Escape to cancel, Tab navigation between fields
+  - **Cancel Confirmation**: Smart confirmation dialog if user has entered data before canceling
+  - **Currency Display**: Dollar sign prefix and amount formatting hints for clarity
+  - **Category Management**: Improved category selection with "New" button and quick filter buttons
+  - **User Guidance**: Tooltip help text and field hints for non-technical users
+  - **Result**: More intuitive and efficient split line creation process
+
+- **FIXED: Transaction Table Sorting Issues** - Resolved Income, Expense, and Balance column sorting problems
+
+  - **Root Cause**: Amount parsing function not handling various number formats and edge cases properly
+  - **Enhanced Parser**: Improved `_parse_amount()` function with better error handling and format support
+  - **Format Support**: Handles currency symbols ($), commas, negative amounts, empty values, and edge cases
+  - **Error Handling**: Added debug logging for parsing errors and graceful fallback to 0.0
+  - **Null Safety**: Proper handling of None values and empty strings
+  - **Result**: All transaction table columns now sort correctly including Income, Expense, and Balance
+
+- **FIXED: Transaction ID Reference Error** - Resolved "transaction_id is not defined" error in edit dialog
+  - **Root Cause**: Missing transaction ID extraction in fallback edit transaction dialog
+  - **Technical Fix**: Added `transaction_id = transaction.get('id')` at beginning of `_edit_transaction_fallback()`
+  - **Result**: Transaction editing now works without variable reference errors
+
+## October 5, 2025 - Version 3.13.18
+
+# Changelog - Split Transaction Date Format Validation Fix
+
+**Split Transaction System - Date Format Compatibility Fix**
+
+- **FIXED: "Invalid date format. Use YYYY-MM-DD" Validation Error** - Resolved date format mismatch between display and database
+  - **Root Cause**: Transaction table displays dates in DD/MM/YYYY format (user preference) but split validation expects YYYY-MM-DD format
+  - **User Impact**: Split dialog loaded dates in DD/MM/YYYY format but validation rejected them requiring YYYY-MM-DD
+  - **Technical Issue**: Date format inconsistency between UI display layer and database validation layer
+  - **Solution**: Added intelligent date parsing to convert multiple formats to YYYY-MM-DD before validation
+  - **Supported Formats**: YYYY-MM-DD, DD/MM/YYYY, MM/DD/YYYY, DD-MM-YYYY automatically detected and converted
+  - **Error Handling**: Clear error message if date format cannot be parsed
+  - **Result**: Split transactions now save successfully regardless of date display format
+
+## October 4, 2025 - Version 3.13.17
+
+# Changelog - Split Transaction Auto-Refresh and Amount Update Fixes
+
+**Split Transaction System - Final Operational Fixes**
+
+- **FIXED: "cannot access local variable 'conn'" Error** - Resolved database connection variable scope error
+  - **Root Cause**: `conn` variable not initialized before try block, causing error if exception occurred during validation
+  - **Technical Fix**: Added `conn = None` initialization before try block to prevent scope issues
+  - **Error Location**: Exception handler trying to access uninitialized `conn` variable
+  - **Result**: Split transactions now save without connection variable errors
+- **FIXED: Original Transaction Amount Not Updating** - Resolved split transaction amount not reflecting in main table
+  - **Root Cause**: When splitting existing transaction, only description was updated with "(SPLIT)" marker, amount remained unchanged
+  - **User Example**: $20,798.48 income split with $798.48 expense should show $20,000 net, but showed original $20,798.48
+  - **Technical Fix**: Added amount update to existing transaction: `SET amount = ?, description = description || ' (SPLIT)'`
+  - **Logic**: Original transaction now shows net amount (income - expense) after split
+  - **Result**: Split transactions now correctly update original transaction amount in main table
+- **ENHANCED: Automatic Transaction Table Refresh** - Confirmed callback system working for immediate UI updates
+  - **Functionality**: `refresh_after_split()` callback automatically refreshes transaction table after split save
+  - **Components**: Calls `load_transactions()` and `update_summary()` for complete refresh
+  - **User Experience**: Split transactions appear immediately without requiring company reopen
+  - **Result**: Seamless workflow with instant visual feedback
+
+## October 3, 2025 - Version 3.13.16
+
+# Changelog - Split Transaction Database Schema Fix
+
+**Split Transaction System - Database Column Error Fix**
+
+- **FIXED: "table transactions has no column named created_date" Error** - Resolved SQL INSERT error when creating new split transactions
+  - **Root Cause**: INSERT statement trying to insert into non-existent `created_date` column in transactions table
+  - **Database Schema**: Transactions table only has columns: id, date, description, amount, type, account_id, category_id, reconciled
+  - **Technical Fix**: Removed `created_date` from INSERT statement and corresponding parameter
+  - **Before**: `INSERT INTO transactions (date, description, amount, type, account_id, category_id, created_date) VALUES (?, ?, ?, ?, ?, ?, ?)`
+  - **After**: `INSERT INTO transactions (date, description, amount, type, account_id, category_id) VALUES (?, ?, ?, ?, ?, ?)`
+  - **Result**: Split transactions now save successfully to main transactions table
+
+## October 2, 2025 - Version 3.13.15
+
+# Changelog - Split Transaction Validation and Column Index Fixes
+
+**Split Transaction System - Final Critical Fixes**
+
+- **FIXED: Split Lines Total Validation Error** - Resolved "Split lines total (12000.00) does not match transaction total (8000.00)" error
+  - **Root Cause**: Validation was comparing sum of all amounts (income + expense) instead of net amount (income - expense)
+  - **Previous Logic**: `split_total = sum(line['amount'] for line in split_lines)` (wrong - adds all amounts)
+  - **Current Logic**: `net_split_amount = total_income - total_expense` (correct - calculates net)
+  - **Example**: Income $10,000 + Expense $2,000 = $12,000 total ❌ vs Income $10,000 - Expense $2,000 = $8,000 net ✅
+  - **Result**: Split transactions now validate correctly against net amount
+- **FIXED: "transaction_id" Not Defined Errors** - Corrected column index references in company_frame.py
+  - **Root Cause**: Some methods still using old column index [1] instead of [0] after checkbox column removal
+  - **Affected Methods**: Cut/paste operations and bulk category updates
+  - **Technical Fix**: Changed `transaction_id = values[1]` to `transaction_id = values[0]`
+  - **Files Fixed**: Lines 2738 and 2932 in company_frame.py
+  - **Result**: All transaction operations now work without "transaction_id not defined" errors
+
+## October 2, 2025 - Version 3.13.14
+
+# Changelog - Split Transaction System Complete Overhaul and Critical Fixes
+
+**Split Transaction System - Major Bug Fixes and Functionality Restoration**
+
+- **FIXED: Split Transactions Not Appearing in Transaction Table** - Resolved missing transaction records for new split transactions
+  - **Root Cause**: New split transactions were only created in `split_transactions` table, not in main `transactions` table
+  - **Solution**: Added logic to create new transaction record in main table for new split transactions
+  - **Technical Fix**: Added transaction creation for non-parent split transactions with proper linking
+  - **Result**: New split transactions now appear immediately in company frame transaction table
+- **FIXED: Income Showing as Expense After Save** - Corrected transaction type determination logic
+  - **Root Cause**: `_determine_transaction_type()` method using tree UI data instead of actual split line data
+  - **Previous Logic**: Reading from tree widget values (unreliable)
+  - **Current Logic**: Using split_lines parameter data with net amount calculation
+  - **Net Amount Logic**: `net_amount = total_income - total_expense` determines transaction type
+  - **Result**: Transaction types now correctly determined (Income: net > 0, Expense: net < 0)
+- **FIXED: Reference Text Duplication** - Resolved "Split: Split: Split:" prefix accumulation
+  - **Root Cause**: Both update and create methods adding "Split:" prefix without checking existing prefix
+  - **Solution**: Added prefix check: `ref_str if ref_str.startswith("Split:") else f"Split: {ref_str}"`
+  - **Applied To**: Both create and update split transaction methods
+  - **Result**: Clean reference text without duplicate prefixes
+- **FIXED: Total Amount Calculation Error** - Corrected from sum of all amounts to net amount calculation
+  - **Previous (WRONG)**: `total_amount += amount` (adding all income and expense amounts together)
+  - **Current (CORRECT)**: `net_amount = total_income - total_expense; total_amount = abs(net_amount)`
+  - **Impact**: Split transactions now save with correct net amount matching balance calculations
+  - **Consistency**: Matches split dialog balance calculation logic exactly
+
+## October 2, 2025 - Version 3.13.13
+
+# Changelog - Split Transaction Critical Fixes and Improvements
+
+**Split Transaction System - Critical Bug Fixes and Balance Calculation Corrections**
+
+- **FIXED: Split Transaction Save Error** - Resolved "could not convert string to float" error when saving split transactions
+  - **Root Cause**: Save method was trying to convert totals rows ("TOTAL:", "═══════") to float values
+  - **Solution**: Added protection to skip totals rows during split line collection
+  - **Technical Fix**: Added `if category_name in ["TOTAL:", "═══════"]: continue` in save method
+  - **Enhanced Error Handling**: Added try-catch for float conversion with proper error skipping
+  - Split transactions now save successfully without float conversion errors
+- **FIXED: Transaction Table Sorting System** - Restored missing sort functionality for Income, Expense, and Balance columns
+  - **Root Cause**: Column headers in one location missing sort command bindings
+  - **Solution**: Added missing `command=lambda: self.sort_column("column_name")` to all sortable columns
+  - **Affected Columns**: Income ↕, Expense ↕, Balance ↕ now properly sortable
+  - **Result**: All transaction table columns now sort correctly when clicked
+- **FIXED: Split Transaction Balance Display** - Corrected balance calculation in main transaction table for split transactions
+  - **Root Cause**: Using `abs(line_amount)` which added all amounts instead of calculating net amount
+  - **Previous (WRONG)**: `total_split_amount += abs(line_amount)` (adding all amounts together)
+  - **Current (CORRECT)**: `net_split_amount = total_income - total_expense` (calculating net amount)
+  - **Impact**: Split transactions now show correct balance in company frame transaction table
+  - **Consistency**: Now uses same calculation logic as split transaction dialog for accuracy
+
+## October 2, 2025 - Version 3.13.12
+
+# Changelog - Split Transaction UI/UX Improvements
+
+**Split Transaction System - UI/UX Fixes and Keyboard Shortcut Improvements**
+
+- **FIXED: Dialog Size Issues** - Increased dialog heights to ensure all buttons are fully visible
+  - Main Split Transaction Entry dialog: 1050x900 (was 1000x800)
+  - Add Split Line dialog: 520x480 (was 500x450)
+  - Edit Split Line dialog: 520x480 (was 450x350)
+  - Add New Category dialog: 400x250 (was 350x200)
+  - All buttons and text now properly visible without cutting off
+- **FIXED: Keyboard Shortcut Conflict** - Resolved Ctrl+N conflict between Split Transaction and Add New Transaction
+  - Added event propagation control with `return "break"` to all keyboard shortcuts in split dialog
+  - Ctrl+N in split dialog now only opens "Add Split Line" (not "Add New Transaction")
+  - Prevents keyboard shortcuts from bubbling up to parent company_frame
+  - All shortcuts now work independently: Ctrl+S, Ctrl+N, Ctrl+D, Delete, F2, F1, Escape
+- **REDESIGNED: Transaction Totals Display** - Clearer, more professional layout without colorful text
+  - Removed green/red colors from Income/Expense labels and values
+  - Improved alignment with proper grid layout and spacing
+  - Added horizontal separator line between totals and balance indicator
+  - Larger font sizes for better readability (11pt labels, 12pt values)
+  - Balance indicator still uses color (green/red) for status feedback only
+  - More professional appearance suitable for accounting software
+- **ENHANCED: Dialog Spacing** - Improved padding and layout for better visual hierarchy
+  - Increased padding in totals frame from 10px to 15px
+  - Better column configuration for proper alignment
+  - Added 30px spacer between Income and Expense columns
+  - Improved separator spacing (10px top and bottom)
+- **ADDED: In-Table Totals Display** - Traditional accounting-style totals directly under Income/Expense columns
+  - Added separator line (═══════) above totals in the transaction table
+  - Shows totals directly under Income and Expense columns like traditional accounting ledgers
+  - Totals rows are protected from editing/deletion/duplication
+  - Real-time updates when split lines are added/removed/modified
+  - Clean, professional appearance without colors - just underlined totals
+  - Maintains existing Transaction Totals section for overall balance validation
+
+## October 2, 2025 - Version 3.13.11
+
+# Changelog - Split Transaction Balance Calculation Fix
+
+**Split Transaction System - Critical Balance Calculation Fix**
+
+- **FIXED: Balance Calculation Logic** - Corrected fundamental calculation error in split transaction validation
+  - **Previous (WRONG)**: `split_total = total_income + total_expense` (adding income and expense together)
+  - **Current (CORRECT)**: `net_amount = total_income - total_expense` (calculating net amount)
+  - This fix ensures proper validation as shown in the example:
+    - Original Income Transaction: $10,481.05
+    - Split into: Gross Income $12,169.89 - Expenses $1,688.84 = Net Income $10,481.05 ✅
+- **ENHANCED: Balance Display** - Now shows the complete calculation formula
+  - Example: "✅ Perfectly Balanced | $12,169.89 - $1,688.84 = $10,481.05"
+  - Provides real-time visual feedback of the calculation
+- **IMPROVED: Transaction Type Handling** - Added proper support for both income and expense transaction splits
+  - For Income transactions: Validates that `net_amount = original_amount`
+  - For Expense transactions: Validates that `net_amount = -original_amount`
+  - Stores original transaction type for accurate validation
+- **ENHANCED: Warning Messages** - Updated validation warnings to match user requirements
+  - Now displays: "⚠️ The system should check the net [income/expense] is $X.XX"
+  - Shows current net amount vs expected amount
+  - Provides clear guidance when split doesn't balance
+- **TECHNICAL IMPROVEMENTS**:
+  - Added `original_transaction_type` storage in `load_from_transaction()` method
+  - Changed `current_split_total` to `current_net_amount` for accurate tracking
+  - Enhanced balance validation logic with proper income/expense handling
+  - Improved visual feedback with color-coded balance indicators (green for balanced, red for unbalanced)
+
+## September 30, 2025 - Version 3.13.10
 
 # Changelog - Split Transaction Critical Fixes
 

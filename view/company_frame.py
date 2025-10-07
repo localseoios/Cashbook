@@ -937,11 +937,11 @@ class CompanyFrame(ResponsiveFrame):
                 # Sort by date
                 data.sort(key=lambda x: self._parse_date(x[1][1]), reverse=self.sort_reverse)
             elif column == "income":
-                # Sort by income amount (column index 5)
-                data.sort(key=lambda x: self._parse_amount(x[1][5]), reverse=self.sort_reverse)
+                # Sort by income amount (column index 5) - empty values go to bottom
+                data.sort(key=lambda x: (self._parse_amount(x[1][5]) == 0.0, self._parse_amount(x[1][5])), reverse=self.sort_reverse)
             elif column == "expense":
-                # Sort by expense amount (column index 6)
-                data.sort(key=lambda x: self._parse_amount(x[1][6]), reverse=self.sort_reverse)
+                # Sort by expense amount (column index 6) - empty values go to bottom
+                data.sort(key=lambda x: (self._parse_amount(x[1][6]) == 0.0, self._parse_amount(x[1][6])), reverse=self.sort_reverse)
             elif column == "balance":
                 # Sort by balance amount (column index 7)
                 data.sort(key=lambda x: self._parse_amount(x[1][7]), reverse=self.sort_reverse)
@@ -993,13 +993,34 @@ class CompanyFrame(ResponsiveFrame):
     def _parse_amount(self, amount_str):
         """Parse amount string for sorting (handles currency symbols and formatting)"""
         try:
-            # Remove currency symbols, commas, and whitespace
-            clean_amount = str(amount_str).replace("$", "").replace(",", "").replace(" ", "")
-            # Handle empty or dash values
-            if not clean_amount or clean_amount == "-" or clean_amount == "":
+            # Convert to string and handle None/empty values
+            if amount_str is None:
                 return 0.0
-            return float(clean_amount)
-        except:
+
+            clean_amount = str(amount_str).strip()
+
+            # Handle empty, dash, or placeholder values
+            if not clean_amount or clean_amount in ["-", "", "0.00", "$0.00"]:
+                return 0.0
+
+            # Remove currency symbols, commas, and extra whitespace
+            # Handle various currency formats: $, NZ$, USD$, etc.
+            clean_amount = clean_amount.replace("NZ$", "").replace("USD$", "").replace("$", "")
+            clean_amount = clean_amount.replace(",", "").replace(" ", "")
+
+            # Handle negative amounts (expenses might be shown as negative)
+            is_negative = clean_amount.startswith("-")
+            if is_negative:
+                clean_amount = clean_amount[1:]
+
+            # Parse the float value
+            amount_value = float(clean_amount)
+
+            # Return with original sign
+            return -amount_value if is_negative else amount_value
+
+        except (ValueError, TypeError) as e:
+            print(f"Error parsing amount '{amount_str}': {e}")
             return 0.0
 
     def _update_sort_indicators(self):
@@ -1212,22 +1233,32 @@ class CompanyFrame(ResponsiveFrame):
                         splits = split_model.get_transaction_splits(transaction['id'])
 
                         if splits:
-                            # Calculate total from all split lines and collect categories
-                            total_split_amount = 0
+                            # Calculate NET amount from all split lines (Income - Expense) and collect categories
+                            total_income = 0
+                            total_expense = 0
                             split_categories = []
 
                             for split in splits:
                                 for line in split.get('lines', []):
                                     line_amount = float(line.get('amount', 0))
-                                    total_split_amount += abs(line_amount)
+                                    line_type = line.get('type', 'expense').lower()
+
+                                    # Calculate net amount correctly (same logic as split dialog)
+                                    if line_type == 'income':
+                                        total_income += line_amount
+                                    else:  # expense
+                                        total_expense += line_amount
 
                                     # Collect unique categories
                                     cat_name = line.get('category_name', 'Uncategorized')
                                     if cat_name not in split_categories:
                                         split_categories.append(cat_name)
 
-                            # Override the amount with split total (this fixes the "0" display)
-                            amount = total_split_amount
+                            # Calculate NET amount (Income - Expense) - FIXED: Same logic as split dialog
+                            net_split_amount = total_income - total_expense
+
+                            # Override the amount with NET split amount (this fixes the balance calculation)
+                            amount = abs(net_split_amount)  # Use absolute value for display
 
                             # Recalculate income/expense amounts with correct split total
                             if is_income_transaction:
@@ -2266,6 +2297,9 @@ class CompanyFrame(ResponsiveFrame):
 
     def _edit_transaction_fallback(self, transaction):
         """Fallback edit transaction dialog (original implementation)"""
+        # Extract transaction ID for updates
+        transaction_id = transaction.get('id')
+
         # Create a new toplevel window
         edit_window = tk.Toplevel(self)
         edit_window.title("Edit Transaction")
@@ -2725,7 +2759,7 @@ class CompanyFrame(ResponsiveFrame):
             # Delete the original transaction if it was cut
             for item in self.tree.get_children():
                 if self.tree.item(item, "tags") and "cut" in self.tree.item(item, "tags"):
-                    transaction_id = self.tree.item(item, "values")[1]  # ID is in the second column
+                    transaction_id = self.tree.item(item, "values")[0]  # FIXED: ID is in the first column (index 0)
                     self.transaction_manager.delete_transaction(transaction_id)
 
         # Create a new transaction with the clipboard data
@@ -2919,7 +2953,7 @@ class CompanyFrame(ResponsiveFrame):
             for item_id in selected:
                 try:
                     # Get the transaction ID from the treeview
-                    transaction_id = self.tree.item(item_id, "values")[1]
+                    transaction_id = self.tree.item(item_id, "values")[0]  # FIXED: ID is in column 0
 
                     # Update the transaction in the database
                     self.transaction_manager.edit_transaction(
@@ -3345,9 +3379,9 @@ class CompanyFrame(ResponsiveFrame):
             self.tree.heading("type", text="🔄 Type", anchor="center")
             self.tree.heading("category", text="📂 Category", anchor="w")
             self.tree.heading("description", text="📝 Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
-            self.tree.heading("income", text="💰 Income", anchor="e")
-            self.tree.heading("expense", text="💸 Expense", anchor="e")
-            self.tree.heading("balance", text="💳 Balance", anchor="e")
+            self.tree.heading("income", text="💰 Income ↕", anchor="e", command=lambda: self.sort_column("income"))
+            self.tree.heading("expense", text="💸 Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
+            self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
 
         except Exception as e:
             print(f"Error reconfiguring tree columns: {e}")

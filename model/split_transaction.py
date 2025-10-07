@@ -173,6 +173,7 @@ class SplitTransaction(BaseModel):
         Returns:
             Split transaction ID if successful, None otherwise
         """
+        conn = None  # FIXED: Initialize conn to prevent "not associated with a value" error
         try:
             # Enhanced input validation
             self._validate_split_transaction_input(
@@ -182,10 +183,25 @@ class SplitTransaction(BaseModel):
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
 
-            # Validate split lines total equals transaction total
-            split_total = sum(line['amount'] for line in split_lines)
-            if abs(split_total - total_amount) > 0.01:  # Allow for small rounding differences
-                raise ValueError(f"Split lines total ({split_total:.2f}) does not match transaction total ({total_amount:.2f})")
+            # FIXED: Validate split lines NET amount equals transaction total (Income - Expense)
+            total_income = 0.0
+            total_expense = 0.0
+
+            for line in split_lines:
+                line_type = line.get('type', 'expense').lower()
+                amount = float(line.get('amount', 0))
+
+                if line_type == 'income':
+                    total_income += amount
+                else:  # expense
+                    total_expense += amount
+
+            # Calculate net amount (same logic as split dialog)
+            net_split_amount = total_income - total_expense
+            net_split_abs = abs(net_split_amount)
+
+            if abs(net_split_abs - total_amount) > 0.01:  # Allow for small rounding differences
+                raise ValueError(f"Split lines net amount ({net_split_abs:.2f}) does not match transaction total ({total_amount:.2f}). Income: {total_income:.2f}, Expense: {total_expense:.2f}, Net: {net_split_amount:.2f}")
             
             # Create split transaction record
             created_date = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -210,15 +226,31 @@ class SplitTransaction(BaseModel):
                 ''', (split_transaction_id, line.get('category_id'), line.get('account_id'), 
                       line['amount'], line.get('description', ''), percentage, i))
             
-            # If this is splitting an existing transaction, mark it as split
-            # Note: We keep the original amount for reference, the display logic handles showing split details
+            # Handle transaction creation/update based on whether this is a new split or splitting existing
             if parent_transaction_id:
+                # FIXED: For existing transactions, update amount to net amount and mark as split
                 cursor.execute('''
                     UPDATE transactions
-                    SET description = description || ' (SPLIT)'
+                    SET amount = ?, description = description || ' (SPLIT)'
                     WHERE id = ? AND description NOT LIKE '%(SPLIT)%'
-                ''', (parent_transaction_id,))
-            
+                ''', (total_amount, parent_transaction_id))
+            else:
+                # FIXED: For new split transactions, create a new transaction record in main transactions table
+                cursor.execute('''
+                    INSERT INTO transactions
+                    (date, description, amount, type, account_id, category_id)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                ''', (date, description, total_amount, transaction_type, account_id,
+                      split_lines[0].get('category_id', 1) if split_lines else 1))
+
+                # Update the split transaction with the new transaction ID as parent
+                new_transaction_id = cursor.lastrowid
+                cursor.execute('''
+                    UPDATE split_transactions
+                    SET parent_transaction_id = ?
+                    WHERE id = ?
+                ''', (new_transaction_id, split_transaction_id))
+
             conn.commit()
             return split_transaction_id
             
