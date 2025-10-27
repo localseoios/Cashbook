@@ -1389,10 +1389,74 @@ class ImportFrame(ResponsiveFrame):
                 messagebox.showerror("No Data", "No transaction data to import. Please select and preview a file first.")
                 return
 
-            # Confirm import
+            # Get account for import first
+            account_id = self.get_account_for_import()
+            if not account_id:
+                return
+
+            # Perform duplicate detection before confirming import
+            self.status_label.config(text="Checking for duplicates...")
+            self.update_idletasks()
+
+            # Prepare transactions for duplicate check
+            transactions_to_check = []
+            for i, row in enumerate(self.csv_data):
+                try:
+                    transaction_row = self.format_row_as_transaction(row, i + 1, 0.0)
+                    if transaction_row:
+                        date_str = transaction_row[2]
+                        description = transaction_row[5]
+                        income_str = transaction_row[6]
+                        expense_str = transaction_row[7]
+
+                        amount = 0.0
+                        if income_str:
+                            amount = float(income_str.replace(',', ''))
+                        elif expense_str:
+                            amount = -float(expense_str.replace(',', ''))
+
+                        if amount != 0:
+                            transactions_to_check.append({
+                                'date': date_str,
+                                'amount': amount,
+                                'description': description,
+                                'row_index': i
+                            })
+                except Exception as e:
+                    print(f"Error preparing transaction {i} for duplicate check: {e}")
+                    continue
+
+            # Check for duplicates
+            clean_transactions, duplicate_report = self.duplicate_detector.check_bulk_import_duplicates(
+                transactions_to_check, account_id
+            )
+
+            # Show duplicate detection results
+            total_duplicates = len(duplicate_report['exact_duplicates']) + len(duplicate_report['session_duplicates'])
+
+            if total_duplicates > 0:
+                message = f"Duplicate Detection Results:\n\n"
+                message += f"Total transactions in file: {duplicate_report['total_transactions']}\n"
+                message += f"Exact duplicates (already in database): {len(duplicate_report['exact_duplicates'])}\n"
+                message += f"Duplicates within this file: {len(duplicate_report['session_duplicates'])}\n"
+                message += f"New transactions to import: {len(clean_transactions)}\n\n"
+
+                if total_duplicates == duplicate_report['total_transactions']:
+                    message += "All transactions are duplicates!\n\nThis data has already been imported."
+                    messagebox.showwarning("Data Already Imported", message)
+                    return
+                else:
+                    message += "Would you like to proceed with importing only the new transactions?"
+
+                    if not messagebox.askyesno("Duplicates Found", message):
+                        return
+
+            # Confirm import with clean transaction count
+            import_count = len(clean_transactions)
             result = messagebox.askyesno("Confirm Import",
-                                       f"Import {len(self.csv_data)} transactions?\n\n"
-                                       f"This will add them to your {self.company_name} company.")
+                                       f"Import {import_count} new transactions?\n\n"
+                                       f"This will add them to your {self.company_name} company.\n"
+                                       f"({total_duplicates} duplicates will be skipped)")
             if not result:
                 return
 
@@ -1488,15 +1552,15 @@ class ImportFrame(ResponsiveFrame):
             self.progress_bar.config(mode="determinate", value=100)
             
             result_message = f"Import completed!\n\n"
-            result_message += f"✅ Successfully imported: {imported_count} transactions\n"
+            result_message += f"Successfully imported: {imported_count} transactions\n"
             if duplicate_count > 0:
-                result_message += f"⚠️ Duplicates skipped: {duplicate_count}\n"
+                result_message += f"Duplicates skipped: {duplicate_count}\n"
             if error_count > 0:
-                result_message += f"❌ Errors: {error_count}\n"
+                result_message += f"Errors: {error_count}\n"
 
             # Add auto-categorization option
             if imported_count > 0:
-                result_message += f"\n🤖 Smart Auto-Categorization is available!\n"
+                result_message += f"\nSmart Auto-Categorization is available!\n"
                 result_message += f"Would you like to automatically categorize similar transactions?"
 
                 response = messagebox.askyesno("Import Complete", result_message)
@@ -1533,7 +1597,7 @@ class ImportFrame(ResponsiveFrame):
                     print(f"Manually triggering auto-categorization for {len(uncategorized_ids)} transactions...")
                     service_manager.process_imported_transactions(uncategorized_ids)
                     messagebox.showinfo("Auto-Categorization",
-                                      f"🤖 Processing {len(uncategorized_ids)} transactions for auto-categorization.\n\n"
+                                      f"Processing {len(uncategorized_ids)} transactions for auto-categorization.\n\n"
                                       f"Similar transactions will be grouped and you'll be asked to categorize them.")
                 else:
                     messagebox.showinfo("Auto-Categorization", "No uncategorized transactions found.")

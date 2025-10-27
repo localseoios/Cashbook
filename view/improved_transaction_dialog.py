@@ -45,8 +45,8 @@ class ImprovedTransactionDialog:
     
     def create_dialog(self):
         """Create the transaction dialog"""
-        title = "✏️ Edit Transaction" if self.mode == "edit" else "➕ Add New Transaction"
-        
+        title = "Edit Transaction" if self.mode == "edit" else "Add New Transaction"
+
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title(title)
         self.dialog.geometry("650x700")  # Increased height to show all content
@@ -85,14 +85,13 @@ class ImprovedTransactionDialog:
         """Create header section"""
         header_frame = ttk.Frame(parent)
         header_frame.pack(fill="x", pady=(0, 20))
-        
-        # Title and icon
+
+        # Title
         title_text = "Edit Transaction Details" if self.mode == "edit" else "Add New Transaction"
-        icon = "✏️" if self.mode == "edit" else "➕"
-        
+
         title_label = ttk.Label(
-            header_frame, 
-            text=f"{icon} {title_text}", 
+            header_frame,
+            text=title_text,
             font=("Segoe UI", 16, "bold")
         )
         title_label.pack(side="left")
@@ -144,7 +143,7 @@ class ImprovedTransactionDialog:
         row += 1
         
         # Transaction type
-        ttk.Label(form_frame, text="🏷️ Type:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Type:", font=("Segoe UI", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
         type_combo = ttk.Combobox(
@@ -155,10 +154,11 @@ class ImprovedTransactionDialog:
             width=18
         )
         type_combo.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        type_combo.bind('<<ComboboxSelected>>', lambda e: self._on_type_change())
         row += 1
 
         # Account selection
-        ttk.Label(form_frame, text="🏦 Account:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Account:", font=("Segoe UI", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
         self.account_combo = ttk.Combobox(
@@ -170,26 +170,36 @@ class ImprovedTransactionDialog:
         self.account_combo.grid(row=row, column=1, sticky="ew", pady=(0, 10))
         row += 1
 
-        # Category selection
-        ttk.Label(form_frame, text="📂 Category:", font=("Segoe UI", 10, "bold")).grid(
+        # Category selection with search capability
+        ttk.Label(form_frame, text="Category:", font=("Segoe UI", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
+
+        category_frame = ttk.Frame(form_frame)
+        category_frame.grid(row=row, column=1, columnspan=2, sticky="ew", pady=(0, 10))
+        category_frame.columnconfigure(0, weight=1)
+
         self.category_combo = ttk.Combobox(
-            form_frame,
+            category_frame,
             textvariable=self.category_var,
-            state="readonly",
-            width=30
+            state="normal",
+            width=30,
+            font=("Segoe UI", 10)
         )
-        self.category_combo.grid(row=row, column=1, sticky="ew", pady=(0, 10))
+        self.category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
+
+        # Bind events for case-insensitive search
+        self.category_combo.bind('<KeyRelease>', lambda e: self._on_category_search())
+        self.category_combo.bind('<Button-1>', lambda e: self._on_category_dropdown_click())
 
         # Add category hint
         ttk.Label(form_frame, text="(Optional - can be auto-assigned)", font=("Segoe UI", 8), foreground="gray").grid(
             row=row, column=2, sticky="w", pady=(0, 10), padx=(10, 0)
         )
         row += 1
-        
+
         # Description field
-        ttk.Label(form_frame, text="📝 Description:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Description:", font=("Segoe UI", 10, "bold")).grid(
             row=row, column=0, sticky="nw", pady=(0, 10), padx=(0, 15)
         )
 
@@ -211,17 +221,17 @@ class ImprovedTransactionDialog:
 
         reconciled_check = ttk.Checkbutton(
             reconciled_frame,
-            text="✅ Mark as reconciled",
+            text="Mark as reconciled",
             variable=self.reconciled_var
         )
         reconciled_check.pack(side="left")
-        
+
         # Auto-categorization info
         if self.mode == "add":
             info_frame = ttk.Frame(parent)
             info_frame.pack(fill="x", pady=(5, 0))
 
-            info_text = ("💡 Smart Auto-Categorization: If you leave the category empty, "
+            info_text = ("Smart Auto-Categorization: If you leave the category empty, "
                         "the system will automatically suggest categories based on similar transactions.")
 
             info_label = ttk.Label(
@@ -237,28 +247,28 @@ class ImprovedTransactionDialog:
         """Create action buttons"""
         button_frame = ttk.Frame(parent)
         button_frame.pack(fill="x", pady=(15, 10))
-        
+
         # Cancel button
         cancel_btn = ttk.Button(
-            button_frame, 
-            text="❌ Cancel", 
+            button_frame,
+            text="Cancel",
             command=self.cancel,
             bootstyle=SECONDARY,
             width=15
         )
         cancel_btn.pack(side="right", padx=(10, 0))
-        
+
         # Save button
-        save_text = "💾 Update Transaction" if self.mode == "edit" else "💾 Add Transaction"
+        save_text = "Update Transaction" if self.mode == "edit" else "Add Transaction"
         save_btn = ttk.Button(
-            button_frame, 
-            text=save_text, 
+            button_frame,
+            text=save_text,
             command=self.save_transaction,
             bootstyle=SUCCESS,
             width=20
         )
         save_btn.pack(side="right")
-        
+
         # Focus on save button
         save_btn.focus_set()
     
@@ -267,16 +277,18 @@ class ImprovedTransactionDialog:
         try:
             # Load categories
             categories = self.category_model.get_all_categories()
-            self.categories = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
-            category_names = [""] + list(self.categories.keys())  # Empty option first
+            self.categories = {cat['name']: cat['id'] for cat in categories}
+
+            # Initialize category list (will be filtered by type when type is selected)
+            category_names = sorted(self.categories.keys())
             self.category_combo.config(values=category_names)
-            
+
             # Load accounts
             accounts = self.account_model.get_all_accounts()
             self.accounts = {f"{acc['name']} ({acc['type']})": acc['id'] for acc in accounts}
             account_names = list(self.accounts.keys())
             self.account_combo.config(values=account_names)
-            
+
         except Exception as e:
             self.error_var.set(f"Error loading data: {str(e)}")
     
@@ -422,7 +434,100 @@ class ImprovedTransactionDialog:
             self.error_var.set(str(e))
         except Exception as e:
             self.error_var.set(f"Failed to save transaction: {str(e)}")
-    
+
+    def _on_type_change(self):
+        """Handle transaction type change - update category list"""
+        try:
+            transaction_type = self.type_var.get()
+            self.category_var.set("")  # Clear current selection
+            self._update_category_list_by_type(transaction_type)
+            self.category_combo.focus()
+        except Exception as e:
+            print(f"Error on type change: {e}")
+
+    def _update_category_list_by_type(self, transaction_type):
+        """Update category list based on transaction type"""
+        try:
+            categories = self.category_model.get_all_categories()
+
+            # Filter categories by type
+            filtered_categories = []
+            for cat in categories:
+                if cat['type'].lower() == transaction_type.lower():
+                    filtered_categories.append(cat['name'])
+
+            filtered_categories.sort()
+            self.category_combo['values'] = filtered_categories
+        except Exception as e:
+            print(f"Error updating category list: {e}")
+
+    def _on_category_search(self):
+        """Handle category search with case-insensitive matching"""
+        try:
+            search_text = self.category_combo.get().strip()
+            transaction_type = self.type_var.get()
+
+            # Get all categories
+            categories = self.category_model.get_all_categories()
+
+            # Filter by type if type is selected
+            available_categories = []
+            if transaction_type:
+                for cat in categories:
+                    if cat['type'].lower() == transaction_type.lower():
+                        available_categories.append(cat['name'])
+            else:
+                available_categories = [cat['name'] for cat in categories]
+
+            if not search_text:
+                self.category_combo['values'] = sorted(available_categories)
+            else:
+                # Case-insensitive search with three levels
+                search_lower = search_text.lower()
+                filtered = []
+
+                # First: Exact matches (case-insensitive)
+                for cat in available_categories:
+                    if cat.lower() == search_lower:
+                        filtered.append(cat)
+
+                # Second: Starts with matches
+                for cat in available_categories:
+                    if cat.lower().startswith(search_lower) and cat not in filtered:
+                        filtered.append(cat)
+
+                # Third: Contains matches
+                for cat in available_categories:
+                    if search_lower in cat.lower() and cat not in filtered:
+                        filtered.append(cat)
+
+                self.category_combo['values'] = filtered
+
+                # Auto-select if only one match
+                if len(filtered) == 1:
+                    self.category_combo.set(filtered[0])
+        except Exception as e:
+            print(f"Error in category search: {e}")
+
+    def _on_category_dropdown_click(self):
+        """Handle category dropdown click to show filtered categories"""
+        try:
+            transaction_type = self.type_var.get()
+            categories = self.category_model.get_all_categories()
+
+            # Filter by type if type is selected
+            if transaction_type:
+                filtered_categories = []
+                for cat in categories:
+                    if cat['type'].lower() == transaction_type.lower():
+                        filtered_categories.append(cat['name'])
+                self.category_combo['values'] = sorted(filtered_categories)
+            else:
+                all_categories = sorted([cat['name'] for cat in categories])
+                self.category_combo['values'] = all_categories
+        except Exception as e:
+            print(f"Error in category dropdown click: {e}")
+
     def cancel(self):
         """Cancel the dialog"""
         self.result = None

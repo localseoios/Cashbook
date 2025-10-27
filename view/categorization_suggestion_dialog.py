@@ -230,17 +230,17 @@ class CategorizationSuggestionDialog:
         row1.pack(fill="x")
 
         date_text = transaction.get('date', 'N/A')
-        ttk.Label(row1, text=f"📅 {date_text}", font=("Segoe UI", 9, "bold")).pack(side="left")
+        ttk.Label(row1, text=f"Date: {date_text}", font=("Segoe UI", 9, "bold")).pack(side="left")
 
         amount = transaction.get('amount', 0)
-        ttk.Label(row1, text=f"💰 ${amount:,.2f}", font=("Segoe UI", 9, "bold"), foreground="darkgreen").pack(side="right")
+        ttk.Label(row1, text=f"${amount:,.2f}", font=("Segoe UI", 9, "bold"), foreground="darkgreen").pack(side="right")
 
         # Second row: Type (if available)
         transaction_type = transaction.get('type', '')
         if transaction_type:
             type_frame = ttk.Frame(details_frame)
             type_frame.pack(fill="x", pady=(2, 0))
-            ttk.Label(type_frame, text=f"🏷️ Type: {transaction_type}", font=("Segoe UI", 8), foreground="blue").pack(anchor="w")
+            ttk.Label(type_frame, text=f"Type: {transaction_type}", font=("Segoe UI", 8), foreground="blue").pack(anchor="w")
 
         # Third row: Description (with better wrapping)
         desc = transaction.get('description', 'N/A')
@@ -249,7 +249,7 @@ class CategorizationSuggestionDialog:
 
         desc_frame = ttk.Frame(details_frame)
         desc_frame.pack(fill="x", pady=(2, 0))
-        ttk.Label(desc_frame, text=f"📝 {desc}", font=("Segoe UI", 9), wraplength=400).pack(anchor="w")
+        ttk.Label(desc_frame, text=f"Description: {desc}", font=("Segoe UI", 9), wraplength=400).pack(anchor="w")
 
         # Fourth row: Similarity score with better visualization
         similarity = transaction.get('similarity_score', 0)
@@ -261,91 +261,195 @@ class CategorizationSuggestionDialog:
         # Color code similarity
         if similarity >= 0.9:
             color = "darkgreen"
-            icon = "🟢"
+            status = "High"
         elif similarity >= 0.75:
             color = "orange"
-            icon = "🟡"
+            status = "Medium"
         else:
             color = "red"
-            icon = "🔴"
+            status = "Low"
 
         similarity_frame = ttk.Frame(details_frame)
         similarity_frame.pack(fill="x", pady=(2, 0))
-        similarity_text = f"{icon} Similarity: {similarity_percent:.1f}%"
+        similarity_text = f"Similarity: {similarity_percent:.1f}% ({status})"
         ttk.Label(similarity_frame, text=similarity_text, font=("Segoe UI", 8, "bold"), foreground=color).pack(anchor="w")
         
     def create_categorization_options(self, parent):
         """Create categorization options"""
-        options_frame = ttk.LabelFrame(parent, text="🏷️ Categorization Options", padding=15)
+        options_frame = ttk.LabelFrame(parent, text="Categorization Options", padding=15)
         options_frame.pack(fill="x")
-        
+
         # Category selection
         category_frame = ttk.Frame(options_frame)
         category_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(category_frame, text="Select Category:", font=("Segoe UI", 11, "bold")).pack(side="left")
-        
-        # Category dropdown
-        category_names = [cat['name'] for cat in self.available_categories]
-        category_combo = ttk.Combobox(
-            category_frame, 
+
+        ttk.Label(category_frame, text="Select Category:", font=("Segoe UI", 11, "bold")).pack(anchor="w")
+
+        # Enhanced searchable category dropdown
+        search_frame = ttk.Frame(category_frame)
+        search_frame.pack(fill="x", pady=(5, 0))
+
+        # Category dropdown with search functionality
+        self.category_names = [cat['name'] for cat in self.available_categories]
+        self.filtered_categories = self.category_names.copy()
+
+        self.category_combo = ttk.Combobox(
+            search_frame,
             textvariable=self.selected_category,
-            values=category_names,
-            state="readonly",
-            width=30
+            values=self.filtered_categories,
+            width=40,
+            font=("Segoe UI", 10)
         )
-        category_combo.pack(side="left", padx=(10, 0))
-        
+        self.category_combo.pack(side="left", fill="x", expand=True)
+
+        # Bind events for search functionality
+        self.category_combo.bind('<KeyRelease>', self.on_category_search)
+        self.category_combo.bind('<Button-1>', self.on_category_click)
+
+        # Add category button
+        add_cat_btn = ttk.Button(
+            search_frame,
+            text="New Category",
+            command=self.add_new_category,
+            bootstyle="outline",
+            width=12
+        )
+        add_cat_btn.pack(side="right", padx=(10, 0))
+
+        # Search hint
+        hint_label = ttk.Label(
+            category_frame,
+            text="Tip: Type to search categories (e.g., type 'i' to see categories starting with 'i')",
+            font=("Segoe UI", 8),
+            foreground="gray"
+        )
+        hint_label.pack(anchor="w", pady=(3, 0))
+
         # Auto-rule option
         rule_frame = ttk.Frame(options_frame)
-        rule_frame.pack(fill="x")
-        
+        rule_frame.pack(fill="x", pady=(15, 0))
+
         rule_checkbox = ttk.Checkbutton(
             rule_frame,
-            text="🤖 Create automatic rule for future similar transactions",
+            text="Create automatic rule for future similar transactions",
             variable=self.create_rule_var,
             bootstyle=SUCCESS
         )
         rule_checkbox.pack(side="left")
-        
+
         # Info about auto-rule
         info_label = ttk.Label(
             rule_frame,
-            text="(Recommended - saves time for future transactions)",
+            text="(Recommended - saves time for future imports)",
             font=("Segoe UI", 8),
             foreground="gray"
         )
         info_label.pack(side="left", padx=(10, 0))
-        
+
+    def on_category_search(self, event):
+        """Handle category search as user types"""
+        try:
+            search_text = self.category_combo.get().lower()
+
+            # Filter categories based on search text
+            if search_text:
+                self.filtered_categories = [
+                    cat for cat in self.category_names
+                    if cat.lower().startswith(search_text)
+                ]
+            else:
+                self.filtered_categories = self.category_names.copy()
+
+            # Update combobox values
+            self.category_combo['values'] = self.filtered_categories
+
+            # If only one match, auto-select it
+            if len(self.filtered_categories) == 1:
+                self.selected_category.set(self.filtered_categories[0])
+
+        except Exception as e:
+            print(f"Error in category search: {e}")
+
+    def on_category_click(self, event):
+        """Handle category dropdown click"""
+        try:
+            # Reset to show all categories when clicked
+            self.filtered_categories = self.category_names.copy()
+            self.category_combo['values'] = self.filtered_categories
+        except Exception as e:
+            print(f"Error in category click: {e}")
+
+    def add_new_category(self):
+        """Add a new category"""
+        try:
+            from tkinter import simpledialog
+
+            # Get category name
+            category_name = simpledialog.askstring(
+                "New Category",
+                "Enter category name:",
+                parent=self.dialog
+            )
+
+            if category_name and category_name.strip():
+                category_name = category_name.strip()
+
+                # Check if category already exists
+                if category_name in self.category_names:
+                    messagebox.showwarning("Category Exists", f"Category '{category_name}' already exists.")
+                    return
+
+                # Add to database
+                category_id = self.auto_categorization_service.category_model.add_category(category_name)
+
+                # Update local lists
+                self.category_names.append(category_name)
+                self.filtered_categories = self.category_names.copy()
+                self.category_combo['values'] = self.filtered_categories
+
+                # Select the new category
+                self.selected_category.set(category_name)
+
+                # Update available categories
+                self.available_categories.append({'id': category_id, 'name': category_name})
+
+                messagebox.showinfo("Success", f"Category '{category_name}' created successfully!")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to create category: {str(e)}")
+
     def create_buttons(self, parent):
         """Create dialog buttons"""
         button_frame = ttk.Frame(parent)
         button_frame.pack(fill="x", pady=(20, 0))
-        
+
         # Left side - Skip button
         ttk.Button(
             button_frame,
-            text="⏭️ Skip for Now",
+            text="Skip for Now",
             command=self.skip_categorization,
-            bootstyle=SECONDARY
+            bootstyle=SECONDARY,
+            width=12
         ).pack(side="left")
-        
+
         # Right side - Action buttons
         right_buttons = ttk.Frame(button_frame)
         right_buttons.pack(side="right")
-        
+
         ttk.Button(
             right_buttons,
-            text="❌ Cancel",
+            text="Cancel",
             command=self.cancel_dialog,
-            bootstyle=DANGER
+            bootstyle=DANGER,
+            width=10
         ).pack(side="left", padx=(0, 10))
-        
+
         ttk.Button(
             right_buttons,
-            text="✅ Apply Categorization",
+            text="Apply Categorization",
             command=self.apply_categorization,
-            bootstyle=SUCCESS
+            bootstyle=SUCCESS,
+            width=18
         ).pack(side="left")
         
     def initialize_selection(self):

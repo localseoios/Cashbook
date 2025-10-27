@@ -231,13 +231,105 @@ class AutoCategorizationService:
                 target_transaction = self._get_transaction_by_id(target_transaction_id)
                 if target_transaction:
                     if rule_pattern:
-                        self._create_custom_rule(rule_pattern, category_id)
+                        rule_id = self._create_custom_rule(rule_pattern, category_id)
                     else:
-                        self._create_auto_rule(target_transaction, category_id)
-                        
+                        rule_id = self._create_enhanced_auto_rule(target_transaction, category_id)
+
+                    if rule_id:
+                        print(f"Successfully created automatic rule ID {rule_id} for future similar transactions")
+                    else:
+                        print("Warning: Failed to create automatic rule - future imports may require manual categorization")
+
+            print(f"Applied categorization: {len(similar_transaction_ids) + 1} transactions updated, rule created: {create_rule}")
+
         except Exception as e:
             raise Exception(f"Error applying categorization choice: {str(e)}")
-    
+
+    def _create_enhanced_auto_rule(self, transaction_data: Dict, category_id: int):
+        """
+        Create an enhanced automatic rule that will be properly saved and applied to future imports.
+        Returns the rule ID if successful, None if failed.
+        """
+        try:
+            description = str(transaction_data.get('description', '')).strip()
+            transaction_type = str(transaction_data.get('type', '')).strip()
+
+            if not description and not transaction_type:
+                print("Warning: No description or type available for rule creation")
+                return None
+
+            # Create multiple rules for better matching
+            rules_created = []
+
+            # Rule 1: Based on transaction type (primary for QIF imports)
+            if transaction_type and len(transaction_type) >= 3:
+                try:
+                    rule_name = f"Auto-Rule: {transaction_type}"
+                    rule_id = self.rules_engine.add_rule(
+                        name=rule_name,
+                        pattern=transaction_type,
+                        category_id=category_id,
+                        is_regex=False,
+                        is_case_sensitive=False,
+                        priority=10  # High priority for type-based rules
+                    )
+                    if rule_id:
+                        rules_created.append(rule_id)
+                        print(f"Created type-based rule: '{transaction_type}' -> category {category_id}")
+                except Exception as e:
+                    print(f"Failed to create type-based rule: {e}")
+
+            # Rule 2: Based on description keywords
+            if description and len(description) >= 5:
+                try:
+                    # Extract meaningful keywords from description
+                    keywords = self._extract_keywords(description)
+                    if keywords:
+                        # Use the most significant keyword
+                        main_keyword = keywords[0]
+                        rule_name = f"Auto-Rule: {main_keyword}"
+                        rule_id = self.rules_engine.add_rule(
+                            name=rule_name,
+                            pattern=main_keyword,
+                            category_id=category_id,
+                            is_regex=False,
+                            is_case_sensitive=False,
+                            priority=5  # Medium priority for description-based rules
+                        )
+                        if rule_id:
+                            rules_created.append(rule_id)
+                            print(f"Created description-based rule: '{main_keyword}' -> category {category_id}")
+                except Exception as e:
+                    print(f"Failed to create description-based rule: {e}")
+
+            # Return the first successful rule ID
+            return rules_created[0] if rules_created else None
+
+        except Exception as e:
+            print(f"Error creating enhanced auto rule: {e}")
+            return None
+
+    def _extract_keywords(self, description: str) -> List[str]:
+        """Extract meaningful keywords from transaction description"""
+        try:
+            # Clean and normalize description
+            desc = description.upper().strip()
+
+            # Remove common noise words
+            noise_words = {'THE', 'AND', 'OR', 'AT', 'TO', 'FROM', 'FOR', 'WITH', 'BY', 'IN', 'ON', 'OF'}
+
+            # Split into words and filter
+            words = [word.strip() for word in desc.split() if len(word.strip()) >= 3]
+            keywords = [word for word in words if word not in noise_words]
+
+            # Sort by length (longer words are usually more specific)
+            keywords.sort(key=len, reverse=True)
+
+            return keywords[:3]  # Return top 3 keywords
+
+        except Exception:
+            return []
+
     def _create_auto_rule(self, transaction_data: Dict, category_id: int):
         """Create an intelligent automatic rule based on transaction data"""
         try:

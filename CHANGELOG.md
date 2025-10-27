@@ -1,5 +1,144 @@
 # Cashbook Application Update Log
 
+## October 27, 2025 - Version 3.13.24
+
+# Changelog - Transaction Screen UI Improvements & Professional Interface
+
+**Transaction Dialog Enhancements**
+
+- **REMOVED: All Emoji Icons** - Eliminated emoji icons for professional, business-appropriate interface
+
+  - Removed emoji from dialog titles, labels, buttons, and status messages
+  - Clean, modern appearance suitable for accounting software
+  - Consistent with previous improvements to split dialog and other screens
+
+- **ENHANCED: Case-Insensitive Category Search** - Implemented intelligent category search in transaction dialog
+
+  - Type "inventory" to match "Inventory" (case-insensitive)
+  - Smart three-level matching: Exact → Starts with → Contains
+  - Auto-select if only one match found
+  - Real-time search as user types
+
+- **IMPROVED: Category Combobox UI** - Changed from read-only to editable with search capability
+
+  - Changed state from "readonly" to "normal" for searchable dropdown
+  - Proper event bindings for KeyRelease and dropdown click events
+  - Better layout with responsive frame configuration
+  - Increased width for better visibility
+
+- **ADDED: Type-Based Category Filtering** - Categories automatically filter by transaction type
+
+  - When user selects "Income", only income categories shown
+  - When user selects "Expense", only expense categories shown
+  - When user selects "Transfer", all categories shown
+  - Category field clears when type changes
+  - Focus automatically moves to category field
+
+- **ENHANCED: User Experience** - Professional interface improvements
+  - Keyboard shortcuts: Tab navigation, Enter to confirm
+  - Real-time search results with visual feedback
+  - Clear error messages and validation
+  - Responsive layout that adapts to content
+
+**Technical Implementation**
+
+- **New Methods Added**:
+
+  - `_on_type_change()` - Handles transaction type change and updates category list
+  - `_update_category_list_by_type()` - Filters categories by transaction type
+  - `_on_category_search()` - Implements case-insensitive search with smart matching
+  - `_on_category_dropdown_click()` - Shows filtered categories when dropdown clicked
+
+- **Data Structure Updates**:
+
+  - Simplified category storage from "Name (Type)" format to just "Name"
+  - Categories automatically filtered by type when needed
+  - Proper category ID mapping maintained
+
+- **Event Bindings**:
+  - `<KeyRelease>` for real-time search
+  - `<Button-1>` for dropdown click handling
+  - `<<ComboboxSelected>>` for type change detection
+
+**Files Modified**
+
+- `view/improved_transaction_dialog.py` - Complete UI improvements and search implementation
+
+**Testing**
+
+- ✅ Application runs without errors
+- ✅ No syntax or diagnostic issues
+- ✅ Case-insensitive search works correctly
+- ✅ Type-based filtering functions properly
+- ✅ All improvements integrated seamlessly
+
+## October 24, 2025 - Version 3.13.23
+
+# Changelog - Enhanced Set Category Dialog with Smart Matching & Modern UI
+
+**Major Transaction Management Improvements**
+
+- **ENHANCED: Set Category Dialog** - Completely redesigned with intelligent search and modern UI
+
+  - **Smart Case-Insensitive Search**: Type "insurance", "Insurance", or "INSURANCE" - all work perfectly
+  - **Multi-Level Matching**: Exact matches → Starts with → Contains (comprehensive search)
+  - **Enhanced Auto-Selection**: Single match auto-selected, exact matches prioritized
+  - **Modern Professional UI**: Larger dialog (550x400) with clear sections and better spacing
+  - **Detailed Transaction Info**: Shows date, type, amount, current category, and description
+  - **Visual Search Tips**: Clear instructions with examples for non-technical users
+  - **Keyboard Shortcuts**: Enter = Apply, Escape = Cancel for power users
+  - **Immediate Visual Feedback**: Transaction table updates instantly without full reload
+
+- **FIXED: Critical Bugs** - Resolved NameError and matching issues
+
+  - **NameError Fix**: Corrected `category_combo` reference error in add new category function
+  - **Case-Insensitive Matching**: Categories match regardless of typing case
+  - **Enhanced Error Handling**: Better error messages and validation
+  - **Improved Category Creation**: Seamless new category addition from dialog
+
+- **IMPROVED: User Experience** - Professional interface for non-technical users
+  - **Modern Dialog Design**: Professional styling with icons and clear sections
+  - **Enhanced Button Layout**: Styled buttons with icons and better spacing
+  - **Smart Instructions**: Context-aware tips and examples
+  - **Keyboard Navigation**: Full keyboard support for efficient operation
+  - **Visual Feedback**: Clear status updates without popup interruptions
+
+## October 20, 2025 - Version 3.13.21
+
+# Changelog - Smart Categorization & Import System Enhancements
+
+**Major Import & Categorization Improvements**
+
+- **ENHANCED: Smart Categorization Assistant** - Completely redesigned for non-technical users
+
+  - **Searchable Category Dropdown**: Type to filter categories (e.g., type "i" to see categories starting with "i")
+  - **Real-time Search**: Categories filter as you type for faster selection
+  - **Add New Category**: Create categories directly from the categorization dialog
+  - **Professional UI**: Removed all emojis for clean, business-appropriate interface
+  - **User-Friendly**: Simplified interface with clear instructions and hints
+
+- **FIXED: Automatic Rule Persistence** - Rules now save properly and apply to future imports
+
+  - **Enhanced Rule Creation**: Multiple rule types created for better matching accuracy
+  - **Type-Based Rules**: Primary rules based on QIF transaction types (high priority)
+  - **Description-Based Rules**: Secondary rules based on transaction description keywords
+  - **Persistent Storage**: Rules properly saved to database and applied automatically
+  - **Future Import Support**: Created rules automatically categorize similar transactions in subsequent imports
+
+- **ENHANCED: Duplicate Detection System** - Prevents importing the same data multiple times
+
+  - **Bulk Duplicate Detection**: Checks entire import file before processing
+  - **Session Duplicate Detection**: Prevents duplicates within the same import file
+  - **Exact Match Detection**: Identifies transactions already in database
+  - **Smart Import Prevention**: Shows "data is already in" message for complete duplicate files
+  - **User Choice**: Option to proceed with only new transactions when partial duplicates found
+
+- **IMPROVED: Import User Experience** - Streamlined for non-technical users
+  - **Clear Duplicate Reports**: Detailed breakdown of duplicate detection results
+  - **Informed Decisions**: Users see exactly what will be imported before confirmation
+  - **Progress Feedback**: Clear status updates during duplicate checking and import
+  - **Error Prevention**: Prevents accidental re-import of same data files
+
 ## October 7, 2025 - Version 3.13.20
 
 # Changelog - Currency Parsing Fix and UI Improvements

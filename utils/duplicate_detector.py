@@ -7,11 +7,12 @@ from difflib import SequenceMatcher
 class DuplicateDetector:
     """
     Advanced duplicate detection for bank statement imports
-    Uses multiple algorithms to identify potential duplicates
+    Uses multiple algorithms to identify potential duplicates and prevent re-importing same data
     """
-    
+
     def __init__(self, db_path):
         self.db_path = db_path
+        self.import_session_hashes = set()  # Track hashes for current import session
     
     def generate_transaction_hash(self, date, amount, description, account_id):
         """
@@ -47,12 +48,94 @@ class DuplicateDetector:
             
             duplicates = cursor.fetchall()
             return len(duplicates) > 0, duplicates
-            
+
         except sqlite3.Error as e:
             raise Exception(f"Error checking for exact duplicates: {str(e)}")
         finally:
             if conn:
                 conn.close()
+
+    def check_import_session_duplicate(self, date, amount, description, account_id):
+        """
+        Check if this transaction was already processed in the current import session
+        """
+        transaction_hash = self.generate_transaction_hash(date, amount, description, account_id)
+
+        if transaction_hash in self.import_session_hashes:
+            return True, "Already processed in this import session"
+
+        # Add to session tracking
+        self.import_session_hashes.add(transaction_hash)
+        return False, None
+
+    def reset_import_session(self):
+        """Reset the import session tracking"""
+        self.import_session_hashes.clear()
+
+    def check_bulk_import_duplicates(self, transactions, account_id):
+        """
+        Check for duplicates in a bulk import operation
+        Returns: (clean_transactions, duplicate_report)
+        """
+        clean_transactions = []
+        duplicate_report = {
+            'total_transactions': len(transactions),
+            'exact_duplicates': [],
+            'session_duplicates': [],
+            'potential_duplicates': [],
+            'clean_count': 0
+        }
+
+        # Reset session tracking for new import
+        self.reset_import_session()
+
+        for i, transaction in enumerate(transactions):
+            try:
+                date = transaction.get('date')
+                amount = transaction.get('amount')
+                description = transaction.get('description', '')
+
+                # Check session duplicates first (within this import)
+                is_session_dup, session_msg = self.check_import_session_duplicate(date, amount, description, account_id)
+                if is_session_dup:
+                    duplicate_report['session_duplicates'].append({
+                        'index': i,
+                        'transaction': transaction,
+                        'reason': session_msg
+                    })
+                    continue
+
+                # Check exact duplicates in database
+                is_exact_dup, exact_dups = self.check_exact_duplicate(date, amount, description, account_id)
+                if is_exact_dup:
+                    duplicate_report['exact_duplicates'].append({
+                        'index': i,
+                        'transaction': transaction,
+                        'existing_transactions': exact_dups
+                    })
+                    continue
+
+                # Check fuzzy duplicates
+                potential_dups = self.check_fuzzy_duplicates(date, amount, description, account_id)
+                if potential_dups[0] and len(potential_dups[1]) > 0:
+                    duplicate_report['potential_duplicates'].append({
+                        'index': i,
+                        'transaction': transaction,
+                        'similar_transactions': potential_dups[1]
+                    })
+                    # Still add to clean transactions for user review
+
+                # Add to clean transactions
+                clean_transactions.append(transaction)
+                duplicate_report['clean_count'] += 1
+
+            except Exception as e:
+                print(f"Error checking transaction {i}: {e}")
+                # Add to clean transactions if error occurs
+                clean_transactions.append(transaction)
+                duplicate_report['clean_count'] += 1
+
+        return clean_transactions, duplicate_report
     
     def check_fuzzy_duplicates(self, date, amount, description, account_id, 
                               date_tolerance_days=2, amount_tolerance_percent=0.01,

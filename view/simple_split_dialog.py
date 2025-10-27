@@ -392,10 +392,10 @@ class SimpleSplitDialog:
         # Professional styling
         line_dialog.configure(bg='#ffffff')
 
-        # Center the dialog with optimized size
+        # Center the dialog with increased size for better visibility
         line_dialog.update_idletasks()
-        width = 500
-        height = 400
+        width = 600
+        height = 500
         x = (line_dialog.winfo_screenwidth() // 2) - (width // 2)
         y = (line_dialog.winfo_screenheight() // 2) - (height // 2)
         line_dialog.geometry(f"{width}x{height}+{x}+{y}")
@@ -433,13 +433,13 @@ class SimpleSplitDialog:
         type_frame = ttk.Frame(form_frame)
         type_frame.grid(row=0, column=1, sticky="ew", pady=(0, 10))
 
-        # Clean radio buttons
+        # Clean radio buttons with command to auto-filter categories
         income_radio = ttk.Radiobutton(type_frame, text="Income", variable=type_var,
-                                     value="income")
+                                     value="income", command=lambda: self._update_category_filter_on_type_change(category_combo, type_var))
         income_radio.pack(side="left", padx=(0, 15))
 
         expense_radio = ttk.Radiobutton(type_frame, text="Expense", variable=type_var,
-                                      value="expense")
+                                      value="expense", command=lambda: self._update_category_filter_on_type_change(category_combo, type_var))
         expense_radio.pack(side="left")
 
         # Row 1: Amount
@@ -465,34 +465,21 @@ class SimpleSplitDialog:
         category_frame.grid(row=2, column=1, sticky="ew", pady=(0, 10))
         category_frame.columnconfigure(0, weight=1)
 
-        # Category combobox
+        # Category combobox with case-insensitive search
         category_combo = ttk.Combobox(category_frame, textvariable=category_var,
                                     values=self.all_categories, font=("Segoe UI", 10),
                                     width=25, state="normal")
         category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
 
+        # Bind events for case-insensitive search and auto-filtering by type
+        category_combo.bind('<KeyRelease>', lambda e: self._on_category_search(category_combo, type_var))
+        category_combo.bind('<Button-1>', lambda e: self._on_category_dropdown_click(category_combo, type_var))
+
         # Add new category button
-        add_cat_btn = ttk.Button(category_frame, text="New", width=6,
+        add_cat_btn = ttk.Button(category_frame, text="New Category", width=12,
                                command=lambda: self.add_new_category(category_var),
                                bootstyle="primary-outline")
         add_cat_btn.grid(row=0, column=1)
-
-        # Category filter buttons
-        filter_frame = ttk.Frame(category_frame)
-        filter_frame.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(5, 0))
-
-        ttk.Label(filter_frame, text="Filters:", font=("Segoe UI", 8),
-                 foreground="gray").pack(side="left", padx=(0, 8))
-
-        ttk.Button(filter_frame, text="Income", width=8,
-                  command=lambda: self.filter_categories(category_combo, "income"),
-                  bootstyle="success-outline").pack(side="left", padx=(0, 3))
-        ttk.Button(filter_frame, text="Expense", width=8,
-                  command=lambda: self.filter_categories(category_combo, "expense"),
-                  bootstyle="danger-outline").pack(side="left", padx=(0, 3))
-        ttk.Button(filter_frame, text="All", width=6,
-                  command=lambda: self.filter_categories(category_combo, "all"),
-                  bootstyle="secondary-outline").pack(side="left")
 
         # Row 3: Notes/Description
         notes_label = ttk.Label(form_frame, text="Notes:", font=("Segoe UI", 10, "bold"))
@@ -872,69 +859,174 @@ class SimpleSplitDialog:
         self.tree.tag_configure('totals', background='#f5f5f5', font=("Segoe UI", 10, "bold"))
         self.tree.item(totals_item, tags=('totals',))
 
-    def filter_categories(self, combo_widget, filter_type):
-        """Filter categories by type for better user experience"""
-        if filter_type == "income":
-            combo_widget['values'] = self.income_categories
-        elif filter_type == "expense":
-            combo_widget['values'] = self.expense_categories
-        else:  # "all"
-            combo_widget['values'] = self.all_categories
+    def _on_category_search(self, combo_widget, type_var):
+        """Handle category search with case-insensitive matching and type filtering"""
+        try:
+            search_text = combo_widget.get().strip()
+            transaction_type = type_var.get()
+
+            # Get categories based on transaction type
+            if transaction_type == "income":
+                available_categories = self.income_categories
+            elif transaction_type == "expense":
+                available_categories = self.expense_categories
+            else:
+                available_categories = self.all_categories
+
+            if not search_text:
+                # Show all categories of the selected type if search is empty
+                combo_widget['values'] = available_categories
+            else:
+                # Case-insensitive search
+                search_lower = search_text.lower()
+                filtered = []
+
+                # First: Exact matches (case-insensitive)
+                for cat in available_categories:
+                    if cat.lower() == search_lower:
+                        filtered.append(cat)
+
+                # Second: Starts with matches (case-insensitive)
+                for cat in available_categories:
+                    if cat.lower().startswith(search_lower) and cat not in filtered:
+                        filtered.append(cat)
+
+                # Third: Contains matches (case-insensitive)
+                for cat in available_categories:
+                    if search_lower in cat.lower() and cat not in filtered:
+                        filtered.append(cat)
+
+                combo_widget['values'] = filtered
+
+                # Auto-select if only one match
+                if len(filtered) == 1:
+                    combo_widget.set(filtered[0])
+        except Exception as e:
+            print(f"Error in category search: {e}")
+
+    def _on_category_dropdown_click(self, combo_widget, type_var):
+        """Handle category dropdown click to show filtered categories"""
+        try:
+            transaction_type = type_var.get()
+
+            # Show categories based on transaction type
+            if transaction_type == "income":
+                combo_widget['values'] = self.income_categories
+            elif transaction_type == "expense":
+                combo_widget['values'] = self.expense_categories
+            else:
+                combo_widget['values'] = self.all_categories
+        except Exception as e:
+            print(f"Error in category dropdown click: {e}")
+
+    def _update_category_filter_on_type_change(self, combo_widget, type_var):
+        """Update category filter when transaction type is changed"""
+        try:
+            transaction_type = type_var.get()
+
+            # Clear current selection
+            combo_widget.set("")
+
+            # Update available categories based on type
+            if transaction_type == "income":
+                combo_widget['values'] = self.income_categories
+            elif transaction_type == "expense":
+                combo_widget['values'] = self.expense_categories
+            else:
+                combo_widget['values'] = self.all_categories
+
+            # Focus on category field for user convenience
+            combo_widget.focus()
+        except Exception as e:
+            print(f"Error updating category filter: {e}")
 
     def add_new_category(self, category_var):
-        """Add a new category on the fly"""
-        # Create a simple dialog for adding new category - INCREASED HEIGHT for buttons
+        """Add a new category on the fly with proper validation"""
+        # Create a simple dialog for adding new category
         cat_dialog = tk.Toplevel(self.dialog)
         cat_dialog.title("Add New Category")
         cat_dialog.transient(self.dialog)
         cat_dialog.grab_set()
+        cat_dialog.resizable(False, False)
 
-        # Center the dialog with increased height
+        # Center the dialog
         cat_dialog.update_idletasks()
-        width = 400
-        height = 250
+        width = 450
+        height = 280
         x = (cat_dialog.winfo_screenwidth() // 2) - (width // 2)
         y = (cat_dialog.winfo_screenheight() // 2) - (height // 2)
         cat_dialog.geometry(f"{width}x{height}+{x}+{y}")
 
-        frame = ttk.Frame(cat_dialog, padding=20)
-        frame.pack(fill="both", expand=True)
+        # Main frame with padding
+        main_frame = ttk.Frame(cat_dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Header
+        header_label = ttk.Label(main_frame, text="Create New Category",
+                                font=("Segoe UI", 12, "bold"))
+        header_label.pack(anchor="w", pady=(0, 15))
+
+        # Error message label
+        error_var = tk.StringVar()
+        error_label = ttk.Label(main_frame, textvariable=error_var,
+                               foreground="red", font=("Segoe UI", 9))
+        error_label.pack(anchor="w", pady=(0, 10))
+
+        # Form frame
+        form_frame = ttk.Frame(main_frame)
+        form_frame.pack(fill="x", pady=(0, 15))
+        form_frame.columnconfigure(1, weight=1)
 
         # Category name
-        ttk.Label(frame, text="Category Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(form_frame, text="Category Name:", font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
         name_var = tk.StringVar()
-        name_entry = ttk.Entry(frame, textvariable=name_var, width=30)
-        name_entry.pack(fill="x", pady=(0, 10))
+        name_entry = ttk.Entry(form_frame, textvariable=name_var, font=("Segoe UI", 10))
+        name_entry.grid(row=0, column=1, sticky="ew", pady=(0, 10))
         name_entry.focus()
 
         # Category type
-        ttk.Label(frame, text="Category Type:", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(form_frame, text="Category Type:", font=("Segoe UI", 10, "bold")).grid(
+            row=1, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
         type_var = tk.StringVar(value="expense")
-        type_frame = ttk.Frame(frame)
-        type_frame.pack(fill="x", pady=(0, 15))
+        type_frame = ttk.Frame(form_frame)
+        type_frame.grid(row=1, column=1, sticky="ew", pady=(0, 10))
 
-        ttk.Radiobutton(type_frame, text="💰 Income", variable=type_var, value="income").pack(side="left", padx=(0, 20))
-        ttk.Radiobutton(type_frame, text="💸 Expense", variable=type_var, value="expense").pack(side="left")
+        ttk.Radiobutton(type_frame, text="Income", variable=type_var,
+                       value="income").pack(side="left", padx=(0, 20))
+        ttk.Radiobutton(type_frame, text="Expense", variable=type_var,
+                       value="expense").pack(side="left")
 
-        # Buttons
-        btn_frame = ttk.Frame(frame)
-        btn_frame.pack(fill="x")
+        # Buttons frame
+        btn_frame = ttk.Frame(main_frame)
+        btn_frame.pack(fill="x", pady=(10, 0))
 
         def save_category():
+            """Save the new category with validation"""
+            error_var.set("")
             name = name_var.get().strip()
+
+            # Validation
             if not name:
-                messagebox.showerror("Error", "Please enter a category name")
+                error_var.set("Category name is required")
+                name_entry.focus()
                 return
 
-            if name in self.categories:
-                messagebox.showerror("Error", "Category already exists")
+            if len(name) > 100:
+                error_var.set("Category name must be less than 100 characters")
+                return
+
+            # Check for duplicates (case-insensitive)
+            if any(cat.lower() == name.lower() for cat in self.categories.keys()):
+                error_var.set(f"Category '{name}' already exists")
+                name_entry.focus()
                 return
 
             try:
-                # Create the category
+                # Create the category using the Category model
                 cat_id = self.category_model.create_category(name, type_var.get())
 
-                # Update local data
+                # Update local data structures
                 self.categories[name] = cat_id
                 if type_var.get() == "income":
                     self.income_categories.append(name)
@@ -943,22 +1035,39 @@ class SimpleSplitDialog:
                     self.expense_categories.append(name)
                     self.expense_categories.sort()
 
+                # Update all categories list
                 self.all_categories = sorted(self.categories.keys())
 
                 # Set the new category as selected
                 category_var.set(name)
 
-                messagebox.showinfo("Success", f"Category '{name}' created successfully!")
+                # Close dialog
                 cat_dialog.destroy()
 
+                # Show success message
+                messagebox.showinfo("Success", f"Category '{name}' created successfully!")
+
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to create category: {str(e)}")
+                error_var.set(f"Error creating category: {str(e)}")
+                print(f"Category creation error: {e}")
 
-        ttk.Button(btn_frame, text="💾 Save", command=save_category, bootstyle="success").pack(side="left", padx=(0, 10))
-        ttk.Button(btn_frame, text="❌ Cancel", command=cat_dialog.destroy, bootstyle="secondary").pack(side="left")
+        def cancel_dialog():
+            """Cancel without saving"""
+            cat_dialog.destroy()
 
-        # Bind Enter key to save
+        # Save button
+        save_btn = ttk.Button(btn_frame, text="Save", command=save_category,
+                             bootstyle="success", width=12)
+        save_btn.pack(side="right", padx=(5, 0))
+
+        # Cancel button
+        cancel_btn = ttk.Button(btn_frame, text="Cancel", command=cancel_dialog,
+                               bootstyle="secondary", width=12)
+        cancel_btn.pack(side="right")
+
+        # Keyboard shortcuts
         cat_dialog.bind('<Return>', lambda e: save_category())
+        cat_dialog.bind('<Escape>', lambda e: cancel_dialog())
 
 
 
