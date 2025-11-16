@@ -1219,17 +1219,44 @@ class ImportFrame(ResponsiveFrame):
 
         return ""
 
+    def _normalize_date_for_db(self, date_str):
+        """Normalize date to YYYY-MM-DD format for database storage"""
+        try:
+            from datetime import datetime
+
+            # Common input formats to try (prioritize DD/MM/YYYY for NZ/international)
+            formats = [
+                '%d/%m/%Y', '%d-%m-%Y', '%d.%m.%Y',  # DD/MM/YYYY variants
+                '%Y-%m-%d', '%Y/%m/%d',              # ISO formats
+                '%m/%d/%Y', '%m-%d-%Y',              # US formats
+                '%d/%m/%y', '%d-%m-%y',              # 2-digit year DD/MM
+                '%m/%d/%y', '%m-%d-%y'               # 2-digit year MM/DD
+            ]
+
+            for fmt in formats:
+                try:
+                    parsed_date = datetime.strptime(str(date_str), fmt)
+                    return parsed_date.strftime('%Y-%m-%d')
+                except ValueError:
+                    continue
+
+            # If all parsing fails, return original
+            return str(date_str)
+
+        except Exception:
+            return str(date_str)
+
     def format_date(self, date_str):
         """Format date string to consistent format - respects regional settings"""
         try:
             from datetime import datetime
             from model.application_settings import ApplicationSettings
-            
+
             # Get date format preference from settings
             try:
                 settings = ApplicationSettings()
                 date_format_setting = settings.get_setting('date_format', 'DD/MM/YYYY')
-                
+
                 # Map setting to output format
                 if 'DD/MM' in date_format_setting:
                     output_format = '%d/%m/%Y'
@@ -1240,7 +1267,7 @@ class ImportFrame(ResponsiveFrame):
             except:
                 # Default to DD/MM/YYYY for international users
                 output_format = '%d/%m/%Y'
-            
+
             # Already in preferred format
             if output_format == '%d/%m/%Y' and re.match(r'\d{1,2}/\d{1,2}/\d{4}', str(date_str)):
                 # Check if it's already DD/MM/YYYY by trying to parse
@@ -1249,7 +1276,7 @@ class ImportFrame(ResponsiveFrame):
                     return str(date_str)
                 except ValueError:
                     pass
-            
+
             # Common input formats to try (prioritize DD/MM/YYYY for NZ/international)
             formats = [
                 '%d/%m/%Y', '%d-%m-%Y', '%d.%m.%Y',  # DD/MM/YYYY variants
@@ -1258,17 +1285,17 @@ class ImportFrame(ResponsiveFrame):
                 '%d/%m/%y', '%d-%m-%y',              # 2-digit year DD/MM
                 '%m/%d/%y', '%m-%d-%y'               # 2-digit year MM/DD
             ]
-            
+
             for fmt in formats:
                 try:
                     parsed_date = datetime.strptime(str(date_str), fmt)
                     return parsed_date.strftime(output_format)
                 except ValueError:
                     continue
-            
+
             # If all parsing fails, return original
             return str(date_str)
-            
+
         except Exception:
             return str(date_str)
 
@@ -1409,6 +1436,9 @@ class ImportFrame(ResponsiveFrame):
                         income_str = transaction_row[6]
                         expense_str = transaction_row[7]
 
+                        # Normalize date to YYYY-MM-DD format for duplicate detection
+                        normalized_date = self._normalize_date_for_db(date_str)
+
                         amount = 0.0
                         if income_str:
                             amount = float(income_str.replace(',', ''))
@@ -1417,7 +1447,7 @@ class ImportFrame(ResponsiveFrame):
 
                         if amount != 0:
                             transactions_to_check.append({
-                                'date': date_str,
+                                'date': normalized_date,
                                 'amount': amount,
                                 'description': description,
                                 'row_index': i
@@ -1729,7 +1759,8 @@ class ImportFrame(ResponsiveFrame):
     def show_account_selection_dialog(self, accounts):
         """Show dialog for user to select account for import"""
         import tkinter as tk
-        from tkinter import ttk
+        from tkinter import messagebox
+        import ttkbootstrap as ttk
 
         # Create dialog
         dialog = tk.Toplevel(self)
@@ -1745,7 +1776,7 @@ class ImportFrame(ResponsiveFrame):
         y = (dialog.winfo_screenheight() // 2) - (400 // 2)
         dialog.geometry(f"500x400+{x}+{y}")
 
-        selected_account_id = None
+        selected_account_id = [None]  # Use list to avoid closure issues
 
         # Main frame
         main_frame = ttk.Frame(dialog, padding=20)
@@ -1757,17 +1788,17 @@ class ImportFrame(ResponsiveFrame):
         header_label.pack(pady=(0, 10))
 
         info_label = ttk.Label(main_frame,
-                              text="Choose which account to import the transactions into:",
+                              text="Double-click an account to import transactions:",
                               font=("Segoe UI", 10))
-        info_label.pack(pady=(0, 20))
+        info_label.pack(pady=(0, 15))
 
         # Account list frame
         list_frame = ttk.Labelframe(main_frame, text="Available Accounts", padding=10)
-        list_frame.pack(fill="both", expand=True, pady=(0, 20))
+        list_frame.pack(fill="both", expand=True)
 
         # Treeview for accounts
         columns = ("name", "type", "currency", "balance")
-        account_tree = ttk.Treeview(list_frame, columns=columns, show="headings", height=8)
+        account_tree = ttk.Treeview(list_frame, columns=columns, show="headings", height=10)
 
         # Configure columns
         account_tree.heading("name", text="Account Name")
@@ -1788,8 +1819,10 @@ class ImportFrame(ResponsiveFrame):
         scrollbar.pack(side="right", fill="y")
 
         # Populate accounts
+        # Store account ID mapping
+        account_id_map = {}
         for account in accounts:
-            balance = account.get('balance', 0.0)
+            balance = account.get('current_balance', account.get('balance', 0.0))
             balance_str = f"${balance:,.2f}" if balance else "$0.00"
 
             item = account_tree.insert("", "end", values=(
@@ -1798,49 +1831,49 @@ class ImportFrame(ResponsiveFrame):
                 account.get('currency', 'USD'),
                 balance_str
             ))
-            # Store account ID
-            account_tree.set(item, "account_id", account['id'])
+            # Store account ID in a mapping dictionary
+            account_id_map[item] = account['id']
 
-        # Button frame
-        button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x")
+        # Select first account by default
+        if account_tree.get_children():
+            first_item = account_tree.get_children()[0]
+            account_tree.selection_set(first_item)
+            account_tree.focus(first_item)
 
-        def on_select():
-            nonlocal selected_account_id
+        def on_double_click(event):
             selection = account_tree.selection()
-            if not selection:
-                messagebox.showwarning("No Selection", "Please select an account.")
-                return
+            if selection:
+                item = selection[0]
+                account_id = account_id_map.get(item)
+                if account_id is not None:
+                    selected_account_id[0] = account_id
+                    dialog.destroy()
 
-            # Get account ID from stored data
-            item = selection[0]
-            values = account_tree.item(item, "values")
-            # Find the account by name
-            account_name = values[0]
-            for account in accounts:
-                if account['name'] == account_name:
-                    selected_account_id = account['id']
-                    break
+        def on_key_press(event):
+            if event.keysym == 'Return':
+                selection = account_tree.selection()
+                if selection:
+                    item = selection[0]
+                    account_id = account_id_map.get(item)
+                    if account_id is not None:
+                        selected_account_id[0] = account_id
+                        dialog.destroy()
+            elif event.keysym == 'Escape':
+                dialog.destroy()
 
-            dialog.destroy()
+        # Bind events
+        account_tree.bind("<Double-1>", on_double_click)
+        account_tree.bind("<Return>", on_key_press)
+        dialog.bind("<Escape>", on_key_press)
 
-        def on_cancel():
-            nonlocal selected_account_id
-            selected_account_id = None
-            dialog.destroy()
-
-        # Buttons
-        cancel_btn = ttk.Button(button_frame, text="Cancel", command=on_cancel)
-        cancel_btn.pack(side="right", padx=(10, 0))
-
-        select_btn = ttk.Button(button_frame, text="Select Account", command=on_select,
-                               bootstyle="primary")
-        select_btn.pack(side="right")
-
-        # Double-click to select
-        account_tree.bind("<Double-1>", lambda e: on_select())
+        # Instruction label at bottom
+        instruction_label = ttk.Label(main_frame,
+                                     text="Tip: Double-click to select or press Enter. Press Escape to cancel.",
+                                     font=("Segoe UI", 9),
+                                     foreground="gray")
+        instruction_label.pack(pady=(10, 0))
 
         # Wait for dialog to close
         dialog.wait_window()
 
-        return selected_account_id
+        return selected_account_id[0]
