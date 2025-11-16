@@ -99,7 +99,7 @@ class CustomReportBuilder(ttk.Toplevel):
         title_label.pack(pady=(0, 20))
         
         # Create paned window for layout
-        paned_window = ttk.PanedWindow(main_frame, orient="horizontal")
+        paned_window = ttk.Panedwindow(main_frame, orient="horizontal")
         paned_window.pack(fill="both", expand=True)
         
         # Left panel - Available fields and tools

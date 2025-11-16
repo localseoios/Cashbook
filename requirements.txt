@@ -21,7 +21,7 @@ matplotlib>=3.10.1
 numpy>=2.2.5
 
 # Excel import support
-pandas>=1.0.0
+pandas>=2.0.0
 openpyxl>=3.0.0
 
 # QIF file import support
@@ -39,10 +39,15 @@ keyring>=24.2.0
 requests-oauthlib>=1.3.1
 tqdm>=4.66.0
 
-# Analytics Dependencies (kept for reporting features)
-pandas>=2.0.0
-numpy>=1.24.0
+# Analytics Dependencies
 scikit-learn>=1.3.0
+
+# Drag-and-drop support for Tkinter
+tkinterdnd2>=0.3.0
 
 # Packaging tools
 pyinstaller>=5.0.0
+
+# Optional utilities (if used)
+python-dotenv>=1.0.0
+pywin32>=305

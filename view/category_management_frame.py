@@ -60,7 +60,7 @@ class CategoryManagementFrame(ResponsiveFrame):
         
         delete_button = ttk.Button(button_frame, text="🗑️ Delete Category", command=self.delete_category, style="danger.TButton")
         delete_button.pack(side="left", padx=(8, 0))
-        
+
         # Category treeview
         columns = ("id", "name", "type", "usage")
         
@@ -130,11 +130,12 @@ class CategoryManagementFrame(ResponsiveFrame):
         self.category_tree.bind("<Double-1>", lambda event: self.edit_category())
         
         # Right side: Category details with modern styling
-        details_frame = ttk.Labelframe(content_frame, text="📋 Category Details", padding=15)
-        details_frame.pack(side="right", fill="both", expand=True)
-        
+        self.details_frame = ttk.Labelframe(content_frame, text="📋 Category Details", padding=15)
+        # Initially hidden - will be shown when toggle button is clicked
+        self.details_panel_visible = False
+
         # Category details form
-        form_frame = ttk.Frame(details_frame)
+        form_frame = ttk.Frame(self.details_frame)
         form_frame.pack(fill="both", expand=True)
         
         # Category name with icon
@@ -184,7 +185,19 @@ class CategoryManagementFrame(ResponsiveFrame):
         self.status_var = tk.StringVar(value="Ready")
         status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
         status_bar.pack(fill="x", pady=(10, 0))
-    
+
+    def show_details_panel(self):
+        """Show the details panel when add/edit is clicked"""
+        if not self.details_panel_visible:
+            self.details_frame.pack(side="right", fill="both", expand=True)
+            self.details_panel_visible = True
+
+    def hide_details_panel(self):
+        """Hide the details panel"""
+        if self.details_panel_visible:
+            self.details_frame.pack_forget()
+            self.details_panel_visible = False
+
     def load_categories(self):
         """Load categories into the treeview with enhanced styling"""
         # Clear existing items
@@ -264,14 +277,17 @@ class CategoryManagementFrame(ResponsiveFrame):
     
     def add_category(self):
         """Prepare form for adding a new category"""
+        # Show details panel
+        self.show_details_panel()
+
         # Clear form
         self.name_var.set("")
         self.type_var.set("expense")
         self.error_var.set("")
-        
+
         # Enable form
         self.enable_form(True)
-        
+
         # Set current operation
         self.current_operation = "add"
         self.current_category_id = None
@@ -283,7 +299,10 @@ class CategoryManagementFrame(ResponsiveFrame):
         if not selected:
             messagebox.showerror("Error", "Please select a category to edit")
             return
-        
+
+        # Show details panel
+        self.show_details_panel()
+
         # Get category ID
         category_id = self.category_tree.item(selected[0], "values")[0]
         
@@ -389,18 +408,24 @@ class CategoryManagementFrame(ResponsiveFrame):
             
             # Refresh category list
             self.load_categories()
-            
+
             # Disable form
             self.enable_form(False)
-            
+
+            # Hide details panel after successful save
+            self.hide_details_panel()
+
         except Exception as e:
             self.error_var.set(f"Error: {str(e)}")
     
     def cancel_edit(self):
         """Cancel the current edit operation"""
+        # Hide details panel
+        self.hide_details_panel()
+
         # Disable form
         self.enable_form(False)
-        
+
         # Clear error
         self.error_var.set("")
     

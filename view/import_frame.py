@@ -1416,10 +1416,13 @@ class ImportFrame(ResponsiveFrame):
                 messagebox.showerror("No Data", "No transaction data to import. Please select and preview a file first.")
                 return
 
-            # Get account for import first
+            # Get account for import first and store it
             account_id = self.get_account_for_import()
             if not account_id:
                 return
+
+            # Store the account ID to avoid asking again
+            self._selected_account_id = account_id
 
             # Perform duplicate detection before confirming import
             self.status_label.config(text="Checking for duplicates...")
@@ -1528,13 +1531,7 @@ class ImportFrame(ResponsiveFrame):
 
                         # Add transaction to database
                         if amount != 0:  # Only import non-zero transactions
-                            # Get account for import (ask user if needed)
-                            if not hasattr(self, '_selected_account_id'):
-                                self._selected_account_id = self.get_account_for_import()
-                                if self._selected_account_id is None:
-                                    messagebox.showinfo("Import Cancelled", "Import cancelled - no account selected.")
-                                    return
-
+                            # Use the account ID selected at the beginning
                             account_id = self._selected_account_id
 
                             # Determine actual income/expense type based on amount sign

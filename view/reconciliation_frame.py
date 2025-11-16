@@ -109,7 +109,7 @@ class ReconciliationFrame(ttk.Frame):
         self.workspace_frame.pack(fill="both", expand=True, pady=(0, 20))
 
         # Split into left and right panes
-        self.paned_window = ttk.PanedWindow(self.workspace_frame, orient="horizontal")
+        self.paned_window = ttk.Panedwindow(self.workspace_frame, orient="horizontal")
         self.paned_window.pack(fill="both", expand=True)
 
         # Left pane: Unreconciled transactions

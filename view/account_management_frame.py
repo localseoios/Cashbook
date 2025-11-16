@@ -61,66 +61,95 @@ class AccountManagementFrame(ttk.Frame):
         content_frame = ttk.Frame(main_frame)
         content_frame.pack(fill="both", expand=True)
 
-        # Left side: Account list
-        list_frame = ttk.Labelframe(content_frame, text="Accounts", padding=10)
+        # Left side: Account list with modern styling
+        list_frame = ttk.Labelframe(content_frame, text="💼 Accounts", padding=15)
         list_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
 
-        # Account list buttons
+        # Account list buttons with modern styling
         button_frame = ttk.Frame(list_frame)
-        button_frame.pack(fill="x", pady=(0, 10))
+        button_frame.pack(fill="x", pady=(0, 15))
 
-        add_button = ttk.Button(button_frame, text="Add Account", command=self.add_account,
-                               bootstyle=SUCCESS, width=15)
-        add_button.pack(side="left", padx=(0, 10))
+        add_button = ttk.Button(button_frame, text="➕ Add Account", command=self.add_account,
+                               bootstyle=SUCCESS)
+        add_button.pack(side="left", padx=(0, 8))
 
-        edit_button = ttk.Button(button_frame, text="Edit Selected", command=self.edit_account, width=15)
-        edit_button.pack(side="left", padx=(0, 10))
+        edit_button = ttk.Button(button_frame, text="✏️ Edit Account", command=self.edit_account,
+                                bootstyle=PRIMARY)
+        edit_button.pack(side="left", padx=4)
 
-        delete_button = ttk.Button(button_frame, text="Delete Selected", command=self.delete_account,
-                                  bootstyle=DANGER, width=15)
-        delete_button.pack(side="left")
+        delete_button = ttk.Button(button_frame, text="🗑️ Delete Account", command=self.delete_account,
+                                  bootstyle=DANGER)
+        delete_button.pack(side="left", padx=(8, 0))
 
-        # Account treeview
+        # Account treeview with enhanced styling like transaction table
         columns = ("id", "number", "name", "classification", "type", "currency", "balance")
 
         # Create a frame for the treeview and scrollbar
         tree_frame = ttk.Frame(list_frame)
         tree_frame.pack(fill="both", expand=True)
 
-        # Create the treeview
-        self.account_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=10)
+        # Configure modern treeview style (matching category management)
+        style = ttk.Style()
 
-        # Define headings with proper alignment
-        self.account_tree.heading("id", text="ID", anchor="center")
-        self.account_tree.heading("number", text="Number", anchor="w")
-        self.account_tree.heading("name", text="Account Name", anchor="w")
-        self.account_tree.heading("classification", text="Classification", anchor="w")
-        self.account_tree.heading("type", text="Type", anchor="w")
-        self.account_tree.heading("currency", text="Currency", anchor="center")
-        self.account_tree.heading("balance", text="Balance", anchor="e")
+        # Configure the main treeview style
+        style.configure("Accounts.Treeview",
+                       background="white",
+                       foreground="#333333",
+                       rowheight=25,
+                       fieldbackground="white",
+                       borderwidth=0)
 
-        # Define columns with better alignment and sizing
-        self.account_tree.column("id", width=50, minwidth=40, anchor="center", stretch=False)
-        self.account_tree.column("number", width=100, minwidth=80, anchor="w", stretch=False)
-        self.account_tree.column("name", width=180, minwidth=120, anchor="w", stretch=True)
-        self.account_tree.column("classification", width=120, minwidth=100, anchor="w", stretch=False)
-        self.account_tree.column("type", width=140, minwidth=120, anchor="w", stretch=True)
-        self.account_tree.column("currency", width=80, minwidth=60, anchor="center", stretch=False)
-        self.account_tree.column("balance", width=120, minwidth=100, anchor="e", stretch=False)
+        # Configure the heading style with bold font and modern colors
+        style.configure("Accounts.Treeview.Heading",
+                       font=("Segoe UI", 10, "bold"),
+                       borderwidth=1,
+                       relief="solid",
+                       background="#f8f9fa",
+                       foreground="#495057")
+
+        # Configure selection colors
+        style.map("Accounts.Treeview",
+                 background=[("selected", "#e3f2fd")],
+                 foreground=[("selected", "#1976d2")])
+
+        # Create the treeview with modern style
+        self.account_tree = ttk.Treeview(tree_frame, columns=columns, show="headings",
+                                        height=12, style="Accounts.Treeview")
+
+        # Define modern headings with icons and better text
+        self.account_tree.heading("id", text="🆔 ID", anchor="center")
+        self.account_tree.heading("number", text="🔢 Account Number", anchor="w")
+        self.account_tree.heading("name", text="💼 Account Name", anchor="w")
+        self.account_tree.heading("classification", text="📊 Classification", anchor="w")
+        self.account_tree.heading("type", text="🏷️ Account Type", anchor="w")
+        self.account_tree.heading("currency", text="💰 Currency", anchor="center")
+        self.account_tree.heading("balance", text="💵 Current Balance", anchor="e")
+
+        # Define columns with better spacing and alignment
+        self.account_tree.column("id", width=80, minwidth=60, anchor="center", stretch=False)
+        self.account_tree.column("number", width=140, minwidth=100, anchor="w", stretch=False)
+        self.account_tree.column("name", width=200, minwidth=150, anchor="w", stretch=True)
+        self.account_tree.column("classification", width=140, minwidth=110, anchor="w", stretch=False)
+        self.account_tree.column("type", width=180, minwidth=130, anchor="w", stretch=True)
+        self.account_tree.column("currency", width=100, minwidth=70, anchor="center", stretch=False)
+        self.account_tree.column("balance", width=150, minwidth=120, anchor="e", stretch=False)
 
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical", command=self.account_tree.yview)
         scrollbar_x = ttk.Scrollbar(tree_frame, orient="horizontal", command=self.account_tree.xview)
         self.account_tree.configure(yscrollcommand=scrollbar_y.set, xscrollcommand=scrollbar_x.set)
 
-        # Pack scrollbars and treeview
+        # Pack scrollbars and treeview with improved spacing
         scrollbar_y.pack(side="right", fill="y")
         scrollbar_x.pack(side="bottom", fill="x")
-        self.account_tree.pack(fill="both", expand=True)
+        self.account_tree.pack(fill="both", expand=True, padx=5, pady=5)
 
-        # Add right-click context menu
+        # Add right-click context menu with default account option
         self.context_menu = tk.Menu(self, tearoff=0)
         self.context_menu.add_command(label="Edit Account", command=self.edit_account)
+        self.context_menu.add_command(label="Set as Default Account", command=self.set_as_default_account)
+        self.context_menu.add_command(label="Clear Default Account", command=self.clear_default_account)
+        self.context_menu.add_separator()
         self.context_menu.add_command(label="Delete Account", command=self.delete_account)
 
         # Bind right-click to show context menu
@@ -129,16 +158,17 @@ class AccountManagementFrame(ttk.Frame):
         # Double-click to edit
         self.account_tree.bind("<Double-1>", lambda event: self.edit_account())
 
-        # Right side: Account details
-        details_frame = ttk.Labelframe(content_frame, text="Account Details", padding=10)
-        details_frame.pack(side="right", fill="both", expand=True)
+        # Right side: Account details with modern styling
+        self.details_frame = ttk.Labelframe(content_frame, text="📋 Account Details", padding=15)
+        # Initially hidden - will be shown when toggle button is clicked
+        self.details_panel_visible = False
 
         # Account details form
-        form_frame = ttk.Frame(details_frame)
+        form_frame = ttk.Frame(self.details_frame)
         form_frame.pack(fill="both", expand=True)
 
-        # Account name
-        ttk.Label(form_frame, text="Account Name:", font=("Segoe UI", 11, "bold")).grid(row=0, column=0, sticky="w", pady=5)
+        # Account name with icon
+        ttk.Label(form_frame, text="📝 Account Name:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", pady=8)
         self.name_var = tk.StringVar()
         name_entry = ttk.Entry(form_frame, textvariable=self.name_var, font=("Segoe UI", 10))
         name_entry.grid(row=0, column=1, sticky="ew", pady=5)
@@ -211,6 +241,18 @@ class AccountManagementFrame(ttk.Frame):
         status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
         status_bar.pack(fill="x", pady=(10, 0))
 
+    def show_details_panel(self):
+        """Show the details panel when add/edit is clicked"""
+        if not self.details_panel_visible:
+            self.details_frame.pack(side="right", fill="both", expand=True)
+            self.details_panel_visible = True
+
+    def hide_details_panel(self):
+        """Hide the details panel"""
+        if self.details_panel_visible:
+            self.details_frame.pack_forget()
+            self.details_panel_visible = False
+
     def on_classification_changed(self, event=None):
         """Handle classification selection change"""
         classification = self.classification_var.get()
@@ -231,31 +273,60 @@ class AccountManagementFrame(ttk.Frame):
                 self.type_var.set("")
 
     def load_accounts(self):
-        """Load accounts into the treeview"""
+        """Load accounts into the treeview with enhanced styling and default account indicator"""
         # Clear existing items
         for item in self.account_tree.get_children():
             self.account_tree.delete(item)
+
+        # Configure enhanced row styling with alternating colors (matching category management)
+        self.account_tree.tag_configure("odd_row", background="#f8f9fa")
+        self.account_tree.tag_configure("even_row", background="white")
+        # Default account with gold star - using light yellow background and dark text for contrast
+        self.account_tree.tag_configure("default_account", background="#fffbea", foreground="#333333", font=("Segoe UI", 9, "bold"))
 
         try:
             # Get all accounts
             accounts = self.account_model.get_all_accounts()
 
-            # Add to treeview
-            for account in accounts:
+            # Get default account ID
+            default_account_id = self.account_model.get_default_account()
+
+            # Add to treeview with enhanced styling
+            for index, account in enumerate(accounts):
+                account_id = account["id"]
+
+                # Check if this is the default account
+                if account_id == default_account_id:
+                    row_tag = "default_account"
+                    account_name = f"⭐ {account['name']}"  # Add star indicator
+                else:
+                    # Determine row tag for striping (matching category management)
+                    row_tag = "even_row" if index % 2 == 0 else "odd_row"
+                    account_name = account["name"]
+
                 self.account_tree.insert(
                     "", "end",
                     values=(
-                        account["id"],
+                        account_id,
                         account.get("account_number", ""),
-                        account["name"],
+                        account_name,
                         account.get("classification", ""),
                         account["type"],
                         account["currency"],
                         f"${account['current_balance']:.2f}"
-                    )
+                    ),
+                    tags=(row_tag,)
                 )
 
-            self.status_var.set(f"Loaded {len(accounts)} accounts")
+            # Update status with default account info
+            if default_account_id:
+                default_account = next((a for a in accounts if a["id"] == default_account_id), None)
+                if default_account:
+                    self.status_var.set(f"Loaded {len(accounts)} accounts | Default: {default_account['name']}")
+                else:
+                    self.status_var.set(f"Loaded {len(accounts)} accounts")
+            else:
+                self.status_var.set(f"Loaded {len(accounts)} accounts")
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load accounts: {str(e)}")
@@ -263,6 +334,9 @@ class AccountManagementFrame(ttk.Frame):
 
     def add_account(self):
         """Prepare form for adding a new account"""
+        # Show details panel
+        self.show_details_panel()
+
         # Clear form
         self.name_var.set("")
         self.classification_var.set("")
@@ -289,6 +363,9 @@ class AccountManagementFrame(ttk.Frame):
         if not selected:
             messagebox.showerror("Error", "Please select an account to edit")
             return
+
+        # Show details panel
+        self.show_details_panel()
 
         # Get account ID
         account_id = self.account_tree.item(selected[0], "values")[0]
@@ -327,7 +404,9 @@ class AccountManagementFrame(ttk.Frame):
             messagebox.showerror("Error", f"Failed to get account details: {str(e)}")
 
     def delete_account(self):
-        """Delete the selected account"""
+        """Delete the selected account with cascade delete of transactions"""
+        import sqlite3
+
         # Get selected item
         selected = self.account_tree.selection()
         if not selected:
@@ -338,19 +417,44 @@ class AccountManagementFrame(ttk.Frame):
         account_id = self.account_tree.item(selected[0], "values")[0]
         account_name = self.account_tree.item(selected[0], "values")[1]
 
-        # Confirm deletion
-        if not messagebox.askyesno("Confirm", f"Are you sure you want to delete account '{account_name}'?\n\nThis action cannot be undone and will fail if there are transactions associated with this account."):
+        # Check how many transactions exist for this account
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (account_id,))
+            transaction_count = cursor.fetchone()[0]
+            conn.close()
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to check transactions: {str(e)}")
+            return
+
+        # Confirm deletion with transaction count
+        if transaction_count > 0:
+            message = (f"Are you sure you want to delete account '{account_name}'?\n\n"
+                      f"This account has {transaction_count} transaction(s).\n"
+                      f"All transactions will be permanently deleted.\n\n"
+                      f"This action cannot be undone!")
+        else:
+            message = f"Are you sure you want to delete account '{account_name}'?\n\nThis action cannot be undone!"
+
+        if not messagebox.askyesno("Confirm Deletion", message, icon='warning'):
             return
 
         try:
-            # Delete account
-            self.account_model.delete_account(account_id)
+            # Delete account with cascade
+            result = self.account_model.delete_account(account_id, cascade=True)
 
             # Refresh account list
             self.load_accounts()
 
+            # Notify parent company frame to refresh account switcher
+            self.refresh_parent_account_switcher()
+
             # Show success message
-            self.status_var.set(f"Deleted account {account_name}")
+            if result['transactions_deleted'] > 0:
+                self.status_var.set(f"Deleted account '{account_name}' and {result['transactions_deleted']} transaction(s)")
+            else:
+                self.status_var.set(f"Deleted account '{account_name}'")
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete account: {str(e)}")
@@ -413,14 +517,23 @@ class AccountManagementFrame(ttk.Frame):
             # Refresh account list
             self.load_accounts()
 
+            # Notify parent company frame to refresh account switcher
+            self.refresh_parent_account_switcher()
+
             # Disable form
             self.enable_form(False)
+
+            # Hide details panel after successful save
+            self.hide_details_panel()
 
         except Exception as e:
             self.error_var.set(f"Error: {str(e)}")
 
     def cancel_edit(self):
         """Cancel the current edit operation"""
+        # Hide details panel
+        self.hide_details_panel()
+
         # Disable form
         self.enable_form(False)
 
@@ -449,3 +562,70 @@ class AccountManagementFrame(ttk.Frame):
             self.account_tree.selection_set(item)
             # Show the context menu
             self.context_menu.post(event.x_root, event.y_root)
+
+    def refresh_parent_account_switcher(self):
+        """Notify parent company frame to refresh its account switcher"""
+        try:
+            # Get the main application container
+            main_app = self.parent
+
+            # Get the company frame key
+            company_key = f"company_{self.company_name}"
+
+            # Check if company frame exists in screens
+            if company_key in main_app.screens:
+                company_frame = main_app.screens[company_key]
+
+                # Call refresh method if it exists
+                if hasattr(company_frame, 'refresh_account_switcher'):
+                    company_frame.refresh_account_switcher()
+        except Exception as e:
+            print(f"Error refreshing parent account switcher: {e}")
+
+    def set_as_default_account(self):
+        """Set the selected account as the default account"""
+        # Get selected item
+        selected = self.account_tree.selection()
+        if not selected:
+            messagebox.showerror("Error", "Please select an account to set as default")
+            return
+
+        # Get account ID and name
+        account_id = self.account_tree.item(selected[0], "values")[0]
+        account_name = self.account_tree.item(selected[0], "values")[2]
+
+        # Remove star if it exists
+        if account_name.startswith("⭐ "):
+            account_name = account_name[2:]
+
+        try:
+            # Set as default account
+            self.account_model.set_default_account(account_id)
+
+            # Refresh account list to show indicator
+            self.load_accounts()
+
+            # Notify parent to refresh
+            self.refresh_parent_account_switcher()
+
+            self.status_var.set(f"Set '{account_name}' as default account")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to set default account: {str(e)}")
+
+    def clear_default_account(self):
+        """Clear the default account setting"""
+        try:
+            # Clear default account
+            self.account_model.clear_default_account()
+
+            # Refresh account list to remove indicator
+            self.load_accounts()
+
+            # Notify parent to refresh
+            self.refresh_parent_account_switcher()
+
+            self.status_var.set("Cleared default account setting")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to clear default account: {str(e)}")

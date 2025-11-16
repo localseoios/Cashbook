@@ -1,5 +1,186 @@
 # Cashbook Application Update Log
 
+## November 16, 2025 - Version 3.13.25
+
+### UI/UX Improvements & Bug Fixes
+
+**Account Management Enhancements**
+
+- **ADDED: Quick Account Switcher** - Inline account filter in transaction controls
+
+  - Added "Change Account:" dropdown next to Category/Type/Status filters
+  - Now 4 dropdowns in transaction controls for quick filtering
+  - Positioned inline with other filters for better UX
+  - Auto-filters transactions instantly when account is selected
+  - Dropdown width: 18 characters for better visibility
+  - Integrates seamlessly with existing filter system
+
+- **ENHANCED: Account Management Table Styling** - Matched Category Management modern design
+
+  - Applied consistent modern styling across management screens
+  - Row height: 25px for better readability
+  - Header background: #f8f9fa (light gray)
+  - Header text: #495057 (dark gray), bold font
+  - Selection colors: #e3f2fd background with #1976d2 text
+  - Alternating row colors: white and #f8f9fa (even_row/odd_row tags)
+  - Added emoji icons to column headers:
+    - 🆔 ID
+    - 🔢 Account Number
+    - 💼 Account Name
+    - 📊 Classification
+    - 🏷️ Account Type
+    - 💰 Currency
+    - 💵 Current Balance
+
+- **IMPROVED: Default Account Visual Indicator** - Gold star with golden background
+
+  - Changed from blue theme to gold/yellow theme
+  - Background: #fffbea (light golden yellow)
+  - Text: #333333 (dark for excellent contrast)
+  - ⭐ Star emoji displays in true gold color
+  - Bold font for emphasis
+  - Easy to identify default account at a glance
+
+- **ADDED: Auto-Show/Hide Details Panel** - Smart panel visibility in Account & Category Management
+
+  - Removed manual toggle button for cleaner interface
+  - Details panel automatically shows when:
+    - User clicks "➕ Add Account/Category" - Panel appears with empty form
+    - User clicks "✏️ Edit Account/Category" - Panel appears with data loaded
+  - Details panel automatically hides when:
+    - User clicks "Cancel" button
+    - User clicks "Save" button (after successful save)
+  - Panel initially hidden for maximum table space
+  - Smooth slide-in/slide-out behavior
+  - Does not interfere with Add/Edit/Delete button functionality
+
+- **ENHANCED: Account Management Buttons** - Modern styling with emojis
+
+  - ➕ Add Account (green/success style)
+  - ✏️ Edit Account (blue/primary style)
+  - 🗑️ Delete Account (red/danger style)
+  - Improved spacing and padding (15px)
+  - All buttons properly wired to their respective methods
+
+- **ENHANCED: Category Management Buttons** - Consistent with Account Management
+  - ➕ Add Category (green/success style)
+  - ✏️ Edit Category (blue/primary style)
+  - 🗑️ Delete Category (red/danger style)
+  - Same modern styling and behavior as Account Management
+
+**Import & Transaction Fixes**
+
+- **FIXED: Double Account Selection Bug** - Streamlined import workflow
+
+  - Removed redundant account selection inside import loop
+  - Account selection dialog now appears only once
+  - Stored selected account ID immediately after first selection
+  - Import proceeds immediately after account selection
+  - Enhanced account selection dialog with:
+    - Double-click to select account
+    - Enter key to confirm selection
+    - Escape key to cancel
+    - First account pre-selected by default
+
+- **FIXED: Invalid Column Index Error** - Corrected transaction table configuration
+
+  - Removed reference to non-existent "selected" column in company_frame.py
+  - Fixed `reconfigure_tree_columns()` method
+  - Now only configures 8 existing columns: id, date, type, category, description, income, expense, balance
+  - Eliminated "Error reconfiguring tree columns: Invalid column index selected" debug message
+
+- **ENHANCED: Cascade Delete for Accounts** - Safe account deletion with transaction cleanup
+
+  - Updated `delete_account()` method in model/account.py
+  - Added `cascade=True` parameter (default)
+  - Automatically deletes all associated transactions before deleting account
+  - Enhanced confirmation dialog shows transaction count
+  - Displays clear warning when account has transactions
+  - Shows success message with number of transactions deleted
+  - Returns detailed result including transaction count
+
+- **ADDED: Default Account Feature** - Auto-load preferred account on company open
+
+  - Backend methods in model/account.py:
+    - `set_default_account(account_id)` - Sets account as default
+    - `get_default_account()` - Retrieves default account ID
+    - `clear_default_account()` - Removes default account setting
+  - Stores default account in company_metadata table
+  - Right-click context menu options in Account Management:
+    - "Set as Default Account"
+    - "Clear Default Account"
+  - Visual indicator: ⭐ star icon and golden highlight
+  - Auto-loads default account transactions when opening company
+  - Status shows "(Default)" in dropdown
+  - User can change account normally via dropdown
+
+- **ENHANCED: Account Dropdown Refresh** - Real-time updates after account changes
+  - Implemented parent-child communication pattern
+  - Account Management notifies Company Frame to refresh dropdown
+  - Deleted accounts removed from dropdown immediately
+  - New accounts appear in dropdown without reopening company
+  - Uses `refresh_account_switcher()` callback method
+
+**Technical Fixes**
+
+- **FIXED: ttkbootstrap Compatibility** - Corrected widget naming conventions
+
+  - Changed all `ttk.PanedWindow` → `ttk.Panedwindow` (lowercase 'w')
+  - Fixed in 5 files:
+    - view/reconciliation_frame.py (line 112)
+    - view/rules_frame.py (line 54)
+    - view/charts_frame.py (line 55)
+    - view/reports_frame.py (line 104)
+    - view/components/custom_report_builder.py (line 102)
+  - Resolved `AttributeError: module 'ttkbootstrap' has no attribute 'PanedWindow'`
+  - Consistent with previous LabelFrame → Labelframe fix
+
+- **ADDED: matplotlib Dependency** - Installed visualization library
+  - Installed matplotlib 3.10.7 for charts and visualization features
+  - Dependencies installed:
+    - contourpy 1.3.3
+    - cycler 0.12.1
+    - fonttools 4.60.1
+    - kiwisolver 1.4.9
+    - packaging 25.0
+    - pyparsing 3.2.5
+  - Fixed `ModuleNotFoundError: No module named 'matplotlib'`
+  - Enables Charts Dashboard, Invoice Dashboard, and all visualization features
+
+**Code Cleanup**
+
+- **REMOVED: Unused Code** - Cleaned up account switcher references
+  - Removed standalone account switcher frame from company_frame.py
+  - Removed `create_quick_account_switcher()` method
+  - Removed all `account_status_label` references
+  - Simplified `on_quick_account_change()` method
+  - Removed `account_status_label` from `refresh_transactions_after_import()`
+
+**Files Modified**
+
+- `view/company_frame.py` - Account switcher, default account loading, cleanup
+- `view/account_management_frame.py` - Styling, auto-show/hide panel, default account
+- `view/category_management_frame.py` - Auto-show/hide panel, consistent styling
+- `model/account.py` - Cascade delete, default account methods
+- `view/reconciliation_frame.py` - PanedWindow → Panedwindow
+- `view/rules_frame.py` - PanedWindow → Panedwindow
+- `view/charts_frame.py` - PanedWindow → Panedwindow
+- `view/reports_frame.py` - PanedWindow → Panedwindow
+- `view/components/custom_report_builder.py` - PanedWindow → Panedwindow
+
+**User Experience Improvements**
+
+- Cleaner, more professional interface across all management screens
+- Consistent modern styling with proper spacing and colors
+- Intuitive auto-show/hide behavior for details panels
+- Quick account switching without leaving transaction view
+- Safe account deletion with cascade option
+- Default account for faster workflow
+- Real-time dropdown updates
+- All visualization features now functional
+
+---
+
 ## October 27, 2025 - Version 3.13.24
 
 # Changelog - Transaction Screen UI Improvements & Professional Interface

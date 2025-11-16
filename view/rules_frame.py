@@ -51,7 +51,7 @@ class RulesFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Split view: Rules list and rule editor
-        paned_window = ttk.PanedWindow(main_frame, orient="horizontal")
+        paned_window = ttk.Panedwindow(main_frame, orient="horizontal")
         paned_window.pack(fill="both", expand=True, pady=(0, 20))
 
         # Rules list frame

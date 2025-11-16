@@ -360,24 +360,41 @@ class Account(BaseModel):
             if conn:
                 conn.close()
 
-    def delete_account(self, account_id):
-        """Delete an account (only if it has no transactions)"""
+    def delete_account(self, account_id, cascade=True):
+        """Delete an account and optionally cascade delete all associated transactions
+
+        Args:
+            account_id: ID of the account to delete
+            cascade: If True, delete all associated transactions. If False, fail if transactions exist.
+
+        Returns:
+            dict: {'success': True, 'transactions_deleted': count} or raises ValueError
+        """
+        conn = None
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
 
             # Check if there are transactions for this account
             cursor.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (account_id,))
-            count = cursor.fetchone()[0]
+            transaction_count = cursor.fetchone()[0]
 
-            if count > 0:
-                raise ValueError("Cannot delete account with existing transactions")
+            if transaction_count > 0:
+                if not cascade:
+                    raise ValueError("Cannot delete account with existing transactions")
+
+                # Cascade delete: Delete all transactions for this account
+                cursor.execute("DELETE FROM transactions WHERE account_id = ?", (account_id,))
+                print(f"Deleted {transaction_count} transactions associated with account {account_id}")
 
             # Delete the account
             cursor.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
 
             conn.commit()
-            return True
+            return {
+                'success': True,
+                'transactions_deleted': transaction_count
+            }
 
         except sqlite3.Error as e:
             if conn:
@@ -448,6 +465,103 @@ class Account(BaseModel):
                 conn.rollback()
             print(f"Database error: {e}")
             raise
+        finally:
+            if conn:
+                conn.close()
+
+    def set_default_account(self, account_id):
+        """Set an account as the default account for this company"""
+        conn = None
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            cursor = conn.cursor()
+
+            # First, verify the account exists
+            cursor.execute("SELECT id FROM accounts WHERE id = ?", (account_id,))
+            if not cursor.fetchone():
+                raise ValueError(f"Account with ID {account_id} does not exist")
+
+            # Create metadata table if it doesn't exist
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS company_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+
+            # Set the default account
+            cursor.execute('''
+                INSERT OR REPLACE INTO company_metadata (key, value, updated_at)
+                VALUES ('default_account_id', ?, ?)
+            ''', (str(account_id), datetime.now()))
+
+            conn.commit()
+            return True
+
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            print(f"Database error setting default account: {e}")
+            raise
+        finally:
+            if conn:
+                conn.close()
+
+    def get_default_account(self):
+        """Get the default account ID for this company"""
+        conn = None
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            cursor = conn.cursor()
+
+            # Check if metadata table exists
+            cursor.execute('''
+                SELECT name FROM sqlite_master
+                WHERE type='table' AND name='company_metadata'
+            ''')
+
+            if not cursor.fetchone():
+                return None
+
+            # Get the default account ID
+            cursor.execute('''
+                SELECT value FROM company_metadata
+                WHERE key = 'default_account_id'
+            ''')
+
+            result = cursor.fetchone()
+            if result:
+                return int(result[0])
+            return None
+
+        except (sqlite3.Error, ValueError) as e:
+            print(f"Error getting default account: {e}")
+            return None
+        finally:
+            if conn:
+                conn.close()
+
+    def clear_default_account(self):
+        """Clear the default account setting"""
+        conn = None
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            cursor = conn.cursor()
+
+            cursor.execute('''
+                DELETE FROM company_metadata
+                WHERE key = 'default_account_id'
+            ''')
+
+            conn.commit()
+            return True
+
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            print(f"Error clearing default account: {e}")
+            return False
         finally:
             if conn:
                 conn.close()

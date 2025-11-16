@@ -102,8 +102,18 @@ class CompanyFrame(ResponsiveFrame):
     def load_initial_data(self):
         """Load initial data asynchronously for better performance"""
         try:
-            # Load transactions in background
-            self.load_transactions_optimized()
+            # Check if there's a default account set
+            from model.account import Account
+            account_model = Account(self.transaction_manager.db_path)
+            default_account_id = account_model.get_default_account()
+
+            if default_account_id:
+                # Load default account in the switcher
+                self.load_default_account(default_account_id)
+            else:
+                # Load all transactions normally
+                self.load_transactions_optimized()
+
             # Update summary after transactions are loaded
             self.after(100, self.update_summary)
         except Exception as e:
@@ -111,6 +121,30 @@ class CompanyFrame(ResponsiveFrame):
             # Fallback to regular loading
             self.load_transactions()
             self.update_summary()
+
+    def load_default_account(self, account_id):
+        """Load the default account in the account switcher"""
+        try:
+            from model.account import Account
+            account_model = Account(self.transaction_manager.db_path)
+            accounts = account_model.get_all_accounts()
+
+            # Find the account name for the default account ID
+            default_account = next((a for a in accounts if a["id"] == account_id), None)
+
+            if default_account and hasattr(self, 'quick_account_var'):
+                # Set the account switcher to the default account
+                self.quick_account_var.set(default_account["name"])
+
+                # Trigger the filter to load transactions for this account
+                self.quick_filter_by_account(account_id)
+            else:
+                # Default account not found or switcher not ready, load all
+                self.load_transactions_optimized()
+        except Exception as e:
+            print(f"Error loading default account: {e}")
+            # Fallback to loading all transactions
+            self.load_transactions_optimized()
 
     def load_icon(self, path, size=None):
         """Load an icon from the specified path and resize if needed"""
@@ -377,6 +411,65 @@ class CompanyFrame(ResponsiveFrame):
             # Silently handle errors to prevent UI disruption
             pass
     
+    def on_quick_account_change(self, event=None):
+        """Handle quick account switcher change - auto-filter transactions"""
+        selected_account = self.quick_account_var.get()
+        account_id = self.quick_account_map.get(selected_account)
+
+        # Auto-filter transactions
+        self.quick_filter_by_account(account_id)
+
+    def quick_filter_by_account(self, account_id):
+        """Quickly filter transactions by account ID"""
+        # Clear existing items
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+
+        # Get filtered transactions
+        if account_id is None:
+            # Show all transactions
+            transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
+        else:
+            # Show only transactions for selected account
+            transactions = self.transaction_manager.get_transactions(
+                account_id=account_id,
+                sort_by="date",
+                sort_order="ASC"
+            )
+
+        # Populate tree with filtered transactions
+        self.populate_tree_with_transactions(transactions, 0)
+
+        # Update summary for filtered view
+        self.update_summary_for_filtered_transactions(transactions)
+
+    def update_summary_for_filtered_transactions(self, transactions):
+        """Update summary labels based on filtered transactions"""
+        total_income = 0.0
+        total_expenses = 0.0
+
+        for transaction in transactions:
+            trans_type = transaction.get('type', '').lower()
+            amount = float(transaction.get('amount', 0))
+
+            if trans_type == 'income':
+                total_income += amount
+            elif trans_type == 'expense':
+                total_expenses += amount
+
+        balance = total_income - total_expenses
+
+        # Update labels
+        self.income_label.config(text=self.format_currency(total_income))
+        self.expenses_label.config(text=self.format_currency(total_expenses))
+        self.balance_label.config(text=self.format_currency(balance))
+
+        # Update balance color
+        if balance >= 0:
+            self.balance_label.config(foreground="green")
+        else:
+            self.balance_label.config(foreground="red")
+
     def check_search_layout(self):
         """Check and apply responsive layout for search panel"""
         try:
@@ -574,7 +667,7 @@ class CompanyFrame(ResponsiveFrame):
         # Button toolbar frame with responsive grid
         self.toolbar_frame = ttk.Frame(main_frame)
         self.toolbar_frame.pack(fill="x", pady=10)
-        
+
         # Configure responsive grid for toolbar
         self.setup_responsive_toolbar()
 
@@ -803,8 +896,28 @@ class CompanyFrame(ResponsiveFrame):
         self.status_filter_var = tk.StringVar(value="All")
         status_filter = ttk.Combobox(transaction_controls, textvariable=self.status_filter_var,
                                    values=["All", "Categorized", "Uncategorized"], width=12, state="readonly")
-        status_filter.pack(side="left")
+        status_filter.pack(side="left", padx=(0, 10))
         status_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
+
+        # Account filter (Change Account dropdown)
+        ttk.Label(transaction_controls, text="Change Account:").pack(side="left", padx=(0, 5))
+        self.quick_account_var = tk.StringVar(value="All Accounts")
+
+        # Get accounts for filter
+        from model.account import Account
+        account_model = Account(self.transaction_manager.db_path)
+        accounts = account_model.get_all_accounts()
+
+        # Create account mapping
+        self.quick_account_map = {"All Accounts": None}
+        for account in accounts:
+            self.quick_account_map[account["name"]] = account["id"]
+
+        account_names = list(self.quick_account_map.keys())
+        self.quick_account_combo = ttk.Combobox(transaction_controls, textvariable=self.quick_account_var,
+                                               values=account_names, width=18, state="readonly")
+        self.quick_account_combo.pack(side="left")
+        self.quick_account_combo.bind("<<ComboboxSelected>>", self.on_quick_account_change)
 
         # Transaction list in a frame with padding
         transactions_frame = ttk.Frame(transaction_section, padding=5)
@@ -3048,10 +3161,40 @@ class CompanyFrame(ResponsiveFrame):
                 f"Failed to open account management screen: {str(e)}"
             )
 
+    def refresh_account_switcher(self):
+        """Refresh the account switcher dropdown with current accounts"""
+        try:
+            from model.account import Account
+            account_model = Account(self.transaction_manager.db_path)
+            accounts = account_model.get_all_accounts()
+
+            # Update account mapping
+            self.quick_account_map = {"All Accounts": None}
+            for account in accounts:
+                self.quick_account_map[account["name"]] = account["id"]
+
+            # Update dropdown values
+            account_names = list(self.quick_account_map.keys())
+            self.quick_account_combo['values'] = account_names
+
+            # Keep current selection if it still exists, otherwise reset to "All Accounts"
+            current_selection = self.quick_account_var.get()
+            if current_selection not in account_names:
+                self.quick_account_var.set("All Accounts")
+        except Exception as e:
+            print(f"Error refreshing account switcher: {e}")
+
     def return_to_company(self):
         """Return to company view"""
         # Get the main application container
         main_app = self.parent
+
+        # Refresh account switcher in case accounts were added/deleted
+        self.refresh_account_switcher()
+
+        # Refresh transactions to reflect any changes
+        self.load_transactions()
+        self.update_summary()
 
         # Show company frame
         company_key = f"company_{self.company_name}"
@@ -3309,6 +3452,10 @@ class CompanyFrame(ResponsiveFrame):
         try:
             print("Refreshing transactions after import...")  # Debug
 
+            # Reset quick account switcher to "All Accounts"
+            if hasattr(self, 'quick_account_var'):
+                self.quick_account_var.set("All Accounts")
+
             # Clear any existing data first
             for item in self.tree.get_children():
                 self.tree.delete(item)
@@ -3344,8 +3491,7 @@ class CompanyFrame(ResponsiveFrame):
     def reconfigure_tree_columns(self):
         """Reconfigure tree columns to ensure proper display after import"""
         try:
-            # Reconfigure column widths and alignment
-            self.tree.column("selected", width=60, anchor="center", stretch=False, minwidth=60)
+            # Reconfigure column widths and alignment (removed selected column)
             self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
             self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
             self.tree.column("type", width=150, anchor="center", stretch=False, minwidth=120)

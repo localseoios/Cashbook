@@ -52,7 +52,7 @@ class ChartsFrame(ttk.Frame):
             close_button.pack(side="right")
 
         # Split into left and right panes
-        paned_window = ttk.PanedWindow(main_frame, orient="horizontal")
+        paned_window = ttk.Panedwindow(main_frame, orient="horizontal")
         paned_window.pack(fill="both", expand=True)
 
         # Left pane: Chart selection and parameters
