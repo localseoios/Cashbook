@@ -79,7 +79,7 @@ class MultiCurrencyDemo:
         version_label.pack(side="right")
         
         # Feature overview
-        overview_frame = ttk.LabelFrame(main_frame, text="Multi-Currency Features", padding=20)
+        overview_frame = ttk.Labelframe(main_frame, text="Multi-Currency Features", padding=20)
         overview_frame.pack(fill="x", pady=(0, 20))
         
         features_text = """
@@ -113,7 +113,7 @@ class MultiCurrencyDemo:
         features_label.pack(anchor="w")
         
         # Demo buttons
-        buttons_frame = ttk.LabelFrame(main_frame, text="Demo Components", padding=20)
+        buttons_frame = ttk.Labelframe(main_frame, text="Demo Components", padding=20)
         buttons_frame.pack(fill="x", pady=(0, 20))
         
         # Currency Management Demo
@@ -147,7 +147,7 @@ class MultiCurrencyDemo:
         mc_reports_button.pack(side="left")
         
         # Quick demo section
-        quick_demo_frame = ttk.LabelFrame(main_frame, text="Quick Demo", padding=20)
+        quick_demo_frame = ttk.Labelframe(main_frame, text="Quick Demo", padding=20)
         quick_demo_frame.pack(fill="both", expand=True, pady=(0, 20))
         
         # Currency converter

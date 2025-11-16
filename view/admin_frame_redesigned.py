@@ -259,7 +259,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_stat_card(self, parent, title, value, subtitle, style, row, col):
         """Create a statistics card"""
-        card = ttk.LabelFrame(parent, text=title, padding=15, bootstyle=style)
+        card = ttk.Labelframe(parent, text=title, padding=15, bootstyle=style)
         card.grid(row=row, column=col, padx=5, pady=5, sticky="ew")
         
         value_label = ttk.Label(card, text=value, font=("Segoe UI", 20, "bold"))
@@ -271,7 +271,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_quick_actions(self):
         """Create quick action buttons"""
-        actions_frame = ttk.LabelFrame(self.scrollable_content, text="Quick Actions", 
+        actions_frame = ttk.Labelframe(self.scrollable_content, text="Quick Actions", 
                                       padding=15)
         actions_frame.pack(fill="x", pady=(0, 20))
         
@@ -305,7 +305,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_recent_activity(self):
         """Create recent activity section"""
-        activity_frame = ttk.LabelFrame(self.scrollable_content, text="Recent Activity", 
+        activity_frame = ttk.Labelframe(self.scrollable_content, text="Recent Activity", 
                                        padding=15)
         activity_frame.pack(fill="x", pady=(0, 20))
         
@@ -319,7 +319,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_system_health(self):
         """Create system health indicators"""
-        health_frame = ttk.LabelFrame(self.scrollable_content, text="System Health", 
+        health_frame = ttk.Labelframe(self.scrollable_content, text="System Health", 
                                      padding=15)
         health_frame.pack(fill="x", pady=(0, 20))
         

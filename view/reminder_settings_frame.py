@@ -43,7 +43,7 @@ class ReminderSettingsFrame(ttk.Frame):
         close_button.pack(side="right")
         
         # Settings frame
-        settings_frame = ttk.LabelFrame(main_frame, text="Reminder Configuration", padding=10)
+        settings_frame = ttk.Labelframe(main_frame, text="Reminder Configuration", padding=10)
         settings_frame.pack(fill="x", pady=(0, 20))
         
         # Enable reminders
@@ -96,7 +96,7 @@ class ReminderSettingsFrame(ttk.Frame):
         notification_dropdown.pack(side="left", fill="x", expand=True)
         
         # Export to calendar
-        export_frame = ttk.LabelFrame(main_frame, text="Calendar Export", padding=10)
+        export_frame = ttk.Labelframe(main_frame, text="Calendar Export", padding=10)
         export_frame.pack(fill="x", pady=(0, 20))
         
         export_info = ttk.Label(export_frame, text="Export your upcoming bills to a calendar file (.ics) that can be imported into Google Calendar, Outlook, or other calendar applications.")
@@ -106,7 +106,7 @@ class ReminderSettingsFrame(ttk.Frame):
         export_button.pack(anchor="w", pady=5)
         
         # Active reminders
-        reminders_frame = ttk.LabelFrame(main_frame, text="Active Reminders", padding=10)
+        reminders_frame = ttk.Labelframe(main_frame, text="Active Reminders", padding=10)
         reminders_frame.pack(fill="both", expand=True, pady=(0, 10))
         
         # Create scrollable frame for reminders

@@ -98,7 +98,7 @@ class InvoiceEntryFrame(ResponsiveFrame):
         self.create_notes_form(notes_frame)
         
         # Totals and buttons at the bottom
-        totals_frame = ttk.LabelFrame(main_frame, text="Invoice Totals", padding=10)
+        totals_frame = ttk.Labelframe(main_frame, text="Invoice Totals", padding=10)
         totals_frame.pack(fill="x", pady=(0, 10))
         
         # Subtotal

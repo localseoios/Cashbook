@@ -71,7 +71,7 @@ class InvoicePaymentFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Invoice details section
-        details_frame = ttk.LabelFrame(main_frame, text="Invoice Details", padding=10)
+        details_frame = ttk.Labelframe(main_frame, text="Invoice Details", padding=10)
         details_frame.pack(fill="x", pady=(0, 20))
 
         # Invoice number and client
@@ -102,7 +102,7 @@ class InvoicePaymentFrame(ttk.Frame):
         ttk.Label(amount_frame, text=f"${self.remaining_balance:.2f}", font=("Segoe UI", 10, "bold"), foreground="red").grid(row=2, column=1, sticky="w", padx=5, pady=2)
 
         # Payment form
-        payment_frame = ttk.LabelFrame(main_frame, text="Payment Details", padding=10)
+        payment_frame = ttk.Labelframe(main_frame, text="Payment Details", padding=10)
         payment_frame.pack(fill="x", pady=(0, 20))
 
         # Payment date

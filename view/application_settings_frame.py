@@ -114,7 +114,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         self.notebook.add(appearance_frame, text="Appearance")
 
         # Theme selection
-        theme_frame = ttk.LabelFrame(appearance_frame, text="Theme", padding=10)
+        theme_frame = ttk.Labelframe(appearance_frame, text="Theme", padding=10)
         theme_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(theme_frame, text="Application Theme:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -129,7 +129,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         theme_combo.grid(row=0, column=1, sticky="w")
 
         # Font settings
-        font_frame = ttk.LabelFrame(appearance_frame, text="Font", padding=10)
+        font_frame = ttk.Labelframe(appearance_frame, text="Font", padding=10)
         font_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(font_frame, text="Font Family:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -148,7 +148,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         font_size_spin.grid(row=1, column=1, sticky="w", pady=(5, 0))
 
         # Window settings
-        window_frame = ttk.LabelFrame(appearance_frame, text="Window", padding=10)
+        window_frame = ttk.Labelframe(appearance_frame, text="Window", padding=10)
         window_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(window_frame, text="Default Width:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -170,7 +170,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         maximize_check.grid(row=2, column=0, columnspan=2, sticky="w", pady=(10, 0))
 
         # Toolbar style settings
-        toolbar_frame = ttk.LabelFrame(appearance_frame, text="Toolbar Style", padding=10)
+        toolbar_frame = ttk.Labelframe(appearance_frame, text="Toolbar Style", padding=10)
         toolbar_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(toolbar_frame, text="Button Style:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -199,7 +199,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         self.notebook.add(regional_frame, text="Regional")
 
         # Date and time formats
-        datetime_frame = ttk.LabelFrame(regional_frame, text="Date & Time", padding=10)
+        datetime_frame = ttk.Labelframe(regional_frame, text="Date & Time", padding=10)
         datetime_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(datetime_frame, text="Date Format:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -215,7 +215,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         date_combo.grid(row=0, column=1, sticky="w")
 
         # Currency settings
-        currency_frame = ttk.LabelFrame(regional_frame, text="Currency", padding=10)
+        currency_frame = ttk.Labelframe(regional_frame, text="Currency", padding=10)
         currency_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(currency_frame, text="Currency Symbol:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -229,7 +229,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         decimal_spin.grid(row=1, column=1, sticky="w", pady=(5, 0))
 
         # Language settings
-        language_frame = ttk.LabelFrame(regional_frame, text="Language", padding=10)
+        language_frame = ttk.Labelframe(regional_frame, text="Language", padding=10)
         language_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(language_frame, text="Language:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -250,7 +250,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         self.notebook.add(behavior_frame, text="Behavior")
 
         # General behavior
-        general_frame = ttk.LabelFrame(behavior_frame, text="General", padding=10)
+        general_frame = ttk.Labelframe(behavior_frame, text="General", padding=10)
         general_frame.pack(fill="x", pady=(0, 10))
 
         self.setting_vars['auto_save'] = tk.BooleanVar()
@@ -270,7 +270,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         remember_pos_check.pack(anchor="w", pady=2)
 
         # Startup settings
-        startup_frame = ttk.LabelFrame(behavior_frame, text="Startup", padding=10)
+        startup_frame = ttk.Labelframe(behavior_frame, text="Startup", padding=10)
         startup_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(startup_frame, text="Default Company:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -284,7 +284,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         self.notebook.add(data_frame, text="Data")
 
         # Default values
-        defaults_frame = ttk.LabelFrame(data_frame, text="Default Values", padding=10)
+        defaults_frame = ttk.Labelframe(data_frame, text="Default Values", padding=10)
         defaults_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(defaults_frame, text="Default Account Type:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -300,7 +300,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         transaction_combo.grid(row=1, column=1, sticky="w", pady=(5, 0))
 
         # Features
-        features_frame = ttk.LabelFrame(data_frame, text="Features", padding=10)
+        features_frame = ttk.Labelframe(data_frame, text="Features", padding=10)
         features_frame.pack(fill="x", pady=(0, 10))
 
         self.setting_vars['enable_categories'] = tk.BooleanVar()
@@ -317,7 +317,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         self.notebook.add(security_frame, text="Security")
 
         # Session settings
-        session_frame = ttk.LabelFrame(security_frame, text="Session", padding=10)
+        session_frame = ttk.Labelframe(security_frame, text="Session", padding=10)
         session_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(session_frame, text="Session Timeout (minutes):").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -326,7 +326,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         timeout_spin.grid(row=0, column=1, sticky="w")
 
         # Password settings
-        password_frame = ttk.LabelFrame(security_frame, text="Password", padding=10)
+        password_frame = ttk.Labelframe(security_frame, text="Password", padding=10)
         password_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(password_frame, text="Minimum Password Length:").grid(row=0, column=0, sticky="w", padx=(0, 10))
@@ -335,7 +335,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         password_spin.grid(row=0, column=1, sticky="w")
 
         # Audit settings
-        audit_frame = ttk.LabelFrame(security_frame, text="Audit", padding=10)
+        audit_frame = ttk.Labelframe(security_frame, text="Audit", padding=10)
         audit_frame.pack(fill="x", pady=(0, 10))
 
         self.setting_vars['enable_audit_log'] = tk.BooleanVar()
@@ -348,7 +348,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         self.notebook.add(backup_frame, text="Backup")
 
         # Backup settings
-        backup_settings_frame = ttk.LabelFrame(backup_frame, text="Automatic Backup", padding=10)
+        backup_settings_frame = ttk.Labelframe(backup_frame, text="Automatic Backup", padding=10)
         backup_settings_frame.pack(fill="x", pady=(0, 10))
 
         self.setting_vars['backup_enabled'] = tk.BooleanVar()

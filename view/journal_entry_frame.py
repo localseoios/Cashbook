@@ -51,7 +51,7 @@ class JournalEntryFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Journal entry form
-        form_frame = ttk.LabelFrame(main_frame, text="Journal Entry Details", padding=10)
+        form_frame = ttk.Labelframe(main_frame, text="Journal Entry Details", padding=10)
         form_frame.pack(fill="x", pady=(0, 20))
 
         # Date and reference
@@ -77,7 +77,7 @@ class JournalEntryFrame(ttk.Frame):
         description_entry.pack(fill="x", padx=5, pady=(0, 5))
 
         # Journal lines
-        lines_frame = ttk.LabelFrame(main_frame, text="Journal Lines", padding=10)
+        lines_frame = ttk.Labelframe(main_frame, text="Journal Lines", padding=10)
         lines_frame.pack(fill="both", expand=True)
 
         # Column headers

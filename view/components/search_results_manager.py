@@ -67,17 +67,17 @@ class SearchResultsManager(ttk.Frame):
         ToolTip(self.clear_btn, "Clear search results")
         
         # Search summary frame
-        self.summary_frame = ttk.LabelFrame(self, text="Search Summary", padding=5)
+        self.summary_frame = ttk.Labelframe(self, text="Search Summary", padding=5)
         # Initially hidden
         
         # Results tree frame
-        tree_frame = ttk.LabelFrame(self, text="Results", padding=5)
+        tree_frame = ttk.Labelframe(self, text="Results", padding=5)
         tree_frame.pack(fill="both", expand=True)
         
         self.setup_results_tree(tree_frame)
         
         # Details frame
-        self.details_frame = ttk.LabelFrame(self, text="Result Details", padding=5)
+        self.details_frame = ttk.Labelframe(self, text="Result Details", padding=5)
         self.details_frame.pack(fill="x", pady=(10, 0))
         
         self.setup_details_panel()

@@ -92,7 +92,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.start_frame.grid_columnconfigure(0, weight=1)
         
         # Account selection
-        account_frame = ttk.LabelFrame(self.start_frame, text="Select Account", padding=15)
+        account_frame = ttk.Labelframe(self.start_frame, text="Select Account", padding=15)
         account_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         account_frame.grid_columnconfigure(1, weight=1)
         
@@ -102,7 +102,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.account_combo.grid(row=0, column=1, sticky="ew")
         
         # Statement details
-        statement_frame = ttk.LabelFrame(self.start_frame, text="Bank Statement Details", padding=15)
+        statement_frame = ttk.Labelframe(self.start_frame, text="Bank Statement Details", padding=15)
         statement_frame.grid(row=1, column=0, sticky="ew", pady=(0, 15))
         statement_frame.grid_columnconfigure(1, weight=1)
         
@@ -115,7 +115,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.balance_entry.grid(row=1, column=1, sticky="w")
         
         # File upload section
-        upload_frame = ttk.LabelFrame(self.start_frame, text="Upload Bank Statement", padding=15)
+        upload_frame = ttk.Labelframe(self.start_frame, text="Upload Bank Statement", padding=15)
         upload_frame.grid(row=2, column=0, sticky="ew", pady=(0, 15))
         upload_frame.grid_columnconfigure(1, weight=1)
         
@@ -155,15 +155,15 @@ class BankReconciliationFrame(ttk.Frame):
         self.active_frame.grid_rowconfigure(2, weight=1)
         
         # Session info
-        self.session_info_frame = ttk.LabelFrame(self.active_frame, text="Reconciliation Session", padding=10)
+        self.session_info_frame = ttk.Labelframe(self.active_frame, text="Reconciliation Session", padding=10)
         self.session_info_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         
         # Summary statistics
-        self.summary_frame = ttk.LabelFrame(self.active_frame, text="Summary", padding=10)
+        self.summary_frame = ttk.Labelframe(self.active_frame, text="Summary", padding=10)
         self.summary_frame.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         
         # Transaction matching area
-        matching_frame = ttk.LabelFrame(self.active_frame, text="Transaction Matching", padding=10)
+        matching_frame = ttk.Labelframe(self.active_frame, text="Transaction Matching", padding=10)
         matching_frame.grid(row=2, column=0, sticky="nsew")
         matching_frame.grid_columnconfigure(0, weight=1)
         matching_frame.grid_rowconfigure(1, weight=1)
@@ -196,7 +196,7 @@ class BankReconciliationFrame(ttk.Frame):
         lists_frame.grid_rowconfigure(0, weight=1)
         
         # Unmatched bank transactions
-        bank_frame = ttk.LabelFrame(lists_frame, text="Unmatched Bank Transactions", padding=5)
+        bank_frame = ttk.Labelframe(lists_frame, text="Unmatched Bank Transactions", padding=5)
         bank_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 5))
         bank_frame.grid_columnconfigure(0, weight=1)
         bank_frame.grid_rowconfigure(0, weight=1)
@@ -219,7 +219,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.bank_tree.configure(yscrollcommand=bank_scroll.set)
         
         # Unreconciled book transactions
-        book_frame = ttk.LabelFrame(lists_frame, text="Unreconciled Book Transactions", padding=5)
+        book_frame = ttk.Labelframe(lists_frame, text="Unreconciled Book Transactions", padding=5)
         book_frame.grid(row=0, column=1, sticky="nsew", padx=(5, 0))
         book_frame.grid_columnconfigure(0, weight=1)
         book_frame.grid_rowconfigure(0, weight=1)
@@ -453,7 +453,7 @@ class BankReconciliationFrame(ttk.Frame):
         summary_grid.pack(fill="x")
 
         # Bank transactions summary
-        bank_frame = ttk.LabelFrame(summary_grid, text="Bank Transactions", padding=5)
+        bank_frame = ttk.Labelframe(summary_grid, text="Bank Transactions", padding=5)
         bank_frame.grid(row=0, column=0, padx=(0, 10), sticky="ew")
 
         ttk.Label(bank_frame, text=f"Total: {summary['bank_transactions']['total']}").pack(anchor="w")
@@ -461,13 +461,13 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(bank_frame, text=f"Unmatched: {summary['bank_transactions']['unmatched']}").pack(anchor="w")
 
         # Book transactions summary
-        book_frame = ttk.LabelFrame(summary_grid, text="Book Transactions", padding=5)
+        book_frame = ttk.Labelframe(summary_grid, text="Book Transactions", padding=5)
         book_frame.grid(row=0, column=1, padx=(0, 10), sticky="ew")
 
         ttk.Label(book_frame, text=f"Unreconciled: {summary['book_transactions']['total']}").pack(anchor="w")
 
         # Match statistics
-        match_frame = ttk.LabelFrame(summary_grid, text="Matching Statistics", padding=5)
+        match_frame = ttk.Labelframe(summary_grid, text="Matching Statistics", padding=5)
         match_frame.grid(row=0, column=2, sticky="ew")
 
         ttk.Label(match_frame, text=f"Total Matches: {summary['matches']['total']}").pack(anchor="w")

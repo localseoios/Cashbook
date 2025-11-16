@@ -51,7 +51,7 @@ class BillEntryFrame(ttk.Frame):
         close_button.pack(side="right")
         
         # Bill form
-        form_frame = ttk.LabelFrame(main_frame, text="Bill Details", padding=10)
+        form_frame = ttk.Labelframe(main_frame, text="Bill Details", padding=10)
         form_frame.pack(fill="x", pady=(0, 20))
         
         # Payee field
@@ -129,7 +129,7 @@ class BillEntryFrame(ttk.Frame):
         status_dropdown.pack(side="left", fill="x", expand=True)
         
         # Recurring bill options
-        recurring_frame = ttk.LabelFrame(form_frame, text="Recurring Bill", padding=10)
+        recurring_frame = ttk.Labelframe(form_frame, text="Recurring Bill", padding=10)
         recurring_frame.pack(fill="x", pady=10)
         
         # Recurring checkbox

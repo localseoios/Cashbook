@@ -533,7 +533,7 @@ class HelpDialog:
         
         # Shortcuts section
         if 'shortcuts' in help_content:
-            shortcuts_frame = ttk.LabelFrame(main_frame, text="Keyboard Shortcuts", padding=10)
+            shortcuts_frame = ttk.Labelframe(main_frame, text="Keyboard Shortcuts", padding=10)
             shortcuts_frame.pack(fill="x", pady=(20, 0))
             
             for shortcut in help_content['shortcuts']:

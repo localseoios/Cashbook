@@ -105,7 +105,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
         ttk.Button(currency_buttons_frame, text="Deactivate", command=self.deactivate_currency, bootstyle=WARNING).pack(side="left")
 
         # Right side - Currency form
-        right_frame = ttk.LabelFrame(currencies_frame, text="Currency Details", padding=20)
+        right_frame = ttk.Labelframe(currencies_frame, text="Currency Details", padding=20)
         right_frame.pack(side="right", fill="y", padx=(10, 0))
 
         # Currency form
@@ -146,7 +146,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
         self.notebook.add(rates_frame, text="Exchange Rates")
 
         # Top section - Add/Edit rates
-        top_frame = ttk.LabelFrame(rates_frame, text="Exchange Rate Entry", padding=15)
+        top_frame = ttk.Labelframe(rates_frame, text="Exchange Rate Entry", padding=15)
         top_frame.pack(fill="x", pady=(0, 20))
 
         # Rate form
@@ -217,7 +217,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
         self.notebook.add(conversion_frame, text="Currency Converter")
 
         # Conversion calculator
-        calc_frame = ttk.LabelFrame(conversion_frame, text="Currency Converter", padding=20)
+        calc_frame = ttk.Labelframe(conversion_frame, text="Currency Converter", padding=20)
         calc_frame.pack(fill="x", pady=(0, 20))
 
         # Conversion form

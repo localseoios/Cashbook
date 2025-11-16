@@ -89,7 +89,7 @@ class SimpleRulesFrame(ttk.Frame):
     
     def create_info_panel(self, parent):
         """Create information panel"""
-        info_frame = ttk.LabelFrame(parent, text="ℹ️ What are Smart Rules?", padding=15)
+        info_frame = ttk.Labelframe(parent, text="ℹ️ What are Smart Rules?", padding=15)
         info_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         
         info_text = (
@@ -108,7 +108,7 @@ class SimpleRulesFrame(ttk.Frame):
     
     def create_rules_list(self, parent):
         """Create simplified rules list"""
-        rules_frame = ttk.LabelFrame(parent, text="📋 Your Smart Rules", padding=15)
+        rules_frame = ttk.Labelframe(parent, text="📋 Your Smart Rules", padding=15)
         rules_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 15))
         rules_frame.grid_columnconfigure(0, weight=1)
         rules_frame.grid_rowconfigure(0, weight=1)
@@ -190,7 +190,7 @@ class SimpleRulesFrame(ttk.Frame):
     
     def create_bottom_panel(self, parent):
         """Create bottom panel with statistics"""
-        bottom_frame = ttk.LabelFrame(parent, text="📊 Statistics", padding=15)
+        bottom_frame = ttk.Labelframe(parent, text="📊 Statistics", padding=15)
         bottom_frame.pack(fill="x", pady=(20, 0))
         
         # Statistics labels
@@ -647,7 +647,7 @@ class SimpleRuleDialog:
         category_combo.pack(fill="x", pady=(5, 15))
 
         # Example
-        example_frame = ttk.LabelFrame(form_frame, text="💡 Example", padding=10)
+        example_frame = ttk.Labelframe(form_frame, text="💡 Example", padding=10)
         example_frame.pack(fill="x", pady=(10, 0))
 
         example_text = ("Example: If you enter 'VILLA FONTAINE' as the pattern, "

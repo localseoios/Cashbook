@@ -45,7 +45,7 @@ class CategoryManagementFrame(ResponsiveFrame):
         content_frame.pack(fill="both", expand=True)
         
         # Left side: Category list with modern styling
-        list_frame = ttk.LabelFrame(content_frame, text="📂 Categories", padding=15)
+        list_frame = ttk.Labelframe(content_frame, text="📂 Categories", padding=15)
         list_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
         
         # Category list buttons with modern styling
@@ -130,7 +130,7 @@ class CategoryManagementFrame(ResponsiveFrame):
         self.category_tree.bind("<Double-1>", lambda event: self.edit_category())
         
         # Right side: Category details with modern styling
-        details_frame = ttk.LabelFrame(content_frame, text="📋 Category Details", padding=15)
+        details_frame = ttk.Labelframe(content_frame, text="📋 Category Details", padding=15)
         details_frame.pack(side="right", fill="both", expand=True)
         
         # Category details form

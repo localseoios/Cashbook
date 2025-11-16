@@ -266,7 +266,7 @@ class ClientFrame(ttk.Frame):
                 current_row_frame.pack(fill="x", pady=(0, 15))
 
             # Create company card with enhanced styling
-            card_frame = ttk.LabelFrame(current_row_frame, text="", padding=20, relief="raised", borderwidth=2)
+            card_frame = ttk.Labelframe(current_row_frame, text="", padding=20, relief="raised", borderwidth=2)
             card_frame.pack(side="left", fill="both", expand=True, padx=(0, 15 if cards_in_current_row < cards_per_row - 1 else 0))
 
             # Add hover effect simulation (color change on click)

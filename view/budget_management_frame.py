@@ -57,7 +57,7 @@ class BudgetManagementFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Budget selection frame
-        selection_frame = ttk.LabelFrame(main_frame, text="Budget Selection", padding=10)
+        selection_frame = ttk.Labelframe(main_frame, text="Budget Selection", padding=10)
         selection_frame.pack(fill="x", pady=(0, 10))
 
         # Year selection
@@ -94,7 +94,7 @@ class BudgetManagementFrame(ttk.Frame):
         copy_button.pack(side="left", padx=2)
 
         # Budget data frame
-        data_frame = ttk.LabelFrame(main_frame, text="Budget Details", padding=10)
+        data_frame = ttk.Labelframe(main_frame, text="Budget Details", padding=10)
         data_frame.pack(fill="both", expand=True)
 
         # Create notebook for different views

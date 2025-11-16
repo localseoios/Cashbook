@@ -124,7 +124,7 @@ class ShareFrame(ttk.Frame):
         cloud_frame.grid_columnconfigure(0, weight=1)
         
         # Cloud provider selection
-        provider_frame = ttk.LabelFrame(cloud_frame, text="Cloud Storage Provider", padding=10)
+        provider_frame = ttk.Labelframe(cloud_frame, text="Cloud Storage Provider", padding=10)
         provider_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=5)
         provider_frame.grid_columnconfigure(1, weight=1)
         
@@ -166,7 +166,7 @@ class ShareFrame(ttk.Frame):
         connect_button.grid(row=1, column=2, sticky="e", pady=(5, 0))
         
         # Share options
-        options_frame = ttk.LabelFrame(cloud_frame, text="Share Options", padding=10)
+        options_frame = ttk.Labelframe(cloud_frame, text="Share Options", padding=10)
         options_frame.grid(row=1, column=0, sticky="ew", padx=10, pady=5)
         options_frame.grid_columnconfigure(1, weight=1)
         
@@ -243,7 +243,7 @@ class ShareFrame(ttk.Frame):
         export_frame.grid_columnconfigure(0, weight=1)
         
         # Export options
-        options_frame = ttk.LabelFrame(export_frame, text="Export Options", padding=10)
+        options_frame = ttk.Labelframe(export_frame, text="Export Options", padding=10)
         options_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=5)
         
         # Description
@@ -352,7 +352,7 @@ class ShareFrame(ttk.Frame):
         backup_frame.grid_columnconfigure(0, weight=1)
         
         # Backup settings
-        settings_frame = ttk.LabelFrame(backup_frame, text="Automatic Backup Settings", padding=10)
+        settings_frame = ttk.Labelframe(backup_frame, text="Automatic Backup Settings", padding=10)
         settings_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=5)
         
         # Enable backup checkbox

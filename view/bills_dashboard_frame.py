@@ -62,7 +62,7 @@ class BillsDashboardFrame(ttk.Frame):
         refresh_button.pack(side="left")
 
         # Filter options
-        filter_frame = ttk.LabelFrame(main_frame, text="Filters", padding=10)
+        filter_frame = ttk.Labelframe(main_frame, text="Filters", padding=10)
         filter_frame.pack(fill="x", pady=(0, 10))
 
         # Status filter

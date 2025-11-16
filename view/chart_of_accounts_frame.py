@@ -84,7 +84,7 @@ class ChartOfAccountsFrame(ResponsiveFrame):
         export_button.pack(side="left", padx=5)
 
         # Chart of Accounts Treeview
-        tree_frame = ttk.LabelFrame(main_frame, text="Chart of Accounts", padding=10)
+        tree_frame = ttk.Labelframe(main_frame, text="Chart of Accounts", padding=10)
         tree_frame.pack(fill="both", expand=True)
 
         # Create treeview with hierarchical structure

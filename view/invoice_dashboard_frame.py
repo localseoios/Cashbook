@@ -100,7 +100,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         search_filter_frame.pack(side="right")
 
         # Search box
-        search_frame = ttk.LabelFrame(search_filter_frame, text="Search", padding=5)
+        search_frame = ttk.Labelframe(search_filter_frame, text="Search", padding=5)
         search_frame.pack(side="left", padx=(0, 10))
 
         self.search_var = tk.StringVar()
@@ -113,7 +113,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         search_button.pack(side="left")
 
         # Filter options
-        filter_frame = ttk.LabelFrame(search_filter_frame, text="Filter", padding=5)
+        filter_frame = ttk.Labelframe(search_filter_frame, text="Filter", padding=5)
         filter_frame.pack(side="left")
 
         # Status filter
@@ -973,7 +973,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         title_label.pack(side="left")
 
         # Invoice details
-        details_frame = ttk.LabelFrame(main_frame, text="Invoice Details", padding=10)
+        details_frame = ttk.Labelframe(main_frame, text="Invoice Details", padding=10)
         details_frame.pack(fill="x", pady=(0, 20))
 
         # Create grid for invoice details
@@ -998,7 +998,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
                 foreground="red" if remaining > 0 else "green").grid(row=2, column=3, sticky="w", padx=5, pady=2)
 
         # Payments list
-        payments_frame = ttk.LabelFrame(main_frame, text="Payment History", padding=10)
+        payments_frame = ttk.Labelframe(main_frame, text="Payment History", padding=10)
         payments_frame.pack(fill="both", expand=True, pady=(0, 20))
 
         # Create treeview for payments

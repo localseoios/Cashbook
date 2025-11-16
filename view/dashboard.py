@@ -48,7 +48,7 @@ class AdminDashboard:
         notebook.add(user_tab, text="User Management")
 
         # User list
-        users_frame = ttk.LabelFrame(user_tab, text="Users")
+        users_frame = ttk.Labelframe(user_tab, text="Users")
         users_frame.pack(fill="both", expand=True, padx=5, pady=5)
 
         # User treeview with scrollbars
@@ -98,7 +98,7 @@ class AdminDashboard:
         notebook.add(companies_tab, text="Companies")
 
         # Company list
-        companies_frame = ttk.LabelFrame(companies_tab, text="All Companies")
+        companies_frame = ttk.Labelframe(companies_tab, text="All Companies")
         companies_frame.pack(fill="both", expand=True, padx=5, pady=5)
 
         # Company treeview with scrollbars
@@ -341,7 +341,7 @@ class AdminDashboard:
             category_count = cursor.fetchone()[0]
 
             # Display information
-            info_frame = ttk.LabelFrame(frame, text="Company Information", padding=10)
+            info_frame = ttk.Labelframe(frame, text="Company Information", padding=10)
             info_frame.pack(fill="x", pady=(0, 10))
 
             # Created date
@@ -349,7 +349,7 @@ class AdminDashboard:
             ttk.Label(info_frame, text=f"Created: {created_date}").pack(anchor="w")
 
             # Statistics
-            stats_frame = ttk.LabelFrame(frame, text="Statistics", padding=10)
+            stats_frame = ttk.Labelframe(frame, text="Statistics", padding=10)
             stats_frame.pack(fill="x")
 
             ttk.Label(stats_frame, text=f"Accounts: {account_count}").pack(anchor="w")
@@ -395,7 +395,7 @@ class ClientDashboard:
         logout_button.pack(side="right")
 
         # Companies frame
-        companies_frame = ttk.LabelFrame(main_frame, text="Your Companies")
+        companies_frame = ttk.Labelframe(main_frame, text="Your Companies")
         companies_frame.pack(fill="both", expand=True, padx=5, pady=5)
 
         # Companies treeview

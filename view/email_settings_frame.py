@@ -66,7 +66,7 @@ class EmailSettingsFrame(ttk.Frame):
         settings_frame.pack(fill="both", expand=True)
         
         # SMTP Settings
-        smtp_frame = ttk.LabelFrame(settings_frame, text="SMTP Server Settings")
+        smtp_frame = ttk.Labelframe(settings_frame, text="SMTP Server Settings")
         smtp_frame.pack(fill="x", pady=10)
 
         # SMTP Server
@@ -90,7 +90,7 @@ class EmailSettingsFrame(ttk.Frame):
         port_entry.pack(side="left", fill="x", expand=True)
 
         # Authentication
-        auth_frame = ttk.LabelFrame(settings_frame, text="Authentication")
+        auth_frame = ttk.Labelframe(settings_frame, text="Authentication")
         auth_frame.pack(fill="x", pady=10)
 
         # Username
@@ -114,7 +114,7 @@ class EmailSettingsFrame(ttk.Frame):
         password_entry.pack(side="left", fill="x", expand=True)
 
         # Sender Information
-        sender_frame = ttk.LabelFrame(settings_frame, text="Sender Information")
+        sender_frame = ttk.Labelframe(settings_frame, text="Sender Information")
         sender_frame.pack(fill="x", pady=10)
 
         # From Email
@@ -138,7 +138,7 @@ class EmailSettingsFrame(ttk.Frame):
         from_name_entry.pack(side="left", fill="x", expand=True)
 
         # Signature
-        signature_frame = ttk.LabelFrame(settings_frame, text="Email Signature")
+        signature_frame = ttk.Labelframe(settings_frame, text="Email Signature")
         signature_frame.pack(fill="x", pady=10)
 
         signature_text = tk.Text(signature_frame, height=5, width=50)

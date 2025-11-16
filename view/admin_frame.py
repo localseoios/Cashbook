@@ -3,21 +3,15 @@ import sys
 import sqlite3
 import tkinter as tk
 from datetime import datetime
-from tkinter import messagebox, scrolledtext, simpledialog, filedialog
-import json
-import threading
-import webbrowser
+from tkinter import messagebox, scrolledtext, simpledialog
 import shutil
-
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
-from ttkbootstrap.dialogs import Messagebox
 from ttkbootstrap.tooltip import ToolTip
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from version_info import VersionInfo
 from utils.responsive_utils import ResponsiveFrame
 
 
@@ -696,7 +690,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_metric_card(self, parent, title, value, subtitle, style, row, col):
         """Create a metric display card"""
-        card = ttk.LabelFrame(parent, text=title, padding=15, bootstyle=style)
+        card = ttk.Labelframe(parent, text=title, padding=15, bootstyle=style)
         card.grid(row=row, column=col, padx=8, pady=5, sticky="ew")
         
         # Value display
@@ -710,7 +704,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_quick_actions_section(self):
         """Create quick actions for common tasks"""
-        actions_frame = ttk.LabelFrame(self.content_frame, text="Quick Actions", 
+        actions_frame = ttk.Labelframe(self.content_frame, text="Quick Actions",
                                       padding=20)
         actions_frame.pack(fill="x", pady=(0, 25))
         
@@ -755,7 +749,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_recent_activity_section(self):
         """Create recent activity monitoring"""
-        activity_frame = ttk.LabelFrame(self.content_frame, text="Recent Activity", 
+        activity_frame = ttk.Labelframe(self.content_frame, text="Recent Activity",
                                        padding=15)
         activity_frame.pack(fill="both", expand=True, pady=(0, 25))
         
@@ -792,7 +786,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_system_health_section(self):
         """Create system health monitoring"""
-        health_frame = ttk.LabelFrame(self.content_frame, text="System Health", 
+        health_frame = ttk.Labelframe(self.content_frame, text="System Health",
                                      padding=15)
         health_frame.pack(fill="x")
         
@@ -860,7 +854,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_user_summary(self):
         """Create user summary section"""
-        summary_frame = ttk.LabelFrame(self.content_frame, text="User Overview", 
+        summary_frame = ttk.Labelframe(self.content_frame, text="User Overview",
                                       padding=15)
         summary_frame.pack(fill="x", pady=(0, 20))
         
@@ -894,7 +888,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_user_actions(self):
         """Create user management actions"""
-        actions_frame = ttk.LabelFrame(self.content_frame, text="User Actions", 
+        actions_frame = ttk.Labelframe(self.content_frame, text="User Actions",
                                       padding=15)
         actions_frame.pack(fill="x", pady=(0, 20))
         
@@ -925,7 +919,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_user_list(self):
         """Create user list with modern card-based interface"""
-        list_frame = ttk.LabelFrame(self.content_frame, text="User Accounts", 
+        list_frame = ttk.Labelframe(self.content_frame, text="User Accounts",
                                    padding=15)
         list_frame.pack(fill="both", expand=True)
         
@@ -3202,7 +3196,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_category_management_section(self):
         """Create company category management section"""
-        category_frame = ttk.LabelFrame(self.content_frame, text="Company Categories", padding=15)
+        category_frame = ttk.Labelframe(self.content_frame, text="Company Categories", padding=15)
         category_frame.pack(fill="x", pady=(10, 0))
 
         # Category management description
@@ -3247,7 +3241,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_company_summary(self):
         """Create company summary section"""
-        summary_frame = ttk.LabelFrame(self.content_frame, text="Company Overview", 
+        summary_frame = ttk.Labelframe(self.content_frame, text="Company Overview",
                                       padding=15)
         summary_frame.pack(fill="x", pady=(0, 20))
         
@@ -3268,7 +3262,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_company_actions(self):
         """Create company management actions"""
-        actions_frame = ttk.LabelFrame(self.content_frame, text="Company Actions", 
+        actions_frame = ttk.Labelframe(self.content_frame, text="Company Actions",
                                       padding=15)
         actions_frame.pack(fill="x", pady=(0, 20))
         
@@ -3326,7 +3320,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_company_list(self):
         """Create company list with modern card-based interface"""
-        list_frame = ttk.LabelFrame(self.content_frame, text="Company Databases", 
+        list_frame = ttk.Labelframe(self.content_frame, text="Company Databases",
                                    padding=15)
         list_frame.pack(fill="both", expand=True)
         
@@ -4355,7 +4349,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_app_settings(self):
         """Create application settings section"""
-        app_frame = ttk.LabelFrame(self.content_frame, text="Application Settings", 
+        app_frame = ttk.Labelframe(self.content_frame, text="Application Settings",
                                   padding=15)
         app_frame.pack(fill="x", pady=(0, 20))
         
@@ -4436,7 +4430,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_cloud_settings(self):
         """Create cloud integration settings section"""
-        cloud_frame = ttk.LabelFrame(self.content_frame, text="Cloud Integration Settings", 
+        cloud_frame = ttk.Labelframe(self.content_frame, text="Cloud Integration Settings",
                                     padding=15)
         cloud_frame.pack(fill="x", pady=(0, 20))
         
@@ -4483,7 +4477,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_dropbox_config(self, parent):
         """Create Dropbox configuration section"""
-        self.dropbox_frame = ttk.LabelFrame(parent, text="Dropbox Configuration", 
+        self.dropbox_frame = ttk.Labelframe(parent, text="Dropbox Configuration",
                                           padding=10)
         self.dropbox_frame.pack(fill="x", pady=(10, 0))
         
@@ -4510,7 +4504,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_google_drive_config(self, parent):
         """Create Google Drive configuration section"""
-        self.google_frame = ttk.LabelFrame(parent, text="Google Drive Configuration", 
+        self.google_frame = ttk.Labelframe(parent, text="Google Drive Configuration",
                                          padding=10)
         self.google_frame.pack(fill="x", pady=(10, 0))
         
@@ -4539,7 +4533,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_onedrive_config(self, parent):
         """Create OneDrive configuration section"""
-        self.onedrive_frame = ttk.LabelFrame(parent, text="OneDrive Configuration", 
+        self.onedrive_frame = ttk.Labelframe(parent, text="OneDrive Configuration",
                                            padding=10)
         self.onedrive_frame.pack(fill="x", pady=(10, 0))
         
@@ -4559,7 +4553,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_aws_s3_config(self, parent):
         """Create AWS S3 configuration section"""
-        self.aws_frame = ttk.LabelFrame(parent, text="AWS S3 Configuration", 
+        self.aws_frame = ttk.Labelframe(parent, text="AWS S3 Configuration",
                                       padding=10)
         self.aws_frame.pack(fill="x", pady=(10, 0))
         
@@ -4708,7 +4702,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_security_settings(self):
         """Create security settings section"""
-        security_frame = ttk.LabelFrame(self.content_frame, text="Security Settings", 
+        security_frame = ttk.Labelframe(self.content_frame, text="Security Settings",
                                        padding=15)
         security_frame.pack(fill="x", pady=(0, 20))
         
@@ -4755,7 +4749,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_display_settings(self):
         """Create display settings section"""
-        display_frame = ttk.LabelFrame(self.content_frame, text="Display Settings", 
+        display_frame = ttk.Labelframe(self.content_frame, text="Display Settings",
                                       padding=15)
         display_frame.pack(fill="x", pady=(0, 20))
         
@@ -4865,7 +4859,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_advanced_settings(self):
         """Create advanced settings section"""
-        advanced_frame = ttk.LabelFrame(self.content_frame, text="Advanced Settings", 
+        advanced_frame = ttk.Labelframe(self.content_frame, text="Advanced Settings",
                                        padding=15)
         advanced_frame.pack(fill="x", pady=(0, 20))
         
@@ -4895,7 +4889,7 @@ class AdminFrame(ResponsiveFrame):
     
     def create_backup_settings(self):
         """Create backup settings section"""
-        backup_frame = ttk.LabelFrame(self.content_frame, text="Backup Settings", 
+        backup_frame = ttk.Labelframe(self.content_frame, text="Backup Settings",
                                      padding=15)
         backup_frame.pack(fill="x", pady=(0, 20))
         
@@ -4970,7 +4964,7 @@ class AdminFrame(ResponsiveFrame):
     
     def create_database_settings(self):
         """Create database settings section"""
-        database_frame = ttk.LabelFrame(self.content_frame, text="Database Settings", 
+        database_frame = ttk.Labelframe(self.content_frame, text="Database Settings",
                                        padding=15)
         database_frame.pack(fill="x", pady=(0, 20))
         
@@ -5039,7 +5033,7 @@ class AdminFrame(ResponsiveFrame):
     
     def create_performance_settings(self):
         """Create performance settings section"""
-        performance_frame = ttk.LabelFrame(self.content_frame, text="Performance Settings", 
+        performance_frame = ttk.Labelframe(self.content_frame, text="Performance Settings",
                                           padding=15)
         performance_frame.pack(fill="x", pady=(0, 20))
         
@@ -5721,7 +5715,7 @@ class AdminFrame(ResponsiveFrame):
     def create_app_settings_content(self, parent):
         """Create application settings content"""
         # Application settings
-        app_frame = ttk.LabelFrame(parent, text="Application Settings", padding=15)
+        app_frame = ttk.Labelframe(parent, text="Application Settings", padding=15)
         app_frame.pack(fill="x", pady=(0, 20))
         
         # Settings grid
@@ -5761,7 +5755,7 @@ class AdminFrame(ResponsiveFrame):
         regional_label.pack(anchor="w", pady=(0, 10))
 
         # Currency Management Section
-        currency_section = ttk.LabelFrame(regional_frame, text="Currency Management", padding=10)
+        currency_section = ttk.Labelframe(regional_frame, text="Currency Management", padding=10)
         currency_section.pack(fill="x", pady=5)
 
         # Default currency setting
@@ -5846,7 +5840,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_display_settings_content(self, parent):
         """Create display settings content"""
-        display_frame = ttk.LabelFrame(parent, text="Display Settings", padding=15)
+        display_frame = ttk.Labelframe(parent, text="Display Settings", padding=15)
         display_frame.pack(fill="x", pady=(0, 20))
         
         # Theme Settings
@@ -5950,7 +5944,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_security_settings_content(self, parent):
         """Create security settings content"""
-        security_frame = ttk.LabelFrame(parent, text="Security Settings", padding=15)
+        security_frame = ttk.Labelframe(parent, text="Security Settings", padding=15)
         security_frame.pack(fill="x", pady=(0, 20))
         
         # Security options
@@ -5996,7 +5990,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_backup_settings_content(self, parent):
         """Create backup settings content"""
-        backup_frame = ttk.LabelFrame(parent, text="Backup Settings", padding=15)
+        backup_frame = ttk.Labelframe(parent, text="Backup Settings", padding=15)
         backup_frame.pack(fill="x", pady=(0, 20))
         
         # Auto Backup Settings
@@ -6070,7 +6064,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_database_settings_content(self, parent):
         """Create database settings content"""
-        database_frame = ttk.LabelFrame(parent, text="Database Settings", padding=15)
+        database_frame = ttk.Labelframe(parent, text="Database Settings", padding=15)
         database_frame.pack(fill="x", pady=(0, 20))
         
         # Database Maintenance
@@ -6138,7 +6132,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_performance_settings_content(self, parent):
         """Create performance settings content"""
-        performance_frame = ttk.LabelFrame(parent, text="Performance Settings", padding=15)
+        performance_frame = ttk.Labelframe(parent, text="Performance Settings", padding=15)
         performance_frame.pack(fill="x", pady=(0, 20))
         
         # Cache Settings
@@ -6207,7 +6201,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_cloud_settings_content(self, parent):
         """Create cloud settings content"""
-        cloud_frame = ttk.LabelFrame(parent, text="Cloud Integration Settings", padding=15)
+        cloud_frame = ttk.Labelframe(parent, text="Cloud Integration Settings", padding=15)
         cloud_frame.pack(fill="x", pady=(0, 20))
         
         # Load current cloud settings
@@ -6253,7 +6247,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_advanced_settings_content(self, parent):
         """Create advanced settings content"""
-        advanced_frame = ttk.LabelFrame(parent, text="Advanced Settings", padding=15)
+        advanced_frame = ttk.Labelframe(parent, text="Advanced Settings", padding=15)
         advanced_frame.pack(fill="x", pady=(0, 20))
         
         # Advanced options
@@ -6317,7 +6311,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_backup_status(self):
         """Create backup status section"""
-        status_frame = ttk.LabelFrame(self.content_frame, text="Backup Status", 
+        status_frame = ttk.Labelframe(self.content_frame, text="Backup Status",
                                      padding=15)
         status_frame.pack(fill="x", pady=(0, 20))
         
@@ -6343,7 +6337,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_backup_actions(self):
         """Create backup action buttons"""
-        actions_frame = ttk.LabelFrame(self.content_frame, text="Backup Actions", 
+        actions_frame = ttk.Labelframe(self.content_frame, text="Backup Actions",
                                       padding=15)
         actions_frame.pack(fill="x", pady=(0, 20))
         
@@ -6378,7 +6372,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_backup_history(self):
         """Create backup history section"""
-        history_frame = ttk.LabelFrame(self.content_frame, text="Backup History", 
+        history_frame = ttk.Labelframe(self.content_frame, text="Backup History",
                                       padding=15)
         history_frame.pack(fill="both", expand=True, pady=(0, 20))
         
@@ -6412,7 +6406,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_restore_options(self):
         """Create restore options section"""
-        restore_frame = ttk.LabelFrame(self.content_frame, text="Restore Options", 
+        restore_frame = ttk.Labelframe(self.content_frame, text="Restore Options",
                                       padding=15)
         restore_frame.pack(fill="x")
         
@@ -6696,7 +6690,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_quick_help(self):
         """Create quick help section"""
-        help_frame = ttk.LabelFrame(self.content_frame, text="Quick Help", 
+        help_frame = ttk.Labelframe(self.content_frame, text="Quick Help",
                                    padding=15)
         help_frame.pack(fill="x", pady=(0, 20))
         
@@ -6741,7 +6735,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_documentation(self):
         """Create documentation section"""
-        docs_frame = ttk.LabelFrame(self.content_frame, text="Documentation", 
+        docs_frame = ttk.Labelframe(self.content_frame, text="Documentation",
                                    padding=15)
         docs_frame.pack(fill="x", pady=(0, 20))
         
@@ -6772,7 +6766,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_support_resources(self):
         """Create support resources section"""
-        support_frame = ttk.LabelFrame(self.content_frame, text="Support Resources", 
+        support_frame = ttk.Labelframe(self.content_frame, text="Support Resources",
                                       padding=15)
         support_frame.pack(fill="x", pady=(0, 20))
         
@@ -6803,7 +6797,7 @@ class AdminFrame(ResponsiveFrame):
 
     def create_system_info(self):
         """Create system information section"""
-        info_frame = ttk.LabelFrame(self.content_frame, text="System Information", 
+        info_frame = ttk.Labelframe(self.content_frame, text="System Information",
                                    padding=15)
         info_frame.pack(fill="x")
         
@@ -8139,7 +8133,7 @@ class BackupScheduleDialog:
         title_label.pack(pady=(0, 20))
         
         # Schedule options
-        schedule_frame = ttk.LabelFrame(main_frame, text="Schedule Options", padding=15)
+        schedule_frame = ttk.Labelframe(main_frame, text="Schedule Options", padding=15)
         schedule_frame.pack(fill="x", pady=(0, 20))
         
         # Enable automatic backups
@@ -9031,7 +9025,7 @@ class BackupDeletionDialog:
         instructions.pack(pady=(0, 15), anchor="w")
         
         # Backup list with checkboxes
-        list_frame = ttk.LabelFrame(main_frame, text="Available Backups", padding=15)
+        list_frame = ttk.Labelframe(main_frame, text="Available Backups", padding=15)
         list_frame.pack(fill="both", expand=True, pady=(0, 20))
         
         # Create backup list from actual files

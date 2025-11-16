@@ -113,7 +113,7 @@ class ReportsFrame(ttk.Frame):
         paned_window.add(right_frame, weight=2)
 
         # Report selection
-        report_select_frame = ttk.LabelFrame(left_frame, text="Report Type", padding=10)
+        report_select_frame = ttk.Labelframe(left_frame, text="Report Type", padding=10)
         report_select_frame.pack(fill="x", pady=(0, 10))
 
         self.report_type_var = tk.StringVar(value="transaction_register")
@@ -228,7 +228,7 @@ class ReportsFrame(ttk.Frame):
             ).pack(fill="x", pady=5)
 
         # Report parameters
-        self.params_frame = ttk.LabelFrame(left_frame, text="Report Parameters", padding=10)
+        self.params_frame = ttk.Labelframe(left_frame, text="Report Parameters", padding=10)
         self.params_frame.pack(fill="x", pady=(0, 10))
 
         # Date range
@@ -371,7 +371,7 @@ class ReportsFrame(ttk.Frame):
         # Hide tax year frame by default
 
         # Custom report options (initially hidden)
-        self.custom_options_frame = ttk.LabelFrame(left_frame, text="Custom Report Options", padding=10)
+        self.custom_options_frame = ttk.Labelframe(left_frame, text="Custom Report Options", padding=10)
 
         # Group by options
         group_frame = ttk.Frame(self.custom_options_frame)
@@ -455,7 +455,7 @@ class ReportsFrame(ttk.Frame):
         status_bar.pack(fill="x", side="bottom", pady=(10, 0))
 
         # Report results frame
-        self.results_frame = ttk.LabelFrame(right_frame, text="Report Results", padding=10)
+        self.results_frame = ttk.Labelframe(right_frame, text="Report Results", padding=10)
         self.results_frame.pack(fill="both", expand=True)
 
         # Create treeview for results
@@ -1187,7 +1187,7 @@ class ReportsFrame(ttk.Frame):
             scheduled_reports = self.scheduled_manager.get_scheduled_reports()
 
             # Create reports list
-            reports_frame = ttk.LabelFrame(main_frame, text="Scheduled Reports", padding=10)
+            reports_frame = ttk.Labelframe(main_frame, text="Scheduled Reports", padding=10)
             reports_frame.pack(fill="both", expand=True, pady=(0, 20))
 
             # Treeview for scheduled reports

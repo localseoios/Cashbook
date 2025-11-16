@@ -62,7 +62,7 @@ class TransactionRulesFrame(ttk.Frame):
         content_frame.grid_columnconfigure(1, weight=2)  # Right panel gets more space
         
         # Left panel - Rules list
-        left_panel = ttk.LabelFrame(content_frame, text="📋 Existing Rules", padding=10)
+        left_panel = ttk.Labelframe(content_frame, text="📋 Existing Rules", padding=10)
         left_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 5))
         left_panel.grid_rowconfigure(1, weight=1)
         left_panel.grid_columnconfigure(0, weight=1)
@@ -121,7 +121,7 @@ class TransactionRulesFrame(ttk.Frame):
         self.create_context_menu()
         
         # Right panel - Rule editor
-        right_panel = ttk.LabelFrame(content_frame, text="🔧 Rule Editor", padding=10)
+        right_panel = ttk.Labelframe(content_frame, text="🔧 Rule Editor", padding=10)
         right_panel.grid(row=0, column=1, sticky="nsew", padx=(5, 0))
         right_panel.grid_columnconfigure(1, weight=1)
         # Configure rows to prevent button cutoff
@@ -132,7 +132,7 @@ class TransactionRulesFrame(ttk.Frame):
         self.create_rule_form(right_panel)
         
         # Bottom panel - Test and Apply
-        bottom_panel = ttk.LabelFrame(content_frame, text="🧪 Test & Apply Rules", padding=10)
+        bottom_panel = ttk.Labelframe(content_frame, text="🧪 Test & Apply Rules", padding=10)
         bottom_panel.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         
         self.create_test_panel(bottom_panel)
@@ -751,7 +751,7 @@ class TransactionRulesFrame(ttk.Frame):
         title_label.pack(pady=(0, 20))
 
         # Statistics
-        stats_frame = ttk.LabelFrame(main_frame, text="📊 Rule Performance", padding=15)
+        stats_frame = ttk.Labelframe(main_frame, text="📊 Rule Performance", padding=15)
         stats_frame.pack(fill="x", pady=(0, 20))
 
         ttk.Label(stats_frame, text=f"Total Transactions: {stats['total_transactions']}").pack(anchor="w")
@@ -763,7 +763,7 @@ class TransactionRulesFrame(ttk.Frame):
 
         # Recent matches
         if stats['recent_matches']:
-            matches_frame = ttk.LabelFrame(main_frame, text="🔍 Recent Matches", padding=15)
+            matches_frame = ttk.Labelframe(main_frame, text="🔍 Recent Matches", padding=15)
             matches_frame.pack(fill="both", expand=True)
 
             for match in stats['recent_matches']:

@@ -58,7 +58,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         close_button.pack(side="right")
         
         # Account summary section
-        summary_frame = ttk.LabelFrame(main_frame, text="Account Summaries", padding=10)
+        summary_frame = ttk.Labelframe(main_frame, text="Account Summaries", padding=10)
         summary_frame.pack(fill="x", pady=(0, 20))
         
         # Create a frame for the account cards
@@ -66,7 +66,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         self.accounts_frame.pack(fill="x", expand=True)
         
         # Recent transactions section
-        transactions_frame = ttk.LabelFrame(main_frame, text="Recent Transactions", padding=10)
+        transactions_frame = ttk.Labelframe(main_frame, text="Recent Transactions", padding=10)
         transactions_frame.pack(fill="both", expand=True)
         
         # Create treeview for transactions

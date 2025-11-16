@@ -52,7 +52,7 @@ class TrialBalanceFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Parameters frame
-        params_frame = ttk.LabelFrame(main_frame, text="Report Parameters", padding=10)
+        params_frame = ttk.Labelframe(main_frame, text="Report Parameters", padding=10)
         params_frame.pack(fill="x", pady=(0, 10))
 
         # As of date
@@ -89,7 +89,7 @@ class TrialBalanceFrame(ttk.Frame):
         validate_button.grid(row=0, column=4, padx=5)
 
         # Trial Balance Treeview
-        tree_frame = ttk.LabelFrame(main_frame, text="Trial Balance", padding=10)
+        tree_frame = ttk.Labelframe(main_frame, text="Trial Balance", padding=10)
         tree_frame.pack(fill="both", expand=True)
 
         # Create treeview
@@ -121,7 +121,7 @@ class TrialBalanceFrame(ttk.Frame):
         scrollbar_x.pack(side="bottom", fill="x")
 
         # Summary frame
-        summary_frame = ttk.LabelFrame(main_frame, text="Summary", padding=10)
+        summary_frame = ttk.Labelframe(main_frame, text="Summary", padding=10)
         summary_frame.pack(fill="x", pady=(10, 0))
 
         # Summary labels

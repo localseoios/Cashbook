@@ -48,7 +48,7 @@ class GlobalSearchWidget(ttk.Frame):
     
     def setup_search_input(self, parent):
         """Setup search input with suggestions"""
-        search_frame = ttk.LabelFrame(parent, text="🔍 Global Search", padding=10)
+        search_frame = ttk.Labelframe(parent, text="🔍 Global Search", padding=10)
         search_frame.pack(fill="x", pady=(0, 10))
         
         # Search entry with autocomplete
@@ -96,7 +96,7 @@ class GlobalSearchWidget(ttk.Frame):
         
     def setup_search_options(self, parent):
         """Setup search type filters and options"""
-        options_frame = ttk.LabelFrame(parent, text="Search Options", padding=5)
+        options_frame = ttk.Labelframe(parent, text="Search Options", padding=5)
         options_frame.pack(fill="x", pady=(0, 10))
         
         # Search type checkboxes
@@ -162,7 +162,7 @@ class GlobalSearchWidget(ttk.Frame):
     
     def setup_results_section(self, parent):
         """Setup search results display"""
-        results_frame = ttk.LabelFrame(parent, text="Search Results", padding=5)
+        results_frame = ttk.Labelframe(parent, text="Search Results", padding=5)
         results_frame.pack(fill="both", expand=True, pady=(0, 10))
         
         # Results header

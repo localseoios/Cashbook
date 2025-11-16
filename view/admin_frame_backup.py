@@ -90,7 +90,7 @@ class AdminFrame(ResponsiveFrame):
         self.after(1000, self.silent_refresh_dashboard)
 
         # Recent activity
-        activity_frame = ttk.LabelFrame(parent, text="Recent Activity", padding=15)
+        activity_frame = ttk.Labelframe(parent, text="Recent Activity", padding=15)
         activity_frame.pack(fill="both", expand=True, pady=(0, 10))
 
         # Activity list
@@ -429,7 +429,7 @@ class AdminFrame(ResponsiveFrame):
         search_label.pack(side="right", padx=(0, 5))
 
         # Companies frame with modern styling
-        companies_frame = ttk.LabelFrame(company_tab, text="🏢 Companies", padding=15)
+        companies_frame = ttk.Labelframe(company_tab, text="🏢 Companies", padding=15)
         companies_frame.pack(fill="both", expand=True)
 
         # Company treeview with scrollbars
@@ -1808,7 +1808,7 @@ class AdminFrame(ResponsiveFrame):
             info_label.pack(anchor="w", pady=(0, 15))
 
             # Theme Settings
-            theme_frame = ttk.LabelFrame(parent, text="Theme & Appearance", padding=15)
+            theme_frame = ttk.Labelframe(parent, text="Theme & Appearance", padding=15)
             theme_frame.pack(fill="x", pady=(0, 15))
 
             # Application Theme
@@ -1834,7 +1834,7 @@ class AdminFrame(ResponsiveFrame):
             font_combo.pack(side="right")
 
             # Regional Settings
-            regional_frame = ttk.LabelFrame(parent, text="Regional Settings", padding=15)
+            regional_frame = ttk.Labelframe(parent, text="Regional Settings", padding=15)
             regional_frame.pack(fill="x", pady=(0, 15))
 
             # Default Currency
@@ -1861,7 +1861,7 @@ class AdminFrame(ResponsiveFrame):
 
 
             # Behavior Settings
-            behavior_frame = ttk.LabelFrame(parent, text="Application Behavior", padding=15)
+            behavior_frame = ttk.Labelframe(parent, text="Application Behavior", padding=15)
             behavior_frame.pack(fill="x", pady=(0, 15))
 
             # Auto-save
@@ -1897,7 +1897,7 @@ class AdminFrame(ResponsiveFrame):
     def create_database_settings_content(self, parent):
         """Create database settings content"""
         # Database Information
-        db_info_frame = ttk.LabelFrame(parent, text="Database Information", padding=15)
+        db_info_frame = ttk.Labelframe(parent, text="Database Information", padding=15)
         db_info_frame.pack(fill="x", pady=(0, 15))
 
         # Database path
@@ -1919,7 +1919,7 @@ class AdminFrame(ResponsiveFrame):
         self.db_size_label.pack(side="left", padx=(10, 0))
 
         # Database Maintenance
-        maintenance_frame = ttk.LabelFrame(parent, text="Database Maintenance", padding=15)
+        maintenance_frame = ttk.Labelframe(parent, text="Database Maintenance", padding=15)
         maintenance_frame.pack(fill="x", pady=(0, 15))
 
         # Maintenance buttons
@@ -1939,7 +1939,7 @@ class AdminFrame(ResponsiveFrame):
         backup_db_btn.pack(side="left")
 
         # Database Statistics
-        stats_frame = ttk.LabelFrame(parent, text="Database Statistics", padding=15)
+        stats_frame = ttk.Labelframe(parent, text="Database Statistics", padding=15)
         stats_frame.pack(fill="both", expand=True)
 
         # Statistics display
@@ -1948,7 +1948,7 @@ class AdminFrame(ResponsiveFrame):
     def create_security_settings_content(self, parent):
         """Create security settings content"""
         # Password Policy
-        password_frame = ttk.LabelFrame(parent, text="Password Policy", padding=15)
+        password_frame = ttk.Labelframe(parent, text="Password Policy", padding=15)
         password_frame.pack(fill="x", pady=(0, 15))
 
         # Minimum password length
@@ -1980,7 +1980,7 @@ class AdminFrame(ResponsiveFrame):
         special_check.pack(anchor="w")
 
         # Session Settings
-        session_frame = ttk.LabelFrame(parent, text="Session Settings", padding=15)
+        session_frame = ttk.Labelframe(parent, text="Session Settings", padding=15)
         session_frame.pack(fill="x", pady=(0, 15))
 
         # Session timeout
@@ -2002,7 +2002,7 @@ class AdminFrame(ResponsiveFrame):
         autolock_check.pack(side="left")
 
         # Audit Settings
-        audit_frame = ttk.LabelFrame(parent, text="Audit & Logging", padding=15)
+        audit_frame = ttk.Labelframe(parent, text="Audit & Logging", padding=15)
         audit_frame.pack(fill="x", pady=(0, 15))
 
         # Enable audit logging
@@ -2607,7 +2607,7 @@ class AdminFrame(ResponsiveFrame):
         title_label.pack(anchor="w", pady=(0, 15))
 
         # Currency Management Frame
-        currency_frame = ttk.LabelFrame(parent, text="Currency Settings", padding=15)
+        currency_frame = ttk.Labelframe(parent, text="Currency Settings", padding=15)
         currency_frame.pack(fill="x", pady=(0, 15))
 
         # Base currency selection
@@ -2631,7 +2631,7 @@ class AdminFrame(ResponsiveFrame):
         auto_update_check.pack(side="left")
 
         # Exchange Rates Management
-        rates_frame = ttk.LabelFrame(parent, text="Exchange Rates", padding=15)
+        rates_frame = ttk.Labelframe(parent, text="Exchange Rates", padding=15)
         rates_frame.pack(fill="both", expand=True, pady=(0, 15))
 
         # Control buttons
@@ -2684,7 +2684,7 @@ class AdminFrame(ResponsiveFrame):
         rates_scrollbar.pack(side="right", fill="y")
 
         # Currency Conversion Tool - Enhanced
-        conversion_frame = ttk.LabelFrame(parent, text="💱 Currency Converter", padding=15)
+        conversion_frame = ttk.Labelframe(parent, text="💱 Currency Converter", padding=15)
         conversion_frame.pack(fill="x", pady=(0, 15))
 
         # Quick converter with better layout
@@ -2793,7 +2793,7 @@ class AdminFrame(ResponsiveFrame):
         title_label.pack(pady=(0, 30))
 
         # Form container
-        form_container = ttk.LabelFrame(main_frame, text="Exchange Rate Details", padding=20)
+        form_container = ttk.Labelframe(main_frame, text="Exchange Rate Details", padding=20)
         form_container.pack(fill="x", pady=(0, 25))
 
         # From currency section
@@ -3072,7 +3072,7 @@ class AdminFrame(ResponsiveFrame):
             main_frame.pack(fill="both", expand=True, padx=30, pady=(0, 30))
 
             # Amount input with validation
-            amount_frame = ttk.LabelFrame(main_frame, text="Amount", padding=15)
+            amount_frame = ttk.Labelframe(main_frame, text="Amount", padding=15)
             amount_frame.pack(fill="x", pady=(0, 20))
 
             amount_var = tk.StringVar(value="1000.00")
@@ -3081,7 +3081,7 @@ class AdminFrame(ResponsiveFrame):
             amount_entry.pack()
 
             # Currency selection
-            currency_frame = ttk.LabelFrame(main_frame, text="Currency Selection", padding=15)
+            currency_frame = ttk.Labelframe(main_frame, text="Currency Selection", padding=15)
             currency_frame.pack(fill="x", pady=(0, 20))
 
             # From and To currency selection
@@ -3165,7 +3165,7 @@ class AdminFrame(ResponsiveFrame):
             convert_btn.pack()
 
             # Result display
-            result_frame = ttk.LabelFrame(main_frame, text="Conversion Result", padding=20)
+            result_frame = ttk.Labelframe(main_frame, text="Conversion Result", padding=20)
             result_frame.pack(fill="both", expand=True)
 
             result_label = ttk.Label(result_frame, text="Enter amount and click Convert",
@@ -3278,7 +3278,7 @@ class AdminFrame(ResponsiveFrame):
     def create_display_settings_content(self, parent):
         """Create display settings content"""
         # Theme Settings
-        theme_frame = ttk.LabelFrame(parent, text="Theme Settings", padding=15)
+        theme_frame = ttk.Labelframe(parent, text="Theme Settings", padding=15)
         theme_frame.pack(fill="x", pady=(0, 15))
 
         # Application Theme
@@ -3293,7 +3293,7 @@ class AdminFrame(ResponsiveFrame):
         theme_combo.pack(side="left", padx=(10, 0))
 
         # Font Settings
-        font_frame = ttk.LabelFrame(parent, text="Font Settings", padding=15)
+        font_frame = ttk.Labelframe(parent, text="Font Settings", padding=15)
         font_frame.pack(fill="x", pady=(0, 15))
 
         # Font size
@@ -3308,7 +3308,7 @@ class AdminFrame(ResponsiveFrame):
         font_size_combo.pack(side="left", padx=(10, 0))
 
         # Display Options
-        display_frame = ttk.LabelFrame(parent, text="Display Options", padding=15)
+        display_frame = ttk.Labelframe(parent, text="Display Options", padding=15)
         display_frame.pack(fill="x", pady=(0, 15))
 
         # Show tooltips
@@ -3416,7 +3416,7 @@ class AdminFrame(ResponsiveFrame):
     def create_backup_settings_content(self, parent):
         """Create backup settings content"""
         # Auto Backup Settings
-        auto_backup_frame = ttk.LabelFrame(parent, text="Automatic Backup", padding=15)
+        auto_backup_frame = ttk.Labelframe(parent, text="Automatic Backup", padding=15)
         auto_backup_frame.pack(fill="x", pady=(0, 15))
 
         # Enable auto backup
@@ -3446,7 +3446,7 @@ class AdminFrame(ResponsiveFrame):
         location_entry.pack(fill="x", pady=(5, 0))
 
         # Manual Backup
-        manual_backup_frame = ttk.LabelFrame(parent, text="Manual Backup", padding=15)
+        manual_backup_frame = ttk.Labelframe(parent, text="Manual Backup", padding=15)
         manual_backup_frame.pack(fill="x", pady=(0, 15))
 
         # Backup buttons
@@ -3464,7 +3464,7 @@ class AdminFrame(ResponsiveFrame):
     def create_external_services_content(self, parent):
         """Create external services settings content"""
         # Email Settings
-        email_frame = ttk.LabelFrame(parent, text="Email Notifications", padding=15)
+        email_frame = ttk.Labelframe(parent, text="Email Notifications", padding=15)
         email_frame.pack(fill="x", pady=(0, 15))
 
         # Enable email notifications
@@ -3483,7 +3483,7 @@ class AdminFrame(ResponsiveFrame):
         smtp_entry.pack(fill="x", pady=(5, 10))
 
         # Cloud Storage Integration
-        cloud_frame = ttk.LabelFrame(parent, text="Cloud Storage", padding=15)
+        cloud_frame = ttk.Labelframe(parent, text="Cloud Storage", padding=15)
         cloud_frame.pack(fill="x", pady=(0, 15))
 
         # Cloud providers
@@ -3500,7 +3500,7 @@ class AdminFrame(ResponsiveFrame):
     def create_performance_settings_content(self, parent):
         """Create performance settings content"""
         # Cache Settings
-        cache_frame = ttk.LabelFrame(parent, text="Cache Settings", padding=15)
+        cache_frame = ttk.Labelframe(parent, text="Cache Settings", padding=15)
         cache_frame.pack(fill="x", pady=(0, 15))
 
         # Enable caching
@@ -3519,7 +3519,7 @@ class AdminFrame(ResponsiveFrame):
         cache_size_entry.pack(side="left", padx=(10, 0))
 
         # Memory Settings
-        memory_frame = ttk.LabelFrame(parent, text="Memory Settings", padding=15)
+        memory_frame = ttk.Labelframe(parent, text="Memory Settings", padding=15)
         memory_frame.pack(fill="x", pady=(0, 15))
 
         # Memory limit
@@ -3532,7 +3532,7 @@ class AdminFrame(ResponsiveFrame):
         memory_entry.pack(side="left", padx=(10, 0))
 
         # Performance Monitoring
-        monitoring_frame = ttk.LabelFrame(parent, text="Performance Monitoring", padding=15)
+        monitoring_frame = ttk.Labelframe(parent, text="Performance Monitoring", padding=15)
         monitoring_frame.pack(fill="x", pady=(0, 15))
 
         # Enable monitoring

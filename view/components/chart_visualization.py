@@ -541,7 +541,7 @@ class ChartWidget(ttk.Frame):
         title_label.pack(side="left")
 
         # Chart type selection
-        chart_frame = ttk.LabelFrame(self, text="Chart Options", padding=10)
+        chart_frame = ttk.Labelframe(self, text="Chart Options", padding=10)
         chart_frame.pack(fill="x", pady=(0, 10))
 
         # Chart type buttons
@@ -584,7 +584,7 @@ class ChartWidget(ttk.Frame):
         ).pack(side="right", padx=2)
 
         # Chart preview area
-        preview_frame = ttk.LabelFrame(self, text="Chart Preview", padding=10)
+        preview_frame = ttk.Labelframe(self, text="Chart Preview", padding=10)
         preview_frame.pack(fill="both", expand=True)
 
         self.preview_text = tk.Text(

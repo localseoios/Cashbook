@@ -32,7 +32,7 @@ class CompanyWindow:
         close_button.pack(side="right")
         
         # Summary frame
-        summary_frame = ttk.LabelFrame(main_frame, text="Financial Summary")
+        summary_frame = ttk.Labelframe(main_frame, text="Financial Summary")
         summary_frame.pack(fill="x", pady=5)
         
         # Summary labels
@@ -86,7 +86,7 @@ class CompanyWindow:
         search_entry.pack(side="left", padx=5)
         
         # Transaction list
-        transactions_frame = ttk.LabelFrame(main_frame, text="Transactions")
+        transactions_frame = ttk.Labelframe(main_frame, text="Transactions")
         transactions_frame.pack(fill="both", expand=True, pady=5)
         
         # Create treeview for transactions

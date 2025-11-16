@@ -108,7 +108,7 @@ class ImprovedTransactionDialog:
     
     def create_form(self, parent):
         """Create form fields"""
-        form_frame = ttk.LabelFrame(parent, text="📋 Transaction Details", padding=20)
+        form_frame = ttk.Labelframe(parent, text="📋 Transaction Details", padding=20)
         form_frame.pack(fill="x", pady=(0, 20))
         
         # Configure grid

@@ -104,7 +104,7 @@ class InvoiceEmailDialog(tk.Toplevel):
         error_label.pack(fill="x", pady=(0, 10))
 
         # Invoice info
-        info_frame = ttk.LabelFrame(main_frame, text="Invoice Information")
+        info_frame = ttk.Labelframe(main_frame, text="Invoice Information")
         info_frame.pack(fill="x", pady=(0, 10))
 
         # Invoice number
@@ -138,7 +138,7 @@ class InvoiceEmailDialog(tk.Toplevel):
         amount_value.pack(side="left", fill="x", expand=True)
 
         # Email settings
-        email_frame = ttk.LabelFrame(main_frame, text="Email Settings")
+        email_frame = ttk.Labelframe(main_frame, text="Email Settings")
         email_frame.pack(fill="x", pady=(0, 10))
 
         # Template selection
@@ -173,7 +173,7 @@ class InvoiceEmailDialog(tk.Toplevel):
         attach_check.pack(side="left")
 
         # Email preview
-        preview_frame = ttk.LabelFrame(main_frame, text="Email Preview")
+        preview_frame = ttk.Labelframe(main_frame, text="Email Preview")
         preview_frame.pack(fill="both", expand=True, pady=(0, 10))
 
         # Subject

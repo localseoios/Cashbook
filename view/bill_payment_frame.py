@@ -55,7 +55,7 @@ class BillPaymentFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Bill details frame
-        details_frame = ttk.LabelFrame(main_frame, text="Bill Details", padding=10)
+        details_frame = ttk.Labelframe(main_frame, text="Bill Details", padding=10)
         details_frame.pack(fill="x", pady=(0, 20))
 
         # Payee
@@ -111,7 +111,7 @@ class BillPaymentFrame(ttk.Frame):
                  foreground=status_colors.get(status, "black")).pack(side="left")
 
         # Payment form
-        payment_frame = ttk.LabelFrame(main_frame, text="Payment Details", padding=10)
+        payment_frame = ttk.Labelframe(main_frame, text="Payment Details", padding=10)
         payment_frame.pack(fill="x", pady=(0, 20))
 
         # Payment date

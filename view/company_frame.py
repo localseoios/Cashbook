@@ -548,21 +548,21 @@ class CompanyFrame(ResponsiveFrame):
         self.summary_frame.grid_columnconfigure(2, weight=1)
 
         # Income
-        self.income_frame = ttk.LabelFrame(self.summary_frame, text="Income", bootstyle=SUCCESS)
+        self.income_frame = ttk.Labelframe(self.summary_frame, text="Income", bootstyle=SUCCESS)
         self.income_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=2)
 
         self.income_label = ttk.Label(self.income_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"), foreground="green")
         self.income_label.pack(pady=10)
 
         # Expenses
-        self.expenses_frame = ttk.LabelFrame(self.summary_frame, text="Expenses", bootstyle=DANGER)
+        self.expenses_frame = ttk.Labelframe(self.summary_frame, text="Expenses", bootstyle=DANGER)
         self.expenses_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
 
         self.expenses_label = ttk.Label(self.expenses_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"), foreground="red")
         self.expenses_label.pack(pady=10)
 
         # Balance
-        self.balance_frame = ttk.LabelFrame(self.summary_frame, text="Balance", bootstyle=INFO)
+        self.balance_frame = ttk.Labelframe(self.summary_frame, text="Balance", bootstyle=INFO)
         self.balance_frame.grid(row=0, column=2, sticky="ew", padx=(5, 0), pady=2)
 
         self.balance_label = ttk.Label(self.balance_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"))
@@ -579,12 +579,12 @@ class CompanyFrame(ResponsiveFrame):
         self.setup_responsive_toolbar()
 
         # Create button groups with responsive layout
-        self.transaction_group = ttk.LabelFrame(self.toolbar_frame, text="Transaction", padding=(5, 0, 5, 5))
-        self.data_group = ttk.LabelFrame(self.toolbar_frame, text="Data Management", padding=(5, 0, 5, 5))
-        self.operations_group = ttk.LabelFrame(self.toolbar_frame, text="Operations", padding=(5, 0, 5, 5))
-        self.analysis_group = ttk.LabelFrame(self.toolbar_frame, text="Analysis", padding=(5, 0, 5, 5))
-        self.import_export_group = ttk.LabelFrame(self.toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
-        self.help_group = ttk.LabelFrame(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
+        self.transaction_group = ttk.Labelframe(self.toolbar_frame, text="Transaction", padding=(5, 0, 5, 5))
+        self.data_group = ttk.Labelframe(self.toolbar_frame, text="Data Management", padding=(5, 0, 5, 5))
+        self.operations_group = ttk.Labelframe(self.toolbar_frame, text="Operations", padding=(5, 0, 5, 5))
+        self.analysis_group = ttk.Labelframe(self.toolbar_frame, text="Analysis", padding=(5, 0, 5, 5))
+        self.import_export_group = ttk.Labelframe(self.toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
+        self.help_group = ttk.Labelframe(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
         
         # Store groups for responsive layout
         self.toolbar_groups = [
@@ -706,7 +706,7 @@ class CompanyFrame(ResponsiveFrame):
             self.quick_search_buttons.append(btn)
 
         # Filter frame - initially hidden
-        self.filter_frame = ttk.LabelFrame(main_frame, text="Filters", padding=10)
+        self.filter_frame = ttk.Labelframe(main_frame, text="Filters", padding=10)
         # Not packed initially - will be shown when filter button is clicked
 
         # Date range filter

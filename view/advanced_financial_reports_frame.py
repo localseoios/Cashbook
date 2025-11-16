@@ -55,7 +55,7 @@ class AdvancedFinancialReportsFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Report selection and parameters
-        params_frame = ttk.LabelFrame(main_frame, text="Report Parameters", padding=10)
+        params_frame = ttk.Labelframe(main_frame, text="Report Parameters", padding=10)
         params_frame.pack(fill="x", pady=(0, 10))
 
         # Report type selection
@@ -108,7 +108,7 @@ class AdvancedFinancialReportsFrame(ttk.Frame):
         export_button.grid(row=0, column=7, rowspan=2, padx=5, sticky="ns")
 
         # Report display area
-        display_frame = ttk.LabelFrame(main_frame, text="Report", padding=10)
+        display_frame = ttk.Labelframe(main_frame, text="Report", padding=10)
         display_frame.pack(fill="both", expand=True)
 
         # Create notebook for different report views

@@ -255,7 +255,7 @@ class EmailHistoryFrame(ttk.Frame):
 
         # Error message (if any)
         if email_dict['error_message']:
-            error_frame = ttk.LabelFrame(details_frame, text="Error Message")
+            error_frame = ttk.Labelframe(details_frame, text="Error Message")
             error_frame.pack(fill="x", pady=10)
             error_text = tk.Text(error_frame, height=3, width=50, wrap="word")
             error_text.pack(fill="x", padx=10, pady=10)
@@ -263,7 +263,7 @@ class EmailHistoryFrame(ttk.Frame):
             error_text.config(state="disabled")
 
         # Email body
-        body_frame = ttk.LabelFrame(details_frame, text="Email Body")
+        body_frame = ttk.Labelframe(details_frame, text="Email Body")
         body_frame.pack(fill="both", expand=True, pady=10)
         body_text = tk.Text(body_frame, height=10, width=50, wrap="word")
         body_text.pack(fill="both", expand=True, padx=10, pady=10)

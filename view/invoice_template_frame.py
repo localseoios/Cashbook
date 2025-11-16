@@ -58,7 +58,7 @@ class InvoiceTemplateFrame(ResponsiveFrame):
         split_frame.pack(fill="both", expand=True)
 
         # Template list frame (left side)
-        list_frame = ttk.LabelFrame(split_frame, text="Templates", padding=10, width=200)
+        list_frame = ttk.Labelframe(split_frame, text="Templates", padding=10, width=200)
         list_frame.pack(side="left", fill="y", padx=(0, 10))
         list_frame.pack_propagate(False)  # Prevent frame from shrinking
 
@@ -84,7 +84,7 @@ class InvoiceTemplateFrame(ResponsiveFrame):
         delete_button.pack(side="left")
 
         # Template editor frame (right side)
-        editor_frame = ttk.LabelFrame(split_frame, text="Template Editor", padding=10)
+        editor_frame = ttk.Labelframe(split_frame, text="Template Editor", padding=10)
         editor_frame.pack(side="left", fill="both", expand=True)
 
         # Create scrollable frame for editor
@@ -96,7 +96,7 @@ class InvoiceTemplateFrame(ResponsiveFrame):
         form_frame.pack(fill="both", expand=True, padx=10, pady=10)
 
         # Basic Information section
-        basic_frame = ttk.LabelFrame(form_frame, text="Basic Information", padding=10)
+        basic_frame = ttk.Labelframe(form_frame, text="Basic Information", padding=10)
         basic_frame.pack(fill="x", pady=(0, 10))
 
         # Template name
@@ -127,7 +127,7 @@ class InvoiceTemplateFrame(ResponsiveFrame):
         default_check.pack(side="left")
 
         # Company Information section
-        company_frame = ttk.LabelFrame(form_frame, text="Company Information", padding=10)
+        company_frame = ttk.Labelframe(form_frame, text="Company Information", padding=10)
         company_frame.pack(fill="x", pady=(0, 10))
 
         # Company name
@@ -209,7 +209,7 @@ class InvoiceTemplateFrame(ResponsiveFrame):
         self.logo_preview_label.pack(side="left", padx=(15, 0))
 
         # Style section
-        style_frame = ttk.LabelFrame(form_frame, text="Style Options", padding=10)
+        style_frame = ttk.Labelframe(form_frame, text="Style Options", padding=10)
         style_frame.pack(fill="x", pady=(0, 10))
 
         # Primary color
@@ -256,7 +256,7 @@ class InvoiceTemplateFrame(ResponsiveFrame):
         font_combobox.pack(side="left")
 
         # Additional Information section
-        additional_frame = ttk.LabelFrame(form_frame, text="Additional Information", padding=10)
+        additional_frame = ttk.Labelframe(form_frame, text="Additional Information", padding=10)
         additional_frame.pack(fill="x", pady=(0, 10))
 
         # Show payment info checkbox

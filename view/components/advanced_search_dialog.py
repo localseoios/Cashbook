@@ -76,7 +76,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         self.notebook.add(general_frame, text="General")
 
         # Search text
-        text_frame = ttk.LabelFrame(general_frame, text="Search Text", padding=10)
+        text_frame = ttk.Labelframe(general_frame, text="Search Text", padding=10)
         text_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(text_frame, text="Search for:").grid(row=0, column=0, sticky="w", pady=5)
@@ -86,7 +86,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         text_frame.columnconfigure(1, weight=1)
 
         # Search options
-        options_frame = ttk.LabelFrame(general_frame, text="Search Options", padding=10)
+        options_frame = ttk.Labelframe(general_frame, text="Search Options", padding=10)
         options_frame.pack(fill="x", pady=(0, 10))
 
         self.case_sensitive_var = tk.BooleanVar()
@@ -111,7 +111,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         ).grid(row=2, column=0, sticky="w", pady=2)
 
         # Data types to search
-        types_frame = ttk.LabelFrame(general_frame, text="Search In", padding=10)
+        types_frame = ttk.Labelframe(general_frame, text="Search In", padding=10)
         types_frame.pack(fill="both", expand=True)
 
         self.search_types = {
@@ -152,7 +152,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         self.notebook.add(financial_frame, text="Financial")
 
         # Amount range
-        amount_frame = ttk.LabelFrame(financial_frame, text="Amount Range", padding=10)
+        amount_frame = ttk.Labelframe(financial_frame, text="Amount Range", padding=10)
         amount_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(amount_frame, text="Minimum Amount:").grid(row=0, column=0, sticky="w", pady=5)
@@ -166,7 +166,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         max_amount_entry.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=5)
 
         # Account filter
-        account_frame = ttk.LabelFrame(financial_frame, text="Account Filter", padding=10)
+        account_frame = ttk.Labelframe(financial_frame, text="Account Filter", padding=10)
         account_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(account_frame, text="Account:").grid(row=0, column=0, sticky="w", pady=5)
@@ -181,7 +181,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         account_frame.columnconfigure(1, weight=1)
 
         # Category filter
-        category_frame = ttk.LabelFrame(financial_frame, text="Category Filter", padding=10)
+        category_frame = ttk.Labelframe(financial_frame, text="Category Filter", padding=10)
         category_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(category_frame, text="Category:").grid(row=0, column=0, sticky="w", pady=5)
@@ -196,7 +196,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         category_frame.columnconfigure(1, weight=1)
 
         # Transaction type
-        type_frame = ttk.LabelFrame(financial_frame, text="Transaction Type", padding=10)
+        type_frame = ttk.Labelframe(financial_frame, text="Transaction Type", padding=10)
         type_frame.pack(fill="x", pady=(0, 10))
 
         self.transaction_type_var = tk.StringVar()
@@ -211,7 +211,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         type_combo.pack(anchor="w")
 
         # Reconciliation status
-        reconcile_frame = ttk.LabelFrame(financial_frame, text="Reconciliation Status", padding=10)
+        reconcile_frame = ttk.Labelframe(financial_frame, text="Reconciliation Status", padding=10)
         reconcile_frame.pack(fill="x")
 
         self.reconcile_status_var = tk.StringVar()
@@ -231,7 +231,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         self.notebook.add(date_frame, text="Date Range")
 
         # Date range selection
-        range_frame = ttk.LabelFrame(date_frame, text="Date Range", padding=10)
+        range_frame = ttk.Labelframe(date_frame, text="Date Range", padding=10)
         range_frame.pack(fill="x", pady=(0, 10))
 
         # Quick date range buttons
@@ -281,7 +281,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         self.to_date_picker.grid(row=0, column=3, sticky="w", padx=(10, 0), pady=5)
 
         # Date field selection
-        field_frame = ttk.LabelFrame(date_frame, text="Date Field", padding=10)
+        field_frame = ttk.Labelframe(date_frame, text="Date Field", padding=10)
         field_frame.pack(fill="x")
 
         self.date_field_var = tk.StringVar(value="date")
@@ -307,7 +307,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         self.notebook.add(advanced_frame, text="Advanced")
 
         # Result options
-        result_frame = ttk.LabelFrame(advanced_frame, text="Result Options", padding=10)
+        result_frame = ttk.Labelframe(advanced_frame, text="Result Options", padding=10)
         result_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(result_frame, text="Maximum Results:").grid(row=0, column=0, sticky="w", pady=5)
@@ -321,7 +321,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         min_relevance_entry.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=5)
 
         # Sort options
-        sort_frame = ttk.LabelFrame(advanced_frame, text="Sort Options", padding=10)
+        sort_frame = ttk.Labelframe(advanced_frame, text="Sort Options", padding=10)
         sort_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(sort_frame, text="Sort by:").grid(row=0, column=0, sticky="w", pady=5)
@@ -347,7 +347,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         order_combo.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=5)
 
         # Field-specific search
-        fields_frame = ttk.LabelFrame(advanced_frame, text="Field-Specific Search", padding=10)
+        fields_frame = ttk.Labelframe(advanced_frame, text="Field-Specific Search", padding=10)
         fields_frame.pack(fill="both", expand=True)
 
         ttk.Label(fields_frame, text="Search specific fields:", font=("Segoe UI", 9, "bold")).pack(anchor="w")

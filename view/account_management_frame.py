@@ -62,7 +62,7 @@ class AccountManagementFrame(ttk.Frame):
         content_frame.pack(fill="both", expand=True)
 
         # Left side: Account list
-        list_frame = ttk.LabelFrame(content_frame, text="Accounts", padding=10)
+        list_frame = ttk.Labelframe(content_frame, text="Accounts", padding=10)
         list_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
 
         # Account list buttons
@@ -130,7 +130,7 @@ class AccountManagementFrame(ttk.Frame):
         self.account_tree.bind("<Double-1>", lambda event: self.edit_account())
 
         # Right side: Account details
-        details_frame = ttk.LabelFrame(content_frame, text="Account Details", padding=10)
+        details_frame = ttk.Labelframe(content_frame, text="Account Details", padding=10)
         details_frame.pack(side="right", fill="both", expand=True)
 
         # Account details form

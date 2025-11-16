@@ -182,7 +182,7 @@ class ImportFrame(ResponsiveFrame):
         self.setup_drag_drop()
         
         # Selected file display (initially hidden)
-        self.selected_file_frame = ttk.LabelFrame(content_frame, text="Selected File", 
+        self.selected_file_frame = ttk.Labelframe(content_frame, text="Selected File", 
                                                  padding=15)
         
         self.file_path_var = tk.StringVar()
@@ -321,7 +321,7 @@ class ImportFrame(ResponsiveFrame):
         self.mapping_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 15))
         
         # Template selection
-        template_frame = ttk.LabelFrame(content_frame, text="Bank Template (Optional)", 
+        template_frame = ttk.Labelframe(content_frame, text="Bank Template (Optional)", 
                                        padding=15)
         template_frame.grid(row=2, column=0, sticky="ew")
         template_frame.grid_columnconfigure(1, weight=1)
@@ -1330,14 +1330,14 @@ class ImportFrame(ResponsiveFrame):
                  font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=(150, 0))
         
         # Required fields
-        req_frame = ttk.LabelFrame(self.mapping_frame, text="Required Fields", padding=15)
+        req_frame = ttk.Labelframe(self.mapping_frame, text="Required Fields", padding=15)
         req_frame.pack(fill="x", pady=(0, 10))
         
         for i, (field, description) in enumerate(required_fields.items()):
             self.create_mapping_row(req_frame, field, description, i, required=True)
         
         # Optional fields
-        opt_frame = ttk.LabelFrame(self.mapping_frame, text="Optional Fields", padding=15)
+        opt_frame = ttk.Labelframe(self.mapping_frame, text="Optional Fields", padding=15)
         opt_frame.pack(fill="x")
         
         for i, (field, description) in enumerate(optional_fields.items()):
@@ -1762,7 +1762,7 @@ class ImportFrame(ResponsiveFrame):
         info_label.pack(pady=(0, 20))
 
         # Account list frame
-        list_frame = ttk.LabelFrame(main_frame, text="Available Accounts", padding=10)
+        list_frame = ttk.Labelframe(main_frame, text="Available Accounts", padding=10)
         list_frame.pack(fill="both", expand=True, pady=(0, 20))
 
         # Treeview for accounts

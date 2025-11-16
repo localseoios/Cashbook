@@ -52,7 +52,7 @@ class EmailTemplatesFrame(ttk.Frame):
         split_frame.pack(fill="both", expand=True)
 
         # Templates list (left side)
-        list_frame = ttk.LabelFrame(split_frame, text="Templates")
+        list_frame = ttk.Labelframe(split_frame, text="Templates")
         list_frame.pack(side="left", fill="y", padx=(0, 10), pady=10, expand=False)
 
         # Template listbox
@@ -78,7 +78,7 @@ class EmailTemplatesFrame(ttk.Frame):
         delete_button.pack(side="left")
 
         # Template editor (right side)
-        editor_frame = ttk.LabelFrame(split_frame, text="Template Editor")
+        editor_frame = ttk.Labelframe(split_frame, text="Template Editor")
         editor_frame.pack(side="right", fill="both", expand=True, pady=10)
 
         # Create scrolled frame for editor
@@ -114,7 +114,7 @@ class EmailTemplatesFrame(ttk.Frame):
         subject_entry.pack(side="left", fill="x", expand=True)
 
         # Available variables
-        variables_frame = ttk.LabelFrame(editor_scrolled, text="Available Variables")
+        variables_frame = ttk.Labelframe(editor_scrolled, text="Available Variables")
         variables_frame.pack(fill="x", pady=10)
         
         variables_text = "You can use these variables in your template:\n" + \
@@ -125,7 +125,7 @@ class EmailTemplatesFrame(ttk.Frame):
         variables_label.pack(fill="x", padx=10, pady=10)
 
         # Email body
-        body_frame = ttk.LabelFrame(editor_scrolled, text="Email Body")
+        body_frame = ttk.Labelframe(editor_scrolled, text="Email Body")
         body_frame.pack(fill="x", pady=10)
 
         self.body_text = tk.Text(body_frame, height=15, width=50)

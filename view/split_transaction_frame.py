@@ -63,7 +63,7 @@ class SplitTransactionFrame(ttk.Frame):
             close_btn.grid(row=0, column=1, sticky="e")
         
         # Filters frame
-        filters_frame = ttk.LabelFrame(self, text="Filters", padding=10)
+        filters_frame = ttk.Labelframe(self, text="Filters", padding=10)
         filters_frame.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         filters_frame.grid_columnconfigure(1, weight=1)
         filters_frame.grid_columnconfigure(3, weight=1)
@@ -144,7 +144,7 @@ class SplitTransactionFrame(ttk.Frame):
         refresh_btn.pack(side="right")
         
         # Split transactions list
-        list_frame = ttk.LabelFrame(content_frame, text="Split Transactions", padding=10)
+        list_frame = ttk.Labelframe(content_frame, text="Split Transactions", padding=10)
         list_frame.grid(row=1, column=0, sticky="nsew")
         list_frame.grid_columnconfigure(0, weight=1)
         list_frame.grid_rowconfigure(0, weight=1)
@@ -400,7 +400,7 @@ class SplitTransactionFrame(ttk.Frame):
             close_btn.pack(side="right")
 
             # Transaction details in a modern layout
-            details_frame = ttk.LabelFrame(main_frame, text="📋 Transaction Information", padding=15)
+            details_frame = ttk.Labelframe(main_frame, text="📋 Transaction Information", padding=15)
             details_frame.pack(fill="x", pady=(0, 15))
 
             # Create a grid layout for details
@@ -435,7 +435,7 @@ class SplitTransactionFrame(ttk.Frame):
             desc_label.grid(row=3, column=1, columnspan=3, sticky="w", pady=(10, 2))
             
             # Split lines with enhanced display
-            lines_frame = ttk.LabelFrame(main_frame, text="🔀 Split Lines Details", padding=15)
+            lines_frame = ttk.Labelframe(main_frame, text="🔀 Split Lines Details", padding=15)
             lines_frame.pack(fill="both", expand=True, pady=(0, 15))
 
             # Treeview for lines with modern styling

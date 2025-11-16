@@ -55,7 +55,7 @@ class ReconciliationFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Account selection frame
-        account_frame = ttk.LabelFrame(main_frame, text="Select Account to Reconcile", padding=10)
+        account_frame = ttk.Labelframe(main_frame, text="Select Account to Reconcile", padding=10)
         account_frame.pack(fill="x", pady=(0, 20))
 
         # Get accounts
@@ -71,7 +71,7 @@ class ReconciliationFrame(ttk.Frame):
         account_combo.bind("<<ComboboxSelected>>", self.on_account_selected)
 
         # Statement information frame
-        self.statement_frame = ttk.LabelFrame(main_frame, text="Statement Information", padding=10)
+        self.statement_frame = ttk.Labelframe(main_frame, text="Statement Information", padding=10)
         self.statement_frame.pack(fill="x", pady=(0, 20))
 
         # Statement date
@@ -105,7 +105,7 @@ class ReconciliationFrame(ttk.Frame):
         self.cancel_button.pack(side="left", padx=5, pady=10)
 
         # Reconciliation workspace (side-by-side view)
-        self.workspace_frame = ttk.LabelFrame(main_frame, text="Reconciliation Workspace", padding=10)
+        self.workspace_frame = ttk.Labelframe(main_frame, text="Reconciliation Workspace", padding=10)
         self.workspace_frame.pack(fill="both", expand=True, pady=(0, 20))
 
         # Split into left and right panes
@@ -211,7 +211,7 @@ class ReconciliationFrame(ttk.Frame):
         self.unmark_button.pack(side="left", padx=5)
 
         # Summary frame
-        self.summary_frame = ttk.LabelFrame(main_frame, text="Reconciliation Summary", padding=10)
+        self.summary_frame = ttk.Labelframe(main_frame, text="Reconciliation Summary", padding=10)
         self.summary_frame.pack(fill="x", pady=(0, 10))
 
         # Create a grid for the summary information

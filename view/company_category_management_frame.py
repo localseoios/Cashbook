@@ -72,7 +72,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         delete_btn.pack(side="left")
 
         # Categories display area
-        categories_frame = ttk.LabelFrame(main_frame, text="📋 Your Categories", padding=15)
+        categories_frame = ttk.Labelframe(main_frame, text="📋 Your Categories", padding=15)
         categories_frame.pack(fill="both", expand=True, pady=(0, 10))
 
         # Category list with simplified view
@@ -112,7 +112,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         self.category_tree.bind("<<TreeviewSelect>>", self.on_category_select)
         
         # Form panel - only show when adding/editing
-        self.form_panel = ttk.LabelFrame(main_frame, text="✏️ Category Form", padding=20)
+        self.form_panel = ttk.Labelframe(main_frame, text="✏️ Category Form", padding=20)
         # Don't pack initially - will be shown when needed
 
         # Form fields with better spacing

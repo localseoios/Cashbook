@@ -119,7 +119,7 @@ class MultiCurrencyReportsFrame(ttk.Frame):
                   bootstyle=WARNING).pack(side="left")
 
         # Exposure summary
-        summary_frame = ttk.LabelFrame(exposure_frame, text="Exposure Summary", padding=15)
+        summary_frame = ttk.Labelframe(exposure_frame, text="Exposure Summary", padding=15)
         summary_frame.pack(fill="x", pady=(0, 20))
 
         self.exposure_summary_text = tk.Text(summary_frame, height=6, wrap=tk.WORD)
@@ -154,7 +154,7 @@ class MultiCurrencyReportsFrame(ttk.Frame):
                   bootstyle=PRIMARY).pack(side="left", padx=(10, 0))
 
         # Gains/Losses summary
-        summary_frame = ttk.LabelFrame(gains_frame, text="Summary", padding=15)
+        summary_frame = ttk.Labelframe(gains_frame, text="Summary", padding=15)
         summary_frame.pack(fill="x", pady=(0, 20))
 
         self.gains_summary_vars = {
@@ -204,7 +204,7 @@ class MultiCurrencyReportsFrame(ttk.Frame):
                   bootstyle=INFO).pack(side="left")
 
         # Current exchange rates
-        rates_frame = ttk.LabelFrame(conversion_frame, text="Current Exchange Rates", padding=15)
+        rates_frame = ttk.Labelframe(conversion_frame, text="Current Exchange Rates", padding=15)
         rates_frame.pack(fill="x", pady=(0, 20))
 
         rates_columns = ("From Currency", "To Currency", "Exchange Rate", "Last Updated", "Source")
@@ -217,7 +217,7 @@ class MultiCurrencyReportsFrame(ttk.Frame):
         self.rates_tree.pack(fill="both", expand=True)
 
         # Conversion calculator
-        calc_frame = ttk.LabelFrame(conversion_frame, text="Quick Converter", padding=15)
+        calc_frame = ttk.Labelframe(conversion_frame, text="Quick Converter", padding=15)
         calc_frame.pack(fill="x")
 
         self.calc_amount_var = tk.DoubleVar(value=1.0)

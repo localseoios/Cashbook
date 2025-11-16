@@ -53,7 +53,7 @@ class JournalEntryListFrame(ResponsiveFrame):
         close_button.pack(side="right")
 
         # Filters frame
-        filters_frame = ttk.LabelFrame(main_frame, text="Filters", padding=10)
+        filters_frame = ttk.Labelframe(main_frame, text="Filters", padding=10)
         filters_frame.pack(fill="x", pady=(0, 10))
 
         # Date range filters
@@ -92,7 +92,7 @@ class JournalEntryListFrame(ResponsiveFrame):
         clear_button.grid(row=0, column=7, padx=5)
 
         # Journal Entries Treeview
-        tree_frame = ttk.LabelFrame(main_frame, text="Journal Entries", padding=10)
+        tree_frame = ttk.Labelframe(main_frame, text="Journal Entries", padding=10)
         tree_frame.pack(fill="both", expand=True)
 
         # Create treeview
@@ -307,7 +307,7 @@ class JournalEntryListFrame(ResponsiveFrame):
         main_frame.pack(fill="both", expand=True)
 
         # Header information
-        header_frame = ttk.LabelFrame(main_frame, text="Entry Information", padding=10)
+        header_frame = ttk.Labelframe(main_frame, text="Entry Information", padding=10)
         header_frame.pack(fill="x", pady=(0, 10))
 
         ttk.Label(header_frame, text=f"Entry Number: {entry['entry_number']}", font=("Segoe UI", 10, "bold")).pack(anchor="w")
@@ -318,7 +318,7 @@ class JournalEntryListFrame(ResponsiveFrame):
         ttk.Label(header_frame, text=f"Status: {'Balanced' if entry['is_balanced'] else 'Unbalanced'}").pack(anchor="w")
 
         # Lines information
-        lines_frame = ttk.LabelFrame(main_frame, text="Journal Lines", padding=10)
+        lines_frame = ttk.Labelframe(main_frame, text="Journal Lines", padding=10)
         lines_frame.pack(fill="both", expand=True, pady=(0, 10))
 
         # Create treeview for lines

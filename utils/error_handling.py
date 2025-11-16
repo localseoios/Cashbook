@@ -443,7 +443,7 @@ class ErrorRecoveryDialog:
         title_label.pack(side="left")
         
         # Error message
-        message_frame = tk.LabelFrame(main_frame, text="Error Details", padding=10)
+        message_frame = tk.Labelframe(main_frame, text="Error Details", padding=10)
         message_frame.pack(fill="x", pady=(0, 20))
         
         message_text = tk.Text(
@@ -466,7 +466,7 @@ class ErrorRecoveryDialog:
         
         # Recovery options
         if self.recovery_options:
-            options_frame = tk.LabelFrame(main_frame, text="Recovery Options", padding=10)
+            options_frame = tk.Labelframe(main_frame, text="Recovery Options", padding=10)
             options_frame.pack(fill="x", pady=(0, 20))
             
             for i, option in enumerate(self.recovery_options):

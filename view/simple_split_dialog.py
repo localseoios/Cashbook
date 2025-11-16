@@ -102,7 +102,7 @@ class SimpleSplitDialog:
         exit_btn.pack(side="left")
 
         # Transaction details section with improved layout
-        details_frame = ttk.LabelFrame(main_frame, text="📋 Transaction Details", padding=15)
+        details_frame = ttk.Labelframe(main_frame, text="📋 Transaction Details", padding=15)
         details_frame.pack(fill="x", pady=(0, 20))
 
         # Configure grid for better alignment
@@ -122,7 +122,7 @@ class SimpleSplitDialog:
         ref_entry.grid(row=0, column=3, sticky="ew", pady=5)
         
         # Split lines section with improved design
-        split_frame = ttk.LabelFrame(main_frame, text="🔀 Split Transaction Lines", padding=15)
+        split_frame = ttk.Labelframe(main_frame, text="🔀 Split Transaction Lines", padding=15)
         split_frame.pack(fill="both", expand=True, pady=(0, 20))
         
         # Create treeview with essential accounting columns and improved styling with grid lines
@@ -170,7 +170,7 @@ class SimpleSplitDialog:
         self.tree.bind("<Double-1>", self.on_double_click_edit)
 
         # Totals section with improved visual design - REDESIGNED for clarity
-        totals_frame = ttk.LabelFrame(main_frame, text="📊 Transaction Totals", padding=15)
+        totals_frame = ttk.Labelframe(main_frame, text="📊 Transaction Totals", padding=15)
         totals_frame.pack(fill="x", pady=(0, 15))
 
         # Create totals grid with better alignment and spacing
@@ -420,7 +420,7 @@ class SimpleSplitDialog:
                  font=("Segoe UI", 9), foreground="gray").pack(anchor="w", pady=(3, 0))
 
         # Form container with clean spacing
-        form_frame = ttk.LabelFrame(main_container, text="Transaction Details", padding=15)
+        form_frame = ttk.Labelframe(main_container, text="Transaction Details", padding=15)
         form_frame.pack(fill="both", expand=True, pady=(0, 10))
 
         # Configure form grid
@@ -1401,7 +1401,7 @@ Contact your system administrator or refer to the user manual for additional ass
             for widget in self.dialog.winfo_children():
                 if isinstance(widget, ttk.Frame):
                     for child in widget.winfo_children():
-                        if isinstance(child, ttk.LabelFrame) and "Transaction Totals" in child.cget('text'):
+                        if isinstance(child, ttk.Labelframe) and "Transaction Totals" in child.cget('text'):
                             # Add original amount display
                             orig_frame = ttk.Frame(child)
                             orig_frame.pack(fill="x", pady=(10, 0))

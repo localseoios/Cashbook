@@ -66,7 +66,7 @@ class ClientManagementFrame(ttk.Frame):
         add_button.pack(side="right", padx=(10, 0))
         
         # Client list
-        list_frame = ttk.LabelFrame(main_frame, text="Clients", padding=10)
+        list_frame = ttk.Labelframe(main_frame, text="Clients", padding=10)
         list_frame.pack(fill="both", expand=True)
         
         # Create treeview with scrollbars

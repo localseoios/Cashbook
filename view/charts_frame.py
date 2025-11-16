@@ -64,7 +64,7 @@ class ChartsFrame(ttk.Frame):
         paned_window.add(right_frame, weight=3)
 
         # Chart selection
-        chart_select_frame = ttk.LabelFrame(left_frame, text="Chart Type", padding=10)
+        chart_select_frame = ttk.Labelframe(left_frame, text="Chart Type", padding=10)
         chart_select_frame.pack(fill="x", pady=(0, 10))
 
         self.chart_type_var = tk.StringVar(value="income_vs_expenses")
@@ -86,7 +86,7 @@ class ChartsFrame(ttk.Frame):
             ).pack(anchor="w", pady=2)
 
         # Chart parameters
-        self.params_frame = ttk.LabelFrame(left_frame, text="Chart Parameters", padding=10)
+        self.params_frame = ttk.Labelframe(left_frame, text="Chart Parameters", padding=10)
         self.params_frame.pack(fill="x", pady=(0, 10))
 
         # Date range
@@ -210,7 +210,7 @@ class ChartsFrame(ttk.Frame):
         status_bar.pack(fill="x", side="bottom", pady=(10, 0))
 
         # Chart display frame
-        self.chart_frame = ttk.LabelFrame(right_frame, text="Chart", padding=10)
+        self.chart_frame = ttk.Labelframe(right_frame, text="Chart", padding=10)
         self.chart_frame.pack(fill="both", expand=True)
 
         # Create placeholder for chart

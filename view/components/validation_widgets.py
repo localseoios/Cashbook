@@ -248,7 +248,7 @@ class ValidatedForm(ttk.Frame):
         self.validation_enabled = True
         
         # Form-level error display
-        self.form_errors_frame = ttk.LabelFrame(self, text="Form Errors", padding=5)
+        self.form_errors_frame = ttk.Labelframe(self, text="Form Errors", padding=5)
         self.form_errors_text = tk.Text(
             self.form_errors_frame,
             height=3,
@@ -410,7 +410,7 @@ class ValidationSummaryWidget(ttk.Frame):
         status_icon.pack(side="right")
         
         # Details frame
-        self.details_frame = ttk.LabelFrame(self, text="Validation Details", padding=5)
+        self.details_frame = ttk.Labelframe(self, text="Validation Details", padding=5)
         self.details_text = tk.Text(
             self.details_frame,
             height=5,

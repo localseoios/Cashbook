@@ -69,7 +69,7 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
         close_button.pack(side="right")
 
         # Transaction form
-        form_frame = ttk.LabelFrame(main_frame, text="Transaction Details", padding=20)
+        form_frame = ttk.Labelframe(main_frame, text="Transaction Details", padding=20)
         form_frame.pack(fill="both", expand=True, pady=(0, 20))
 
         # Date
@@ -104,7 +104,7 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
         self.category_combo.grid(row=3, column=1, columnspan=2, sticky="ew", pady=5)
 
         # Currency section
-        currency_frame = ttk.LabelFrame(form_frame, text="Currency Information", padding=10)
+        currency_frame = ttk.Labelframe(form_frame, text="Currency Information", padding=10)
         currency_frame.grid(row=4, column=0, columnspan=4, sticky="ew", pady=(20, 10))
 
         # Currency

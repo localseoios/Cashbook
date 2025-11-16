@@ -109,7 +109,7 @@ class RulesFrame(ttk.Frame):
         self.delete_button.pack(side="left", padx=5)
 
         # Rule editor frame
-        self.rule_editor_frame = ttk.LabelFrame(paned_window, text="Rule Editor", padding=10)
+        self.rule_editor_frame = ttk.Labelframe(paned_window, text="Rule Editor", padding=10)
         paned_window.add(self.rule_editor_frame, weight=1)
 
         # Rule form
@@ -173,7 +173,7 @@ class RulesFrame(ttk.Frame):
         case_check.pack(side="left", padx=5)
 
         # Test section
-        test_frame = ttk.LabelFrame(form_frame, text="Test Rule", padding=10)
+        test_frame = ttk.Labelframe(form_frame, text="Test Rule", padding=10)
         test_frame.pack(fill="x", pady=10)
 
         # Test input
@@ -475,7 +475,7 @@ class RulesFrame(ttk.Frame):
                 for child in widget.winfo_children():
                     if isinstance(child, (ttk.Entry, ttk.Combobox, ttk.Spinbox, ttk.Checkbutton)):
                         child.configure(state=state)
-            elif isinstance(widget, ttk.LabelFrame):
+            elif isinstance(widget, ttk.Labelframe):
                 for frame in widget.winfo_children():
                     if isinstance(frame, ttk.Frame):
                         for child in frame.winfo_children():

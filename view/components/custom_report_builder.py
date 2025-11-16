@@ -119,7 +119,7 @@ class CustomReportBuilder(ttk.Toplevel):
     def setup_left_panel(self, parent):
         """Setup left panel with available fields"""
         # Available Fields section
-        fields_frame = ttk.LabelFrame(parent, text="Available Fields", padding=10)
+        fields_frame = ttk.Labelframe(parent, text="Available Fields", padding=10)
         fields_frame.pack(fill="both", expand=True, pady=(0, 10))
         
         # Search box
@@ -153,7 +153,7 @@ class CustomReportBuilder(ttk.Toplevel):
         self.fields_tree.bind("<Double-Button-1>", self.add_field_from_tree)
         
         # Tools section
-        tools_frame = ttk.LabelFrame(parent, text="Report Tools", padding=10)
+        tools_frame = ttk.Labelframe(parent, text="Report Tools", padding=10)
         tools_frame.pack(fill="x")
         
         ttk.Button(
@@ -211,7 +211,7 @@ class CustomReportBuilder(ttk.Toplevel):
     def setup_fields_tab(self, parent):
         """Setup fields selection tab"""
         # Selected fields list
-        selected_frame = ttk.LabelFrame(parent, text="Selected Fields", padding=10)
+        selected_frame = ttk.Labelframe(parent, text="Selected Fields", padding=10)
         selected_frame.pack(fill="both", expand=True)
         
         # Fields listbox with drag-and-drop support
@@ -256,7 +256,7 @@ class CustomReportBuilder(ttk.Toplevel):
     
     def setup_criteria_tab(self, parent):
         """Setup criteria/filters tab"""
-        criteria_frame = ttk.LabelFrame(parent, text="Filter Criteria", padding=10)
+        criteria_frame = ttk.Labelframe(parent, text="Filter Criteria", padding=10)
         criteria_frame.pack(fill="both", expand=True)
         
         # Criteria list
@@ -304,7 +304,7 @@ class CustomReportBuilder(ttk.Toplevel):
     
     def setup_grouping_tab(self, parent):
         """Setup grouping configuration tab"""
-        grouping_frame = ttk.LabelFrame(parent, text="Grouping Configuration", padding=10)
+        grouping_frame = ttk.Labelframe(parent, text="Grouping Configuration", padding=10)
         grouping_frame.pack(fill="both", expand=True)
         
         # Group by fields
@@ -334,7 +334,7 @@ class CustomReportBuilder(ttk.Toplevel):
         ).pack(side="left", padx=2)
         
         # Aggregation options
-        agg_frame = ttk.LabelFrame(grouping_frame, text="Aggregation Options", padding=5)
+        agg_frame = ttk.Labelframe(grouping_frame, text="Aggregation Options", padding=5)
         agg_frame.pack(fill="x", pady=(10, 0))
         
         self.show_totals_var = tk.BooleanVar(value=True)
@@ -353,7 +353,7 @@ class CustomReportBuilder(ttk.Toplevel):
     
     def setup_sorting_tab(self, parent):
         """Setup sorting configuration tab"""
-        sorting_frame = ttk.LabelFrame(parent, text="Sorting Configuration", padding=10)
+        sorting_frame = ttk.Labelframe(parent, text="Sorting Configuration", padding=10)
         sorting_frame.pack(fill="both", expand=True)
         
         # Sort fields list
@@ -399,7 +399,7 @@ class CustomReportBuilder(ttk.Toplevel):
     
     def setup_preview_tab(self, parent):
         """Setup report preview tab"""
-        preview_frame = ttk.LabelFrame(parent, text="Report Preview", padding=10)
+        preview_frame = ttk.Labelframe(parent, text="Report Preview", padding=10)
         preview_frame.pack(fill="both", expand=True)
         
         # Preview controls

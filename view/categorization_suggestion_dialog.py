@@ -67,13 +67,13 @@ class CategorizationSuggestionDialog:
         content_frame.pack(fill="both", expand=True, pady=(20, 0))
         
         # Left panel - Transaction details
-        left_panel = ttk.LabelFrame(content_frame, text="📋 New Transaction", padding=15)
+        left_panel = ttk.Labelframe(content_frame, text="📋 New Transaction", padding=15)
         left_panel.pack(side="left", fill="both", expand=True, padx=(0, 10))
         
         self.create_transaction_details(left_panel)
         
         # Right panel - Similar transactions
-        right_panel = ttk.LabelFrame(content_frame, text="🔍 Similar Transactions Found", padding=15)
+        right_panel = ttk.Labelframe(content_frame, text="🔍 Similar Transactions Found", padding=15)
         right_panel.pack(side="right", fill="both", expand=True, padx=(10, 0))
         
         self.create_similar_transactions_list(right_panel)
@@ -276,7 +276,7 @@ class CategorizationSuggestionDialog:
         
     def create_categorization_options(self, parent):
         """Create categorization options"""
-        options_frame = ttk.LabelFrame(parent, text="Categorization Options", padding=15)
+        options_frame = ttk.Labelframe(parent, text="Categorization Options", padding=15)
         options_frame.pack(fill="x")
 
         # Category selection
