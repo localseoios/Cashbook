@@ -36,6 +36,9 @@ class DatabaseMigration:
             # Check and create other required tables
             DatabaseMigration._ensure_all_tables_exist(cursor)
 
+            # Migrate import_hash for duplicate detection
+            DatabaseMigration._migrate_import_hashes(cursor, db_path)
+
             # Update metadata
             DatabaseMigration._update_metadata(cursor, db_path)
 
@@ -270,6 +273,76 @@ class DatabaseMigration:
 
         except sqlite3.Error as e:
             print(f"Error adding currency columns to transactions: {e}")
+
+    @staticmethod
+    def _migrate_import_hashes(cursor, db_path):
+        """Migrate import_hash for duplicate detection"""
+        try:
+            # Check if import_hash column exists in transactions table
+            cursor.execute("PRAGMA table_info(transactions)")
+            columns = [column[1] for column in cursor.fetchall()]
+
+            # Add import_hash column if it doesn't exist
+            if 'import_hash' not in columns:
+                print(f"Adding import_hash column to transactions table in {db_path}")
+                cursor.execute("ALTER TABLE transactions ADD COLUMN import_hash TEXT")
+
+            # Count transactions without import_hash
+            cursor.execute('''
+                SELECT COUNT(*) FROM transactions
+                WHERE import_hash IS NULL OR import_hash = ''
+            ''')
+            count_without_hash = cursor.fetchone()[0]
+
+            if count_without_hash > 0:
+                print(f"Populating import_hash for {count_without_hash} transactions in {db_path}")
+
+                # Get all transactions without import_hash
+                cursor.execute('''
+                    SELECT id, date, amount, description, account_id
+                    FROM transactions
+                    WHERE import_hash IS NULL OR import_hash = ''
+                ''')
+
+                transactions = cursor.fetchall()
+
+                # Import DuplicateDetector to generate hashes
+                from utils.duplicate_detector import DuplicateDetector
+                detector = DuplicateDetector(db_path)
+
+                # Update each transaction with import_hash
+                updated_count = 0
+                for trans_id, date, amount, description, account_id in transactions:
+                    try:
+                        import_hash = detector.generate_transaction_hash(
+                            date,
+                            amount,
+                            description or '',
+                            account_id
+                        )
+
+                        cursor.execute('''
+                            UPDATE transactions
+                            SET import_hash = ?
+                            WHERE id = ?
+                        ''', (import_hash, trans_id))
+
+                        updated_count += 1
+
+                        # Commit every 100 transactions to avoid long locks
+                        if updated_count % 100 == 0:
+                            cursor.connection.commit()
+
+                    except Exception as e:
+                        print(f"Error updating import_hash for transaction {trans_id}: {e}")
+                        continue
+
+                print(f"Successfully populated import_hash for {updated_count} transactions")
+            else:
+                print(f"All transactions in {db_path} already have import_hash")
+
+        except sqlite3.Error as e:
+            print(f"Error migrating import_hashes: {e}")
 
     @staticmethod
     def _update_metadata(cursor, db_path):

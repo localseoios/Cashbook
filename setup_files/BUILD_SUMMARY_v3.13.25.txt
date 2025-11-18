@@ -1,0 +1,248 @@
+================================================================================
+CASHBOOK v3.13.25 - BUILD SUMMARY
+================================================================================
+
+Build Date: November 16, 2025
+Build Time: 18:30 UTC
+Build Number: 2025.11.16.001
+Python Version: 3.14
+PyInstaller Version: Latest
+
+================================================================================
+BUILD INFORMATION
+================================================================================
+
+Executable Name: Cashbook.exe
+Build Status: SUCCESS
+Build Location: c:\Users\ACER\Downloads\Cashbook\exe_dist
+
+================================================================================
+WHAT'S NEW IN v3.13.25
+================================================================================
+
+1. ACCOUNT MANAGEMENT ENHANCEMENTS
+   - Quick Account Switcher inline with transaction filters
+   - 4 dropdowns: Category, Type, Status, Change Account
+   - Modern table styling matching Category Management
+   - Gold star indicator for default account
+   - Auto-show/hide details panel on button clicks
+
+2. UI/UX IMPROVEMENTS
+   - Consistent modern styling across management screens
+   - Emoji icons in column headers (🆔 💼 📊 🏷️ 💰 💵)
+   - Alternating row colors for better readability
+   - Improved spacing and padding (15px)
+   - Professional button styling with emojis
+
+3. IMPORT & TRANSACTION FIXES
+   - Fixed double account selection bug
+   - Fixed invalid column index error
+   - Enhanced cascade delete for accounts
+   - Default account feature with auto-load
+   - Real-time account dropdown refresh
+
+4. TECHNICAL FIXES
+   - Fixed ttkbootstrap PanedWindow compatibility (5 files)
+   - Installed matplotlib dependency for charts
+   - Cleaned up unused account switcher code
+
+5. DEFAULT ACCOUNT FEATURE
+   - Set default account via right-click menu
+   - Auto-loads on company open
+   - Gold background (#fffbea) with gold star ⭐
+   - Clear visual indicator in account list
+
+6. VISUALIZATION FEATURES
+   - Charts Dashboard now functional
+   - Invoice Dashboard enabled
+   - All matplotlib-based features working
+
+================================================================================
+FILES INCLUDED IN BUILD
+================================================================================
+
+Core Files:
+  - Cashbook.exe (Main executable)
+  - Launch_Cashbook.bat (Batch launcher)
+
+Documentation:
+  - README.txt (Quick start guide)
+  - RELEASE_NOTES_v3.13.25.md (Detailed release notes)
+  - QUICK_RELEASE_SUMMARY.txt (Quick summary)
+  - BUILD_SUMMARY_v3.13.25.txt (This file)
+
+Resources:
+  - resources/ (Icons, logos, UI resources)
+    * Analysis/ (Analysis icons)
+    * Data Management/ (Data management icons)
+    * Help/ (Help icons)
+    * Import Export/ (Import/export icons)
+    * Operations/ (Operations icons)
+    * Transaction/ (Transaction icons)
+    * icon.ico (Application icon)
+    * logo.ico (Logo icon)
+    * logo.png (Logo image)
+
+Report Templates:
+  - report_templates/builtin/ (Built-in templates)
+  - report_templates/user/ (User-created templates)
+
+Reports:
+  - reports/cache/ (Report cache directory)
+
+Data:
+  - data/ (Application data directory)
+  - archived_companies/ (Archived company backups)
+  - sample_data/ (Sample data for testing)
+
+Databases:
+  - users.db (User accounts database)
+  - settings.db (Application settings)
+  - admin_settings.db (Admin settings)
+  - qif_patterns.db (QIF parsing patterns)
+
+================================================================================
+INSTALLATION INSTRUCTIONS
+================================================================================
+
+For New Users:
+1. Extract the Cashbook folder to your desired location
+2. Double-click Cashbook.exe to start the application
+3. Follow the setup wizard to create your first company
+
+For Existing Users (Upgrading):
+1. Backup your current Cashbook folder
+2. Extract the new version to a new location
+3. Copy your company database files (*.db) from old folder to new folder
+4. Run Cashbook.exe to start using the new version
+
+Portable Installation:
+- No installation required
+- Can run from USB drive or any location
+- All data stored in the same folder as executable
+
+================================================================================
+SYSTEM REQUIREMENTS
+================================================================================
+
+Operating System: Windows 10 or later (64-bit)
+Processor: Intel Core i5 or equivalent
+RAM: 4 GB minimum (8 GB recommended)
+Disk Space: 200 MB for installation + space for databases
+Display: 1366x768 or higher resolution
+
+================================================================================
+BACKUP INFORMATION
+================================================================================
+
+Previous Build Backup:
+  - Cashbook_backup_20251116.exe (v3.13.24)
+  - Location: exe_dist/ folder
+
+To Restore Previous Version:
+1. Rename current Cashbook.exe to Cashbook_new.exe
+2. Rename Cashbook_backup_20251116.exe to Cashbook.exe
+3. Run Cashbook.exe
+
+================================================================================
+TESTING PERFORMED
+================================================================================
+
+✓ Application launches without errors
+✓ No syntax or diagnostic issues
+✓ Quick Account Switcher works inline with filters
+✓ Account Management styling matches Category Management
+✓ Default account shows gold star and background
+✓ Auto-show/hide details panel works correctly
+✓ Cascade delete for accounts works properly
+✓ Import workflow fixed (no double account selection)
+✓ PanedWindow compatibility fixed in all files
+✓ Charts Dashboard opens without errors
+✓ matplotlib visualization features working
+✓ Resources load correctly (icons, logos)
+✓ Database files accessible
+✓ No breaking changes to existing functionality
+
+================================================================================
+KNOWN ISSUES
+================================================================================
+
+None reported at this time.
+
+================================================================================
+SUPPORT & DOCUMENTATION
+================================================================================
+
+For detailed information, please refer to:
+- QUICK_START.txt - Quick start guide
+- RELEASE_NOTES_v3.13.25.md - Detailed release notes
+- README.txt - General information
+- CHANGELOG.md - Complete change history
+
+For issues or questions:
+1. Check the QUICK_START.txt file
+2. Review the RELEASE_NOTES_v3.13.25.md
+3. Ensure all database files are present in the folder
+
+================================================================================
+BUILD DETAILS
+================================================================================
+
+Build Command:
+  python setup_files/build_complete.py
+
+Build Process:
+1. Cleaned previous builds
+2. Updated version to 3.13.25
+3. Analyzed Python dependencies
+4. Compiled Python modules
+5. Bundled resources and data files
+6. Created executable with PyInstaller
+7. Copied executable to exe_dist folder
+8. Verified all necessary files present
+
+Build Artifacts:
+- setup_files/dist/ (Temporary build directory)
+- setup_files/build/ (Temporary work directory)
+- exe_dist/ (Final distribution directory)
+
+================================================================================
+VERSION HISTORY
+================================================================================
+
+v3.13.25 (November 16, 2025)
+  - Account Management enhancements
+  - Quick Account Switcher inline with filters
+  - Default account feature with gold indicator
+  - Auto-show/hide details panel
+  - Import workflow fixes
+  - ttkbootstrap compatibility fixes
+  - matplotlib dependency added
+
+v3.13.24 (October 27, 2025)
+  - Professional UI enhancements
+  - Smart category search implementation
+  - Transaction dialog improvements
+  - Split transaction dialog enhancements
+
+================================================================================
+FILES MODIFIED IN THIS VERSION
+================================================================================
+
+- view/company_frame.py
+- view/account_management_frame.py
+- view/category_management_frame.py
+- model/account.py
+- view/reconciliation_frame.py
+- view/rules_frame.py
+- view/charts_frame.py
+- view/reports_frame.py
+- view/components/custom_report_builder.py
+- version_info.py
+- setup_files/file_version_info.txt
+
+================================================================================
+END OF BUILD SUMMARY
+================================================================================
+
+
