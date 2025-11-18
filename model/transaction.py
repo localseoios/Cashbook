@@ -71,10 +71,11 @@ class TransactionManager:
         self.connection = None
 
     def add_transaction(self, date, amount, account_id, description="", category_id=None,
-                        type_name="expense", reconciled=0, currency_code=None, exchange_rate=None, base_amount=None):
+                        type_name="expense", reconciled=0, currency_code=None, exchange_rate=None, base_amount=None, import_hash=None):
         """
         Add a new transaction to the database with multi-currency support
         type_name should be 'income', 'expense', 'transfer', or 'initial'
+        import_hash is used for duplicate detection during imports
         """
         conn = None
         try:
@@ -100,10 +101,10 @@ class TransactionManager:
             cursor.execute(
                 """INSERT INTO transactions
                    (date, amount, account_id, description, category_id, type, reconciled,
-                    currency_code, exchange_rate, base_amount)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    currency_code, exchange_rate, base_amount, import_hash)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (date, amount, account_id, description, category_id, type_name, reconciled,
-                 currency_code, exchange_rate, base_amount)
+                 currency_code, exchange_rate, base_amount, import_hash)
             )
 
             transaction_id = cursor.lastrowid

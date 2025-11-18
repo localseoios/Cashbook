@@ -458,11 +458,19 @@ class BankStatementImporter:
                     transaction['amount']  # Base amount same as amount for company currency
                 ))
             else:
+                # Generate import hash for duplicate detection even for basic imports
+                import_hash = self.duplicate_detector.generate_transaction_hash(
+                    transaction['date'],
+                    transaction['amount'],
+                    transaction.get('description', ''),
+                    account_id
+                )
+
                 # Insert transaction with basic fields only
                 cursor.execute('''
                     INSERT INTO transactions
-                    (date, amount, account_id, description, category_id, type, reconciled, currency_code, exchange_rate, base_amount)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (date, amount, account_id, description, category_id, type, reconciled, currency_code, exchange_rate, base_amount, import_hash)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     transaction['date'],
                     transaction['amount'],  # Store as positive amount (already processed)
@@ -473,7 +481,8 @@ class BankStatementImporter:
                     reconciled,
                     currency_code,  # Use detected company currency
                     1.0,  # Default exchange rate
-                    transaction['amount']  # Base amount same as amount
+                    transaction['amount'],  # Base amount same as amount
+                    import_hash
                 ))
 
             conn.commit()
