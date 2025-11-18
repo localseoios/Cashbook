@@ -1449,11 +1449,13 @@ class ImportFrame(ResponsiveFrame):
                             amount = -float(expense_str.replace(',', ''))
 
                         if amount != 0:
+                            # Use absolute value for duplicate detection (matches how we store in DB)
                             transactions_to_check.append({
                                 'date': normalized_date,
-                                'amount': amount,
+                                'amount': abs(amount),
                                 'description': description,
-                                'row_index': i
+                                'row_index': i,
+                                'original_amount': amount  # Keep original for type determination
                             })
                 except Exception as e:
                     print(f"Error preparing transaction {i} for duplicate check: {e}")
@@ -1495,93 +1497,90 @@ class ImportFrame(ResponsiveFrame):
 
             # Update status
             self.status_label.config(text="Importing transactions...")
-            self.progress_bar.config(mode="determinate", maximum=len(self.csv_data))
+            self.progress_bar.config(mode="determinate", maximum=len(clean_transactions))
             self.progress_bar['value'] = 0
             self.update_idletasks()
 
-            # Process transactions using the same logic as preview
+            # Process ONLY clean transactions (duplicates already filtered out)
             imported_count = 0
-            duplicate_count = 0
             error_count = 0
-            running_balance = 0.0
 
-            for i, row in enumerate(self.csv_data):
+            for i, transaction in enumerate(clean_transactions):
                 try:
                     # Update progress
                     self.progress_bar['value'] = i + 1
                     self.update_idletasks()
 
-                    # Format row as transaction (same as preview)
-                    transaction_row = self.format_row_as_transaction(row, i + 1, running_balance)
+                    # Extract transaction data (already validated and normalized)
+                    normalized_date = transaction['date']  # Already in YYYY-MM-DD format
+                    amount = transaction['amount']  # Absolute value (always positive)
+                    original_amount = transaction.get('original_amount', amount)  # Signed amount for type determination
+                    description = transaction['description']
+                    row_index = transaction.get('row_index', i)
 
-                    if transaction_row:
-                        # Extract data from formatted transaction
-                        date_str = transaction_row[2]  # date
-                        transaction_type = transaction_row[3]  # type
-                        description = transaction_row[5]  # description
-                        income_str = transaction_row[6]  # income
-                        expense_str = transaction_row[7]  # expense
+                    # Get the original row to extract transaction type if available
+                    transaction_type = 'Unassigned'
+                    if row_index < len(self.csv_data):
+                        original_row = self.csv_data[row_index]
+                        transaction_row = self.format_row_as_transaction(original_row, row_index + 1, 0.0)
+                        if transaction_row:
+                            transaction_type = transaction_row[3]  # type
 
-                        # Calculate amount
-                        amount = 0.0
-                        if income_str:
-                            amount = float(income_str.replace(',', ''))
-                        elif expense_str:
-                            amount = -float(expense_str.replace(',', ''))
+                    # Use the account ID selected at the beginning
+                    account_id = self._selected_account_id
 
-                        # Add transaction to database
-                        if amount != 0:  # Only import non-zero transactions
-                            # Use the account ID selected at the beginning
-                            account_id = self._selected_account_id
+                    # Determine actual income/expense type based on original amount sign
+                    actual_type = "income" if original_amount > 0 else "expense"
+                    qif_ref_type = transaction_type if transaction_type not in ['Income', 'Expense', 'Unassigned'] else ''
 
-                            # Determine actual income/expense type based on amount sign
-                            # Store QIF reference type separately for display
-                            actual_type = "income" if amount > 0 else "expense"
-                            qif_ref_type = transaction_type if transaction_type not in ['Income', 'Expense', 'Unassigned'] else ''
+                    # Generate import hash for duplicate detection (amount is already absolute)
+                    import_hash = self.duplicate_detector.generate_transaction_hash(
+                        normalized_date,
+                        amount,
+                        description,
+                        account_id
+                    )
 
-                            # Add transaction with proper type and QIF reference
-                            transaction_id = self.transaction_manager.add_transaction(
-                                date=date_str,
-                                amount=abs(amount),
-                                account_id=account_id,
-                                description=description,
-                                category_id=None,  # Use None for uncategorized
-                                type_name=actual_type
+                    # Add transaction with proper type and import hash (amount is already absolute)
+                    transaction_id = self.transaction_manager.add_transaction(
+                        date=normalized_date,
+                        amount=amount,
+                        account_id=account_id,
+                        description=description,
+                        category_id=None,  # Use None for uncategorized
+                        type_name=actual_type,
+                        import_hash=import_hash
+                    )
+
+                    # If we have a QIF reference type, store it in bank_reference for display
+                    if qif_ref_type and transaction_id:
+                        try:
+                            import sqlite3
+                            conn = sqlite3.connect(self.db_path, timeout=30)
+                            cursor = conn.cursor()
+                            cursor.execute(
+                                "UPDATE transactions SET bank_reference = ? WHERE id = ?",
+                                (qif_ref_type, transaction_id)
                             )
+                            conn.commit()
+                            conn.close()
+                        except Exception as e:
+                            print(f"Error updating bank_reference: {e}")
 
-                            # If we have a QIF reference type, store it in bank_reference for display
-                            if qif_ref_type and transaction_id:
-                                try:
-                                    import sqlite3
-                                    conn = sqlite3.connect(self.db_path, timeout=30)
-                                    cursor = conn.cursor()
-                                    cursor.execute(
-                                        "UPDATE transactions SET bank_reference = ? WHERE id = ?",
-                                        (qif_ref_type, transaction_id)
-                                    )
-                                    conn.commit()
-                                    conn.close()
-                                except Exception as e:
-                                    print(f"Error updating bank_reference: {e}")
-                            imported_count += 1
-                            running_balance += amount
-                        else:
-                            error_count += 1
-                    else:
-                        error_count += 1
+                    imported_count += 1
 
                 except Exception as e:
-                    print(f"Error processing row {i}: {e}")
+                    print(f"Error processing transaction {i}: {e}")
                     error_count += 1
             
             # Stop progress and show results
             self.progress_bar.stop()
             self.progress_bar.config(mode="determinate", value=100)
-            
+
             result_message = f"Import completed!\n\n"
             result_message += f"Successfully imported: {imported_count} transactions\n"
-            if duplicate_count > 0:
-                result_message += f"Duplicates skipped: {duplicate_count}\n"
+            if total_duplicates > 0:
+                result_message += f"Duplicates skipped: {total_duplicates}\n"
             if error_count > 0:
                 result_message += f"Errors: {error_count}\n"
 

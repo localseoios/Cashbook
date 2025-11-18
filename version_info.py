@@ -10,13 +10,13 @@ from typing import Dict, Any
 # Version Information
 VERSION_MAJOR = 3
 VERSION_MINOR = 13
-VERSION_PATCH = 24
-VERSION_BUILD = "20251027"  # YYYYMMDD format
+VERSION_PATCH = 26
+VERSION_BUILD = "20251118"  # YYYYMMDD format
 
 # Build Information
-BUILD_DATE = "October 27, 2025"
-BUILD_TIME = "15:45:00 UTC"
-BUILD_NUMBER = "2025.10.27.001"
+BUILD_DATE = "November 18, 2025"
+BUILD_TIME = "12:00:00 UTC"
+BUILD_NUMBER = "2025.11.18.001"
 
 # Application Information
 APP_NAME = "Cashbook"

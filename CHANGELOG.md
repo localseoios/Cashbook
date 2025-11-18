@@ -1,5 +1,100 @@
 # Cashbook Application Update Log
 
+## November 18, 2025 - Version 3.13.26
+
+### Critical Bug Fixes
+
+**FIXED: Duplicate Detection Not Working During Import** - Critical fix for transaction import (COMPLETE REWRITE)
+
+- **Problem:** When importing the same QIF file twice to the same account, only 24 out of 145 transactions were detected as duplicates when ALL should have been detected.
+
+- **Root Causes Identified:**
+
+  1. **Import Loop Ignored Duplicate Check Results** (CRITICAL)
+
+     - Duplicate detection was performed and results shown to user
+     - But the import loop processed ALL transactions from `csv_data` instead of only `clean_transactions`
+     - This meant duplicates were imported anyway, defeating the entire purpose of duplicate detection
+
+  2. **Amount Sign Mismatch**
+
+     - Transactions prepared for duplicate check used signed amounts (negative for expenses)
+     - But database stores absolute values with type field indicating income/expense
+     - Hash generated during duplicate check didn't match hash in database
+
+  3. **Missing import_hash Field**
+
+     - `import_hash` field was never being saved when transactions were imported
+     - `add_transaction()` method didn't accept `import_hash` parameter
+     - Duplicate detector was checking for `import_hash` but finding NULL values
+
+  4. **Date Format Inconsistency**
+     - Hash generated with normalized date (YYYY-MM-DD)
+     - But database sometimes stored original date format
+     - Caused hash mismatch
+
+- **Solution Implemented:**
+
+  - **Updated `model/transaction.py`:**
+
+    - Added `import_hash` parameter to `add_transaction()` method
+    - Updated INSERT statement to include `import_hash` column
+    - Now properly saves import_hash for all new transactions
+
+  - **Updated `view/import_frame.py`:** (MAJOR REWRITE)
+
+    - **CRITICAL FIX #1:** Import loop now processes ONLY `clean_transactions` (non-duplicates)
+    - Previously imported ALL transactions from `csv_data`, ignoring duplicate check results
+    - **CRITICAL FIX #2:** Use absolute values for duplicate detection (matches database storage)
+    - Previously used signed amounts, causing hash mismatch
+    - **FIX #3:** Use normalized_date (YYYY-MM-DD) when saving transaction
+    - Ensures date format matches hash generation for consistency
+    - Generate `import_hash` before adding transaction
+    - Pass `import_hash` to `add_transaction()` method
+    - Ensures duplicate detection works correctly for QIF imports
+
+  - **Updated `utils/bank_statement_importer.py`:**
+
+    - Fixed both extended and basic import paths
+    - Generate `import_hash` even for basic imports
+    - Ensures all import methods save import_hash
+
+  - **Added Automatic Migration:**
+
+    - Updated `utils/database_migration.py`
+    - Added `_migrate_import_hashes()` method
+    - Automatically populates `import_hash` for existing transactions
+    - Runs automatically when opening any company
+    - Processes transactions in batches of 100 for performance
+
+  - **Created Migration Utilities:**
+    - `utils/migrate_import_hashes.py` - Standalone migration script
+    - `test_duplicate_fix.py` - Test script to verify fix works
+    - Can migrate all companies or specific database
+
+- **Impact:**
+
+  - ✅ Duplicate detection now works correctly for all imports
+  - ✅ Existing transactions automatically get import_hash on next company open
+  - ✅ Prevents accidental duplicate imports
+  - ✅ Protects data integrity
+  - ✅ No user action required - migration is automatic
+
+- **Files Modified:**
+
+  - `model/transaction.py` - Added import_hash parameter
+  - `view/import_frame.py` - Generate and pass import_hash
+  - `utils/bank_statement_importer.py` - Fixed both import paths
+  - `utils/database_migration.py` - Added automatic migration
+
+- **Files Created:**
+  - `utils/migrate_import_hashes.py` - Migration utility
+  - `test_duplicate_fix.py` - Test script
+  - `test_duplicate_detection.py` - Comprehensive test script with diagnostics
+  - `DUPLICATE_DETECTION_FIX_SUMMARY.md` - Complete documentation
+
+---
+
 ## November 16, 2025 - Version 3.13.25
 
 ### UI/UX Improvements & Bug Fixes
