@@ -8,28 +8,30 @@ class Category(BaseModel):
     Class for handling transaction category operations
     Represents categories for incomes and expenses
     """
-    def __init__(self, db_path, id=None, name=None, type=None):
+    def __init__(self, db_path, id=None, name=None, type=None, gst_percentage=None):
         super().__init__(db_path)
         self.id = id
         self.name = name
         self.type = type
+        self.gst_percentage = gst_percentage
 
     def __str__(self):
-        return f"Category({self.name}, {self.type})"
+        return f"Category({self.name}, {self.type}, GST: {self.gst_percentage}%)"
 
     def table_name(self):
         return "categories"
 
     def fields(self):
-        return ["id", "name", "type"]
+        return ["id", "name", "type", "gst_percentage"]
 
     def primary_key(self):
         return "id"
 
-    def create_category(self, name, category_type):
+    def create_category(self, name, category_type, gst_percentage=0.0):
         """
         Create a new category
         category_type should be 'income' or 'expense'
+        gst_percentage is the GST percentage (default 0.0)
         """
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
@@ -40,8 +42,8 @@ class Category(BaseModel):
 
             # Insert the category
             cursor.execute('''
-                INSERT INTO categories (name, type) VALUES (?, ?)
-            ''', (name, category_type))
+                INSERT INTO categories (name, type, gst_percentage) VALUES (?, ?, ?)
+            ''', (name, category_type, gst_percentage))
 
             category_id = cursor.lastrowid
             conn.commit()
@@ -63,7 +65,7 @@ class Category(BaseModel):
             cursor = conn.cursor()
 
             cursor.execute('''
-                SELECT id, name, type FROM categories WHERE id = ?
+                SELECT id, name, type, gst_percentage FROM categories WHERE id = ?
             ''', (category_id,))
 
             category = cursor.fetchone()
@@ -72,7 +74,8 @@ class Category(BaseModel):
                 return {
                     'id': category[0],
                     'name': category[1],
-                    'type': category[2]
+                    'type': category[2],
+                    'gst_percentage': category[3] if len(category) > 3 and category[3] is not None else 0.0
                 }
             return None
 
@@ -96,13 +99,13 @@ class Category(BaseModel):
 
             if category_type:
                 cursor.execute('''
-                    SELECT id, name, type FROM categories
+                    SELECT id, name, type, gst_percentage FROM categories
                     WHERE type = ? ORDER BY name
                 ''', (category_type,))
             else:
                 cursor.execute('''
-                    SELECT id, name, type FROM categories
-                    ORDER BY type, name
+                    SELECT id, name, type, gst_percentage FROM categories
+                    ORDER BY name
                 ''')
 
             categories = []
@@ -112,7 +115,8 @@ class Category(BaseModel):
                     categories.append({
                         'id': row[0],
                         'name': row[1] if row[1] is not None else '',
-                        'type': row[2] if row[2] is not None else 'expense'
+                        'type': row[2] if row[2] is not None else 'expense',
+                        'gst_percentage': row[3] if len(row) > 3 and row[3] is not None else 0.0
                     })
 
             return categories
@@ -132,14 +136,14 @@ class Category(BaseModel):
                 except Exception as e:
                     print(f"Error closing database connection: {e}")
 
-    def update_category(self, category_id, name=None, category_type=None):
+    def update_category(self, category_id, name=None, category_type=None, gst_percentage=None):
         """Update category details"""
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
             cursor = conn.cursor()
 
             # Get current category data
-            cursor.execute("SELECT name, type FROM categories WHERE id = ?", (category_id,))
+            cursor.execute("SELECT name, type, gst_percentage FROM categories WHERE id = ?", (category_id,))
             current = cursor.fetchone()
 
             if not current:
@@ -148,11 +152,12 @@ class Category(BaseModel):
             # Use current values if new ones are not provided
             name = name if name is not None else current[0]
             category_type = category_type if category_type is not None else current[1]
+            gst_percentage = gst_percentage if gst_percentage is not None else (current[2] if len(current) > 2 and current[2] is not None else 0.0)
 
             # Update the category
             cursor.execute('''
-                UPDATE categories SET name = ?, type = ? WHERE id = ?
-            ''', (name, category_type, category_id))
+                UPDATE categories SET name = ?, type = ?, gst_percentage = ? WHERE id = ?
+            ''', (name, category_type, gst_percentage, category_id))
 
             conn.commit()
             return True

@@ -1,5 +1,132 @@
 # Cashbook Application Update Log
 
+## November 19, 2025 - Version 3.14.1
+
+### Category Management
+
+**ENHANCED: Category Management to Industrial-Grade UI/UX**
+
+- **Professional UI Enhancements:**
+
+  1. **Header Improvements:**
+
+     - Added Close button (✕ Close) for easy navigation back
+     - Removed Print and Help buttons (streamlined interface)
+     - Color-coded action buttons:
+       - ➕ New (Green/Success) - for adding categories
+       - ✏️ Edit (Yellow/Warning) - for editing categories
+       - 🗑️ Delete (Red/Danger) - for deleting categories
+     - Increased padding and spacing for better visual hierarchy
+     - Larger, bolder title font (16pt Segoe UI Bold)
+
+  2. **Treeview Table Enhancements:**
+
+     - **Recognizable Headers:** Dark background (#34495e) with white bold text
+     - Increased row height (28px) for better readability
+     - Professional selection color (blue #3498db with white text)
+     - Larger column widths (280px for Category, 90px for GST)
+     - Clear header text: "Category Name" and "GST %"
+     - Improved font sizing (11pt bold for headers, 10pt for content)
+     - Better contrast and visual separation
+
+  3. **Dialog Popup Improvements:**
+
+     - Increased dialog size from 400x250 to 550x350 (much larger)
+     - Centered dialog on screen automatically
+     - Larger fonts (11pt) for better readability
+     - Increased padding (30px) for spacious layout
+     - Added help text under GST field: "Enter GST percentage (0-100)"
+     - Professional button styling with icons:
+       - 💾 Save (Green/Success)
+       - ✕ Cancel (Gray/Secondary)
+     - Better spacing between form fields (12px vertical padding)
+     - Wider input fields with proper grid column weights
+
+  4. **Overall Professional Polish:**
+     - Consistent color scheme throughout
+     - Professional typography (Segoe UI)
+     - Proper visual hierarchy
+     - Clear call-to-action buttons
+     - Industrial-grade spacing and alignment
+     - Enhanced user experience with clear visual feedback
+
+## November 19, 2025 - Version 3.14.0
+
+### Category Management Restructure
+
+**RESTRUCTURED: Category Management to 3-Column Kanban Layout with GST Support**
+
+- **Changes Made:**
+
+  1. **Database Schema Updates:**
+
+     - Added `gst_percentage` column to categories table (REAL type, default 0.0)
+     - Updated `utils/database_migration.py` to add column migration
+     - Updated `model/database.py` to include gst_percentage in default category creation
+     - Modified `model/category.py`:
+       - Added `gst_percentage` parameter to `create_category()` method (default 0.0)
+       - Added `gst_percentage` parameter to `update_category()` method
+       - Updated `get_category()` to retrieve gst_percentage field
+       - Changed `get_all_categories()` to sort by name only (alphabetical order)
+
+  2. **UI Restructure - 3-Column Kanban Layout:**
+
+     - Completely rewrote `view/category_management_frame.py`
+     - Changed from single treeview with sliding panel to 3-column layout:
+       - **Income Categories** (Revenue type)
+       - **Expense Categories** (Expense type)
+       - **Balance Sheet Categories** (Asset, Liability, Equity types)
+     - Each column displays only: Category Name and GST %
+     - All categories sorted alphabetically within each column
+     - Header buttons: New, Edit, Delete, Print, Help
+
+  3. **Popup Dialog System:**
+
+     - Replaced sliding panel with modal popup dialogs
+     - Created `CategoryDialog` class for add/edit operations
+     - Dialog fields:
+       - Category Name (text entry)
+       - Category Type (dropdown with all types)
+       - GST % (numeric entry, validated 0-100)
+     - Validation includes:
+       - Required field checks
+       - GST percentage range validation (0-100)
+       - Numeric validation for GST field
+     - Success messages shown after save
+     - Automatic alphabetical re-sorting after add/edit
+
+  4. **Selection Tracking:**
+
+     - Added `selected_category_id` and `selected_column` instance variables
+     - Each treeview has selection handler to track current selection
+     - Edit and Delete operations work with selected category
+
+  5. **Removed Old Methods:**
+     - Removed `show_details_panel()`, `hide_details_panel()`
+     - Removed `enable_form()`, `cancel_edit()`
+     - Removed `show_context_menu()`
+     - Removed old `save_category()` method
+
+- **Files Modified:**
+
+  - `model/category.py` - Added GST percentage support
+  - `utils/database_migration.py` - Added gst_percentage column migration
+  - `model/database.py` - Updated default category creation
+  - `view/category_management_frame.py` - Complete rewrite to 3-column kanban layout
+
+- **Files Removed:**
+
+  - `view/category_management_frame_old.py` - Removed old backup file (not in use)
+
+- **Bug Fixes:**
+
+  - Fixed `ttk.LabelFrame` to `ttk.Labelframe` (correct ttkbootstrap widget name)
+
+- **Backward Compatibility:**
+  - All existing category methods have default gst_percentage=0.0
+  - Existing code calling create_category() or update_category() will continue to work
+  - Migration automatically adds gst_percentage column to existing databases
+
 ## November 18, 2025 - Version 3.13.26
 
 ### Critical Bug Fixes
