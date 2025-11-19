@@ -473,8 +473,8 @@ class Database:
             ]
 
             for name, category_type in default_categories:
-                cursor.execute("INSERT INTO categories (name, type) VALUES (?, ?)",
-                              (name, category_type))
+                cursor.execute("INSERT INTO categories (name, type, gst_percentage) VALUES (?, ?, ?)",
+                              (name, category_type, 0.0))
 
             conn.commit()
         except sqlite3.Error as e:

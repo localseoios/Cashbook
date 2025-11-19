@@ -167,9 +167,20 @@ class DatabaseMigration:
             CREATE TABLE IF NOT EXISTS categories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
-                type TEXT NOT NULL
+                type TEXT NOT NULL,
+                gst_percentage REAL DEFAULT 0.0
             )
         ''')
+
+        # Add gst_percentage column to existing categories table if it doesn't exist
+        cursor.execute("PRAGMA table_info(categories)")
+        columns = [column[1] for column in cursor.fetchall()]
+        if 'gst_percentage' not in columns:
+            try:
+                cursor.execute("ALTER TABLE categories ADD COLUMN gst_percentage REAL DEFAULT 0.0")
+                print("Added gst_percentage column to categories table")
+            except sqlite3.Error as e:
+                print(f"Error adding gst_percentage column: {e}")
 
         # Transactions table
         cursor.execute('''
