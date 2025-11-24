@@ -1,5 +1,42 @@
 # Cashbook Application Update Log
 
+## November 19, 2025 - Version 3.14.2
+
+### Split Transaction - Category Filter Bug Fix
+
+**FIXED: Income Category Features Not Working in Split Transaction Dialog**
+
+- **Bug Description:**
+
+  - In the split transaction "Add Split Line" dialog, category features (lazy loading, dropdown filtering, auto-fill) only worked when "Expense" type was selected
+  - When "Income" type was selected, the category dropdown would not filter to show only income categories
+  - This was causing confusion and poor user experience
+
+- **Root Cause:**
+
+  - The `load_data()` method in `simple_split_dialog.py` was checking for `cat_type == 'income'` (lowercase)
+  - However, the actual category type in the database for income categories is "Revenue" (not "income")
+  - This mismatch caused all Revenue categories to be incorrectly categorized as expense categories
+
+- **Fix Applied:**
+
+  - Changed category type check from `cat_type == 'income'` to `cat_type == 'Revenue'`
+  - Updated logic to properly categorize:
+    - **Revenue** → Income categories list
+    - **Expense** → Expense categories list
+    - **Asset/Liability/Equity** → Expense categories list (by default)
+  - Removed `.lower()` conversion to match exact database values
+
+- **Impact:**
+
+  - ✅ Income category dropdown now works correctly when "Income" type is selected
+  - ✅ Expense category dropdown continues to work as before
+  - ✅ Lazy loading and auto-fill features now work for both Income and Expense types
+  - ✅ Better user experience with proper category filtering
+
+- **Files Modified:**
+  - `view/simple_split_dialog.py` - Fixed category type matching logic in `load_data()` method
+
 ## November 19, 2025 - Version 3.14.1
 
 ### Category Management
