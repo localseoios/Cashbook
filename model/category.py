@@ -171,6 +171,91 @@ class Category(BaseModel):
             if conn:
                 conn.close()
 
+    def update_gst_percentage(self, category_id, new_gst_percentage, changed_by=None, reason=None):
+        """
+        Update category GST percentage with audit trail
+        This will trigger automatic cache invalidation via database trigger
+        and log the change to gst_rate_history table
+
+        Args:
+            category_id: ID of the category
+            new_gst_percentage: New GST percentage value (0.0 to 100.0)
+            changed_by: Optional name/ID of user making the change
+            reason: Optional reason for the GST percentage change
+
+        Returns:
+            True if successful
+
+        Raises:
+            ValueError: If category not found or invalid GST percentage
+            sqlite3.Error: If database error occurs
+        """
+        try:
+            # Validate GST percentage
+            if new_gst_percentage < 0 or new_gst_percentage > 100:
+                raise ValueError("GST percentage must be between 0 and 100")
+
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            cursor = conn.cursor()
+
+            # Get current category data
+            cursor.execute(
+                "SELECT name, gst_percentage FROM categories WHERE id = ?",
+                (category_id,)
+            )
+            current = cursor.fetchone()
+
+            if not current:
+                raise ValueError(f"Category with ID {category_id} not found")
+
+            old_gst = current[1] if current[1] is not None else 0.0
+
+            # Only update if the percentage has changed
+            if abs(old_gst - new_gst_percentage) < 0.001:  # Float comparison tolerance
+                return True  # No change needed
+
+            # Update category GST percentage
+            # This will trigger the database trigger that:
+            # 1. Logs to gst_rate_history
+            # 2. Invalidates GST cache for all transactions with this category
+            cursor.execute(
+                "UPDATE categories SET gst_percentage = ? WHERE id = ?",
+                (new_gst_percentage, category_id)
+            )
+
+            # Update the audit trail entry with changed_by and reason if provided
+            if changed_by or reason:
+                cursor.execute("""
+                    UPDATE gst_rate_history
+                    SET changed_by = ?, reason = ?
+                    WHERE category_id = ?
+                      AND changed_date = (
+                          SELECT MAX(changed_date)
+                          FROM gst_rate_history
+                          WHERE category_id = ?
+                      )
+                """, (changed_by, reason, category_id, category_id))
+
+            conn.commit()
+
+            # Log the change for informational purposes
+            print(f"[GST Update] Category '{current[0]}' GST changed from {old_gst}% to {new_gst_percentage}%")
+            if changed_by:
+                print(f"  Changed by: {changed_by}")
+            if reason:
+                print(f"  Reason: {reason}")
+
+            return True
+
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            print(f"Database error updating GST percentage: {e}")
+            raise
+        finally:
+            if conn:
+                conn.close()
+
     def delete_category(self, category_id):
         """Delete a category (only if it's not used in transactions)"""
         try:

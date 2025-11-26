@@ -28,10 +28,22 @@ class TransactionManager:
         self.db_path = db_path
         self.connection = None
         self.auto_categorization_service = None  # Will be set by the application
+        self.gst_manager = None  # Lazy loaded to avoid circular imports
 
     def set_auto_categorization_service(self, service):
         """Set the auto-categorization service"""
         self.auto_categorization_service = service
+
+    def _get_gst_manager(self):
+        """Lazy load GST manager to avoid circular imports"""
+        if self.gst_manager is None:
+            try:
+                from model.gst_manager import GSTManager
+                self.gst_manager = GSTManager(self.db_path)
+            except ImportError:
+                # GST system not available
+                pass
+        return self.gst_manager
 
     def _get_connection(self):
         """Get a database connection with proper settings"""
@@ -114,6 +126,14 @@ class TransactionManager:
 
             conn.commit()
 
+            # Invalidate GST cache for this transaction (triggers handle this, but being explicit)
+            gst_mgr = self._get_gst_manager()
+            if gst_mgr and category_id:
+                try:
+                    gst_mgr.invalidate_transaction_cache(transaction_id)
+                except Exception:
+                    pass  # Don't fail transaction if cache invalidation fails
+
             # Trigger auto-categorization if service is available and transaction is uncategorized
             if self.auto_categorization_service and not category_id:
                 try:
@@ -187,6 +207,15 @@ class TransactionManager:
                 self._update_account_balance(cursor, new_account_id)
 
             conn.commit()
+
+            # Invalidate GST cache for edited transaction
+            gst_mgr = self._get_gst_manager()
+            if gst_mgr:
+                try:
+                    gst_mgr.invalidate_transaction_cache(transaction_id)
+                except Exception:
+                    pass
+
             return True
         except sqlite3.Error as e:
             if conn:
@@ -220,6 +249,15 @@ class TransactionManager:
             self._update_account_balance(cursor, account_id)
 
             conn.commit()
+
+            # Invalidate GST cache (triggers handle this, but being explicit)
+            gst_mgr = self._get_gst_manager()
+            if gst_mgr:
+                try:
+                    gst_mgr.invalidate_transaction_cache(transaction_id)
+                except Exception:
+                    pass
+
             return True
         except sqlite3.Error as e:
             if conn:
@@ -363,6 +401,15 @@ class TransactionManager:
                 self._update_account_balance(cursor, new_account_id)
 
             conn.commit()
+
+            # Invalidate GST cache
+            gst_mgr = self._get_gst_manager()
+            if gst_mgr:
+                try:
+                    gst_mgr.invalidate_transaction_cache(transaction_id)
+                except Exception:
+                    pass
+
             return cursor.rowcount > 0
         except sqlite3.Error as e:
             if conn:
@@ -409,6 +456,15 @@ class TransactionManager:
             self._update_account_balance(cursor, account_id)
 
             conn.commit()
+
+            # Invalidate GST cache
+            gst_mgr = self._get_gst_manager()
+            if gst_mgr:
+                try:
+                    gst_mgr.invalidate_transaction_cache(transaction_id)
+                except Exception:
+                    pass
+
             return cursor.rowcount > 0
         except sqlite3.Error as e:
             if conn:

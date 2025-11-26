@@ -15,7 +15,7 @@ from view.client_frame import ClientFrame
 from view.company_frame import CompanyFrame
 from view.login_frame import LoginFrame
 from view.main_app import MainApplication
-from view.reports_frame import ReportsFrame
+from view.reports_main_frame import ReportsMainFrame
 from version_info import VersionInfo
 
 # Import font management
@@ -563,11 +563,10 @@ class CashbookApp:
 
         # Create new reports frame if it doesn't exist
         if reports_key not in self.main_app.screens:
-            reports_frame = ReportsFrame(
+            reports_frame = ReportsMainFrame(
                 self.main_app,
-                company_name,
                 db_path,
-                lambda: self.main_app.show_screen(f"company_{company_name}")
+                return_callback=lambda: self.main_app.show_screen(f"company_{company_name}")
             )
             self.main_app.add_screen(reports_key, reports_frame)
 

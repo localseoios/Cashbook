@@ -649,6 +649,148 @@ class DatabaseMigration:
         except sqlite3.Error as e:
             print(f"Error adding split transaction tables: {e}")
 
+    @staticmethod
+    def migrate_gst_system(db_path):
+        """Migrate database to support GST calculation and reporting system"""
+        try:
+            conn = sqlite3.connect(db_path, timeout=30)
+            cursor = conn.cursor()
+
+            print(f"Migrating GST system for {db_path}...")
+
+            # 1. Verify categories.gst_percentage exists
+            cursor.execute("PRAGMA table_info(categories)")
+            columns = [column[1] for column in cursor.fetchall()]
+            if 'gst_percentage' not in columns:
+                cursor.execute("ALTER TABLE categories ADD COLUMN gst_percentage REAL DEFAULT 0.0")
+                print("  [OK] Added gst_percentage to categories")
+            else:
+                print("  [OK] gst_percentage column already exists in categories")
+
+            # 2. Create gst_report_cache table
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS gst_report_cache (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    transaction_id INTEGER NOT NULL,
+                    category_id INTEGER,
+                    gst_percentage REAL NOT NULL DEFAULT 0.0,
+                    transaction_amount REAL NOT NULL,
+                    gst_amount REAL NOT NULL,
+                    net_amount REAL NOT NULL,
+                    calculation_date TEXT NOT NULL,
+                    report_period TEXT,
+                    FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE,
+                    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+                )
+            """)
+            print("  [OK] Created gst_report_cache table")
+
+            # 3. Create indexes
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_gst_cache_transaction "
+                "ON gst_report_cache(transaction_id)"
+            )
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_gst_cache_period "
+                "ON gst_report_cache(report_period)"
+            )
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_gst_cache_category "
+                "ON gst_report_cache(category_id)"
+            )
+            print("  [OK] Created indexes")
+
+            # 4. Create gst_rate_history table
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS gst_rate_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    category_id INTEGER NOT NULL,
+                    old_gst_percentage REAL NOT NULL,
+                    new_gst_percentage REAL NOT NULL,
+                    changed_by TEXT,
+                    changed_date TEXT NOT NULL,
+                    reason TEXT,
+                    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+                )
+            """)
+            print("  [OK] Created gst_rate_history table")
+
+            # 5. Create view
+            cursor.execute("""
+                CREATE VIEW IF NOT EXISTS v_transaction_gst AS
+                SELECT
+                    t.id AS transaction_id,
+                    t.date,
+                    t.description,
+                    t.amount AS gross_amount,
+                    t.type,
+                    t.account_id,
+                    c.id AS category_id,
+                    c.name AS category_name,
+                    c.type AS category_type,
+                    COALESCE(c.gst_percentage, 0.0) AS gst_percentage,
+                    CASE
+                        WHEN COALESCE(c.gst_percentage, 0.0) > 0
+                        THEN ROUND(t.amount * (c.gst_percentage / (100.0 + c.gst_percentage)), 2)
+                        ELSE 0.0
+                    END AS gst_amount,
+                    CASE
+                        WHEN COALESCE(c.gst_percentage, 0.0) > 0
+                        THEN ROUND(t.amount - (t.amount * (c.gst_percentage / (100.0 + c.gst_percentage))), 2)
+                        ELSE t.amount
+                    END AS net_amount
+                FROM transactions t
+                LEFT JOIN categories c ON t.category_id = c.id
+            """)
+            print("  [OK] Created v_transaction_gst view")
+
+            # 6. Create triggers
+            cursor.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_transaction_update
+                AFTER UPDATE ON transactions
+                FOR EACH ROW
+                BEGIN
+                    DELETE FROM gst_report_cache WHERE transaction_id = NEW.id;
+                END
+            """)
+
+            cursor.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_transaction_delete
+                AFTER DELETE ON transactions
+                FOR EACH ROW
+                BEGIN
+                    DELETE FROM gst_report_cache WHERE transaction_id = OLD.id;
+                END
+            """)
+
+            cursor.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_category_update
+                AFTER UPDATE OF gst_percentage ON categories
+                FOR EACH ROW
+                WHEN OLD.gst_percentage != NEW.gst_percentage
+                BEGIN
+                    INSERT INTO gst_rate_history
+                    (category_id, old_gst_percentage, new_gst_percentage, changed_date)
+                    VALUES (NEW.id, OLD.gst_percentage, NEW.gst_percentage, datetime('now'));
+
+                    DELETE FROM gst_report_cache WHERE category_id = NEW.id;
+                END
+            """)
+            print("  [OK] Created triggers")
+
+            conn.commit()
+            print(f"[SUCCESS] GST system migration completed successfully")
+            return True
+
+        except Exception as e:
+            print(f"[ERROR] Error migrating GST system: {e}")
+            if conn:
+                conn.rollback()
+            return False
+        finally:
+            if conn:
+                conn.close()
+
 
 def main():
     """Main function for running database migration"""
