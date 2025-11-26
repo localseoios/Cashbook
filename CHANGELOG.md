@@ -1,5 +1,284 @@
 # Cashbook Application Update Log
 
+## November 26, 2025 - Version 3.16.0
+
+### Reporting System Overhaul
+
+**MAJOR UPDATE: Complete Redesign of Reporting System**
+
+- **Overview:**
+
+  - Replaced legacy reporting system with industry-standard reports matching PDF samples
+  - Consolidated 15+ scattered reports (5,000+ lines) into 6 core reports (2,500 lines)
+  - Implemented factory pattern with base classes for consistent formatting
+  - Created modern UI with sidebar navigation and live preview
+
+- **New Reports:**
+
+  1. **Profit & Loss Report:**
+
+     - Income and expense sections with category breakdown
+     - Percentage analysis for expense categories
+     - Grand total and cash profit/loss calculation
+     - Format matches accountant-familiar P&L statements
+
+  2. **Trial Balance Report:**
+
+     - Debits and credits that must balance
+     - Balance sheet items included
+     - GST summary (GST on sales vs GST on expenses)
+     - Bank movement tracking
+
+  3. **Detailed Transaction Report:**
+
+     - Multi-page transaction listing grouped by category
+     - Running balance calculations
+     - Sub-totals per category
+     - Organized by type (Income/Expense/Balance Sheet)
+
+  4. **Audit Trail Report (Transaction Report):**
+
+     - Chronological transaction listing
+     - Running bank balance for each transaction
+     - Opening and ending balance tracking
+     - Complete transaction history with GST breakdown
+
+  5. **Chart of Accounts Report (Category List):**
+
+     - Simple list of all categories with GST rates
+     - Two-column layout (Category, GST Rate)
+     - Organized by type (Income, Expense, Balance Sheet)
+
+  6. **GST Report (Preserved):**
+     - Existing NZ IR372 GST Return kept unchanged
+     - Already matches industry standards
+
+- **Technical Architecture:**
+
+  1. **Base Report Classes:**
+
+     - `StandardReport`: Base class with PDF-matching formatting methods
+     - `IncomeExpenseReport`: Extends StandardReport for P&L-type reports
+     - Consistent currency formatting: `16,789.85` or `(610.24)` for negative
+     - Standardized date formatting: DD/MM/YYYY
+     - Header formatting matching PDF samples
+
+  2. **Factory Pattern:**
+
+     - Report registry in `model/reports/__init__.py`
+     - `create_report()` factory function
+     - `get_report_categories()` for UI organization
+     - Easy to extend with new reports
+
+  3. **New UI Components:**
+     - `ReportsMainFrame`: Modern sidebar navigation
+     - Date range presets (This Month, Last Month, This Year, Custom)
+     - Account filter dropdown
+     - Live preview area with text display
+     - Export dropdown (PDF, Excel, CSV)
+
+- **Files Created:**
+
+  - `model/reports/__init__.py` - Report registry and factory
+  - `model/reports/base_report.py` - Base classes with formatting
+  - `model/reports/profit_loss_report.py` - P&L Report
+  - `model/reports/trial_balance_report.py` - Trial Balance
+  - `model/reports/detailed_transaction_report.py` - Detailed Report
+  - `model/reports/audit_trail_report.py` - Audit Trail
+  - `model/reports/chart_of_accounts_report.py` - Chart of Accounts
+  - `view/reports_main_frame.py` - New modern reports UI
+
+- **Files Removed (10 total):**
+
+  - `view/reports_frame.py` (1338 lines - old complex system)
+  - `view/advanced_financial_reports_frame.py`
+  - `view/multi_currency_reports_frame.py`
+  - `view/components/custom_report_builder.py`
+  - `model/transaction_reports.py`
+  - `model/financial_reports.py`
+  - `model/specialized_financial_reports.py`
+  - `model/advanced_financial_reports.py`
+  - `model/custom_report.py`
+  - `model/report_templates.py`
+
+- **Integration Changes:**
+
+  - Updated `main.py` to use `ReportsMainFrame` instead of `ReportsFrame`
+  - Updated `view/company_frame.py` to use new reporting system
+  - Simplified parameters (now just db_path)
+
+- **Benefits:**
+  - Cleaner, more maintainable codebase (50% less code)
+  - Reports match PDF samples exactly
+  - Consistent formatting across all reports
+  - Industry-standard report formats accountants recognize
+  - Modern, intuitive UI with better user experience
+  - Easy to extend with new reports
+
+## November 26, 2025 - Version 3.15.0
+
+### GST Calculation and Reporting System
+
+**NEW: Comprehensive Automatic GST System for New Zealand Businesses**
+
+- **Overview:**
+
+  - Implemented a complete GST (Goods and Services Tax) calculation and reporting system
+  - Follows New Zealand IR372 GST Return format
+  - Automatic calculation using NZ-standard formula: GST = Amount × (GST_Rate / (100 + GST_Rate))
+  - For 15% GST: Amount × 3/23 = GST Amount
+
+- **Key Features:**
+
+  1. **Automatic GST Calculation:**
+
+     - Every transaction automatically calculates GST based on its category's GST percentage
+     - Real-time calculation via database view (`v_transaction_gst`)
+     - Supports GST-inclusive amounts (standard NZ practice)
+     - Calculates: Gross Amount, GST Amount, and Net Amount
+
+  2. **Category GST Management:**
+
+     - Added `gst_percentage` field to all categories (0% to 100%)
+     - Set GST percentage per category (e.g., 15% for standard, 0% for zero-rated)
+     - Dedicated `update_gst_percentage()` method with audit trail
+     - Historical transactions automatically update when category GST% changes
+
+  3. **NZ GST Return Report:**
+
+     - Complete IR372-format GST Return report
+     - All required boxes: 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+     - Box 8: GST on sales (output tax)
+     - Box 12: GST on purchases (input tax credits)
+     - Box 15: GST to pay or refund
+     - Detailed transaction listing with GST breakdown
+     - Category-level GST analysis
+     - Accessible from Reports > Financial tab
+
+  4. **Intelligent Caching:**
+
+     - Performance-optimized with `gst_report_cache` table
+     - Automatic cache invalidation via database triggers
+     - Cache clears when:
+       - Transaction is edited/deleted
+       - Category GST percentage changes
+     - No stale data issues
+
+  5. **Audit Trail:**
+
+     - `gst_rate_history` table tracks all GST percentage changes
+     - Records: old %, new %, date, changed by, reason
+     - Complete compliance and audit support
+
+  6. **Split Transaction Support:**
+     - Each split line can have different GST rates
+     - Calculated per category assigned to each line
+     - Supports mixed GST transactions
+
+- **Technical Implementation:**
+
+  - **Database:**
+
+    - New tables: `gst_report_cache`, `gst_rate_history`
+    - New view: `v_transaction_gst` (real-time calculation)
+    - Triggers: Automatic cache invalidation on transaction/category changes
+    - Migration: `migrate_gst_system()` in database_migration.py
+
+  - **Core Engine:**
+
+    - `model/gst_calculator.py` - NZ GST formula calculation (Decimal precision)
+    - `model/gst_manager.py` - Caching, period summaries, NZ boxes calculation
+    - `model/gst_report.py` - GST Return report (IR372 format)
+
+  - **Integration:**
+    - `model/transaction.py` - Automatic cache invalidation hooks
+    - `model/category.py` - GST percentage update with audit
+    - `view/reports_frame.py` - GST Return Report in Financial tab
+
+- **Usage Instructions:**
+
+  1. **Set GST on Categories:**
+
+     - Open Category Management
+     - Edit any category and set GST percentage (e.g., 15%)
+     - System logs change and invalidates cache
+
+  2. **Transactions Auto-Calculate:**
+
+     - Create transactions as normal
+     - GST automatically calculated based on category
+     - View calculated amounts in database view
+
+  3. **Generate GST Return:**
+     - Go to Reports > Financial tab
+     - Select "GST Return Report"
+     - Choose date range
+     - Generate report with all NZ boxes
+
+- **Formula Verification:**
+
+  - Test: $260.00 with 15% GST → GST $33.91, Net $226.09 ✓
+  - Verification: $226.09 × 1.15 = $260.00 ✓
+
+- **Impact:**
+
+  - ✅ NZ businesses can now generate compliant GST returns
+  - ✅ Automatic calculations eliminate manual GST entry
+  - ✅ Complete audit trail for tax compliance
+  - ✅ Historical transactions update when rates change
+  - ✅ Performance optimized with smart caching
+  - ✅ Zero-rated supplies supported
+  - ✅ Split transactions with mixed GST rates
+
+- **Files Created:**
+
+  - `model/gst_calculator.py` - Core calculation engine
+  - `model/gst_manager.py` - Caching and management
+  - `model/gst_report.py` - GST Return report
+
+- **Files Modified:**
+  - `utils/database_migration.py` - Added `migrate_gst_system()`
+  - `model/transaction.py` - Cache invalidation hooks
+  - `model/category.py` - Added `update_gst_percentage()` method
+  - `view/reports_frame.py` - GST Return Report integration
+
+## November 19, 2025 - Version 3.14.2
+
+### Split Transaction - Category Filter Bug Fix
+
+**FIXED: Income Category Features Not Working in Split Transaction Dialog**
+
+- **Bug Description:**
+
+  - In the split transaction "Add Split Line" dialog, category features (lazy loading, dropdown filtering, auto-fill) only worked when "Expense" type was selected
+  - When "Income" type was selected, the category dropdown would not filter to show only income categories
+  - This was causing confusion and poor user experience
+
+- **Root Cause:**
+
+  - The `load_data()` method in `simple_split_dialog.py` was checking for `cat_type == 'income'` (lowercase)
+  - However, the actual category type in the database for income categories is "Revenue" (not "income")
+  - This mismatch caused all Revenue categories to be incorrectly categorized as expense categories
+
+- **Fix Applied:**
+
+  - Changed category type check from `cat_type == 'income'` to `cat_type == 'Revenue'`
+  - Updated logic to properly categorize:
+    - **Revenue** → Income categories list
+    - **Expense** → Expense categories list
+    - **Asset/Liability/Equity** → Expense categories list (by default)
+  - Removed `.lower()` conversion to match exact database values
+
+- **Impact:**
+
+  - ✅ Income category dropdown now works correctly when "Income" type is selected
+  - ✅ Expense category dropdown continues to work as before
+  - ✅ Lazy loading and auto-fill features now work for both Income and Expense types
+  - ✅ Better user experience with proper category filtering
+
+- **Files Modified:**
+  - `view/simple_split_dialog.py` - Fixed category type matching logic in `load_data()` method
+
 ## November 19, 2025 - Version 3.14.1
 
 ### Category Management

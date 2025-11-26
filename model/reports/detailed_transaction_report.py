@@ -1,0 +1,125 @@
+"""
+Detailed Transaction Report
+Multi-page transaction listing grouped by category with running balances
+"""
+from typing import Dict, List
+from model.reports.base_report import IncomeExpenseReport
+
+
+class DetailedTransactionReport(IncomeExpenseReport):
+    """
+    Detailed Report - Transaction listing by category
+    Format matches: Detailed Report.pdf sample
+    """
+
+    def __init__(self, db_path: str, date_from: str, date_to: str,
+                 account_id: int = None):
+        super().__init__(
+            db_path=db_path,
+            report_name="Detailed Report",
+            date_from=date_from,
+            date_to=date_to,
+            account_id=account_id,
+            description=f"Detailed transaction report for {date_from} to {date_to}"
+        )
+
+    def generate(self) -> Dict:
+        """Generate Detailed Transaction Report"""
+        if self.load_from_cache():
+            return self.results
+
+        # Query all transactions with GST
+        transactions = self._query_all_transactions()
+
+        # Group by type and category
+        grouped = self._group_transactions(transactions)
+
+        # Calculate running balances
+        self._calculate_running_balances(grouped)
+
+        self.results = {
+            'grouped_transactions': grouped,
+            'header': self.format_header(),
+            'grand_totals': self._calculate_grand_totals(grouped)
+        }
+
+        self.save_to_cache()
+        return self.results
+
+    def _query_all_transactions(self) -> List[Dict]:
+        """Query all transactions with GST information"""
+        conn, cursor = self._get_connection()
+
+        query = """
+            SELECT
+                v.date, v.description, v.type, v.category_name,
+                v.gst_percentage, v.gross_amount, v.gst_amount, v.net_amount
+            FROM v_transaction_gst v
+            WHERE v.date >= ? AND v.date <= ?
+        """
+        params = [self.date_from, self.date_to]
+
+        if self.account_id:
+            query += " AND v.account_id = ?"
+            params.append(self.account_id)
+
+        query += " ORDER BY v.type, v.category_name, v.date"
+
+        cursor.execute(query, params)
+        results = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+
+        return results
+
+    def _group_transactions(self, transactions: List[Dict]) -> Dict:
+        """Group transactions by type and category"""
+        grouped = {'income': {}, 'expense': {}, 'balance_sheet': {}}
+
+        for trans in transactions:
+            trans_type = trans['type']
+            category = trans['category_name'] or 'Uncategorized'
+
+            if trans_type not in grouped:
+                trans_type = 'balance_sheet'
+
+            if category not in grouped[trans_type]:
+                grouped[trans_type][category] = []
+
+            grouped[trans_type][category].append(trans)
+
+        return grouped
+
+    def _calculate_running_balances(self, grouped: Dict):
+        """Calculate running balances for each section"""
+        for trans_type in grouped:
+            balance = 0
+            for category in grouped[trans_type]:
+                for trans in grouped[trans_type][category]:
+                    if trans['type'] == 'income':
+                        balance += trans['net_amount']
+                    elif trans['type'] == 'expense':
+                        balance -= trans['net_amount']
+                    trans['balance'] = balance
+
+    def _calculate_grand_totals(self, grouped: Dict) -> Dict:
+        """Calculate grand totals across all transactions"""
+        total_income = 0
+        total_expense = 0
+        total_gst = 0
+
+        for trans_type in grouped:
+            for category in grouped[trans_type]:
+                for trans in grouped[trans_type][category]:
+                    if trans['type'] == 'income':
+                        total_income += trans['net_amount']
+                        total_gst += trans['gst_amount']
+                    elif trans['type'] == 'expense':
+                        total_expense += trans['net_amount']
+                        total_gst -= trans['gst_amount']
+
+        return {
+            'total_income': total_income,
+            'total_expense': total_expense,
+            'total_gst': total_gst,
+            'net_movement': total_income - total_expense
+        }

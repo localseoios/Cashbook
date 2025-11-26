@@ -280,13 +280,17 @@ class SimpleSplitDialog:
 
             for cat in categories:
                 cat_name = cat['name']
-                cat_type = cat.get('type', 'expense').lower()
+                cat_type = cat.get('type', 'Expense')
                 self.categories[cat_name] = cat['id']
 
                 # Organize by type for better UX
-                if cat_type == 'income':
+                # Revenue type categories are income categories
+                if cat_type == 'Revenue':
                     self.income_categories.append(cat_name)
+                elif cat_type == 'Expense':
+                    self.expense_categories.append(cat_name)
                 else:
+                    # Asset, Liability, Equity categories go to expense list by default
                     self.expense_categories.append(cat_name)
 
             # Sort categories alphabetically
@@ -941,97 +945,130 @@ class SimpleSplitDialog:
             print(f"Error updating category filter: {e}")
 
     def add_new_category(self, category_var):
-        """Add a new category on the fly with proper validation"""
-        # Create a simple dialog for adding new category
+        """Add a new category on the fly with GST support and proper validation"""
+        # Create a professional dialog for adding new category
         cat_dialog = tk.Toplevel(self.dialog)
-        cat_dialog.title("Add New Category")
+        cat_dialog.title("➕ Add New Category")
         cat_dialog.transient(self.dialog)
         cat_dialog.grab_set()
         cat_dialog.resizable(False, False)
 
-        # Center the dialog
+        # Center the dialog with increased height for GST field
         cat_dialog.update_idletasks()
-        width = 450
-        height = 280
+        width = 550
+        height = 380
         x = (cat_dialog.winfo_screenwidth() // 2) - (width // 2)
         y = (cat_dialog.winfo_screenheight() // 2) - (height // 2)
         cat_dialog.geometry(f"{width}x{height}+{x}+{y}")
 
         # Main frame with padding
-        main_frame = ttk.Frame(cat_dialog, padding=20)
+        main_frame = ttk.Frame(cat_dialog, padding=30)
         main_frame.pack(fill="both", expand=True)
 
         # Header
         header_label = ttk.Label(main_frame, text="Create New Category",
-                                font=("Segoe UI", 12, "bold"))
-        header_label.pack(anchor="w", pady=(0, 15))
+                                font=("Segoe UI", 14, "bold"), foreground="#2c3e50")
+        header_label.pack(anchor="w", pady=(0, 20))
 
         # Error message label
         error_var = tk.StringVar()
         error_label = ttk.Label(main_frame, textvariable=error_var,
-                               foreground="red", font=("Segoe UI", 9))
+                               foreground="red", font=("Segoe UI", 10, "bold"))
         error_label.pack(anchor="w", pady=(0, 10))
 
         # Form frame
         form_frame = ttk.Frame(main_frame)
-        form_frame.pack(fill="x", pady=(0, 15))
+        form_frame.pack(fill="x", pady=(0, 20))
         form_frame.columnconfigure(1, weight=1)
 
         # Category name
-        ttk.Label(form_frame, text="Category Name:", font=("Segoe UI", 10, "bold")).grid(
-            row=0, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
+        ttk.Label(form_frame, text="Category Name:", font=("Segoe UI", 11, "bold")).grid(
+            row=0, column=0, sticky="w", pady=(0, 12), padx=(0, 15))
         name_var = tk.StringVar()
-        name_entry = ttk.Entry(form_frame, textvariable=name_var, font=("Segoe UI", 10))
-        name_entry.grid(row=0, column=1, sticky="ew", pady=(0, 10))
+        name_entry = ttk.Entry(form_frame, textvariable=name_var, font=("Segoe UI", 11))
+        name_entry.grid(row=0, column=1, sticky="ew", pady=(0, 12))
         name_entry.focus()
 
-        # Category type
-        ttk.Label(form_frame, text="Category Type:", font=("Segoe UI", 10, "bold")).grid(
-            row=1, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
-        type_var = tk.StringVar(value="expense")
-        type_frame = ttk.Frame(form_frame)
-        type_frame.grid(row=1, column=1, sticky="ew", pady=(0, 10))
+        # Category type with all options
+        ttk.Label(form_frame, text="Category Type:", font=("Segoe UI", 11, "bold")).grid(
+            row=1, column=0, sticky="w", pady=(0, 12), padx=(0, 15))
+        type_var = tk.StringVar(value="Expense")
 
-        ttk.Radiobutton(type_frame, text="Income", variable=type_var,
-                       value="income").pack(side="left", padx=(0, 20))
-        ttk.Radiobutton(type_frame, text="Expense", variable=type_var,
-                       value="expense").pack(side="left")
+        category_types = [
+            "Current Asset", "Non-Current Asset", "Current Liability",
+            "Current/Non-Current Liability", "Equity", "Revenue", "Expense"
+        ]
+        type_combo = ttk.Combobox(form_frame, textvariable=type_var, values=category_types,
+                                 state="readonly", font=("Segoe UI", 11))
+        type_combo.grid(row=1, column=1, sticky="ew", pady=(0, 12))
+
+        # GST Percentage
+        ttk.Label(form_frame, text="GST %:", font=("Segoe UI", 11, "bold")).grid(
+            row=2, column=0, sticky="w", pady=(0, 12), padx=(0, 15))
+        gst_var = tk.StringVar(value="0")
+        gst_entry = ttk.Entry(form_frame, textvariable=gst_var, font=("Segoe UI", 11))
+        gst_entry.grid(row=2, column=1, sticky="ew", pady=(0, 12))
+
+        # Help text for GST
+        help_text = ttk.Label(form_frame, text="Enter GST percentage (0-100)",
+                             font=("Segoe UI", 9), foreground="gray")
+        help_text.grid(row=3, column=1, sticky="w", pady=(0, 10))
 
         # Buttons frame
         btn_frame = ttk.Frame(main_frame)
         btn_frame.pack(fill="x", pady=(10, 0))
 
         def save_category():
-            """Save the new category with validation"""
+            """Save the new category with GST validation"""
             error_var.set("")
             name = name_var.get().strip()
+            category_type = type_var.get()
+            gst_str = gst_var.get().strip()
 
             # Validation
             if not name:
-                error_var.set("Category name is required")
+                error_var.set("❌ Category name is required")
                 name_entry.focus()
                 return
 
             if len(name) > 100:
-                error_var.set("Category name must be less than 100 characters")
+                error_var.set("❌ Category name must be less than 100 characters")
                 return
 
             # Check for duplicates (case-insensitive)
             if any(cat.lower() == name.lower() for cat in self.categories.keys()):
-                error_var.set(f"Category '{name}' already exists")
+                error_var.set(f"❌ Category '{name}' already exists")
                 name_entry.focus()
                 return
 
+            # Validate GST percentage
             try:
-                # Create the category using the Category model
-                cat_id = self.category_model.create_category(name, type_var.get())
+                gst_percentage = float(gst_str) if gst_str else 0.0
+                if gst_percentage < 0 or gst_percentage > 100:
+                    error_var.set("❌ GST percentage must be between 0 and 100")
+                    gst_entry.focus()
+                    return
+            except ValueError:
+                error_var.set("❌ GST percentage must be a valid number")
+                gst_entry.focus()
+                return
+
+            try:
+                # Create the category using the Category model with GST
+                cat_id = self.category_model.create_category(name, category_type, gst_percentage)
 
                 # Update local data structures
                 self.categories[name] = cat_id
-                if type_var.get() == "income":
+
+                # Add to appropriate category list based on type
+                if category_type == "Revenue":
                     self.income_categories.append(name)
                     self.income_categories.sort()
+                elif category_type == "Expense":
+                    self.expense_categories.append(name)
+                    self.expense_categories.sort()
                 else:
+                    # Asset, Liability, Equity go to expense list by default
                     self.expense_categories.append(name)
                     self.expense_categories.sort()
 
@@ -1045,24 +1082,25 @@ class SimpleSplitDialog:
                 cat_dialog.destroy()
 
                 # Show success message
-                messagebox.showinfo("Success", f"Category '{name}' created successfully!")
+                messagebox.showinfo("✅ Success",
+                                  f"Category '{name}' created successfully!\nType: {category_type}\nGST: {gst_percentage}%")
 
             except Exception as e:
-                error_var.set(f"Error creating category: {str(e)}")
+                error_var.set(f"❌ Error creating category: {str(e)}")
                 print(f"Category creation error: {e}")
 
         def cancel_dialog():
             """Cancel without saving"""
             cat_dialog.destroy()
 
-        # Save button
-        save_btn = ttk.Button(btn_frame, text="Save", command=save_category,
-                             bootstyle="success", width=12)
-        save_btn.pack(side="right", padx=(5, 0))
+        # Professional buttons with icons
+        save_btn = ttk.Button(btn_frame, text="💾 Save", command=save_category,
+                             bootstyle="success", width=15)
+        save_btn.pack(side="right", padx=(8, 0))
 
         # Cancel button
-        cancel_btn = ttk.Button(btn_frame, text="Cancel", command=cancel_dialog,
-                               bootstyle="secondary", width=12)
+        cancel_btn = ttk.Button(btn_frame, text="✕ Cancel", command=cancel_dialog,
+                               bootstyle="secondary", width=15)
         cancel_btn.pack(side="right")
 
         # Keyboard shortcuts

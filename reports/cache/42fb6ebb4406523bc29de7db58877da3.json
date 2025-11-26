@@ -1,0 +1,29 @@
+{
+  "report_name": "Detailed Report",
+  "description": "Detailed transaction report for 2025-11-01 to 2025-11-30",
+  "parameters": {
+    "date_from": "2025-11-01",
+    "date_to": "2025-11-30"
+  },
+  "results": {
+    "grouped_transactions": {
+      "income": {},
+      "expense": {},
+      "balance_sheet": {}
+    },
+    "header": {
+      "title": "Akash - Detailed Report",
+      "account": "*** ALL ***",
+      "date_from": "2025-11-01",
+      "date_to": "2025-11-30",
+      "account_label": "Account:"
+    },
+    "grand_totals": {
+      "total_income": 0,
+      "total_expense": 0,
+      "total_gst": 0,
+      "net_movement": 0
+    }
+  },
+  "created_at": "2025-11-26T13:39:38.130840"
+}

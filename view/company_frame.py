@@ -3674,7 +3674,7 @@ class CompanyFrame(ResponsiveFrame):
                 app_controller.show_reports(self.company_name)
             else:
                 # Direct implementation if app_controller is not available
-                from view.reports_frame import ReportsFrame
+                from view.reports_main_frame import ReportsMainFrame
                 reports_key = f"reports_{self.company_name}"
 
                 if reports_key in main_app.screens:
@@ -3682,11 +3682,10 @@ class CompanyFrame(ResponsiveFrame):
                     main_app.remove_screen(reports_key)
 
                 # Create new reports frame
-                reports_frame = ReportsFrame(
+                reports_frame = ReportsMainFrame(
                     main_app,
-                    self.company_name,
                     self.transaction_manager.db_path,
-                    self.return_to_company
+                    return_callback=self.return_to_company
                 )
                 main_app.add_screen(reports_key, reports_frame)
 
