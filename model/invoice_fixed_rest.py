@@ -1,3 +1,23 @@
+from datetime import datetime
+
+class InvoiceFixedRest:
+    """
+    DEPRECATED: This is a leftover file fragment.
+    Use model/invoice.py instead.
+    """
+
+    STATUS_DRAFT = "draft"
+    STATUS_SENT = "sent"
+    STATUS_PAID = "paid"
+    STATUS_OVERDUE = "overdue"
+    STATUS_CANCELLED = "cancelled"
+
+    def table_name(self):
+        return "invoices"
+
+    def execute_query(self, query, params=None):
+        pass
+
     def get_invoice(self, invoice_id):
         """Get an invoice by ID with its items
 

@@ -10,7 +10,9 @@
       "Bash(sqlite3:*)",
       "Bash(ls:*)",
       "Bash(python:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "Bash(pip install:*)",
+      "Bash(find:*)"
     ],
     "deny": []
   }
