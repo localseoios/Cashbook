@@ -1,5 +1,24 @@
 # Cashbook Application Update Log
 
+## January 9, 2026 - Version 3.17.0
+
+### UI Responsiveness & Aesthetic Improvements
+
+**ENHANCED: Dashboard Navigation Layout & Icon Sizes**
+
+- **Forced Inline Navigation**:
+  - Modified dashboard toolbar to always remain in a single horizontal row.
+  - Removed logic that wrapped navigation groups into multiple lines on smaller windows.
+  - Ensures all 6 core navigation blocks (Transaction, Data Management, Operations, etc.) stay together for better accessibility.
+
+- **Optimized Icon Display**:
+  - Reduced toolbar icon size from 40x40 to 32x32 to prevent visual cutoff.
+  - Reduced button padding from 8 to 6 for a more compact and balanced look.
+  - Improved display on smaller screens by ensuring icons fit perfectly within their containers.
+
+- **Files Modified**:
+  - `view/company_frame.py` - Forced 'normal' layout mode and adjusted icon/padding dimensions.
+
 ## November 26, 2025 - Version 3.16.0
 
 ### Reporting System Overhaul
