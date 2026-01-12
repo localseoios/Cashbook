@@ -1,0 +1,30 @@
+{
+  "report_name": "Profit And Loss Report",
+  "description": "Profit & Loss Report for 2026-01-01 to 2026-01-31",
+  "parameters": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-01-31"
+  },
+  "results": {
+    "income": [],
+    "income_total": 0,
+    "income_gst_total": 0,
+    "expense": [],
+    "expense_total": 0,
+    "expense_gst_total": 0,
+    "grand_total_income": 0,
+    "grand_total_expense": 0,
+    "grand_total_gst": 0,
+    "cash_profit_loss": 0,
+    "header": {
+      "title": "Akash - Profit And Loss Report",
+      "account": "*** ALL ***",
+      "date_from": "2026-01-01",
+      "date_to": "2026-01-31",
+      "account_label": "Account:"
+    },
+    "date_from": "2026-01-01",
+    "date_to": "2026-01-31"
+  },
+  "created_at": "2026-01-12T13:57:50.633362"
+}
