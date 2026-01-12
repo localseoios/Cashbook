@@ -79,7 +79,8 @@ class AutoCategorizationService:
 
             # Only proceed if we have enough high-quality matches (at least 2)
             if len(high_quality_similar) >= 2:  # Explicitly require at least 2 matches
-                print(f"Found {len(high_quality_similar)} high-quality similar transactions (scores: {[f'{t.get('similarity_score', 0):.2f}' for t in high_quality_similar[:3]]})")
+                scores = [f"{t.get('similarity_score', 0):.2f}" for t in high_quality_similar[:3]]
+                print(f"Found {len(high_quality_similar)} high-quality similar transactions (scores: {scores})")
                 self._handle_similar_transactions(transaction_data, high_quality_similar)
             else:
                 print(f"Not enough high-quality similar transactions found. Found {len(similar_transactions)} total, {len(high_quality_similar)} high-quality (need at least 2)")

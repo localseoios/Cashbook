@@ -1,5 +1,111 @@
 # Cashbook Application Update Log
 
+## January 12, 2026 - Version 3.18.0
+
+### Reports System Cleanup & Professional PDF Export
+
+**CLEANUP: Removed Unused Report Templates**
+
+- Removed 10 unused JSON report template files from `/report_templates/builtin/`:
+  - `account_summary.json`
+  - `category_breakdown.json`
+  - `daily_summary.json`
+  - `expense_report.json`
+  - `gst_summary.json`
+  - `income_report.json`
+  - `monthly_summary.json`
+  - `profit_loss.json`
+  - `transaction_list.json`
+  - `yearly_summary.json`
+- These templates were legacy files not used by the current 6-report system
+- Core reports remain fully functional via model classes
+
+**ENHANCED: Report Preview Display Formatting**
+
+- Fixed `_format_profit_loss` method for proper column alignment:
+  - Category column: 30 characters
+  - Percentage column: 5 characters
+  - Nett Income column: 14 characters
+  - Nett Expense column: 14 characters
+  - GST Amount column: 14 characters
+- Added consistent fixed-width formatting across all columns
+- Proper header display with company name, account, and date range
+- Income and Expense sections with category breakdown
+- Grand Total and Cash Profit/Loss rows with proper alignment
+- Page footer with page number and print date
+
+**NEW: Professional PDF Export System**
+
+- Added custom `_export_to_pdf_formatted()` method replacing generic export
+- Created dedicated PDF builders for all 6 core reports:
+
+  1. **`_build_pdf_profit_loss()`**:
+     - Table-based layout matching reference PDF format
+     - Column headers: Category, %, Nett Income, Nett Expense, GST Amount
+     - Income section with category items and percentages
+     - Expense section with GST shown in brackets
+     - Grand Total row with line separator
+     - Cash Profit/Loss highlighted row
+
+  2. **`_build_pdf_gst_return()`**:
+     - NZ IR372 format with all GST boxes (5-15)
+     - Sales and income section (Boxes 5-10)
+     - Purchases and expenses section (Boxes 11-14)
+     - GST result section (Box 15)
+
+  3. **`_build_pdf_trial_balance()`**:
+     - Debit/Credit format
+     - Income section (Credits)
+     - Expense section (Debits)
+     - Totals row with balancing check
+
+  4. **`_build_pdf_detailed()`**:
+     - Transactions grouped by category
+     - Income and Expense sections
+     - Subtotals per category
+     - Summary section with totals
+
+  5. **`_build_pdf_audit_trail()`**:
+     - Chronological transaction listing
+     - Date, Reference, Category, Income, Expense, Balance columns
+     - Running balance display
+     - Total row
+
+  6. **`_build_pdf_chart_of_accounts()`**:
+     - Category Name and GST Rate columns
+     - Income, Expense, and Balance Sheet sections
+     - Total category count
+
+- PDF Features:
+  - A4 page size with proper margins
+  - Professional table styling with ReportLab
+  - Header row highlighting
+  - Consistent font styling (Helvetica)
+  - Page footer with print date
+
+**Files Modified**:
+- `view/reports_main_frame.py` - Preview formatting and PDF export system
+- `report_templates/builtin/` - Removed 10 unused JSON files
+
+## January 9, 2026 - Version 3.17.0
+
+### UI Responsiveness & Aesthetic Improvements
+
+**ENHANCED: Dashboard Navigation Layout & Icon Sizes**
+
+- **Forced Inline Navigation**:
+  - Modified dashboard toolbar to always remain in a single horizontal row.
+  - Removed logic that wrapped navigation groups into multiple lines on smaller windows.
+  - Ensures all 6 core navigation blocks (Transaction, Data Management, Operations, etc.) stay together for better accessibility.
+
+- **Optimized Icon Display**:
+  - Reduced toolbar icon size from 40x40 to 32x32 to prevent visual cutoff.
+  - Reduced button padding from 8 to 6 for a more compact and balanced look.
+  - Improved display on smaller screens by ensuring icons fit perfectly within their containers.
+
+- **Files Modified**:
+  - `view/company_frame.py` - Forced 'normal' layout mode and adjusted icon/padding dimensions.
+
 ## November 26, 2025 - Version 3.16.0
 
 ### Reporting System Overhaul

@@ -159,7 +159,7 @@ class CompanyFrame(ResponsiveFrame):
 
     def load_toolbar_icons(self):
         """Load all toolbar icons for different sections"""
-        icon_size = (40, 40)  # Standard size for toolbar icons
+        icon_size = (32, 32)  # Standard size for toolbar icons - adjusted to prevent cutoff
 
         # Transaction icons
         self.add_icon = self.load_icon("resources/Transaction/icons8-add-48.png", icon_size)
@@ -299,15 +299,8 @@ class CompanyFrame(ResponsiveFrame):
 
     def determine_layout_mode(self, width):
         """Determine the appropriate layout mode based on available width"""
-        # Calculate total minimum width needed for all groups in one row
-        total_min_width = sum(self.group_min_widths.values()) + (len(self.toolbar_groups) * 20)  # padding
-        
-        if width >= total_min_width:
-            return "normal"      # All groups in one row
-        elif width >= total_min_width * 0.7:
-            return "compact"     # Two rows
-        else:
-            return "minimal"     # Vertical layout or very compact
+        # Force 'normal' layout to keep all groups in one row as requested by user
+        return "normal"
 
     def apply_responsive_toolbar_layout(self):
         """Apply the appropriate layout based on current mode"""
@@ -577,7 +570,7 @@ class CompanyFrame(ResponsiveFrame):
                        focusthickness=2,          # Focus thickness
                        focuscolor="#0078D4",      # Blue focus color
                        relief="flat",             # Flat appearance
-                       padding=8,                 # Good padding for icons
+                       padding=6,                 # Reduced padding for icons to prevent cutoff
                        bordercolor="#90CAF9")     # Light blue border
 
         # Configure hover and active effects

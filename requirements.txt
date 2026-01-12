@@ -50,4 +50,5 @@ pyinstaller>=5.0.0
 
 # Optional utilities (if used)
 python-dotenv>=1.0.0
-pywin32>=305
+pywin32>=305; platform_system == "Windows"
+
