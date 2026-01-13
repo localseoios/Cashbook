@@ -163,16 +163,17 @@ class ReportsMainFrame(ttk.Frame):
                          bootstyle="light", width=24)
         btn.pack(fill="x")
 
-        # Store button reference
+        # Store button reference and track current style
         self.report_buttons[report_id] = btn
+        btn._current_style = "light"  # Track style manually
 
         # Bind hover events for visual feedback
         def on_enter(e):
-            if btn.cget('bootstyle') != 'primary':
+            if btn._current_style != 'primary':
                 btn.configure(bootstyle="info-outline")
 
         def on_leave(e):
-            if btn.cget('bootstyle') != 'primary':
+            if btn._current_style != 'primary':
                 btn.configure(bootstyle="light")
 
         btn.bind("<Enter>", on_enter)
@@ -212,11 +213,12 @@ class ReportsMainFrame(ttk.Frame):
                    bootstyle="primary", width=10).pack(side="left", padx=(0, 8))
 
         # Export dropdown with all options
-        export_btn = ttk.Menubutton(btn_frame, text="Export \u25bc", bootstyle="success-outline", width=10)
+        # Export dropdown - use regular Menu approach to avoid double arrow
+        export_btn = ttk.Menubutton(btn_frame, text="Export", bootstyle="success-outline", width=8)
         export_btn.pack(side="left")
 
         export_menu = tk.Menu(export_btn, tearoff=0)
-        export_btn["menu"] = export_menu
+        export_btn.configure(menu=export_menu)
         export_menu.add_command(label="Print / PDF", command=lambda: self._export_report('pdf'))
         export_menu.add_separator()
         export_menu.add_command(label="Export to Excel", command=lambda: self._export_report('excel'))
@@ -366,7 +368,9 @@ class ReportsMainFrame(ttk.Frame):
     def _on_report_selected(self, report_id: str):
         """Handle report selection"""
         for rid, btn in self.report_buttons.items():
-            btn.configure(bootstyle="primary" if rid == report_id else "light")
+            style = "primary" if rid == report_id else "light"
+            btn.configure(bootstyle=style)
+            btn._current_style = style
         self._load_report(report_id)
 
     def _load_report(self, report_id: str):
@@ -374,7 +378,9 @@ class ReportsMainFrame(ttk.Frame):
         self.current_report_id = report_id
 
         for rid, btn in self.report_buttons.items():
-            btn.configure(bootstyle="primary" if rid == report_id else "light")
+            style = "primary" if rid == report_id else "light"
+            btn.configure(bootstyle=style)
+            btn._current_style = style
 
         registry = get_report_registry()
         if report_id not in registry:
@@ -724,7 +730,7 @@ class ReportsMainFrame(ttk.Frame):
         return notes
 
     def _format_profit_loss(self, results: dict):
-        """Format Profit & Loss Report matching reference PDF exactly"""
+        """Format Profit & Loss Report with clean, professional layout using tabs"""
         header = results.get('header', {})
 
         # Validate data and show notes
@@ -740,25 +746,22 @@ class ReportsMainFrame(ttk.Frame):
         date_from = self._format_date(results.get('date_from', self._current_date_from))
         date_to = self._format_date(results.get('date_to', self._current_date_to))
 
-        # Build report with fixed-width columns for proper alignment
-        # Using tab stops for consistent spacing
-        W = 90  # Total width
+        # Configure tab stops for perfect alignment (in pixels)
+        # Category(0), %(250), Nett Income(320), Nett Expense(420), GST Amount(520)
+        self.report_text.configure(tabs=('250', '330', '440', '550'))
 
         # === HEADER ===
         self.report_text.insert("end", f"{title}\n", "title")
-        self.report_text.insert("end", f"Account:  {account:<25}  From :   {date_from}\n", "header")
-        self.report_text.insert("end", f"{'':35}  To :    {date_to}\n", "header")
+        self.report_text.insert("end", f"Account: {account}\n", "header")
+        self.report_text.insert("end", f"Period:  {date_from} to {date_to}\n", "header")
         self.report_text.insert("end", "\n")
 
         # === COLUMN HEADERS ===
-        self.report_text.insert("end", "=" * W + "\n", "separator")
-        # Fixed column widths: Category(30), %(8), Nett Income(15), Nett Expense(15), GST Amount(15)
-        hdr = f"{'Category':<30}  {'%':>5}  {'Nett Income':>14}  {'Nett Expense':>14}  {'GST Amount':>14}\n"
-        self.report_text.insert("end", hdr, "column_header")
-        self.report_text.insert("end", "=" * W + "\n", "separator")
+        self.report_text.insert("end", "Category\t%\tNett Income\tNett Expense\tGST Amount\n", "column_header")
+        self.report_text.insert("end", "-" * 80 + "\n", "separator")
 
         # === INCOME SECTION ===
-        self.report_text.insert("end", "\nIncome\n", "section")
+        self.report_text.insert("end", "\nINCOME\n", "section")
 
         income_items = results.get('income', [])
         income_total = results.get('income_total', 0)
@@ -768,17 +771,18 @@ class ReportsMainFrame(ttk.Frame):
             for item in income_items:
                 cat = (item.get('category_name') or 'Uncategorized')[:28]
                 pct = f"{int(item.get('percentage', 0))}%" if item.get('percentage', 0) > 0 else ""
-                net = item.get('net_income', 0)
-                gst = item.get('gst_amount', 0)
-                row = f"    {cat:<28}  {pct:>5}  {net:>14,.2f}  {'':>14}  {gst:>14,.2f}\n"
+                net = f"{item.get('net_income', 0):,.2f}"
+                gst = f"{item.get('gst_amount', 0):,.2f}"
+                row = f"  {cat}\t{pct}\t{net}\t-\t{gst}\n"
                 self.report_text.insert("end", row, "data")
 
         # Income Total row
-        row = f"    {'Income Total':<28}  {'':>5}  {income_total:>14,.2f}  {'':>14}  {income_gst:>14,.2f}\n"
+        self.report_text.insert("end", f"  {'─' * 76}\n", "separator")
+        row = f"  Total Income\t\t{income_total:,.2f}\t-\t{income_gst:,.2f}\n"
         self.report_text.insert("end", row, "total")
 
         # === EXPENSE SECTION ===
-        self.report_text.insert("end", "\n\nExpense\n", "section")
+        self.report_text.insert("end", "\nEXPENSE\n", "section")
 
         expense_items = results.get('expense', [])
         expense_total = results.get('expense_total', 0)
@@ -788,60 +792,68 @@ class ReportsMainFrame(ttk.Frame):
             for item in expense_items:
                 cat = (item.get('category_name') or 'Uncategorized')[:28]
                 pct = f"{int(item.get('percentage', 0))}%"
-                net = item.get('net_expense', 0)
+                net = f"{item.get('net_expense', 0):,.2f}"
                 gst = item.get('gst_amount', 0)
-                # GST shown in brackets for expenses
                 gst_str = f"({gst:,.2f})" if gst > 0 else "0.00"
-                row = f"    {cat:<28}  {pct:>5}  {'':>14}  {net:>14,.2f}  {gst_str:>14}\n"
+                row = f"  {cat}\t{pct}\t-\t{net}\t{gst_str}\n"
                 self.report_text.insert("end", row, "data")
 
         # Expense Total row
         exp_gst_str = f"({expense_gst:,.2f})" if expense_gst > 0 else "0.00"
-        row = f"    {'Expense Total':<28}  {'':>5}  {'':>14}  {expense_total:>14,.2f}  {exp_gst_str:>14}\n"
+        self.report_text.insert("end", f"  {'─' * 76}\n", "separator")
+        row = f"  Total Expense\t\t-\t{expense_total:,.2f}\t{exp_gst_str}\n"
         self.report_text.insert("end", row, "total")
 
         # === GRAND TOTAL ===
-        self.report_text.insert("end", "\n\n")
-        self.report_text.insert("end", "-" * W + "\n", "separator")
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "=" * 80 + "\n", "separator")
 
         grand_income = results.get('grand_total_income', income_total)
         grand_expense = results.get('grand_total_expense', expense_total)
         grand_gst = income_gst - expense_gst
 
-        row = f"{'Grand Total:':<32}  {'':>5}  {grand_income:>14,.2f}  {grand_expense:>14,.2f}  {grand_gst:>14,.2f}\n"
+        row = f"GRAND TOTAL\t\t{grand_income:,.2f}\t{grand_expense:,.2f}\t{grand_gst:,.2f}\n"
         self.report_text.insert("end", row, "grand_total")
-        self.report_text.insert("end", "-" * W + "\n", "separator")
+        self.report_text.insert("end", "=" * 80 + "\n", "separator")
 
-        # === CASH PROFIT / (LOSS) ===
+        # === NET PROFIT / LOSS ===
         cash_pl = results.get('cash_profit_loss', grand_income - grand_expense)
         pl_tag = "profit" if cash_pl >= 0 else "loss"
+        pl_label = "NET PROFIT" if cash_pl >= 0 else "NET LOSS"
 
         self.report_text.insert("end", "\n")
-        row = f"{'CASH PROFIT / (LOSS) :':<32}  {'':>5}  {cash_pl:>14,.2f}\n"
+        row = f"{pl_label}\t\t{abs(cash_pl):,.2f}\n"
         self.report_text.insert("end", row, pl_tag)
 
         # === FOOTER ===
-        self.report_text.insert("end", "\n\n\n")
-        self.report_text.insert("end", "-" * W + "\n", "separator")
+        self.report_text.insert("end", "\n\n")
+        self.report_text.insert("end", "-" * 80 + "\n", "separator")
         printed = datetime.now().strftime('%d/%m/%Y')
-        footer = f"{'Page 1 of 1':<45}{'Printed ' + printed:>45}\n"
-        self.report_text.insert("end", footer, "footer")
+        self.report_text.insert("end", f"Page 1 of 1\t\t\t\tPrinted: {printed}\n", "footer")
 
     def _format_gst_return(self, results: dict):
-        """Format GST Return Report"""
+        """Format GST Return Report with clean tab-based layout"""
         summary = results.get('summary', {})
         boxes = summary.get('boxes', {})
         period = results.get('period', {})
 
         self.info_label.configure(text="GST Return based on NZ IR372 format.", foreground=self.colors['info'])
 
-        self.report_text.insert("end", "GST Return Report\n", "title")
-        self.report_text.insert("end", f"Period: {self._format_date(period.get('from', ''))} to {self._format_date(period.get('to', ''))}\n\n", "header")
+        # Configure tabs for GST report
+        self.report_text.configure(tabs=('80', '420', '500'))
 
-        self.report_text.insert("end", "GOODS AND SERVICES TAX ON SALES AND INCOME\n", "section")
+        # === HEADER ===
+        self.report_text.insert("end", "GST Return Report\n", "title")
+        date_from = self._format_date(period.get('from', ''))
+        date_to = self._format_date(period.get('to', ''))
+        self.report_text.insert("end", f"Period: {date_from} to {date_to}\n", "header")
+        self.report_text.insert("end", "\n")
+
+        # === SALES AND INCOME ===
+        self.report_text.insert("end", "GST ON SALES AND INCOME\n", "section")
         self.report_text.insert("end", "-" * 70 + "\n", "separator")
 
-        box_data = [
+        sales_boxes = [
             ("Box 5", "Total sales and income (including GST)", boxes.get('box_5', 0)),
             ("Box 6", "Zero rated supplies", boxes.get('box_6', 0)),
             ("Box 7", "Subtract Box 6 from Box 5", boxes.get('box_7', 0)),
@@ -850,124 +862,151 @@ class ReportsMainFrame(ttk.Frame):
             ("Box 10", "Total GST collected", boxes.get('box_10', 0)),
         ]
 
-        for box_num, desc, value in box_data:
-            line = f"  {box_num:<8} {desc:<45} ${value:>12,.2f}\n"
-            self.report_text.insert("end", line, "data")
+        for box_num, desc, value in sales_boxes:
+            self.report_text.insert("end", f"  {box_num}\t{desc}\t{value:,.2f}\n", "data")
 
-        self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "GOODS AND SERVICES TAX ON PURCHASES AND EXPENSES\n", "section")
+        # === PURCHASES AND EXPENSES ===
+        self.report_text.insert("end", "\nGST ON PURCHASES AND EXPENSES\n", "section")
         self.report_text.insert("end", "-" * 70 + "\n", "separator")
 
-        box_data = [
+        purchase_boxes = [
             ("Box 11", "Total purchases and expenses (including GST)", boxes.get('box_11', 0)),
             ("Box 12", "GST on purchases (Box 11 x 3/23)", boxes.get('box_12', 0)),
             ("Box 13", "Credit adjustments", boxes.get('box_13', 0)),
             ("Box 14", "Total GST credit", boxes.get('box_14', 0)),
         ]
 
-        for box_num, desc, value in box_data:
-            line = f"  {box_num:<8} {desc:<45} ${value:>12,.2f}\n"
-            self.report_text.insert("end", line, "data")
+        for box_num, desc, value in purchase_boxes:
+            self.report_text.insert("end", f"  {box_num}\t{desc}\t{value:,.2f}\n", "data")
 
-        self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "GST RESULT\n", "section")
+        # === GST RESULT ===
+        self.report_text.insert("end", "\nGST RESULT\n", "section")
         self.report_text.insert("end", "=" * 70 + "\n", "separator")
 
         gst_amount = boxes.get('box_15', 0)
-        gst_status = summary.get('summary', {}).get('gst_status', 'Net GST')
-
-        line = f"  Box 15   {gst_status:<45} ${abs(gst_amount):>12,.2f}\n"
+        gst_status = "GST Refund Due" if gst_amount <= 0 else "GST Payable"
         tag = "profit" if gst_amount <= 0 else "loss"
-        self.report_text.insert("end", line, tag)
 
+        self.report_text.insert("end", f"  Box 15\t{gst_status}\t{abs(gst_amount):,.2f}\n", tag)
+
+        # === GST BY CATEGORY ===
         by_category = results.get('by_category', [])
         if by_category:
             self.report_text.insert("end", "\n\nGST BY CATEGORY\n", "section")
             self.report_text.insert("end", "-" * 70 + "\n", "separator")
-            self.report_text.insert("end", f"  {'Category':<30} {'Type':<10} {'GST %':<8} {'Total GST':>15}\n", "column_header")
+
+            # Reset tabs for category table
+            self.report_text.configure(tabs=('250', '320', '400', '500'))
+            self.report_text.insert("end", "Category\tType\tGST %\tTotal GST\n", "column_header")
             self.report_text.insert("end", "-" * 70 + "\n", "separator")
 
             for cat in by_category:
-                line = f"  {(cat['category_name'] or 'Uncategorized')[:28]:<30} {cat['type']:<10} {cat['gst_percentage']:>5.0f}%   ${cat['total_gst']:>12,.2f}\n"
-                self.report_text.insert("end", line, "data")
+                cat_name = (cat['category_name'] or 'Uncategorized')[:28]
+                cat_type = cat['type']
+                gst_pct = f"{cat['gst_percentage']:.0f}%"
+                total_gst = f"{cat['total_gst']:,.2f}"
+                self.report_text.insert("end", f"  {cat_name}\t{cat_type}\t{gst_pct}\t{total_gst}\n", "data")
 
-        # Footer
+        # === FOOTER ===
         self.report_text.insert("end", "\n\n")
         self.report_text.insert("end", "-" * 70 + "\n", "separator")
-        footer_line = f"{'Page 1 of 1':<35} {'Printed ' + datetime.now().strftime('%d/%m/%Y'):>34}\n"
-        self.report_text.insert("end", footer_line, "footer")
+        printed = datetime.now().strftime('%d/%m/%Y')
+        self.report_text.insert("end", f"Page 1 of 1\t\t\tPrinted: {printed}\n", "footer")
 
     def _format_trial_balance(self, results: dict):
-        """Format Trial Balance Report"""
+        """Format Trial Balance Report with clean tab-based layout"""
         header = results.get('header', {})
 
         self.info_label.configure(text="Trial Balance shows debits and credits for the period.", foreground=self.colors['info'])
 
-        self.report_text.insert("end", f"{header.get('title', 'Trial Balance')}\n", "title")
-        self.report_text.insert("end", f"Account: {header.get('account', '*** ALL ***')}\n", "header")
-        self.report_text.insert("end", f"Period: {self._format_date(results.get('date_from', ''))} to {self._format_date(results.get('date_to', ''))}\n\n", "header")
+        # Configure tabs for Trial Balance
+        self.report_text.configure(tabs=('300', '420', '540'))
 
-        self.report_text.insert("end", "=" * 80 + "\n", "separator")
-        header_line = f"{'Account':<40} {'Debit':>18} {'Credit':>18}\n"
-        self.report_text.insert("end", header_line, "column_header")
-        self.report_text.insert("end", "=" * 80 + "\n", "separator")
+        # === HEADER ===
+        title = header.get('title', 'Trial Balance')
+        account = header.get('account', '*** ALL ***')
+        date_from = self._format_date(results.get('date_from', ''))
+        date_to = self._format_date(results.get('date_to', ''))
 
+        self.report_text.insert("end", f"{title}\n", "title")
+        self.report_text.insert("end", f"Account: {account}\n", "header")
+        self.report_text.insert("end", f"Period:  {date_from} to {date_to}\n", "header")
+        self.report_text.insert("end", "\n")
+
+        # === COLUMN HEADERS ===
+        self.report_text.insert("end", "-" * 70 + "\n", "separator")
+        self.report_text.insert("end", "Account\tDebit\tCredit\n", "column_header")
+        self.report_text.insert("end", "-" * 70 + "\n", "separator")
+
+        # === INCOME (Credits) ===
         self.report_text.insert("end", "\nINCOME (Credits)\n", "section")
-        self.report_text.insert("end", "-" * 80 + "\n", "separator")
 
         for item in results.get('income', []):
-            cat_name = item.get('category_name', 'Uncategorized') or 'Uncategorized'
-            line = f"  {cat_name[:38]:<38} {'':<18} {self._format_currency(item.get('net_income', 0)):>18}\n"
-            self.report_text.insert("end", line, "data")
+            cat_name = (item.get('category_name') or 'Uncategorized')[:35]
+            credit = f"{item.get('net_income', 0):,.2f}"
+            self.report_text.insert("end", f"  {cat_name}\t-\t{credit}\n", "data")
 
         income_total = results.get('income_total', 0)
-        self.report_text.insert("end", f"  {'Income Total':<38} {'':<18} {self._format_currency(income_total):>18}\n", "total")
+        self.report_text.insert("end", f"  {'─' * 66}\n", "separator")
+        self.report_text.insert("end", f"  Total Income\t-\t{income_total:,.2f}\n", "total")
 
+        # === EXPENSES (Debits) ===
         self.report_text.insert("end", "\nEXPENSES (Debits)\n", "section")
-        self.report_text.insert("end", "-" * 80 + "\n", "separator")
 
         for item in results.get('expense', []):
-            cat_name = item.get('category_name', 'Uncategorized') or 'Uncategorized'
-            line = f"  {cat_name[:38]:<38} {self._format_currency(item.get('net_expense', 0)):>18} {'':<18}\n"
-            self.report_text.insert("end", line, "data")
+            cat_name = (item.get('category_name') or 'Uncategorized')[:35]
+            debit = f"{item.get('net_expense', 0):,.2f}"
+            self.report_text.insert("end", f"  {cat_name}\t{debit}\t-\n", "data")
 
         expense_total = results.get('expense_total', 0)
-        self.report_text.insert("end", f"  {'Expense Total':<38} {self._format_currency(expense_total):>18} {'':<18}\n", "total")
+        self.report_text.insert("end", f"  {'─' * 66}\n", "separator")
+        self.report_text.insert("end", f"  Total Expense\t{expense_total:,.2f}\t-\n", "total")
 
-        self.report_text.insert("end", "\n" + "=" * 80 + "\n", "separator")
+        # === TOTALS ===
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "=" * 70 + "\n", "separator")
 
         total_debits = results.get('total_debits', expense_total)
         total_credits = results.get('total_credits', income_total)
 
-        self.report_text.insert("end", f"{'TOTALS':<40} {self._format_currency(total_debits):>18} {self._format_currency(total_credits):>18}\n", "grand_total")
-        self.report_text.insert("end", "=" * 80 + "\n", "separator")
+        self.report_text.insert("end", f"TOTALS\t{total_debits:,.2f}\t{total_credits:,.2f}\n", "grand_total")
+        self.report_text.insert("end", "=" * 70 + "\n", "separator")
 
+        # === BALANCE STATUS ===
         is_balanced = results.get('is_balanced', abs(total_debits - total_credits) < 0.01)
         if is_balanced:
-            self.report_text.insert("end", "\nTrial Balance is BALANCED\n", "profit")
+            self.report_text.insert("end", "\nStatus: BALANCED\n", "profit")
         else:
             diff = total_debits - total_credits
-            self.report_text.insert("end", f"\nTrial Balance is NOT BALANCED (Difference: ${diff:,.2f})\n", "loss")
+            self.report_text.insert("end", f"\nStatus: NOT BALANCED (Difference: {diff:,.2f})\n", "loss")
 
+        # === FOOTER ===
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "-" * 80 + "\n", "separator")
-        footer_line = f"{'Page 1 of 1':<40} {'Printed ' + datetime.now().strftime('%d/%m/%Y'):>39}\n"
-        self.report_text.insert("end", footer_line, "footer")
+        self.report_text.insert("end", "-" * 70 + "\n", "separator")
+        printed = datetime.now().strftime('%d/%m/%Y')
+        self.report_text.insert("end", f"Page 1 of 1\t\tPrinted: {printed}\n", "footer")
 
     def _format_detailed_report(self, results: dict):
-        """Format Detailed Transaction Report"""
+        """Format Detailed Transaction Report with clean tab-based layout"""
         header = results.get('header', {})
 
         self.info_label.configure(text="Detailed report shows all transactions grouped by category.", foreground=self.colors['info'])
 
+        # Configure tabs for Detailed Report
+        self.report_text.configure(tabs=('100', '300', '400', '480', '560'))
+
+        # === HEADER ===
+        account = header.get('account', '*** ALL ***')
+        date_from = self._format_date(header.get('date_from', self._current_date_from))
+        date_to = self._format_date(header.get('date_to', self._current_date_to))
+
         self.report_text.insert("end", "Detailed Transaction Report\n", "title")
-        self.report_text.insert("end", f"Account: {header.get('account', '*** ALL ***')}\n", "header")
-        self.report_text.insert("end", f"Period: {self._format_date(header.get('date_from', self._current_date_from))} to {self._format_date(header.get('date_to', self._current_date_to))}\n\n", "header")
+        self.report_text.insert("end", f"Account: {account}\n", "header")
+        self.report_text.insert("end", f"Period:  {date_from} to {date_to}\n", "header")
+        self.report_text.insert("end", "\n")
 
         grouped = results.get('grouped_transactions', {})
         grand_totals = results.get('grand_totals', {})
-
-        col_header = f"{'Date':<12} {'Description':<30} {'Net Amount':>14} {'GST':>12} {'Gross':>14}\n"
 
         for trans_type, type_label in [('income', 'INCOME'), ('expense', 'EXPENSE')]:
             categories = grouped.get(trans_type, {})
@@ -975,21 +1014,21 @@ class ReportsMainFrame(ttk.Frame):
                 continue
 
             self.report_text.insert("end", f"{type_label}\n", "section")
-            self.report_text.insert("end", "=" * 85 + "\n", "separator")
+            self.report_text.insert("end", "=" * 75 + "\n", "separator")
 
             for category_name, transactions in categories.items():
                 cat_display = category_name or 'Uncategorized'
                 self.report_text.insert("end", f"\n  {cat_display}\n", "total")
-                self.report_text.insert("end", "  " + "-" * 83 + "\n", "separator")
-                self.report_text.insert("end", "  " + col_header, "column_header")
-                self.report_text.insert("end", "  " + "-" * 83 + "\n", "separator")
+                self.report_text.insert("end", "  " + "-" * 73 + "\n", "separator")
+                self.report_text.insert("end", "  Date\tDescription\tNet Amount\tGST\tGross\n", "column_header")
+                self.report_text.insert("end", "  " + "-" * 73 + "\n", "separator")
 
                 category_total = 0
                 category_gst = 0
 
                 for trans in transactions:
                     date = self._format_date(trans.get('date', ''))
-                    desc = (trans.get('description', '') or '')[:28]
+                    desc = (trans.get('description', '') or '')[:25]
                     net = trans.get('net_amount', 0)
                     gst = trans.get('gst_amount', 0)
                     gross = trans.get('gross_amount', 0)
@@ -997,139 +1036,171 @@ class ReportsMainFrame(ttk.Frame):
                     category_total += net
                     category_gst += gst
 
-                    line = f"  {date:<12} {desc:<30} {self._format_currency(net):>14} {self._format_currency(gst):>12} {self._format_currency(gross):>14}\n"
-                    self.report_text.insert("end", line, "data")
+                    self.report_text.insert("end", f"  {date}\t{desc}\t{net:,.2f}\t{gst:,.2f}\t{gross:,.2f}\n", "data")
 
                 gross_total = category_total + category_gst
-                subtotal = f"  {'Subtotal':<42} {self._format_currency(category_total):>14} {self._format_currency(category_gst):>12} {self._format_currency(gross_total):>14}\n"
-                self.report_text.insert("end", subtotal, "total")
+                self.report_text.insert("end", f"  {'─' * 73}\n", "separator")
+                self.report_text.insert("end", f"  Subtotal\t\t{category_total:,.2f}\t{category_gst:,.2f}\t{gross_total:,.2f}\n", "total")
 
             self.report_text.insert("end", "\n")
 
-        self.report_text.insert("end", "=" * 85 + "\n", "separator")
+        # === SUMMARY ===
+        self.report_text.insert("end", "=" * 75 + "\n", "separator")
         self.report_text.insert("end", "SUMMARY\n", "section")
-        self.report_text.insert("end", "-" * 85 + "\n", "separator")
+        self.report_text.insert("end", "-" * 75 + "\n", "separator")
+
+        # Reset tabs for summary
+        self.report_text.configure(tabs=('300', '450'))
 
         total_income = grand_totals.get('total_income', 0)
         total_expense = grand_totals.get('total_expense', 0)
         total_gst = grand_totals.get('total_gst', 0)
         net_movement = grand_totals.get('net_movement', 0)
 
-        self.report_text.insert("end", f"  {'Total Income':<40} {self._format_currency(total_income):>18}\n", "data")
-        self.report_text.insert("end", f"  {'Total Expense':<40} {self._format_currency(total_expense):>18}\n", "data")
-        self.report_text.insert("end", f"  {'Total GST':<40} {self._format_currency(total_gst):>18}\n", "data")
-        self.report_text.insert("end", "-" * 85 + "\n", "separator")
+        self.report_text.insert("end", f"  Total Income\t\t{total_income:,.2f}\n", "data")
+        self.report_text.insert("end", f"  Total Expense\t\t{total_expense:,.2f}\n", "data")
+        self.report_text.insert("end", f"  Total GST\t\t{total_gst:,.2f}\n", "data")
+        self.report_text.insert("end", "-" * 75 + "\n", "separator")
 
         tag = "profit" if net_movement >= 0 else "loss"
-        self.report_text.insert("end", f"  {'Net Movement':<40} {self._format_currency(net_movement):>18}\n", tag)
+        label = "Net Profit" if net_movement >= 0 else "Net Loss"
+        self.report_text.insert("end", f"  {label}\t\t{abs(net_movement):,.2f}\n", tag)
 
+        # === FOOTER ===
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "-" * 85 + "\n", "separator")
-        footer_line = f"{'Page 1 of 1':<42} {'Printed ' + datetime.now().strftime('%d/%m/%Y'):>42}\n"
-        self.report_text.insert("end", footer_line, "footer")
+        self.report_text.insert("end", "-" * 75 + "\n", "separator")
+        printed = datetime.now().strftime('%d/%m/%Y')
+        self.report_text.insert("end", f"Page 1 of 1\t\tPrinted: {printed}\n", "footer")
 
     def _format_audit_trail(self, results: dict):
-        """Format Audit Trail / Transaction Report"""
+        """Format Audit Trail / Transaction Report with clean tab-based layout"""
         header = results.get('header', {})
 
         self.info_label.configure(text="Audit trail shows chronological transactions with running balance.", foreground=self.colors['info'])
 
+        # Configure tabs for Audit Trail
+        self.report_text.configure(tabs=('90', '250', '370', '450', '530', '620'))
+
+        # === HEADER ===
+        account = header.get('account', '*** ALL ***')
+        date_from = self._format_date(header.get('date_from', self._current_date_from))
+        date_to = self._format_date(header.get('date_to', self._current_date_to))
+
         self.report_text.insert("end", "Transaction Report (Audit Trail)\n", "title")
-        self.report_text.insert("end", f"Account: {header.get('account', '*** ALL ***')}\n", "header")
-        self.report_text.insert("end", f"Period: {self._format_date(header.get('date_from', self._current_date_from))} to {self._format_date(header.get('date_to', self._current_date_to))}\n\n", "header")
+        self.report_text.insert("end", f"Account: {account}\n", "header")
+        self.report_text.insert("end", f"Period:  {date_from} to {date_to}\n", "header")
+        self.report_text.insert("end", "\n")
 
         opening = results.get('opening_balance', 0)
-        self.report_text.insert("end", f"Opening Balance: ${self._format_currency(opening)}\n\n", "total")
+        self.report_text.insert("end", f"Opening Balance: {opening:,.2f}\n", "total")
+        self.report_text.insert("end", "\n")
 
-        self.report_text.insert("end", "=" * 100 + "\n", "separator")
-        header_line = f"{'Date':<12} {'Reference':<25} {'Category':<18} {'Income':>12} {'Expense':>12} {'Balance':>15}\n"
-        self.report_text.insert("end", header_line, "column_header")
-        self.report_text.insert("end", "=" * 100 + "\n", "separator")
+        # === COLUMN HEADERS ===
+        self.report_text.insert("end", "-" * 85 + "\n", "separator")
+        self.report_text.insert("end", "Date\tReference\tCategory\tIncome\tExpense\tBalance\n", "column_header")
+        self.report_text.insert("end", "-" * 85 + "\n", "separator")
 
+        # === TRANSACTIONS ===
         transactions = results.get('transactions', [])
         for trans in transactions:
             date = self._format_date(trans.get('date', ''))
-            ref = (trans.get('reference', '') or '')[:23]
-            cat = (trans.get('category_name', '') or '')[:16]
+            ref = (trans.get('reference', '') or '')[:20]
+            cat = (trans.get('category_name', '') or '')[:15]
             income = trans.get('income', 0)
             expense = trans.get('expense', 0)
             balance = trans.get('bank_balance', 0)
 
-            income_str = self._format_currency(income) if income > 0 else ""
-            expense_str = self._format_currency(expense) if expense > 0 else ""
+            income_str = f"{income:,.2f}" if income > 0 else "-"
+            expense_str = f"{expense:,.2f}" if expense > 0 else "-"
 
-            line = f"{date:<12} {ref:<25} {cat:<18} {income_str:>12} {expense_str:>12} {self._format_currency(balance):>15}\n"
-            self.report_text.insert("end", line, "data")
+            self.report_text.insert("end", f"{date}\t{ref}\t{cat}\t{income_str}\t{expense_str}\t{balance:,.2f}\n", "data")
 
-        self.report_text.insert("end", "=" * 100 + "\n", "separator")
+        # === TOTALS ===
+        self.report_text.insert("end", "=" * 85 + "\n", "separator")
 
         totals = results.get('totals', {})
         total_income = totals.get('total_income', 0)
         total_expense = totals.get('total_expense', 0)
         ending = results.get('ending_balance', 0)
 
-        self.report_text.insert("end", f"{'TOTALS':<55} {self._format_currency(total_income):>12} {self._format_currency(total_expense):>12} {self._format_currency(ending):>15}\n", "grand_total")
-        self.report_text.insert("end", "=" * 100 + "\n", "separator")
+        self.report_text.insert("end", f"TOTALS\t\t\t{total_income:,.2f}\t{total_expense:,.2f}\t{ending:,.2f}\n", "grand_total")
+        self.report_text.insert("end", "=" * 85 + "\n", "separator")
 
-        self.report_text.insert("end", f"\nEnding Balance: ${self._format_currency(ending)}\n", "total")
+        # === SUMMARY ===
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", f"Ending Balance:\t\t\t\t\t{ending:,.2f}\n", "total")
+
         net = total_income - total_expense
         tag = "profit" if net >= 0 else "loss"
-        self.report_text.insert("end", f"Net Movement:   ${self._format_currency(net)}\n", tag)
+        label = "Net Profit:" if net >= 0 else "Net Loss:"
+        self.report_text.insert("end", f"{label}\t\t\t\t\t{abs(net):,.2f}\n", tag)
 
+        # === FOOTER ===
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "-" * 100 + "\n", "separator")
-        footer_line = f"{'Page 1 of 1':<50} {'Printed ' + datetime.now().strftime('%d/%m/%Y'):>49}\n"
-        self.report_text.insert("end", footer_line, "footer")
+        self.report_text.insert("end", "-" * 85 + "\n", "separator")
+        printed = datetime.now().strftime('%d/%m/%Y')
+        self.report_text.insert("end", f"Page 1 of 1\t\t\t\tPrinted: {printed}\n", "footer")
 
     def _format_chart_of_accounts(self, results: dict):
-        """Format Chart of Accounts Report"""
+        """Format Chart of Accounts Report with clean tab-based layout"""
         company = results.get('company_name', 'Company')
 
         self.info_label.configure(text="Chart of Accounts shows all categories with their GST rates.", foreground=self.colors['info'])
 
+        # Configure tabs for Chart of Accounts
+        self.report_text.configure(tabs=('350', '450'))
+
+        # === HEADER ===
         self.report_text.insert("end", f"{company} - Chart of Accounts\n", "title")
-        self.report_text.insert("end", "Category List with GST Rates\n\n", "header")
+        self.report_text.insert("end", "Category List with GST Rates\n", "header")
+        self.report_text.insert("end", "\n")
 
-        self.report_text.insert("end", "=" * 60 + "\n", "separator")
-        header_line = f"{'Category Name':<45} {'GST Rate':>12}\n"
-        self.report_text.insert("end", header_line, "column_header")
-        self.report_text.insert("end", "=" * 60 + "\n", "separator")
+        # === COLUMN HEADERS ===
+        self.report_text.insert("end", "-" * 55 + "\n", "separator")
+        self.report_text.insert("end", "Category Name\tGST Rate\n", "column_header")
+        self.report_text.insert("end", "-" * 55 + "\n", "separator")
 
+        # === INCOME CATEGORIES ===
         income_cats = results.get('income', [])
         if income_cats:
             self.report_text.insert("end", "\nINCOME CATEGORIES\n", "section")
-            self.report_text.insert("end", "-" * 60 + "\n", "separator")
 
             for cat in income_cats:
-                line = f"  {cat['name'][:43]:<43} {cat['gst_percentage']:>10.1f}%\n"
-                self.report_text.insert("end", line, "data")
+                name = cat['name'][:40]
+                gst = f"{cat['gst_percentage']:.1f}%"
+                self.report_text.insert("end", f"  {name}\t{gst}\n", "data")
 
+        # === EXPENSE CATEGORIES ===
         expense_cats = results.get('expense', [])
         if expense_cats:
             self.report_text.insert("end", "\nEXPENSE CATEGORIES\n", "section")
-            self.report_text.insert("end", "-" * 60 + "\n", "separator")
 
             for cat in expense_cats:
-                line = f"  {cat['name'][:43]:<43} {cat['gst_percentage']:>10.1f}%\n"
-                self.report_text.insert("end", line, "data")
+                name = cat['name'][:40]
+                gst = f"{cat['gst_percentage']:.1f}%"
+                self.report_text.insert("end", f"  {name}\t{gst}\n", "data")
 
+        # === BALANCE SHEET CATEGORIES ===
         bs_cats = results.get('balance_sheet', [])
         if bs_cats:
             self.report_text.insert("end", "\nBALANCE SHEET CATEGORIES\n", "section")
-            self.report_text.insert("end", "-" * 60 + "\n", "separator")
 
             for cat in bs_cats:
-                line = f"  {cat['name'][:43]:<43} {cat['gst_percentage']:>10.1f}%\n"
-                self.report_text.insert("end", line, "data")
+                name = cat['name'][:40]
+                gst = f"{cat['gst_percentage']:.1f}%"
+                self.report_text.insert("end", f"  {name}\t{gst}\n", "data")
 
+        # === TOTAL ===
         total = len(income_cats) + len(expense_cats) + len(bs_cats)
-        self.report_text.insert("end", "\n" + "=" * 60 + "\n", "separator")
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "=" * 55 + "\n", "separator")
         self.report_text.insert("end", f"Total Categories: {total}\n", "total")
 
+        # === FOOTER ===
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "-" * 60 + "\n", "separator")
-        footer_line = f"{'Page 1 of 1':<30} {'Printed ' + datetime.now().strftime('%d/%m/%Y'):>29}\n"
-        self.report_text.insert("end", footer_line, "footer")
+        self.report_text.insert("end", "-" * 55 + "\n", "separator")
+        printed = datetime.now().strftime('%d/%m/%Y')
+        self.report_text.insert("end", f"Page 1 of 1\tPrinted: {printed}\n", "footer")
 
     def _format_generic(self, results: dict):
         """Format generic report"""
@@ -1266,7 +1337,7 @@ class ReportsMainFrame(ttk.Frame):
         # Title and header
         elements.append(Paragraph(header.get('title', 'Profit And Loss Report'), title_style))
         elements.append(Paragraph(f"Account: {header.get('account', '*** ALL ***')}", header_style))
-        elements.append(Paragraph(f"From: {self._format_date(results.get('date_from', ''))}  To: {self._format_date(results.get('date_to', ''))}", header_style))
+        elements.append(Paragraph(f"Period: {self._format_date(results.get('date_from', ''))} to {self._format_date(results.get('date_to', ''))}", header_style))
         elements.append(Spacer(1, 12))
 
         # Build table data

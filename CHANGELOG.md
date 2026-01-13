@@ -1,5 +1,64 @@
 # Cashbook Application Update Log
 
+## January 13, 2026 - Version 3.21.0
+
+### Reports Output Formatting & Bug Fixes
+
+**FIXED: Report Button Hover Error**
+
+- Fixed `TclError: unknown option "-bootstyle"` when hovering over report buttons
+- Added `_current_style` attribute to track button style manually
+- Updated `_on_report_selected` and `_load_report` to maintain style tracking
+
+**IMPROVED: All Report Formatters - Clean Tab-Based Alignment**
+
+All reports now use tab stops for perfect column alignment:
+
+- **Profit & Loss Report**:
+  - Clean header with "Period:" on single line
+  - Tab-aligned columns: Category, %, Nett Income, Nett Expense, GST Amount
+  - Clear INCOME and EXPENSE sections with subtotals
+  - NET PROFIT/NET LOSS highlighted at bottom
+
+- **GST Return Report**:
+  - Organized sections: GST on Sales, GST on Purchases, GST Result
+  - Tab-aligned Box numbers with descriptions and values
+  - GST by Category table with proper alignment
+  - Clear GST Payable/Refund Due status
+
+- **Trial Balance**:
+  - Account/Debit/Credit columns with tab alignment
+  - Separate Income (Credits) and Expenses (Debits) sections
+  - BALANCED/NOT BALANCED status clearly displayed
+
+- **Detailed Transaction Report**:
+  - Transactions grouped by Income/Expense type
+  - Each category shows Date, Description, Net Amount, GST, Gross
+  - Subtotals per category with section dividers
+  - Summary section with Net Profit/Loss
+
+- **Audit Trail (Transaction Report)**:
+  - Date, Reference, Category, Income, Expense, Balance columns
+  - Opening and Ending balance prominently displayed
+  - Net Profit/Loss summary at bottom
+
+- **Chart of Accounts**:
+  - Category Name and GST Rate columns aligned
+  - Grouped by Income, Expense, Balance Sheet categories
+  - Total category count shown
+
+**Technical Details**:
+- Uses `self.report_text.configure(tabs=(...))` for pixel-based tab stops
+- Tab characters (`\t`) between columns ensure consistent alignment
+- Each report has custom tab positions optimized for its content
+- Professional separators (dashes, equals) for visual structure
+- Consistent footer with page number and print date
+
+**Files Modified**:
+- `view/reports_main_frame.py` - All report formatters rewritten with tab alignment
+
+---
+
 ## January 13, 2026 - Version 3.20.0
 
 ### Reports UI/UX Overhaul & Smart Period Selection
