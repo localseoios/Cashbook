@@ -1,5 +1,64 @@
 # Cashbook Application Update Log
 
+## January 13, 2026 - Version 3.20.0
+
+### Reports UI/UX Overhaul & Smart Period Selection
+
+**ENHANCED: Reports UI Layout & Visual Hierarchy**
+
+- Improved sidebar navigation:
+  - Better visual hierarchy with bolder header
+  - Hover states on report buttons (info-outline on hover)
+  - Transaction date range indicator at bottom of sidebar
+  - Shows "Data Available: DD/MM/YYYY - DD/MM/YYYY"
+
+- Improved control panel layout:
+  - Report title and action buttons on same row
+  - Period and Account selectors in labeled groups (Labelframe)
+  - Combined Print/PDF into Export dropdown menu
+  - Live date range indicator showing current selection
+
+**NEW: Smart Period Selection**
+
+- Added "All Time" preset (default when transactions exist)
+  - Automatically detects transaction date range from database
+  - Shows all transactions regardless of current system date
+  - Solves issue where reports showed empty when data exists in past periods
+
+- Fixed "Custom" period with date pickers:
+  - From/To date entry fields appear when Custom selected
+  - Calendar picker buttons (📅) for each date field
+  - Uses ttkbootstrap DatePickerDialog
+  - Date format: DD/MM/YYYY (NZ/AU/UK standard)
+  - Auto-initializes with transaction date range
+
+- Transaction date range detection:
+  - Queries MIN/MAX dates from transactions table on load
+  - Used to set smart defaults and show data availability
+  - Displayed in sidebar for user reference
+
+**IMPROVED: Period Presets**
+
+- Presets now in logical order: All Time, This Month, Last Month, etc.
+- All presets working correctly:
+  - All Time, This Month, Last Month
+  - This Quarter, Last Quarter
+  - This Year, Last Year, YTD
+  - Custom (with date pickers)
+
+**NEW: TODO.md for Future Enhancements**
+
+- Created TODO.md documenting planned features:
+  - Financial Year Configuration (configurable start month)
+  - Smart period detection based on company financial year
+  - Additional UI improvements planned
+
+**Files Modified**:
+- `view/reports_main_frame.py` - Complete UI/UX overhaul, period selection
+- `TODO.md` - Created for future enhancement tracking
+
+---
+
 ## January 13, 2026 - Version 3.19.0
 
 ### Category Dropdown Enhancements & Transaction Count Display

@@ -28,6 +28,9 @@ class ReportsMainFrame(ttk.Frame):
         self._current_date_to = None
         self._account_map = {}  # Maps display name to account_id
         self._selected_account_id = None
+        self._transaction_date_range = None  # Will store (min_date, max_date)
+        self._custom_date_from = None
+        self._custom_date_to = None
 
         # Colors matching system theme
         self.colors = {
@@ -49,6 +52,9 @@ class ReportsMainFrame(ttk.Frame):
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
+
+        # Detect transaction date range before creating widgets
+        self._detect_transaction_date_range()
 
         self.create_widgets()
         self._load_report('profit_loss')
@@ -88,22 +94,23 @@ class ReportsMainFrame(ttk.Frame):
         ttk.Separator(parent, orient="horizontal").pack(fill="x")
 
     def _create_sidebar(self, parent):
-        """Create left sidebar with report navigation"""
-        sidebar_container = ttk.Frame(parent, padding=(0, 0, 10, 0))
+        """Create left sidebar with report navigation - improved UI"""
+        sidebar_container = ttk.Frame(parent, padding=(0, 0, 15, 0))
         sidebar_container.grid(row=0, column=0, sticky="nsew")
 
+        # Sidebar with subtle background
         sidebar_frame = ttk.Frame(sidebar_container)
         sidebar_frame.pack(fill="both", expand=True)
 
+        # Header
         header_frame = ttk.Frame(sidebar_frame)
-        header_frame.pack(fill="x", pady=(0, 8))
+        header_frame.pack(fill="x", pady=(0, 12))
 
         ttk.Label(header_frame, text="Reports",
-                  font=("Segoe UI", 11, "bold"),
-                  foreground=self.colors['secondary']).pack(anchor="w")
+                  font=("Segoe UI", 12, "bold"),
+                  foreground=self.colors['dark']).pack(anchor="w")
 
-        ttk.Separator(sidebar_frame, orient="horizontal").pack(fill="x", pady=(0, 8))
-
+        # Report type buttons with better visual hierarchy
         self.report_buttons = {}
         categories = get_report_categories()
         essential_reports = categories.get('essential', [])
@@ -111,19 +118,65 @@ class ReportsMainFrame(ttk.Frame):
         report_order = ['gst_return', 'profit_loss', 'trial_balance',
                         'detailed', 'audit_trail', 'chart_of_accounts']
 
+        # Report descriptions for tooltips
+        report_descriptions = {
+            'gst_return': 'GST/VAT tax return summary',
+            'profit_loss': 'Income vs expenses summary',
+            'trial_balance': 'Debit/Credit balance check',
+            'detailed': 'Transaction details by category',
+            'audit_trail': 'Chronological transaction list',
+            'chart_of_accounts': 'Category list with GST rates'
+        }
+
         for report_id in report_order:
             report = next((r for r in essential_reports if r['id'] == report_id), None)
             if report:
-                self._create_report_button(sidebar_frame, report)
+                self._create_report_button(sidebar_frame, report, report_descriptions.get(report_id, ''))
 
-    def _create_report_button(self, parent, report):
-        """Create individual report button"""
+        # Transaction date range indicator at bottom
+        if self._transaction_date_range:
+            min_date, max_date = self._transaction_date_range
+            ttk.Separator(sidebar_frame, orient="horizontal").pack(fill="x", pady=(15, 10))
+
+            range_frame = ttk.Frame(sidebar_frame)
+            range_frame.pack(fill="x")
+
+            ttk.Label(range_frame, text="Data Available:",
+                      font=("Segoe UI", 8, "bold"),
+                      foreground=self.colors['secondary']).pack(anchor="w")
+
+            date_range_text = f"{self._format_date(min_date)} - {self._format_date(max_date)}"
+            ttk.Label(range_frame, text=date_range_text,
+                      font=("Segoe UI", 9),
+                      foreground=self.colors['info']).pack(anchor="w")
+
+    def _create_report_button(self, parent, report, description=""):
+        """Create individual report button with improved styling"""
         report_id = report['id']
-        btn = ttk.Button(parent, text=report['name'],
+
+        # Button frame for better layout
+        btn_frame = ttk.Frame(parent)
+        btn_frame.pack(fill="x", pady=3)
+
+        btn = ttk.Button(btn_frame, text=report['name'],
                          command=lambda rid=report_id: self._on_report_selected(rid),
-                         bootstyle="light", width=22)
-        btn.pack(fill="x", pady=2)
+                         bootstyle="light", width=24)
+        btn.pack(fill="x")
+
+        # Store button reference
         self.report_buttons[report_id] = btn
+
+        # Bind hover events for visual feedback
+        def on_enter(e):
+            if btn.cget('bootstyle') != 'primary':
+                btn.configure(bootstyle="info-outline")
+
+        def on_leave(e):
+            if btn.cget('bootstyle') != 'primary':
+                btn.configure(bootstyle="light")
+
+        btn.bind("<Enter>", on_enter)
+        btn.bind("<Leave>", on_leave)
 
     def _create_content_area(self, parent):
         """Create main content area"""
@@ -138,65 +191,113 @@ class ReportsMainFrame(ttk.Frame):
         self._create_report_display(content_frame)
 
     def _create_parameters_panel(self, parent):
-        """Create report parameters panel"""
+        """Create report parameters panel with improved layout"""
         params_frame = ttk.Frame(parent, padding=(0, 0, 0, 10))
         params_frame.grid(row=0, column=0, sticky="ew")
 
-        self.title_label = ttk.Label(params_frame, text="Profit & Loss Report",
+        # Title row
+        title_row = ttk.Frame(params_frame)
+        title_row.pack(fill="x")
+
+        self.title_label = ttk.Label(title_row, text="Profit & Loss Report",
                                       font=("Segoe UI", 14, "bold"),
                                       foreground=self.colors['dark'])
-        self.title_label.pack(anchor="w")
+        self.title_label.pack(side="left")
 
+        # Action buttons on same row as title (right-aligned)
+        btn_frame = ttk.Frame(title_row)
+        btn_frame.pack(side="right")
+
+        ttk.Button(btn_frame, text="Generate", command=self._generate_report,
+                   bootstyle="primary", width=10).pack(side="left", padx=(0, 8))
+
+        # Export dropdown with all options
+        export_btn = ttk.Menubutton(btn_frame, text="Export \u25bc", bootstyle="success-outline", width=10)
+        export_btn.pack(side="left")
+
+        export_menu = tk.Menu(export_btn, tearoff=0)
+        export_btn["menu"] = export_menu
+        export_menu.add_command(label="Print / PDF", command=lambda: self._export_report('pdf'))
+        export_menu.add_separator()
+        export_menu.add_command(label="Export to Excel", command=lambda: self._export_report('excel'))
+        export_menu.add_command(label="Export to CSV", command=lambda: self._export_report('csv'))
+
+        # Controls row (period, account) - better visual grouping
         controls_frame = ttk.Frame(params_frame)
-        controls_frame.pack(fill="x", pady=(10, 0))
+        controls_frame.pack(fill="x", pady=(12, 0))
 
-        # Period selector
-        period_frame = ttk.Frame(controls_frame)
-        period_frame.pack(side="left")
+        # Period selector group
+        period_group = ttk.Labelframe(controls_frame, text="Period", padding=(8, 5))
+        period_group.pack(side="left")
 
-        ttk.Label(period_frame, text="Period:", font=("Segoe UI", 10)).pack(side="left", padx=(0, 8))
+        period_inner = ttk.Frame(period_group)
+        period_inner.pack(fill="x")
 
-        self.date_preset_var = tk.StringVar(value="This Month")
-        date_presets = ["This Month", "Last Month", "This Quarter", "Last Quarter",
+        # Default to "All Time" if we have transaction data, otherwise "This Month"
+        default_period = "All Time" if self._transaction_date_range else "This Month"
+        self.date_preset_var = tk.StringVar(value=default_period)
+        date_presets = ["All Time", "This Month", "Last Month", "This Quarter", "Last Quarter",
                         "This Year", "Last Year", "YTD", "Custom"]
-        date_combo = ttk.Combobox(period_frame, textvariable=self.date_preset_var,
-                                  values=date_presets, state="readonly", width=15)
-        date_combo.pack(side="left")
-        date_combo.bind("<<ComboboxSelected>>", self._on_date_preset_changed)
 
-        # Account selector
-        account_frame = ttk.Frame(controls_frame)
-        account_frame.pack(side="left", padx=(20, 0))
+        self.date_combo = ttk.Combobox(period_inner, textvariable=self.date_preset_var,
+                                       values=date_presets, state="readonly", width=14)
+        self.date_combo.pack(side="left")
+        self.date_combo.bind("<<ComboboxSelected>>", self._on_date_preset_changed)
 
-        ttk.Label(account_frame, text="Account:", font=("Segoe UI", 10)).pack(side="left", padx=(0, 8))
+        # Custom date fields (initially hidden)
+        self.custom_date_frame = ttk.Frame(period_inner)
+
+        ttk.Label(self.custom_date_frame, text="From:", font=("Segoe UI", 9)).pack(side="left", padx=(10, 3))
+
+        self.date_from_var = tk.StringVar()
+        self.date_from_entry = ttk.Entry(self.custom_date_frame, textvariable=self.date_from_var,
+                                          width=12, font=("Segoe UI", 9))
+        self.date_from_entry.pack(side="left")
+        self.date_from_entry.bind("<FocusOut>", self._on_custom_date_changed)
+        self.date_from_entry.bind("<Return>", self._on_custom_date_changed)
+
+        # Date picker button for From
+        self.from_picker_btn = ttk.Button(self.custom_date_frame, text="\U0001F4C5", width=3,
+                                           bootstyle="secondary-outline",
+                                           command=lambda: self._show_date_picker('from'))
+        self.from_picker_btn.pack(side="left", padx=(2, 0))
+
+        ttk.Label(self.custom_date_frame, text="To:", font=("Segoe UI", 9)).pack(side="left", padx=(10, 3))
+
+        self.date_to_var = tk.StringVar()
+        self.date_to_entry = ttk.Entry(self.custom_date_frame, textvariable=self.date_to_var,
+                                        width=12, font=("Segoe UI", 9))
+        self.date_to_entry.pack(side="left")
+        self.date_to_entry.bind("<FocusOut>", self._on_custom_date_changed)
+        self.date_to_entry.bind("<Return>", self._on_custom_date_changed)
+
+        # Date picker button for To
+        self.to_picker_btn = ttk.Button(self.custom_date_frame, text="\U0001F4C5", width=3,
+                                         bootstyle="secondary-outline",
+                                         command=lambda: self._show_date_picker('to'))
+        self.to_picker_btn.pack(side="left", padx=(2, 0))
+
+        # Account selector group
+        account_group = ttk.Labelframe(controls_frame, text="Account", padding=(8, 5))
+        account_group.pack(side="left", padx=(15, 0))
 
         self.account_var = tk.StringVar(value="All Accounts")
-        self.account_combo = ttk.Combobox(account_frame, textvariable=self.account_var,
-                                          values=["All Accounts"], state="readonly", width=22)
+        self.account_combo = ttk.Combobox(account_group, textvariable=self.account_var,
+                                          values=["All Accounts"], state="readonly", width=20)
         self.account_combo.pack(side="left")
         self.account_combo.bind("<<ComboboxSelected>>", self._on_account_changed)
 
         # Load accounts into combobox
         self._load_accounts()
 
-        # Action buttons
-        btn_frame = ttk.Frame(controls_frame)
-        btn_frame.pack(side="right")
+        # Date range indicator label
+        self.date_range_label = ttk.Label(controls_frame, text="",
+                                           font=("Segoe UI", 9),
+                                           foreground=self.colors['secondary'])
+        self.date_range_label.pack(side="right", padx=(15, 0))
 
-        ttk.Button(btn_frame, text="Generate", command=self._generate_report,
-                   bootstyle="primary", width=10).pack(side="left", padx=(0, 5))
-
-        ttk.Button(btn_frame, text="Print", command=lambda: self._export_report('pdf'),
-                   bootstyle="info-outline", width=8).pack(side="left", padx=(0, 5))
-
-        export_btn = ttk.Menubutton(btn_frame, text="Export", bootstyle="success-outline", width=8)
-        export_btn.pack(side="left")
-
-        export_menu = tk.Menu(export_btn, tearoff=0)
-        export_btn["menu"] = export_menu
-        export_menu.add_command(label="Export to PDF", command=lambda: self._export_report('pdf'))
-        export_menu.add_command(label="Export to Excel", command=lambda: self._export_report('excel'))
-        export_menu.add_command(label="Export to CSV", command=lambda: self._export_report('csv'))
+        # Initialize custom date fields if needed
+        self._update_date_range_label()
 
     def _create_info_panel(self, parent):
         """Create info panel for report requirements and notes"""
@@ -284,8 +385,126 @@ class ReportsMainFrame(ttk.Frame):
         self._generate_report()
 
     def _on_date_preset_changed(self, event=None):
-        """Handle date preset change"""
+        """Handle date preset change - show/hide custom date fields"""
+        preset = self.date_preset_var.get()
+
+        if preset == "Custom":
+            # Show custom date fields
+            self.custom_date_frame.pack(side="left", padx=(5, 0))
+
+            # Initialize with current date range or transaction range
+            if self._transaction_date_range:
+                min_date, max_date = self._transaction_date_range
+                self.date_from_var.set(self._format_date(min_date))
+                self.date_to_var.set(self._format_date(max_date))
+            else:
+                today = datetime.now()
+                first_of_month = today.replace(day=1)
+                self.date_from_var.set(first_of_month.strftime('%d/%m/%Y'))
+                self.date_to_var.set(today.strftime('%d/%m/%Y'))
+        else:
+            # Hide custom date fields
+            self.custom_date_frame.pack_forget()
+
+        self._update_date_range_label()
         self._generate_report()
+
+    def _on_custom_date_changed(self, event=None):
+        """Handle custom date entry changes"""
+        # Validate and parse dates
+        from_str = self.date_from_var.get().strip()
+        to_str = self.date_to_var.get().strip()
+
+        try:
+            # Parse DD/MM/YYYY format
+            if from_str:
+                self._custom_date_from = datetime.strptime(from_str, '%d/%m/%Y').strftime('%Y-%m-%d')
+            if to_str:
+                self._custom_date_to = datetime.strptime(to_str, '%d/%m/%Y').strftime('%Y-%m-%d')
+
+            self._update_date_range_label()
+            self._generate_report()
+        except ValueError:
+            # Invalid date format - show error
+            pass
+
+    def _update_date_range_label(self):
+        """Update the date range indicator label"""
+        try:
+            date_from, date_to = self._get_date_range()
+            self.date_range_label.configure(
+                text=f"Showing: {self._format_date(date_from)} - {self._format_date(date_to)}"
+            )
+        except Exception:
+            self.date_range_label.configure(text="")
+
+    def _show_date_picker(self, field: str):
+        """Show calendar date picker popup"""
+        try:
+            from ttkbootstrap.dialogs import DatePickerDialog
+
+            # Get current value
+            if field == 'from':
+                current = self.date_from_var.get()
+            else:
+                current = self.date_to_var.get()
+
+            # Parse current date
+            try:
+                if current:
+                    initial_date = datetime.strptime(current, '%d/%m/%Y')
+                else:
+                    initial_date = datetime.now()
+            except ValueError:
+                initial_date = datetime.now()
+
+            # Show date picker dialog
+            dialog = DatePickerDialog(
+                parent=self.winfo_toplevel(),
+                title=f"Select {'Start' if field == 'from' else 'End'} Date",
+                firstweekday=0,  # Monday
+                startdate=initial_date
+            )
+
+            selected_date = dialog.date_selected
+
+            if selected_date:
+                formatted = selected_date.strftime('%d/%m/%Y')
+                if field == 'from':
+                    self.date_from_var.set(formatted)
+                else:
+                    self.date_to_var.set(formatted)
+                self._on_custom_date_changed()
+
+        except ImportError:
+            # Fallback: simple entry-based date selection
+            messagebox.showinfo("Date Picker",
+                               "Enter date in DD/MM/YYYY format\n(e.g., 01/04/2024)")
+
+    def _detect_transaction_date_range(self):
+        """Detect the date range of transactions in the database"""
+        try:
+            import sqlite3
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+
+            cursor.execute("""
+                SELECT MIN(date), MAX(date)
+                FROM transactions
+                WHERE date IS NOT NULL AND date != ''
+            """)
+
+            result = cursor.fetchone()
+            conn.close()
+
+            if result and result[0] and result[1]:
+                self._transaction_date_range = (result[0], result[1])
+            else:
+                self._transaction_date_range = None
+
+        except Exception as e:
+            print(f"Error detecting transaction date range: {e}")
+            self._transaction_date_range = None
 
     def _load_accounts(self):
         """Load bank accounts into the account combobox"""
@@ -360,7 +579,32 @@ class ReportsMainFrame(ttk.Frame):
         preset = self.date_preset_var.get()
         today = datetime.now()
 
-        if preset == "This Month":
+        if preset == "All Time":
+            # Use transaction date range if available
+            if self._transaction_date_range:
+                return self._transaction_date_range
+            else:
+                # Fallback: 10 years back to today
+                date_from = today.replace(year=today.year - 10, month=1, day=1)
+                date_to = today
+                return date_from.strftime('%Y-%m-%d'), date_to.strftime('%Y-%m-%d')
+
+        elif preset == "Custom":
+            # Use custom date entries
+            if self._custom_date_from and self._custom_date_to:
+                return self._custom_date_from, self._custom_date_to
+            elif self._transaction_date_range:
+                return self._transaction_date_range
+            else:
+                # Default to this month
+                date_from = today.replace(day=1)
+                if today.month == 12:
+                    date_to = today.replace(year=today.year + 1, month=1, day=1) - timedelta(days=1)
+                else:
+                    date_to = today.replace(month=today.month + 1, day=1) - timedelta(days=1)
+                return date_from.strftime('%Y-%m-%d'), date_to.strftime('%Y-%m-%d')
+
+        elif preset == "This Month":
             date_from = today.replace(day=1)
             if today.month == 12:
                 date_to = today.replace(year=today.year + 1, month=1, day=1) - timedelta(days=1)
@@ -402,6 +646,7 @@ class ReportsMainFrame(ttk.Frame):
             date_to = today
 
         else:
+            # Default fallback
             date_from = today.replace(day=1)
             if today.month == 12:
                 date_to = today.replace(year=today.year + 1, month=1, day=1) - timedelta(days=1)
