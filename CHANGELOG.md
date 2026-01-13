@@ -1,5 +1,63 @@
 # Cashbook Application Update Log
 
+## January 13, 2026 - Version 3.19.0
+
+### Category Dropdown Enhancements & Transaction Count Display
+
+**NEW: Fuzzy Search for Category Selection**
+
+- Implemented intelligent fuzzy matching algorithm for category dropdown:
+  - **Exact match**: Score 1000 (highest priority)
+  - **Prefix match**: Score 500+ (e.g., "bank" → "Bank Fees")
+  - **Substring match**: Score 300+ (e.g., "fee" → "Bank Fees")
+  - **Fuzzy match**: Score 100+ (characters in order, e.g., "bnkfe" → "Bank Fees")
+- Added scoring bonuses:
+  - Word boundary bonus (+20) for matching start of words (e.g., "bf" → "**B**ank **F**ees")
+  - Consecutive character bonus (+15) for adjacent matches
+  - Length bonus for shorter/more precise matches
+- Results sorted by score (best matches first)
+- Enables finding categories even with typos or partial input
+
+**ENHANCED: Category Dropdown Grouped by Type**
+
+- Categories now organized into 3 logical groups:
+  - **Income**: Revenue, Sales, Other Income categories
+  - **Expense**: All expense-type categories
+  - **Balance Sheet**: Assets, Liabilities, Equity categories
+- Visual group headers (e.g., "── Income ──") for easy navigation
+- Alphabetically sorted within each group
+
+**FIXED: Transaction Count Display**
+
+- Fixed "Total: 0 | Categorized: 0 | Uncategorized: 0" showing zeros
+- Now correctly displays actual counts in the summary panel:
+  - `total_count_var` - Shows total displayed transactions
+  - `categorized_count_var` - Shows categorized transaction count
+  - `uncategorized_count_var` - Shows uncategorized transaction count
+- Counts update properly when transactions are loaded or filtered
+
+**FIXED: Category Dropdown Keyboard Focus**
+
+- Fixed keyboard input not being focused when dropdown opens
+- Enhanced focus handling sequence:
+  1. Set initial focus on combobox
+  2. Open dropdown
+  3. Select all text with `selection_range(0, tk.END)`
+  4. Position cursor at end with `icursor(tk.END)`
+  5. Delayed focus callback to maintain keyboard input focus
+- User can now immediately type to search when dropdown opens
+
+**ENHANCED: Dropdown Scroll Behavior**
+
+- Category dropdown now closes when user scrolls the transaction list
+- Prevents dropdown from floating in wrong position during scroll
+- Bound to MouseWheel events (Windows/Mac) and Button-4/5 (Linux)
+
+**Files Modified**:
+- `view/company_frame.py` - Fuzzy search, grouped categories, count display, focus fix
+
+---
+
 ## January 12, 2026 - Version 3.18.0
 
 ### Reports System Cleanup & Professional PDF Export

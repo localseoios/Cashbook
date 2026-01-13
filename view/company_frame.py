@@ -1466,6 +1466,11 @@ class CompanyFrame(ResponsiveFrame):
             total_count = len(transactions)
             displayed_count = len(display_transactions)
 
+            # Update the count labels in the summary panel
+            self.total_count_var.set(f"Total: {displayed_count}")
+            self.categorized_count_var.set(f"Categorized: {categorized_count}")
+            self.uncategorized_count_var.set(f"Uncategorized: {uncategorized_count}")
+
             if total_count > 0:
                 categorized_percentage = (categorized_count / displayed_count) * 100 if displayed_count > 0 else 0
                 status_text = f"Showing {displayed_count} of {total_count} transactions"
@@ -1475,6 +1480,10 @@ class CompanyFrame(ResponsiveFrame):
                 self.status_var.set(status_text)
             else:
                 self.status_var.set("No transactions found")
+                # Reset counts when no transactions
+                self.total_count_var.set("Total: 0")
+                self.categorized_count_var.set("Categorized: 0")
+                self.uncategorized_count_var.set("Uncategorized: 0")
 
         finally:
             # Re-enable tree display (headings only, no tree lines)
@@ -1923,49 +1932,357 @@ class CompanyFrame(ResponsiveFrame):
             self.cancel_inline_edit()
 
     def _create_category_editor(self, current_value, x, y, width, height):
-        """Create and setup category dropdown editor"""
+        """Create and setup category dropdown editor with grouped categories and keyboard search"""
         try:
-            # Get categories from database or cache
-            if not hasattr(self, '_cached_categories') or not self._cached_categories:
-                if not hasattr(self, 'category_model'):
-                    self.category_model = Category(self.transaction_manager.db_path)
-
-                categories = self.category_model.get_all_categories()
-                if categories:
-                    self._cached_categories = [cat['name'] for cat in categories if cat and 'name' in cat]
-                else:
-                    self._cached_categories = ["Uncategorized"]
+            # Get categories from database grouped by type
+            if not hasattr(self, '_cached_categories_grouped') or not self._cached_categories_grouped:
+                self._build_grouped_category_cache()
 
             # Create the combobox widget with improved styling
             self.edit_widget = ttk.Combobox(
                 self.tree,
-                values=self._cached_categories,
-                state="readonly",
+                values=self._cached_categories_flat,
+                state="normal",  # Allow typing for search
                 width=max(20, width // 8)
             )
 
+            # Store full category list for search filtering
+            self._category_search_list = self._cached_categories_flat.copy()
+            self._category_search_text = ""
+
             # Set current value
-            if current_value and current_value in self._cached_categories:
+            if current_value and current_value in self._cached_categories_flat:
                 self.edit_widget.set(current_value)
-            elif self._cached_categories:
-                self.edit_widget.set(self._cached_categories[0])
+            elif self._cached_categories_flat:
+                self.edit_widget.set("")
 
             # Position the widget
             self.edit_widget.place(x=x, y=y, width=width, height=height)
 
             # Event binding for dropdown selection
             self.edit_widget.bind("<<ComboboxSelected>>", self._on_category_selected)
-            self.edit_widget.bind("<Return>", lambda e: self.finish_inline_edit())
+            self.edit_widget.bind("<Return>", self._on_category_enter)
             self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
+            self.edit_widget.bind("<KeyRelease>", self._on_category_keypress)
+            self.edit_widget.bind("<Up>", self._on_category_arrow)
+            self.edit_widget.bind("<Down>", self._on_category_arrow)
 
-            # Focus and prepare for interaction
+            # Bind scroll events to cancel editing
+            self.tree.bind("<MouseWheel>", self._on_tree_scroll_cancel_edit)
+            self.tree.bind("<Button-4>", self._on_tree_scroll_cancel_edit)  # Linux scroll up
+            self.tree.bind("<Button-5>", self._on_tree_scroll_cancel_edit)  # Linux scroll down
+
+            # Focus the combobox entry and open dropdown
             self.edit_widget.focus_set()
             self.winfo_toplevel().update_idletasks()
+
+            # Open dropdown and ensure entry is focused for typing
+            self.edit_widget.event_generate('<Button-1>')  # Open dropdown
+            self.winfo_toplevel().update_idletasks()
+
+            # Select all text and position cursor at end for immediate typing
+            self.edit_widget.selection_range(0, tk.END)
+            self.edit_widget.icursor(tk.END)
+
+            # Ensure focus is maintained on the entry part
+            self.after(50, lambda: self.edit_widget.focus_set() if self.edit_widget else None)
 
         except Exception as e:
             print(f"Error creating category editor: {e}")
             messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
             self.cancel_inline_edit()
+
+    def _build_grouped_category_cache(self):
+        """Build category cache grouped by type (Income, Expense, Balance Sheet)"""
+        try:
+            if not hasattr(self, 'category_model'):
+                self.category_model = Category(self.transaction_manager.db_path)
+
+            categories = self.category_model.get_all_categories()
+
+            # Group categories into 3 main types
+            income_cats = []        # Revenue/Income types
+            expense_cats = []       # Expense types
+            balance_sheet_cats = [] # Assets, Liabilities, Equity
+
+            for cat in categories:
+                if not cat or 'name' not in cat:
+                    continue
+                cat_type = cat.get('type', '').lower()
+                cat_name = cat['name']
+
+                # Map category types to 3 groups
+                if cat_type in ('income', 'revenue', 'sales', 'other income'):
+                    income_cats.append(cat_name)
+                elif cat_type == 'expense':
+                    expense_cats.append(cat_name)
+                else:
+                    # Everything else goes to Balance Sheet (Assets, Liabilities, Equity)
+                    balance_sheet_cats.append(cat_name)
+
+            # Sort each group alphabetically
+            income_cats.sort(key=str.lower)
+            expense_cats.sort(key=str.lower)
+            balance_sheet_cats.sort(key=str.lower)
+
+            # Store grouped structure
+            self._cached_categories_grouped = {
+                'income': income_cats,
+                'expense': expense_cats,
+                'balance_sheet': balance_sheet_cats
+            }
+
+            # Build flat list with group headers for display
+            self._cached_categories_flat = []
+            self._cached_categories_selectable = []  # Only selectable items (not headers)
+
+            if income_cats:
+                self._cached_categories_flat.append("── Income ──")
+                for cat in income_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            if expense_cats:
+                self._cached_categories_flat.append("── Expense ──")
+                for cat in expense_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            if balance_sheet_cats:
+                self._cached_categories_flat.append("── Balance Sheet ──")
+                for cat in balance_sheet_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            # Fallback if no categories
+            if not self._cached_categories_flat:
+                self._cached_categories_flat = ["Uncategorized"]
+                self._cached_categories_selectable = ["Uncategorized"]
+
+        except Exception as e:
+            print(f"Error building category cache: {e}")
+            self._cached_categories_flat = ["Uncategorized"]
+            self._cached_categories_selectable = ["Uncategorized"]
+            self._cached_categories_grouped = {}
+
+    def _on_category_keypress(self, event):
+        """Handle keyboard input for category search/filter"""
+        try:
+            if not self.edit_widget:
+                return
+
+            # Ignore special keys
+            if event.keysym in ('Return', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Tab',
+                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R',
+                                'BackSpace', 'Delete'):
+                # For BackSpace/Delete, still filter after a short delay
+                if event.keysym in ('BackSpace', 'Delete'):
+                    self.after(50, self._filter_categories_by_text)
+                return
+
+            # Schedule filtering after a short delay to let the text update
+            self.after(50, self._filter_categories_by_text)
+
+        except Exception as e:
+            print(f"Error in category keypress: {e}")
+
+    def _filter_categories_by_text(self):
+        """Filter categories based on current text in combobox using fuzzy matching"""
+        try:
+            if not self.edit_widget:
+                return
+
+            # Get current typed text
+            typed_text = self.edit_widget.get().strip().lower()
+
+            if not typed_text:
+                # Reset to full list with headers
+                self.edit_widget['values'] = self._cached_categories_flat
+                return
+
+            # Use fuzzy matching with scoring
+            scored_matches = []
+
+            for cat in self._cached_categories_selectable:
+                score = self._fuzzy_match_score(typed_text, cat.lower())
+                if score > 0:
+                    scored_matches.append((cat, score))
+
+            # Sort by score (highest first)
+            scored_matches.sort(key=lambda x: x[1], reverse=True)
+
+            # Extract just the category names
+            matching = [cat for cat, score in scored_matches]
+
+            if matching:
+                # Update dropdown with matching categories
+                self.edit_widget['values'] = matching
+            else:
+                # No matches, show all categories
+                self.edit_widget['values'] = self._cached_categories_flat
+
+        except Exception as e:
+            print(f"Error filtering categories: {e}")
+
+    def _fuzzy_match_score(self, query: str, target: str) -> int:
+        """
+        Calculate fuzzy match score between query and target string.
+        Higher score = better match.
+
+        Scoring:
+        - Exact match: 1000
+        - Starts with query: 500 + length bonus
+        - Contains query as substring: 300 + position bonus
+        - All query chars found in order (fuzzy): 100 + consecutive bonus
+        - Word boundary matches get bonus
+        """
+        if not query or not target:
+            return 0
+
+        # Exact match
+        if query == target:
+            return 1000
+
+        # Starts with query (prefix match)
+        if target.startswith(query):
+            return 500 + len(query) * 10
+
+        # Contains query as substring
+        if query in target:
+            pos = target.index(query)
+            # Earlier position = higher score
+            return 300 + (100 - min(pos, 100))
+
+        # Fuzzy matching: check if all characters appear in order
+        query_idx = 0
+        target_idx = 0
+        consecutive_bonus = 0
+        last_match_idx = -2
+        word_boundary_bonus = 0
+
+        while query_idx < len(query) and target_idx < len(target):
+            if query[query_idx] == target[target_idx]:
+                # Check for word boundary (start of word)
+                if target_idx == 0 or target[target_idx - 1] in ' -_':
+                    word_boundary_bonus += 20
+
+                # Consecutive character bonus
+                if target_idx == last_match_idx + 1:
+                    consecutive_bonus += 15
+
+                last_match_idx = target_idx
+                query_idx += 1
+            target_idx += 1
+
+        # All query characters found in order
+        if query_idx == len(query):
+            # Base score for fuzzy match
+            base_score = 100
+            # Bonus for shorter targets (more precise match)
+            length_bonus = max(0, 50 - (len(target) - len(query)))
+            return base_score + consecutive_bonus + word_boundary_bonus + length_bonus
+
+        return 0
+
+    def _on_category_arrow(self, event):
+        """Handle arrow key navigation in category dropdown"""
+        try:
+            if not self.edit_widget:
+                return
+
+            current = self.edit_widget.get()
+            values = list(self.edit_widget['values'])
+
+            if not values:
+                return
+
+            # Find current index
+            try:
+                current_idx = values.index(current)
+            except ValueError:
+                current_idx = -1
+
+            # Calculate new index
+            if event.keysym == 'Down':
+                new_idx = current_idx + 1
+                # Skip header lines
+                while new_idx < len(values) and values[new_idx].startswith("──"):
+                    new_idx += 1
+                if new_idx >= len(values):
+                    new_idx = 0
+                    while new_idx < len(values) and values[new_idx].startswith("──"):
+                        new_idx += 1
+            else:  # Up
+                new_idx = current_idx - 1
+                # Skip header lines
+                while new_idx >= 0 and values[new_idx].startswith("──"):
+                    new_idx -= 1
+                if new_idx < 0:
+                    new_idx = len(values) - 1
+                    while new_idx >= 0 and values[new_idx].startswith("──"):
+                        new_idx -= 1
+
+            if 0 <= new_idx < len(values) and not values[new_idx].startswith("──"):
+                self.edit_widget.set(values[new_idx])
+
+            return "break"  # Prevent default behavior
+
+        except Exception as e:
+            print(f"Error in category arrow navigation: {e}")
+
+    def _on_category_enter(self, event):
+        """Handle Enter key in category dropdown"""
+        try:
+            if not self.edit_widget:
+                return
+
+            selected = self.edit_widget.get().strip()
+
+            # Don't allow selecting header lines
+            if selected.startswith("──"):
+                return "break"
+
+            # If text was typed, try to find the best matching category
+            if selected and selected not in self._cached_categories_selectable:
+                typed_lower = selected.lower()
+
+                # First try prefix match (starts with)
+                best_match = None
+                for cat in self._cached_categories_selectable:
+                    if cat.lower().startswith(typed_lower):
+                        best_match = cat
+                        break
+
+                # If no prefix match, try contains match
+                if not best_match:
+                    for cat in self._cached_categories_selectable:
+                        if typed_lower in cat.lower():
+                            best_match = cat
+                            break
+
+                if best_match:
+                    self.edit_widget.set(best_match)
+                else:
+                    # No match found, cancel
+                    self.cancel_inline_edit()
+                    return "break"
+
+            self.finish_inline_edit()
+            return "break"
+
+        except Exception as e:
+            print(f"Error in category enter: {e}")
+            self.cancel_inline_edit()
+
+    def _on_tree_scroll_cancel_edit(self, event):
+        """Cancel inline editing when tree is scrolled"""
+        try:
+            if self.edit_widget is not None:
+                self.cancel_inline_edit()
+            # Allow the scroll event to propagate
+            return None
+        except Exception as e:
+            print(f"Error canceling edit on scroll: {e}")
 
     def _create_type_editor(self, current_value, x, y, width, height):
         """Create and setup type editor with validation"""
@@ -1993,6 +2310,17 @@ class CompanyFrame(ResponsiveFrame):
     def _on_category_selected(self, event=None):
         """Handle category selection from dropdown"""
         try:
+            if not self.edit_widget:
+                return
+
+            selected = self.edit_widget.get().strip()
+
+            # Don't allow selecting header lines
+            if selected.startswith("──"):
+                # Reset to previous value or empty
+                self.edit_widget.set("")
+                return
+
             self.finish_inline_edit()
         except Exception as e:
             print(f"Error handling category selection: {e}")
@@ -2076,6 +2404,13 @@ class CompanyFrame(ResponsiveFrame):
                 self._cached_categories = None
             if hasattr(self, '_category_id_cache'):
                 self._category_id_cache = None
+            # Clear grouped category caches
+            if hasattr(self, '_cached_categories_grouped'):
+                self._cached_categories_grouped = None
+            if hasattr(self, '_cached_categories_flat'):
+                self._cached_categories_flat = None
+            if hasattr(self, '_cached_categories_selectable'):
+                self._cached_categories_selectable = None
         except Exception as e:
             # Log the error but don't raise it since this is a cleanup operation
             print(f"Warning: Error clearing category cache: {str(e)}")
@@ -2083,6 +2418,15 @@ class CompanyFrame(ResponsiveFrame):
     def cancel_inline_edit(self):
         """Cancel inline editing with robust cleanup to prevent recursion and errors"""
         try:
+            # Unbind scroll events from tree first
+            if hasattr(self, 'tree') and self.tree is not None:
+                try:
+                    self.tree.unbind("<MouseWheel>")
+                    self.tree.unbind("<Button-4>")
+                    self.tree.unbind("<Button-5>")
+                except:
+                    pass
+
             # Clean up edit widget
             if self.edit_widget is not None:
                 try:

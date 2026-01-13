@@ -9,6 +9,7 @@ import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from datetime import datetime, timedelta
 from model.reports import get_report_registry, create_report, get_report_categories
+from model.account import Account
 
 
 class ReportsMainFrame(ttk.Frame):
@@ -25,6 +26,8 @@ class ReportsMainFrame(ttk.Frame):
         self.current_report_id = None
         self._current_date_from = None
         self._current_date_to = None
+        self._account_map = {}  # Maps display name to account_id
+        self._selected_account_id = None
 
         # Colors matching system theme
         self.colors = {
@@ -168,9 +171,13 @@ class ReportsMainFrame(ttk.Frame):
         ttk.Label(account_frame, text="Account:", font=("Segoe UI", 10)).pack(side="left", padx=(0, 8))
 
         self.account_var = tk.StringVar(value="All Accounts")
-        account_combo = ttk.Combobox(account_frame, textvariable=self.account_var,
-                                     values=["All Accounts"], state="readonly", width=18)
-        account_combo.pack(side="left")
+        self.account_combo = ttk.Combobox(account_frame, textvariable=self.account_var,
+                                          values=["All Accounts"], state="readonly", width=22)
+        self.account_combo.pack(side="left")
+        self.account_combo.bind("<<ComboboxSelected>>", self._on_account_changed)
+
+        # Load accounts into combobox
+        self._load_accounts()
 
         # Action buttons
         btn_frame = ttk.Frame(controls_frame)
@@ -280,6 +287,46 @@ class ReportsMainFrame(ttk.Frame):
         """Handle date preset change"""
         self._generate_report()
 
+    def _load_accounts(self):
+        """Load bank accounts into the account combobox"""
+        try:
+            account_model = Account(self.db_path)
+            accounts = account_model.get_all_accounts()
+
+            # Build account list with "All Accounts" as first option
+            account_names = ["All Accounts"]
+            self._account_map = {"All Accounts": None}
+
+            for account in accounts:
+                # Display format: "Account Name (Account Number)" or just "Account Name"
+                acc_name = account.get('name', 'Unknown')
+                acc_number = account.get('account_number', '')
+                acc_id = account.get('id')
+
+                if acc_number:
+                    display_name = f"{acc_name} ({acc_number})"
+                else:
+                    display_name = acc_name
+
+                account_names.append(display_name)
+                self._account_map[display_name] = acc_id
+
+            # Update combobox values
+            self.account_combo['values'] = account_names
+            self.account_var.set("All Accounts")
+            self._selected_account_id = None
+
+        except Exception as e:
+            print(f"Error loading accounts: {e}")
+            # Keep default "All Accounts" only
+            self.account_combo['values'] = ["All Accounts"]
+
+    def _on_account_changed(self, event=None):
+        """Handle account selection change"""
+        selected = self.account_var.get()
+        self._selected_account_id = self._account_map.get(selected)
+        self._generate_report()
+
     def _generate_report(self):
         """Generate and display current report"""
         if not self.current_report_id:
@@ -290,9 +337,12 @@ class ReportsMainFrame(ttk.Frame):
             self._current_date_from = date_from
             self._current_date_to = date_to
 
+            # Get selected account_id (None means all accounts)
+            account_id = self._selected_account_id
+
             self.current_report = create_report(
                 self.current_report_id, self.db_path,
-                date_from=date_from, date_to=date_to, account_id=None
+                date_from=date_from, date_to=date_to, account_id=account_id
             )
 
             results = self.current_report.generate()
