@@ -20,7 +20,8 @@ class DetailedTransactionReport(IncomeExpenseReport):
             date_from=date_from,
             date_to=date_to,
             account_id=account_id,
-            description=f"Detailed transaction report for {date_from} to {date_to}"
+            description=f"Detailed transaction report for "
+                        f"{date_from} to {date_to}"
         )
 
     def generate(self) -> Dict:
@@ -47,9 +48,7 @@ class DetailedTransactionReport(IncomeExpenseReport):
         return self.results
 
     def _query_all_transactions(self) -> List[Dict]:
-        """Query all transactions with GST information"""
-        conn, cursor = self._get_connection()
-
+        """Query all transactions with GST information using db_manager"""
         query = """
             SELECT
                 v.date, v.description, v.type, v.category_name,
@@ -65,11 +64,7 @@ class DetailedTransactionReport(IncomeExpenseReport):
 
         query += " ORDER BY v.type, v.category_name, v.date"
 
-        cursor.execute(query, params)
-        results = [dict(row) for row in cursor.fetchall()]
-        conn.close()
-
-        return results
+        return self._db_manager.execute_query(query, tuple(params))
 
     def _group_transactions(self, transactions: List[Dict]) -> Dict:
         """Group transactions by type and category"""
@@ -96,9 +91,9 @@ class DetailedTransactionReport(IncomeExpenseReport):
             for category in grouped[trans_type]:
                 for trans in grouped[trans_type][category]:
                     if trans['type'] == 'income':
-                        balance += trans['net_amount']
+                        balance += trans['net_amount'] or 0
                     elif trans['type'] == 'expense':
-                        balance -= trans['net_amount']
+                        balance -= trans['net_amount'] or 0
                     trans['balance'] = balance
 
     def _calculate_grand_totals(self, grouped: Dict) -> Dict:
@@ -110,12 +105,14 @@ class DetailedTransactionReport(IncomeExpenseReport):
         for trans_type in grouped:
             for category in grouped[trans_type]:
                 for trans in grouped[trans_type][category]:
+                    net_amount = trans['net_amount'] or 0
+                    gst_amount = trans['gst_amount'] or 0
                     if trans['type'] == 'income':
-                        total_income += trans['net_amount']
-                        total_gst += trans['gst_amount']
+                        total_income += net_amount
+                        total_gst += gst_amount
                     elif trans['type'] == 'expense':
-                        total_expense += trans['net_amount']
-                        total_gst -= trans['gst_amount']
+                        total_expense += net_amount
+                        total_gst -= gst_amount
 
         return {
             'total_income': total_income,

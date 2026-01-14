@@ -52,11 +52,8 @@ class AuditTrailReport(StandardReport):
         return self.results
 
     def _get_opening_balance(self) -> float:
-        """Get account balance before period start"""
-        conn = None
+        """Get account balance before period start using db_manager"""
         try:
-            conn, cursor = self._get_connection()
-
             if self.account_id:
                 query = """
                     SELECT a.opening_balance +
@@ -66,10 +63,11 @@ class AuditTrailReport(StandardReport):
                                ELSE 0
                            END), 0) AS opening_balance
                     FROM accounts a
-                    LEFT JOIN transactions t ON t.account_id = a.id AND t.date < ?
+                    LEFT JOIN transactions t
+                        ON t.account_id = a.id AND t.date < ?
                     WHERE a.id = ?
                 """
-                cursor.execute(query, (self.date_from, self.account_id))
+                params = (self.date_from, self.account_id)
             else:
                 # For all accounts, sum opening balances
                 query = """
@@ -80,31 +78,30 @@ class AuditTrailReport(StandardReport):
                                ELSE 0
                            END), 0) AS opening_balance
                     FROM accounts a
-                    LEFT JOIN transactions t ON t.account_id = a.id AND t.date < ?
+                    LEFT JOIN transactions t
+                        ON t.account_id = a.id AND t.date < ?
                 """
-                cursor.execute(query, (self.date_from,))
+                params = (self.date_from,)
 
-            row = cursor.fetchone()
-            return row['opening_balance'] if row and row['opening_balance'] else 0.0
+            results = self._db_manager.execute_query(query, params)
+            if results and results[0]['opening_balance']:
+                return results[0]['opening_balance']
+            return 0.0
 
         except Exception as e:
             print(f"Error getting opening balance: {e}")
             return 0.0
-        finally:
-            if conn:
-                conn.close()
 
     def _query_transactions_chronological(self) -> List[Dict]:
-        """Query transactions in chronological order"""
-        conn, cursor = self._get_connection()
-
+        """Query transactions in chronological order using db_manager"""
         query = """
             SELECT
                 t.date, t.description as reference,
                 c.name as category_name,
                 t.description as notes,
                 CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END as income,
-                CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END as expense,
+                CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END
+                    as expense,
                 COALESCE(c.gst_percentage, 0) as gst_rate,
                 v.gst_amount,
                 v.net_amount
@@ -121,29 +118,27 @@ class AuditTrailReport(StandardReport):
 
         query += " ORDER BY t.date, t.id"
 
-        cursor.execute(query, params)
-        results = [dict(row) for row in cursor.fetchall()]
-        conn.close()
+        return self._db_manager.execute_query(query, tuple(params))
 
-        return results
-
-    def _calculate_bank_balances(self, transactions: List[Dict], opening_balance: float):
+    def _calculate_bank_balances(self, transactions: List[Dict],
+                                  opening_balance: float):
         """Calculate running bank balance for each transaction"""
         balance = opening_balance
 
         for trans in transactions:
             # Add income, subtract expense
-            balance += trans['income']
-            balance -= trans['expense']
+            balance += trans['income'] or 0
+            balance -= trans['expense'] or 0
             trans['bank_balance'] = balance
 
     def _calculate_totals(self, transactions: List[Dict]) -> Dict:
         """Calculate total income, expense, GST"""
-        total_income = sum(t['income'] for t in transactions)
-        total_expense = sum(t['expense'] for t in transactions)
-        total_gst = sum(t['gst_amount'] for t in transactions)
+        total_income = sum(t['income'] or 0 for t in transactions)
+        total_expense = sum(t['expense'] or 0 for t in transactions)
+        total_gst = sum(t['gst_amount'] or 0 for t in transactions)
 
-        ending_balance = transactions[-1]['bank_balance'] if transactions else 0
+        ending_balance = (transactions[-1]['bank_balance']
+                          if transactions else 0)
 
         return {
             'total_income': total_income,

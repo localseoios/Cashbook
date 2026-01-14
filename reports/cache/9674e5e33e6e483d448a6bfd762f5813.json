@@ -1,0 +1,52 @@
+{
+  "report_name": "Profit And Loss Report",
+  "version": "3.0",
+  "parameters": {
+    "date_from": "2024-04-01",
+    "date_to": "2024-05-31"
+  },
+  "results": {
+    "income": [
+      {
+        "category_name": null,
+        "gst_percentage": 0.0,
+        "net_income": 136484.5,
+        "gst_amount": 0.0,
+        "gross_income": 136484.5,
+        "transaction_count": 24,
+        "percentage": 100.0
+      }
+    ],
+    "income_total": 136484.5,
+    "income_gst_total": 0,
+    "expense": [
+      {
+        "category_name": null,
+        "gst_percentage": 0.0,
+        "net_expense": 135176.2800000001,
+        "gst_amount": 0.0,
+        "gross_expense": 135176.2800000001,
+        "transaction_count": 121,
+        "percentage": 100.0
+      }
+    ],
+    "expense_total": 135176.2800000001,
+    "expense_gst_total": 0,
+    "grand_total_income": 136484.5,
+    "grand_total_expense": 135176.2800000001,
+    "grand_total_gst": 0,
+    "cash_profit_loss": 1308.2199999999139,
+    "header": {
+      "title": "Demo - Profit And Loss Report",
+      "account": "*** ALL ***",
+      "date_from": "01/04/2024",
+      "date_to": "31/05/2024",
+      "period": "01/04/2024 to 31/05/2024"
+    },
+    "date_from": "2024-04-01",
+    "date_to": "2024-05-31"
+  },
+  "data_hash": "ce6ef1605b68d49b52c12d824d7be9ec",
+  "created_at": "2026-01-14T12:45:07.629351",
+  "expires_at": "2026-01-15T12:45:07.629362"
+}

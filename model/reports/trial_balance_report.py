@@ -40,19 +40,24 @@ class TrialBalanceReport(IncomeExpenseReport):
         balance_sheet_data = self._query_balance_sheet_items()
 
         # GST calculations
-        gst_on_sales = sum(row['gst_amount'] for row in income_data)
-        gst_on_expenses = sum(row['gst_amount'] for row in expense_data)
+        gst_on_sales = sum(row['gst_amount'] or 0 for row in income_data)
+        gst_on_expenses = sum(row['gst_amount'] or 0 for row in expense_data)
 
         # Bank movement
         bank_movement = self._calculate_bank_movement()
 
         # Calculate totals
-        income_total = sum(row['net_income'] for row in income_data)
-        expense_total = sum(row['net_expense'] for row in expense_data)
-        balance_sheet_debits = sum(item['debit'] for item in balance_sheet_data)
-        balance_sheet_credits = sum(item['credit'] for item in balance_sheet_data)
+        income_total = sum(row['net_income'] or 0 for row in income_data)
+        expense_total = sum(row['net_expense'] or 0 for row in expense_data)
+        balance_sheet_debits = sum(
+            item['debit'] or 0 for item in balance_sheet_data
+        )
+        balance_sheet_credits = sum(
+            item['credit'] or 0 for item in balance_sheet_data
+        )
 
-        total_debits = expense_total + balance_sheet_debits + gst_on_expenses + bank_movement
+        total_debits = (expense_total + balance_sheet_debits +
+                        gst_on_expenses + bank_movement)
         total_credits = income_total + balance_sheet_credits + gst_on_sales
 
         is_balanced = abs(total_debits - total_credits) < 0.01
@@ -78,14 +83,13 @@ class TrialBalanceReport(IncomeExpenseReport):
         return self.results
 
     def _query_balance_sheet_items(self) -> List[Dict]:
-        """Query balance sheet transactions"""
-        conn, cursor = self._get_connection()
-
+        """Query balance sheet transactions using db_manager"""
         query = """
             SELECT
                 c.name AS category_name,
                 SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END) AS debit,
-                SUM(CASE WHEN t.amount < 0 THEN ABS(t.amount) ELSE 0 END) AS credit
+                SUM(CASE WHEN t.amount < 0 THEN ABS(t.amount) ELSE 0 END)
+                    AS credit
             FROM transactions t
             LEFT JOIN categories c ON t.category_id = c.id
             WHERE c.type NOT IN ('income', 'expense')
@@ -99,16 +103,10 @@ class TrialBalanceReport(IncomeExpenseReport):
 
         query += " GROUP BY c.name ORDER BY c.name"
 
-        cursor.execute(query, params)
-        results = [dict(row) for row in cursor.fetchall()]
-        conn.close()
-
-        return results
+        return self._db_manager.execute_query(query, tuple(params))
 
     def _calculate_bank_movement(self) -> float:
         """Calculate net bank movement for the period"""
-        conn, cursor = self._get_connection()
-
         query = """
             SELECT SUM(CASE
                 WHEN t.type = 'income' THEN t.amount
@@ -124,8 +122,7 @@ class TrialBalanceReport(IncomeExpenseReport):
             query += " AND t.account_id = ?"
             params.append(self.account_id)
 
-        cursor.execute(query, params)
-        row = cursor.fetchone()
-        conn.close()
-
-        return row['movement'] if row and row['movement'] else 0.0
+        results = self._db_manager.execute_query(query, tuple(params))
+        if results and results[0]['movement']:
+            return results[0]['movement']
+        return 0.0

@@ -42,20 +42,20 @@ class ProfitLossReport(IncomeExpenseReport):
         expense_data = self.query_expense_by_category()
 
         # Calculate totals
-        income_total = sum(row['net_income'] for row in income_data)
-        income_gst_total = sum(row['gst_amount'] for row in income_data)
+        income_total = sum(row['net_income'] or 0 for row in income_data)
+        income_gst_total = sum(row['gst_amount'] or 0 for row in income_data)
 
-        expense_total = sum(row['net_expense'] for row in expense_data)
-        expense_gst_total = sum(row['gst_amount'] for row in expense_data)
+        expense_total = sum(row['net_expense'] or 0 for row in expense_data)
+        expense_gst_total = sum(row['gst_amount'] or 0 for row in expense_data)
 
-        # Calculate percentages for income categories (% of total income)
+        # Calculate percentages for income categories
         for row in income_data:
             if income_total > 0:
                 row['percentage'] = (row['net_income'] / income_total) * 100
             else:
                 row['percentage'] = 0
 
-        # Calculate percentages for expense categories (% of total expenses)
+        # Calculate percentages for expense categories
         for row in expense_data:
             if expense_total > 0:
                 row['percentage'] = (row['net_expense'] / expense_total) * 100
@@ -65,7 +65,7 @@ class ProfitLossReport(IncomeExpenseReport):
         # Calculate grand totals and cash profit/loss
         grand_total_income = income_total
         grand_total_expense = expense_total
-        grand_total_gst = income_gst_total + expense_gst_total  # Note: expense GST is negative
+        grand_total_gst = income_gst_total + expense_gst_total
         cash_profit_loss = income_total - expense_total
 
         self.results = {
@@ -113,9 +113,10 @@ class ProfitLossReport(IncomeExpenseReport):
         rows.append(income_section)
 
         for item in self.results['income']:
+            pct = self.format_percentage(item['percentage'])
             rows.append({
                 'category': f"  {item['category_name']}",
-                'percentage': self.format_percentage(item['percentage']) if item['percentage'] > 0 else '',
+                'percentage': pct if item['percentage'] > 0 else '',
                 'nett_income': self.format_currency(item['net_income']),
                 'nett_expense': '',
                 'gst_amount': self.format_currency(item['gst_amount']),
@@ -128,7 +129,9 @@ class ProfitLossReport(IncomeExpenseReport):
             'percentage': '',
             'nett_income': self.format_currency(self.results['income_total']),
             'nett_expense': '',
-            'gst_amount': self.format_currency(self.results['income_gst_total']),
+            'gst_amount': self.format_currency(
+                self.results['income_gst_total']
+            ),
             'is_total': True
         })
 
@@ -140,12 +143,13 @@ class ProfitLossReport(IncomeExpenseReport):
         rows.append(expense_section)
 
         for item in self.results['expense']:
+            pct = self.format_percentage(item['percentage'])
             rows.append({
                 'category': f"  {item['category_name']}",
-                'percentage': self.format_percentage(item['percentage']) if item['percentage'] > 0 else '',
+                'percentage': pct if item['percentage'] > 0 else '',
                 'nett_income': '',
                 'nett_expense': self.format_currency(item['net_expense']),
-                'gst_amount': self.format_currency(-item['gst_amount']),  # Negative for display
+                'gst_amount': self.format_currency(-item['gst_amount']),
                 'is_data': True
             })
 
@@ -154,8 +158,12 @@ class ProfitLossReport(IncomeExpenseReport):
             'category': '  Expense Total',
             'percentage': '',
             'nett_income': '',
-            'nett_expense': self.format_currency(self.results['expense_total']),
-            'gst_amount': self.format_currency(-self.results['expense_gst_total']),
+            'nett_expense': self.format_currency(
+                self.results['expense_total']
+            ),
+            'gst_amount': self.format_currency(
+                -self.results['expense_gst_total']
+            ),
             'is_total': True
         })
 
@@ -166,9 +174,15 @@ class ProfitLossReport(IncomeExpenseReport):
         rows.append({
             'category': 'Grand Total:',
             'percentage': '',
-            'nett_income': self.format_currency(self.results['grand_total_income']),
-            'nett_expense': self.format_currency(self.results['grand_total_expense']),
-            'gst_amount': self.format_currency(self.results['grand_total_gst']),
+            'nett_income': self.format_currency(
+                self.results['grand_total_income']
+            ),
+            'nett_expense': self.format_currency(
+                self.results['grand_total_expense']
+            ),
+            'gst_amount': self.format_currency(
+                self.results['grand_total_gst']
+            ),
             'is_grand_total': True
         })
 
@@ -180,7 +194,9 @@ class ProfitLossReport(IncomeExpenseReport):
         rows.append({
             'category': profit_loss_label,
             'percentage': '',
-            'nett_income': self.format_currency(self.results['cash_profit_loss']),
+            'nett_income': self.format_currency(
+                self.results['cash_profit_loss']
+            ),
             'nett_expense': '',
             'gst_amount': '',
             'is_profit_loss': True
@@ -193,61 +209,18 @@ class ProfitLossReport(IncomeExpenseReport):
         if not self.results:
             self.generate()
 
+        income_total = self.results['income_total']
+        profit_margin = 0
+        if income_total > 0:
+            profit_margin = (
+                self.results['cash_profit_loss'] / income_total * 100
+            )
+
         return {
-            'total_income': self.results['income_total'],
+            'total_income': income_total,
             'total_expense': self.results['expense_total'],
             'cash_profit_loss': self.results['cash_profit_loss'],
-            'profit_margin': (self.results['cash_profit_loss'] / self.results['income_total'] * 100)
-                             if self.results['income_total'] > 0 else 0,
+            'profit_margin': profit_margin,
             'income_category_count': len(self.results['income']),
             'expense_category_count': len(self.results['expense'])
         }
-
-
-# Test function
-if __name__ == "__main__":
-    import os
-
-    # Test with demo database
-    db_path = "demo.db"
-
-    if os.path.exists(db_path):
-        print("Testing Profit & Loss Report")
-        print("=" * 80)
-
-        report = ProfitLossReport(
-            db_path=db_path,
-            date_from="2025-09-01",
-            date_to="2025-09-30"
-        )
-
-        results = report.generate()
-
-        if results:
-            print(f"\n{report.format_header()['title']}")
-            print(f"Account: {report.format_header()['account']}")
-            print(f"From: {report.date_from} To: {report.date_to}")
-            print("=" * 80)
-
-            print("\nIncome:")
-            for item in results['income']:
-                print(f"  {item['category_name']:<30} {report.format_currency(item['net_income']):>12}")
-            print(f"  {'Income Total':<30} {report.format_currency(results['income_total']):>12}")
-
-            print("\nExpense:")
-            for item in results['expense']:
-                pct = report.format_percentage(item['percentage'])
-                print(f"  {item['category_name']:<30} {pct:>5} {report.format_currency(item['net_expense']):>12}")
-            print(f"  {'Expense Total':<30} {'':>5} {report.format_currency(results['expense_total']):>12}")
-
-            print(f"\nCash Profit/(Loss): {report.format_currency(results['cash_profit_loss'])}")
-
-            # Test summary
-            summary = report.get_summary()
-            print(f"\nProfit Margin: {summary['profit_margin']:.1f}%")
-
-            print("\nTest completed successfully!")
-        else:
-            print("No results generated")
-    else:
-        print(f"Database {db_path} not found. Skipping test.")
