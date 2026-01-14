@@ -1,23 +1,151 @@
 """
 Base Report Classes with Standard Formatting
 Provides common formatting utilities for all standard reports
+Refactored with improved architecture
 """
-import sqlite3
-from datetime import datetime
-from typing import Dict, List, Optional
-from model.report_framework import Report
+import os
+from typing import Dict, List, Optional, Generator
+from abc import ABC, abstractmethod
+
+from model.reports.db_manager import get_db_manager
+from model.reports.cache_manager import get_cache_manager, ReportCacheManager
+from model.reports.formatters import (
+    ReportFormatter, GSTCalculator,
+    format_currency, format_date, format_percentage, format_gst_rate
+)
 
 
-class StandardReport(Report):
+class BaseReport(ABC):
     """
-    Base class for all standard reports with PDF-matching formatting
-    Provides common utilities for headers, footers, and number formatting
+    Abstract base class for all reports.
+
+    Features:
+    - Database connection management via context manager
+    - Smart caching with version and data-hash invalidation
+    - Unified formatting utilities
+    - Support for large dataset pagination
+    """
+
+    # Class-level configuration
+    CHUNK_SIZE = 1000  # For paginated queries
+
+    def __init__(self, db_path: str, report_name: str, description: str = ""):
+        """
+        Initialize base report.
+
+        Args:
+            db_path: Path to SQLite database
+            report_name: Display name for the report
+            description: Optional description
+        """
+        self.db_path = db_path
+        self.report_name = report_name
+        self.description = description
+        self.parameters = {}
+        self.results = None
+        self.created_at = None
+
+        # Initialize managers
+        self._db_manager = get_db_manager(db_path)
+        cache_dir = os.path.join(os.path.dirname(db_path), "reports", "cache")
+        self._cache_manager = (get_cache_manager(cache_dir) or
+                               ReportCacheManager(cache_dir))
+
+    def set_parameter(self, name: str, value) -> None:
+        """Set a report parameter"""
+        self.parameters[name] = value
+
+    def get_parameter(self, name: str, default=None):
+        """Get a report parameter"""
+        return self.parameters.get(name, default)
+
+    @abstractmethod
+    def generate(self) -> Dict:
+        """Generate the report - must be implemented by subclasses"""
+        pass
+
+    def get_results(self) -> Optional[Dict]:
+        """Get the report results"""
+        return self.results
+
+    def _get_cache_key(self) -> str:
+        """Generate cache key including data hash"""
+        data_hash = self._get_data_hash()
+        return self._cache_manager.get_cache_key(
+            self.report_name,
+            self.parameters,
+            data_hash
+        )
+
+    def _get_data_hash(self) -> Optional[str]:
+        """
+        Get hash of underlying data for cache invalidation.
+        Override in subclasses if needed.
+        """
+        date_from = self.parameters.get('date_from')
+        date_to = self.parameters.get('date_to')
+        account_id = self.parameters.get('account_id')
+
+        if date_from and date_to:
+            return self._db_manager.get_data_hash(
+                date_from, date_to, account_id
+            )
+        return None
+
+    def save_to_cache(self) -> bool:
+        """Save report results to cache"""
+        if not self.results:
+            return False
+
+        cache_key = self._get_cache_key()
+        return self._cache_manager.save(
+            cache_key,
+            self.report_name,
+            self.parameters,
+            self.results,
+            self._get_data_hash()
+        )
+
+    def load_from_cache(self) -> bool:
+        """Load report results from cache"""
+        cache_key = self._get_cache_key()
+        current_hash = self._get_data_hash()
+
+        results = self._cache_manager.get_results(cache_key, current_hash)
+        if results:
+            self.results = results
+            return True
+        return False
+
+    def clear_cache(self) -> bool:
+        """Clear cache for this report"""
+        cache_key = self._get_cache_key()
+        return self._cache_manager.delete(cache_key)
+
+    # Formatting methods (delegate to ReportFormatter)
+    def format_currency(self, amount: float) -> str:
+        return format_currency(amount)
+
+    def format_percentage(self, value: float) -> str:
+        return format_percentage(value)
+
+    def format_date(self, date_str: str) -> str:
+        return format_date(date_str)
+
+    def format_gst_rate(self, gst_percentage: float) -> str:
+        return format_gst_rate(gst_percentage)
+
+
+class StandardReport(BaseReport):
+    """
+    Base class for all standard reports with date range and account filtering.
     """
 
     def __init__(self, db_path: str, report_name: str, date_from: str,
                  date_to: str, account_id: Optional[int] = None,
                  description: str = ""):
         super().__init__(db_path, report_name, description)
+
         self.date_from = date_from
         self.date_to = date_to
         self.account_id = account_id
@@ -28,71 +156,14 @@ class StandardReport(Report):
         if account_id:
             self.set_parameter('account_id', account_id)
 
-    def _get_connection(self):
-        """Get a database connection with proper settings"""
-        conn = sqlite3.connect(self.db_path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-        cursor.execute("PRAGMA busy_timeout = 10000")
-        cursor.execute("PRAGMA foreign_keys = ON")
-
-        # Ensure GST view exists
-        self._ensure_gst_view_exists(cursor)
-
-        return conn, cursor
-
-    def _ensure_gst_view_exists(self, cursor):
-        """Ensure v_transaction_gst view exists"""
-        try:
-            # Check if view exists
-            cursor.execute("""
-                SELECT name FROM sqlite_master
-                WHERE type='view' AND name='v_transaction_gst'
-            """)
-
-            if not cursor.fetchone():
-                # Create the view
-                cursor.execute("""
-                    CREATE VIEW IF NOT EXISTS v_transaction_gst AS
-                    SELECT
-                        t.id AS transaction_id,
-                        t.date,
-                        t.description,
-                        t.amount AS gross_amount,
-                        t.type,
-                        t.account_id,
-                        c.id AS category_id,
-                        c.name AS category_name,
-                        c.type AS category_type,
-                        COALESCE(c.gst_percentage, 0.0) AS gst_percentage,
-                        CASE
-                            WHEN COALESCE(c.gst_percentage, 0.0) > 0
-                            THEN ROUND(t.amount * (c.gst_percentage / (100.0 + c.gst_percentage)), 2)
-                            ELSE 0.0
-                        END AS gst_amount,
-                        CASE
-                            WHEN COALESCE(c.gst_percentage, 0.0) > 0
-                            THEN ROUND(t.amount - (t.amount * (c.gst_percentage / (100.0 + c.gst_percentage))), 2)
-                            ELSE t.amount
-                        END AS net_amount
-                    FROM transactions t
-                    LEFT JOIN categories c ON t.category_id = c.id
-                """)
-                cursor.connection.commit()
-        except sqlite3.Error:
-            # View already exists or other error, continue
-            pass
-
     def get_company_name(self) -> str:
         """Get company name from database metadata"""
         try:
-            conn, cursor = self._get_connection()
-            cursor.execute("SELECT value FROM metadata WHERE key = 'company_name' LIMIT 1")
-            row = cursor.fetchone()
-            conn.close()
-
-            if row:
-                return row['value']
+            query = """SELECT value FROM metadata
+                       WHERE key = 'company_name' LIMIT 1"""
+            results = self._db_manager.execute_query(query)
+            if results:
+                return results[0]['value']
             return "Company Name"
         except Exception:
             return "Company Name"
@@ -100,10 +171,9 @@ class StandardReport(Report):
     def get_company_info(self) -> Dict:
         """Get complete company information"""
         try:
-            conn, cursor = self._get_connection()
-            cursor.execute("SELECT key, value FROM metadata")
-            metadata = {row['key']: row['value'] for row in cursor.fetchall()}
-            conn.close()
+            query = "SELECT key, value FROM metadata"
+            results = self._db_manager.execute_query(query)
+            metadata = {row['key']: row['value'] for row in results}
 
             return {
                 'company_name': metadata.get('company_name', 'Company Name'),
@@ -121,13 +191,10 @@ class StandardReport(Report):
             return "*** ALL ***"
 
         try:
-            conn, cursor = self._get_connection()
-            cursor.execute("SELECT name FROM accounts WHERE id = ?", (self.account_id,))
-            row = cursor.fetchone()
-            conn.close()
-
-            if row:
-                return row['name']
+            query = "SELECT name FROM accounts WHERE id = ?"
+            results = self._db_manager.execute_query(query, (self.account_id,))
+            if results:
+                return results[0]['name']
             return "*** ALL ***"
         except Exception:
             return "*** ALL ***"
@@ -138,167 +205,43 @@ class StandardReport(Report):
             return "*** ALL ***"
 
         try:
-            conn, cursor = self._get_connection()
-            cursor.execute("SELECT account_number FROM accounts WHERE id = ?", (self.account_id,))
-            row = cursor.fetchone()
-            conn.close()
-
-            if row and row['account_number']:
-                return row['account_number']
+            query = "SELECT account_number FROM accounts WHERE id = ?"
+            results = self._db_manager.execute_query(query, (self.account_id,))
+            if results and results[0]['account_number']:
+                return results[0]['account_number']
             return "*** ALL ***"
         except Exception:
             return "*** ALL ***"
 
     def format_header(self) -> Dict:
-        """
-        Standard header format matching PDF samples
-        Returns dict with header components
-        """
+        """Generate standard header matching PDF samples"""
         company_name = self.get_company_name()
         account_display = self.get_account_number()
 
-        return {
-            'title': f"{company_name} - {self.report_name}",
-            'account': account_display,
-            'date_from': self.date_from,
-            'date_to': self.date_to,
-            'account_label': "Account:"
-        }
+        return ReportFormatter.format_header(
+            company_name, self.report_name,
+            account_display, self.date_from, self.date_to
+        )
 
-    def format_footer(self, page_num: int, total_pages: int) -> Dict:
-        """
-        Standard footer format matching PDF samples
-        Returns dict with footer components
-        """
-        return {
-            'page_text': f"Page {page_num} of {total_pages}",
-            'printed_text': f"Printed {datetime.now().strftime('%d/%m/%Y')}"
-        }
+    def format_footer(self, page_num: int = 1, total_pages: int = 1) -> Dict:
+        """Generate standard footer matching PDF samples"""
+        return ReportFormatter.format_footer(page_num, total_pages)
 
-    def format_currency(self, amount: float) -> str:
-        """
-        Format as currency matching PDF samples
-        Examples: 16,789.85 or (610.24) for negative
-        """
-        if amount < 0:
-            return f"({abs(amount):,.2f})"
-        return f"{amount:,.2f}"
-
-    def format_percentage(self, value: float) -> str:
-        """
-        Format as percentage matching PDF samples
-        Example: 43%
-        """
-        return f"{int(value)}%"
-
-    def format_date(self, date_str: str) -> str:
-        """
-        Format date from YYYY-MM-DD to DD/MM/YYYY
-        """
-        try:
-            if '/' in date_str:
-                return date_str
-
-            date_obj = datetime.strptime(date_str, '%Y-%m-%d')
-            return date_obj.strftime('%d/%m/%Y')
-        except Exception:
-            return date_str
-
-    def format_date_short(self, date_str: str) -> str:
-        """
-        Format date from YYYY-MM-DD to DD/MM/YY (short year)
-        Example: 19/09/25
-        """
-        try:
-            if '/' in date_str:
-                # Already formatted, convert to short year
-                parts = date_str.split('/')
-                if len(parts) == 3 and len(parts[2]) == 4:
-                    return f"{parts[0]}/{parts[1]}/{parts[2][2:]}"
-                return date_str
-
-            date_obj = datetime.strptime(date_str, '%Y-%m-%d')
-            return date_obj.strftime('%d/%m/%y')
-        except Exception:
-            return date_str
-
-    def format_gst_rate(self, gst_percentage: float) -> str:
-        """
-        Format GST rate as percentage
-        Examples: 15%, 0%
-        """
-        return f"{int(gst_percentage)}%"
-
-    def calculate_running_balance(self, transactions: List[Dict],
-                                  initial_balance: float = 0.0) -> List[Dict]:
-        """
-        Add running balance to transaction list
-        """
-        balance = initial_balance
-
-        for transaction in transactions:
-            # Add income
-            if transaction.get('net_income'):
-                balance += transaction['net_income']
-            # Subtract expense
-            if transaction.get('net_expense'):
-                balance -= transaction['net_expense']
-
-            transaction['balance'] = balance
-
-        return transactions
-
-    def group_by_category(self, transactions: List[Dict]) -> Dict[str, List[Dict]]:
-        """
-        Group transactions by category
-        Returns dict with category names as keys
-        """
-        grouped = {}
-
-        for transaction in transactions:
-            category = transaction.get('category_name', 'Uncategorized')
-            if category not in grouped:
-                grouped[category] = []
-            grouped[category].append(transaction)
-
-        return grouped
-
-    def calculate_subtotal(self, transactions: List[Dict],
-                          field: str) -> float:
-        """
-        Calculate subtotal for a specific field in transaction list
-        """
-        return sum(t.get(field, 0.0) for t in transactions)
-
-    def get_gst_on_amount(self, amount: float, gst_percentage: float) -> float:
-        """
-        Calculate GST amount from gross amount (GST-inclusive)
-        Formula: GST = Amount × (GST% / (100 + GST%))
-        """
-        if gst_percentage <= 0:
-            return 0.0
-
-        gst_amount = amount * (gst_percentage / (100 + gst_percentage))
-        return round(gst_amount, 2)
-
-    def get_net_amount(self, gross_amount: float, gst_amount: float) -> float:
-        """
-        Calculate net amount (excluding GST)
-        Formula: Net = Gross - GST
-        """
-        return round(gross_amount - gst_amount, 2)
+    def get_transaction_count(self) -> int:
+        """Get count of transactions for the report period"""
+        return self._db_manager.get_transaction_count(
+            self.date_from, self.date_to, self.account_id
+        )
 
 
 class IncomeExpenseReport(StandardReport):
     """
-    Base class for reports that deal with income and expenses
-    (Profit & Loss, Detailed Report, etc.)
+    Base class for reports that deal with income and expenses.
+    (Profit & Loss, Detailed Report, Trial Balance, etc.)
     """
 
     def query_income_by_category(self) -> List[Dict]:
         """Query income transactions grouped by category"""
-        conn, cursor = self._get_connection()
-
         query = """
             SELECT
                 c.name AS category_name,
@@ -320,16 +263,10 @@ class IncomeExpenseReport(StandardReport):
 
         query += " GROUP BY c.name, c.gst_percentage ORDER BY c.name"
 
-        cursor.execute(query, params)
-        results = [dict(row) for row in cursor.fetchall()]
-        conn.close()
-
-        return results
+        return self._db_manager.execute_query(query, tuple(params))
 
     def query_expense_by_category(self) -> List[Dict]:
         """Query expense transactions grouped by category"""
-        conn, cursor = self._get_connection()
-
         query = """
             SELECT
                 c.name AS category_name,
@@ -351,16 +288,10 @@ class IncomeExpenseReport(StandardReport):
 
         query += " GROUP BY c.name, c.gst_percentage ORDER BY c.name"
 
-        cursor.execute(query, params)
-        results = [dict(row) for row in cursor.fetchall()]
-        conn.close()
-
-        return results
+        return self._db_manager.execute_query(query, tuple(params))
 
     def query_balance_sheet_transactions(self) -> List[Dict]:
         """Query balance sheet transactions (not income/expense)"""
-        conn, cursor = self._get_connection()
-
         query = """
             SELECT
                 c.name AS category_name,
@@ -380,8 +311,75 @@ class IncomeExpenseReport(StandardReport):
 
         query += " GROUP BY c.name, c.type ORDER BY c.name"
 
-        cursor.execute(query, params)
-        results = [dict(row) for row in cursor.fetchall()]
-        conn.close()
+        return self._db_manager.execute_query(query, tuple(params))
 
-        return results
+    def query_all_transactions_chunked(self, chunk_size: int = None
+                                       ) -> Generator[List[Dict], None, None]:
+        """
+        Query all transactions in chunks for memory efficiency.
+
+        Yields:
+            Lists of transaction dicts (chunk_size at a time)
+        """
+        if chunk_size is None:
+            chunk_size = self.CHUNK_SIZE
+
+        query = """
+            SELECT
+                v.date, v.description, v.type, v.category_name,
+                v.gst_percentage, v.gross_amount, v.gst_amount, v.net_amount,
+                v.account_id
+            FROM v_transaction_gst v
+            WHERE v.date >= ? AND v.date <= ?
+        """
+        params = [self.date_from, self.date_to]
+
+        if self.account_id:
+            query += " AND v.account_id = ?"
+            params.append(self.account_id)
+
+        query += " ORDER BY v.type, v.category_name, v.date"
+
+        yield from self._db_manager.execute_chunked(
+            query, tuple(params), chunk_size
+        )
+
+    def calculate_running_balance(self, transactions: List[Dict],
+                                  initial_balance: float = 0.0) -> List[Dict]:
+        """Add running balance to transaction list"""
+        balance = initial_balance
+
+        for transaction in transactions:
+            if transaction.get('net_income'):
+                balance += transaction['net_income']
+            if transaction.get('net_expense'):
+                balance -= transaction['net_expense']
+            transaction['balance'] = balance
+
+        return transactions
+
+    def group_by_category(self,
+                          transactions: List[Dict]) -> Dict[str, List[Dict]]:
+        """Group transactions by category"""
+        grouped = {}
+
+        for transaction in transactions:
+            category = transaction.get('category_name', 'Uncategorized')
+            category = category or 'Uncategorized'
+            if category not in grouped:
+                grouped[category] = []
+            grouped[category].append(transaction)
+
+        return grouped
+
+    def calculate_subtotal(self,
+                           transactions: List[Dict], field: str) -> float:
+        """Calculate subtotal for a specific field"""
+        return sum(t.get(field, 0.0) or 0.0 for t in transactions)
+
+    # GST calculations (delegate to GSTCalculator)
+    def get_gst_on_amount(self, amount: float, gst_percentage: float) -> float:
+        return GSTCalculator.calculate_gst_from_gross(amount, gst_percentage)
+
+    def get_net_amount(self, gross_amount: float, gst_amount: float) -> float:
+        return round(gross_amount - gst_amount, 2)

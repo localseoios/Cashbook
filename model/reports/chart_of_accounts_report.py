@@ -13,7 +13,7 @@ class ChartOfAccountsReport(StandardReport):
     """
 
     def __init__(self, db_path: str, **kwargs):
-        # This report doesn't need date range, but we accept it for consistency
+        # This report doesn't need date range, but we accept for consistency
         super().__init__(
             db_path=db_path,
             report_name="Category List",
@@ -45,9 +45,7 @@ class ChartOfAccountsReport(StandardReport):
         return self.results
 
     def _query_all_categories(self) -> List[Dict]:
-        """Query all categories with their GST rates"""
-        conn, cursor = self._get_connection()
-
+        """Query all categories with their GST rates using db_manager"""
         query = """
             SELECT
                 id, name, type,
@@ -55,12 +53,7 @@ class ChartOfAccountsReport(StandardReport):
             FROM categories
             ORDER BY type, name
         """
-
-        cursor.execute(query)
-        results = [dict(row) for row in cursor.fetchall()]
-        conn.close()
-
-        return results
+        return self._db_manager.execute_query(query)
 
     def _group_by_type(self, categories: List[Dict]) -> Dict:
         """Group categories by type"""
