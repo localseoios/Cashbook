@@ -15,6 +15,37 @@ class GSTManager:
         self.db_path = db_path
         self.calculator = GSTCalculator(db_path)
 
+    def _ensure_gst_view(self, conn):
+        """Ensure v_transaction_gst view exists"""
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE VIEW IF NOT EXISTS v_transaction_gst AS
+            SELECT
+                t.id as transaction_id,
+                t.account_id,
+                t.date,
+                t.description,
+                t.amount as gross_amount,
+                t.type,
+                t.category_id,
+                c.name as category_name,
+                COALESCE(c.gst_percentage, 15) as gst_percentage,
+                CASE
+                    WHEN COALESCE(c.gst_percentage, 15) > 0
+                    THEN ROUND(t.amount * COALESCE(c.gst_percentage, 15)
+                         / (100 + COALESCE(c.gst_percentage, 15)), 2)
+                    ELSE 0
+                END as gst_amount,
+                CASE
+                    WHEN COALESCE(c.gst_percentage, 15) > 0
+                    THEN ROUND(t.amount * 100
+                         / (100 + COALESCE(c.gst_percentage, 15)), 2)
+                    ELSE t.amount
+                END as net_amount
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+        """)
+
     def calculate_transaction_gst(self, transaction_id: int,
                                  use_cache: bool = True) -> Optional[Dict]:
         """
@@ -56,9 +87,14 @@ class GSTManager:
         Returns:
             Dictionary with NZ GST Return boxes and detailed breakdown
         """
+        conn = None
         try:
             conn = sqlite3.connect(self.db_path, timeout=30)
             conn.row_factory = sqlite3.Row
+
+            # Ensure the GST view exists
+            self._ensure_gst_view(conn)
+
             cursor = conn.cursor()
 
             # Build query

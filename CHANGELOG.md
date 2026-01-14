@@ -1,5 +1,63 @@
 # Cashbook Application Update Log
 
+## January 14, 2026 - Version 3.23.0
+
+### GST Return Report - NZ IR372 Format Implementation
+
+**NEW: Complete IR372 GST Return Format**
+- Page 1: GST Return Summary matching official NZ IR372 form
+- Page 2: Detailed transaction listing with GST breakdown
+- Professional PDF export with two-page layout
+
+**GST Return Summary (Page 1)**
+- Company header: Account, Company Name, GST Registration Number
+- Period display with From/To dates
+- "PAYMENTS BASIS" label (configurable)
+- Full IR372 box descriptions:
+  - Box 5: Total sales and income (including GST and zero rated)
+  - Box 6: Zero rated supplies included in Box 5
+  - Box 7: Box 5 minus Box 6
+  - Box 8: GST on sales (3/23 formula)
+  - Box 9: Adjustments from calculation sheet
+  - Box 10: Total GST collected on sales and income
+  - Box 11: Total purchases and expenses (including GST)
+  - Box 12: GST on purchases (3/23 formula)
+  - Box 13: Credit adjustments from calculation sheet
+  - Box 14: Total GST credit for purchases and expenses
+  - Box 15: Net GST (to pay or refund)
+
+**Detailed Report (Page 2)**
+- Header with Account and date range
+- Transaction table columns:
+  - Date
+  - Details (transaction description)
+  - GST Rate (0%, 15%)
+  - Income GST (Box 8)
+  - Expense GST (Box 12)
+  - Zero Rated Inc (Box 6)
+- Totals row with column sums
+- Footer notes about GST return items
+
+**Technical Improvements**
+- Added `_ensure_gst_view()` method to create v_transaction_gst view on demand
+- Fixed `conn` variable bug (UnboundLocalError) in generate() methods
+- Proper error handling with `conn = None` initialization before try block
+- Company info fetched from metadata table (company_name, company_trd_no, gst_basis)
+
+**PDF Export Enhancements**
+- Two-page professional layout
+- Proper table formatting with alternating row colors
+- Color-coded GST status (red for "to pay", green for "refund")
+- Page break between summary and detailed report
+- Footer notes in grey italic
+
+**Files Modified**:
+- `model/gst_report.py` - Added company info, detailed report, ensure_gst_view
+- `model/gst_manager.py` - Added _ensure_gst_view(), fixed conn variable bug
+- `view/reports_main_frame.py` - Updated _format_gst_return() and _build_pdf_gst_return()
+
+---
+
 ## January 14, 2026 - Version 3.22.0
 
 ### Reports System Architecture Overhaul

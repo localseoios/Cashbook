@@ -832,86 +832,295 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", f"Page 1 of 1\t\t\t\tPrinted: {printed}\n", "footer")
 
     def _format_gst_return(self, results: dict):
-        """Format GST Return Report with clean tab-based layout"""
+        """Format GST Return Report matching NZ IR372 format exactly"""
         summary = results.get('summary', {})
         boxes = summary.get('boxes', {})
         period = results.get('period', {})
+        company = results.get('company_info', {})
+        account = results.get('account_display', '*** ALL ***')
 
-        self.info_label.configure(text="GST Return based on NZ IR372 format.", foreground=self.colors['info'])
+        self.info_label.configure(
+            text="GST Return based on NZ IR372 format.",
+            foreground=self.colors['info']
+        )
 
-        # Configure tabs for GST report
-        self.report_text.configure(tabs=('80', '420', '500'))
+        # Configure tabs for GST report - matching PDF layout
+        self.report_text.configure(tabs=('50', '380', '420', '500'))
 
-        # === HEADER ===
-        self.report_text.insert("end", "GST Return Report\n", "title")
-        date_from = self._format_date(period.get('from', ''))
-        date_to = self._format_date(period.get('to', ''))
-        self.report_text.insert("end", f"Period: {date_from} to {date_to}\n", "header")
+        # === PAGE 1 HEADER - Match IR372 format ===
+        self.report_text.insert("end", "GST Return\n", "title")
         self.report_text.insert("end", "\n")
 
-        # === SALES AND INCOME ===
-        self.report_text.insert("end", "GST ON SALES AND INCOME\n", "section")
+        # Company and Account info (right-aligned style)
+        company_name = company.get('company_name', 'Company Name')
+        gst_number = company.get('gst_number', '')
+        gst_basis = company.get('gst_basis', 'Payments')
+
+        self.report_text.insert("end", f"Account\t\t\t{account}\n", "header")
+        if gst_number:
+            self.report_text.insert(
+                "end", f"{gst_number} {company_name}\n", "header"
+            )
+        else:
+            self.report_text.insert("end", f"{company_name}\n", "header")
+
+        self.report_text.insert("end", "\n")
+        self.report_text.insert(
+            "end", f"GST Registration Number\t\t1\t{gst_number}\n", "data"
+        )
+
+        date_from = self._format_date(period.get('from', ''))
+        date_to = self._format_date(period.get('to', ''))
+        self.report_text.insert(
+            "end", f"From\t{date_from}\t2\tTo  {date_to}\n", "data"
+        )
+        self.report_text.insert("end", "\n")
+
+        # === PAYMENTS BASIS ===
+        self.report_text.insert(
+            "end", f"{gst_basis.upper()} BASIS\n", "section"
+        )
         self.report_text.insert("end", "-" * 70 + "\n", "separator")
 
-        sales_boxes = [
-            ("Box 5", "Total sales and income (including GST)", boxes.get('box_5', 0)),
-            ("Box 6", "Zero rated supplies", boxes.get('box_6', 0)),
-            ("Box 7", "Subtract Box 6 from Box 5", boxes.get('box_7', 0)),
-            ("Box 8", "GST on sales (Box 7 x 3/23)", boxes.get('box_8', 0)),
-            ("Box 9", "Adjustments", boxes.get('box_9', 0)),
-            ("Box 10", "Total GST collected", boxes.get('box_10', 0)),
-        ]
+        # === GOODS AND SERVICES TAX ON SALES AND INCOME ===
+        self.report_text.insert(
+            "end", "Goods and services\n", "section"
+        )
+        self.report_text.insert(
+            "end", "tax on your sales\n", "section"
+        )
+        self.report_text.insert("end", "and income\n", "section")
+        self.report_text.insert("end", "\n")
 
-        for box_num, desc, value in sales_boxes:
-            self.report_text.insert("end", f"  {box_num}\t{desc}\t{value:,.2f}\n", "data")
+        # Box descriptions matching IR372 exactly
+        b5 = boxes.get('box_5', 0)
+        self.report_text.insert(
+            "end",
+            f"Total sales and income for the period (including\n",
+            "data"
+        )
+        self.report_text.insert(
+            "end",
+            f"GST and any zero rated supplies)\t\t5\t{b5:,.2f}\n",
+            "data"
+        )
 
-        # === PURCHASES AND EXPENSES ===
-        self.report_text.insert("end", "\nGST ON PURCHASES AND EXPENSES\n", "section")
+        b6 = boxes.get('box_6', 0)
+        self.report_text.insert(
+            "end",
+            f"Zero rated supplies included in Box 5\t\t6\t{b6:,.2f}\n",
+            "data"
+        )
+
+        b7 = boxes.get('box_7', 0)
+        self.report_text.insert(
+            "end",
+            f"Subtract Box 6 from Box 5 and enter the difference here"
+            f"\t7\t{b7:,.2f}\n",
+            "data"
+        )
+
+        b8 = boxes.get('box_8', 0)
+        self.report_text.insert(
+            "end",
+            f"Multiply the amount in Box 7 by three (3) then divide the\n",
+            "data"
+        )
+        self.report_text.insert(
+            "end",
+            f"result by twenty-three (23)\t\t8\t{b8:,.2f}\n",
+            "data"
+        )
+
+        b9 = boxes.get('box_9', 0)
+        self.report_text.insert(
+            "end",
+            f"Adjustments from your calculation sheet\t\t9\t{b9:,.2f}\n",
+            "data"
+        )
+
+        b10 = boxes.get('box_10', 0)
+        self.report_text.insert(
+            "end",
+            f"Add Box 8 and Box 9. This is your total GST collected on\n",
+            "data"
+        )
+        self.report_text.insert(
+            "end",
+            f"sales and income.\t\t10\t{b10:,.2f}\n",
+            "data"
+        )
+
+        self.report_text.insert("end", "\n")
         self.report_text.insert("end", "-" * 70 + "\n", "separator")
 
-        purchase_boxes = [
-            ("Box 11", "Total purchases and expenses (including GST)", boxes.get('box_11', 0)),
-            ("Box 12", "GST on purchases (Box 11 x 3/23)", boxes.get('box_12', 0)),
-            ("Box 13", "Credit adjustments", boxes.get('box_13', 0)),
-            ("Box 14", "Total GST credit", boxes.get('box_14', 0)),
-        ]
+        # === GOODS AND SERVICES TAX ON PURCHASES AND EXPENSES ===
+        self.report_text.insert(
+            "end", "Goods and services\n", "section"
+        )
+        self.report_text.insert(
+            "end", "tax on your\n", "section"
+        )
+        self.report_text.insert(
+            "end", "purchases and\n", "section"
+        )
+        self.report_text.insert("end", "expenses\n", "section")
+        self.report_text.insert("end", "\n")
 
-        for box_num, desc, value in purchase_boxes:
-            self.report_text.insert("end", f"  {box_num}\t{desc}\t{value:,.2f}\n", "data")
+        b11 = boxes.get('box_11', 0)
+        self.report_text.insert(
+            "end",
+            f"Total purchases and expenses (including GST) for which\n",
+            "data"
+        )
+        self.report_text.insert(
+            "end",
+            f"tax invoicing requirements have been met, excluding any\n",
+            "data"
+        )
+        self.report_text.insert(
+            "end",
+            f"imported goods\t\t11\t{b11:,.2f}\n",
+            "data"
+        )
 
-        # === GST RESULT ===
-        self.report_text.insert("end", "\nGST RESULT\n", "section")
-        self.report_text.insert("end", "=" * 70 + "\n", "separator")
+        b12 = boxes.get('box_12', 0)
+        self.report_text.insert(
+            "end",
+            f"Multiply the amount in Box 11 by three (3) then divide the\n",
+            "data"
+        )
+        self.report_text.insert(
+            "end",
+            f"result by twenty-three (23)\t\t12\t{b12:,.2f}\n",
+            "data"
+        )
 
-        gst_amount = boxes.get('box_15', 0)
-        gst_status = "GST Refund Due" if gst_amount <= 0 else "GST Payable"
-        tag = "profit" if gst_amount <= 0 else "loss"
+        b13 = boxes.get('box_13', 0)
+        self.report_text.insert(
+            "end",
+            f"Credit adjustments from your calculation sheet"
+            f"\t\t13\t{b13:,.2f}\n",
+            "data"
+        )
 
-        self.report_text.insert("end", f"  Box 15\t{gst_status}\t{abs(gst_amount):,.2f}\n", tag)
+        b14 = boxes.get('box_14', 0)
+        self.report_text.insert(
+            "end",
+            f"Add Box 12 and Box 13. This is your total GST credit for\n",
+            "data"
+        )
+        self.report_text.insert(
+            "end",
+            f"purchases and expenses\t\t14\t{b14:,.2f}\n",
+            "data"
+        )
 
-        # === GST BY CATEGORY ===
-        by_category = results.get('by_category', [])
-        if by_category:
-            self.report_text.insert("end", "\n\nGST BY CATEGORY\n", "section")
-            self.report_text.insert("end", "-" * 70 + "\n", "separator")
+        b15 = boxes.get('box_15', 0)
+        self.report_text.insert(
+            "end",
+            f"Print the difference between Box 10 and Box 14 here"
+            f"\t15\t{abs(b15):,.2f}\n",
+            "data"
+        )
 
-            # Reset tabs for category table
-            self.report_text.configure(tabs=('250', '320', '400', '500'))
-            self.report_text.insert("end", "Category\tType\tGST %\tTotal GST\n", "column_header")
-            self.report_text.insert("end", "-" * 70 + "\n", "separator")
+        # GST Status
+        gst_status = "GST to pay" if b15 > 0 else "GST refund"
+        tag = "loss" if b15 > 0 else "profit"
+        self.report_text.insert("end", f"\t\t\t{gst_status}\n", tag)
 
-            for cat in by_category:
-                cat_name = (cat['category_name'] or 'Uncategorized')[:28]
-                cat_type = cat['type']
-                gst_pct = f"{cat['gst_percentage']:.0f}%"
-                total_gst = f"{cat['total_gst']:,.2f}"
-                self.report_text.insert("end", f"  {cat_name}\t{cat_type}\t{gst_pct}\t{total_gst}\n", "data")
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "-" * 70 + "\n", "separator")
+
+        # === PAGE 2 - DETAILED REPORT ===
+        self.report_text.insert("end", "\n\n")
+        self.report_text.insert(
+            "end",
+            f"{gst_basis} Basis GST Return - Detailed Report\n",
+            "title"
+        )
+        self.report_text.insert("end", "\n")
+        self.report_text.insert(
+            "end", f"Account:\t{account}\t\tFrom :\t{date_from}\n", "header"
+        )
+        self.report_text.insert(
+            "end", f"\t\t\tTo :\t{date_to}\n", "header"
+        )
+        self.report_text.insert("end", "\n")
+
+        # Configure tabs for detailed table
+        self.report_text.configure(tabs=('80', '300', '360', '420', '490', '560'))
+
+        # Column headers for detailed report
+        self.report_text.insert("end", "-" * 75 + "\n", "separator")
+        self.report_text.insert(
+            "end",
+            "Date\tDetails\tGST\tIncome GST\tExpense GST\tZero Rated\n",
+            "column_header"
+        )
+        self.report_text.insert(
+            "end",
+            "\t\tRate\t(Box 8)\t(Box 12)\tInc (Box 6)\n",
+            "column_header"
+        )
+        self.report_text.insert("end", "-" * 75 + "\n", "separator")
+
+        # Transaction details
+        detailed = results.get('detailed_report', [])
+        for row in detailed:
+            date_str = self._format_date(row.get('date', ''))
+            details = (row.get('details', '') or '')[:40]
+            gst_rate = row.get('gst_rate', '15%')
+            income_gst = row.get('income_gst', 0)
+            expense_gst = row.get('expense_gst', 0)
+            zero_rated = row.get('zero_rated', 0)
+
+            inc_str = f"{income_gst:,.2f}" if income_gst else "0.00"
+            exp_str = f"{expense_gst:,.2f}" if expense_gst else "0.00"
+            zero_str = f"{zero_rated:,.2f}" if zero_rated else "0.00"
+
+            self.report_text.insert(
+                "end",
+                f"{date_str}\t{details}\t{gst_rate}\t{inc_str}\t{exp_str}"
+                f"\t{zero_str}\n",
+                "data"
+            )
+
+        # Totals row
+        self.report_text.insert("end", "-" * 75 + "\n", "separator")
+        totals = results.get('detailed_totals', {})
+        t_income = totals.get('income_gst', b8)
+        t_expense = totals.get('expense_gst', b12)
+        t_zero = totals.get('zero_rated', b6)
+
+        self.report_text.insert(
+            "end",
+            f"Totals\t\t\t{t_income:,.2f}\t{t_expense:,.2f}\t{t_zero:,.2f}\n",
+            "total"
+        )
+        self.report_text.insert("end", "=" * 75 + "\n", "separator")
+
+        # Notes
+        self.report_text.insert("end", "\n")
+        self.report_text.insert(
+            "end",
+            "Only those items which affect the GST return are shown.\n",
+            "footer"
+        )
+        self.report_text.insert(
+            "end",
+            "All the other values shown on the GST return are derived "
+            "from these values.\n",
+            "footer"
+        )
 
         # === FOOTER ===
-        self.report_text.insert("end", "\n\n")
-        self.report_text.insert("end", "-" * 70 + "\n", "separator")
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "-" * 75 + "\n", "separator")
         printed = datetime.now().strftime('%d/%m/%Y')
-        self.report_text.insert("end", f"Page 1 of 1\t\t\tPrinted: {printed}\n", "footer")
+        self.report_text.insert(
+            "end", f"Page 1 of 2\t\t\t\tPrinted: {printed}\n", "footer"
+        )
 
     def _format_trial_balance(self, results: dict):
         """Format Trial Balance Report with clean tab-based layout"""
@@ -1444,52 +1653,248 @@ class ReportsMainFrame(ttk.Frame):
         return elements
 
     def _build_pdf_gst_return(self, results, elements, title_style, header_style, styles):
-        """Build GST Return PDF content"""
+        """Build GST Return PDF content matching NZ IR372 format"""
         from reportlab.lib import colors
-        from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
+        from reportlab.platypus import Table, TableStyle, Paragraph, Spacer, PageBreak
+        from reportlab.lib.styles import ParagraphStyle
 
         summary = results.get('summary', {})
         boxes = summary.get('boxes', {})
         period = results.get('period', {})
+        company = results.get('company_info', {})
+        account = results.get('account_display', '*** ALL ***')
 
-        elements.append(Paragraph("GST Return Report", title_style))
-        elements.append(Paragraph(f"Period: {self._format_date(period.get('from', ''))} to {self._format_date(period.get('to', ''))}", header_style))
+        # Company info
+        company_name = company.get('company_name', 'Company Name')
+        gst_number = company.get('gst_number', '')
+        gst_basis = company.get('gst_basis', 'Payments')
+
+        date_from = self._format_date(period.get('from', ''))
+        date_to = self._format_date(period.get('to', ''))
+
+        # === PAGE 1: GST RETURN SUMMARY ===
+        elements.append(Paragraph("GST Return", title_style))
+        elements.append(Spacer(1, 6))
+
+        # Header info table
+        header_data = [
+            ['Account:', account],
+            ['Company:', f"{gst_number} {company_name}" if gst_number else company_name],
+            ['GST Registration Number:', gst_number],
+            ['Period:', f"{date_from} to {date_to}"],
+        ]
+        header_table = Table(header_data, colWidths=[150, 300])
+        header_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        elements.append(header_table)
         elements.append(Spacer(1, 12))
 
-        # Build table data
-        data = [
-            ['GOODS AND SERVICES TAX ON SALES AND INCOME', ''],
-            ['Box 5: Total sales and income (including GST)', f"${boxes.get('box_5', 0):,.2f}"],
-            ['Box 6: Zero rated supplies', f"${boxes.get('box_6', 0):,.2f}"],
-            ['Box 7: Subtract Box 6 from Box 5', f"${boxes.get('box_7', 0):,.2f}"],
-            ['Box 8: GST on sales (Box 7 x 3/23)', f"${boxes.get('box_8', 0):,.2f}"],
-            ['Box 9: Adjustments', f"${boxes.get('box_9', 0):,.2f}"],
-            ['Box 10: Total GST collected', f"${boxes.get('box_10', 0):,.2f}"],
-            ['', ''],
-            ['GOODS AND SERVICES TAX ON PURCHASES AND EXPENSES', ''],
-            ['Box 11: Total purchases and expenses (including GST)', f"${boxes.get('box_11', 0):,.2f}"],
-            ['Box 12: GST on purchases (Box 11 x 3/23)', f"${boxes.get('box_12', 0):,.2f}"],
-            ['Box 13: Credit adjustments', f"${boxes.get('box_13', 0):,.2f}"],
-            ['Box 14: Total GST credit', f"${boxes.get('box_14', 0):,.2f}"],
-            ['', ''],
-            ['GST RESULT', ''],
-            ['Box 15: Net GST', f"${abs(boxes.get('box_15', 0)):,.2f}"],
+        # Basis label
+        elements.append(Paragraph(f"{gst_basis.upper()} BASIS", header_style))
+        elements.append(Spacer(1, 8))
+
+        # === SALES AND INCOME SECTION ===
+        elements.append(Paragraph("Goods and services tax on your sales and income",
+                                  header_style))
+        elements.append(Spacer(1, 6))
+
+        b5 = boxes.get('box_5', 0)
+        b6 = boxes.get('box_6', 0)
+        b7 = boxes.get('box_7', 0)
+        b8 = boxes.get('box_8', 0)
+        b9 = boxes.get('box_9', 0)
+        b10 = boxes.get('box_10', 0)
+
+        sales_data = [
+            ['Total sales and income for the period (including GST\n'
+             'and any zero rated supplies)', '5', f"${b5:,.2f}"],
+            ['Zero rated supplies included in Box 5', '6', f"${b6:,.2f}"],
+            ['Subtract Box 6 from Box 5 and enter the difference here', '7', f"${b7:,.2f}"],
+            ['Multiply the amount in Box 7 by three (3) then divide\n'
+             'the result by twenty-three (23)', '8', f"${b8:,.2f}"],
+            ['Adjustments from your calculation sheet', '9', f"${b9:,.2f}"],
+            ['Add Box 8 and Box 9. This is your total GST collected\n'
+             'on sales and income.', '10', f"${b10:,.2f}"],
         ]
 
-        table = Table(data, colWidths=[350, 100])
-        style = TableStyle([
+        sales_table = Table(sales_data, colWidths=[320, 30, 100])
+        sales_table.setStyle(TableStyle([
             ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-            ('FONTSIZE', (0, 0), (-1, -1), 10),
-            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ALIGN', (1, 0), (1, -1), 'CENTER'),
+            ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('LINEBELOW', (0, -1), (-1, -1), 0.5, colors.grey),
+        ]))
+        elements.append(sales_table)
+        elements.append(Spacer(1, 12))
+
+        # === PURCHASES AND EXPENSES SECTION ===
+        elements.append(Paragraph("Goods and services tax on your purchases and expenses",
+                                  header_style))
+        elements.append(Spacer(1, 6))
+
+        b11 = boxes.get('box_11', 0)
+        b12 = boxes.get('box_12', 0)
+        b13 = boxes.get('box_13', 0)
+        b14 = boxes.get('box_14', 0)
+
+        expense_data = [
+            ['Total purchases and expenses (including GST) for which\n'
+             'tax invoicing requirements have been met, excluding any\n'
+             'imported goods', '11', f"${b11:,.2f}"],
+            ['Multiply the amount in Box 11 by three (3) then divide\n'
+             'the result by twenty-three (23)', '12', f"${b12:,.2f}"],
+            ['Credit adjustments from your calculation sheet', '13', f"${b13:,.2f}"],
+            ['Add Box 12 and Box 13. This is your total GST credit\n'
+             'for purchases and expenses', '14', f"${b14:,.2f}"],
+        ]
+
+        expense_table = Table(expense_data, colWidths=[320, 30, 100])
+        expense_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ALIGN', (1, 0), (1, -1), 'CENTER'),
+            ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('LINEBELOW', (0, -1), (-1, -1), 0.5, colors.grey),
+        ]))
+        elements.append(expense_table)
+        elements.append(Spacer(1, 12))
+
+        # === GST RESULT ===
+        b15 = boxes.get('box_15', 0)
+        gst_status = "GST to pay" if b15 > 0 else ("GST refund" if b15 < 0 else "Nil")
+
+        result_data = [
+            ['Print the difference between Box 10 and Box 14 here', '15', f"${abs(b15):,.2f}"],
+            ['', '', gst_status],
+        ]
+
+        result_table = Table(result_data, colWidths=[320, 30, 100])
+        result_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ALIGN', (1, 0), (1, -1), 'CENTER'),
+            ('ALIGN', (2, 0), (2, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('FONTNAME', (0, 0), (0, 0), 'Helvetica-Bold'),
-            ('FONTNAME', (0, 8), (0, 8), 'Helvetica-Bold'),
-            ('FONTNAME', (0, 14), (0, 14), 'Helvetica-Bold'),
-            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-            ('TOPPADDING', (0, 0), (-1, -1), 4),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('FONTNAME', (2, 1), (2, 1), 'Helvetica-Bold'),
+            ('TEXTCOLOR', (2, 1), (2, 1),
+             colors.red if b15 > 0 else colors.green if b15 < 0 else colors.black),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+            ('LINEABOVE', (0, 0), (-1, 0), 1, colors.black),
+            ('LINEBELOW', (0, 0), (-1, 0), 1, colors.black),
+        ]))
+        elements.append(result_table)
+
+        # === PAGE 2: DETAILED REPORT ===
+        elements.append(PageBreak())
+        elements.append(Paragraph(f"{gst_basis} Basis GST Return - Detailed Report",
+                                  title_style))
+        elements.append(Spacer(1, 6))
+
+        # Detailed header
+        detail_header = [
+            ['Account:', account, 'From:', date_from],
+            ['', '', 'To:', date_to],
+        ]
+        detail_header_table = Table(detail_header, colWidths=[60, 200, 40, 150])
+        detail_header_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ]))
+        elements.append(detail_header_table)
+        elements.append(Spacer(1, 12))
+
+        # Transaction detail table
+        detail_data = [
+            ['Date', 'Details', 'GST\nRate', 'Income GST\n(Box 8)',
+             'Expense GST\n(Box 12)', 'Zero Rated\nInc (Box 6)'],
+        ]
+
+        detailed = results.get('detailed_report', [])
+        for row in detailed:
+            date_str = self._format_date(row.get('date', ''))
+            details = (row.get('details', '') or '')[:35]
+            gst_rate = row.get('gst_rate', '15%')
+            income_gst = row.get('income_gst', 0)
+            expense_gst = row.get('expense_gst', 0)
+            zero_rated = row.get('zero_rated', 0)
+
+            detail_data.append([
+                date_str,
+                details,
+                gst_rate,
+                f"${income_gst:,.2f}" if income_gst else "",
+                f"${expense_gst:,.2f}" if expense_gst else "",
+                f"${zero_rated:,.2f}" if zero_rated else "",
+            ])
+
+        # Totals row
+        totals = results.get('detailed_totals', {})
+        t_income = totals.get('income_gst', b8)
+        t_expense = totals.get('expense_gst', b12)
+        t_zero = totals.get('zero_rated', b6)
+
+        detail_data.append([
+            'Totals', '', '',
+            f"${t_income:,.2f}",
+            f"${t_expense:,.2f}",
+            f"${t_zero:,.2f}",
         ])
-        table.setStyle(style)
-        elements.append(table)
+
+        detail_table = Table(detail_data, colWidths=[65, 150, 40, 75, 75, 75])
+        detail_style = [
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTNAME', (0, 1), (-1, -2), 'Helvetica'),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.Color(0.95, 0.95, 0.95)),
+            ('GRID', (0, 0), (-1, 0), 0.5, colors.grey),
+            ('LINEBELOW', (0, -1), (-1, -1), 1, colors.black),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ]
+
+        # Add alternating row colors for data rows
+        for i in range(1, len(detail_data) - 1):
+            if i % 2 == 0:
+                detail_style.append(('BACKGROUND', (0, i), (-1, i),
+                                   colors.Color(0.97, 0.97, 0.97)))
+
+        detail_table.setStyle(TableStyle(detail_style))
+        elements.append(detail_table)
+        elements.append(Spacer(1, 12))
+
+        # Footer notes
+        footer_style = ParagraphStyle(
+            'Footer',
+            parent=styles['Normal'],
+            fontSize=8,
+            textColor=colors.grey
+        )
+        elements.append(Paragraph(
+            "Only those items which affect the GST return are shown.", footer_style))
+        elements.append(Paragraph(
+            "Please see the separate Detailed Transaction report for full details.",
+            footer_style))
+
         return elements
 
     def _build_pdf_trial_balance(self, results, elements, title_style, header_style, styles):
