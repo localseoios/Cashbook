@@ -62,12 +62,16 @@ jobs:
     - name: Verify build output
       run: |
         echo "=== Build Output ==="
-        dir setup_files\dist\Cashbook
-        $exePath = "setup_files\dist\Cashbook\Cashbook.exe"
+        dir setup_files\dist
+        $exePath = "setup_files\dist\Cashbook.exe"
         if (Test-Path $exePath) {
           $exeSize = (Get-Item $exePath).Length / 1MB
           echo "Cashbook.exe size: $([math]::Round($exeSize, 2)) MB"
-          echo "OK: Cashbook.exe found"
+          if ($exeSize -lt 50) {
+            echo "WARNING: EXE size seems small"
+          } else {
+            echo "OK: EXE size looks correct for bundled application"
+          }
         } else {
           echo "ERROR: Cashbook.exe not found!"
           exit 1
@@ -78,8 +82,8 @@ jobs:
       run: |
         mkdir release
 
-        REM Copy the executable and all PyInstaller output files
-        xcopy /E /I /Y setup_files\dist\Cashbook\* release\
+        REM Copy the single executable
+        copy setup_files\dist\Cashbook.exe release\
 
         REM Copy database files
         copy users.db release\
@@ -90,28 +94,11 @@ jobs:
         REM Copy resources folder (icons, images, etc.)
         xcopy /E /I /Y resources release\resources
 
-        REM Copy reports folder if exists
-        if exist reports xcopy /E /I /Y reports release\reports
-
-        REM Copy sample_data folder if exists
-        if exist sample_data xcopy /E /I /Y sample_data release\sample_data
-
-        REM Copy data folder if exists
-        if exist data xcopy /E /I /Y data release\data
-
         REM Copy release notes
         copy setup_files\RELEASE_NOTES_v3.32.0.md release\RELEASE_NOTES_v3.32.0.md
 
-        REM Create README.txt
-        echo Cashbook v3.32.0 > release\README.txt
-        echo. >> release\README.txt
-        echo Installation: >> release\README.txt
-        echo 1. Extract all files to your desired location >> release\README.txt
-        echo 2. Run Cashbook.exe to start the application >> release\README.txt
-        echo 3. Default login: admin / admin >> release\README.txt
-        echo. >> release\README.txt
-        echo Important: Keep all files and folders together. >> release\README.txt
-        echo The application requires the resources folder and database files. >> release\README.txt
+        REM Copy README from setup_files
+        copy setup_files\README_RELEASE.txt release\README.txt
 
         REM Create launcher batch file
         echo @echo off > release\Launch_Cashbook.bat
@@ -160,6 +147,12 @@ jobs:
           1. Download and extract the ZIP file
           2. Run `Cashbook.exe` or `Launch_Cashbook.bat`
           3. Default login: `admin` / `admin`
+
+          ### Package Contents
+          - `Cashbook.exe` - Main application
+          - `resources/` - Icons and images
+          - `*.db` - Database files
+          - `RELEASE_NOTES_v3.32.0.md` - Full release notes
 
           See `RELEASE_NOTES_v3.32.0.md` in the ZIP for full details.
         draft: false

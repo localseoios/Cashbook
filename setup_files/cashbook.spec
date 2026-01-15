@@ -296,8 +296,10 @@ pyz = PYZ(
 exe = EXE(
     pyz,
     a.scripts,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
     [],
-    exclude_binaries=True,
     name='Cashbook',
     debug=False,
     bootloader_ignore_signals=False,
@@ -313,17 +315,7 @@ exe = EXE(
     entitlements_file=None,
     icon=os.path.join(project_root, 'resources', 'logo.ico'),  # Path to application icon
     version=os.path.join(spec_dir, 'file_version_info.txt'),  # File version info with author details
+    onefile=True,  # Single executable with everything bundled
     uac_admin=False,  # Don't require admin privileges
     uac_uiaccess=False
-)
-
-coll = COLLECT(
-    exe,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    name='Cashbook'
 )
