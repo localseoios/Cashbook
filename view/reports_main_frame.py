@@ -1836,8 +1836,47 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "Report Generated\n\n", "title")
         self.report_text.insert("end", str(results), "data")
 
+    def _generate_export_filename(self, format: str) -> str:
+        """
+        Generate auto-filename for report export
+        Format: {ReportName}_{DateFrom}_to_{DateTo}.{extension}
+        Example: Profit_Loss_Report_2024-01-01_to_2024-12-31.pdf
+        """
+        # Report name mappings
+        report_names = {
+            'gst_return': 'GST_Return',
+            'profit_loss': 'Profit_Loss_Report',
+            'trial_balance': 'Trial_Balance',
+            'detailed': 'Detailed_Report',
+            'audit_trail': 'Audit_Trial',
+            'chart_of_accounts': 'Chart_of_Accounts',
+            'cash_flow': 'Cash_Flow_Statement'
+        }
+
+        report_name = report_names.get(self.current_report_id, 'Report')
+
+        # Get date range from current report results
+        results = self.current_report.results if self.current_report else {}
+        date_from = results.get('date_from', self._current_date_from or '')
+        date_to = results.get('date_to', self._current_date_to or '')
+
+        # Build filename
+        if date_from and date_to:
+            filename = f"{report_name}_{date_from}_to_{date_to}"
+        elif date_from:
+            filename = f"{report_name}_from_{date_from}"
+        elif date_to:
+            filename = f"{report_name}_to_{date_to}"
+        else:
+            # Fallback with timestamp
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            filename = f"{report_name}_{timestamp}"
+
+        extensions = {'pdf': '.pdf', 'excel': '.xlsx', 'csv': '.csv'}
+        return filename + extensions.get(format, '.pdf')
+
     def _export_report(self, format: str):
-        """Export current report"""
+        """Export current report with auto-generated filename"""
         if not self.current_report:
             messagebox.showwarning("Warning", "Please generate a report first.")
             return
@@ -1849,9 +1888,13 @@ class ReportsMainFrame(ttk.Frame):
             'csv': [("CSV files", "*.csv")]
         }
 
+        # Generate auto-filename
+        default_filename = self._generate_export_filename(format)
+
         file_path = filedialog.asksaveasfilename(
             defaultextension=extensions[format],
-            filetypes=filetypes[format]
+            filetypes=filetypes[format],
+            initialfile=default_filename
         )
 
         if not file_path:

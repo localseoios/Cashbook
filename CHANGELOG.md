@@ -1,5 +1,34 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.28.0
+
+### Report Export - Auto-Naming Feature
+
+**NEW: Auto-Generated Filenames for Report Exports**
+- Report exports now suggest a meaningful default filename
+- Format: `{ReportName}_{DateFrom}_to_{DateTo}.{extension}`
+- Examples:
+  - `Profit_Loss_Report_2024-01-01_to_2024-12-31.pdf`
+  - `GST_Return_2024-04-01_to_2024-06-30.xlsx`
+  - `Trial_Balance_2024-01-01_to_2024-03-31.csv`
+
+**Supported Reports:**
+- GST_Return
+- Profit_Loss_Report
+- Trial_Balance
+- Detailed_Report
+- Audit_Trial
+- Chart_of_Accounts
+- Cash_Flow_Statement
+
+**New Method:**
+- `_generate_export_filename()` - Creates descriptive filename from report type and date range
+
+**Files Modified**:
+- `view/reports_main_frame.py`
+
+---
+
 ## January 15, 2026 - Version 3.27.0
 
 ### Chart of Accounts Report - Enhanced with Statistics
