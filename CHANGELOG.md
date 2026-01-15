@@ -1,5 +1,45 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.27.0
+
+### Chart of Accounts Report - Enhanced with Statistics
+
+**ENHANCED: Chart of Accounts Report (`chart_of_accounts_report.py`)**
+- Added account codes (auto-generated: 4000s for Income, 5000s for Expenses)
+- Transaction count per category for the selected period
+- Total amount per category showing actual usage
+- Active/Inactive status based on transaction activity
+- Title includes GST number prefix like other reports
+- Section statistics with category counts and totals
+
+**New Columns:**
+- Code: Auto-assigned account number (4001, 4002... for income, 5001, 5002... for expenses)
+- Category Name: Category description
+- GST: GST percentage rate
+- Trans: Transaction count for the period
+- Amount: Total transaction amount
+- Status: Active (has transactions) or Inactive
+
+**Updated Text Formatter:**
+- Six-column layout with proper alignment
+- Section headers with account code ranges
+- Section subtotals with category counts and transaction totals
+- Grand total with overall statistics
+- Legend showing active vs inactive category counts
+
+**Updated PDF Export:**
+- Professional table with all six columns
+- Section headers with shading
+- Subtotal rows with separator lines
+- Grand total with double underline
+- Active/Inactive legend at bottom
+
+**Files Modified**:
+- `model/reports/chart_of_accounts_report.py`
+- `view/reports_main_frame.py`
+
+---
+
 ## January 15, 2026 - Version 3.26.0
 
 ### Cash Flow Statement Report - New Feature
