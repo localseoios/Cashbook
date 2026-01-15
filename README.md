@@ -1,100 +1,305 @@
-# Cashbook
+<p align="center">
+  <img src="resources/logo.png" alt="Cashbook Logo" width="120" height="120">
+</p>
 
-This repository contains the source code for Cashbook, a desktop finance application for personal and small-business use. The application provides transaction management, account and category administration, bank statement import, reconciliation, split transactions, reporting, and visualization.
+<h1 align="center">Cashbook</h1>
 
-This is a private repository. Treat credentials and company data as sensitive and do not publish database files or credentials publicly.
+<p align="center">
+  <strong>Professional Financial Management for Desktop</strong>
+</p>
 
-Current release: 3.13.26 (2025-11-18)
+<p align="center">
+  <a href="#features">Features</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#screenshots">Screenshots</a> •
+  <a href="#documentation">Documentation</a>
+</p>
 
-Summary
+<p align="center">
+  <img src="https://img.shields.io/badge/version-3.32.0-blue.svg" alt="Version">
+  <img src="https://img.shields.io/badge/python-3.8+-green.svg" alt="Python">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg" alt="Platform">
+  <img src="https://img.shields.io/badge/license-Proprietary-red.svg" alt="License">
+</p>
 
-- Robust import system with bank templates, duplicate detection, and CSV/Excel/QIF support
-- Full-featured split transactions with validation, inline editing, and correct net-amount handling
-- Electronic bank reconciliation with an intelligent matching engine and session management
-- Multi-currency support and currency-aware reporting
-- Custom report builder, scheduled reports, and charting (requires `matplotlib`)
-- Admin dashboard, consolidated settings, and REST API for integrations
+---
 
-Core features
+## Overview
 
-- Transactions: add, edit, delete, split transactions, bulk operations, and advanced filtering
-- Accounts: multi-account management, default account support, cascade delete option with transaction cleanup
-- Categories: searchable, type-filtered category picker and management UI
-- Import: bank-format templates, smart field mapping, duplicate detection (SHA-256 hashes + fuzzy matching), import preview
-- Reconciliation: reconciliation sessions, automatic and manual matching, audit trail and reports
-- Reporting & Analytics: built-in and custom reports, Excel export with formatting, scheduled report generation
-- Visualization: charts and dashboards powered by `matplotlib` (install to enable)
-- Distribution: standalone Windows executable builds are supported via PyInstaller (see `exe_dist/`)
+**Cashbook** is a comprehensive desktop finance application designed for personal and small-business use. Built with Python and featuring a modern GUI, it provides everything you need to manage your finances efficiently.
 
-Technical notes
-
-- Python: requires Python 3.8+. See `requirements.txt` for pinned dependencies.
-- Optional packages: `matplotlib`, `pandas`, `openpyxl`, and QIF-related libraries for extra import/visualization features.
-- Database: each company uses its own SQLite database file; an application settings DB is used for global settings.
-- Versioning: application metadata and build info are centralized in `version_info.py`.
-
-Important update — 3.13.26 (2025-11-18)
-
-- Critical duplicate-detection fix for imports: a complete rewrite of the import duplicate detection and import loop. This resolves cases where duplicate transactions were imported despite being detected.
-- Key technical changes:
-  - `import_hash` is now generated and stored for every transaction. The `add_transaction()` API accepts and stores `import_hash`.
-  - Import logic now processes only `clean_transactions` (non-duplicates) and uses absolute amounts plus a normalized date (`YYYY-MM-DD`) when computing hashes.
-  - Automatic migration: `utils/database_migration.py` contains an automatic `_migrate_import_hashes()` migration that runs when a company is opened and backfills `import_hash` values for existing transactions in batches.
-  - Migration utilities and tests created: `utils/migrate_import_hashes.py`, `test_duplicate_fix.py`, `test_duplicate_detection.py`, and `DUPLICATE_DETECTION_FIX_SUMMARY.md`.
-- Impact and recommended actions:
-  - Duplicate detection now works correctly for new imports and prevents accidental re-imports.
-  - Existing company databases are migrated automatically on next open; no user action is required in most cases.
-  - If you need to run the migration manually (for offline or bulk operations), use the migration utility at `utils/migrate_import_hashes.py` (see `DUPLICATE_DETECTION_FIX_SUMMARY.md` for usage and diagnostics).
-
-Quick install (Windows PowerShell)
-
-1. Clone the repository (or use the local copy provided to you):
-
-```powershell
-git clone https://github.com/localseoios/Cashbook
-Set-Location -Path Cashbook
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                                                                 │
+│   $$$$$$\                      $$\       $$\                    │
+│  $$  __$$\                     $$ |      $$ |                   │
+│  $$ /  \__| $$$$$$\   $$$$$$$\ $$$$$$$\  $$$$$$$\   $$$$$$\     │
+│  $$ |       \____$$\ $$  _____|$$  __$$\ $$  __$$\ $$  __$$\    │
+│  $$ |       $$$$$$$ |\$$$$$$\  $$ |  $$ |$$ |  $$ |$$ /  $$ |   │
+│  $$ |  $$\ $$  __$$ | \____$$\ $$ |  $$ |$$ |  $$ |$$ |  $$ |   │
+│  \$$$$$$  |\$$$$$$$ |$$$$$$$  |$$ |  $$ |$$$$$$$  |\$$$$$$  |   │
+│   \______/  \_______|\_______/ \__|  \__|\_______/  \______/    │
+│                                                                 │
+│              Professional Financial Management                  │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-2. Create and activate a virtual environment:
+---
+
+## Features
+
+### Core Functionality
+
+| Feature | Description |
+|---------|-------------|
+| **Transaction Management** | Add, edit, delete, split transactions with bulk operations |
+| **Multi-Account Support** | Manage unlimited accounts with default account settings |
+| **Smart Categories** | Searchable, type-filtered category system |
+| **Bank Import** | CSV, Excel, QIF support with intelligent field mapping |
+| **Reconciliation** | Electronic bank reconciliation with auto-matching |
+| **Multi-Currency** | Full currency support with exchange rate tracking |
+
+### Reporting & Analytics
+
+| Feature | Description |
+|---------|-------------|
+| **Built-in Reports** | P&L, Balance Sheet, Cash Flow, GST Returns |
+| **Custom Reports** | Build your own reports with the report builder |
+| **PDF Export** | Professional PDF generation with page numbering |
+| **Excel Export** | Formatted spreadsheets with charts |
+| **Visualizations** | Interactive charts and dashboards |
+
+### Administration
+
+| Feature | Description |
+|---------|-------------|
+| **Admin Dashboard** | Real-time system monitoring and statistics |
+| **User Management** | Multi-user support with role-based access |
+| **Backup System** | Automatic and manual backup with status monitoring |
+| **Cloud Integration** | Dropbox, Google Drive, OneDrive support |
+
+---
+
+## Installation
+
+### Prerequisites
+
+- Python 3.8 or higher
+- pip (Python package manager)
+
+### Quick Install (Windows PowerShell)
 
 ```powershell
+# Clone the repository
+git clone https://github.com/localseoios/Cashbook
+cd Cashbook
+
+# Create virtual environment
 python -m venv venv
 .\venv\Scripts\Activate.ps1
-```
 
-3. Install dependencies:
-
-```powershell
+# Install dependencies
 pip install -r requirements.txt
-# Optional extras for charts and Excel import:
+
+# Optional: Install visualization packages
 pip install matplotlib pandas openpyxl
 ```
 
-4. Run the application:
+### Quick Install (macOS/Linux)
 
-```powershell
+```bash
+# Clone the repository
+git clone https://github.com/localseoios/Cashbook
+cd Cashbook
+
+# Create virtual environment
+python3 -m venv venv
+source venv/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Optional: Install visualization packages
+pip install matplotlib pandas openpyxl
+```
+
+---
+
+## Quick Start
+
+### Running the Application
+
+```bash
 python main.py
 ```
 
-Developer notes
+### Default Login Credentials
 
-- Project layout (high level):
+```
+┌────────────────────────────────┐
+│  Username:  admin              │
+│  Password:  admin              │
+└────────────────────────────────┘
+```
 
-  - `main.py` — application entry point
-  - `model/` — data models, database access, and business logic
-  - `view/` — GUI frames and dialogs (company frame, import, reconciliation, management screens)
-  - `report_templates/`, `reports/` — report templates and report output
-  - `tests/` — unit and integration tests
+> **Important:** Change the default password after first login!
 
-- Recommended workflow for contributors (private repo): branch from `ubuntu`, implement changes on a feature branch, run tests, and open a merge request with a clear description and changelog entry.
+### First Steps
 
-Troubleshooting
+1. **Login** with default credentials
+2. **Create a Company** - Set up your first business entity
+3. **Add Accounts** - Create bank accounts, cash accounts, etc.
+4. **Import Transactions** - Import from your bank statements
+5. **Generate Reports** - View your financial data
 
-- `ModuleNotFoundError: No module named 'matplotlib'`: install `matplotlib` to enable charts and visualization.
-- Excel import errors: ensure `pandas` and `openpyxl` are installed.
-- If imports are not appearing after import, confirm the import succeeded and that the company database was refreshed — the app auto-refreshes after import in current releases.
+---
 
-Where to find more
+## Project Structure
 
-- Full change history and technical details: `CHANGELOG.md`
-- Development notes and scripts: `development/` and `demos/`
+```
+Cashbook/
+├── main.py                 # Application entry point
+├── version_info.py         # Version and build information
+├── requirements.txt        # Python dependencies
+│
+├── model/                  # Data models & business logic
+│   ├── database.py         # Database operations
+│   ├── transaction.py      # Transaction model
+│   ├── account.py          # Account model
+│   └── ...
+│
+├── view/                   # GUI components
+│   ├── main_app.py         # Main application window
+│   ├── admin_frame.py      # Admin dashboard
+│   ├── reports_main_frame.py
+│   └── ...
+│
+├── controller/             # Application controllers
+│   ├── auth.py             # Authentication
+│   └── ...
+│
+├── utils/                  # Utility functions
+│   ├── admin_icons.py      # Icon management
+│   ├── pdf_generator.py    # PDF generation
+│   └── ...
+│
+├── resources/              # Static resources
+│   ├── admin/              # Admin panel icons
+│   ├── icons/              # Application icons
+│   └── logo.png            # Application logo
+│
+└── setup_files/            # Build configuration
+    ├── cashbook.spec       # PyInstaller spec
+    └── ...
+```
+
+---
+
+## What's New in v3.32.0
+
+### Highlights
+
+- **PNG Icon System** - Professional icons for admin dashboard
+- **Cross-Platform UI** - Removed emojis for better compatibility
+- **PDF Page Numbering** - Correct "Page X of Y" on every page
+- **Auto-Naming Exports** - Smart filenames for all exports
+- **Performance Monitor** - Real-time system health tracking
+
+### Technical Improvements
+
+- New `AdminIconManager` class for centralized icon handling
+- Two-pass PDF rendering for accurate page counts
+- Enhanced backup status monitoring
+- Improved activity logging system
+
+---
+
+## Building Windows Executable
+
+The project includes GitHub Actions workflow for automated Windows builds:
+
+```bash
+# Tag a release to trigger automatic build
+git tag v3.32.0
+git push origin v3.32.0
+```
+
+Or build manually:
+
+```bash
+cd setup_files
+pyinstaller --clean --noconfirm cashbook.spec
+```
+
+---
+
+## Configuration
+
+### Database Files
+
+| File | Purpose |
+|------|---------|
+| `users.db` | User accounts and authentication |
+| `settings.db` | Application settings |
+| `admin_settings.db` | Admin configuration |
+| `qif_patterns.db` | Import pattern matching |
+| `{company}.db` | Company-specific data |
+
+### Environment
+
+The application automatically detects and adapts to:
+- Windows 10/11
+- macOS 10.14+
+- Linux (Ubuntu 20.04+)
+
+---
+
+## Troubleshooting
+
+### Common Issues
+
+| Issue | Solution |
+|-------|----------|
+| `ModuleNotFoundError: matplotlib` | `pip install matplotlib` |
+| Excel import errors | `pip install pandas openpyxl` |
+| Icons not displaying | Ensure `resources/` folder exists |
+| Database locked | Close other instances of the app |
+
+---
+
+## Contributing
+
+This is a private repository. For contributors:
+
+1. Branch from `ubuntu` (main branch)
+2. Create a feature branch
+3. Implement changes with tests
+4. Submit a merge request with clear description
+
+---
+
+## Support
+
+- **Documentation:** See `CHANGELOG.md` for detailed history
+- **Issues:** Report via GitHub Issues
+- **Email:** support@cashbook.app
+
+---
+
+## License
+
+**Proprietary Software** - All rights reserved.
+
+This software is proprietary and confidential. Unauthorized copying, distribution, or use is strictly prohibited.
+
+---
+
+<p align="center">
+  <strong>Developed by Akash Hasendra (HMAHD)</strong>
+</p>
+
+<p align="center">
+  <sub>© 2026 Cashbook Application. All rights reserved.</sub>
+</p>
