@@ -1,5 +1,54 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.26.0
+
+### Cash Flow Statement Report - New Feature
+
+**NEW: Cash Flow Statement Report (`cash_flow_report.py`)**
+- Professional Cash Flow Statement showing cash movements by activity type
+- Three standard sections: Operating, Investing, and Financing Activities
+- Smart classification of transactions based on category keywords
+- Opening and closing cash balance calculation
+- Title includes GST number prefix: `{GST Number} {Company Name} - Cash Flow Statement`
+
+**Cash Flow Report Structure:**
+- Opening Cash Balance
+- Cash Flows from Operating Activities
+  - Cash Received (income by category)
+  - Cash Paid (expenses by category)
+  - Net Cash from Operating Activities
+- Cash Flows from Investing Activities
+  - Asset purchases, equipment, vehicles, investments
+  - Net Cash from Investing Activities
+- Cash Flows from Financing Activities
+  - Loans, capital, drawings, tax payments
+  - Net Cash from Financing Activities
+- Net Increase/(Decrease) in Cash
+- Closing Cash Balance
+
+**Classification Keywords:**
+- Investing: asset, equipment, vehicle, property, investment, machinery, etc.
+- Financing: loan, capital, drawings, dividend, mortgage, ird, tax payment, etc.
+
+**NEW: Cash Flow Text Formatter**
+- Professional layout with section headers
+- Outflows shown in parentheses
+- Subtotals for each activity section
+- Grand total with closing balance
+
+**NEW: Cash Flow PDF Export**
+- Matching professional layout
+- Section headers with background shading
+- Subtotal rows with separator lines
+- Closing balance with double underline
+
+**Files Created/Modified**:
+- `model/reports/cash_flow_report.py` (NEW)
+- `model/reports/__init__.py`
+- `view/reports_main_frame.py`
+
+---
+
 ## January 15, 2026 - Version 3.25.0
 
 ### Transaction Report (Audit Trial) - Reference Format Implementation

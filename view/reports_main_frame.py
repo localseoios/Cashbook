@@ -116,7 +116,8 @@ class ReportsMainFrame(ttk.Frame):
         essential_reports = categories.get('essential', [])
 
         report_order = ['gst_return', 'profit_loss', 'trial_balance',
-                        'detailed', 'audit_trail', 'chart_of_accounts']
+                        'detailed', 'audit_trail', 'chart_of_accounts',
+                        'cash_flow']
 
         # Report descriptions for tooltips
         report_descriptions = {
@@ -125,7 +126,8 @@ class ReportsMainFrame(ttk.Frame):
             'trial_balance': 'Debit/Credit balance check',
             'detailed': 'Transaction details by category',
             'audit_trail': 'Chronological transaction list',
-            'chart_of_accounts': 'Category list with GST rates'
+            'chart_of_accounts': 'Category list with GST rates',
+            'cash_flow': 'Cash inflows and outflows'
         }
 
         for report_id in report_order:
@@ -687,7 +689,8 @@ class ReportsMainFrame(ttk.Frame):
             'trial_balance': self._format_trial_balance,
             'detailed': self._format_detailed_report,
             'audit_trail': self._format_audit_trail,
-            'chart_of_accounts': self._format_chart_of_accounts
+            'chart_of_accounts': self._format_chart_of_accounts,
+            'cash_flow': self._format_cash_flow
         }
 
         formatter = formatters.get(self.current_report_id, self._format_generic)
@@ -1527,6 +1530,191 @@ class ReportsMainFrame(ttk.Frame):
         printed = datetime.now().strftime('%d/%m/%Y')
         self.report_text.insert("end", f"Page 1 of 1\tPrinted: {printed}\n", "footer")
 
+    def _format_cash_flow(self, results: dict):
+        """Format Cash Flow Statement matching professional format"""
+        header = results.get('header', {})
+
+        self.info_label.configure(
+            text="Cash Flow Statement shows cash movements by activity type.",
+            foreground=self.colors['info']
+        )
+
+        # Configure tabs for cash flow report
+        self.report_text.configure(tabs=('350', '450'))
+
+        # === HEADER ===
+        title = header.get('title', 'Cash Flow Statement')
+        account = header.get('account', '*** ALL ***')
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
+
+        self.report_text.insert("end", "─" * 65 + "\n", "separator")
+        self.report_text.insert("end", f"{title}\n", "title")
+        self.report_text.insert("end", "\n")
+
+        # Account and dates
+        self.report_text.insert("end", f"Account:\t{account}\n", "header")
+        self.report_text.insert("end", f"Period:\t{date_from} to {date_to}\n", "header")
+        self.report_text.insert("end", "\n")
+
+        # === OPENING BALANCE ===
+        self.report_text.insert("end", "─" * 65 + "\n", "separator")
+        opening = results.get('opening_balance', 0)
+        self.report_text.insert(
+            "end", f"Opening Cash Balance\t{self._format_currency(opening)}\n",
+            "subtotal"
+        )
+        self.report_text.insert("end", "─" * 65 + "\n", "separator")
+
+        # === OPERATING ACTIVITIES ===
+        self.report_text.insert(
+            "end", "\nCash Flows from Operating Activities\n", "section_underline"
+        )
+
+        operating = results.get('operating', {})
+
+        # Income items
+        income_by_cat = operating.get('income_by_category', {})
+        if income_by_cat:
+            self.report_text.insert("end", "  Cash Received:\n", "section")
+            for cat, amount in sorted(income_by_cat.items()):
+                self.report_text.insert(
+                    "end", f"    {cat[:35]}\t{self._format_currency(amount)}\n",
+                    "data"
+                )
+            total_income = operating.get('total_income', 0)
+            self.report_text.insert(
+                "end",
+                f"  Total Cash Received\t{self._format_currency(total_income)}\n",
+                "subtotal"
+            )
+
+        # Expense items
+        expense_by_cat = operating.get('expense_by_category', {})
+        if expense_by_cat:
+            self.report_text.insert("end", "\n  Cash Paid:\n", "section")
+            for cat, amount in sorted(expense_by_cat.items()):
+                self.report_text.insert(
+                    "end",
+                    f"    {cat[:35]}\t({self._format_currency(amount, False)})\n",
+                    "data"
+                )
+            total_expense = operating.get('total_expense', 0)
+            self.report_text.insert(
+                "end",
+                f"  Total Cash Paid\t({self._format_currency(total_expense, False)})\n",
+                "subtotal"
+            )
+
+        # Net Operating
+        net_operating = results.get('net_operating', 0)
+        self.report_text.insert("end", "\n")
+        self.report_text.insert(
+            "end",
+            f"Net Cash from Operating Activities\t"
+            f"{self._format_currency(net_operating)}\n",
+            "total"
+        )
+
+        # === INVESTING ACTIVITIES ===
+        self.report_text.insert(
+            "end", "\nCash Flows from Investing Activities\n", "section_underline"
+        )
+
+        investing = results.get('investing', {})
+        inflow_by_cat = investing.get('inflow_by_category', {})
+        outflow_by_cat = investing.get('outflow_by_category', {})
+
+        if inflow_by_cat:
+            for cat, amount in sorted(inflow_by_cat.items()):
+                self.report_text.insert(
+                    "end", f"  {cat[:38]}\t{self._format_currency(amount)}\n",
+                    "data"
+                )
+        if outflow_by_cat:
+            for cat, amount in sorted(outflow_by_cat.items()):
+                self.report_text.insert(
+                    "end",
+                    f"  {cat[:38]}\t({self._format_currency(amount, False)})\n",
+                    "data"
+                )
+
+        if not inflow_by_cat and not outflow_by_cat:
+            self.report_text.insert("end", "  (No investing activities)\n", "data")
+
+        net_investing = results.get('net_investing', 0)
+        self.report_text.insert(
+            "end",
+            f"Net Cash from Investing Activities\t"
+            f"{self._format_currency(net_investing)}\n",
+            "total"
+        )
+
+        # === FINANCING ACTIVITIES ===
+        self.report_text.insert(
+            "end", "\nCash Flows from Financing Activities\n", "section_underline"
+        )
+
+        financing = results.get('financing', {})
+        fin_inflow = financing.get('inflow_by_category', {})
+        fin_outflow = financing.get('outflow_by_category', {})
+
+        if fin_inflow:
+            for cat, amount in sorted(fin_inflow.items()):
+                self.report_text.insert(
+                    "end", f"  {cat[:38]}\t{self._format_currency(amount)}\n",
+                    "data"
+                )
+        if fin_outflow:
+            for cat, amount in sorted(fin_outflow.items()):
+                self.report_text.insert(
+                    "end",
+                    f"  {cat[:38]}\t({self._format_currency(amount, False)})\n",
+                    "data"
+                )
+
+        if not fin_inflow and not fin_outflow:
+            self.report_text.insert("end", "  (No financing activities)\n", "data")
+
+        net_financing = results.get('net_financing', 0)
+        self.report_text.insert(
+            "end",
+            f"Net Cash from Financing Activities\t"
+            f"{self._format_currency(net_financing)}\n",
+            "total"
+        )
+
+        # === SUMMARY ===
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "═" * 65 + "\n", "separator")
+
+        total_net = results.get('total_net_cash_flow', 0)
+        self.report_text.insert(
+            "end",
+            f"Net Increase/(Decrease) in Cash\t{self._format_currency(total_net)}\n",
+            "subtotal"
+        )
+
+        self.report_text.insert(
+            "end", f"Opening Cash Balance\t{self._format_currency(opening)}\n",
+            "data"
+        )
+
+        closing = results.get('closing_balance', 0)
+        self.report_text.insert("end", "─" * 65 + "\n", "separator")
+        self.report_text.insert(
+            "end", f"Closing Cash Balance\t{self._format_currency(closing)}\n",
+            "grand_total"
+        )
+        self.report_text.insert("end", "═" * 65 + "\n", "separator")
+
+        # === FOOTER ===
+        self.report_text.insert("end", "\n")
+        printed = datetime.now().strftime('%d/%m/%Y')
+        self.report_text.insert(
+            "end", f"Page 1 of 1\t\tPrinted: {printed}\n", "footer"
+        )
+
     def _format_generic(self, results: dict):
         """Format generic report"""
         self.info_label.configure(text="", foreground=self.colors['info'])
@@ -1634,6 +1822,8 @@ class ReportsMainFrame(ttk.Frame):
                 elements = self._build_pdf_audit_trail(results, elements, title_style, header_style, styles)
             elif self.current_report_id == 'chart_of_accounts':
                 elements = self._build_pdf_chart_of_accounts(results, elements, title_style, header_style, styles)
+            elif self.current_report_id == 'cash_flow':
+                elements = self._build_pdf_cash_flow(results, elements, title_style, header_style, styles)
             else:
                 elements.append(Paragraph("Report data not available for PDF export", styles['Normal']))
 
@@ -2432,6 +2622,195 @@ class ReportsMainFrame(ttk.Frame):
             ('LINEBELOW', (0, 0), (-1, 0), 1, colors.black),
         ])
         table.setStyle(style)
+        elements.append(table)
+        return elements
+
+    def _build_pdf_cash_flow(self, results, elements,
+                             title_style, header_style, styles):
+        """Build Cash Flow Statement PDF content"""
+        from reportlab.lib import colors
+        from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
+        from reportlab.lib.styles import ParagraphStyle
+
+        header = results.get('header', {})
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
+
+        # Title
+        elements.append(Paragraph(
+            header.get('title', 'Cash Flow Statement'), title_style))
+        elements.append(Spacer(1, 6))
+
+        # Header info
+        header_data = [
+            ['Account:', header.get('account', '*** ALL ***')],
+            ['Period:', f'{date_from} to {date_to}'],
+        ]
+        header_table = Table(header_data, colWidths=[60, 400])
+        header_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ]))
+        elements.append(header_table)
+        elements.append(Spacer(1, 12))
+
+        # Build main cash flow table
+        data = [['Description', 'Amount']]
+
+        # Opening balance
+        opening = results.get('opening_balance', 0)
+        data.append(['Opening Cash Balance', self._format_currency(opening)])
+
+        # Operating Activities section
+        data.append(['', ''])
+        data.append(['Cash Flows from Operating Activities', ''])
+
+        operating = results.get('operating', {})
+        income_by_cat = operating.get('income_by_category', {})
+        expense_by_cat = operating.get('expense_by_category', {})
+
+        if income_by_cat:
+            data.append(['  Cash Received:', ''])
+            for cat, amount in sorted(income_by_cat.items()):
+                data.append([f'    {cat[:40]}', self._format_currency(amount)])
+            total_income = operating.get('total_income', 0)
+            data.append([
+                '  Total Cash Received',
+                self._format_currency(total_income)
+            ])
+
+        if expense_by_cat:
+            data.append(['  Cash Paid:', ''])
+            for cat, amount in sorted(expense_by_cat.items()):
+                data.append([
+                    f'    {cat[:40]}',
+                    f'({self._format_currency(amount, False)})'
+                ])
+            total_expense = operating.get('total_expense', 0)
+            data.append([
+                '  Total Cash Paid',
+                f'({self._format_currency(total_expense, False)})'
+            ])
+
+        net_operating = results.get('net_operating', 0)
+        data.append([
+            'Net Cash from Operating Activities',
+            self._format_currency(net_operating)
+        ])
+
+        # Investing Activities section
+        data.append(['', ''])
+        data.append(['Cash Flows from Investing Activities', ''])
+
+        investing = results.get('investing', {})
+        inflow_by_cat = investing.get('inflow_by_category', {})
+        outflow_by_cat = investing.get('outflow_by_category', {})
+
+        if inflow_by_cat:
+            for cat, amount in sorted(inflow_by_cat.items()):
+                data.append([f'  {cat[:42]}', self._format_currency(amount)])
+        if outflow_by_cat:
+            for cat, amount in sorted(outflow_by_cat.items()):
+                data.append([
+                    f'  {cat[:42]}',
+                    f'({self._format_currency(amount, False)})'
+                ])
+
+        if not inflow_by_cat and not outflow_by_cat:
+            data.append(['  (No investing activities)', ''])
+
+        net_investing = results.get('net_investing', 0)
+        data.append([
+            'Net Cash from Investing Activities',
+            self._format_currency(net_investing)
+        ])
+
+        # Financing Activities section
+        data.append(['', ''])
+        data.append(['Cash Flows from Financing Activities', ''])
+
+        financing = results.get('financing', {})
+        fin_inflow = financing.get('inflow_by_category', {})
+        fin_outflow = financing.get('outflow_by_category', {})
+
+        if fin_inflow:
+            for cat, amount in sorted(fin_inflow.items()):
+                data.append([f'  {cat[:42]}', self._format_currency(amount)])
+        if fin_outflow:
+            for cat, amount in sorted(fin_outflow.items()):
+                data.append([
+                    f'  {cat[:42]}',
+                    f'({self._format_currency(amount, False)})'
+                ])
+
+        if not fin_inflow and not fin_outflow:
+            data.append(['  (No financing activities)', ''])
+
+        net_financing = results.get('net_financing', 0)
+        data.append([
+            'Net Cash from Financing Activities',
+            self._format_currency(net_financing)
+        ])
+
+        # Summary section
+        data.append(['', ''])
+        total_net = results.get('total_net_cash_flow', 0)
+        data.append([
+            'Net Increase/(Decrease) in Cash',
+            self._format_currency(total_net)
+        ])
+        data.append(['Opening Cash Balance', self._format_currency(opening)])
+
+        closing = results.get('closing_balance', 0)
+        data.append(['Closing Cash Balance', self._format_currency(closing)])
+
+        # Create table
+        table = Table(data, colWidths=[350, 100])
+
+        # Find section header rows for styling
+        section_rows = []
+        subtotal_rows = []
+        summary_start = len(data) - 3
+
+        for i, row in enumerate(data):
+            if row[0].startswith('Cash Flows from'):
+                section_rows.append(i)
+            if row[0].startswith('Net Cash from') or row[0] == 'Net Increase/(Decrease) in Cash':
+                subtotal_rows.append(i)
+
+        style_commands = [
+            ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+            ('LINEBELOW', (0, 0), (-1, 0), 1, colors.black),
+            ('LINEBELOW', (0, 1), (-1, 1), 0.5, colors.grey),
+            # Closing balance double line
+            ('LINEABOVE', (0, -1), (-1, -1), 0.5, colors.black),
+            ('LINEBELOW', (0, -1), (-1, -1), 1.5, colors.black),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ]
+
+        # Style section headers
+        for row_idx in section_rows:
+            style_commands.append(
+                ('FONTNAME', (0, row_idx), (0, row_idx), 'Helvetica-Bold')
+            )
+            style_commands.append(
+                ('BACKGROUND', (0, row_idx), (-1, row_idx),
+                 colors.Color(0.95, 0.95, 0.95))
+            )
+
+        # Style subtotal rows
+        for row_idx in subtotal_rows:
+            style_commands.append(
+                ('FONTNAME', (0, row_idx), (-1, row_idx), 'Helvetica-Bold')
+            )
+            style_commands.append(
+                ('LINEABOVE', (0, row_idx), (-1, row_idx), 0.5, colors.grey)
+            )
+
+        table.setStyle(TableStyle(style_commands))
         elements.append(table)
         return elements
 

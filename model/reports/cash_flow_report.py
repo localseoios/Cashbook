@@ -1,0 +1,282 @@
+"""
+Cash Flow Statement Report
+Shows cash inflows and outflows organized by activity type:
+- Operating Activities (day-to-day business operations)
+- Investing Activities (asset purchases, investments)
+- Financing Activities (loans, capital contributions)
+"""
+from typing import Dict, List
+from model.reports.base_report import StandardReport
+
+
+class CashFlowReport(StandardReport):
+    """
+    Cash Flow Statement Report
+    Shows cash movements organized by Operating, Investing, and Financing
+
+    Structure:
+    - Opening Cash Balance
+    - Operating Activities (Income - Expenses)
+    - Investing Activities (Asset/Investment transactions)
+    - Financing Activities (Loan/Capital transactions)
+    - Net Cash Flow
+    - Closing Cash Balance
+    """
+
+    # Keywords to identify investing activities
+    INVESTING_KEYWORDS = [
+        'asset', 'equipment', 'vehicle', 'property', 'investment',
+        'machinery', 'furniture', 'computer', 'plant', 'building',
+        'land', 'depreciation', 'capital purchase'
+    ]
+
+    # Keywords to identify financing activities
+    FINANCING_KEYWORDS = [
+        'loan', 'capital', 'drawings', 'dividend', 'share',
+        'mortgage', 'interest payment', 'debt', 'borrowing',
+        'owner', 'equity', 'term loan', 'ird', 'tax payment'
+    ]
+
+    def __init__(self, db_path: str, date_from: str, date_to: str,
+                 account_id: int = None):
+        super().__init__(
+            db_path=db_path,
+            report_name="Cash Flow Statement",
+            date_from=date_from,
+            date_to=date_to,
+            account_id=account_id,
+            description=f"Cash Flow Statement for {date_from} to {date_to}"
+        )
+
+    def generate(self) -> Dict:
+        """Generate Cash Flow Statement Report"""
+        if self.load_from_cache():
+            return self.results
+
+        # Get company info for title
+        company_info = self.get_company_info()
+
+        # Get opening balance
+        opening_balance = self._get_opening_balance()
+
+        # Query all transactions
+        all_transactions = self._query_all_transactions()
+
+        # Classify transactions by activity type
+        classified = self._classify_transactions(all_transactions)
+
+        # Calculate totals for each section
+        operating = self._calculate_operating_totals(classified['operating'])
+        investing = self._calculate_activity_totals(classified['investing'])
+        financing = self._calculate_activity_totals(classified['financing'])
+
+        # Calculate net cash flow
+        net_operating = operating['net_cash_flow']
+        net_investing = investing['net_cash_flow']
+        net_financing = financing['net_cash_flow']
+        total_net_cash_flow = net_operating + net_investing + net_financing
+
+        # Calculate closing balance
+        closing_balance = opening_balance + total_net_cash_flow
+
+        # Build title with GST number like other reports
+        gst_number = company_info.get('trd_no', '')
+        company_name = company_info.get('company_name', 'Company Name')
+        if gst_number:
+            title = f"{gst_number} {company_name} - Cash Flow Statement"
+        else:
+            title = f"{company_name} - Cash Flow Statement"
+
+        self.results = {
+            'company_info': company_info,
+            'opening_balance': opening_balance,
+            'operating': operating,
+            'investing': investing,
+            'financing': financing,
+            'net_operating': net_operating,
+            'net_investing': net_investing,
+            'net_financing': net_financing,
+            'total_net_cash_flow': total_net_cash_flow,
+            'closing_balance': closing_balance,
+            'date_from': self.date_from,
+            'date_to': self.date_to,
+            'header': {
+                'title': title,
+                'account': self.get_account_number(),
+                'date_from': self.date_from,
+                'date_to': self.date_to
+            }
+        }
+
+        self.save_to_cache()
+        return self.results
+
+    def _get_opening_balance(self) -> float:
+        """Get account balance before period start"""
+        try:
+            if self.account_id:
+                query = """
+                    SELECT a.opening_balance +
+                           COALESCE(SUM(CASE
+                               WHEN t.type = 'income' THEN t.amount
+                               WHEN t.type = 'expense' THEN -t.amount
+                               ELSE 0
+                           END), 0) AS opening_balance
+                    FROM accounts a
+                    LEFT JOIN transactions t
+                        ON t.account_id = a.id AND t.date < ?
+                    WHERE a.id = ?
+                """
+                params = (self.date_from, self.account_id)
+            else:
+                query = """
+                    SELECT COALESCE(SUM(a.opening_balance), 0) +
+                           COALESCE(SUM(CASE
+                               WHEN t.type = 'income' THEN t.amount
+                               WHEN t.type = 'expense' THEN -t.amount
+                               ELSE 0
+                           END), 0) AS opening_balance
+                    FROM accounts a
+                    LEFT JOIN transactions t
+                        ON t.account_id = a.id AND t.date < ?
+                """
+                params = (self.date_from,)
+
+            results = self._db_manager.execute_query(query, params)
+            if results and results[0]['opening_balance']:
+                return results[0]['opening_balance']
+            return 0.0
+
+        except Exception as e:
+            print(f"Error getting opening balance: {e}")
+            return 0.0
+
+    def _query_all_transactions(self) -> List[Dict]:
+        """Query all transactions in the period"""
+        query = """
+            SELECT
+                t.id,
+                t.date,
+                t.description,
+                t.amount,
+                t.type,
+                c.name as category_name,
+                COALESCE(c.type, t.type) as category_type
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE t.date >= ? AND t.date <= ?
+        """
+        params = [self.date_from, self.date_to]
+
+        if self.account_id:
+            query += " AND t.account_id = ?"
+            params.append(self.account_id)
+
+        query += " ORDER BY t.date, t.id"
+
+        return self._db_manager.execute_query(query, tuple(params))
+
+    def _classify_transactions(self, transactions: List[Dict]) -> Dict:
+        """Classify transactions into Operating, Investing, Financing"""
+        classified = {
+            'operating': {'income': [], 'expense': []},
+            'investing': {'inflow': [], 'outflow': []},
+            'financing': {'inflow': [], 'outflow': []}
+        }
+
+        for trans in transactions:
+            category_name = (trans.get('category_name') or '').lower()
+            description = (trans.get('description') or '').lower()
+            trans_type = trans.get('type', '').lower()
+            amount = trans.get('amount', 0) or 0
+
+            # Check if investing activity
+            is_investing = any(
+                kw in category_name or kw in description
+                for kw in self.INVESTING_KEYWORDS
+            )
+
+            # Check if financing activity
+            is_financing = any(
+                kw in category_name or kw in description
+                for kw in self.FINANCING_KEYWORDS
+            )
+
+            if is_investing:
+                if trans_type == 'income':
+                    classified['investing']['inflow'].append(trans)
+                else:
+                    classified['investing']['outflow'].append(trans)
+            elif is_financing:
+                if trans_type == 'income':
+                    classified['financing']['inflow'].append(trans)
+                else:
+                    classified['financing']['outflow'].append(trans)
+            else:
+                # Default to operating activities
+                if trans_type == 'income':
+                    classified['operating']['income'].append(trans)
+                else:
+                    classified['operating']['expense'].append(trans)
+
+        return classified
+
+    def _calculate_operating_totals(self, operating: Dict) -> Dict:
+        """Calculate operating activities totals grouped by category"""
+        # Group income by category
+        income_by_category = {}
+        for trans in operating['income']:
+            cat = trans.get('category_name') or 'Other Income'
+            if cat not in income_by_category:
+                income_by_category[cat] = 0
+            income_by_category[cat] += trans.get('amount', 0) or 0
+
+        # Group expenses by category
+        expense_by_category = {}
+        for trans in operating['expense']:
+            cat = trans.get('category_name') or 'Other Expense'
+            if cat not in expense_by_category:
+                expense_by_category[cat] = 0
+            expense_by_category[cat] += trans.get('amount', 0) or 0
+
+        total_income = sum(income_by_category.values())
+        total_expense = sum(expense_by_category.values())
+        net_cash_flow = total_income - total_expense
+
+        return {
+            'income_by_category': income_by_category,
+            'expense_by_category': expense_by_category,
+            'total_income': total_income,
+            'total_expense': total_expense,
+            'net_cash_flow': net_cash_flow
+        }
+
+    def _calculate_activity_totals(self, activity: Dict) -> Dict:
+        """Calculate investing/financing activity totals"""
+        # Group inflows by category
+        inflow_by_category = {}
+        for trans in activity['inflow']:
+            cat = trans.get('category_name') or 'Other'
+            if cat not in inflow_by_category:
+                inflow_by_category[cat] = 0
+            inflow_by_category[cat] += trans.get('amount', 0) or 0
+
+        # Group outflows by category
+        outflow_by_category = {}
+        for trans in activity['outflow']:
+            cat = trans.get('category_name') or 'Other'
+            if cat not in outflow_by_category:
+                outflow_by_category[cat] = 0
+            outflow_by_category[cat] += trans.get('amount', 0) or 0
+
+        total_inflow = sum(inflow_by_category.values())
+        total_outflow = sum(outflow_by_category.values())
+        net_cash_flow = total_inflow - total_outflow
+
+        return {
+            'inflow_by_category': inflow_by_category,
+            'outflow_by_category': outflow_by_category,
+            'total_inflow': total_inflow,
+            'total_outflow': total_outflow,
+            'net_cash_flow': net_cash_flow
+        }

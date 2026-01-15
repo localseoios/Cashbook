@@ -121,6 +121,18 @@ def get_report_registry():
     except ImportError:
         pass
 
+    # Cash Flow Statement Report
+    try:
+        from model.reports.cash_flow_report import CashFlowReport
+        registry['cash_flow'] = {
+            'class': CashFlowReport,
+            'name': 'Cash Flow Statement',
+            'category': 'essential',
+            'description': 'Cash inflows and outflows by activity type'
+        }
+    except ImportError:
+        pass
+
     return registry
 
 
