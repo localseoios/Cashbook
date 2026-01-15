@@ -1839,38 +1839,63 @@ class ReportsMainFrame(ttk.Frame):
     def _generate_export_filename(self, format: str) -> str:
         """
         Generate auto-filename for report export
-        Format: {ReportName}_{DateFrom}_to_{DateTo}.{extension}
-        Example: Profit_Loss_Report_2024-01-01_to_2024-12-31.pdf
+        Format: {ReportName}_{CompanyName}_{ShortDateFrom}-{ShortDateTo}.{extension}
+        Example: GST_Return_MyCompany_01Jan24-31Mar24.pdf
         """
         # Report name mappings
         report_names = {
             'gst_return': 'GST_Return',
-            'profit_loss': 'Profit_Loss_Report',
+            'profit_loss': 'Profit_Loss',
             'trial_balance': 'Trial_Balance',
             'detailed': 'Detailed_Report',
             'audit_trail': 'Audit_Trial',
             'chart_of_accounts': 'Chart_of_Accounts',
-            'cash_flow': 'Cash_Flow_Statement'
+            'cash_flow': 'Cash_Flow'
         }
 
         report_name = report_names.get(self.current_report_id, 'Report')
 
-        # Get date range from current report results
+        # Get company name from report results
         results = self.current_report.results if self.current_report else {}
+        company_info = results.get('company_info', {})
+        company_name = company_info.get('company_name', '')
+
+        # Clean company name for filename (remove special chars, replace spaces)
+        if company_name:
+            import re
+            company_name = re.sub(r'[^\w\s-]', '', company_name)
+            company_name = company_name.replace(' ', '_')
+        else:
+            company_name = 'Company'
+
+        # Get date range and format as short dates (01Jan24)
         date_from = results.get('date_from', self._current_date_from or '')
         date_to = results.get('date_to', self._current_date_to or '')
 
+        def format_short_date(date_str):
+            """Convert YYYY-MM-DD to DDMonYY format"""
+            if not date_str:
+                return ''
+            try:
+                dt = datetime.strptime(date_str, '%Y-%m-%d')
+                return dt.strftime('%d%b%y')  # e.g., 01Jan24
+            except ValueError:
+                return date_str.replace('-', '')
+
+        short_from = format_short_date(date_from)
+        short_to = format_short_date(date_to)
+
         # Build filename
-        if date_from and date_to:
-            filename = f"{report_name}_{date_from}_to_{date_to}"
-        elif date_from:
-            filename = f"{report_name}_from_{date_from}"
-        elif date_to:
-            filename = f"{report_name}_to_{date_to}"
+        if short_from and short_to:
+            filename = f"{report_name}_{company_name}_{short_from}-{short_to}"
+        elif short_from:
+            filename = f"{report_name}_{company_name}_from_{short_from}"
+        elif short_to:
+            filename = f"{report_name}_{company_name}_to_{short_to}"
         else:
             # Fallback with timestamp
-            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-            filename = f"{report_name}_{timestamp}"
+            timestamp = datetime.now().strftime('%d%b%y')
+            filename = f"{report_name}_{company_name}_{timestamp}"
 
         extensions = {'pdf': '.pdf', 'excel': '.xlsx', 'csv': '.csv'}
         return filename + extensions.get(format, '.pdf')

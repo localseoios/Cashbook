@@ -25,23 +25,20 @@
 
 **NEW: Auto-Generated Filenames for Report Exports**
 - Report exports now suggest a meaningful default filename
-- Format: `{ReportName}_{DateFrom}_to_{DateTo}.{extension}`
+- Format: `{ReportName}_{CompanyName}_{ShortDateFrom}-{ShortDateTo}.{extension}`
+- Short date format: DDMonYY (e.g., 01Jan24)
 - Examples:
-  - `Profit_Loss_Report_2024-01-01_to_2024-12-31.pdf`
-  - `GST_Return_2024-04-01_to_2024-06-30.xlsx`
-  - `Trial_Balance_2024-01-01_to_2024-03-31.csv`
+  - `GST_Return_MyCompany_01Apr24-30Jun24.pdf`
+  - `Profit_Loss_ABC_Ltd_01Jan24-31Dec24.xlsx`
+  - `Trial_Balance_Smith_Co_01Jan24-31Mar24.csv`
 
-**Supported Reports:**
-- GST_Return
-- Profit_Loss_Report
-- Trial_Balance
-- Detailed_Report
-- Audit_Trial
-- Chart_of_Accounts
-- Cash_Flow_Statement
+**Features:**
+- Company name included in filename (special chars removed, spaces replaced with underscores)
+- Compact date format for shorter filenames
+- Works with all 7 report types
 
 **New Method:**
-- `_generate_export_filename()` - Creates descriptive filename from report type and date range
+- `_generate_export_filename()` - Creates descriptive filename with report type, company name, and date range
 
 **Files Modified**:
 - `view/reports_main_frame.py`
