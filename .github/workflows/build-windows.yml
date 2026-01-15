@@ -1,0 +1,168 @@
+name: Build Windows EXE
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pyinstaller
+        pip install ttkbootstrap pillow pandas openpyxl matplotlib reportlab
+        pip install numpy scipy scikit-learn qifparse
+        pip install dropbox google-auth google-auth-oauthlib google-auth-httplib2
+        pip install google-api-python-client msal boto3 cryptography keyring
+        pip install requests-oauthlib tqdm psutil
+
+    - name: Verify required files exist
+      run: |
+        echo "Verifying project structure..."
+        echo "=== Main Files ==="
+        if (Test-Path "main.py") { echo "OK: main.py" } else { echo "MISSING: main.py"; exit 1 }
+        if (Test-Path "version_info.py") { echo "OK: version_info.py" } else { echo "MISSING: version_info.py"; exit 1 }
+        if (Test-Path "users.db") { echo "OK: users.db" } else { echo "MISSING: users.db"; exit 1 }
+        echo "=== Resources ==="
+        if (Test-Path "resources") { echo "OK: resources/" } else { echo "MISSING: resources/"; exit 1 }
+        if (Test-Path "resources/logo.ico") { echo "OK: resources/logo.ico" } else { echo "MISSING: resources/logo.ico"; exit 1 }
+        if (Test-Path "resources/admin") { echo "OK: resources/admin/" } else { echo "MISSING: resources/admin/"; exit 1 }
+        $adminIcons = Get-ChildItem -Path "resources/admin" -Filter "*.png" | Measure-Object
+        echo "Admin icons found: $($adminIcons.Count)"
+        echo "=== Application Modules ==="
+        if (Test-Path "model") { echo "OK: model/" } else { echo "MISSING: model/"; exit 1 }
+        if (Test-Path "view") { echo "OK: view/" } else { echo "MISSING: view/"; exit 1 }
+        if (Test-Path "controller") { echo "OK: controller/" } else { echo "MISSING: controller/"; exit 1 }
+        if (Test-Path "utils") { echo "OK: utils/" } else { echo "MISSING: utils/"; exit 1 }
+        echo "=== Build Files ==="
+        if (Test-Path "setup_files/cashbook.spec") { echo "OK: cashbook.spec" } else { echo "MISSING: cashbook.spec"; exit 1 }
+        if (Test-Path "setup_files/file_version_info.txt") { echo "OK: file_version_info.txt" } else { echo "MISSING: file_version_info.txt"; exit 1 }
+        echo "All required files verified!"
+      shell: pwsh
+
+    - name: Build EXE
+      run: |
+        cd setup_files
+        pyinstaller --clean --noconfirm cashbook.spec
+      shell: cmd
+
+    - name: Verify build output
+      run: |
+        echo "=== Build Output ==="
+        dir setup_files\dist\Cashbook
+        $exePath = "setup_files\dist\Cashbook\Cashbook.exe"
+        if (Test-Path $exePath) {
+          $exeSize = (Get-Item $exePath).Length / 1MB
+          echo "Cashbook.exe size: $([math]::Round($exeSize, 2)) MB"
+          echo "OK: Cashbook.exe found"
+        } else {
+          echo "ERROR: Cashbook.exe not found!"
+          exit 1
+        }
+      shell: pwsh
+
+    - name: Create Release Package
+      run: |
+        mkdir release
+
+        REM Copy the executable and all PyInstaller output files
+        xcopy /E /I /Y setup_files\dist\Cashbook\* release\
+
+        REM Copy database files
+        copy users.db release\
+        copy settings.db release\
+        copy admin_settings.db release\
+        copy qif_patterns.db release\
+
+        REM Copy resources folder (icons, images, etc.)
+        xcopy /E /I /Y resources release\resources
+
+        REM Copy reports folder if exists
+        if exist reports xcopy /E /I /Y reports release\reports
+
+        REM Copy sample_data folder if exists
+        if exist sample_data xcopy /E /I /Y sample_data release\sample_data
+
+        REM Copy data folder if exists
+        if exist data xcopy /E /I /Y data release\data
+
+        REM Copy release notes
+        copy setup_files\RELEASE_NOTES_v3.32.0.md release\RELEASE_NOTES_v3.32.0.md
+
+        REM Create README.txt
+        echo Cashbook v3.32.0 > release\README.txt
+        echo. >> release\README.txt
+        echo Installation: >> release\README.txt
+        echo 1. Extract all files to your desired location >> release\README.txt
+        echo 2. Run Cashbook.exe to start the application >> release\README.txt
+        echo 3. Default login: admin / admin >> release\README.txt
+        echo. >> release\README.txt
+        echo Important: Keep all files and folders together. >> release\README.txt
+        echo The application requires the resources folder and database files. >> release\README.txt
+
+        REM Create launcher batch file
+        echo @echo off > release\Launch_Cashbook.bat
+        echo start "" "%%~dp0Cashbook.exe" >> release\Launch_Cashbook.bat
+
+        REM Create build summary
+        echo Cashbook v3.32.0 Build Summary > release\BUILD_SUMMARY_v3.32.0.txt
+        echo Build Date: %DATE% >> release\BUILD_SUMMARY_v3.32.0.txt
+        echo Platform: Windows x64 >> release\BUILD_SUMMARY_v3.32.0.txt
+
+        REM List contents of release folder
+        echo === Release Package Contents ===
+        dir release
+      shell: cmd
+
+    - name: Create ZIP file
+      run: |
+        powershell Compress-Archive -Path release\* -DestinationPath Cashbook-Windows-v3.32.0.zip
+        dir Cashbook-Windows-v3.32.0.zip
+      shell: cmd
+
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Cashbook-Windows-v3.32.0
+        path: Cashbook-Windows-v3.32.0.zip
+        retention-days: 30
+
+    - name: Create GitHub Release
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        files: Cashbook-Windows-v3.32.0.zip
+        name: Cashbook v3.32.0
+        body: |
+          ## Cashbook v3.32.0
+
+          ### What's New
+          - PNG icon integration for admin dashboard
+          - Complete emoji removal for cross-platform compatibility
+          - PDF page numbering fix
+          - Report auto-naming feature
+          - Performance and backup monitoring
+
+          ### Installation
+          1. Download and extract the ZIP file
+          2. Run `Cashbook.exe` or `Launch_Cashbook.bat`
+          3. Default login: `admin` / `admin`
+
+          See `RELEASE_NOTES_v3.32.0.md` in the ZIP for full details.
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
