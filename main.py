@@ -590,16 +590,24 @@ if __name__ == "__main__":
     # Set application icon (shows in taskbar and title bar)
     try:
         import os
-        icon_path = os.path.join(os.path.dirname(__file__), 'resources', 'logo.ico')
-        if os.path.exists(icon_path):
-            root.iconbitmap(icon_path)
-        else:
-            # Try PNG as fallback (works on Linux/Mac)
-            png_path = os.path.join(os.path.dirname(__file__), 'resources', 'logo.png')
-            if os.path.exists(png_path):
-                from PIL import Image, ImageTk
-                icon_image = ImageTk.PhotoImage(Image.open(png_path))
-                root.iconphoto(True, icon_image)
+        import sys
+        from PIL import Image, ImageTk
+
+        # Use PNG for cross-platform compatibility (works on Mac, Linux, Windows)
+        png_path = os.path.join(os.path.dirname(__file__), 'resources', 'logo.png')
+        if os.path.exists(png_path):
+            icon_image = Image.open(png_path)
+            # Create multiple sizes for better display
+            icon_photo = ImageTk.PhotoImage(icon_image)
+            root.iconphoto(True, icon_photo)
+            # Keep reference to prevent garbage collection
+            root._icon_photo = icon_photo
+
+        # Additionally set .ico for Windows taskbar (if on Windows)
+        if sys.platform == 'win32':
+            ico_path = os.path.join(os.path.dirname(__file__), 'resources', 'logo.ico')
+            if os.path.exists(ico_path):
+                root.iconbitmap(ico_path)
     except Exception as e:
         print(f"Could not set application icon: {e}")
 

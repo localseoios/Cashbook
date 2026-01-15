@@ -9,14 +9,14 @@ from typing import Dict, Any
 
 # Version Information
 VERSION_MAJOR = 3
-VERSION_MINOR = 13
-VERSION_PATCH = 26
-VERSION_BUILD = "20251118"  # YYYYMMDD format
+VERSION_MINOR = 32
+VERSION_PATCH = 0
+VERSION_BUILD = "20260115"  # YYYYMMDD format
 
 # Build Information
-BUILD_DATE = "November 18, 2025"
+BUILD_DATE = "January 15, 2026"
 BUILD_TIME = "12:00:00 UTC"
-BUILD_NUMBER = "2025.11.18.001"
+BUILD_NUMBER = "2026.01.15.001"
 
 # Application Information
 APP_NAME = "Cashbook"
@@ -31,7 +31,7 @@ AUTHORS = [
 MAIN_AUTHOR = "Akash Hasendra"
 
 # Copyright Information
-COPYRIGHT_YEAR = "2025"
+COPYRIGHT_YEAR = "2026"
 COPYRIGHT_HOLDER = "Cashbook Application"
 COPYRIGHT_NOTICE = f"© {COPYRIGHT_YEAR} {COPYRIGHT_HOLDER}"
 

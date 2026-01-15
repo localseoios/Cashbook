@@ -1,5 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
+# Cashbook v3.32.0 - PyInstaller Spec File
+# Build Date: January 15, 2026
+
 import os
+import sys
 
 block_cipher = None
 
@@ -14,6 +18,7 @@ a = Analysis(
         # Include all necessary data files
         ('../resources', 'resources'),  # Resources folder with images, icons, etc.
         ('../resources/icons', 'resources/icons'),  # Icons subfolder
+        ('../resources/admin', 'resources/admin'),  # Admin panel icons (NEW)
         ('../assets', 'assets'),        # Assets folder with fonts
         ('../assets/fonts', 'assets/fonts'),  # Fonts subfolder
         # Include database files that should be bundled
@@ -65,12 +70,14 @@ a = Analysis(
         'reportlab.lib.pagesizes',
         'reportlab.lib.styles',
         'reportlab.lib.colors',
+        'reportlab.lib.units',
         'reportlab.pdfgen',
         'reportlab.pdfgen.canvas',
         'reportlab.platypus',
         'reportlab.platypus.doctemplate',
         'reportlab.platypus.paragraph',
         'reportlab.platypus.tables',
+        'reportlab.platypus.flowables',
         # Image processing
         'PIL',
         'PIL.Image',
@@ -130,6 +137,8 @@ a = Analysis(
         'keyring',
         'requests_oauthlib',
         'tqdm',
+        # System monitoring (optional)
+        'psutil',
         # Application modules - all specific modules
         'analytics.advanced_analytics',
         'model.database',
@@ -169,12 +178,14 @@ a = Analysis(
         'model.transaction_model',
         'model.transaction_reports',
         'model.trial_balance',
+        'model.company_registry',
         'view.login_frame',
         'view.main_app',
         'view.company_frame',
         'view.admin_frame',
         'view.client_frame',
         'view.reports_frame',
+        'view.reports_main_frame',
         'view.account_dashboard_frame',
         'view.account_management_frame',
         'view.admin_frame_redesigned',
@@ -250,6 +261,8 @@ a = Analysis(
         'utils.transaction_matcher',
         'utils.validation_framework',
         'utils.visualization',
+        'utils.admin_icons',
+        'utils.intelligent_qif_parser',
     ],
     hookspath=[],
     hooksconfig={},
@@ -295,7 +308,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='../resources/icon.ico',  # Path to application icon
+    icon='../resources/logo.ico',  # Path to application icon
     version='file_version_info.txt',  # File version info with author details
     onefile=True,  # Create a single executable file
     uac_admin=False,  # Don't require admin privileges
