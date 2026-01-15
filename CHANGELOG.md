@@ -1,5 +1,39 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.30.0
+
+### Admin Dashboard - Icon System Overhaul
+
+**NEW: Cross-Platform Icon Management System**
+- Created `utils/admin_icons.py` - centralized icon manager
+- Replaced emoji icons with Unicode text symbols for cross-platform compatibility
+- Support for PNG icons from resources folder with fallback to text symbols
+
+**UI/UX Improvements:**
+- Navigation menu uses consistent text-based icons
+- Status indicators use colored Unicode symbols
+- Action buttons (Edit, Delete, Refresh) use standard symbols
+- Health indicators display proper colored status dots
+
+**Icon Categories:**
+- Navigation: Dashboard, Users, Company, Settings, Backup, Help
+- Actions: Add, Edit, Delete, Refresh, Search, Save, Export
+- Status: Success, Warning, Error, Online, Offline
+
+**Key Changes:**
+- Sidebar navigation buttons use text icons instead of emojis
+- System status section uses proper colored indicators
+- Quick actions use consistent icon styling
+- User management cards use text-based icons
+
+**Files Added**:
+- `utils/admin_icons.py` - AdminIconManager class
+
+**Files Modified**:
+- `view/admin_frame.py` - Updated to use icon manager
+
+---
+
 ## January 15, 2026 - Version 3.29.0
 
 ### PDF Export - Proper Page Numbering

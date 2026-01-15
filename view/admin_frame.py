@@ -13,6 +13,7 @@ from ttkbootstrap.tooltip import ToolTip
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from utils.responsive_utils import ResponsiveFrame
+from utils.admin_icons import get_icon_manager
 
 
 class AdminFrame(ResponsiveFrame):
@@ -351,36 +352,44 @@ class AdminFrame(ResponsiveFrame):
                               foreground="#666666")
         nav_header.pack(anchor="w", pady=(0, 15))
         
-        # Main navigation sections with professional icons
+        # Main navigation sections with text-based icons (cross-platform)
         self.nav_buttons = {}
-        
+        self.icon_manager = get_icon_manager()
+
         # Dashboard Overview
-        self.create_nav_button(nav_frame, "📊  Dashboard", "overview", 
-                              "System overview and quick actions")
-        
-        # User Management  
-        self.create_nav_button(nav_frame, "👥  User Management", "users",
-                              "Manage user accounts and permissions")
-        
+        self.create_nav_button(nav_frame,
+                              self.icon_manager.get_nav_text('dashboard', 'Dashboard'),
+                              "overview", "System overview and quick actions")
+
+        # User Management
+        self.create_nav_button(nav_frame,
+                              self.icon_manager.get_nav_text('users', 'User Management'),
+                              "users", "Manage user accounts and permissions")
+
         # Company Management
-        self.create_nav_button(nav_frame, "🏢  Company Management", "companies",
-                              "Create and manage company databases")
+        self.create_nav_button(nav_frame,
+                              self.icon_manager.get_nav_text('company', 'Company Management'),
+                              "companies", "Create and manage company databases")
 
         # Company List
-        self.create_nav_button(nav_frame, "📋  Company List", "company_list",
-                              "View all companies in a simple list")
+        self.create_nav_button(nav_frame,
+                              self.icon_manager.get_nav_text('list', 'Company List'),
+                              "company_list", "View all companies in a simple list")
 
         # System Settings
-        self.create_nav_button(nav_frame, "⚙️  System Settings", "settings",
-                              "Configure system preferences")
-        
+        self.create_nav_button(nav_frame,
+                              self.icon_manager.get_nav_text('settings', 'System Settings'),
+                              "settings", "Configure system preferences")
+
         # Data & Backup
-        self.create_nav_button(nav_frame, "💾  Data & Backup", "backup",
-                              "Data backup and maintenance")
-        
+        self.create_nav_button(nav_frame,
+                              self.icon_manager.get_nav_text('backup', 'Data & Backup'),
+                              "backup", "Data backup and maintenance")
+
         # Help & Support
-        self.create_nav_button(nav_frame, "❓  Help & Support", "help",
-                              "Documentation and support")
+        self.create_nav_button(nav_frame,
+                              self.icon_manager.get_nav_text('help', 'Help & Support'),
+                              "help", "Documentation and support")
         
         # Quick stats section with professional styling
         stats_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=15)
@@ -394,27 +403,35 @@ class AdminFrame(ResponsiveFrame):
         # Stats with better formatting
         stats_container = ttk.Frame(stats_frame)
         stats_container.pack(fill="x")
-        
-        self.stats_users = ttk.Label(stats_container, text="👥  Users: Loading...", 
+
+        # Get status indicator
+        online_icon, online_color = self.icon_manager.get_status_indicator('online')
+
+        self.stats_users = ttk.Label(stats_container,
+                                    text=f"{self.icon_manager.get_text_icon('users')}  Users: Loading...",
                                     font=("Segoe UI", 10))
         self.stats_users.pack(anchor="w", pady=2)
-        
-        self.stats_companies = ttk.Label(stats_container, text="🏢  Companies: Loading...", 
+
+        self.stats_companies = ttk.Label(stats_container,
+                                        text=f"{self.icon_manager.get_text_icon('company')}  Companies: Loading...",
                                         font=("Segoe UI", 10))
         self.stats_companies.pack(anchor="w", pady=2)
-        
-        self.stats_status = ttk.Label(stats_container, text="🟢  Status: Online", 
-                                     font=("Segoe UI", 10))
+
+        self.stats_status = ttk.Label(stats_container,
+                                     text=f"{online_icon}  Status: Online",
+                                     font=("Segoe UI", 10),
+                                     foreground=online_color)
         self.stats_status.pack(anchor="w", pady=2)
-        
+
         # Footer actions with professional styling
         footer_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=15)
         footer_frame.pack(side="bottom", fill="x")
-        
+
         # Logout button with professional styling
-        logout_btn = ttk.Button(footer_frame, text="🚪  Logout", 
-                               command=self.confirm_logout, 
-                               bootstyle="danger-outline", 
+        logout_btn = ttk.Button(footer_frame,
+                               text=f"{self.icon_manager.get_text_icon('logout')}  Logout",
+                               command=self.confirm_logout,
+                               bootstyle="danger-outline",
                                style="Professional.TButton")
         logout_btn.pack(fill="x")
 
@@ -631,9 +648,10 @@ class AdminFrame(ResponsiveFrame):
         add_btn.pack(side="right", padx=(10, 0))
         
         # Refresh button
+        refresh_icon = self.icon_manager.get_text_icon('refresh')
         refresh_btn = ttk.Button(
             self.header_actions,
-            text="🔄 Refresh",
+            text=f"{refresh_icon} Refresh",
             command=self.refresh_company_list_optimized,
             bootstyle="secondary-outline",
             width=12
@@ -670,7 +688,8 @@ class AdminFrame(ResponsiveFrame):
             cards_frame.grid_columnconfigure(i, weight=1)
         
         # System Status Card
-        self.create_metric_card(cards_frame, "System Status", "🟢 Online", 
+        status_icon, _ = self.icon_manager.get_status_indicator('online')
+        self.create_metric_card(cards_frame, "System Status", f"{status_icon} Online",
                                "All systems operational", SUCCESS, 0, 0)
         
         # Users Card
@@ -717,15 +736,18 @@ class AdminFrame(ResponsiveFrame):
             actions_grid.grid_columnconfigure(i, weight=1)
         
         # Common administrative tasks
-        self.create_action_card(actions_grid, "👤 Add User", 
+        add_icon = self.icon_manager.get_text_icon('add')
+        self.create_action_card(actions_grid, f"{add_icon} Add User",
                                "Create new user account",
                                lambda: self.quick_add_user(), 0, 0)
-        
-        self.create_action_card(actions_grid, "🏢 New Company", 
+
+        company_icon = self.icon_manager.get_text_icon('company')
+        self.create_action_card(actions_grid, f"{company_icon} New Company",
                                "Set up company database",
                                lambda: self.quick_add_company(), 0, 1)
-        
-        self.create_action_card(actions_grid, "💾 Backup Now", 
+
+        save_icon = self.icon_manager.get_text_icon('save')
+        self.create_action_card(actions_grid, f"{save_icon} Backup Now",
                                "Create system backup",
                                lambda: self.quick_backup(), 0, 2)
 
@@ -758,7 +780,8 @@ class AdminFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 10))
         
         # Refresh button
-        refresh_button = ttk.Button(header_frame, text="🔄 Refresh", 
+        refresh_icon = self.icon_manager.get_text_icon('refresh')
+        refresh_button = ttk.Button(header_frame, text=f"{refresh_icon} Refresh",
                                   command=self.manual_refresh_activity,
                                   width=12)
         refresh_button.pack(side="right")
@@ -815,26 +838,27 @@ class AdminFrame(ResponsiveFrame):
         """Create a health status indicator"""
         indicator_frame = ttk.Frame(parent)
         indicator_frame.grid(row=row, column=col, padx=5, pady=5, sticky="ew")
-        
-        # Status display
+
+        # Get status indicator from icon manager
+        icon, color = self.icon_manager.get_status_indicator(status)
+
+        # Map status to style and text
         if status == "good":
-            icon = "🟢"
             text_style = SUCCESS
             status_text = "Good"
         elif status == "warning":
-            icon = "🟡"
             text_style = WARNING
             status_text = "Warning"
         else:
-            icon = "🔴"
             text_style = DANGER
             status_text = "Issue"
-        
-        # Status label
+
+        # Status label with colored indicator
         status_label = ttk.Label(indicator_frame, text=f"{icon} {name}",
-                                font=("Segoe UI", 10, "bold"))
+                                font=("Segoe UI", 10, "bold"),
+                                foreground=color)
         status_label.pack()
-        
+
         # Status text
         status_desc = ttk.Label(indicator_frame, text=status_text,
                                font=("Segoe UI", 9), bootstyle=text_style)
@@ -971,12 +995,17 @@ class AdminFrame(ResponsiveFrame):
         try:
             user_count = self.get_user_count()
             company_count = self.get_company_count()
-            
-            self.stats_users.configure(text=f"👥  Users: {user_count}")
-            self.stats_companies.configure(text=f"🏢  Companies: {company_count}")
+
+            user_icon = self.icon_manager.get_text_icon('users')
+            company_icon = self.icon_manager.get_text_icon('company')
+
+            self.stats_users.configure(text=f"{user_icon}  Users: {user_count}")
+            self.stats_companies.configure(text=f"{company_icon}  Companies: {company_count}")
         except Exception as e:
-            self.stats_users.configure(text="👥  Users: Error")
-            self.stats_companies.configure(text="🏢  Companies: Error")
+            user_icon = self.icon_manager.get_text_icon('users')
+            company_icon = self.icon_manager.get_text_icon('company')
+            self.stats_users.configure(text=f"{user_icon}  Users: Error")
+            self.stats_companies.configure(text=f"{company_icon}  Companies: Error")
 
     def get_user_count(self):
         """Get total number of users"""
@@ -1185,7 +1214,7 @@ class AdminFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 10))
         
         # User icon
-        role_icon = "👤" if role == "admin" else "👥"
+        role_icon = self.icon_manager.get_text_icon('users')
         icon_label = ttk.Label(header_frame, text=role_icon, font=("Segoe UI", 20))
         icon_label.pack(side="left")
         
@@ -1212,21 +1241,25 @@ class AdminFrame(ResponsiveFrame):
         # Action buttons
         button_frame = ttk.Frame(card_frame)
         button_frame.pack(fill="x", pady=(10, 0))
-        
+
+        edit_icon = self.icon_manager.get_text_icon('edit')
+        delete_icon = self.icon_manager.get_text_icon('delete')
+        refresh_icon = self.icon_manager.get_text_icon('refresh')
+
         # Edit button
-        edit_btn = ttk.Button(button_frame, text="✏️ Edit", 
+        edit_btn = ttk.Button(button_frame, text=f"{edit_icon} Edit",
                              command=lambda: self.edit_user_by_name(username),
                              bootstyle="info-outline", width=8)
         edit_btn.pack(side="left", padx=(0, 5))
-        
+
         # Delete button
-        delete_btn = ttk.Button(button_frame, text="🗑️ Delete", 
+        delete_btn = ttk.Button(button_frame, text=f"{delete_icon} Delete",
                                command=lambda: self.delete_user_by_name(username),
                                bootstyle="danger-outline", width=8)
         delete_btn.pack(side="left", padx=(0, 5))
-        
+
         # Role button
-        role_btn = ttk.Button(button_frame, text="🔄 Role", 
+        role_btn = ttk.Button(button_frame, text=f"{refresh_icon} Role",
                              command=lambda: self.change_user_role_by_name(username, role),
                              bootstyle="warning-outline", width=8)
         role_btn.pack(side="left")
