@@ -14,7 +14,8 @@
       "Bash(pip install:*)",
       "Bash(find:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(/Users/akash/Documents/Cashbook/setup_files/dist/Cashbook:*)"
     ],
     "deny": []
   }

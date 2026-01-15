@@ -1,39 +1,49 @@
 # -*- mode: python ; coding: utf-8 -*-
+# Cashbook v3.32.0 - PyInstaller Spec File
+# Build Date: January 15, 2026
+
 import os
+import sys
 
 block_cipher = None
 
 # Get the absolute path to the project root
-project_root = os.path.abspath('..')
+# Handle both local builds (from setup_files dir) and CI builds
+spec_dir = os.path.dirname(os.path.abspath(SPEC))
+project_root = os.path.dirname(spec_dir)
+
+# Ensure we're working with the correct paths
+print(f"Spec directory: {spec_dir}")
+print(f"Project root: {project_root}")
 
 a = Analysis(
-    ['../main.py'],  # main Python script
+    [os.path.join(project_root, 'main.py')],  # main Python script
     pathex=[project_root],
     binaries=[],
     datas=[
         # Include all necessary data files
-        ('../resources', 'resources'),  # Resources folder with images, icons, etc.
-        ('../resources/icons', 'resources/icons'),  # Icons subfolder
-        ('../assets', 'assets'),        # Assets folder with fonts
-        ('../assets/fonts', 'assets/fonts'),  # Fonts subfolder
+        (os.path.join(project_root, 'resources'), 'resources'),  # Resources folder with images, icons, etc.
+        (os.path.join(project_root, 'resources', 'icons'), 'resources/icons'),  # Icons subfolder
+        (os.path.join(project_root, 'resources', 'admin'), 'resources/admin'),  # Admin panel icons (NEW)
+        (os.path.join(project_root, 'assets'), 'assets'),        # Assets folder with fonts
+        (os.path.join(project_root, 'assets', 'fonts'), 'assets/fonts'),  # Fonts subfolder
         # Include database files that should be bundled
-        ('../users.db', '.'),           # Users database
-        ('../settings.db', '.'),        # Settings database
-        ('../admin_settings.db', '.'),  # Admin settings database
-        ('../qif_patterns.db', '.'),    # QIF patterns database
+        (os.path.join(project_root, 'users.db'), '.'),           # Users database
+        (os.path.join(project_root, 'settings.db'), '.'),        # Settings database
+        (os.path.join(project_root, 'admin_settings.db'), '.'),  # Admin settings database
+        (os.path.join(project_root, 'qif_patterns.db'), '.'),    # QIF patterns database
         # Include application modules (these are needed for dynamic imports)
-        ('../model', 'model'),          # Model directory
-        ('../view', 'view'),            # View directory
-        ('../view/components', 'view/components'),  # View components subdirectory
-        ('../controller', 'controller'),# Controller directory
-        ('../utils', 'utils'),          # Utils directory
-        ('../analytics', 'analytics'),  # Analytics directory
-        ('../reports', 'reports'),      # Reports directory
-        ('../report_templates', 'report_templates'),  # Report templates
+        (os.path.join(project_root, 'model'), 'model'),          # Model directory
+        (os.path.join(project_root, 'view'), 'view'),            # View directory
+        (os.path.join(project_root, 'view', 'components'), 'view/components'),  # View components subdirectory
+        (os.path.join(project_root, 'controller'), 'controller'),# Controller directory
+        (os.path.join(project_root, 'utils'), 'utils'),          # Utils directory
+        (os.path.join(project_root, 'analytics'), 'analytics'),  # Analytics directory
+        (os.path.join(project_root, 'reports'), 'reports'),      # Reports directory
         # Include settings files and version info
-        ('../version_info.py', '.'),
+        (os.path.join(project_root, 'version_info.py'), '.'),
         # Include any template or configuration files
-        ('../requirements.txt', '.'),   # Requirements for reference
+        (os.path.join(project_root, 'requirements.txt'), '.'),   # Requirements for reference
     ],
     hiddenimports=[
         # GUI libraries
@@ -65,12 +75,14 @@ a = Analysis(
         'reportlab.lib.pagesizes',
         'reportlab.lib.styles',
         'reportlab.lib.colors',
+        'reportlab.lib.units',
         'reportlab.pdfgen',
         'reportlab.pdfgen.canvas',
         'reportlab.platypus',
         'reportlab.platypus.doctemplate',
         'reportlab.platypus.paragraph',
         'reportlab.platypus.tables',
+        'reportlab.platypus.flowables',
         # Image processing
         'PIL',
         'PIL.Image',
@@ -130,6 +142,8 @@ a = Analysis(
         'keyring',
         'requests_oauthlib',
         'tqdm',
+        # System monitoring (optional)
+        'psutil',
         # Application modules - all specific modules
         'analytics.advanced_analytics',
         'model.database',
@@ -169,12 +183,14 @@ a = Analysis(
         'model.transaction_model',
         'model.transaction_reports',
         'model.trial_balance',
+        'model.company_registry',
         'view.login_frame',
         'view.main_app',
         'view.company_frame',
         'view.admin_frame',
         'view.client_frame',
         'view.reports_frame',
+        'view.reports_main_frame',
         'view.account_dashboard_frame',
         'view.account_management_frame',
         'view.admin_frame_redesigned',
@@ -250,6 +266,8 @@ a = Analysis(
         'utils.transaction_matcher',
         'utils.validation_framework',
         'utils.visualization',
+        'utils.admin_icons',
+        'utils.intelligent_qif_parser',
     ],
     hookspath=[],
     hooksconfig={},
@@ -278,10 +296,8 @@ pyz = PYZ(
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
     [],
+    exclude_binaries=True,
     name='Cashbook',
     debug=False,
     bootloader_ignore_signals=False,
@@ -295,9 +311,19 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='../resources/icon.ico',  # Path to application icon
-    version='file_version_info.txt',  # File version info with author details
-    onefile=True,  # Create a single executable file
+    icon=os.path.join(project_root, 'resources', 'logo.ico'),  # Path to application icon
+    version=os.path.join(spec_dir, 'file_version_info.txt'),  # File version info with author details
     uac_admin=False,  # Don't require admin privileges
     uac_uiaccess=False
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    name='Cashbook'
 )

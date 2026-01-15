@@ -1,5 +1,328 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.32.0
+
+### Admin Dashboard - PNG Icon Integration
+
+**NEW: PNG Icon Support from resources/admin/ folder**
+- Added 14 PNG icons to resources/admin/ folder
+- Icons: dashboard, users, company, settings, backup, help, add, edit, delete, search, save, refresh, export, import
+- Icons automatically resize to appropriate sizes (20x20 for nav, 16x16 for buttons, 24x24 for cards)
+- Fallback to Unicode text symbols if PNG not available
+
+**UI Components Updated with PNG Icons:**
+- Navigation sidebar buttons now display PNG icons
+- Quick action cards use button-sized PNG icons
+- Header action buttons (New Company, Refresh) use PNG icons
+- User management action buttons (Add User, Import, Export) use PNG icons
+- Company cards display company icon from PNG
+- Recent activity refresh button uses PNG icon
+
+**Icon Manager Enhancements:**
+- New `get_button_icon()` method for 16x16 icons
+- New `get_card_icon()` method for 24x24 icons
+- Updated PNG_ICONS mapping to use resources/admin/ folder
+- Automatic image caching for performance
+
+**Files Modified**:
+- `view/admin_frame.py` - PNG icon integration in UI components
+- `utils/admin_icons.py` - Updated PNG paths and helper methods
+
+**Files Added**:
+- `resources/admin/*.png` - 14 PNG icon files
+
+---
+
+## January 15, 2026 - Version 3.31.0
+
+### Admin Dashboard - Complete Emoji Removal & Functionality Enhancements
+
+**Complete Emoji Removal:**
+- Removed ALL emoji characters from admin_frame.py
+- Replaced with cross-platform Unicode text symbols
+- Updated 50+ locations across company management, settings, backup, and help sections
+
+**Functionality Enhancements:**
+
+1. **User Activity Tracking (get_active_user_count)**
+   - Queries audit_trail table for distinct users who logged in today
+   - Returns actual count of active users for the dashboard stats
+
+2. **Backup Status Checking (check_backup_status)**
+   - Scans backup folder for most recent backup
+   - Returns 'good' if backup <= 7 days old
+   - Returns 'warning' if backup <= 30 days old
+   - Returns 'error' if backup > 30 days old or no backups found
+
+3. **Performance Monitoring (check_performance)**
+   - Measures database response time
+   - Uses psutil (if available) to check memory usage
+   - Returns 'good', 'warning', or 'error' based on metrics
+
+**Icon System Expansion:**
+- Added 30+ new icon definitions for all UI elements
+- Navigation/pagination: first, prev, next, last, loading
+- Stats/data: size, transactions, currency, clock, lightning
+- Documents: clipboard, book, email, bug, lightbulb, logs
+- Cloud: cloud, sync, testing
+
+**Files Modified**:
+- `view/admin_frame.py` - Complete emoji removal and functionality
+- `utils/admin_icons.py` - Expanded icon definitions
+- `utils/activity_logger.py` - Unicode symbols for activity icons
+
+---
+
+## January 15, 2026 - Version 3.30.0
+
+### Admin Dashboard - Icon System Overhaul
+
+**NEW: Cross-Platform Icon Management System**
+- Created `utils/admin_icons.py` - centralized icon manager
+- Replaced emoji icons with Unicode text symbols for cross-platform compatibility
+- Support for PNG icons from resources folder with fallback to text symbols
+
+**UI/UX Improvements:**
+- Navigation menu uses consistent text-based icons
+- Status indicators use colored Unicode symbols
+- Action buttons (Edit, Delete, Refresh) use standard symbols
+- Health indicators display proper colored status dots
+
+**Icon Categories:**
+- Navigation: Dashboard, Users, Company, Settings, Backup, Help
+- Actions: Add, Edit, Delete, Refresh, Search, Save, Export
+- Status: Success, Warning, Error, Online, Offline
+
+**Key Changes:**
+- Sidebar navigation buttons use text icons instead of emojis
+- System status section uses proper colored indicators
+- Quick actions use consistent icon styling
+- User management cards use text-based icons
+
+**Files Added**:
+- `utils/admin_icons.py` - AdminIconManager class
+
+**Files Modified**:
+- `view/admin_frame.py` - Updated to use icon manager
+
+---
+
+## January 15, 2026 - Version 3.29.0
+
+### PDF Export - Proper Page Numbering
+
+**FIXED: PDF Page Numbering Issue**
+- Footer now shows correct "Page X of Y" format on every page
+- Previously showed incorrect "Page 1 of 1" only on last page
+- Print date displayed on right side of every page footer
+
+**Implementation:**
+- New `_create_numbered_canvas()` method creates custom canvas class
+- Uses two-pass rendering to calculate total page count
+- Footer drawn on every page with accurate page numbers
+
+**Files Modified**:
+- `view/reports_main_frame.py`
+
+---
+
+## January 15, 2026 - Version 3.28.0
+
+### Report Export - Auto-Naming Feature
+
+**NEW: Auto-Generated Filenames for Report Exports**
+- Report exports now suggest a meaningful default filename
+- Format: `{ReportName}_{CompanyName}_{ShortDateFrom}-{ShortDateTo}.{extension}`
+- Short date format: DDMonYY (e.g., 01Jan24)
+- Examples:
+  - `GST_Return_MyCompany_01Apr24-30Jun24.pdf`
+  - `Profit_Loss_ABC_Ltd_01Jan24-31Dec24.xlsx`
+  - `Trial_Balance_Smith_Co_01Jan24-31Mar24.csv`
+
+**Features:**
+- Company name included in filename (special chars removed, spaces replaced with underscores)
+- Compact date format for shorter filenames
+- Works with all 7 report types
+
+**New Method:**
+- `_generate_export_filename()` - Creates descriptive filename with report type, company name, and date range
+
+**Files Modified**:
+- `view/reports_main_frame.py`
+
+---
+
+## January 15, 2026 - Version 3.27.0
+
+### Chart of Accounts Report - Enhanced with Statistics
+
+**ENHANCED: Chart of Accounts Report (`chart_of_accounts_report.py`)**
+- Added account codes (auto-generated: 4000s for Income, 5000s for Expenses)
+- Transaction count per category for the selected period
+- Total amount per category showing actual usage
+- Active/Inactive status based on transaction activity
+- Title includes GST number prefix like other reports
+- Section statistics with category counts and totals
+
+**New Columns:**
+- Code: Auto-assigned account number (4001, 4002... for income, 5001, 5002... for expenses)
+- Category Name: Category description
+- GST: GST percentage rate
+- Trans: Transaction count for the period
+- Amount: Total transaction amount
+- Status: Active (has transactions) or Inactive
+
+**Updated Text Formatter:**
+- Six-column layout with proper alignment
+- Section headers with account code ranges
+- Section subtotals with category counts and transaction totals
+- Grand total with overall statistics
+- Legend showing active vs inactive category counts
+
+**Updated PDF Export:**
+- Professional table with all six columns
+- Section headers with shading
+- Subtotal rows with separator lines
+- Grand total with double underline
+- Active/Inactive legend at bottom
+
+**Files Modified**:
+- `model/reports/chart_of_accounts_report.py`
+- `view/reports_main_frame.py`
+
+---
+
+## January 15, 2026 - Version 3.26.0
+
+### Cash Flow Statement Report - New Feature
+
+**NEW: Cash Flow Statement Report (`cash_flow_report.py`)**
+- Professional Cash Flow Statement showing cash movements by activity type
+- Three standard sections: Operating, Investing, and Financing Activities
+- Smart classification of transactions based on category keywords
+- Opening and closing cash balance calculation
+- Title includes GST number prefix: `{GST Number} {Company Name} - Cash Flow Statement`
+
+**Cash Flow Report Structure:**
+- Opening Cash Balance
+- Cash Flows from Operating Activities
+  - Cash Received (income by category)
+  - Cash Paid (expenses by category)
+  - Net Cash from Operating Activities
+- Cash Flows from Investing Activities
+  - Asset purchases, equipment, vehicles, investments
+  - Net Cash from Investing Activities
+- Cash Flows from Financing Activities
+  - Loans, capital, drawings, tax payments
+  - Net Cash from Financing Activities
+- Net Increase/(Decrease) in Cash
+- Closing Cash Balance
+
+**Classification Keywords:**
+- Investing: asset, equipment, vehicle, property, investment, machinery, etc.
+- Financing: loan, capital, drawings, dividend, mortgage, ird, tax payment, etc.
+
+**NEW: Cash Flow Text Formatter**
+- Professional layout with section headers
+- Outflows shown in parentheses
+- Subtotals for each activity section
+- Grand total with closing balance
+
+**NEW: Cash Flow PDF Export**
+- Matching professional layout
+- Section headers with background shading
+- Subtotal rows with separator lines
+- Closing balance with double underline
+
+**Files Created/Modified**:
+- `model/reports/cash_flow_report.py` (NEW)
+- `model/reports/__init__.py`
+- `view/reports_main_frame.py`
+
+---
+
+## January 15, 2026 - Version 3.25.0
+
+### Transaction Report (Audit Trial) - Reference Format Implementation
+
+**UPDATED: Audit Trial Report Model (`audit_trail_report.py`)**
+- Title includes GST number prefix: `{GST Number} {Company Name} - Transaction Report`
+- Added all reference columns: Date, Ref, Category, Notes, Income, Expense, GST, GST Amt, Net Amt, Bank Balance
+- Added `_ensure_gst_view()` method to create GST view on demand
+- Enhanced `_calculate_totals()` with separate income/expense GST and net amounts
+- Query now fetches transaction reference, GST rate, GST amount, and net amount
+
+**UPDATED: Audit Trial Text Formatter**
+- Matches reference PDF format with all 10 columns
+- "Reconciled Transactions" section header
+- Expense amounts shown in parentheses (GST Amt, Net Amt)
+- Negative bank balances shown in parentheses
+- Grand Totals row with separate income and expense totals
+- Proper column alignment with tabs
+
+**UPDATED: Audit Trial PDF Export**
+- Professional layout matching reference image
+- All columns: Date, Ref, Category, Notes, Income, Expense, GST, GST Amt, Net Amt, Bank Balance
+- "Reconciled Transactions" section header with span
+- Expense GST and Net amounts in parentheses
+- Grand Totals with double underline
+- Page and print date footer
+
+**Renamed**: "Audit Trail" → "Audit Trial" throughout the system
+
+**Files Modified**:
+- `model/reports/audit_trail_report.py`
+- `model/reports/__init__.py`
+- `view/reports_main_frame.py`
+
+---
+
+## January 15, 2026 - Version 3.24.0
+
+### Cash Trial Balance Report - Reference Format Implementation
+
+**UPDATED: Trial Balance Report Model (`trial_balance_report.py`)**
+- Title now includes GST number prefix: `{GST Number} {Company Name} - Cash Trial Balance`
+- Added company info fetching for proper header display
+- Proper separation of Income (Credits), Expense (Debits), Balance Sheet sections
+- Added GST on Sales/Income, GST on Expenses, Movement in Bank Balance rows
+- Corrected Grand Total calculation with proper debits/credits balancing
+
+**UPDATED: Trial Balance Text Formatter**
+- Matches reference PDF format exactly
+- Header with Account and From/To date layout
+- Underlined section headings (Income, Expense, Balance Sheet)
+- Proper column alignment for Category, Debits, Credits
+- Section totals with separator lines
+- GST rows and Bank Movement displayed correctly
+- Grand Total with double underline
+- Footer note explaining cash trial balance
+
+**UPDATED: Trial Balance PDF Export**
+- Professional layout matching reference image
+- Header table with Account and date range
+- Main table with proper sections:
+  - Income items with Credits column
+  - Expense items with Debits column
+  - Balance Sheet items (IRD, Term Loan, etc.)
+  - GST on Sales/Income and GST on Expenses rows
+  - Movement in Bank Balance row
+  - Grand Total with balanced Debits and Credits
+- Section headers in bold
+- Subtotals with separator lines above
+- Grand Total with double underline
+- Footer note in grey
+
+**New Text Tag Styles Added**
+- `section_underline`: Bold underlined section headers
+- `subtotal`: Bold subtotal rows
+
+**Files Modified**:
+- `model/reports/trial_balance_report.py`
+- `view/reports_main_frame.py`
+
+---
+
 ## January 14, 2026 - Version 3.23.0
 
 ### GST Return Report - NZ IR372 Format Implementation

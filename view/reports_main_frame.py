@@ -116,7 +116,8 @@ class ReportsMainFrame(ttk.Frame):
         essential_reports = categories.get('essential', [])
 
         report_order = ['gst_return', 'profit_loss', 'trial_balance',
-                        'detailed', 'audit_trail', 'chart_of_accounts']
+                        'detailed', 'audit_trail', 'chart_of_accounts',
+                        'cash_flow']
 
         # Report descriptions for tooltips
         report_descriptions = {
@@ -125,7 +126,8 @@ class ReportsMainFrame(ttk.Frame):
             'trial_balance': 'Debit/Credit balance check',
             'detailed': 'Transaction details by category',
             'audit_trail': 'Chronological transaction list',
-            'chart_of_accounts': 'Category list with GST rates'
+            'chart_of_accounts': 'Category list with GST rates',
+            'cash_flow': 'Cash inflows and outflows'
         }
 
         for report_id in report_order:
@@ -346,7 +348,15 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.tag_configure("header", font=("Segoe UI", 10),
                                        foreground=self.colors['text_muted'], spacing3=3)
         self.report_text.tag_configure("section", font=("Consolas", 11, "bold"),
-                                       foreground=self.colors['dark'], spacing1=10, spacing3=3)
+                                       foreground=self.colors['dark'],
+                                       spacing1=10, spacing3=3)
+        self.report_text.tag_configure("section_underline",
+                                       font=("Consolas", 11, "bold underline"),
+                                       foreground=self.colors['dark'],
+                                       spacing1=8, spacing3=3)
+        self.report_text.tag_configure("subtotal", font=("Consolas", 10, "bold"),
+                                       foreground=self.colors['text'],
+                                       spacing1=2)
         self.report_text.tag_configure("column_header", font=("Consolas", 10, "bold"),
                                        foreground=self.colors['secondary'], underline=True)
         self.report_text.tag_configure("data", font=("Consolas", 10),
@@ -679,7 +689,8 @@ class ReportsMainFrame(ttk.Frame):
             'trial_balance': self._format_trial_balance,
             'detailed': self._format_detailed_report,
             'audit_trail': self._format_audit_trail,
-            'chart_of_accounts': self._format_chart_of_accounts
+            'chart_of_accounts': self._format_chart_of_accounts,
+            'cash_flow': self._format_cash_flow
         }
 
         formatter = formatters.get(self.current_report_id, self._format_generic)
@@ -1123,77 +1134,127 @@ class ReportsMainFrame(ttk.Frame):
         )
 
     def _format_trial_balance(self, results: dict):
-        """Format Trial Balance Report with clean tab-based layout"""
+        """Format Trial Balance Report matching reference PDF format"""
         header = results.get('header', {})
 
-        self.info_label.configure(text="Trial Balance shows debits and credits for the period.", foreground=self.colors['info'])
+        self.info_label.configure(
+            text="Cash Trial Balance showing transactions through bank account.",
+            foreground=self.colors['info']
+        )
 
-        # Configure tabs for Trial Balance
-        self.report_text.configure(tabs=('300', '420', '540'))
+        # Configure tabs for Trial Balance - matching reference layout
+        self.report_text.configure(tabs=('40', '350', '450'))
 
-        # === HEADER ===
-        title = header.get('title', 'Trial Balance')
+        # === HEADER - matching reference format ===
+        title = header.get('title', 'Cash Trial Balance')
         account = header.get('account', '*** ALL ***')
-        date_from = self._format_date(results.get('date_from', ''))
-        date_to = self._format_date(results.get('date_to', ''))
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
 
+        # Title with horizontal line above
+        self.report_text.insert("end", "─" * 70 + "\n", "separator")
         self.report_text.insert("end", f"{title}\n", "title")
-        self.report_text.insert("end", f"Account: {account}\n", "header")
-        self.report_text.insert("end", f"Period:  {date_from} to {date_to}\n", "header")
+        self.report_text.insert("end", "\n")
+
+        # Account and dates layout like reference
+        self.report_text.insert("end", f"Account:\t{account}\t", "header")
+        self.report_text.insert("end", f"From :\t{date_from}\n", "header")
+        self.report_text.insert("end", f"\t\tTo :\t{date_to}\n", "header")
         self.report_text.insert("end", "\n")
 
         # === COLUMN HEADERS ===
-        self.report_text.insert("end", "-" * 70 + "\n", "separator")
-        self.report_text.insert("end", "Account\tDebit\tCredit\n", "column_header")
-        self.report_text.insert("end", "-" * 70 + "\n", "separator")
+        self.report_text.insert("end", "─" * 70 + "\n", "separator")
+        self.report_text.insert("end", "\tCategory\tDebits\tCredits\n", "column_header")
+        self.report_text.insert("end", "─" * 70 + "\n", "separator")
 
         # === INCOME (Credits) ===
-        self.report_text.insert("end", "\nINCOME (Credits)\n", "section")
+        self.report_text.insert("end", "\nIncome\n", "section_underline")
 
         for item in results.get('income', []):
-            cat_name = (item.get('category_name') or 'Uncategorized')[:35]
-            credit = f"{item.get('net_income', 0):,.2f}"
-            self.report_text.insert("end", f"  {cat_name}\t-\t{credit}\n", "data")
+            cat_name = (item.get('category_name') or 'Uncategorized')[:30]
+            credit = item.get('net_income', 0)
+            self.report_text.insert("end", f"\t{cat_name}\t\t{credit:,.2f}\n", "data")
 
         income_total = results.get('income_total', 0)
-        self.report_text.insert("end", f"  {'─' * 66}\n", "separator")
-        self.report_text.insert("end", f"  Total Income\t-\t{income_total:,.2f}\n", "total")
+        self.report_text.insert("end", f"\tIncome Total\t\t{income_total:,.2f}\n", "subtotal")
 
         # === EXPENSES (Debits) ===
-        self.report_text.insert("end", "\nEXPENSES (Debits)\n", "section")
+        self.report_text.insert("end", "\nExpense\n", "section_underline")
 
         for item in results.get('expense', []):
-            cat_name = (item.get('category_name') or 'Uncategorized')[:35]
-            debit = f"{item.get('net_expense', 0):,.2f}"
-            self.report_text.insert("end", f"  {cat_name}\t{debit}\t-\n", "data")
+            cat_name = (item.get('category_name') or 'Uncategorized')[:30]
+            debit = item.get('net_expense', 0)
+            self.report_text.insert("end", f"\t{cat_name}\t{debit:,.2f}\n", "data")
 
         expense_total = results.get('expense_total', 0)
-        self.report_text.insert("end", f"  {'─' * 66}\n", "separator")
-        self.report_text.insert("end", f"  Total Expense\t{expense_total:,.2f}\t-\n", "total")
+        self.report_text.insert("end", f"\tExpense Total\t{expense_total:,.2f}\n", "subtotal")
 
-        # === TOTALS ===
+        # === BALANCE SHEET (if any) ===
+        balance_sheet = results.get('balance_sheet', [])
+        if balance_sheet:
+            self.report_text.insert("end", "\nBalance Sheet\n", "section_underline")
+
+            for item in balance_sheet:
+                cat_name = (item.get('category_name') or 'Uncategorized')[:30]
+                debit = item.get('debit', 0) or 0
+                if debit > 0:
+                    self.report_text.insert(
+                        "end", f"\t{cat_name}\t{debit:,.2f}\n", "data"
+                    )
+
+            bs_total = results.get('balance_sheet_total', 0)
+            if bs_total > 0:
+                self.report_text.insert(
+                    "end", f"\tBalance Sheet Total\t{bs_total:,.2f}\n", "subtotal"
+                )
+
+        # === GST AND BANK MOVEMENT ===
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "=" * 70 + "\n", "separator")
 
-        total_debits = results.get('total_debits', expense_total)
-        total_credits = results.get('total_credits', income_total)
+        gst_on_sales = results.get('gst_on_sales', 0)
+        gst_on_expenses = results.get('gst_on_expenses', 0)
+        bank_movement = results.get('bank_movement', 0)
 
-        self.report_text.insert("end", f"TOTALS\t{total_debits:,.2f}\t{total_credits:,.2f}\n", "grand_total")
-        self.report_text.insert("end", "=" * 70 + "\n", "separator")
+        # GST on Sales / Income (Credit)
+        if gst_on_sales > 0:
+            self.report_text.insert(
+                "end", f"\tGST on Sales / Income\t\t{gst_on_sales:,.2f}\n", "data"
+            )
 
-        # === BALANCE STATUS ===
-        is_balanced = results.get('is_balanced', abs(total_debits - total_credits) < 0.01)
-        if is_balanced:
-            self.report_text.insert("end", "\nStatus: BALANCED\n", "profit")
-        else:
-            diff = total_debits - total_credits
-            self.report_text.insert("end", f"\nStatus: NOT BALANCED (Difference: {diff:,.2f})\n", "loss")
+        # GST on Expenses (Debit)
+        if gst_on_expenses > 0:
+            self.report_text.insert(
+                "end", f"\tGST on Expenses\t{gst_on_expenses:,.2f}\n", "data"
+            )
 
-        # === FOOTER ===
+        # Movement in Bank Balance (Debit)
+        if bank_movement > 0:
+            self.report_text.insert(
+                "end", f"\tMovement in Bank Balance\t{bank_movement:,.2f}\n", "data"
+            )
+
+        # === GRAND TOTAL ===
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "-" * 70 + "\n", "separator")
-        printed = datetime.now().strftime('%d/%m/%Y')
-        self.report_text.insert("end", f"Page 1 of 1\t\tPrinted: {printed}\n", "footer")
+        self.report_text.insert("end", "\t\t─────────\t─────────\n", "separator")
+
+        total_debits = results.get('total_debits', 0)
+        total_credits = results.get('total_credits', 0)
+
+        self.report_text.insert(
+            "end",
+            f"\tGrand Total:\t{total_debits:,.2f}\t{total_credits:,.2f}\n",
+            "grand_total"
+        )
+        self.report_text.insert("end", "\t\t═════════\t═════════\n", "separator")
+
+        # === FOOTER NOTE ===
+        self.report_text.insert("end", "\n")
+        self.report_text.insert(
+            "end",
+            "Note: This is a cash trial balance report showing transactions "
+            "through the bank account in the selected period.\n",
+            "footer"
+        )
 
     def _format_detailed_report(self, results: dict):
         """Format Detailed Transaction Report with clean tab-based layout"""
@@ -1282,134 +1343,492 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", f"Page 1 of 1\t\tPrinted: {printed}\n", "footer")
 
     def _format_audit_trail(self, results: dict):
-        """Format Audit Trail / Transaction Report with clean tab-based layout"""
+        """Format Audit Trial / Transaction Report matching reference format"""
         header = results.get('header', {})
 
-        self.info_label.configure(text="Audit trail shows chronological transactions with running balance.", foreground=self.colors['info'])
+        self.info_label.configure(
+            text="Transaction report with running bank balance.",
+            foreground=self.colors['info']
+        )
 
-        # Configure tabs for Audit Trail
-        self.report_text.configure(tabs=('90', '250', '370', '450', '530', '620'))
+        # Configure tabs for full transaction report
+        self.report_text.configure(
+            tabs=('70', '110', '200', '340', '410', '470', '520', '580', '660')
+        )
 
-        # === HEADER ===
+        # === HEADER - matching reference format ===
+        title = header.get('title', 'Transaction Report')
         account = header.get('account', '*** ALL ***')
-        date_from = self._format_date(header.get('date_from', self._current_date_from))
-        date_to = self._format_date(header.get('date_to', self._current_date_to))
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
 
-        self.report_text.insert("end", "Transaction Report (Audit Trail)\n", "title")
-        self.report_text.insert("end", f"Account: {account}\n", "header")
-        self.report_text.insert("end", f"Period:  {date_from} to {date_to}\n", "header")
+        self.report_text.insert("end", "─" * 95 + "\n", "separator")
+        self.report_text.insert("end", f"{title}\n", "title")
         self.report_text.insert("end", "\n")
 
-        opening = results.get('opening_balance', 0)
-        self.report_text.insert("end", f"Opening Balance: {opening:,.2f}\n", "total")
+        # Account and dates layout
+        self.report_text.insert("end", f"Account:\t{account}\t\t\t", "header")
+        self.report_text.insert("end", f"From :\t{date_from}\n", "header")
+        self.report_text.insert("end", f"\t\t\t\t\tTo :\t{date_to}\n", "header")
         self.report_text.insert("end", "\n")
 
         # === COLUMN HEADERS ===
-        self.report_text.insert("end", "-" * 85 + "\n", "separator")
-        self.report_text.insert("end", "Date\tReference\tCategory\tIncome\tExpense\tBalance\n", "column_header")
-        self.report_text.insert("end", "-" * 85 + "\n", "separator")
+        self.report_text.insert("end", "─" * 95 + "\n", "separator")
+        self.report_text.insert(
+            "end",
+            "Date\tRef\tCategory\tNotes\tIncome\tExpense\tGST\t"
+            "GST Amt\tNet Amt\tBank Balance\n",
+            "column_header"
+        )
+        self.report_text.insert("end", "─" * 95 + "\n", "separator")
+
+        # === RECONCILED TRANSACTIONS ===
+        self.report_text.insert(
+            "end", "\nReconciled Transactions\n", "section_underline"
+        )
 
         # === TRANSACTIONS ===
         transactions = results.get('transactions', [])
         for trans in transactions:
             date = self._format_date(trans.get('date', ''))
-            ref = (trans.get('reference', '') or '')[:20]
-            cat = (trans.get('category_name', '') or '')[:15]
-            income = trans.get('income', 0)
-            expense = trans.get('expense', 0)
-            balance = trans.get('bank_balance', 0)
+            ref = (trans.get('ref', '') or '')[:6]
+            cat = (trans.get('category_name', '') or '')[:18]
+            notes = (trans.get('notes', '') or '')[:25]
+            income = trans.get('income', 0) or 0
+            expense = trans.get('expense', 0) or 0
+            gst_rate = trans.get('gst_rate', 0) or 0
+            gst_amt = trans.get('gst_amount', 0) or 0
+            net_amt = trans.get('net_amount', 0) or 0
+            balance = trans.get('bank_balance', 0) or 0
 
-            income_str = f"{income:,.2f}" if income > 0 else "-"
-            expense_str = f"{expense:,.2f}" if expense > 0 else "-"
+            # Format values - show parentheses for expenses
+            income_str = f"{income:,.2f}" if income > 0 else ""
+            expense_str = f"{expense:,.2f}" if expense > 0 else ""
+            gst_str = f"{int(gst_rate)}%"
 
-            self.report_text.insert("end", f"{date}\t{ref}\t{cat}\t{income_str}\t{expense_str}\t{balance:,.2f}\n", "data")
+            # GST and Net amounts in parentheses for expenses
+            if expense > 0:
+                gst_amt_str = f"({abs(gst_amt):,.2f})"
+                net_amt_str = f"({abs(net_amt):,.2f})"
+            else:
+                gst_amt_str = f"{gst_amt:,.2f}" if gst_amt > 0 else "0.00"
+                net_amt_str = f"{net_amt:,.2f}"
 
-        # === TOTALS ===
-        self.report_text.insert("end", "=" * 85 + "\n", "separator")
+            # Balance formatting - negative in parentheses
+            if balance < 0:
+                bal_str = f"({abs(balance):,.2f})"
+            else:
+                bal_str = f"{balance:,.2f}"
+
+            self.report_text.insert(
+                "end",
+                f"{date}\t{ref}\t{cat}\t{notes}\t{income_str}\t"
+                f"{expense_str}\t{gst_str}\t{gst_amt_str}\t"
+                f"{net_amt_str}\t{bal_str}\n",
+                "data"
+            )
+
+        # === GRAND TOTALS ===
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "\t\t\t\t─────────\t─────────\t\t"
+                                "─────────\t─────────\t─────────\n", "separator")
 
         totals = results.get('totals', {})
         total_income = totals.get('total_income', 0)
         total_expense = totals.get('total_expense', 0)
+        income_gst = totals.get('income_gst', 0)
+        expense_gst = totals.get('expense_gst', 0)
+        income_net = totals.get('income_net', 0)
+        expense_net = totals.get('expense_net', 0)
         ending = results.get('ending_balance', 0)
 
-        self.report_text.insert("end", f"TOTALS\t\t\t{total_income:,.2f}\t{total_expense:,.2f}\t{ending:,.2f}\n", "grand_total")
-        self.report_text.insert("end", "=" * 85 + "\n", "separator")
+        # Format expense GST and net in parentheses
+        exp_gst_str = f"({expense_gst:,.2f})" if expense_gst > 0 else "0.00"
+        exp_net_str = f"({expense_net:,.2f})" if expense_net > 0 else "0.00"
+        end_str = f"({abs(ending):,.2f})" if ending < 0 else f"{ending:,.2f}"
 
-        # === SUMMARY ===
-        self.report_text.insert("end", "\n")
-        self.report_text.insert("end", f"Ending Balance:\t\t\t\t\t{ending:,.2f}\n", "total")
-
-        net = total_income - total_expense
-        tag = "profit" if net >= 0 else "loss"
-        label = "Net Profit:" if net >= 0 else "Net Loss:"
-        self.report_text.insert("end", f"{label}\t\t\t\t\t{abs(net):,.2f}\n", tag)
+        self.report_text.insert(
+            "end",
+            f"Grand Totals\t\t\t\t{total_income:,.2f}\t{total_expense:,.2f}\t\t"
+            f"{income_gst:,.2f}\t{income_net:,.2f}\t{end_str}\n",
+            "grand_total"
+        )
+        # Second line for expense totals
+        self.report_text.insert(
+            "end",
+            f"\t\t\t\t\t\t\t{exp_gst_str}\t{exp_net_str}\n",
+            "grand_total"
+        )
+        self.report_text.insert("end", "\t\t\t\t─────────\t─────────\t\t"
+                                "─────────\t─────────\t─────────\n", "separator")
 
         # === FOOTER ===
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "-" * 85 + "\n", "separator")
         printed = datetime.now().strftime('%d/%m/%Y')
-        self.report_text.insert("end", f"Page 1 of 1\t\t\t\tPrinted: {printed}\n", "footer")
+        self.report_text.insert(
+            "end", f"Page 1 of 1\t\t\t\t\t\t\t\tPrinted: {printed}\n", "footer"
+        )
 
     def _format_chart_of_accounts(self, results: dict):
-        """Format Chart of Accounts Report with clean tab-based layout"""
-        company = results.get('company_name', 'Company')
+        """Format Chart of Accounts Report with comprehensive layout"""
+        header = results.get('header', {})
 
-        self.info_label.configure(text="Chart of Accounts shows all categories with their GST rates.", foreground=self.colors['info'])
+        self.info_label.configure(
+            text="Chart of Accounts shows categories with codes, GST rates, "
+                 "and usage statistics.",
+            foreground=self.colors['info']
+        )
 
         # Configure tabs for Chart of Accounts
-        self.report_text.configure(tabs=('350', '450'))
+        # Code | Name | GST | Trans | Amount | Status
+        self.report_text.configure(tabs=('60', '280', '330', '390', '480'))
 
         # === HEADER ===
-        self.report_text.insert("end", f"{company} - Chart of Accounts\n", "title")
-        self.report_text.insert("end", "Category List with GST Rates\n", "header")
+        title = header.get('title', 'Chart of Accounts')
+        account = header.get('account', '*** ALL ***')
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
+
+        self.report_text.insert("end", "─" * 75 + "\n", "separator")
+        self.report_text.insert("end", f"{title}\n", "title")
+        self.report_text.insert("end", "\n")
+
+        # Account and dates if provided
+        self.report_text.insert("end", f"Account:\t{account}\n", "header")
+        if date_from and date_to:
+            self.report_text.insert(
+                "end", f"Statistics Period:\t{date_from} to {date_to}\n", "header"
+            )
         self.report_text.insert("end", "\n")
 
         # === COLUMN HEADERS ===
-        self.report_text.insert("end", "-" * 55 + "\n", "separator")
-        self.report_text.insert("end", "Category Name\tGST Rate\n", "column_header")
-        self.report_text.insert("end", "-" * 55 + "\n", "separator")
+        self.report_text.insert("end", "─" * 75 + "\n", "separator")
+        self.report_text.insert(
+            "end",
+            "Code\tCategory Name\tGST\tTrans\tAmount\tStatus\n",
+            "column_header"
+        )
+        self.report_text.insert("end", "─" * 75 + "\n", "separator")
 
         # === INCOME CATEGORIES ===
         income_cats = results.get('income', [])
+        income_stats = results.get('income_stats', {})
         if income_cats:
-            self.report_text.insert("end", "\nINCOME CATEGORIES\n", "section")
+            self.report_text.insert(
+                "end", "\nINCOME ACCOUNTS (4000-4999)\n", "section_underline"
+            )
 
             for cat in income_cats:
-                name = cat['name'][:40]
-                gst = f"{cat['gst_percentage']:.1f}%"
-                self.report_text.insert("end", f"  {name}\t{gst}\n", "data")
+                code = cat.get('account_code', '')
+                name = cat['name'][:28]
+                gst = f"{cat['gst_percentage']:.0f}%"
+                trans = cat.get('transaction_count', 0) or 0
+                amount = self._format_currency(
+                    cat.get('total_amount', 0) or 0, False
+                )
+                status = cat.get('status', 'Inactive')
+                self.report_text.insert(
+                    "end",
+                    f"{code}\t{name}\t{gst}\t{trans}\t{amount}\t{status}\n",
+                    "data"
+                )
+
+            # Section subtotal
+            self.report_text.insert(
+                "end",
+                f"\tIncome Total ({income_stats.get('category_count', 0)} "
+                f"categories)\t\t{income_stats.get('transaction_count', 0)}\t"
+                f"{self._format_currency(income_stats.get('total_amount', 0), False)}\n",
+                "subtotal"
+            )
 
         # === EXPENSE CATEGORIES ===
         expense_cats = results.get('expense', [])
+        expense_stats = results.get('expense_stats', {})
         if expense_cats:
-            self.report_text.insert("end", "\nEXPENSE CATEGORIES\n", "section")
+            self.report_text.insert(
+                "end", "\nEXPENSE ACCOUNTS (5000-5999)\n", "section_underline"
+            )
 
             for cat in expense_cats:
-                name = cat['name'][:40]
-                gst = f"{cat['gst_percentage']:.1f}%"
-                self.report_text.insert("end", f"  {name}\t{gst}\n", "data")
+                code = cat.get('account_code', '')
+                name = cat['name'][:28]
+                gst = f"{cat['gst_percentage']:.0f}%"
+                trans = cat.get('transaction_count', 0) or 0
+                amount = self._format_currency(
+                    cat.get('total_amount', 0) or 0, False
+                )
+                status = cat.get('status', 'Inactive')
+                self.report_text.insert(
+                    "end",
+                    f"{code}\t{name}\t{gst}\t{trans}\t{amount}\t{status}\n",
+                    "data"
+                )
+
+            # Section subtotal
+            self.report_text.insert(
+                "end",
+                f"\tExpense Total ({expense_stats.get('category_count', 0)} "
+                f"categories)\t\t{expense_stats.get('transaction_count', 0)}\t"
+                f"{self._format_currency(expense_stats.get('total_amount', 0), False)}\n",
+                "subtotal"
+            )
 
         # === BALANCE SHEET CATEGORIES ===
         bs_cats = results.get('balance_sheet', [])
+        bs_stats = results.get('balance_sheet_stats', {})
         if bs_cats:
-            self.report_text.insert("end", "\nBALANCE SHEET CATEGORIES\n", "section")
+            self.report_text.insert(
+                "end", "\nBALANCE SHEET ACCOUNTS\n", "section_underline"
+            )
 
             for cat in bs_cats:
-                name = cat['name'][:40]
-                gst = f"{cat['gst_percentage']:.1f}%"
-                self.report_text.insert("end", f"  {name}\t{gst}\n", "data")
+                code = cat.get('account_code', '')
+                name = cat['name'][:28]
+                gst = f"{cat['gst_percentage']:.0f}%"
+                trans = cat.get('transaction_count', 0) or 0
+                amount = self._format_currency(
+                    cat.get('total_amount', 0) or 0, False
+                )
+                status = cat.get('status', 'Inactive')
+                self.report_text.insert(
+                    "end",
+                    f"{code}\t{name}\t{gst}\t{trans}\t{amount}\t{status}\n",
+                    "data"
+                )
 
-        # === TOTAL ===
-        total = len(income_cats) + len(expense_cats) + len(bs_cats)
+            # Section subtotal
+            self.report_text.insert(
+                "end",
+                f"\tBalance Sheet Total ({bs_stats.get('category_count', 0)} "
+                f"categories)\t\t{bs_stats.get('transaction_count', 0)}\t"
+                f"{self._format_currency(bs_stats.get('total_amount', 0), False)}\n",
+                "subtotal"
+            )
+
+        # === GRAND TOTAL ===
+        total = results.get('total_categories', 0)
+        total_trans = (
+            income_stats.get('transaction_count', 0) +
+            expense_stats.get('transaction_count', 0) +
+            bs_stats.get('transaction_count', 0)
+        )
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "=" * 55 + "\n", "separator")
-        self.report_text.insert("end", f"Total Categories: {total}\n", "total")
+        self.report_text.insert("end", "═" * 75 + "\n", "separator")
+        self.report_text.insert(
+            "end",
+            f"\tGrand Total: {total} Categories\t\t{total_trans}\n",
+            "grand_total"
+        )
+        self.report_text.insert("end", "═" * 75 + "\n", "separator")
+
+        # === LEGEND ===
+        self.report_text.insert("end", "\n")
+        active_total = (
+            income_stats.get('active_count', 0) +
+            expense_stats.get('active_count', 0) +
+            bs_stats.get('active_count', 0)
+        )
+        inactive_total = total - active_total
+        self.report_text.insert(
+            "end",
+            f"Active: {active_total} categories | "
+            f"Inactive: {inactive_total} categories\n",
+            "footer"
+        )
 
         # === FOOTER ===
         self.report_text.insert("end", "\n")
-        self.report_text.insert("end", "-" * 55 + "\n", "separator")
+        self.report_text.insert("end", "─" * 75 + "\n", "separator")
         printed = datetime.now().strftime('%d/%m/%Y')
-        self.report_text.insert("end", f"Page 1 of 1\tPrinted: {printed}\n", "footer")
+        self.report_text.insert(
+            "end", f"Page 1 of 1\t\t\tPrinted: {printed}\n", "footer"
+        )
+
+    def _format_cash_flow(self, results: dict):
+        """Format Cash Flow Statement matching professional format"""
+        header = results.get('header', {})
+
+        self.info_label.configure(
+            text="Cash Flow Statement shows cash movements by activity type.",
+            foreground=self.colors['info']
+        )
+
+        # Configure tabs for cash flow report
+        self.report_text.configure(tabs=('350', '450'))
+
+        # === HEADER ===
+        title = header.get('title', 'Cash Flow Statement')
+        account = header.get('account', '*** ALL ***')
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
+
+        self.report_text.insert("end", "─" * 65 + "\n", "separator")
+        self.report_text.insert("end", f"{title}\n", "title")
+        self.report_text.insert("end", "\n")
+
+        # Account and dates
+        self.report_text.insert("end", f"Account:\t{account}\n", "header")
+        self.report_text.insert("end", f"Period:\t{date_from} to {date_to}\n", "header")
+        self.report_text.insert("end", "\n")
+
+        # === OPENING BALANCE ===
+        self.report_text.insert("end", "─" * 65 + "\n", "separator")
+        opening = results.get('opening_balance', 0)
+        self.report_text.insert(
+            "end", f"Opening Cash Balance\t{self._format_currency(opening)}\n",
+            "subtotal"
+        )
+        self.report_text.insert("end", "─" * 65 + "\n", "separator")
+
+        # === OPERATING ACTIVITIES ===
+        self.report_text.insert(
+            "end", "\nCash Flows from Operating Activities\n", "section_underline"
+        )
+
+        operating = results.get('operating', {})
+
+        # Income items
+        income_by_cat = operating.get('income_by_category', {})
+        if income_by_cat:
+            self.report_text.insert("end", "  Cash Received:\n", "section")
+            for cat, amount in sorted(income_by_cat.items()):
+                self.report_text.insert(
+                    "end", f"    {cat[:35]}\t{self._format_currency(amount)}\n",
+                    "data"
+                )
+            total_income = operating.get('total_income', 0)
+            self.report_text.insert(
+                "end",
+                f"  Total Cash Received\t{self._format_currency(total_income)}\n",
+                "subtotal"
+            )
+
+        # Expense items
+        expense_by_cat = operating.get('expense_by_category', {})
+        if expense_by_cat:
+            self.report_text.insert("end", "\n  Cash Paid:\n", "section")
+            for cat, amount in sorted(expense_by_cat.items()):
+                self.report_text.insert(
+                    "end",
+                    f"    {cat[:35]}\t({self._format_currency(amount, False)})\n",
+                    "data"
+                )
+            total_expense = operating.get('total_expense', 0)
+            self.report_text.insert(
+                "end",
+                f"  Total Cash Paid\t({self._format_currency(total_expense, False)})\n",
+                "subtotal"
+            )
+
+        # Net Operating
+        net_operating = results.get('net_operating', 0)
+        self.report_text.insert("end", "\n")
+        self.report_text.insert(
+            "end",
+            f"Net Cash from Operating Activities\t"
+            f"{self._format_currency(net_operating)}\n",
+            "total"
+        )
+
+        # === INVESTING ACTIVITIES ===
+        self.report_text.insert(
+            "end", "\nCash Flows from Investing Activities\n", "section_underline"
+        )
+
+        investing = results.get('investing', {})
+        inflow_by_cat = investing.get('inflow_by_category', {})
+        outflow_by_cat = investing.get('outflow_by_category', {})
+
+        if inflow_by_cat:
+            for cat, amount in sorted(inflow_by_cat.items()):
+                self.report_text.insert(
+                    "end", f"  {cat[:38]}\t{self._format_currency(amount)}\n",
+                    "data"
+                )
+        if outflow_by_cat:
+            for cat, amount in sorted(outflow_by_cat.items()):
+                self.report_text.insert(
+                    "end",
+                    f"  {cat[:38]}\t({self._format_currency(amount, False)})\n",
+                    "data"
+                )
+
+        if not inflow_by_cat and not outflow_by_cat:
+            self.report_text.insert("end", "  (No investing activities)\n", "data")
+
+        net_investing = results.get('net_investing', 0)
+        self.report_text.insert(
+            "end",
+            f"Net Cash from Investing Activities\t"
+            f"{self._format_currency(net_investing)}\n",
+            "total"
+        )
+
+        # === FINANCING ACTIVITIES ===
+        self.report_text.insert(
+            "end", "\nCash Flows from Financing Activities\n", "section_underline"
+        )
+
+        financing = results.get('financing', {})
+        fin_inflow = financing.get('inflow_by_category', {})
+        fin_outflow = financing.get('outflow_by_category', {})
+
+        if fin_inflow:
+            for cat, amount in sorted(fin_inflow.items()):
+                self.report_text.insert(
+                    "end", f"  {cat[:38]}\t{self._format_currency(amount)}\n",
+                    "data"
+                )
+        if fin_outflow:
+            for cat, amount in sorted(fin_outflow.items()):
+                self.report_text.insert(
+                    "end",
+                    f"  {cat[:38]}\t({self._format_currency(amount, False)})\n",
+                    "data"
+                )
+
+        if not fin_inflow and not fin_outflow:
+            self.report_text.insert("end", "  (No financing activities)\n", "data")
+
+        net_financing = results.get('net_financing', 0)
+        self.report_text.insert(
+            "end",
+            f"Net Cash from Financing Activities\t"
+            f"{self._format_currency(net_financing)}\n",
+            "total"
+        )
+
+        # === SUMMARY ===
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "═" * 65 + "\n", "separator")
+
+        total_net = results.get('total_net_cash_flow', 0)
+        self.report_text.insert(
+            "end",
+            f"Net Increase/(Decrease) in Cash\t{self._format_currency(total_net)}\n",
+            "subtotal"
+        )
+
+        self.report_text.insert(
+            "end", f"Opening Cash Balance\t{self._format_currency(opening)}\n",
+            "data"
+        )
+
+        closing = results.get('closing_balance', 0)
+        self.report_text.insert("end", "─" * 65 + "\n", "separator")
+        self.report_text.insert(
+            "end", f"Closing Cash Balance\t{self._format_currency(closing)}\n",
+            "grand_total"
+        )
+        self.report_text.insert("end", "═" * 65 + "\n", "separator")
+
+        # === FOOTER ===
+        self.report_text.insert("end", "\n")
+        printed = datetime.now().strftime('%d/%m/%Y')
+        self.report_text.insert(
+            "end", f"Page 1 of 1\t\tPrinted: {printed}\n", "footer"
+        )
 
     def _format_generic(self, results: dict):
         """Format generic report"""
@@ -1417,8 +1836,72 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "Report Generated\n\n", "title")
         self.report_text.insert("end", str(results), "data")
 
+    def _generate_export_filename(self, format: str) -> str:
+        """
+        Generate auto-filename for report export
+        Format: {ReportName}_{CompanyName}_{ShortDateFrom}-{ShortDateTo}.{extension}
+        Example: GST_Return_MyCompany_01Jan24-31Mar24.pdf
+        """
+        # Report name mappings
+        report_names = {
+            'gst_return': 'GST_Return',
+            'profit_loss': 'Profit_Loss',
+            'trial_balance': 'Trial_Balance',
+            'detailed': 'Detailed_Report',
+            'audit_trail': 'Audit_Trial',
+            'chart_of_accounts': 'Chart_of_Accounts',
+            'cash_flow': 'Cash_Flow'
+        }
+
+        report_name = report_names.get(self.current_report_id, 'Report')
+
+        # Get company name from report results
+        results = self.current_report.results if self.current_report else {}
+        company_info = results.get('company_info', {})
+        company_name = company_info.get('company_name', '')
+
+        # Clean company name for filename (remove special chars, replace spaces)
+        if company_name:
+            import re
+            company_name = re.sub(r'[^\w\s-]', '', company_name)
+            company_name = company_name.replace(' ', '_')
+        else:
+            company_name = 'Company'
+
+        # Get date range and format as short dates (01Jan24)
+        date_from = results.get('date_from', self._current_date_from or '')
+        date_to = results.get('date_to', self._current_date_to or '')
+
+        def format_short_date(date_str):
+            """Convert YYYY-MM-DD to DDMonYY format"""
+            if not date_str:
+                return ''
+            try:
+                dt = datetime.strptime(date_str, '%Y-%m-%d')
+                return dt.strftime('%d%b%y')  # e.g., 01Jan24
+            except ValueError:
+                return date_str.replace('-', '')
+
+        short_from = format_short_date(date_from)
+        short_to = format_short_date(date_to)
+
+        # Build filename
+        if short_from and short_to:
+            filename = f"{report_name}_{company_name}_{short_from}-{short_to}"
+        elif short_from:
+            filename = f"{report_name}_{company_name}_from_{short_from}"
+        elif short_to:
+            filename = f"{report_name}_{company_name}_to_{short_to}"
+        else:
+            # Fallback with timestamp
+            timestamp = datetime.now().strftime('%d%b%y')
+            filename = f"{report_name}_{company_name}_{timestamp}"
+
+        extensions = {'pdf': '.pdf', 'excel': '.xlsx', 'csv': '.csv'}
+        return filename + extensions.get(format, '.pdf')
+
     def _export_report(self, format: str):
-        """Export current report"""
+        """Export current report with auto-generated filename"""
         if not self.current_report:
             messagebox.showwarning("Warning", "Please generate a report first.")
             return
@@ -1430,9 +1913,13 @@ class ReportsMainFrame(ttk.Frame):
             'csv': [("CSV files", "*.csv")]
         }
 
+        # Generate auto-filename
+        default_filename = self._generate_export_filename(format)
+
         file_path = filedialog.asksaveasfilename(
             defaultextension=extensions[format],
-            filetypes=filetypes[format]
+            filetypes=filetypes[format],
+            initialfile=default_filename
         )
 
         if not file_path:
@@ -1456,6 +1943,51 @@ class ReportsMainFrame(ttk.Frame):
 
         except Exception as e:
             messagebox.showerror("Error", f"Export failed: {str(e)}")
+
+    def _create_numbered_canvas(self):
+        """Create a canvas class that tracks total pages for 'Page X of Y' format"""
+        from reportlab.pdfgen import canvas as pdf_canvas
+
+        class NumberedCanvas(pdf_canvas.Canvas):
+            def __init__(self, *args, **kwargs):
+                pdf_canvas.Canvas.__init__(self, *args, **kwargs)
+                self._saved_page_states = []
+
+            def showPage(self):
+                self._saved_page_states.append(dict(self.__dict__))
+                self._startPage()
+
+            def save(self):
+                num_pages = len(self._saved_page_states)
+                for state in self._saved_page_states:
+                    self.__dict__.update(state)
+                    self._draw_page_footer(num_pages)
+                    pdf_canvas.Canvas.showPage(self)
+                pdf_canvas.Canvas.save(self)
+
+            def _draw_page_footer(self, total_pages):
+                self.saveState()
+                self.setFont('Helvetica', 9)
+                self.setFillColorRGB(0.5, 0.5, 0.5)
+
+                page_width = self._pagesize[0]
+                bottom_margin = 10
+                left_margin = 15 * 2.83465  # 15mm in points
+
+                page_num = self._pageNumber
+                print_date = datetime.now().strftime('%d/%m/%Y')
+
+                # Left side: Page X of Y
+                self.drawString(left_margin, bottom_margin,
+                                f"Page {page_num} of {total_pages}")
+
+                # Right side: Printed date
+                self.drawRightString(page_width - left_margin, bottom_margin,
+                                     f"Printed {print_date}")
+
+                self.restoreState()
+
+        return NumberedCanvas
 
     def _export_to_pdf_formatted(self, file_path: str) -> bool:
         """Export report to PDF with professional formatting matching reference"""
@@ -1518,15 +2050,14 @@ class ReportsMainFrame(ttk.Frame):
                 elements = self._build_pdf_audit_trail(results, elements, title_style, header_style, styles)
             elif self.current_report_id == 'chart_of_accounts':
                 elements = self._build_pdf_chart_of_accounts(results, elements, title_style, header_style, styles)
+            elif self.current_report_id == 'cash_flow':
+                elements = self._build_pdf_cash_flow(results, elements, title_style, header_style, styles)
             else:
                 elements.append(Paragraph("Report data not available for PDF export", styles['Normal']))
 
-            # Add footer with page number and print date
-            elements.append(Spacer(1, 20))
-            footer_text = f"Page 1 of 1                                                                     Printed {datetime.now().strftime('%d/%m/%Y')}"
-            elements.append(Paragraph(footer_text, footer_style))
-
-            doc.build(elements)
+            # Build PDF with numbered canvas for proper "Page X of Y" footer
+            NumberedCanvas = self._create_numbered_canvas()
+            doc.build(elements, canvasmaker=NumberedCanvas)
             return True
 
         except ImportError:
@@ -1897,49 +2428,162 @@ class ReportsMainFrame(ttk.Frame):
 
         return elements
 
-    def _build_pdf_trial_balance(self, results, elements, title_style, header_style, styles):
-        """Build Trial Balance PDF content"""
+    def _build_pdf_trial_balance(self, results, elements,
+                                    title_style, header_style, styles):
+        """Build Trial Balance PDF content matching reference format"""
         from reportlab.lib import colors
         from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
+        from reportlab.lib.styles import ParagraphStyle
 
         header = results.get('header', {})
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
 
-        elements.append(Paragraph(header.get('title', 'Trial Balance'), title_style))
-        elements.append(Paragraph(f"Account: {header.get('account', '*** ALL ***')}", header_style))
-        elements.append(Paragraph(f"Period: {self._format_date(results.get('date_from', ''))} to {self._format_date(results.get('date_to', ''))}", header_style))
+        # Title
+        elements.append(Paragraph(
+            header.get('title', 'Cash Trial Balance'), title_style))
+        elements.append(Spacer(1, 6))
+
+        # Header info table like reference
+        header_data = [
+            ['Account:', header.get('account', '*** ALL ***'),
+             'From :', date_from],
+            ['', '', 'To :', date_to],
+        ]
+        header_table = Table(header_data, colWidths=[60, 200, 50, 140])
+        header_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ]))
+        elements.append(header_table)
         elements.append(Spacer(1, 12))
 
-        data = [['Account', 'Debit', 'Credit']]
+        # Main table data
+        data = [['Category', 'Debits', 'Credits']]
 
-        # Income
-        data.append(['INCOME (Credits)', '', ''])
+        # Income section
+        income_start = len(data)
+        data.append(['Income', '', ''])
         for item in results.get('income', []):
-            data.append([f"  {item.get('category_name', 'Uncategorized')}", '', f"{item.get('net_income', 0):,.2f}"])
-        data.append(['  Income Total', '', f"{results.get('income_total', 0):,.2f}"])
+            cat = item.get('category_name', 'Uncategorized')
+            credit = item.get('net_income', 0)
+            data.append([f"    {cat}", '', f"{credit:,.2f}"])
+        income_total = results.get('income_total', 0)
+        income_total_row = len(data)
+        data.append(['    Income Total', '', f"{income_total:,.2f}"])
 
-        # Expenses
-        data.append(['EXPENSES (Debits)', '', ''])
+        # Expense section
+        expense_start = len(data)
+        data.append(['Expense', '', ''])
         for item in results.get('expense', []):
-            data.append([f"  {item.get('category_name', 'Uncategorized')}", f"{item.get('net_expense', 0):,.2f}", ''])
-        data.append(['  Expense Total', f"{results.get('expense_total', 0):,.2f}", ''])
+            cat = item.get('category_name', 'Uncategorized')
+            debit = item.get('net_expense', 0)
+            data.append([f"    {cat}", f"{debit:,.2f}", ''])
+        expense_total = results.get('expense_total', 0)
+        expense_total_row = len(data)
+        data.append(['    Expense Total', f"{expense_total:,.2f}", ''])
 
-        # Totals
-        data.append(['TOTALS', f"{results.get('total_debits', results.get('expense_total', 0)):,.2f}", f"{results.get('total_credits', results.get('income_total', 0)):,.2f}"])
+        # Balance Sheet section (if any)
+        balance_sheet = results.get('balance_sheet', [])
+        bs_start = -1
+        bs_total_row = -1
+        if balance_sheet:
+            bs_start = len(data)
+            data.append(['Balance Sheet', '', ''])
+            for item in balance_sheet:
+                cat = item.get('category_name', 'Uncategorized')
+                debit = item.get('debit', 0) or 0
+                if debit > 0:
+                    data.append([f"    {cat}", f"{debit:,.2f}", ''])
+            bs_total = results.get('balance_sheet_total', 0)
+            if bs_total > 0:
+                bs_total_row = len(data)
+                data.append(['    Balance Sheet Total', f"{bs_total:,.2f}", ''])
 
+        # GST and Bank Movement rows
+        gst_sales = results.get('gst_on_sales', 0)
+        gst_expenses = results.get('gst_on_expenses', 0)
+        bank_movement = results.get('bank_movement', 0)
+
+        if gst_sales > 0:
+            data.append(['GST on Sales / Income', '', f"{gst_sales:,.2f}"])
+        if gst_expenses > 0:
+            data.append(['GST on Expenses', f"{gst_expenses:,.2f}", ''])
+        if bank_movement > 0:
+            data.append(['Movement in Bank Balance', f"{bank_movement:,.2f}", ''])
+
+        # Grand Total
+        total_debits = results.get('total_debits', 0)
+        total_credits = results.get('total_credits', 0)
+        grand_total_row = len(data)
+        data.append(['Grand Total:', f"{total_debits:,.2f}", f"{total_credits:,.2f}"])
+
+        # Build table
         table = Table(data, colWidths=[250, 100, 100])
-        style = TableStyle([
+
+        style_commands = [
+            # Header row
             ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
             ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
-            ('FONTSIZE', (0, 0), (-1, -1), 10),
-            ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
             ('LINEBELOW', (0, 0), (-1, 0), 1, colors.black),
-            ('LINEBELOW', (0, -1), (-1, -1), 1, colors.black),
-            ('TOPPADDING', (0, 0), (-1, -1), 4),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-        ])
-        table.setStyle(style)
+
+            # Default font
+            ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+            ('TOPPADDING', (0, 0), (-1, -1), 3),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+
+            # Section headers (Income, Expense, Balance Sheet) - bold underline
+            ('FONTNAME', (0, income_start), (0, income_start), 'Helvetica-Bold'),
+            ('FONTNAME', (0, expense_start), (0, expense_start), 'Helvetica-Bold'),
+
+            # Section totals - bold with line above
+            ('FONTNAME', (0, income_total_row), (-1, income_total_row),
+             'Helvetica-Bold'),
+            ('LINEABOVE', (2, income_total_row), (2, income_total_row),
+             0.5, colors.black),
+            ('FONTNAME', (0, expense_total_row), (-1, expense_total_row),
+             'Helvetica-Bold'),
+            ('LINEABOVE', (1, expense_total_row), (1, expense_total_row),
+             0.5, colors.black),
+
+            # Grand total row
+            ('FONTNAME', (0, grand_total_row), (-1, grand_total_row),
+             'Helvetica-Bold'),
+            ('LINEABOVE', (1, grand_total_row), (-1, grand_total_row),
+             0.5, colors.black),
+            ('LINEBELOW', (1, grand_total_row), (-1, grand_total_row),
+             1.5, colors.black),
+        ]
+
+        # Add balance sheet styling if present
+        if bs_start > 0:
+            style_commands.append(
+                ('FONTNAME', (0, bs_start), (0, bs_start), 'Helvetica-Bold'))
+            if bs_total_row > 0:
+                style_commands.append(
+                    ('FONTNAME', (0, bs_total_row), (-1, bs_total_row),
+                     'Helvetica-Bold'))
+                style_commands.append(
+                    ('LINEABOVE', (1, bs_total_row), (1, bs_total_row),
+                     0.5, colors.black))
+
+        table.setStyle(TableStyle(style_commands))
         elements.append(table)
+        elements.append(Spacer(1, 15))
+
+        # Footer note
+        footer_style = ParagraphStyle(
+            'Footer', parent=styles['Normal'], fontSize=8, textColor=colors.grey
+        )
+        elements.append(Paragraph(
+            "Note: This is a cash trial balance report showing transactions "
+            "through the bank account in the selected period.",
+            footer_style
+        ))
+
         return elements
 
     def _build_pdf_detailed(self, results, elements, title_style, header_style, styles):
@@ -2013,95 +2657,521 @@ class ReportsMainFrame(ttk.Frame):
         elements.append(summary_table)
         return elements
 
-    def _build_pdf_audit_trail(self, results, elements, title_style, header_style, styles):
-        """Build Audit Trail PDF content"""
+    def _build_pdf_audit_trail(self, results, elements,
+                                  title_style, header_style, styles):
+        """Build Audit Trial PDF content matching reference format"""
+        from reportlab.lib import colors
+        from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
+        from reportlab.lib.styles import ParagraphStyle
+
+        header = results.get('header', {})
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
+
+        # Title
+        elements.append(Paragraph(
+            header.get('title', 'Transaction Report'), title_style))
+        elements.append(Spacer(1, 6))
+
+        # Header info table
+        header_data = [
+            ['Account:', header.get('account', '*** ALL ***'),
+             'From :', date_from],
+            ['', '', 'To :', date_to],
+        ]
+        header_table = Table(header_data, colWidths=[60, 200, 50, 140])
+        header_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ]))
+        elements.append(header_table)
+        elements.append(Spacer(1, 10))
+
+        # Column headers matching reference
+        data = [[
+            'Date', 'Ref', 'Category', 'Notes',
+            'Income', 'Expense', 'GST', 'GST Amt', 'Net Amt', 'Bank Balance'
+        ]]
+
+        # Reconciled Transactions section header
+        data.append(['Reconciled Transactions', '', '', '', '', '', '', '', '', ''])
+
+        transactions = results.get('transactions', [])
+        for trans in transactions:
+            income = trans.get('income', 0) or 0
+            expense = trans.get('expense', 0) or 0
+            gst_rate = trans.get('gst_rate', 0) or 0
+            gst_amt = trans.get('gst_amount', 0) or 0
+            net_amt = trans.get('net_amount', 0) or 0
+            balance = trans.get('bank_balance', 0) or 0
+
+            # Format values
+            income_str = f"{income:,.2f}" if income > 0 else ""
+            expense_str = f"{expense:,.2f}" if expense > 0 else ""
+            gst_str = f"{int(gst_rate)}%"
+
+            # Expense amounts in parentheses
+            if expense > 0:
+                gst_amt_str = f"({abs(gst_amt):,.2f})"
+                net_amt_str = f"({abs(net_amt):,.2f})"
+            else:
+                gst_amt_str = f"{gst_amt:,.2f}" if gst_amt else "0.00"
+                net_amt_str = f"{net_amt:,.2f}"
+
+            bal_str = f"({abs(balance):,.2f})" if balance < 0 else f"{balance:,.2f}"
+
+            data.append([
+                self._format_date(trans.get('date', '')),
+                (trans.get('ref', '') or '')[:6],
+                (trans.get('category_name', '') or '')[:15],
+                (trans.get('notes', '') or '')[:20],
+                income_str,
+                expense_str,
+                gst_str,
+                gst_amt_str,
+                net_amt_str,
+                bal_str
+            ])
+
+        # Grand Totals row
+        totals = results.get('totals', {})
+        total_income = totals.get('total_income', 0)
+        total_expense = totals.get('total_expense', 0)
+        income_gst = totals.get('income_gst', 0)
+        expense_gst = totals.get('expense_gst', 0)
+        income_net = totals.get('income_net', 0)
+        expense_net = totals.get('expense_net', 0)
+        ending = results.get('ending_balance', 0)
+
+        end_str = f"({abs(ending):,.2f})" if ending < 0 else f"{ending:,.2f}"
+
+        data.append([
+            'Grand Totals', '', '', '',
+            f"{total_income:,.2f}",
+            f"{total_expense:,.2f}",
+            '',
+            f"{income_gst:,.2f}",
+            f"{income_net:,.2f}",
+            end_str
+        ])
+
+        # Build table with narrower columns
+        col_widths = [50, 35, 60, 80, 50, 50, 30, 45, 50, 55]
+        table = Table(data, colWidths=col_widths)
+
+        style_commands = [
+            # Header row
+            ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('LINEBELOW', (0, 0), (-1, 0), 1, colors.black),
+
+            # Section header row
+            ('FONTNAME', (0, 1), (0, 1), 'Helvetica-Bold'),
+            ('SPAN', (0, 1), (3, 1)),
+
+            # Default formatting
+            ('FONTNAME', (0, 2), (-1, -2), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 7),
+            ('ALIGN', (4, 0), (-1, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+
+            # Grand total row
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('LINEABOVE', (4, -1), (-1, -1), 0.5, colors.black),
+            ('LINEBELOW', (4, -1), (-1, -1), 1.5, colors.black),
+        ]
+
+        table.setStyle(TableStyle(style_commands))
+        elements.append(table)
+        elements.append(Spacer(1, 10))
+
+        # Footer
+        printed = datetime.now().strftime('%d/%m/%Y')
+        footer_style = ParagraphStyle(
+            'Footer', parent=styles['Normal'], fontSize=8, textColor=colors.grey
+        )
+        elements.append(Paragraph(
+            f"Page 1 of 1 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
+            f"Printed: {printed}",
+            footer_style
+        ))
+
+        return elements
+
+    def _build_pdf_chart_of_accounts(self, results, elements,
+                                      title_style, header_style, styles):
+        """Build Chart of Accounts PDF content with comprehensive layout"""
         from reportlab.lib import colors
         from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
 
         header = results.get('header', {})
-        elements.append(Paragraph("Transaction Report (Audit Trail)", title_style))
-        elements.append(Paragraph(f"Account: {header.get('account', '*** ALL ***')}", header_style))
-        elements.append(Paragraph(f"Period: {self._format_date(header.get('date_from', self._current_date_from))} to {self._format_date(header.get('date_to', self._current_date_to))}", header_style))
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
+
+        # Title
+        elements.append(Paragraph(
+            header.get('title', 'Chart of Accounts'), title_style))
+        elements.append(Spacer(1, 6))
+
+        # Header info
+        header_data = [
+            ['Account:', header.get('account', '*** ALL ***')],
+        ]
+        if date_from and date_to:
+            header_data.append(['Statistics Period:', f'{date_from} to {date_to}'])
+
+        header_table = Table(header_data, colWidths=[100, 350])
+        header_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ]))
+        elements.append(header_table)
         elements.append(Spacer(1, 12))
 
-        data = [['Date', 'Reference', 'Category', 'Income', 'Expense', 'Balance']]
+        # Column headers
+        data = [['Code', 'Category Name', 'GST', 'Trans', 'Amount', 'Status']]
 
-        transactions = results.get('transactions', [])
-        for trans in transactions:
-            income = trans.get('income', 0)
-            expense = trans.get('expense', 0)
-            data.append([
-                self._format_date(trans.get('date', '')),
-                (trans.get('reference', '') or '')[:20],
-                (trans.get('category_name', '') or '')[:15],
-                f"{income:,.2f}" if income > 0 else '',
-                f"{expense:,.2f}" if expense > 0 else '',
-                f"{trans.get('bank_balance', 0):,.2f}"
-            ])
-
-        totals = results.get('totals', {})
-        data.append(['TOTALS', '', '', f"{totals.get('total_income', 0):,.2f}", f"{totals.get('total_expense', 0):,.2f}", f"{results.get('ending_balance', 0):,.2f}"])
-
-        table = Table(data, colWidths=[60, 100, 80, 70, 70, 80])
-        style = TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 8),
-            ('ALIGN', (3, 0), (-1, -1), 'RIGHT'),
-            ('LINEBELOW', (0, 0), (-1, 0), 1, colors.black),
-            ('LINEABOVE', (0, -1), (-1, -1), 1, colors.black),
-        ])
-        table.setStyle(style)
-        elements.append(table)
-        return elements
-
-    def _build_pdf_chart_of_accounts(self, results, elements, title_style, header_style, styles):
-        """Build Chart of Accounts PDF content"""
-        from reportlab.lib import colors
-        from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
-
-        company = results.get('company_name', 'Company')
-        elements.append(Paragraph(f"{company} - Chart of Accounts", title_style))
-        elements.append(Paragraph("Category List with GST Rates", header_style))
-        elements.append(Spacer(1, 12))
-
-        data = [['Category Name', 'GST Rate']]
+        # Track section header rows for styling
+        section_rows = []
+        subtotal_rows = []
 
         # Income categories
         income_cats = results.get('income', [])
+        income_stats = results.get('income_stats', {})
         if income_cats:
-            data.append(['INCOME CATEGORIES', ''])
+            section_rows.append(len(data))
+            data.append(['', 'INCOME ACCOUNTS (4000-4999)', '', '', '', ''])
             for cat in income_cats:
-                data.append([f"  {cat['name']}", f"{cat['gst_percentage']:.1f}%"])
+                data.append([
+                    str(cat.get('account_code', '')),
+                    cat['name'][:30],
+                    f"{cat['gst_percentage']:.0f}%",
+                    str(cat.get('transaction_count', 0) or 0),
+                    self._format_currency(cat.get('total_amount', 0) or 0, False),
+                    cat.get('status', 'Inactive')
+                ])
+            subtotal_rows.append(len(data))
+            data.append([
+                '',
+                f"Income Total ({income_stats.get('category_count', 0)})",
+                '',
+                str(income_stats.get('transaction_count', 0)),
+                self._format_currency(income_stats.get('total_amount', 0), False),
+                ''
+            ])
 
         # Expense categories
         expense_cats = results.get('expense', [])
+        expense_stats = results.get('expense_stats', {})
         if expense_cats:
-            data.append(['EXPENSE CATEGORIES', ''])
+            section_rows.append(len(data))
+            data.append(['', 'EXPENSE ACCOUNTS (5000-5999)', '', '', '', ''])
             for cat in expense_cats:
-                data.append([f"  {cat['name']}", f"{cat['gst_percentage']:.1f}%"])
+                data.append([
+                    str(cat.get('account_code', '')),
+                    cat['name'][:30],
+                    f"{cat['gst_percentage']:.0f}%",
+                    str(cat.get('transaction_count', 0) or 0),
+                    self._format_currency(cat.get('total_amount', 0) or 0, False),
+                    cat.get('status', 'Inactive')
+                ])
+            subtotal_rows.append(len(data))
+            data.append([
+                '',
+                f"Expense Total ({expense_stats.get('category_count', 0)})",
+                '',
+                str(expense_stats.get('transaction_count', 0)),
+                self._format_currency(expense_stats.get('total_amount', 0), False),
+                ''
+            ])
 
         # Balance sheet categories
         bs_cats = results.get('balance_sheet', [])
+        bs_stats = results.get('balance_sheet_stats', {})
         if bs_cats:
-            data.append(['BALANCE SHEET CATEGORIES', ''])
+            section_rows.append(len(data))
+            data.append(['', 'BALANCE SHEET ACCOUNTS', '', '', '', ''])
             for cat in bs_cats:
-                data.append([f"  {cat['name']}", f"{cat['gst_percentage']:.1f}%"])
+                data.append([
+                    str(cat.get('account_code', '')),
+                    cat['name'][:30],
+                    f"{cat['gst_percentage']:.0f}%",
+                    str(cat.get('transaction_count', 0) or 0),
+                    self._format_currency(cat.get('total_amount', 0) or 0, False),
+                    cat.get('status', 'Inactive')
+                ])
+            subtotal_rows.append(len(data))
+            data.append([
+                '',
+                f"Balance Sheet Total ({bs_stats.get('category_count', 0)})",
+                '',
+                str(bs_stats.get('transaction_count', 0)),
+                self._format_currency(bs_stats.get('total_amount', 0), False),
+                ''
+            ])
 
-        total = len(income_cats) + len(expense_cats) + len(bs_cats)
-        data.append(['', ''])
-        data.append([f'Total Categories: {total}', ''])
+        # Grand total
+        total = results.get('total_categories', 0)
+        total_trans = (
+            income_stats.get('transaction_count', 0) +
+            expense_stats.get('transaction_count', 0) +
+            bs_stats.get('transaction_count', 0)
+        )
+        data.append(['', '', '', '', '', ''])
+        grand_total_row = len(data)
+        data.append([
+            '', f'Grand Total: {total} Categories', '', str(total_trans), '', ''
+        ])
 
-        table = Table(data, colWidths=[350, 100])
-        style = TableStyle([
+        # Create table
+        table = Table(data, colWidths=[40, 180, 40, 45, 80, 55])
+
+        style_commands = [
             ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
             ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('ALIGN', (0, 0), (0, -1), 'CENTER'),
+            ('ALIGN', (2, 0), (3, -1), 'CENTER'),
+            ('ALIGN', (4, 0), (4, -1), 'RIGHT'),
+            ('ALIGN', (5, 0), (5, -1), 'CENTER'),
+            ('LINEBELOW', (0, 0), (-1, 0), 1, colors.black),
+            # Grand total styling
+            ('LINEABOVE', (0, grand_total_row), (-1, grand_total_row),
+             0.5, colors.black),
+            ('LINEBELOW', (0, grand_total_row), (-1, grand_total_row),
+             1.5, colors.black),
+            ('FONTNAME', (0, grand_total_row), (-1, grand_total_row),
+             'Helvetica-Bold'),
+        ]
+
+        # Style section headers
+        for row_idx in section_rows:
+            style_commands.append(
+                ('FONTNAME', (1, row_idx), (1, row_idx), 'Helvetica-Bold')
+            )
+            style_commands.append(
+                ('BACKGROUND', (0, row_idx), (-1, row_idx),
+                 colors.Color(0.95, 0.95, 0.95))
+            )
+
+        # Style subtotal rows
+        for row_idx in subtotal_rows:
+            style_commands.append(
+                ('FONTNAME', (0, row_idx), (-1, row_idx), 'Helvetica-Bold')
+            )
+            style_commands.append(
+                ('LINEABOVE', (0, row_idx), (-1, row_idx), 0.5, colors.grey)
+            )
+
+        table.setStyle(TableStyle(style_commands))
+        elements.append(table)
+
+        # Legend
+        elements.append(Spacer(1, 10))
+        active_total = (
+            income_stats.get('active_count', 0) +
+            expense_stats.get('active_count', 0) +
+            bs_stats.get('active_count', 0)
+        )
+        inactive_total = total - active_total
+        legend_style = styles['Normal']
+        elements.append(Paragraph(
+            f"Active: {active_total} categories | "
+            f"Inactive: {inactive_total} categories",
+            legend_style
+        ))
+
+        return elements
+
+    def _build_pdf_cash_flow(self, results, elements,
+                             title_style, header_style, styles):
+        """Build Cash Flow Statement PDF content"""
+        from reportlab.lib import colors
+        from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
+        from reportlab.lib.styles import ParagraphStyle
+
+        header = results.get('header', {})
+        date_from = self._format_date(header.get('date_from', ''))
+        date_to = self._format_date(header.get('date_to', ''))
+
+        # Title
+        elements.append(Paragraph(
+            header.get('title', 'Cash Flow Statement'), title_style))
+        elements.append(Spacer(1, 6))
+
+        # Header info
+        header_data = [
+            ['Account:', header.get('account', '*** ALL ***')],
+            ['Period:', f'{date_from} to {date_to}'],
+        ]
+        header_table = Table(header_data, colWidths=[60, 400])
+        header_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ]))
+        elements.append(header_table)
+        elements.append(Spacer(1, 12))
+
+        # Build main cash flow table
+        data = [['Description', 'Amount']]
+
+        # Opening balance
+        opening = results.get('opening_balance', 0)
+        data.append(['Opening Cash Balance', self._format_currency(opening)])
+
+        # Operating Activities section
+        data.append(['', ''])
+        data.append(['Cash Flows from Operating Activities', ''])
+
+        operating = results.get('operating', {})
+        income_by_cat = operating.get('income_by_category', {})
+        expense_by_cat = operating.get('expense_by_category', {})
+
+        if income_by_cat:
+            data.append(['  Cash Received:', ''])
+            for cat, amount in sorted(income_by_cat.items()):
+                data.append([f'    {cat[:40]}', self._format_currency(amount)])
+            total_income = operating.get('total_income', 0)
+            data.append([
+                '  Total Cash Received',
+                self._format_currency(total_income)
+            ])
+
+        if expense_by_cat:
+            data.append(['  Cash Paid:', ''])
+            for cat, amount in sorted(expense_by_cat.items()):
+                data.append([
+                    f'    {cat[:40]}',
+                    f'({self._format_currency(amount, False)})'
+                ])
+            total_expense = operating.get('total_expense', 0)
+            data.append([
+                '  Total Cash Paid',
+                f'({self._format_currency(total_expense, False)})'
+            ])
+
+        net_operating = results.get('net_operating', 0)
+        data.append([
+            'Net Cash from Operating Activities',
+            self._format_currency(net_operating)
+        ])
+
+        # Investing Activities section
+        data.append(['', ''])
+        data.append(['Cash Flows from Investing Activities', ''])
+
+        investing = results.get('investing', {})
+        inflow_by_cat = investing.get('inflow_by_category', {})
+        outflow_by_cat = investing.get('outflow_by_category', {})
+
+        if inflow_by_cat:
+            for cat, amount in sorted(inflow_by_cat.items()):
+                data.append([f'  {cat[:42]}', self._format_currency(amount)])
+        if outflow_by_cat:
+            for cat, amount in sorted(outflow_by_cat.items()):
+                data.append([
+                    f'  {cat[:42]}',
+                    f'({self._format_currency(amount, False)})'
+                ])
+
+        if not inflow_by_cat and not outflow_by_cat:
+            data.append(['  (No investing activities)', ''])
+
+        net_investing = results.get('net_investing', 0)
+        data.append([
+            'Net Cash from Investing Activities',
+            self._format_currency(net_investing)
+        ])
+
+        # Financing Activities section
+        data.append(['', ''])
+        data.append(['Cash Flows from Financing Activities', ''])
+
+        financing = results.get('financing', {})
+        fin_inflow = financing.get('inflow_by_category', {})
+        fin_outflow = financing.get('outflow_by_category', {})
+
+        if fin_inflow:
+            for cat, amount in sorted(fin_inflow.items()):
+                data.append([f'  {cat[:42]}', self._format_currency(amount)])
+        if fin_outflow:
+            for cat, amount in sorted(fin_outflow.items()):
+                data.append([
+                    f'  {cat[:42]}',
+                    f'({self._format_currency(amount, False)})'
+                ])
+
+        if not fin_inflow and not fin_outflow:
+            data.append(['  (No financing activities)', ''])
+
+        net_financing = results.get('net_financing', 0)
+        data.append([
+            'Net Cash from Financing Activities',
+            self._format_currency(net_financing)
+        ])
+
+        # Summary section
+        data.append(['', ''])
+        total_net = results.get('total_net_cash_flow', 0)
+        data.append([
+            'Net Increase/(Decrease) in Cash',
+            self._format_currency(total_net)
+        ])
+        data.append(['Opening Cash Balance', self._format_currency(opening)])
+
+        closing = results.get('closing_balance', 0)
+        data.append(['Closing Cash Balance', self._format_currency(closing)])
+
+        # Create table
+        table = Table(data, colWidths=[350, 100])
+
+        # Find section header rows for styling
+        section_rows = []
+        subtotal_rows = []
+        summary_start = len(data) - 3
+
+        for i, row in enumerate(data):
+            if row[0].startswith('Cash Flows from'):
+                section_rows.append(i)
+            if row[0].startswith('Net Cash from') or row[0] == 'Net Increase/(Decrease) in Cash':
+                subtotal_rows.append(i)
+
+        style_commands = [
+            ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
             ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
             ('LINEBELOW', (0, 0), (-1, 0), 1, colors.black),
-        ])
-        table.setStyle(style)
+            ('LINEBELOW', (0, 1), (-1, 1), 0.5, colors.grey),
+            # Closing balance double line
+            ('LINEABOVE', (0, -1), (-1, -1), 0.5, colors.black),
+            ('LINEBELOW', (0, -1), (-1, -1), 1.5, colors.black),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ]
+
+        # Style section headers
+        for row_idx in section_rows:
+            style_commands.append(
+                ('FONTNAME', (0, row_idx), (0, row_idx), 'Helvetica-Bold')
+            )
+            style_commands.append(
+                ('BACKGROUND', (0, row_idx), (-1, row_idx),
+                 colors.Color(0.95, 0.95, 0.95))
+            )
+
+        # Style subtotal rows
+        for row_idx in subtotal_rows:
+            style_commands.append(
+                ('FONTNAME', (0, row_idx), (-1, row_idx), 'Helvetica-Bold')
+            )
+            style_commands.append(
+                ('LINEABOVE', (0, row_idx), (-1, row_idx), 0.5, colors.grey)
+            )
+
+        table.setStyle(TableStyle(style_commands))
         elements.append(table)
         return elements
 

@@ -97,12 +97,12 @@ def get_report_registry():
     except ImportError:
         pass
 
-    # Audit Trail Report
+    # Audit Trial Report
     try:
         from model.reports.audit_trail_report import AuditTrailReport
         registry['audit_trail'] = {
             'class': AuditTrailReport,
-            'name': 'Audit Trail',
+            'name': 'Audit Trial',
             'category': 'essential',
             'description': 'Transaction report with running bank balance'
         }
@@ -117,6 +117,18 @@ def get_report_registry():
             'name': 'Chart of Accounts',
             'category': 'essential',
             'description': 'Category list with GST rates'
+        }
+    except ImportError:
+        pass
+
+    # Cash Flow Statement Report
+    try:
+        from model.reports.cash_flow_report import CashFlowReport
+        registry['cash_flow'] = {
+            'class': CashFlowReport,
+            'name': 'Cash Flow Statement',
+            'category': 'essential',
+            'description': 'Cash inflows and outflows by activity type'
         }
     except ImportError:
         pass

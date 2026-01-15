@@ -183,56 +183,41 @@ class ActivityLogger:
             return None
     
     def _get_activity_icon(self, action: str, table_name: str) -> str:
-        """Get appropriate icon for activity type."""
-        # System activities
-        if action == 'LOGIN':
-            return '🔑'
-        elif action == 'LOGOUT':
-            return '🚪'
-        elif action == 'SYSTEM_START':
-            return '🟢'
-        elif action == 'SYSTEM_STOP':
-            return '🔴'
-        
-        # Data activities
-        elif action == 'INSERT' or action == 'CREATE':
-            if table_name == 'transactions':
-                return '💰'
-            elif table_name == 'users':
-                return '👤'
+        """Get appropriate icon for activity type using text symbols."""
+        # Activity icon mapping using Unicode symbols
+        icon_map = {
+            # System activities
+            'LOGIN': '\u2192',        # Arrow right (login)
+            'LOGOUT': '\u2190',       # Arrow left (logout)
+            'SYSTEM_START': '\u25cf', # Filled circle (online)
+            'SYSTEM_STOP': '\u25cb',  # Empty circle (offline)
+
+            # Data activities
+            'INSERT': '+',
+            'CREATE': '+',
+            'UPDATE': '\u270e',       # Pencil
+            'DELETE': '\u2715',       # X mark
+
+            # File activities
+            'IMPORT': '\u2199',       # Arrow down-left
+            'EXPORT': '\u2197',       # Arrow up-right
+            'BACKUP': '\u2713',       # Check mark
+
+            # Report activities
+            'REPORT_GENERATED': '\u2630',  # Trigram
+
+            # Default
+            'DEFAULT': '\u2022',      # Bullet point
+        }
+
+        # Check for specific table context
+        if action in ('INSERT', 'CREATE', 'UPDATE'):
+            if table_name == 'users':
+                return '\u263a'       # Smiley (user)
             elif table_name == 'companies':
-                return '🏢'
-            else:
-                return '➕'
-        
-        elif action == 'UPDATE':
-            if table_name == 'transactions':
-                return '📝'
-            elif table_name == 'users':
-                return '👤'
-            elif table_name == 'companies':
-                return '🏢'
-            else:
-                return '✏️'
-        
-        elif action == 'DELETE':
-            return '🗑️'
-        
-        # File activities
-        elif action == 'IMPORT':
-            return '📥'
-        elif action == 'EXPORT':
-            return '📤'
-        elif action == 'BACKUP':
-            return '💾'
-        
-        # Report activities
-        elif action == 'REPORT_GENERATED':
-            return '📊'
-        
-        # Default
-        else:
-            return '📋'
+                return '\u2302'       # House (company)
+
+        return icon_map.get(action, icon_map['DEFAULT'])
     
     def _create_description_from_action(self, action: str, table_name: str, user_id: str) -> str:
         """Create human-readable description from action and table name."""

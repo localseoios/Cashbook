@@ -13,6 +13,7 @@ from ttkbootstrap.tooltip import ToolTip
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from utils.responsive_utils import ResponsiveFrame
+from utils.admin_icons import get_icon_manager
 
 
 class AdminFrame(ResponsiveFrame):
@@ -351,36 +352,51 @@ class AdminFrame(ResponsiveFrame):
                               foreground="#666666")
         nav_header.pack(anchor="w", pady=(0, 15))
         
-        # Main navigation sections with professional icons
+        # Main navigation sections with text-based icons (cross-platform)
         self.nav_buttons = {}
-        
+        self.icon_manager = get_icon_manager()
+
         # Dashboard Overview
-        self.create_nav_button(nav_frame, "📊  Dashboard", "overview", 
-                              "System overview and quick actions")
-        
-        # User Management  
-        self.create_nav_button(nav_frame, "👥  User Management", "users",
-                              "Manage user accounts and permissions")
-        
+        self.create_nav_button(nav_frame,
+                              "  Dashboard",
+                              "overview", "System overview and quick actions",
+                              icon_name='dashboard')
+
+        # User Management
+        self.create_nav_button(nav_frame,
+                              "  User Management",
+                              "users", "Manage user accounts and permissions",
+                              icon_name='users')
+
         # Company Management
-        self.create_nav_button(nav_frame, "🏢  Company Management", "companies",
-                              "Create and manage company databases")
+        self.create_nav_button(nav_frame,
+                              "  Company Management",
+                              "companies", "Create and manage company databases",
+                              icon_name='company')
 
         # Company List
-        self.create_nav_button(nav_frame, "📋  Company List", "company_list",
-                              "View all companies in a simple list")
+        self.create_nav_button(nav_frame,
+                              "  Company List",
+                              "company_list", "View all companies in a simple list",
+                              icon_name='company')
 
         # System Settings
-        self.create_nav_button(nav_frame, "⚙️  System Settings", "settings",
-                              "Configure system preferences")
-        
+        self.create_nav_button(nav_frame,
+                              "  System Settings",
+                              "settings", "Configure system preferences",
+                              icon_name='settings')
+
         # Data & Backup
-        self.create_nav_button(nav_frame, "💾  Data & Backup", "backup",
-                              "Data backup and maintenance")
-        
+        self.create_nav_button(nav_frame,
+                              "  Data & Backup",
+                              "backup", "Data backup and maintenance",
+                              icon_name='backup')
+
         # Help & Support
-        self.create_nav_button(nav_frame, "❓  Help & Support", "help",
-                              "Documentation and support")
+        self.create_nav_button(nav_frame,
+                              "  Help & Support",
+                              "help", "Documentation and support",
+                              icon_name='help')
         
         # Quick stats section with professional styling
         stats_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=15)
@@ -394,40 +410,62 @@ class AdminFrame(ResponsiveFrame):
         # Stats with better formatting
         stats_container = ttk.Frame(stats_frame)
         stats_container.pack(fill="x")
-        
-        self.stats_users = ttk.Label(stats_container, text="👥  Users: Loading...", 
+
+        # Get status indicator
+        online_icon, online_color = self.icon_manager.get_status_indicator('online')
+
+        self.stats_users = ttk.Label(stats_container,
+                                    text=f"{self.icon_manager.get_text_icon('users')}  Users: Loading...",
                                     font=("Segoe UI", 10))
         self.stats_users.pack(anchor="w", pady=2)
-        
-        self.stats_companies = ttk.Label(stats_container, text="🏢  Companies: Loading...", 
+
+        self.stats_companies = ttk.Label(stats_container,
+                                        text=f"{self.icon_manager.get_text_icon('company')}  Companies: Loading...",
                                         font=("Segoe UI", 10))
         self.stats_companies.pack(anchor="w", pady=2)
-        
-        self.stats_status = ttk.Label(stats_container, text="🟢  Status: Online", 
-                                     font=("Segoe UI", 10))
+
+        self.stats_status = ttk.Label(stats_container,
+                                     text=f"{online_icon}  Status: Online",
+                                     font=("Segoe UI", 10),
+                                     foreground=online_color)
         self.stats_status.pack(anchor="w", pady=2)
-        
+
         # Footer actions with professional styling
         footer_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=15)
         footer_frame.pack(side="bottom", fill="x")
-        
+
         # Logout button with professional styling
-        logout_btn = ttk.Button(footer_frame, text="🚪  Logout", 
-                               command=self.confirm_logout, 
-                               bootstyle="danger-outline", 
+        logout_btn = ttk.Button(footer_frame,
+                               text=f"{self.icon_manager.get_text_icon('logout')}  Logout",
+                               command=self.confirm_logout,
+                               bootstyle="danger-outline",
                                style="Professional.TButton")
         logout_btn.pack(fill="x")
 
-    def create_nav_button(self, parent, text, section_id, tooltip):
-        """Create a navigation button with professional styling"""
-        btn = ttk.Button(parent, text=text, 
-                        command=lambda: self.show_section(section_id),
-                        style="NavButton.TButton")
+    def create_nav_button(self, parent, text, section_id, tooltip, icon_name=None):
+        """Create a navigation button with professional styling and optional PNG icon"""
+        # Try to get PNG icon if icon_name provided
+        icon_image = None
+        if icon_name:
+            icon_image = self.icon_manager.get_icon(icon_name, 'nav')
+
+        if icon_image:
+            # Create button with image
+            btn = ttk.Button(parent, text=text, image=icon_image, compound="left",
+                            command=lambda: self.show_section(section_id),
+                            style="NavButton.TButton")
+            # Keep reference to prevent garbage collection
+            btn.image = icon_image
+        else:
+            # Fallback to text-only button
+            btn = ttk.Button(parent, text=text,
+                            command=lambda: self.show_section(section_id),
+                            style="NavButton.TButton")
         btn.pack(fill="x", pady=1)
-        
+
         # Add tooltip
         ToolTip(btn, text=tooltip)
-        
+
         # Store button reference
         self.nav_buttons[section_id] = btn
 
@@ -620,24 +658,51 @@ class AdminFrame(ResponsiveFrame):
         # Clear existing actions
         self.clear_header_actions()
         
-        # Add Company button
-        add_btn = ttk.Button(
-            self.header_actions,
-            text="+ New Company",
-            command=self.show_add_company_wizard,
-            bootstyle="success",
-            width=15
-        )
+        # Add Company button with PNG icon
+        add_icon = self.icon_manager.get_button_icon('add')
+        if add_icon:
+            add_btn = ttk.Button(
+                self.header_actions,
+                text=" New Company",
+                image=add_icon,
+                compound="left",
+                command=self.show_add_company_wizard,
+                bootstyle="success",
+                width=15
+            )
+            add_btn.image = add_icon
+        else:
+            add_btn = ttk.Button(
+                self.header_actions,
+                text="+ New Company",
+                command=self.show_add_company_wizard,
+                bootstyle="success",
+                width=15
+            )
         add_btn.pack(side="right", padx=(10, 0))
-        
-        # Refresh button
-        refresh_btn = ttk.Button(
-            self.header_actions,
-            text="🔄 Refresh",
-            command=self.refresh_company_list_optimized,
-            bootstyle="secondary-outline",
-            width=12
-        )
+
+        # Refresh button with PNG icon
+        refresh_icon = self.icon_manager.get_button_icon('refresh')
+        if refresh_icon:
+            refresh_btn = ttk.Button(
+                self.header_actions,
+                text=" Refresh",
+                image=refresh_icon,
+                compound="left",
+                command=self.refresh_company_list_optimized,
+                bootstyle="secondary-outline",
+                width=12
+            )
+            refresh_btn.image = refresh_icon
+        else:
+            text_icon = self.icon_manager.get_text_icon('refresh')
+            refresh_btn = ttk.Button(
+                self.header_actions,
+                text=f"{text_icon} Refresh",
+                command=self.refresh_company_list_optimized,
+                bootstyle="secondary-outline",
+                width=12
+            )
         refresh_btn.pack(side="right")
     
     def clear_header_actions(self):
@@ -670,7 +735,8 @@ class AdminFrame(ResponsiveFrame):
             cards_frame.grid_columnconfigure(i, weight=1)
         
         # System Status Card
-        self.create_metric_card(cards_frame, "System Status", "🟢 Online", 
+        status_icon, _ = self.icon_manager.get_status_indicator('online')
+        self.create_metric_card(cards_frame, "System Status", f"{status_icon} Online",
                                "All systems operational", SUCCESS, 0, 0)
         
         # Users Card
@@ -707,43 +773,62 @@ class AdminFrame(ResponsiveFrame):
         actions_frame = ttk.Labelframe(self.content_frame, text="Quick Actions",
                                       padding=20)
         actions_frame.pack(fill="x", pady=(0, 25))
-        
+
         # Actions grid
         actions_grid = ttk.Frame(actions_frame)
         actions_grid.pack(fill="x")
-        
+
         # Configure responsive grid
         for i in range(3):
             actions_grid.grid_columnconfigure(i, weight=1)
-        
-        # Common administrative tasks
-        self.create_action_card(actions_grid, "👤 Add User", 
-                               "Create new user account",
-                               lambda: self.quick_add_user(), 0, 0)
-        
-        self.create_action_card(actions_grid, "🏢 New Company", 
-                               "Set up company database",
-                               lambda: self.quick_add_company(), 0, 1)
-        
-        self.create_action_card(actions_grid, "💾 Backup Now", 
-                               "Create system backup",
-                               lambda: self.quick_backup(), 0, 2)
 
-    def create_action_card(self, parent, title, description, command, row, col):
+        # Common administrative tasks with PNG icons
+        self.create_action_card(actions_grid, "Add User",
+                               "Create new user account",
+                               lambda: self.quick_add_user(), 0, 0,
+                               icon_name='add')
+
+        self.create_action_card(actions_grid, "New Company",
+                               "Set up company database",
+                               lambda: self.quick_add_company(), 0, 1,
+                               icon_name='company')
+
+        self.create_action_card(actions_grid, "Backup Now",
+                               "Create system backup",
+                               lambda: self.quick_backup(), 0, 2,
+                               icon_name='backup')
+
+    def create_action_card(self, parent, title, description, command, row, col,
+                          icon_name=None):
         """Create an action card with icon and description"""
         card_frame = ttk.Frame(parent, style="Card.TFrame")
         card_frame.grid(row=row, column=col, padx=10, pady=5, sticky="ew")
-        
-        # Action button
-        action_btn = ttk.Button(card_frame, text=title, command=command,
-                               bootstyle="outline", width=18)
+
+        # Try to get PNG icon
+        icon_image = None
+        if icon_name:
+            icon_image = self.icon_manager.get_button_icon(icon_name)
+
+        # Action button with or without icon
+        if icon_image:
+            action_btn = ttk.Button(card_frame, text=f" {title}",
+                                   image=icon_image, compound="left",
+                                   command=command,
+                                   bootstyle="outline", width=18)
+            action_btn.image = icon_image
+        else:
+            # Fallback to text icon
+            text_icon = self.icon_manager.get_text_icon(icon_name) if icon_name else ""
+            display_title = f"{text_icon} {title}" if text_icon else title
+            action_btn = ttk.Button(card_frame, text=display_title, command=command,
+                                   bootstyle="outline", width=18)
         action_btn.pack(pady=(10, 5))
-        
+
         # Description
-        desc_label = ttk.Label(card_frame, text=description, 
+        desc_label = ttk.Label(card_frame, text=description,
                               font=("Segoe UI", 9), bootstyle="secondary")
         desc_label.pack(pady=(0, 10))
-        
+
         # Add hover effect
         ToolTip(action_btn, text=description)
 
@@ -757,10 +842,19 @@ class AdminFrame(ResponsiveFrame):
         header_frame = ttk.Frame(activity_frame)
         header_frame.pack(fill="x", pady=(0, 10))
         
-        # Refresh button
-        refresh_button = ttk.Button(header_frame, text="🔄 Refresh", 
-                                  command=self.manual_refresh_activity,
-                                  width=12)
+        # Refresh button with PNG icon
+        refresh_icon = self.icon_manager.get_button_icon('refresh')
+        if refresh_icon:
+            refresh_button = ttk.Button(header_frame, text=" Refresh",
+                                      image=refresh_icon, compound="left",
+                                      command=self.manual_refresh_activity,
+                                      width=12)
+            refresh_button.image = refresh_icon
+        else:
+            text_icon = self.icon_manager.get_text_icon('refresh')
+            refresh_button = ttk.Button(header_frame, text=f"{text_icon} Refresh",
+                                      command=self.manual_refresh_activity,
+                                      width=12)
         refresh_button.pack(side="right")
         
         # Activity display container
@@ -815,26 +909,27 @@ class AdminFrame(ResponsiveFrame):
         """Create a health status indicator"""
         indicator_frame = ttk.Frame(parent)
         indicator_frame.grid(row=row, column=col, padx=5, pady=5, sticky="ew")
-        
-        # Status display
+
+        # Get status indicator from icon manager
+        icon, color = self.icon_manager.get_status_indicator(status)
+
+        # Map status to style and text
         if status == "good":
-            icon = "🟢"
             text_style = SUCCESS
             status_text = "Good"
         elif status == "warning":
-            icon = "🟡"
             text_style = WARNING
             status_text = "Warning"
         else:
-            icon = "🔴"
             text_style = DANGER
             status_text = "Issue"
-        
-        # Status label
+
+        # Status label with colored indicator
         status_label = ttk.Label(indicator_frame, text=f"{icon} {name}",
-                                font=("Segoe UI", 10, "bold"))
+                                font=("Segoe UI", 10, "bold"),
+                                foreground=color)
         status_label.pack()
-        
+
         # Status text
         status_desc = ttk.Label(indicator_frame, text=status_text,
                                font=("Segoe UI", 9), bootstyle=text_style)
@@ -896,25 +991,52 @@ class AdminFrame(ResponsiveFrame):
         btn_frame = ttk.Frame(actions_frame)
         btn_frame.pack(fill="x")
         
-        # Add user button
-        add_btn = ttk.Button(btn_frame, text="Add New User", 
-                            command=self.show_add_user_wizard,
-                            bootstyle="success",
-                            width=15)
+        # Add user button with PNG icon
+        add_icon = self.icon_manager.get_button_icon('add')
+        if add_icon:
+            add_btn = ttk.Button(btn_frame, text=" Add New User",
+                                image=add_icon, compound="left",
+                                command=self.show_add_user_wizard,
+                                bootstyle="success",
+                                width=15)
+            add_btn.image = add_icon
+        else:
+            add_btn = ttk.Button(btn_frame, text="Add New User",
+                                command=self.show_add_user_wizard,
+                                bootstyle="success",
+                                width=15)
         add_btn.pack(side="left", padx=(0, 10), pady=5)
-        
-        # Import users button
-        import_btn = ttk.Button(btn_frame, text="Import Users", 
-                               command=self.import_users,
-                               bootstyle="info-outline",
-                               width=13)
+
+        # Import users button with PNG icon
+        import_icon = self.icon_manager.get_button_icon('import')
+        if import_icon:
+            import_btn = ttk.Button(btn_frame, text=" Import Users",
+                                   image=import_icon, compound="left",
+                                   command=self.import_users,
+                                   bootstyle="info-outline",
+                                   width=13)
+            import_btn.image = import_icon
+        else:
+            import_btn = ttk.Button(btn_frame, text="Import Users",
+                                   command=self.import_users,
+                                   bootstyle="info-outline",
+                                   width=13)
         import_btn.pack(side="left", padx=(0, 10), pady=5)
-        
-        # Export users button
-        export_btn = ttk.Button(btn_frame, text="Export Users", 
-                               command=self.export_users,
-                               bootstyle="secondary-outline",
-                               width=13)
+
+        # Export users button with PNG icon
+        export_icon = self.icon_manager.get_button_icon('export')
+        if export_icon:
+            export_btn = ttk.Button(btn_frame, text=" Export Users",
+                                   image=export_icon, compound="left",
+                                   command=self.export_users,
+                                   bootstyle="secondary-outline",
+                                   width=13)
+            export_btn.image = export_icon
+        else:
+            export_btn = ttk.Button(btn_frame, text="Export Users",
+                                   command=self.export_users,
+                                   bootstyle="secondary-outline",
+                                   width=13)
         export_btn.pack(side="left", pady=5)
 
     def create_user_list(self):
@@ -925,7 +1047,7 @@ class AdminFrame(ResponsiveFrame):
         
         # Instructions for users
         instructions = ttk.Label(list_frame, 
-                               text="💡 Double-click on a user to edit • Right-click for more options",
+                               text="Double-click on a user to edit - Right-click for more options",
                                font=("Segoe UI", 9), foreground="#666666",
                                wraplength=800)
         instructions.pack(pady=(0, 10), anchor="w")
@@ -971,12 +1093,17 @@ class AdminFrame(ResponsiveFrame):
         try:
             user_count = self.get_user_count()
             company_count = self.get_company_count()
-            
-            self.stats_users.configure(text=f"👥  Users: {user_count}")
-            self.stats_companies.configure(text=f"🏢  Companies: {company_count}")
+
+            user_icon = self.icon_manager.get_text_icon('users')
+            company_icon = self.icon_manager.get_text_icon('company')
+
+            self.stats_users.configure(text=f"{user_icon}  Users: {user_count}")
+            self.stats_companies.configure(text=f"{company_icon}  Companies: {company_count}")
         except Exception as e:
-            self.stats_users.configure(text="👥  Users: Error")
-            self.stats_companies.configure(text="🏢  Companies: Error")
+            user_icon = self.icon_manager.get_text_icon('users')
+            company_icon = self.icon_manager.get_text_icon('company')
+            self.stats_users.configure(text=f"{user_icon}  Users: Error")
+            self.stats_companies.configure(text=f"{company_icon}  Companies: Error")
 
     def get_user_count(self):
         """Get total number of users"""
@@ -1059,14 +1186,112 @@ class AdminFrame(ResponsiveFrame):
             return "warning"
 
     def check_backup_status(self):
-        """Check backup status"""
-        # Placeholder - implement actual backup checking
-        return "good"
+        """Check backup status based on last backup date"""
+        try:
+            # Check for backup folder
+            backup_locations = ['./backups', 'backups', '../backups']
+            backup_folder = None
+
+            for loc in backup_locations:
+                if os.path.exists(loc) and os.path.isdir(loc):
+                    backup_folder = loc
+                    break
+
+            if not backup_folder:
+                return "warning"  # No backup folder found
+
+            # Find most recent backup
+            backup_files = []
+            for item in os.listdir(backup_folder):
+                item_path = os.path.join(backup_folder, item)
+                if os.path.isdir(item_path) or item.endswith('.db'):
+                    backup_files.append((item_path, os.path.getmtime(item_path)))
+
+            if not backup_files:
+                return "warning"  # No backups found
+
+            # Check age of most recent backup
+            most_recent = max(backup_files, key=lambda x: x[1])
+            last_backup_time = datetime.fromtimestamp(most_recent[1])
+            days_since_backup = (datetime.now() - last_backup_time).days
+
+            if days_since_backup <= 7:
+                return "good"
+            elif days_since_backup <= 30:
+                return "warning"
+            else:
+                return "error"
+
+        except Exception as e:
+            print(f"Error checking backup status: {e}")
+            return "warning"
 
     def check_performance(self):
-        """Check system performance"""
-        # Placeholder - implement actual performance monitoring
-        return "good"
+        """Check system performance based on memory and response time"""
+        try:
+            import time
+
+            # Simple performance check - measure database response time
+            start_time = time.time()
+            conn = sqlite3.connect(self.db.users_db)
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM users")
+            cursor.fetchone()
+            conn.close()
+            response_time = time.time() - start_time
+
+            # Check memory usage if psutil available
+            try:
+                import psutil
+                memory_percent = psutil.virtual_memory().percent
+                if memory_percent > 90:
+                    return "error"
+                elif memory_percent > 75:
+                    return "warning"
+            except ImportError:
+                pass  # psutil not available
+
+            # Check database response time
+            if response_time < 0.1:
+                return "good"
+            elif response_time < 0.5:
+                return "warning"
+            else:
+                return "error"
+
+        except Exception as e:
+            print(f"Error checking performance: {e}")
+            return "warning"
+
+    def get_active_user_count(self):
+        """Get number of users active today from audit trail"""
+        try:
+            today = datetime.now().strftime('%Y-%m-%d')
+            conn = sqlite3.connect(self.db.users_db)
+            cursor = conn.cursor()
+
+            # Check if audit_trail table exists
+            cursor.execute("""
+                SELECT name FROM sqlite_master
+                WHERE type='table' AND name='audit_trail'
+            """)
+            if not cursor.fetchone():
+                conn.close()
+                return 1  # At least current user is active
+
+            # Count distinct users who logged in today
+            cursor.execute("""
+                SELECT COUNT(DISTINCT user_id) FROM audit_trail
+                WHERE action = 'LOGIN' AND date(timestamp) = ?
+            """, (today,))
+            result = cursor.fetchone()
+            conn.close()
+
+            return result[0] if result and result[0] > 0 else 1
+
+        except Exception as e:
+            print(f"Error getting active user count: {e}")
+            return 1  # At least current user
 
     def load_recent_activity(self):
         """Load recent system activity from audit trail"""
@@ -1086,19 +1311,26 @@ class AdminFrame(ResponsiveFrame):
                     self.activity_text.insert(tk.END, activity_line)
             else:
                 # Show a message if no activities found
-                self.activity_text.insert(tk.END, "📋 No recent activities found\n")
-                self.activity_text.insert(tk.END, "💡 Activities will appear here as users interact with the system\n")
-        
+                list_icon = self.icon_manager.get_text_icon('list')
+                info_icon = self.icon_manager.get_text_icon('info')
+                self.activity_text.insert(tk.END, f"{list_icon} No recent activities found\n")
+                self.activity_text.insert(tk.END, f"{info_icon} Activities will appear here as users interact with the system\n")
+
         except Exception as e:
             # Fallback to sample data if there's an error
             print(f"Error loading recent activities: {e}")
+            success_icon = self.icon_manager.get_text_icon('success')
+            user_icon = self.icon_manager.get_text_icon('users')
+            chart_icon = self.icon_manager.get_text_icon('chart')
+            refresh_icon = self.icon_manager.get_text_icon('refresh')
+
             activities = [
-                f"✅ {datetime.now().strftime('%H:%M')} - System started successfully",
-                f"👤 {datetime.now().strftime('%H:%M')} - Admin user '{self.username}' logged in",
-                f"📊 {datetime.now().strftime('%H:%M')} - Dashboard accessed",
-                f"🔄 {datetime.now().strftime('%H:%M')} - System health check completed",
+                f"{success_icon} {datetime.now().strftime('%H:%M')} - System started successfully",
+                f"{user_icon} {datetime.now().strftime('%H:%M')} - Admin user '{self.username}' logged in",
+                f"{chart_icon} {datetime.now().strftime('%H:%M')} - Dashboard accessed",
+                f"{refresh_icon} {datetime.now().strftime('%H:%M')} - System health check completed",
             ]
-            
+
             for activity in activities:
                 self.activity_text.insert(tk.END, f"{activity}\n")
         
@@ -1185,7 +1417,7 @@ class AdminFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 10))
         
         # User icon
-        role_icon = "👤" if role == "admin" else "👥"
+        role_icon = self.icon_manager.get_text_icon('users')
         icon_label = ttk.Label(header_frame, text=role_icon, font=("Segoe UI", 20))
         icon_label.pack(side="left")
         
@@ -1212,21 +1444,25 @@ class AdminFrame(ResponsiveFrame):
         # Action buttons
         button_frame = ttk.Frame(card_frame)
         button_frame.pack(fill="x", pady=(10, 0))
-        
+
+        edit_icon = self.icon_manager.get_text_icon('edit')
+        delete_icon = self.icon_manager.get_text_icon('delete')
+        refresh_icon = self.icon_manager.get_text_icon('refresh')
+
         # Edit button
-        edit_btn = ttk.Button(button_frame, text="✏️ Edit", 
+        edit_btn = ttk.Button(button_frame, text=f"{edit_icon} Edit",
                              command=lambda: self.edit_user_by_name(username),
                              bootstyle="info-outline", width=8)
         edit_btn.pack(side="left", padx=(0, 5))
-        
+
         # Delete button
-        delete_btn = ttk.Button(button_frame, text="🗑️ Delete", 
+        delete_btn = ttk.Button(button_frame, text=f"{delete_icon} Delete",
                                command=lambda: self.delete_user_by_name(username),
                                bootstyle="danger-outline", width=8)
         delete_btn.pack(side="left", padx=(0, 5))
-        
+
         # Role button
-        role_btn = ttk.Button(button_frame, text="🔄 Role", 
+        role_btn = ttk.Button(button_frame, text=f"{refresh_icon} Role",
                              command=lambda: self.change_user_role_by_name(username, role),
                              bootstyle="warning-outline", width=8)
         role_btn.pack(side="left")
@@ -1388,21 +1624,21 @@ class AdminFrame(ResponsiveFrame):
         # Total companies stat
         total_frame = ttk.Frame(inner_stats)
         total_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(total_frame, text="🏢", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(total_frame, text="\u2302", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
         ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
         
         # Active companies stat
         active_frame = ttk.Frame(inner_stats)
         active_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(active_frame, text="⚡", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(active_frame, text="\u26a1", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
         ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
         
         # Recent companies stat
         recent_frame = ttk.Frame(inner_stats)
         recent_frame.pack(side="left")
-        ttk.Label(recent_frame, text="🕒", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="\u231a", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
         ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
         
@@ -1417,7 +1653,7 @@ class AdminFrame(ResponsiveFrame):
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
         
-        ttk.Label(search_container, text="🔍", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="\u2315", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
         
         if not hasattr(self, 'search_var'):
             self.search_var = tk.StringVar()
@@ -1500,19 +1736,19 @@ class AdminFrame(ResponsiveFrame):
         nav_frame = ttk.Frame(pagination_frame)
         nav_frame.pack(side="right")
         
-        self.first_btn = ttk.Button(nav_frame, text="⏮", command=self.go_to_first_page, bootstyle="secondary-outline", width=3)
+        self.first_btn = ttk.Button(nav_frame, text="\u23ee", command=self.go_to_first_page, bootstyle="secondary-outline", width=3)
         self.first_btn.pack(side="left", padx=(0, 2))
         
-        self.prev_btn = ttk.Button(nav_frame, text="◀", command=self.go_to_previous_page, bootstyle="secondary-outline", width=3)
+        self.prev_btn = ttk.Button(nav_frame, text="\u25c0", command=self.go_to_previous_page, bootstyle="secondary-outline", width=3)
         self.prev_btn.pack(side="left", padx=(0, 10))
         
         self.page_frame = ttk.Frame(nav_frame)
         self.page_frame.pack(side="left", padx=(0, 10))
         
-        self.next_btn = ttk.Button(nav_frame, text="▶", command=self.go_to_next_page, bootstyle="secondary-outline", width=3)
+        self.next_btn = ttk.Button(nav_frame, text="\u25b6", command=self.go_to_next_page, bootstyle="secondary-outline", width=3)
         self.next_btn.pack(side="left", padx=(0, 2))
         
-        self.last_btn = ttk.Button(nav_frame, text="⏭", command=self.go_to_last_page, bootstyle="secondary-outline", width=3)
+        self.last_btn = ttk.Button(nav_frame, text="\u23ed", command=self.go_to_last_page, bootstyle="secondary-outline", width=3)
         self.last_btn.pack(side="left")
     
     def create_stats_section(self, parent):
@@ -1532,21 +1768,21 @@ class AdminFrame(ResponsiveFrame):
         # Total companies
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(total_frame, text="🏢", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(total_frame, text="\u2302", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
         ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
         
         # Active companies
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(active_frame, text="⚡", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(active_frame, text="\u26a1", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
         ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
         
         # Recent companies
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
-        ttk.Label(recent_frame, text="🕒", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="\u231a", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
         ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
     
@@ -1562,7 +1798,7 @@ class AdminFrame(ResponsiveFrame):
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
         
-        ttk.Label(search_container, text="🔍", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="\u2315", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
         
         # Initialize search variable if not exists
         if not hasattr(self, 'search_var'):
@@ -1647,19 +1883,19 @@ class AdminFrame(ResponsiveFrame):
         nav_frame.pack(side="right")
         
         # Navigation buttons
-        self.first_btn = ttk.Button(nav_frame, text="⏮", command=self.go_to_first_page, bootstyle="secondary-outline", width=3)
+        self.first_btn = ttk.Button(nav_frame, text="\u23ee", command=self.go_to_first_page, bootstyle="secondary-outline", width=3)
         self.first_btn.pack(side="left", padx=(0, 2))
         
-        self.prev_btn = ttk.Button(nav_frame, text="◀", command=self.go_to_previous_page, bootstyle="secondary-outline", width=3)
+        self.prev_btn = ttk.Button(nav_frame, text="\u25c0", command=self.go_to_previous_page, bootstyle="secondary-outline", width=3)
         self.prev_btn.pack(side="left", padx=(0, 10))
         
         self.page_frame = ttk.Frame(nav_frame)
         self.page_frame.pack(side="left", padx=(0, 10))
         
-        self.next_btn = ttk.Button(nav_frame, text="▶", command=self.go_to_next_page, bootstyle="secondary-outline", width=3)
+        self.next_btn = ttk.Button(nav_frame, text="\u25b6", command=self.go_to_next_page, bootstyle="secondary-outline", width=3)
         self.next_btn.pack(side="left", padx=(0, 2))
         
-        self.last_btn = ttk.Button(nav_frame, text="⏭", command=self.go_to_last_page, bootstyle="secondary-outline", width=3)
+        self.last_btn = ttk.Button(nav_frame, text="\u23ed", command=self.go_to_last_page, bootstyle="secondary-outline", width=3)
         self.last_btn.pack(side="left")
     
     def initialize_company_list_data(self):
@@ -1699,7 +1935,7 @@ class AdminFrame(ResponsiveFrame):
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
         
-        ttk.Label(total_frame, text="🏢", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(total_frame, text="\u2302", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
         ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
         
@@ -1707,7 +1943,7 @@ class AdminFrame(ResponsiveFrame):
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
         
-        ttk.Label(active_frame, text="⚡", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(active_frame, text="\u26a1", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
         ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
         
@@ -1715,7 +1951,7 @@ class AdminFrame(ResponsiveFrame):
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
         
-        ttk.Label(recent_frame, text="🕒", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="\u231a", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
         ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
 
@@ -1732,7 +1968,7 @@ class AdminFrame(ResponsiveFrame):
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
         
-        ttk.Label(search_container, text="🔍", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="\u2315", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
         
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(
@@ -1801,7 +2037,7 @@ class AdminFrame(ResponsiveFrame):
         # First page
         self.first_btn = ttk.Button(
             nav_frame,
-            text="⏮",
+            text="\u23ee",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3
@@ -1811,7 +2047,7 @@ class AdminFrame(ResponsiveFrame):
         # Previous page
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="◀",
+            text="\u25c0",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3
@@ -1825,7 +2061,7 @@ class AdminFrame(ResponsiveFrame):
         # Next page
         self.next_btn = ttk.Button(
             nav_frame,
-            text="▶",
+            text="\u25b6",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3
@@ -1835,7 +2071,7 @@ class AdminFrame(ResponsiveFrame):
         # Last page
         self.last_btn = ttk.Button(
             nav_frame,
-            text="⏭",
+            text="\u23ed",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3
@@ -1860,7 +2096,7 @@ class AdminFrame(ResponsiveFrame):
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
         
-        ttk.Label(total_frame, text="🏢", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(total_frame, text="\u2302", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
         ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
         
@@ -1868,7 +2104,7 @@ class AdminFrame(ResponsiveFrame):
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
         
-        ttk.Label(active_frame, text="⚡", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(active_frame, text="\u26a1", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
         ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
         
@@ -1876,7 +2112,7 @@ class AdminFrame(ResponsiveFrame):
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
         
-        ttk.Label(recent_frame, text="🕒", font=("Segoe UI", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="\u231a", font=("Segoe UI", 16)).pack(side="left")
         ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
         ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
 
@@ -1893,7 +2129,7 @@ class AdminFrame(ResponsiveFrame):
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
         
-        ttk.Label(search_container, text="🔍", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="\u2315", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
         
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(
@@ -1996,7 +2232,7 @@ class AdminFrame(ResponsiveFrame):
         # First page
         self.first_btn = ttk.Button(
             nav_frame,
-            text="⏮",
+            text="\u23ee",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3
@@ -2006,7 +2242,7 @@ class AdminFrame(ResponsiveFrame):
         # Previous page
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="◀",
+            text="\u25c0",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3
@@ -2020,7 +2256,7 @@ class AdminFrame(ResponsiveFrame):
         # Next page
         self.next_btn = ttk.Button(
             nav_frame,
-            text="▶",
+            text="\u25b6",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3
@@ -2030,7 +2266,7 @@ class AdminFrame(ResponsiveFrame):
         # Last page
         self.last_btn = ttk.Button(
             nav_frame,
-            text="⏭",
+            text="\u23ed",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3
@@ -2632,26 +2868,26 @@ class AdminFrame(ResponsiveFrame):
 
     # UI Helper methods
     def get_activity_indicator(self, company):
-        """Get activity indicator emoji based on last access"""
+        """Get activity indicator symbol based on last access"""
         try:
             last_accessed = company['last_accessed']
             if last_accessed == '1900-01-01':
-                return "🆕"  # New
-            
+                return "\u2605"  # Star (New)
+
             last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
             days_ago = (datetime.now() - last_dt).days
-            
+
             if days_ago == 0:
-                return "🟢"  # Today
+                return "\u25cf"  # Filled circle (Today - green)
             elif days_ago <= 7:
-                return "🟡"  # This week
+                return "\u25cf"  # Filled circle (This week - yellow)
             elif days_ago <= 30:
-                return "🟠"  # This month
+                return "\u25cf"  # Filled circle (This month - orange)
             else:
-                return "🔴"  # Older
-                
+                return "\u25cf"  # Filled circle (Older - red)
+
         except Exception:
-            return "🆕"
+            return "\u2605"  # Star (New)
 
     def format_last_accessed(self, last_accessed):
         """Format last accessed time for display"""
@@ -2699,7 +2935,7 @@ class AdminFrame(ResponsiveFrame):
         
         ttk.Label(
             loading_frame,
-            text="⏳",
+            text="\u231b",
             font=("Segoe UI", 24)
         ).pack()
         
@@ -2731,7 +2967,7 @@ class AdminFrame(ResponsiveFrame):
         # Icon
         ttk.Label(
             center_frame,
-            text="🔍",
+            text="\u2315",
             font=("Segoe UI", 48)
         ).pack()
         
@@ -2806,7 +3042,7 @@ class AdminFrame(ResponsiveFrame):
         # Icon
         ttk.Label(
             center_frame,
-            text="⚠️",
+            text="!",
             font=("Segoe UI", 48)
         ).pack()
         
@@ -3143,7 +3379,7 @@ class AdminFrame(ResponsiveFrame):
         # Icon
         ttk.Label(
             center_frame,
-            text="📋",
+            text="\u2630",
             font=("Segoe UI", 48)
         ).pack(pady=(0, 20))
 
@@ -3175,7 +3411,7 @@ class AdminFrame(ResponsiveFrame):
         # Icon
         ttk.Label(
             center_frame,
-            text="⚠️",
+            text="!",
             font=("Segoe UI", 48)
         ).pack(pady=(0, 20))
 
@@ -3326,7 +3562,7 @@ class AdminFrame(ResponsiveFrame):
         
         # Instructions for companies
         instructions = ttk.Label(list_frame, 
-                               text="💡 Double-click on a company to open dashboard • Right-click for more options",
+                               text="Double-click on a company to open dashboard - Right-click for more options",
                                font=("Segoe UI", 9), foreground="#666666",
                                wraplength=800)
         instructions.pack(pady=(0, 10), anchor="w")
@@ -3470,8 +3706,13 @@ class AdminFrame(ResponsiveFrame):
         icon_frame = ttk.Frame(header_frame)
         icon_frame.pack(side="left")
 
-        # Main company icon
-        icon_label = ttk.Label(icon_frame, text="🏢", font=("Segoe UI", 24))
+        # Main company icon - try PNG first
+        company_icon = self.icon_manager.get_card_icon('company')
+        if company_icon:
+            icon_label = ttk.Label(icon_frame, image=company_icon)
+            icon_label.image = company_icon
+        else:
+            icon_label = ttk.Label(icon_frame, text="\u2302", font=("Segoe UI", 24))
         icon_label.pack()
 
         # Category color indicator (small circle) - now more prominent since card has subtle background
@@ -3524,7 +3765,7 @@ class AdminFrame(ResponsiveFrame):
         size_frame = ttk.Frame(stats_grid)
         size_frame.grid(row=0, column=0, sticky="w")
 
-        ttk.Label(size_frame, text="💾", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(size_frame, text="\u25a0", font=("Segoe UI", 12)).pack(side="left")
         ttk.Label(size_frame, text=f"Size: {db_size}",
                  font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
 
@@ -3532,7 +3773,7 @@ class AdminFrame(ResponsiveFrame):
         tx_frame = ttk.Frame(stats_grid)
         tx_frame.grid(row=0, column=1, sticky="w")
 
-        ttk.Label(tx_frame, text="📊", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(tx_frame, text="\u2261", font=("Segoe UI", 12)).pack(side="left")
         ttk.Label(tx_frame, text=f"Transactions: {tx_count}",
                  font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
 
@@ -3540,7 +3781,7 @@ class AdminFrame(ResponsiveFrame):
         currency_frame = ttk.Frame(stats_grid)
         currency_frame.grid(row=0, column=2, sticky="w")
 
-        ttk.Label(currency_frame, text="💰", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(currency_frame, text="\u00a4", font=("Segoe UI", 12)).pack(side="left")
         ttk.Label(currency_frame, text=f"Currency: {company_currency}",
                  font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
 
@@ -3548,7 +3789,7 @@ class AdminFrame(ResponsiveFrame):
         access_frame = ttk.Frame(stats_grid)
         access_frame.grid(row=0, column=3, sticky="w")
 
-        ttk.Label(access_frame, text="🕒", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(access_frame, text="\u231a", font=("Segoe UI", 12)).pack(side="left")
         ttk.Label(access_frame, text="Last: Recent",
                  font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
         
@@ -4623,20 +4864,20 @@ class AdminFrame(ResponsiveFrame):
             with open('cloud_settings.json', 'w') as f:
                 json.dump(self.cloud_settings, f, indent=2)
             
-            self.cloud_status_label.config(text="✅ Settings saved successfully", foreground="green")
+            self.cloud_status_label.config(text="[\u2713] Settings saved successfully", foreground="green")
             self.after(3000, lambda: self.cloud_status_label.config(text=""))
             
         except Exception as e:
-            self.cloud_status_label.config(text=f"❌ Error saving settings: {str(e)}", foreground="red")
+            self.cloud_status_label.config(text=f"[\u2715] Error saving settings: {str(e)}", foreground="red")
 
     def test_cloud_connection(self):
         """Test connection to selected cloud provider"""
         provider = self.cloud_provider_var.get()
         if provider == "None":
-            self.cloud_status_label.config(text="❌ No provider selected", foreground="red")
+            self.cloud_status_label.config(text="[\u2715] No provider selected", foreground="red")
             return
         
-        self.cloud_status_label.config(text="🔄 Testing connection...", foreground="blue")
+        self.cloud_status_label.config(text="[\u231b] Testing connection...", foreground="blue")
         
         try:
             from utils.cloud_storage import CloudStorageManager
@@ -4659,12 +4900,12 @@ class AdminFrame(ResponsiveFrame):
                 success = False
                 
             if success:
-                self.cloud_status_label.config(text="✅ Connection successful", foreground="green")
+                self.cloud_status_label.config(text="[\u2713] Connection successful", foreground="green")
             else:
-                self.cloud_status_label.config(text="❌ Connection failed", foreground="red")
+                self.cloud_status_label.config(text="[\u2715] Connection failed", foreground="red")
                 
         except Exception as e:
-            self.cloud_status_label.config(text=f"❌ Test failed: {str(e)}", foreground="red")
+            self.cloud_status_label.config(text=f"[\u2715] Test failed: {str(e)}", foreground="red")
 
     def on_provider_changed(self, event=None):
         """Handle provider selection change"""
@@ -4950,15 +5191,15 @@ class AdminFrame(ResponsiveFrame):
         backup_buttons_frame = ttk.Frame(manual_backup_section)
         backup_buttons_frame.pack(fill="x")
         
-        backup_now_btn = ttk.Button(backup_buttons_frame, text="💾 Backup Now",
+        backup_now_btn = ttk.Button(backup_buttons_frame, text="Backup Now",
                                    command=self.backup_now, bootstyle="success")
         backup_now_btn.pack(side="left", padx=(0, 10))
         
-        restore_btn = ttk.Button(backup_buttons_frame, text="📂 Restore from Backup",
+        restore_btn = ttk.Button(backup_buttons_frame, text="Restore from Backup",
                                 command=self.restore_backup, bootstyle="info")
         restore_btn.pack(side="left", padx=(0, 10))
         
-        cleanup_btn = ttk.Button(backup_buttons_frame, text="🗑️ Clean Old Backups",
+        cleanup_btn = ttk.Button(backup_buttons_frame, text="Clean Old Backups",
                                 command=self.cleanup_old_backups, bootstyle="warning")
         cleanup_btn.pack(side="left")
     
@@ -5000,15 +5241,15 @@ class AdminFrame(ResponsiveFrame):
         db_buttons_frame = ttk.Frame(actions_section)
         db_buttons_frame.pack(fill="x")
         
-        optimize_btn = ttk.Button(db_buttons_frame, text="🔧 Optimize Database",
+        optimize_btn = ttk.Button(db_buttons_frame, text="Optimize Database",
                                  command=self.optimize_database, bootstyle="info")
         optimize_btn.pack(side="left", padx=(0, 10))
         
-        vacuum_btn = ttk.Button(db_buttons_frame, text="🧹 Vacuum Database",
+        vacuum_btn = ttk.Button(db_buttons_frame, text="Vacuum Database",
                                command=self.vacuum_database, bootstyle="info")
         vacuum_btn.pack(side="left", padx=(0, 10))
         
-        repair_btn = ttk.Button(db_buttons_frame, text="🔨 Repair Database",
+        repair_btn = ttk.Button(db_buttons_frame, text="Repair Database",
                                command=self.repair_database, bootstyle="warning")
         repair_btn.pack(side="left")
         
@@ -5441,11 +5682,11 @@ class AdminFrame(ResponsiveFrame):
         save_frame = ttk.Frame(self.content_frame)
         save_frame.pack(fill="x", pady=20)
         
-        save_button = ttk.Button(save_frame, text="💾 Save All Settings", 
+        save_button = ttk.Button(save_frame, text="Save All Settings", 
                                command=self.save_all_settings, bootstyle="success")
         save_button.pack(side="right", padx=20)
         
-        reset_button = ttk.Button(save_frame, text="🔄 Reset to Defaults", 
+        reset_button = ttk.Button(save_frame, text="Reset to Defaults", 
                                 command=self.reset_to_defaults, bootstyle="warning")
         reset_button.pack(side="right", padx=(0, 10))
     
@@ -5619,7 +5860,7 @@ class AdminFrame(ResponsiveFrame):
     def create_general_settings_tab(self):
         """Create general settings tab"""
         general_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(general_frame, text="🔧 General")
+        self.settings_notebook.add(general_frame, text="General")
         
         # Create content frame with padding
         content_frame = ttk.Frame(general_frame, padding=20)
@@ -5631,7 +5872,7 @@ class AdminFrame(ResponsiveFrame):
     def create_display_settings_tab(self):
         """Create display settings tab"""
         display_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(display_frame, text="🎨 Display")
+        self.settings_notebook.add(display_frame, text="Display")
         
         # Create content frame with padding
         content_frame = ttk.Frame(display_frame, padding=20)
@@ -5643,7 +5884,7 @@ class AdminFrame(ResponsiveFrame):
     def create_security_settings_tab(self):
         """Create security settings tab"""
         security_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(security_frame, text="🔒 Security")
+        self.settings_notebook.add(security_frame, text="Security")
         
         # Create content frame with padding
         content_frame = ttk.Frame(security_frame, padding=20)
@@ -5655,7 +5896,7 @@ class AdminFrame(ResponsiveFrame):
     def create_backup_settings_tab(self):
         """Create backup settings tab"""
         backup_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(backup_frame, text="💾 Backup")
+        self.settings_notebook.add(backup_frame, text="Backup")
         
         # Create content frame with padding
         content_frame = ttk.Frame(backup_frame, padding=20)
@@ -5667,7 +5908,7 @@ class AdminFrame(ResponsiveFrame):
     def create_database_settings_tab(self):
         """Create database settings tab"""
         database_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(database_frame, text="🗄️ Database")
+        self.settings_notebook.add(database_frame, text="Database")
         
         # Create content frame with padding
         content_frame = ttk.Frame(database_frame, padding=20)
@@ -5679,7 +5920,7 @@ class AdminFrame(ResponsiveFrame):
     def create_performance_settings_tab(self):
         """Create performance settings tab"""
         performance_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(performance_frame, text="⚡ Performance")
+        self.settings_notebook.add(performance_frame, text="Performance")
         
         # Create content frame with padding
         content_frame = ttk.Frame(performance_frame, padding=20)
@@ -5691,7 +5932,7 @@ class AdminFrame(ResponsiveFrame):
     def create_cloud_settings_tab(self):
         """Create cloud settings tab"""
         cloud_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(cloud_frame, text="☁️ Cloud")
+        self.settings_notebook.add(cloud_frame, text="Cloud")
         
         # Create content frame with padding
         content_frame = ttk.Frame(cloud_frame, padding=20)
@@ -5703,7 +5944,7 @@ class AdminFrame(ResponsiveFrame):
     def create_advanced_settings_tab(self):
         """Create advanced settings tab"""
         advanced_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(advanced_frame, text="🔬 Advanced")
+        self.settings_notebook.add(advanced_frame, text="Advanced")
         
         # Create content frame with padding
         content_frame = ttk.Frame(advanced_frame, padding=20)
@@ -6050,15 +6291,15 @@ class AdminFrame(ResponsiveFrame):
         backup_buttons_frame = ttk.Frame(manual_backup_section)
         backup_buttons_frame.pack(fill="x")
         
-        backup_now_btn = ttk.Button(backup_buttons_frame, text="💾 Backup Now",
+        backup_now_btn = ttk.Button(backup_buttons_frame, text="Backup Now",
                                    command=self.backup_now, bootstyle="success")
         backup_now_btn.pack(side="left", padx=(0, 10))
         
-        restore_btn = ttk.Button(backup_buttons_frame, text="📂 Restore from Backup",
+        restore_btn = ttk.Button(backup_buttons_frame, text="Restore from Backup",
                                 command=self.restore_backup, bootstyle="info")
         restore_btn.pack(side="left", padx=(0, 10))
         
-        cleanup_btn = ttk.Button(backup_buttons_frame, text="🗑️ Clean Old Backups",
+        cleanup_btn = ttk.Button(backup_buttons_frame, text="Clean Old Backups",
                                 command=self.cleanup_old_backups, bootstyle="warning")
         cleanup_btn.pack(side="left")
 
@@ -6099,15 +6340,15 @@ class AdminFrame(ResponsiveFrame):
         db_buttons_frame = ttk.Frame(actions_section)
         db_buttons_frame.pack(fill="x")
         
-        optimize_btn = ttk.Button(db_buttons_frame, text="🔧 Optimize Database",
+        optimize_btn = ttk.Button(db_buttons_frame, text="Optimize Database",
                                  command=self.optimize_database, bootstyle="info")
         optimize_btn.pack(side="left", padx=(0, 10))
         
-        vacuum_btn = ttk.Button(db_buttons_frame, text="🧹 Vacuum Database",
+        vacuum_btn = ttk.Button(db_buttons_frame, text="Vacuum Database",
                                command=self.vacuum_database, bootstyle="info")
         vacuum_btn.pack(side="left", padx=(0, 10))
         
-        repair_btn = ttk.Button(db_buttons_frame, text="🔨 Repair Database",
+        repair_btn = ttk.Button(db_buttons_frame, text="Repair Database",
                                command=self.repair_database, bootstyle="warning")
         repair_btn.pack(side="left")
         
@@ -6703,15 +6944,15 @@ class AdminFrame(ResponsiveFrame):
             help_grid.grid_columnconfigure(i, weight=1)
         
         # Common help topics
-        self.create_help_card(help_grid, "👥 User Management", 
+        self.create_help_card(help_grid, "User Management",
                              "Learn how to add, edit, and manage user accounts",
                              lambda: self.show_help_topic("users"), 0, 0)
-        
-        self.create_help_card(help_grid, "🏢 Company Setup", 
+
+        self.create_help_card(help_grid, "Company Setup",
                              "Step-by-step guide to create and configure companies",
                              lambda: self.show_help_topic("companies"), 0, 1)
-        
-        self.create_help_card(help_grid, "💾 Data Backup", 
+
+        self.create_help_card(help_grid, "Data Backup",
                              "How to backup and restore your important data",
                              lambda: self.show_help_topic("backup"), 0, 2)
 
@@ -6744,21 +6985,21 @@ class AdminFrame(ResponsiveFrame):
         docs_grid.pack(fill="x")
         
         # User guide button
-        user_guide_btn = ttk.Button(docs_grid, text="📖 User Guide", 
+        user_guide_btn = ttk.Button(docs_grid, text="User Guide", 
                                    command=self.open_user_guide,
                                    bootstyle="primary-outline", width=15)
         user_guide_btn.pack(side="left", padx=(0, 10))
         ToolTip(user_guide_btn, text="Complete user guide and manual")
         
         # Admin guide button
-        admin_guide_btn = ttk.Button(docs_grid, text="🔧 Admin Guide", 
+        admin_guide_btn = ttk.Button(docs_grid, text="Admin Guide", 
                                     command=self.open_admin_guide,
                                     bootstyle="secondary-outline", width=15)
         admin_guide_btn.pack(side="left", padx=(0, 10))
         ToolTip(admin_guide_btn, text="Administrator's guide and best practices")
         
         # FAQ button
-        faq_btn = ttk.Button(docs_grid, text="❓ FAQ", 
+        faq_btn = ttk.Button(docs_grid, text="FAQ", 
                             command=self.open_faq,
                             bootstyle="info-outline", width=15)
         faq_btn.pack(side="left")
@@ -6775,21 +7016,21 @@ class AdminFrame(ResponsiveFrame):
         support_grid.pack(fill="x")
         
         # Contact support button
-        contact_btn = ttk.Button(support_grid, text="📧 Contact Support", 
+        contact_btn = ttk.Button(support_grid, text="Contact Support", 
                                 command=self.contact_support,
                                 bootstyle="success-outline", width=18)
         contact_btn.pack(side="left", padx=(0, 10))
         ToolTip(contact_btn, text="Get help from our support team")
         
         # Report bug button
-        bug_btn = ttk.Button(support_grid, text="🐛 Report Bug", 
+        bug_btn = ttk.Button(support_grid, text="Report Bug", 
                             command=self.report_bug,
                             bootstyle="warning-outline", width=15)
         bug_btn.pack(side="left", padx=(0, 10))
         ToolTip(bug_btn, text="Report a bug or issue")
         
         # Feature request button
-        feature_btn = ttk.Button(support_grid, text="💡 Request Feature", 
+        feature_btn = ttk.Button(support_grid, text="Request Feature", 
                                command=self.request_feature,
                                bootstyle="info-outline", width=18)
         feature_btn.pack(side="left")
@@ -6840,7 +7081,7 @@ class AdminFrame(ResponsiveFrame):
         export_logs_frame = ttk.Frame(info_frame)
         export_logs_frame.pack(fill="x", pady=(15, 0))
         
-        export_logs_btn = ttk.Button(export_logs_frame, text="📊 Export System Logs", 
+        export_logs_btn = ttk.Button(export_logs_frame, text="Export System Logs", 
                                     command=self.export_system_logs,
                                     bootstyle="secondary-outline", width=20)
         export_logs_btn.pack()

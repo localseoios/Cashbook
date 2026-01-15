@@ -26,57 +26,77 @@ class TrialBalanceReport(IncomeExpenseReport):
         )
 
     def generate(self) -> Dict:
-        """Generate Trial Balance Report"""
+        """Generate Trial Balance Report matching reference format"""
         if self.load_from_cache():
             return self.results
 
-        # Income (Credits)
+        # Get company info for title
+        company_info = self.get_company_info()
+
+        # Income (Credits) - net amounts
         income_data = self.query_income_by_category()
 
-        # Expenses (Debits)
+        # Expenses (Debits) - net amounts
         expense_data = self.query_expense_by_category()
 
-        # Balance Sheet items
+        # Balance Sheet items (non-income/expense categories)
         balance_sheet_data = self._query_balance_sheet_items()
-
-        # GST calculations
-        gst_on_sales = sum(row['gst_amount'] or 0 for row in income_data)
-        gst_on_expenses = sum(row['gst_amount'] or 0 for row in expense_data)
-
-        # Bank movement
-        bank_movement = self._calculate_bank_movement()
 
         # Calculate totals
         income_total = sum(row['net_income'] or 0 for row in income_data)
         expense_total = sum(row['net_expense'] or 0 for row in expense_data)
+
+        # GST calculations from gross amounts
+        gst_on_sales = sum(row['gst_amount'] or 0 for row in income_data)
+        gst_on_expenses = sum(row['gst_amount'] or 0 for row in expense_data)
+
+        # Balance sheet totals
         balance_sheet_debits = sum(
             item['debit'] or 0 for item in balance_sheet_data
         )
-        balance_sheet_credits = sum(
-            item['credit'] or 0 for item in balance_sheet_data
-        )
 
+        # Bank movement (net cash flow for the period)
+        bank_movement = self._calculate_bank_movement()
+
+        # Grand totals for balancing
+        # Debits: Expenses + Balance Sheet Debits + GST on Expenses + Bank Movement
+        # Credits: Income + GST on Sales
         total_debits = (expense_total + balance_sheet_debits +
                         gst_on_expenses + bank_movement)
-        total_credits = income_total + balance_sheet_credits + gst_on_sales
+        total_credits = income_total + gst_on_sales
 
         is_balanced = abs(total_debits - total_credits) < 0.01
 
+        # Build header with GST number prefix like reference
+        gst_number = company_info.get('trd_no', '')
+        company_name = company_info.get('company_name', 'Company Name')
+        if gst_number:
+            title = f"{gst_number} {company_name} - Cash Trial Balance"
+        else:
+            title = f"{company_name} - Cash Trial Balance"
+
         self.results = {
+            'company_info': company_info,
             'income': income_data,
             'income_total': income_total,
             'expense': expense_data,
             'expense_total': expense_total,
             'balance_sheet': balance_sheet_data,
-            'balance_sheet_total_debits': balance_sheet_debits,
-            'balance_sheet_total_credits': balance_sheet_credits,
+            'balance_sheet_total': balance_sheet_debits,
             'gst_on_sales': gst_on_sales,
             'gst_on_expenses': gst_on_expenses,
             'bank_movement': bank_movement,
             'total_debits': total_debits,
             'total_credits': total_credits,
             'is_balanced': is_balanced,
-            'header': self.format_header()
+            'date_from': self.date_from,
+            'date_to': self.date_to,
+            'header': {
+                'title': title,
+                'account': self.get_account_number(),
+                'date_from': self.date_from,
+                'date_to': self.date_to
+            }
         }
 
         self.save_to_cache()
