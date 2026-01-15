@@ -1,5 +1,24 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.29.0
+
+### PDF Export - Proper Page Numbering
+
+**FIXED: PDF Page Numbering Issue**
+- Footer now shows correct "Page X of Y" format on every page
+- Previously showed incorrect "Page 1 of 1" only on last page
+- Print date displayed on right side of every page footer
+
+**Implementation:**
+- New `_create_numbered_canvas()` method creates custom canvas class
+- Uses two-pass rendering to calculate total page count
+- Footer drawn on every page with accurate page numbers
+
+**Files Modified**:
+- `view/reports_main_frame.py`
+
+---
+
 ## January 15, 2026 - Version 3.28.0
 
 ### Report Export - Auto-Naming Feature

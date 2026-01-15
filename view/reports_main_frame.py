@@ -1919,6 +1919,51 @@ class ReportsMainFrame(ttk.Frame):
         except Exception as e:
             messagebox.showerror("Error", f"Export failed: {str(e)}")
 
+    def _create_numbered_canvas(self):
+        """Create a canvas class that tracks total pages for 'Page X of Y' format"""
+        from reportlab.pdfgen import canvas as pdf_canvas
+
+        class NumberedCanvas(pdf_canvas.Canvas):
+            def __init__(self, *args, **kwargs):
+                pdf_canvas.Canvas.__init__(self, *args, **kwargs)
+                self._saved_page_states = []
+
+            def showPage(self):
+                self._saved_page_states.append(dict(self.__dict__))
+                self._startPage()
+
+            def save(self):
+                num_pages = len(self._saved_page_states)
+                for state in self._saved_page_states:
+                    self.__dict__.update(state)
+                    self._draw_page_footer(num_pages)
+                    pdf_canvas.Canvas.showPage(self)
+                pdf_canvas.Canvas.save(self)
+
+            def _draw_page_footer(self, total_pages):
+                self.saveState()
+                self.setFont('Helvetica', 9)
+                self.setFillColorRGB(0.5, 0.5, 0.5)
+
+                page_width = self._pagesize[0]
+                bottom_margin = 10
+                left_margin = 15 * 2.83465  # 15mm in points
+
+                page_num = self._pageNumber
+                print_date = datetime.now().strftime('%d/%m/%Y')
+
+                # Left side: Page X of Y
+                self.drawString(left_margin, bottom_margin,
+                                f"Page {page_num} of {total_pages}")
+
+                # Right side: Printed date
+                self.drawRightString(page_width - left_margin, bottom_margin,
+                                     f"Printed {print_date}")
+
+                self.restoreState()
+
+        return NumberedCanvas
+
     def _export_to_pdf_formatted(self, file_path: str) -> bool:
         """Export report to PDF with professional formatting matching reference"""
         try:
@@ -1985,12 +2030,9 @@ class ReportsMainFrame(ttk.Frame):
             else:
                 elements.append(Paragraph("Report data not available for PDF export", styles['Normal']))
 
-            # Add footer with page number and print date
-            elements.append(Spacer(1, 20))
-            footer_text = f"Page 1 of 1                                                                     Printed {datetime.now().strftime('%d/%m/%Y')}"
-            elements.append(Paragraph(footer_text, footer_style))
-
-            doc.build(elements)
+            # Build PDF with numbered canvas for proper "Page X of Y" footer
+            NumberedCanvas = self._create_numbered_canvas()
+            doc.build(elements, canvasmaker=NumberedCanvas)
             return True
 
         except ImportError:
