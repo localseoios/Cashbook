@@ -1,5 +1,78 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.32.0
+
+### Admin Dashboard - PNG Icon Integration
+
+**NEW: PNG Icon Support from resources/admin/ folder**
+- Added 14 PNG icons to resources/admin/ folder
+- Icons: dashboard, users, company, settings, backup, help, add, edit, delete, search, save, refresh, export, import
+- Icons automatically resize to appropriate sizes (20x20 for nav, 16x16 for buttons, 24x24 for cards)
+- Fallback to Unicode text symbols if PNG not available
+
+**UI Components Updated with PNG Icons:**
+- Navigation sidebar buttons now display PNG icons
+- Quick action cards use button-sized PNG icons
+- Header action buttons (New Company, Refresh) use PNG icons
+- User management action buttons (Add User, Import, Export) use PNG icons
+- Company cards display company icon from PNG
+- Recent activity refresh button uses PNG icon
+
+**Icon Manager Enhancements:**
+- New `get_button_icon()` method for 16x16 icons
+- New `get_card_icon()` method for 24x24 icons
+- Updated PNG_ICONS mapping to use resources/admin/ folder
+- Automatic image caching for performance
+
+**Files Modified**:
+- `view/admin_frame.py` - PNG icon integration in UI components
+- `utils/admin_icons.py` - Updated PNG paths and helper methods
+
+**Files Added**:
+- `resources/admin/*.png` - 14 PNG icon files
+
+---
+
+## January 15, 2026 - Version 3.31.0
+
+### Admin Dashboard - Complete Emoji Removal & Functionality Enhancements
+
+**Complete Emoji Removal:**
+- Removed ALL emoji characters from admin_frame.py
+- Replaced with cross-platform Unicode text symbols
+- Updated 50+ locations across company management, settings, backup, and help sections
+
+**Functionality Enhancements:**
+
+1. **User Activity Tracking (get_active_user_count)**
+   - Queries audit_trail table for distinct users who logged in today
+   - Returns actual count of active users for the dashboard stats
+
+2. **Backup Status Checking (check_backup_status)**
+   - Scans backup folder for most recent backup
+   - Returns 'good' if backup <= 7 days old
+   - Returns 'warning' if backup <= 30 days old
+   - Returns 'error' if backup > 30 days old or no backups found
+
+3. **Performance Monitoring (check_performance)**
+   - Measures database response time
+   - Uses psutil (if available) to check memory usage
+   - Returns 'good', 'warning', or 'error' based on metrics
+
+**Icon System Expansion:**
+- Added 30+ new icon definitions for all UI elements
+- Navigation/pagination: first, prev, next, last, loading
+- Stats/data: size, transactions, currency, clock, lightning
+- Documents: clipboard, book, email, bug, lightbulb, logs
+- Cloud: cloud, sync, testing
+
+**Files Modified**:
+- `view/admin_frame.py` - Complete emoji removal and functionality
+- `utils/admin_icons.py` - Expanded icon definitions
+- `utils/activity_logger.py` - Unicode symbols for activity icons
+
+---
+
 ## January 15, 2026 - Version 3.30.0
 
 ### Admin Dashboard - Icon System Overhaul

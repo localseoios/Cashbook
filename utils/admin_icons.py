@@ -33,54 +33,93 @@ class AdminIconManager:
     # Text-based icon symbols (cross-platform compatible)
     TEXT_ICONS = {
         # Navigation icons
-        'dashboard': '\u25a6',
-        'users': '\u263a',
-        'company': '\u2302',
-        'list': '\u2630',
-        'settings': '\u2699',
-        'backup': '\u25cf',
-        'help': '?',
-        'logout': '\u2192',
+        'dashboard': '\u25a6',       # Square with fill
+        'users': '\u263a',           # Smiley face
+        'company': '\u2302',         # House
+        'list': '\u2630',            # Trigram/menu
+        'settings': '\u2699',        # Gear
+        'backup': '\u25cf',          # Filled circle
+        'help': '?',                 # Question mark
+        'logout': '\u2192',          # Right arrow
 
         # Action icons
-        'add': '+',
-        'edit': '\u270e',
-        'delete': '\u2715',
-        'refresh': '\u21bb',
-        'search': '\u2315',
-        'save': '\u2713',
-        'cancel': '\u2715',
-        'export': '\u2197',
-        'import': '\u2199',
-        'chart': '\u2587',
-        'report': '\u2630',
-        'lock': '\u2716',
-        'clean': '\u2718',
+        'add': '+',                  # Plus sign
+        'edit': '\u270e',            # Pencil
+        'delete': '\u2715',          # X mark
+        'refresh': '\u21bb',         # Clockwise arrow
+        'search': '\u2315',          # Search/telephone recorder
+        'save': '\u2713',            # Checkmark
+        'cancel': '\u2715',          # X mark
+        'export': '\u2197',          # Arrow up-right
+        'import': '\u2199',          # Arrow down-left
+        'chart': '\u2587',           # Block element
+        'report': '\u2630',          # Trigram
+        'lock': '\u2716',            # Heavy X
+        'clean': '\u2718',           # Heavy X mark
+        'optimize': '\u2699',        # Gear (same as settings)
+        'vacuum': '\u2261',          # Triple bar
+        'repair': '\u2692',          # Hammer and wrench
+        'folder': '\u25a1',          # Square (folder)
+        'restore': '\u21b6',         # Undo arrow
 
         # Status icons
-        'success': '\u2713',
-        'warning': '!',
-        'error': '\u2715',
-        'info': 'i',
-        'online': '\u25cf',
-        'offline': '\u25cb',
+        'success': '\u2713',         # Checkmark
+        'warning': '!',              # Exclamation
+        'error': '\u2715',           # X mark
+        'info': 'i',                 # Info
+        'online': '\u25cf',          # Filled circle
+        'offline': '\u25cb',         # Empty circle
+        'active': '\u25cf',          # Filled circle (green)
+        'inactive': '\u25cb',        # Empty circle
+        'new': '\u2605',             # Star
+        'recent': '\u25cf',          # Filled circle (yellow)
+        'old': '\u25cf',             # Filled circle (red)
+
+        # Navigation/pagination icons
+        'first': '\u23ee',           # Previous track
+        'prev': '\u25c0',            # Left triangle
+        'next': '\u25b6',            # Right triangle
+        'last': '\u23ed',            # Next track
+        'loading': '\u231b',         # Hourglass
+
+        # Stats/data icons
+        'size': '\u25a0',            # Filled square (storage)
+        'transactions': '\u2261',    # Triple bar (list)
+        'currency': '\u00a4',        # Currency sign
+        'clock': '\u231a',           # Watch/clock
+        'lightning': '\u26a1',       # High voltage (active)
+
+        # Document icons
+        'clipboard': '\u2630',       # Trigram
+        'book': '\u2261',            # Triple bar
+        'email': '\u2709',           # Envelope
+        'bug': '\u2022',             # Bullet
+        'lightbulb': '\u263c',       # Sun (idea)
+        'logs': '\u2261',            # Triple bar
+
+        # Cloud icons
+        'cloud': '\u2601',           # Cloud
+        'sync': '\u21bb',            # Clockwise arrow (refresh)
+        'testing': '\u231b',         # Hourglass
     }
 
     # Icon to PNG file mapping (relative to resources folder)
     PNG_ICONS = {
-        'dashboard': 'Data Management/icons8-dashboard-48.png',
-        'categories': 'Data Management/icons8-categories-48.png',
-        'account': 'Data Management/icons8-bank-account-48.png',
-        'chart': 'Analysis/icons8-chart-48.png',
-        'report': 'Analysis/icons8-report-48.png',
-        'help': 'Help/icons8-help-48.png',
-        'add': 'Transaction/icons8-add-48.png',
-        'edit': 'Transaction/icons8-edit-48.png',
-        'delete': 'Transaction/icons8-delete-48.png',
-        'import': 'Import Export/icons8-import-48.png',
-        'export': 'Import Export/icons8-export-48.png',
-        'search': 'icons/icons8-search-48.png',
-        'filter': 'icons/icons8-filter-48.png',
+        # Admin panel icons (from resources/admin/)
+        'dashboard': 'admin/dashboard.png',
+        'users': 'admin/users.png',
+        'company': 'admin/company.png',
+        'settings': 'admin/settings.png',
+        'backup': 'admin/backup.png',
+        'help': 'admin/help.png',
+        'add': 'admin/add.png',
+        'edit': 'admin/edit.png',
+        'delete': 'admin/delete.png',
+        'search': 'admin/search.png',
+        'save': 'admin/save.png',
+        'refresh': 'admin/refresh.png',
+        'export': 'admin/export.png',
+        'import': 'admin/import.png',
     }
 
     def __init__(self):
@@ -188,6 +227,34 @@ class AdminIconManager:
             'offline': ('\u25cb', '#6c757d'),
         }
         return status_map.get(status, ('\u25cf', '#6c757d'))
+
+    def get_button_icon(
+        self, icon_name: str
+    ) -> Optional['ImageTk.PhotoImage']:
+        """
+        Get a PNG icon sized for buttons (16x16)
+
+        Args:
+            icon_name: Name of the icon
+
+        Returns:
+            PhotoImage or None if not available
+        """
+        return self.get_icon(icon_name, 'button')
+
+    def get_card_icon(
+        self, icon_name: str
+    ) -> Optional['ImageTk.PhotoImage']:
+        """
+        Get a PNG icon sized for cards (24x24)
+
+        Args:
+            icon_name: Name of the icon
+
+        Returns:
+            PhotoImage or None if not available
+        """
+        return self.get_icon(icon_name, 'card')
 
 
 # Singleton instance
