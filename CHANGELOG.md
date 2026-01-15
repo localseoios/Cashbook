@@ -1,5 +1,51 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.24.0
+
+### Cash Trial Balance Report - Reference Format Implementation
+
+**UPDATED: Trial Balance Report Model (`trial_balance_report.py`)**
+- Title now includes GST number prefix: `{GST Number} {Company Name} - Cash Trial Balance`
+- Added company info fetching for proper header display
+- Proper separation of Income (Credits), Expense (Debits), Balance Sheet sections
+- Added GST on Sales/Income, GST on Expenses, Movement in Bank Balance rows
+- Corrected Grand Total calculation with proper debits/credits balancing
+
+**UPDATED: Trial Balance Text Formatter**
+- Matches reference PDF format exactly
+- Header with Account and From/To date layout
+- Underlined section headings (Income, Expense, Balance Sheet)
+- Proper column alignment for Category, Debits, Credits
+- Section totals with separator lines
+- GST rows and Bank Movement displayed correctly
+- Grand Total with double underline
+- Footer note explaining cash trial balance
+
+**UPDATED: Trial Balance PDF Export**
+- Professional layout matching reference image
+- Header table with Account and date range
+- Main table with proper sections:
+  - Income items with Credits column
+  - Expense items with Debits column
+  - Balance Sheet items (IRD, Term Loan, etc.)
+  - GST on Sales/Income and GST on Expenses rows
+  - Movement in Bank Balance row
+  - Grand Total with balanced Debits and Credits
+- Section headers in bold
+- Subtotals with separator lines above
+- Grand Total with double underline
+- Footer note in grey
+
+**New Text Tag Styles Added**
+- `section_underline`: Bold underlined section headers
+- `subtotal`: Bold subtotal rows
+
+**Files Modified**:
+- `model/reports/trial_balance_report.py`
+- `view/reports_main_frame.py`
+
+---
+
 ## January 14, 2026 - Version 3.23.0
 
 ### GST Return Report - NZ IR372 Format Implementation
