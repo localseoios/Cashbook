@@ -97,12 +97,12 @@ def get_report_registry():
     except ImportError:
         pass
 
-    # Audit Trail Report
+    # Audit Trial Report
     try:
         from model.reports.audit_trail_report import AuditTrailReport
         registry['audit_trail'] = {
             'class': AuditTrailReport,
-            'name': 'Audit Trail',
+            'name': 'Audit Trial',
             'category': 'essential',
             'description': 'Transaction report with running bank balance'
         }

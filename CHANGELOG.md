@@ -1,5 +1,41 @@
 # Cashbook Application Update Log
 
+## January 15, 2026 - Version 3.25.0
+
+### Transaction Report (Audit Trial) - Reference Format Implementation
+
+**UPDATED: Audit Trial Report Model (`audit_trail_report.py`)**
+- Title includes GST number prefix: `{GST Number} {Company Name} - Transaction Report`
+- Added all reference columns: Date, Ref, Category, Notes, Income, Expense, GST, GST Amt, Net Amt, Bank Balance
+- Added `_ensure_gst_view()` method to create GST view on demand
+- Enhanced `_calculate_totals()` with separate income/expense GST and net amounts
+- Query now fetches transaction reference, GST rate, GST amount, and net amount
+
+**UPDATED: Audit Trial Text Formatter**
+- Matches reference PDF format with all 10 columns
+- "Reconciled Transactions" section header
+- Expense amounts shown in parentheses (GST Amt, Net Amt)
+- Negative bank balances shown in parentheses
+- Grand Totals row with separate income and expense totals
+- Proper column alignment with tabs
+
+**UPDATED: Audit Trial PDF Export**
+- Professional layout matching reference image
+- All columns: Date, Ref, Category, Notes, Income, Expense, GST, GST Amt, Net Amt, Bank Balance
+- "Reconciled Transactions" section header with span
+- Expense GST and Net amounts in parentheses
+- Grand Totals with double underline
+- Page and print date footer
+
+**Renamed**: "Audit Trail" → "Audit Trial" throughout the system
+
+**Files Modified**:
+- `model/reports/audit_trail_report.py`
+- `model/reports/__init__.py`
+- `view/reports_main_frame.py`
+
+---
+
 ## January 15, 2026 - Version 3.24.0
 
 ### Cash Trial Balance Report - Reference Format Implementation
