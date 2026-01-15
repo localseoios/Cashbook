@@ -587,6 +587,22 @@ if __name__ == "__main__":
     root.geometry("1000x700")
     root.minsize(800, 600)  # Set minimum window size
 
+    # Set application icon (shows in taskbar and title bar)
+    try:
+        import os
+        icon_path = os.path.join(os.path.dirname(__file__), 'resources', 'logo.ico')
+        if os.path.exists(icon_path):
+            root.iconbitmap(icon_path)
+        else:
+            # Try PNG as fallback (works on Linux/Mac)
+            png_path = os.path.join(os.path.dirname(__file__), 'resources', 'logo.png')
+            if os.path.exists(png_path):
+                from PIL import Image, ImageTk
+                icon_image = ImageTk.PhotoImage(Image.open(png_path))
+                root.iconphoto(True, icon_image)
+    except Exception as e:
+        print(f"Could not set application icon: {e}")
+
     app = CashbookApp(root)
     
     # Log system startup
