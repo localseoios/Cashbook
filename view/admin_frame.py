@@ -3683,78 +3683,88 @@ class AdminFrame(ResponsiveFrame):
         card_bg_color = self.get_subtle_category_color(category_info)
 
         # Main card frame with category-based background using ttk with custom style
-        style_name = f"CategoryCard{row}{col}.TFrame"
+        # Create custom styles for this card with the background color
+        style = ttk.Style()
+        card_style = f"CategoryCard{row}{col}.TFrame"
+        inner_style = f"CategoryCardInner{row}{col}.TFrame"
+        label_style = f"CategoryCard{row}{col}.TLabel"
         try:
-            # Create a custom style for this card with the background color
-            style = ttk.Style()
-            style.configure(style_name, background=card_bg_color, relief="raised", borderwidth=1)
+            # Card outer frame has border
+            style.configure(card_style, background=card_bg_color, relief="raised", borderwidth=1)
+            # Inner frames have no border, just background color
+            style.configure(inner_style, background=card_bg_color)
+            style.configure(label_style, background=card_bg_color)
         except:
-            style_name = "AdminCard.TFrame"  # Fallback to default style
+            card_style = "AdminCard.TFrame"
+            inner_style = "TFrame"
+            label_style = "TLabel"
 
-        card_frame = ttk.Frame(self.company_frame, style=style_name, padding=20)
+        card_frame = ttk.Frame(self.company_frame, style=card_style, padding=20)
         card_frame.grid(row=row, column=col, padx=10, pady=10, sticky="nsew")
 
-        # Set minimum size for proper visibility - increased width to accommodate all buttons
-        card_frame.configure(width=420, height=220)  # Increased width from 350 to 420
+        # Set minimum size for proper visibility - compact width with icon buttons
+        card_frame.configure(width=340, height=200)
         card_frame.grid_propagate(False)
-        
-        # Company header
-        header_frame = ttk.Frame(card_frame)
+
+        # Company header - use inner style (no border)
+        header_frame = ttk.Frame(card_frame, style=inner_style)
         header_frame.pack(fill="x", pady=(0, 15))
 
         # Company icon with category indicator
-        icon_frame = ttk.Frame(header_frame)
+        icon_frame = ttk.Frame(header_frame, style=inner_style)
         icon_frame.pack(side="left")
 
         # Main company icon - try PNG first
         company_icon = self.icon_manager.get_card_icon('company')
         if company_icon:
-            icon_label = ttk.Label(icon_frame, image=company_icon)
+            icon_label = ttk.Label(icon_frame, image=company_icon, style=label_style)
             icon_label.image = company_icon
         else:
-            icon_label = ttk.Label(icon_frame, text="\u2302", font=("Segoe UI", 24))
+            icon_label = ttk.Label(icon_frame, text="\u2302", font=("Segoe UI", 24), style=label_style)
         icon_label.pack()
 
         # Category color indicator (small circle) - now more prominent since card has subtle background
         if category_info:
             category_indicator = ttk.Label(icon_frame, text="●",
                                         font=("Segoe UI", 12),
-                                        foreground=category_info['color'])
+                                        foreground=category_info['color'],
+                                        style=label_style)
             category_indicator.pack(pady=(2, 0))
 
         # Company info
-        info_frame = ttk.Frame(header_frame)
+        info_frame = ttk.Frame(header_frame, style=inner_style)
         info_frame.pack(side="left", fill="x", expand=True, padx=(15, 0))
-        
+
         # Company name
         name_label = ttk.Label(info_frame, text=company_name,
-                              font=("Segoe UI", 14, "bold"))
+                              font=("Segoe UI", 14, "bold"), style=label_style)
         name_label.pack(anchor="w")
 
         # Category (if available)
         if category_info:
             category_label = ttk.Label(info_frame, text=f"Category: {category_info['name']}",
-                                     font=("Segoe UI", 9), foreground=category_info['color'])
+                                     font=("Segoe UI", 9), foreground=category_info['color'],
+                                     style=label_style)
             category_label.pack(anchor="w")
 
         # Status
         status_label = ttk.Label(info_frame, text="Status: Active",
-                               font=("Segoe UI", 10), foreground="#28a745")
+                               font=("Segoe UI", 10), foreground="#28a745", style=label_style)
         status_label.pack(anchor="w")
 
         # Created date
         created_label = ttk.Label(info_frame, text=f"Created: {created_date}",
-                                font=("Segoe UI", 9), foreground="#666666")
+                                font=("Segoe UI", 9), foreground="#666666", style=label_style)
         created_label.pack(anchor="w")
 
         # Statistics
-        stats_frame = ttk.Frame(card_frame)
+        stats_frame = ttk.Frame(card_frame, style=inner_style)
         stats_frame.pack(fill="x", pady=(0, 15))
-        
+
         # Stats grid
-        stats_grid = ttk.Frame(stats_frame)
+        stats_grid = ttk.Frame(stats_frame, style=inner_style)
         stats_grid.pack(fill="x")
-        
+
         # Configure stats grid - now 4 columns to include currency
         stats_grid.grid_columnconfigure(0, weight=1)
         stats_grid.grid_columnconfigure(1, weight=1)
@@ -3762,76 +3772,132 @@ class AdminFrame(ResponsiveFrame):
         stats_grid.grid_columnconfigure(3, weight=1)
 
         # Database size
-        size_frame = ttk.Frame(stats_grid)
+        size_frame = ttk.Frame(stats_grid, style=inner_style)
         size_frame.grid(row=0, column=0, sticky="w")
 
-        ttk.Label(size_frame, text="\u25a0", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(size_frame, text="\u25a0", font=("Segoe UI", 12), style=label_style).pack(side="left")
         ttk.Label(size_frame, text=f"Size: {db_size}",
-                 font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
+                 font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Transaction count
-        tx_frame = ttk.Frame(stats_grid)
+        tx_frame = ttk.Frame(stats_grid, style=inner_style)
         tx_frame.grid(row=0, column=1, sticky="w")
 
-        ttk.Label(tx_frame, text="\u2261", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(tx_frame, text="\u2261", font=("Segoe UI", 12), style=label_style).pack(side="left")
         ttk.Label(tx_frame, text=f"Transactions: {tx_count}",
-                 font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
+                 font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Currency
-        currency_frame = ttk.Frame(stats_grid)
+        currency_frame = ttk.Frame(stats_grid, style=inner_style)
         currency_frame.grid(row=0, column=2, sticky="w")
 
-        ttk.Label(currency_frame, text="\u00a4", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(currency_frame, text="\u00a4", font=("Segoe UI", 12), style=label_style).pack(side="left")
         ttk.Label(currency_frame, text=f"Currency: {company_currency}",
-                 font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
+                 font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Last access
-        access_frame = ttk.Frame(stats_grid)
+        access_frame = ttk.Frame(stats_grid, style=inner_style)
         access_frame.grid(row=0, column=3, sticky="w")
 
-        ttk.Label(access_frame, text="\u231a", font=("Segoe UI", 12)).pack(side="left")
+        ttk.Label(access_frame, text="\u231a", font=("Segoe UI", 12), style=label_style).pack(side="left")
         ttk.Label(access_frame, text="Last: Recent",
-                 font=("Segoe UI", 9)).pack(side="left", padx=(5, 0))
-        
-        # Action buttons with optimized widths to fit all 4 buttons
-        button_frame = ttk.Frame(card_frame)
+                 font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
+
+        # Action buttons - clean layout with main button + icon buttons
+        button_frame = ttk.Frame(card_frame, style=inner_style)
         button_frame.pack(fill="x")
-        
-        # Open dashboard button
+
+        # Open dashboard button - main action button
         open_btn = ttk.Button(button_frame, text="Open Dashboard",
                              command=lambda: self.open_company_dashboard_by_name(company_name),
-                             bootstyle="success", width=14)  # Reduced from 18 to 14
-        open_btn.pack(side="left", padx=(0, 6))  # Reduced padding
+                             bootstyle="success", width=16)
+        open_btn.pack(side="left", padx=(0, 10))
 
-        # Edit button
-        edit_btn = ttk.Button(button_frame, text="Edit Company",
+        # Icon buttons container (right side)
+        icon_btn_frame = ttk.Frame(button_frame, style=inner_style)
+        icon_btn_frame.pack(side="left", padx=(5, 0))
+
+        # Load icons for buttons (using 'button' size = 16x16)
+        edit_icon = self.icon_manager.get_icon('edit', 'button')
+        backup_icon = self.icon_manager.get_icon('backup', 'button')
+        export_icon = self.icon_manager.get_icon('export', 'button')
+        delete_icon = self.icon_manager.get_icon('delete', 'button')
+
+        # Edit button with icon
+        edit_btn = ttk.Button(icon_btn_frame, image=edit_icon if edit_icon else None,
+                             text="" if edit_icon else "✏",
                              command=lambda: self.edit_company_by_name(company_name),
-                             bootstyle="info-outline", width=12)  # Reduced from 15 to 12
-        edit_btn.pack(side="left", padx=(0, 6))  # Reduced padding
+                             bootstyle="info-outline", width=3)
+        if edit_icon:
+            edit_btn.image = edit_icon
+        edit_btn.pack(side="left", padx=(0, 5))
+        self.create_tooltip(edit_btn, "Edit Company")
 
-        # Backup button
-        backup_btn = ttk.Button(button_frame, text="Backup Company",
+        # Backup button with icon
+        backup_btn = ttk.Button(icon_btn_frame, image=backup_icon if backup_icon else None,
+                               text="" if backup_icon else "💾",
                                command=lambda: self.backup_company_by_name(company_name),
-                               bootstyle="warning-outline", width=13)  # Reduced from 16 to 13
-        backup_btn.pack(side="left", padx=(0, 6))  # Reduced padding
+                               bootstyle="warning-outline", width=3)
+        if backup_icon:
+            backup_btn.image = backup_icon
+        backup_btn.pack(side="left", padx=(0, 5))
+        self.create_tooltip(backup_btn, "Backup Company")
 
-        # Database Export button - NEW for debugging
-        export_btn = ttk.Button(button_frame, text="Export DB",
+        # Export button with icon
+        export_btn = ttk.Button(icon_btn_frame, image=export_icon if export_icon else None,
+                               text="" if export_icon else "📤",
                                command=lambda: self.export_database_for_debugging(company_name),
-                               bootstyle="info-outline", width=11)
-        export_btn.pack(side="left", padx=(0, 6))
+                               bootstyle="secondary-outline", width=3)
+        if export_icon:
+            export_btn.image = export_icon
+        export_btn.pack(side="left", padx=(0, 5))
+        self.create_tooltip(export_btn, "Export Database")
 
-        # Delete button - CRITICAL: This was missing due to width constraints
-        delete_btn = ttk.Button(button_frame, text="Delete Company",
+        # Delete button with icon
+        delete_btn = ttk.Button(icon_btn_frame, image=delete_icon if delete_icon else None,
+                               text="" if delete_icon else "🗑",
                                command=lambda: self.delete_company_by_name(company_name),
-                               bootstyle="danger-outline", width=13)  # Reduced from 16 to 13
-        delete_btn.pack(side="left")  # No right padding needed for last button
+                               bootstyle="danger-outline", width=3)
+        if delete_icon:
+            delete_btn.image = delete_icon
+        delete_btn.pack(side="left")
+        self.create_tooltip(delete_btn, "Delete Company")
         
         # Bind double-click to open dashboard
         card_frame.bind("<Double-Button-1>", lambda e: self.open_company_dashboard_by_name(company_name))
         
         # Bind right-click to context menu
         card_frame.bind("<Button-3>", lambda e: self.show_company_context_menu_by_name(e, company_name))
+
+    def create_tooltip(self, widget, text):
+        """Create a tooltip that appears on hover"""
+        tooltip = None
+
+        def show_tooltip(event):
+            nonlocal tooltip
+            if tooltip:
+                return
+            x, y, _, _ = widget.bbox("insert") if hasattr(widget, 'bbox') else (0, 0, 0, 0)
+            x += widget.winfo_rootx() + 25
+            y += widget.winfo_rooty() + 25
+
+            tooltip = tk.Toplevel(widget)
+            tooltip.wm_overrideredirect(True)
+            tooltip.wm_geometry(f"+{x}+{y}")
+
+            label = ttk.Label(tooltip, text=text, background="#333333", foreground="white",
+                            relief="solid", borderwidth=1, padding=(8, 4),
+                            font=("Segoe UI", 9))
+            label.pack()
+
+        def hide_tooltip(event):
+            nonlocal tooltip
+            if tooltip:
+                tooltip.destroy()
+                tooltip = None
+
+        widget.bind("<Enter>", show_tooltip)
+        widget.bind("<Leave>", hide_tooltip)
 
     def get_company_category(self, company_name):
         """Get company category information"""
@@ -8124,11 +8190,45 @@ class CompanyWizardDialog:
             # Create company database using the proper method
             company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
 
-            # Check if company already exists
-            if os.path.exists(company_db_filename):
+            # Get the application directory for proper path resolution
+            app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            company_db_path_check = os.path.join(app_dir, company_db_filename)
+
+            # Check 1: Check if company already exists in registry (database lookup)
+            try:
+                from model.company_registry import CompanyRegistry
+                company_registry = CompanyRegistry(self.db.users_db)
+                existing = company_registry.get_company_by_name(company_name)
+                if existing:
+                    progress_dialog.destroy()
+                    messagebox.showerror("Error", f"Company '{company_name}' already exists in registry")
+                    return
+            except Exception as e:
+                print(f"Registry check warning: {e}")
+                # Continue with file check if registry check fails
+
+            # Check 2: Check if company database file already exists
+            if os.path.exists(company_db_path_check):
+                # File exists but not in registry - it's an orphaned file
+                # Ask user if they want to overwrite it
                 progress_dialog.destroy()
-                messagebox.showerror("Error", "Company database already exists")
-                return
+                response = messagebox.askyesno(
+                    "Orphaned Database Found",
+                    f"A database file '{company_db_filename}' exists but is not registered as a company.\n\n"
+                    "This may be from a failed previous creation attempt.\n\n"
+                    "Do you want to remove the orphaned file and create a new company?",
+                    icon='warning'
+                )
+                if response:
+                    try:
+                        os.remove(company_db_path_check)
+                    except Exception as e:
+                        messagebox.showerror("Error", f"Failed to remove orphaned file: {e}")
+                        return
+                    # Recreate progress dialog and continue
+                    progress_dialog = self.create_progress_dialog()
+                else:
+                    return
 
             # Update progress
             progress_dialog.status_label.config(text="Creating database structure...")
@@ -8163,17 +8263,20 @@ class CompanyWizardDialog:
             progress_dialog.status_label.config(text="Setting up currency...")
             progress_dialog.update()
 
-            # Set company currency using CurrencyService
-            try:
-                from model.currency_manager import CurrencyService
-                currency_service = CurrencyService()
-                currency_service.set_company_currency(company_db_path, currency_code)
-            except Exception as e:
-                print(f"Warning: Failed to set company currency: {e}")
-                # Continue with company creation even if currency setting fails
+            # Set company currency directly in the same connection to avoid database lock
+            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                          ("currency_code", currency_code))
 
             conn.commit()
             conn.close()
+
+            # Update CurrencyService cache after connection is closed
+            try:
+                from model.currency_manager import CurrencyService
+                currency_service = CurrencyService()
+                currency_service._company_currencies[company_db_path] = currency_code
+            except Exception as e:
+                print(f"Warning: Failed to update currency cache: {e}")
 
             # Update progress
             progress_dialog.status_label.config(text="Registering company...")

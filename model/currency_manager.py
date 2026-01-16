@@ -329,27 +329,45 @@ class CurrencyService:
             return 'NZD'  # Default fallback
     
     def set_company_currency(self, company_db_path: str, currency_code: str) -> bool:
-        """Set the currency for a specific company"""
+        """Set the currency for a specific company
+
+        Uses proper connection handling with timeout and immediate transaction
+        to avoid database lock issues in concurrent scenarios.
+        """
+        conn = None
         try:
-            conn = sqlite3.connect(company_db_path)
+            # Use timeout to wait for locks and enable WAL mode for better concurrency
+            conn = sqlite3.connect(company_db_path, timeout=30.0)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
             cursor = conn.cursor()
-            
+
             # Update or insert currency setting in metadata table
             cursor.execute('''
                 INSERT OR REPLACE INTO metadata (key, value)
                 VALUES ('currency_code', ?)
             ''', (currency_code,))
-            
+
             conn.commit()
-            conn.close()
-            
+
             # Update cache
             self._company_currencies[company_db_path] = currency_code
             return True
-            
+
+        except sqlite3.OperationalError as e:
+            if "locked" in str(e).lower():
+                print(f"Database locked while setting currency, will retry on next access: {e}")
+                # Still update cache so it's used for display
+                self._company_currencies[company_db_path] = currency_code
+                return False
+            print(f"Error setting company currency: {e}")
+            return False
         except Exception as e:
             print(f"Error setting company currency: {e}")
             return False
+        finally:
+            if conn:
+                conn.close()
     
     def format_company_amount(self, amount: float, company_db_path: str, show_symbol: bool = True) -> str:
         """Format amount using company's currency"""

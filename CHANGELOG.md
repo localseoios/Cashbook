@@ -1,5 +1,60 @@
 # Cashbook Application Update Log
 
+## January 16, 2026 - Version 3.33.0
+
+### Company Creation & Card UI Improvements
+
+**BUG FIX: Orphaned Database File Handling**
+- Fixed "Company database file already exists" error when creating companies
+- Issue occurred when a database file existed on disk but wasn't registered in the companies table
+- Now detects orphaned database files and prompts user to remove them before proceeding
+- Added confirmation dialog explaining the situation and offering to clean up
+
+**BUG FIX: Database Lock During Company Creation**
+- Fixed "database is locked" error when setting company currency
+- Root cause: Multiple simultaneous database connections during company creation
+- Solution: Currency is now set within the same connection that handles other metadata
+- CurrencyService cache updated after connection is properly closed
+
+**IMPROVEMENT: CurrencyService Robustness**
+- Added 30-second connection timeout for better handling of locked databases
+- Enabled WAL (Write-Ahead Logging) mode for improved concurrency
+- Added `busy_timeout` pragma as additional protection
+- Proper try/finally pattern ensures connections are always closed
+- Graceful handling of lock errors - updates cache so display still works
+
+**UI ENHANCEMENT: Company Card Redesign**
+- Complete visual overhaul of company database cards in admin panel
+- Replaced cluttered text buttons with clean icon-based action buttons
+- "Open Dashboard" remains as the primary action button (green, prominent)
+- Secondary actions (Edit, Backup, Export, Delete) now use 16x16 PNG icons from resources/admin/
+- Icons used: edit.png, backup.png, export.png, delete.png
+- Fallback to Unicode symbols if PNG icons unavailable
+- Added hover tooltips showing button purpose (e.g., "Edit Company", "Backup Company", "Export Database", "Delete Company")
+- Reduced card width from 420px to 340px for more compact, balanced layout
+- Reduced card height from 220px to 200px
+- Fixed issue where 4th/5th buttons were cut off or invisible
+- Button layout: `[Open Dashboard] [📝] [💾] [📤] [🗑]`
+- Unified card background color - removed white boxes inside cards
+- Created separate styles for outer card (with border) and inner frames (borderless)
+- All nested frames and labels now inherit the off-white category-based background
+- Clean, seamless appearance with consistent coloring throughout each card
+
+**NEW: Tooltip System for Admin Panel**
+- Added `create_tooltip()` method to AdminFrame class
+- Dark-themed tooltips (#333333 background, white text) for modern appearance
+- Tooltips appear on mouse hover with slight offset from cursor
+- Auto-hide when mouse leaves the widget
+- Segoe UI font at 9pt for readability
+- Solid border with padding for polished look
+- Used for icon buttons to maintain clean UI while preserving discoverability
+
+**Files Modified**:
+- `view/admin_frame.py` - Orphaned file handling, icon buttons, tooltips, card layout
+- `model/currency_manager.py` - Improved connection handling and error recovery
+
+---
+
 ## January 15, 2026 - Version 3.32.0
 
 ### Admin Dashboard - PNG Icon Integration

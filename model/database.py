@@ -137,7 +137,8 @@ class Database:
             CREATE TABLE IF NOT EXISTS categories (
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
-                type TEXT NOT NULL
+                type TEXT NOT NULL,
+                gst_percentage REAL DEFAULT 0.0
             )
             ''')
 

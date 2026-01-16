@@ -1,0 +1,32 @@
+{
+  "report_name": "Profit And Loss Report",
+  "version": "3.0",
+  "parameters": {
+    "date_from": "2026-01-01",
+    "date_to": "2026-01-31"
+  },
+  "results": {
+    "income": [],
+    "income_total": 0,
+    "income_gst_total": 0,
+    "expense": [],
+    "expense_total": 0,
+    "expense_gst_total": 0,
+    "grand_total_income": 0,
+    "grand_total_expense": 0,
+    "grand_total_gst": 0,
+    "cash_profit_loss": 0,
+    "header": {
+      "title": "Google inc - Profit And Loss Report",
+      "account": "*** ALL ***",
+      "date_from": "01/01/2026",
+      "date_to": "31/01/2026",
+      "period": "01/01/2026 to 31/01/2026"
+    },
+    "date_from": "2026-01-01",
+    "date_to": "2026-01-31"
+  },
+  "data_hash": "3eac1f3c2ef5215eb9bd13e28ae0975a",
+  "created_at": "2026-01-16T11:28:51.022366",
+  "expires_at": "2026-01-17T11:28:51.022380"
+}

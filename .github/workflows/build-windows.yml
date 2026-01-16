@@ -95,7 +95,7 @@ jobs:
         xcopy /E /I /Y resources release\resources
 
         REM Copy release notes
-        copy setup_files\RELEASE_NOTES_v3.32.0.md release\RELEASE_NOTES_v3.32.0.md
+        copy setup_files\RELEASE_NOTES_v3.33.0.md release\RELEASE_NOTES_v3.33.0.md
 
         REM Copy README from setup_files
         copy setup_files\README_RELEASE.txt release\README.txt
@@ -105,9 +105,9 @@ jobs:
         echo start "" "%%~dp0Cashbook.exe" >> release\Launch_Cashbook.bat
 
         REM Create build summary
-        echo Cashbook v3.32.0 Build Summary > release\BUILD_SUMMARY_v3.32.0.txt
-        echo Build Date: %DATE% >> release\BUILD_SUMMARY_v3.32.0.txt
-        echo Platform: Windows x64 >> release\BUILD_SUMMARY_v3.32.0.txt
+        echo Cashbook v3.33.0 Build Summary > release\BUILD_SUMMARY_v3.33.0.txt
+        echo Build Date: %DATE% >> release\BUILD_SUMMARY_v3.33.0.txt
+        echo Platform: Windows x64 >> release\BUILD_SUMMARY_v3.33.0.txt
 
         REM List contents of release folder
         echo === Release Package Contents ===
@@ -116,32 +116,31 @@ jobs:
 
     - name: Create ZIP file
       run: |
-        powershell Compress-Archive -Path release\* -DestinationPath Cashbook-Windows-v3.32.0.zip
-        dir Cashbook-Windows-v3.32.0.zip
+        powershell Compress-Archive -Path release\* -DestinationPath Cashbook-Windows-v3.33.0.zip
+        dir Cashbook-Windows-v3.33.0.zip
       shell: cmd
 
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Cashbook-Windows-v3.32.0
-        path: Cashbook-Windows-v3.32.0.zip
+        name: Cashbook-Windows-v3.33.0
+        path: Cashbook-Windows-v3.33.0.zip
         retention-days: 30
 
     - name: Create GitHub Release
       if: startsWith(github.ref, 'refs/tags/')
       uses: softprops/action-gh-release@v1
       with:
-        files: Cashbook-Windows-v3.32.0.zip
-        name: Cashbook v3.32.0
+        files: Cashbook-Windows-v3.33.0.zip
+        name: Cashbook v3.33.0
         body: |
-          ## Cashbook v3.32.0
+          ## Cashbook v3.33.0
 
           ### What's New
-          - PNG icon integration for admin dashboard
-          - Complete emoji removal for cross-platform compatibility
-          - PDF page numbering fix
-          - Report auto-naming feature
-          - Performance and backup monitoring
+          - Fix company creation bugs (orphaned files, database locks)
+          - Company card UI redesign with icon buttons and tooltips
+          - Improved CurrencyService with WAL mode and timeouts
+          - Unified card background colors
 
           ### Installation
           1. Download and extract the ZIP file
@@ -152,10 +151,21 @@ jobs:
           - `Cashbook.exe` - Main application
           - `resources/` - Icons and images
           - `*.db` - Database files
-          - `RELEASE_NOTES_v3.32.0.md` - Full release notes
+          - `RELEASE_NOTES.md` - Full release notes
 
-          See `RELEASE_NOTES_v3.32.0.md` in the ZIP for full details.
+          See `RELEASE_NOTES.md` in the ZIP for full details.
         draft: false
         prerelease: false
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    # Optional: Upload to Google Drive
+    # Requires setting up a Google Cloud service account and adding credentials as a secret
+    - name: Upload to Google Drive
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: adityak74/google-drive-upload-git-action@main
+      with:
+        credentials: ${{ secrets.GDRIVE_CREDENTIALS }}
+        filename: Cashbook-Windows-v3.33.0.zip
+        folderId: ${{ secrets.GDRIVE_FOLDER_ID }}
+        overwrite: "true"
