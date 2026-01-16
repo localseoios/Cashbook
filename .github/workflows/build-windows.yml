@@ -159,13 +159,26 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    # Optional: Upload to Google Drive
-    # Requires setting up a Google Cloud service account and adding credentials as a secret
-    - name: Upload to Google Drive
-      if: startsWith(github.ref, 'refs/tags/')
-      uses: adityak74/google-drive-upload-git-action@main
-      with:
-        credentials: ${{ secrets.GDRIVE_CREDENTIALS }}
-        filename: Cashbook-Windows-v3.33.0.zip
-        folderId: ${{ secrets.GDRIVE_FOLDER_ID }}
-        overwrite: "true"
+    - name: Upload to Catbox for client sharing
+      run: |
+        pip install pyupload
+        echo "Uploading to Catbox..."
+        CATBOX_URL=$(pyupload Cashbook-Windows-v3.33.0.zip --host=catbox)
+        echo "=========================================="
+        echo "CLIENT DOWNLOAD LINK:"
+        echo "$CATBOX_URL"
+        echo "=========================================="
+        echo "CATBOX_URL=$CATBOX_URL" >> $GITHUB_OUTPUT
+      id: catbox
+      shell: bash
+
+    - name: Show download link in summary
+      run: |
+        echo "## Client Download Link" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "Share this link with clients:" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**${{ steps.catbox.outputs.CATBOX_URL }}**" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "_Link valid for approximately 2-4 weeks_" >> $GITHUB_STEP_SUMMARY
+      shell: bash

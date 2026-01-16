@@ -78,6 +78,38 @@ ALTER TABLE company_settings ADD COLUMN financial_year_start_month INTEGER DEFAU
 
 ---
 
+## Distribution & Packaging (Priority: Low)
+
+### Windows Installer (NSIS/Inno Setup)
+- [ ] Create professional Windows installer using NSIS or Inno Setup
+- [ ] Auto-install to Program Files with proper shortcuts
+- [ ] Add Start Menu and Desktop shortcuts
+- [ ] Include uninstaller
+- [ ] Handle database file placement in AppData
+- [ ] Code signing certificate for trusted installation
+- [ ] Auto-update mechanism (optional)
+
+### Benefits
+- Single `.exe` installer instead of ZIP extraction
+- Professional appearance for clients
+- Proper Windows integration (Add/Remove Programs)
+- Can handle first-run setup and migrations
+
+### Resources
+- Inno Setup: https://jrsoftware.org/isinfo.php
+- NSIS: https://nsis.sourceforge.io/
+
+---
+
+## Google Drive Auto-Upload (Priority: Low)
+
+- [ ] Set up Google Cloud service account for CI/CD
+- [ ] Configure GitHub secrets for GDrive credentials
+- [ ] Enable automatic upload of release ZIP to shared folder
+- [ ] Create shareable link for client distribution
+
+---
+
 ## Notes
 
 - Financial year feature is critical for accounting compliance
