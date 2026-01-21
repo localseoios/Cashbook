@@ -159,16 +159,29 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Upload to Catbox for client sharing
+    - name: Upload to file hosts for client sharing
       run: |
-        pip install pyupload -q
-        CATBOX_OUTPUT=$(pyupload Cashbook-Windows-v3.33.0.zip --host=catbox 2>&1)
-        CATBOX_URL=$(echo "$CATBOX_OUTPUT" | grep -oP 'https://files\.catbox\.moe/[^\s]+')
-        echo "CATBOX_URL=$CATBOX_URL" >> $GITHUB_OUTPUT
-        echo "## 📦 Client Download Link" >> $GITHUB_STEP_SUMMARY
+        echo "## 📦 Client Download Links" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
-        echo "**$CATBOX_URL**" >> $GITHUB_STEP_SUMMARY
+
+        # Upload to Gofile (no account needed, 10 days retention)
+        echo "Uploading to Gofile..."
+        GOFILE_SERVER=$(curl -s https://api.gofile.io/servers | python -c "import sys,json; print(json.load(sys.stdin)['data']['servers'][0]['name'])")
+        GOFILE_RESPONSE=$(curl -s -F "file=@Cashbook-Windows-v3.33.0.zip" "https://${GOFILE_SERVER}.gofile.io/contents/uploadfile")
+        GOFILE_URL=$(echo "$GOFILE_RESPONSE" | python -c "import sys,json; print(json.load(sys.stdin)['data']['downloadPage'])")
+        echo "**Gofile (10 days):** $GOFILE_URL" >> $GITHUB_STEP_SUMMARY
+
+        # Upload to Litterbox (no account needed, 72 hours retention)
+        echo "Uploading to Litterbox..."
+        LITTERBOX_URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@Cashbook-Windows-v3.33.0.zip" https://litterbox.catbox.moe/resources/internals/api.php)
+        echo "**Litterbox (72 hours):** $LITTERBOX_URL" >> $GITHUB_STEP_SUMMARY
+
+        # Upload to 0x0.st (no account needed, 30+ days retention)
+        echo "Uploading to 0x0.st..."
+        OXO_URL=$(curl -s -F "file=@Cashbook-Windows-v3.33.0.zip" https://0x0.st)
+        echo "**0x0.st (30+ days):** $OXO_URL" >> $GITHUB_STEP_SUMMARY
+
         echo "" >> $GITHUB_STEP_SUMMARY
-        echo "_Link valid for approximately 2-4 weeks_" >> $GITHUB_STEP_SUMMARY
-      id: catbox
+        echo "_Choose any link above to download_" >> $GITHUB_STEP_SUMMARY
       shell: bash
+      continue-on-error: true
