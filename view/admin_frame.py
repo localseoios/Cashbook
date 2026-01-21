@@ -1107,15 +1107,19 @@ class AdminFrame(ResponsiveFrame):
 
     def get_user_count(self):
         """Get total number of users"""
+        conn = None
         try:
             conn = sqlite3.connect(self.db.users_db)
             cursor = conn.cursor()
             cursor.execute("SELECT COUNT(*) FROM users")
-            count = cursor.fetchone()[0]
-            conn.close()
-            return count
-        except:
+            result = cursor.fetchone()
+            return result[0] if result else 0
+        except Exception as e:
+            print(f"Error getting user count: {e}")
             return 0
+        finally:
+            if conn:
+                conn.close()
 
     def get_company_count(self):
         """Get total number of companies from registry"""
@@ -1135,15 +1139,19 @@ class AdminFrame(ResponsiveFrame):
 
     def get_admin_count(self):
         """Get number of admin users"""
+        conn = None
         try:
             conn = sqlite3.connect(self.db.users_db)
             cursor = conn.cursor()
             cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'")
-            count = cursor.fetchone()[0]
-            conn.close()
-            return count
-        except:
+            result = cursor.fetchone()
+            return result[0] if result else 0
+        except Exception as e:
+            print(f"Error getting admin count: {e}")
             return 0
+        finally:
+            if conn:
+                conn.close()
 
     def get_active_user_count(self):
         """Get number of users active today"""
@@ -1295,6 +1303,10 @@ class AdminFrame(ResponsiveFrame):
 
     def load_recent_activity(self):
         """Load recent system activity from audit trail"""
+        # Check if activity_text exists before accessing
+        if not hasattr(self, 'activity_text') or self.activity_text is None:
+            return
+
         self.activity_text.configure(state=tk.NORMAL)
         self.activity_text.delete(1.0, tk.END)
         
@@ -1360,16 +1372,20 @@ class AdminFrame(ResponsiveFrame):
 
     def load_users(self):
         """Load users into card-based interface"""
+        # Check if user_frame exists - it may not be created yet if section wasn't shown
+        if not hasattr(self, 'user_frame') or self.user_frame is None:
+            return
+
         # Clear existing cards
         for widget in self.user_frame.winfo_children():
             widget.destroy()
-        
+
+        conn = None
         try:
             conn = sqlite3.connect(self.db.users_db)
             cursor = conn.cursor()
             cursor.execute("SELECT username, role FROM users ORDER BY username")
             users = cursor.fetchall()
-            conn.close()
             
             # Calculate optimal number of columns based on user count and available space
             user_count = len(users)
@@ -1401,7 +1417,10 @@ class AdminFrame(ResponsiveFrame):
                 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load users: {str(e)}")
-    
+        finally:
+            if conn:
+                conn.close()
+
     def create_user_card(self, username, role, row, col):
         """Create a user card widget"""
         # Main card frame
@@ -1483,21 +1502,24 @@ class AdminFrame(ResponsiveFrame):
     
     def delete_user_by_name(self, username):
         """Delete user by username"""
-        if messagebox.askyesno("Confirm Deletion", 
+        if messagebox.askyesno("Confirm Deletion",
                               f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
+            conn = None
             try:
                 conn = sqlite3.connect(self.db.users_db)
                 cursor = conn.cursor()
                 cursor.execute("DELETE FROM users WHERE username = ?", (username,))
                 conn.commit()
-                conn.close()
-                
+
                 messagebox.showinfo("Success", f"User '{username}' deleted successfully!")
                 self.load_users()
                 self.update_sidebar_stats()
-                
+
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
+            finally:
+                if conn:
+                    conn.close()
     
     def change_user_role_by_name(self, username, current_role):
         """Change user role by username"""
@@ -1529,18 +1551,21 @@ class AdminFrame(ResponsiveFrame):
                                             show='*')
         
         if new_password:
+            conn = None
             try:
                 conn = sqlite3.connect(self.db.users_db)
                 cursor = conn.cursor()
-                cursor.execute("UPDATE users SET password = ? WHERE username = ?", 
+                cursor.execute("UPDATE users SET password = ? WHERE username = ?",
                              (new_password, username))
                 conn.commit()
-                conn.close()
-                
+
                 messagebox.showinfo("Success", f"Password reset successfully for user '{username}'!")
-                
+
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to reset password: {str(e)}")
+            finally:
+                if conn:
+                    conn.close()
 
     # Quick action methods
     def quick_add_user(self):
@@ -2422,13 +2447,15 @@ class AdminFrame(ResponsiveFrame):
             
             # Get transaction count
             cursor.execute("SELECT COUNT(*) FROM transactions")
-            metadata['transaction_count'] = cursor.fetchone()[0]
-            
+            result = cursor.fetchone()
+            metadata['transaction_count'] = result[0] if result else 0
+
             # Get account count and total balance
             cursor.execute("SELECT COUNT(*), COALESCE(SUM(current_balance), 0) FROM accounts")
             result = cursor.fetchone()
-            metadata['account_count'] = result[0]
-            metadata['total_balance'] = result[1]
+            if result:
+                metadata['account_count'] = result[0]
+                metadata['total_balance'] = result[1]
             
             conn.close()
             
@@ -5708,7 +5735,8 @@ class AdminFrame(ResponsiveFrame):
 
                     # Count tables
                     cursor.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'")
-                    table_count = cursor.fetchone()[0]
+                    result = cursor.fetchone()
+                    table_count = result[0] if result else 0
                     total_tables += table_count
 
                     # Count records in all tables
@@ -5720,9 +5748,10 @@ class AdminFrame(ResponsiveFrame):
                         if not table_name.startswith('sqlite_'):  # Skip system tables
                             try:
                                 cursor.execute(f"SELECT COUNT(*) FROM `{table_name}`")
-                                record_count = cursor.fetchone()[0]
+                                result = cursor.fetchone()
+                                record_count = result[0] if result else 0
                                 total_records += record_count
-                            except:
+                            except Exception:
                                 pass  # Skip if table access fails
 
                     conn.close()
@@ -8900,6 +8929,7 @@ class CompanyEditDialog:
     
     def load_company_data(self):
         """Load current company data"""
+        conn = None
         try:
             company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
             conn = sqlite3.connect(company_db_filename)
@@ -8918,9 +8948,8 @@ class CompanyEditDialog:
             try:
                 from model.currency_manager import CurrencyService
                 currency_service = CurrencyService()
-                company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
                 self.current_currency = currency_service.get_company_currency(company_db_filename)
-            except:
+            except Exception:
                 self.current_currency = 'USD'
 
             # Get current category from admin database
@@ -8930,12 +8959,12 @@ class CompanyEditDialog:
                 company_info = company_registry.get_company_by_name(self.company_name)
                 self.current_category_id = company_info['category_id'] if company_info else None
                 self.current_category_name = company_info['category_name'] if company_info else ''
-            except:
+            except Exception:
                 self.current_category_id = None
                 self.current_category_name = ''
 
-            conn.close()
-        except:
+        except Exception as e:
+            print(f"Error loading company data: {e}")
             self.current_phone = ''
             self.current_email = ''
             self.current_trd_no = ''
@@ -8943,6 +8972,9 @@ class CompanyEditDialog:
             self.current_currency = 'USD'
             self.current_category_id = None
             self.current_category_name = ''
+        finally:
+            if conn:
+                conn.close()
     
     def create_form(self):
         """Create company edit form"""

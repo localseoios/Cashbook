@@ -55,6 +55,45 @@
 
 ---
 
+## January 16, 2026 - Version 3.33.1
+
+### Code Quality & Stability Improvements
+
+**BUG FIX: AttributeError Prevention**
+- Fixed crash when `company_frame` accessed before initialization
+- Fixed crash when `user_frame` accessed before initialization
+- Fixed crash when `activity_text` accessed before initialization
+- Added `hasattr` checks before accessing UI components that may not exist yet
+
+**BUG FIX: Database Connection Leaks (6 instances fixed)**
+- `get_user_count()` - Added try/finally to ensure connection closes
+- `get_admin_count()` - Added try/finally to ensure connection closes
+- `delete_user_by_name()` - Connection now closes even on exception
+- `reset_user_password_by_name()` - Connection now closes even on exception
+- `load_users()` - Added finally block for connection cleanup
+- `load_company_data()` in CompanyEditDialog - Fixed nested exception bypass
+
+**BUG FIX: Potential None Access**
+- Added None checks after `cursor.fetchone()` calls
+- `get_enhanced_company_metadata()` - Safe access for transaction/account counts
+- `update_database_info()` - Safe access for table/record counts
+
+**CODE QUALITY: Improved Exception Handling**
+- Replaced bare `except:` with `except Exception as e:` for better debugging
+- Added error logging with print statements for troubleshooting
+- Consistent try/finally pattern across all database operations
+
+**CI/CD: Catbox Upload for Client Sharing**
+- Added automatic upload to Catbox after build
+- Clean output showing only the download link
+- Link displayed in GitHub Actions job summary
+
+**Files Modified**:
+- `view/admin_frame.py` - Connection leak fixes, AttributeError prevention, None checks
+- `.github/workflows/build-windows.yml` - Catbox upload integration
+
+---
+
 ## January 15, 2026 - Version 3.32.0
 
 ### Admin Dashboard - PNG Icon Integration
