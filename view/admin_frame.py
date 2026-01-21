@@ -3621,13 +3621,21 @@ class AdminFrame(ResponsiveFrame):
         self.load_companies()
 
     def get_active_company_count(self):
-        """Get number of active companies"""
+        """Get number of active companies from registry"""
         try:
-            excluded_files = ['users.db', 'settings.db']
-            db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
-            # For now, assume all companies are active
-            return len(db_files)
-        except:
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            companies = company_registry.get_all_companies()
+            # Count only companies with existing database files
+            active_count = 0
+            for company in companies:
+                company_name = company['name']
+                db_file = f"{company_name.lower().replace(' ', '_')}.db"
+                if os.path.exists(db_file):
+                    active_count += 1
+            return active_count
+        except Exception as e:
+            print(f"Error getting active company count: {e}")
             return 0
 
     def load_companies(self):
@@ -4405,19 +4413,71 @@ class AdminFrame(ResponsiveFrame):
     def archive_companies(self):
         """Archive old companies"""
         try:
-            from tkinter import simpledialog
             import os
             import shutil
             from datetime import datetime, timedelta
 
-            # Ask user for archive criteria
-            days_old = simpledialog.askinteger(
-                "Archive Companies",
-                "Archive companies older than how many days?\n(Companies not accessed for this many days will be archived)",
-                initialvalue=365,
-                minvalue=30,
-                maxvalue=3650
-            )
+            # Create custom dialog for better visibility
+            dialog = tk.Toplevel(self)
+            dialog.title("Archive Companies")
+            dialog.geometry("400x200")
+            dialog.resizable(False, False)
+            dialog.transient(self)
+            dialog.grab_set()
+
+            # Center dialog
+            dialog.update_idletasks()
+            x = (dialog.winfo_screenwidth() // 2) - (dialog.winfo_width() // 2)
+            y = (dialog.winfo_screenheight() // 2) - (dialog.winfo_height() // 2)
+            dialog.geometry(f"+{x}+{y}")
+
+            # Content frame
+            content = ttk.Frame(dialog, padding=20)
+            content.pack(fill="both", expand=True)
+
+            ttk.Label(content, text="Archive companies older than how many days?",
+                     font=("Segoe UI", 11)).pack(pady=(0, 5))
+            ttk.Label(content, text="(Companies not accessed for this period will be archived)",
+                     font=("Segoe UI", 9), foreground="#666666").pack(pady=(0, 15))
+
+            # Days input
+            days_var = tk.StringVar(value="365")
+            days_entry = ttk.Entry(content, textvariable=days_var, width=10, font=("Segoe UI", 12))
+            days_entry.pack(pady=(0, 20))
+            days_entry.focus_set()
+            days_entry.select_range(0, tk.END)
+
+            result = {'days': None}
+
+            def on_ok():
+                try:
+                    days = int(days_var.get())
+                    if 30 <= days <= 3650:
+                        result['days'] = days
+                        dialog.destroy()
+                    else:
+                        messagebox.showwarning("Invalid Input", "Please enter a value between 30 and 3650 days.")
+                except ValueError:
+                    messagebox.showwarning("Invalid Input", "Please enter a valid number.")
+
+            def on_cancel():
+                dialog.destroy()
+
+            # Button frame
+            btn_frame = ttk.Frame(content)
+            btn_frame.pack(fill="x")
+
+            ttk.Button(btn_frame, text="Archive", command=on_ok,
+                      bootstyle="primary", width=12).pack(side="left", padx=(0, 10))
+            ttk.Button(btn_frame, text="Cancel", command=on_cancel,
+                      bootstyle="secondary-outline", width=12).pack(side="left")
+
+            # Handle Enter key
+            dialog.bind('<Return>', lambda e: on_ok())
+            dialog.bind('<Escape>', lambda e: on_cancel())
+
+            dialog.wait_window()
+            days_old = result['days']
 
             if not days_old:
                 return
