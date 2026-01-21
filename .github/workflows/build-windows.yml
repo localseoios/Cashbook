@@ -161,24 +161,14 @@ jobs:
 
     - name: Upload to Catbox for client sharing
       run: |
-        pip install pyupload
-        echo "Uploading to Catbox..."
-        CATBOX_URL=$(pyupload Cashbook-Windows-v3.33.0.zip --host=catbox)
-        echo "=========================================="
-        echo "CLIENT DOWNLOAD LINK:"
-        echo "$CATBOX_URL"
-        echo "=========================================="
+        pip install pyupload -q
+        CATBOX_OUTPUT=$(pyupload Cashbook-Windows-v3.33.0.zip --host=catbox 2>&1)
+        CATBOX_URL=$(echo "$CATBOX_OUTPUT" | grep -oP 'https://files\.catbox\.moe/[^\s]+')
         echo "CATBOX_URL=$CATBOX_URL" >> $GITHUB_OUTPUT
-      id: catbox
-      shell: bash
-
-    - name: Show download link in summary
-      run: |
-        echo "## Client Download Link" >> $GITHUB_STEP_SUMMARY
+        echo "## 📦 Client Download Link" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
-        echo "Share this link with clients:" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "**${{ steps.catbox.outputs.CATBOX_URL }}**" >> $GITHUB_STEP_SUMMARY
+        echo "**$CATBOX_URL**" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "_Link valid for approximately 2-4 weeks_" >> $GITHUB_STEP_SUMMARY
+      id: catbox
       shell: bash

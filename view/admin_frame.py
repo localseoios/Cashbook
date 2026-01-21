@@ -3605,6 +3605,10 @@ class AdminFrame(ResponsiveFrame):
 
     def load_companies(self):
         """Load companies into card-based interface using filters"""
+        # Check if company_frame exists - it may not be created yet if section wasn't shown
+        if not hasattr(self, 'company_frame') or self.company_frame is None:
+            return
+
         # Initialize filter options if they exist
         if hasattr(self, 'category_filter_var'):
             # Load filter options (in case new categories were added)
@@ -3624,6 +3628,10 @@ class AdminFrame(ResponsiveFrame):
 
     def _load_companies_fallback(self):
         """Fallback method to load companies without filters - now uses registry"""
+        # Check if company_frame exists - it may not be created yet if section wasn't shown
+        if not hasattr(self, 'company_frame') or self.company_frame is None:
+            return
+
         # Clear existing cards
         for widget in self.company_frame.winfo_children():
             widget.destroy()
@@ -4003,6 +4011,10 @@ class AdminFrame(ResponsiveFrame):
 
     def _display_companies_from_registry(self, companies, total_count):
         """Display companies from registry data"""
+        # Check if company_frame exists - it may not be created yet if section wasn't shown
+        if not hasattr(self, 'company_frame') or self.company_frame is None:
+            return
+
         # Clear existing cards
         for widget in self.company_frame.winfo_children():
             widget.destroy()
