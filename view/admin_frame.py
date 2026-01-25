@@ -117,6 +117,58 @@ class AdminFrame(ResponsiveFrame):
         self.deleted_account_recovery = tk.BooleanVar(value=True)
         self.show_tips = tk.BooleanVar(value=True)
 
+    def _is_widget_valid(self, widget_name):
+        """
+        Check if a widget attribute exists and is still valid (not destroyed).
+
+        Args:
+            widget_name: String name of the widget attribute (e.g., 'company_frame')
+
+        Returns:
+            bool: True if widget exists and is valid, False otherwise
+        """
+        if not hasattr(self, widget_name):
+            return False
+        widget = getattr(self, widget_name)
+        if widget is None:
+            return False
+        try:
+            return widget.winfo_exists()
+        except Exception:
+            return False
+
+    def _ensure_section_initialized(self, section_name, widget_name):
+        """
+        Ensure a section's widget is properly initialized.
+        If the widget is invalid and we're supposed to be in that section,
+        reinitialize the section.
+
+        Args:
+            section_name: The section ID (e.g., 'companies', 'users', 'overview')
+            widget_name: The widget attribute name to check (e.g., 'company_frame')
+
+        Returns:
+            bool: True if widget is now valid, False if cannot initialize
+        """
+        if self._is_widget_valid(widget_name):
+            return True
+
+        # If we're in the correct section but widget is invalid, reinitialize
+        if self.current_section == section_name:
+            try:
+                if section_name == "companies":
+                    self.create_company_list()
+                elif section_name == "users":
+                    self.create_user_management()
+                elif section_name == "overview":
+                    self.create_overview()
+                return self._is_widget_valid(widget_name)
+            except Exception as e:
+                print(f"Error reinitializing {section_name} section: {e}")
+                return False
+
+        return False
+
     def create_modern_interface(self):
         """Create the main admin interface with modern, professional design"""
         # Configure main window style
@@ -1170,14 +1222,17 @@ class AdminFrame(ResponsiveFrame):
     # Health check methods
     def check_database_health(self):
         """Check database connectivity and health"""
+        conn = None
         try:
             conn = sqlite3.connect(self.db.users_db)
             cursor = conn.cursor()
             cursor.execute("SELECT 1")
-            conn.close()
             return "good"
-        except:
+        except Exception:
             return "error"
+        finally:
+            if conn:
+                conn.close()
 
     def check_disk_space(self):
         """Check available disk space"""
@@ -1236,6 +1291,7 @@ class AdminFrame(ResponsiveFrame):
 
     def check_performance(self):
         """Check system performance based on memory and response time"""
+        conn = None
         try:
             import time
 
@@ -1245,7 +1301,6 @@ class AdminFrame(ResponsiveFrame):
             cursor = conn.cursor()
             cursor.execute("SELECT COUNT(*) FROM users")
             cursor.fetchone()
-            conn.close()
             response_time = time.time() - start_time
 
             # Check memory usage if psutil available
@@ -1266,13 +1321,16 @@ class AdminFrame(ResponsiveFrame):
                 return "warning"
             else:
                 return "error"
-
         except Exception as e:
             print(f"Error checking performance: {e}")
             return "warning"
+        finally:
+            if conn:
+                conn.close()
 
     def get_active_user_count(self):
         """Get number of users active today from audit trail"""
+        conn = None
         try:
             today = datetime.now().strftime('%Y-%m-%d')
             conn = sqlite3.connect(self.db.users_db)
@@ -1284,7 +1342,6 @@ class AdminFrame(ResponsiveFrame):
                 WHERE type='table' AND name='audit_trail'
             """)
             if not cursor.fetchone():
-                conn.close()
                 return 1  # At least current user is active
 
             # Count distinct users who logged in today
@@ -1293,19 +1350,22 @@ class AdminFrame(ResponsiveFrame):
                 WHERE action = 'LOGIN' AND date(timestamp) = ?
             """, (today,))
             result = cursor.fetchone()
-            conn.close()
 
             return result[0] if result and result[0] > 0 else 1
 
         except Exception as e:
             print(f"Error getting active user count: {e}")
             return 1  # At least current user
+        finally:
+            if conn:
+                conn.close()
 
     def load_recent_activity(self):
         """Load recent system activity from audit trail"""
-        # Check if activity_text exists before accessing
-        if not hasattr(self, 'activity_text') or self.activity_text is None:
-            return
+        # Use helper method to check widget validity
+        if not self._is_widget_valid('activity_text'):
+            if not self._ensure_section_initialized('overview', 'activity_text'):
+                return
 
         self.activity_text.configure(state=tk.NORMAL)
         self.activity_text.delete(1.0, tk.END)
@@ -1358,7 +1418,7 @@ class AdminFrame(ResponsiveFrame):
         try:
             # Only refresh if the overview section is currently visible
             if hasattr(self, 'current_section') and self.current_section == "overview":
-                if hasattr(self, 'activity_text') and self.activity_text.winfo_exists():
+                if self._is_widget_valid('activity_text'):
                     self.load_recent_activity()
         except Exception as e:
             print(f"Error refreshing activity: {e}")
@@ -1372,9 +1432,10 @@ class AdminFrame(ResponsiveFrame):
 
     def load_users(self):
         """Load users into card-based interface"""
-        # Check if user_frame exists - it may not be created yet if section wasn't shown
-        if not hasattr(self, 'user_frame') or self.user_frame is None:
-            return
+        # Use helper method to check widget validity
+        if not self._is_widget_valid('user_frame'):
+            if not self._ensure_section_initialized('users', 'user_frame'):
+                return
 
         # Clear existing cards
         for widget in self.user_frame.winfo_children():
@@ -3640,9 +3701,11 @@ class AdminFrame(ResponsiveFrame):
 
     def load_companies(self):
         """Load companies into card-based interface using filters"""
-        # Check if company_frame exists - it may not be created yet if section wasn't shown
-        if not hasattr(self, 'company_frame') or self.company_frame is None:
-            return
+        # Ensure company_frame is valid, reinitialize section if needed
+        if not self._is_widget_valid('company_frame'):
+            if not self._ensure_section_initialized('companies', 'company_frame'):
+                # Cannot initialize, silently return (section not active)
+                return
 
         # Initialize filter options if they exist
         if hasattr(self, 'category_filter_var'):
@@ -3663,8 +3726,8 @@ class AdminFrame(ResponsiveFrame):
 
     def _load_companies_fallback(self):
         """Fallback method to load companies without filters - now uses registry"""
-        # Check if company_frame exists - it may not be created yet if section wasn't shown
-        if not hasattr(self, 'company_frame') or self.company_frame is None:
+        # Validate widget before accessing
+        if not self._is_widget_valid('company_frame'):
             return
 
         # Clear existing cards
@@ -4046,8 +4109,8 @@ class AdminFrame(ResponsiveFrame):
 
     def _display_companies_from_registry(self, companies, total_count):
         """Display companies from registry data"""
-        # Check if company_frame exists - it may not be created yet if section wasn't shown
-        if not hasattr(self, 'company_frame') or self.company_frame is None:
+        # Validate widget before accessing
+        if not self._is_widget_valid('company_frame'):
             return
 
         # Clear existing cards
@@ -4115,6 +4178,7 @@ class AdminFrame(ResponsiveFrame):
             tx_count = 0
 
             # Try to get actual stats
+            conn = None
             try:
                 db_size = f"{os.path.getsize(db_file) / (1024*1024):.1f} MB"
 
@@ -4124,10 +4188,12 @@ class AdminFrame(ResponsiveFrame):
                 cursor = conn.cursor()
                 cursor.execute("SELECT COUNT(*) FROM transactions")
                 tx_count = cursor.fetchone()[0]
-                conn.close()
             except Exception as e:
                 print(f"Error getting stats for {company_name}: {e}")
                 # Still create card but with default values
+            finally:
+                if conn:
+                    conn.close()
 
             # Create the card using existing method
             # Use created_at field from registry, format it properly
@@ -5606,6 +5672,7 @@ class AdminFrame(ResponsiveFrame):
 
             optimized_count = 0
             for db_file in db_files:
+                conn = None
                 try:
                     conn = sqlite3.connect(db_file)
                     cursor = conn.cursor()
@@ -5615,11 +5682,13 @@ class AdminFrame(ResponsiveFrame):
                     cursor.execute("REINDEX")
 
                     conn.commit()
-                    conn.close()
                     optimized_count += 1
 
                 except Exception as e:
                     print(f"Failed to optimize {db_file}: {e}")
+                finally:
+                    if conn:
+                        conn.close()
 
             messagebox.showinfo("Optimization Complete",
                               f"Successfully optimized {optimized_count} of {len(db_files)} databases.")
@@ -5657,6 +5726,7 @@ class AdminFrame(ResponsiveFrame):
             total_space_saved = 0
 
             for db_file in db_files:
+                conn = None
                 try:
                     # Get file size before vacuum
                     size_before = os.path.getsize(db_file)
@@ -5668,7 +5738,6 @@ class AdminFrame(ResponsiveFrame):
                     cursor.execute("VACUUM")
 
                     conn.commit()
-                    conn.close()
 
                     # Get file size after vacuum
                     size_after = os.path.getsize(db_file)
@@ -5679,6 +5748,9 @@ class AdminFrame(ResponsiveFrame):
 
                 except Exception as e:
                     print(f"Failed to vacuum {db_file}: {e}")
+                finally:
+                    if conn:
+                        conn.close()
 
             # Format space saved
             if total_space_saved > 1024 * 1024:
@@ -5725,6 +5797,7 @@ class AdminFrame(ResponsiveFrame):
             issues_found = 0
 
             for db_file in db_files:
+                conn = None
                 try:
                     conn = sqlite3.connect(db_file)
                     cursor = conn.cursor()
@@ -5748,10 +5821,12 @@ class AdminFrame(ResponsiveFrame):
                             repaired_count += 1
 
                     conn.commit()
-                    conn.close()
 
                 except Exception as e:
                     print(f"Failed to repair {db_file}: {e}")
+                finally:
+                    if conn:
+                        conn.close()
 
             if issues_found == 0:
                 messagebox.showinfo("Repair Complete",
@@ -5785,6 +5860,7 @@ class AdminFrame(ResponsiveFrame):
                         db_files.append(os.path.join(root, file))
 
             for db_file in db_files:
+                conn = None
                 try:
                     # Get file size
                     total_size += os.path.getsize(db_file)
@@ -5814,10 +5890,11 @@ class AdminFrame(ResponsiveFrame):
                             except Exception:
                                 pass  # Skip if table access fails
 
-                    conn.close()
-
                 except Exception as e:
                     print(f"Failed to analyze {db_file}: {e}")
+                finally:
+                    if conn:
+                        conn.close()
 
             # Format size
             if total_size > 1024 * 1024:
@@ -7418,21 +7495,24 @@ class AdminFrame(ResponsiveFrame):
         username = item['values'][0]
         
         # Confirm deletion
-        if messagebox.askyesno("Confirm Deletion", 
+        if messagebox.askyesno("Confirm Deletion",
                               f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
+            conn = None
             try:
                 conn = sqlite3.connect(self.db.users_db)
                 cursor = conn.cursor()
                 cursor.execute("DELETE FROM users WHERE username = ?", (username,))
                 conn.commit()
-                conn.close()
-                
+
                 messagebox.showinfo("Success", f"User '{username}' deleted successfully!")
                 self.load_users()
                 self.update_sidebar_stats()
-                
+
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
+            finally:
+                if conn:
+                    conn.close()
 
     def reset_user_password(self):
         """Reset user password"""
@@ -7451,21 +7531,24 @@ class AdminFrame(ResponsiveFrame):
                                             show='*')
         
         if new_password:
+            conn = None
             try:
                 import hashlib
                 hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
-                
+
                 conn = sqlite3.connect(self.db.users_db)
                 cursor = conn.cursor()
-                cursor.execute("UPDATE users SET password = ? WHERE username = ?", 
+                cursor.execute("UPDATE users SET password = ? WHERE username = ?",
                              (hashed_password, username))
                 conn.commit()
-                conn.close()
-                
+
                 messagebox.showinfo("Success", f"Password reset successfully for user '{username}'!")
-                
+
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to reset password: {str(e)}")
+            finally:
+                if conn:
+                    conn.close()
 
     def change_user_role(self):
         """Change user role"""
@@ -7964,35 +8047,37 @@ class UserWizardDialog:
             messagebox.showerror("Error", "Please fill in all fields")
             return
         
+        conn = None
         try:
             # Create user in database
             conn = sqlite3.connect(self.db.users_db)
             cursor = conn.cursor()
-            
+
             # Check if user exists
             cursor.execute("SELECT username FROM users WHERE username = ?", (username,))
             if cursor.fetchone():
                 messagebox.showerror("Error", "Username already exists")
-                conn.close()
                 return
-            
+
             # Hash password before storing (same as authentication system)
             import hashlib
             hashed_password = hashlib.sha256(password.encode()).hexdigest()
-            
+
             # Insert new user with hashed password
-            cursor.execute("""INSERT INTO users (username, password, role) 
+            cursor.execute("""INSERT INTO users (username, password, role)
                             VALUES (?, ?, ?)""",
                           (username, hashed_password, role))
             conn.commit()
-            conn.close()
-            
+
             self.result = True
             messagebox.showinfo("Success", f"User '{username}' created successfully!")
             self.dialog.destroy()
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to create user: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
     
     def cancel(self):
         """Cancel dialog"""
@@ -8671,19 +8756,22 @@ class UserEditDialog:
     
     def load_user_data(self):
         """Load current user data"""
+        conn = None
         try:
             conn = sqlite3.connect(self.db.users_db)
             cursor = conn.cursor()
             cursor.execute("SELECT password, role FROM users WHERE username = ?", (self.username,))
             result = cursor.fetchone()
-            conn.close()
-            
+
             if result:
                 self.current_password, self.current_role = result
             else:
                 self.current_password, self.current_role = "", "user"
-        except:
+        except Exception:
             self.current_password, self.current_role = "", "user"
+        finally:
+            if conn:
+                conn.close()
     
     def create_form(self):
         """Create user edit form"""
@@ -8756,31 +8844,34 @@ class UserEditDialog:
         """Save user changes"""
         new_password = self.password_var.get().strip()
         role = self.role_var.get()
-        
+
+        conn = None
         try:
             conn = sqlite3.connect(self.db.users_db)
             cursor = conn.cursor()
-            
+
             # Update role
-            cursor.execute("UPDATE users SET role = ? WHERE username = ?", 
+            cursor.execute("UPDATE users SET role = ? WHERE username = ?",
                           (role, self.username))
-            
+
             # Update password if provided
             if new_password:
                 import hashlib
                 hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
-                cursor.execute("UPDATE users SET password = ? WHERE username = ?", 
+                cursor.execute("UPDATE users SET password = ? WHERE username = ?",
                               (hashed_password, self.username))
-            
+
             conn.commit()
-            conn.close()
-            
+
             self.result = True
             messagebox.showinfo("Success", f"User '{self.username}' updated successfully!")
             self.dialog.destroy()
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to update user: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
     
     def cancel(self):
         """Cancel dialog"""
@@ -8877,25 +8968,28 @@ class UserRoleDialog:
     def change_role(self):
         """Change user role"""
         new_role = self.role_var.get()
-        
+
         if new_role == self.current_role:
             messagebox.showinfo("No Change", "Role is already set to the selected value.")
             return
-        
+
+        conn = None
         try:
             conn = sqlite3.connect(self.parent.db.users_db)
             cursor = conn.cursor()
-            cursor.execute("UPDATE users SET role = ? WHERE username = ?", 
+            cursor.execute("UPDATE users SET role = ? WHERE username = ?",
                           (new_role, self.username))
             conn.commit()
-            conn.close()
-            
+
             self.result = True
             messagebox.showinfo("Success", f"Role changed successfully for user '{self.username}'!")
             self.dialog.destroy()
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to change role: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
     
     def cancel(self):
         """Cancel dialog"""
@@ -9220,6 +9314,7 @@ class CompanyEditDialog:
         currency_selection = self.currency_var.get()
         currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
 
+        conn = None
         try:
             company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
             conn = sqlite3.connect(company_db_filename)
@@ -9251,7 +9346,6 @@ class CompanyEditDialog:
                 cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_description",))
 
             conn.commit()
-            conn.close()
 
             # Update company currency using CurrencyService
             try:
@@ -9306,7 +9400,10 @@ class CompanyEditDialog:
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to update company: {str(e)}")
-    
+        finally:
+            if conn:
+                conn.close()
+
     def cancel(self):
         """Cancel dialog"""
         self.result = None
