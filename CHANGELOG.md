@@ -1,5 +1,31 @@
 # Cashbook Application Update Log
 
+## January 25, 2026 - Version 3.33.7
+
+### Transaction Table Improvements
+
+**FIXED: Mac Context Menu Support**
+- Added cross-platform right-click bindings for context menu
+- Mac: Button-2 (two-finger click) and Control-Button-1 (control-click) now work
+- Windows/Linux: Button-3 continues to work as before
+- All context menu options (Edit, Split, Delete, etc.) now accessible on Mac
+
+**CHANGED: Split Transaction Display**
+- "SPLIT" indicator moved from category column to notes/description column
+- "SPLIT" displayed in CAPITAL letters at the start of the notes field
+- Split transactions styled with dark blue color for visual distinction
+- Category column now shows the actual split categories without "Split:" prefix
+- Example: Notes shows "SPLIT Original Description" with categories listed separately
+
+**REMOVED: Type Filter Dropdown**
+- Removed the "Type" filter dropdown from the transaction controls bar
+- Simplifies the filter interface (Category and Status filters remain)
+
+**Files Modified**:
+- `view/company_frame.py` - Mac bindings, split display changes, split tag styling, removed type filter
+
+---
+
 ## January 25, 2026 - Version 3.33.6
 
 ### Smart Categorization Dialog UI/UX Overhaul

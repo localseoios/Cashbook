@@ -876,13 +876,8 @@ class CompanyFrame(ResponsiveFrame):
         category_filter.pack(side="left", padx=(0, 10))
         category_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
 
-        # Type filter
-        ttk.Label(transaction_controls, text="Type:").pack(side="left", padx=(0, 5))
+        # Type filter variable (kept for backwards compatibility but not shown)
         self.type_filter_var = tk.StringVar(value="All Types")
-        type_filter = ttk.Combobox(transaction_controls, textvariable=self.type_filter_var,
-                                 values=["All Types", "Income", "Expense"], width=10, state="readonly")
-        type_filter.pack(side="left", padx=(0, 10))
-        type_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
 
         # Status filter
         ttk.Label(transaction_controls, text="Status:").pack(side="left", padx=(0, 5))
@@ -1208,8 +1203,10 @@ class CompanyFrame(ResponsiveFrame):
                                      accelerator="Ctrl+F")
         self.context_menu.add_command(label="Merge With", command=self.merge_transactions)
 
-        # Bind right-click to show context menu
-        self.tree.bind("<Button-3>", self.show_context_menu)
+        # Bind right-click to show context menu (cross-platform)
+        self.tree.bind("<Button-3>", self.show_context_menu)  # Windows/Linux
+        self.tree.bind("<Button-2>", self.show_context_menu)  # Mac right-click
+        self.tree.bind("<Control-Button-1>", self.show_context_menu)  # Mac control-click
 
         # Double-click for inline editing
         self.tree.bind("<Double-1>", self.start_inline_edit)
@@ -1378,18 +1375,18 @@ class CompanyFrame(ResponsiveFrame):
                             # Update balance with corrected amount
                             balance = self.format_currency(running_balance)
 
-                            # Create descriptive category showing split breakdown
+                            # Show categories without "Split:" prefix - SPLIT indicator goes in notes
                             if len(split_categories) == 1:
-                                category = f"Split: {split_categories[0]}"
+                                category = split_categories[0]
                             elif len(split_categories) <= 3:
-                                category = f"Split: {', '.join(split_categories)}"
+                                category = ', '.join(split_categories)
                             else:
-                                category = f"Split: {split_categories[0]}, {split_categories[1]}... (+{len(split_categories)-2} more)"
+                                category = f"{split_categories[0]}, {split_categories[1]}... (+{len(split_categories)-2} more)"
                         else:
-                            category = "Split (No Details)"
+                            category = "(No Details)"
                     except Exception as e:
                         print(f"Error loading split details for transaction {transaction['id']}: {e}")
-                        category = "Split"
+                        category = ""
 
                     categorized_count += 1
                     category_status = "categorized"
@@ -1420,9 +1417,12 @@ class CompanyFrame(ResponsiveFrame):
 
                 # Get description and clean it for display
                 description = transaction.get('description', '')
-                # Remove (SPLIT) marker for cleaner display since we show it in category
+                is_split_transaction = False
+                # Handle (SPLIT) marker - remove it and prepend "SPLIT " to notes
                 if "(SPLIT)" in description:
                     description = description.replace(" (SPLIT)", "").replace("(SPLIT)", "").strip()
+                    description = f"SPLIT {description}"
+                    is_split_transaction = True
 
                 # Determine row tag for styling (alternating rows + transaction type)
                 row_tag = f"{transaction_type}"
@@ -1431,6 +1431,10 @@ class CompanyFrame(ResponsiveFrame):
 
                 # Add category status tag
                 row_tag = f"{row_tag} {category_status}"
+
+                # Add split tag for dark blue styling
+                if is_split_transaction:
+                    row_tag = f"{row_tag} split"
 
                 # Prepare item data (removed checkbox column)
                 item_data = (
@@ -1500,6 +1504,7 @@ class CompanyFrame(ResponsiveFrame):
         # Category status styling
         self.tree.tag_configure("categorized", foreground="#000000")
         self.tree.tag_configure("uncategorized", foreground="#666666", font=("Segoe UI", 9, "italic"))
+        self.tree.tag_configure("split", foreground="#00008B")  # Dark blue for split transactions
 
 
     def update_summary(self):
