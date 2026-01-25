@@ -1,5 +1,93 @@
 # Cashbook Application Update Log
 
+## January 25, 2026 - Version 3.33.5
+
+### QIF Import - Duplicate Transaction Review Feature
+
+**NEW FEATURE: Duplicate Transaction Viewer & Manager**
+- Added new `DuplicateReviewDialog` class for comprehensive duplicate management
+- When duplicates are detected during QIF import, users can now view and review them
+- Interactive table displays all duplicate transactions with detailed information:
+  - Date, Description, Amount, Type (Income/Expense)
+  - Duplicate reason (already in database vs. duplicate within file)
+  - Existing transaction info for comparison
+- Multi-select with checkboxes to choose which duplicates to import anyway
+- "Select All" and "Deselect All" buttons for quick selection
+- Real-time selection counter shows how many items selected for import
+- Color-coded rows: green background for selected items, red for exact duplicates, orange for session duplicates
+
+**IMPROVED: Import Flow with Review Option**
+- Changed from simple "Yes/No" confirmation to three-way choice:
+  - "Yes" - Review duplicates in the new dialog
+  - "No" - Skip all duplicates and proceed with clean transactions only
+  - "Cancel" - Abort the import entirely
+- Selected duplicates are merged with clean transactions for import
+- Smart categorization still runs after duplicate review (workflow preserved)
+- Final confirmation shows breakdown: new transactions, skipped duplicates, imported from duplicates
+
+**UI/UX IMPROVEMENTS**
+- Modern dialog design matching application style (1100x600 window)
+- Clear header with warning icon and duplicate statistics
+- Helpful instructions explaining how to use the review feature
+- Treeview with horizontal and vertical scrollbars for large datasets
+- Keyboard support: Space bar toggles selection on focused items
+
+**CODE QUALITY**
+- Fixed database connection leak in bank_reference update (try/finally pattern)
+- Proper handling of empty duplicate reports
+- Defensive coding for missing transaction fields
+- Clean separation between dialog logic and import logic
+
+**Files Modified**:
+- `view/import_frame.py` - Added DuplicateReviewDialog class, modified import_transactions method
+
+---
+
+## January 25, 2026 - Version 3.33.4
+
+### Bug Fix: Audit Trail Report
+
+**BUG FIX: Column Name Error**
+- Fixed "no such column: t.reference" error in audit trail report
+- Changed `t.reference` to `t.bank_reference` (correct column name)
+- Added COALESCE wrapper to handle NULL values gracefully
+
+**Files Modified**:
+- `model/reports/audit_trail_report.py` - Fixed column reference
+
+---
+
+## January 25, 2026 - Version 3.33.3
+
+### Widget Validation & Database Connection Fixes
+
+**NEW: Widget Validation Helper Methods**
+- Added `_is_widget_valid()` helper for safe widget existence checking
+- Added `_ensure_section_initialized()` for automatic section recovery when widgets are destroyed
+- Prevents TclError "bad window path name" crashes
+
+**BUG FIX: Database Connection Leaks (12+ methods fixed)**
+- `check_database_health()` - Added try/finally
+- `check_performance()` - Fixed orphaned except block, added finally
+- `get_active_user_count()` - Added try/finally
+- `delete_selected_user()` - Added try/finally
+- `reset_user_password()` - Added try/finally
+- `create_user()` - Fixed early return leak, added finally
+- `load_user_data()` - Added try/finally
+- `save_changes()` - Added try/finally
+- `change_role()` - Added try/finally
+- `save_company()` - Added try/finally
+- `optimize_database()` - Fixed loop leak
+- `vacuum_database()` - Fixed loop leak
+- `repair_database()` - Fixed loop leak
+- `update_database_info()` - Fixed loop leak
+- Company card stats retrieval - Fixed leak
+
+**Files Modified**:
+- `view/admin_frame.py` - Widget validation helpers, connection leak fixes
+
+---
+
 ## January 16, 2026 - Version 3.33.0
 
 ### Company Creation & Card UI Improvements

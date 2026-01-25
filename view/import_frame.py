@@ -359,7 +359,6 @@ class ImportFrame(ResponsiveFrame):
             try:
                 # Get the dropped file path - handle different formats
                 file_data = event.data
-                print(f"Drop event data: {file_data}")  # Debug
 
                 # Handle different data formats
                 if isinstance(file_data, str):
@@ -372,8 +371,6 @@ class ImportFrame(ResponsiveFrame):
                 else:
                     file_path = str(file_data).strip('{}').strip('"').strip("'")
 
-                print(f"Processed file path: {file_path}")  # Debug
-
                 # Validate file
                 if os.path.exists(file_path):
                     # Check if it's a supported file type
@@ -385,7 +382,6 @@ class ImportFrame(ResponsiveFrame):
                 else:
                     messagebox.showerror("Error", f"File not found: {file_path}")
             except Exception as e:
-                print(f"Error processing drop: {e}")  # Debug
                 messagebox.showerror("Error", f"Error processing dropped file: {str(e)}")
 
         # Bind drag and drop events
@@ -413,16 +409,15 @@ class ImportFrame(ResponsiveFrame):
                 self.drop_frame.dnd_bind('<<DropLeave>>', on_drag_leave)
                 self.drop_frame.dnd_bind('<<Drop>>', on_drop)
                 self.drag_drop_enabled = True
-                print("Drag and drop enabled with tkinterdnd2")  # Debug
             else:
-                raise Exception("tkdnd package not available")
+                raise Exception("tkdnd not available")
 
         except ImportError:
-            print("tkinterdnd2 not available, using clipboard fallback")  # Debug
+            # tkinterdnd2 not installed - use click-to-browse instead (normal behavior)
             self.drag_drop_enabled = False
             self.setup_clipboard_monitoring()
-        except Exception as e:
-            print(f"Error setting up drag and drop: {e}")  # Debug
+        except Exception:
+            # tkdnd package not available - fall back to click-to-browse (expected on most systems)
             self.drag_drop_enabled = False
             self.setup_clipboard_monitoring()
 
@@ -461,9 +456,8 @@ class ImportFrame(ResponsiveFrame):
             self.drop_frame.dnd_bind('<<Drop>>', self.handle_alternative_drop)
 
             self.drag_drop_enabled = True
-            print("Alternative drag and drop enabled")  # Debug
-        except Exception as e:
-            print(f"Alternative drag and drop failed: {e}")  # Debug
+        except Exception:
+            # Alternative drag and drop not available
             raise
 
     def handle_alternative_drop(self, event):
@@ -471,7 +465,6 @@ class ImportFrame(ResponsiveFrame):
         try:
             # Process the drop event similar to the main handler
             file_data = event.data
-            print(f"Alternative drop event data: {file_data}")  # Debug
 
             # Handle different data formats
             if isinstance(file_data, str):
@@ -483,8 +476,6 @@ class ImportFrame(ResponsiveFrame):
             else:
                 file_path = str(file_data).strip('{}').strip('"').strip("'")
 
-            print(f"Alternative processed file path: {file_path}")  # Debug
-
             # Validate and process file
             if os.path.exists(file_path):
                 ext = os.path.splitext(file_path)[1].lower()
@@ -495,7 +486,6 @@ class ImportFrame(ResponsiveFrame):
             else:
                 messagebox.showerror("Error", f"File not found: {file_path}")
         except Exception as e:
-            print(f"Error in alternative drop handler: {e}")  # Debug
             messagebox.showerror("Error", f"Error processing dropped file: {str(e)}")
 
     def setup_clipboard_monitoring(self):
@@ -1468,30 +1458,76 @@ class ImportFrame(ResponsiveFrame):
 
             # Show duplicate detection results
             total_duplicates = len(duplicate_report['exact_duplicates']) + len(duplicate_report['session_duplicates'])
+            additional_imports = []  # Transactions user chose to import from duplicates
 
             if total_duplicates > 0:
-                message = f"Duplicate Detection Results:\n\n"
-                message += f"Total transactions in file: {duplicate_report['total_transactions']}\n"
-                message += f"Exact duplicates (already in database): {len(duplicate_report['exact_duplicates'])}\n"
-                message += f"Duplicates within this file: {len(duplicate_report['session_duplicates'])}\n"
-                message += f"New transactions to import: {len(clean_transactions)}\n\n"
-
                 if total_duplicates == duplicate_report['total_transactions']:
-                    message += "All transactions are duplicates!\n\nThis data has already been imported."
-                    messagebox.showwarning("Data Already Imported", message)
-                    return
-                else:
-                    message += "Would you like to proceed with importing only the new transactions?"
+                    # All are duplicates - show review dialog to allow override
+                    message = (f"All {total_duplicates} transactions appear to be duplicates.\n\n"
+                              f"Would you like to review them and select any to import anyway?")
 
-                    if not messagebox.askyesno("Duplicates Found", message):
+                    if messagebox.askyesno("All Duplicates", message):
+                        # Show duplicate review dialog
+                        review_dialog = DuplicateReviewDialog(self, duplicate_report, self.db_path)
+                        result, selected_transactions = review_dialog.show()
+
+                        if result == 'skip_all' or not selected_transactions:
+                            messagebox.showinfo("Import Cancelled",
+                                              "No transactions imported. All were identified as duplicates.")
+                            return
+                        else:
+                            # Add selected duplicates to import list
+                            additional_imports = selected_transactions
+                            clean_transactions = additional_imports  # Only import selected duplicates
+                    else:
+                        messagebox.showinfo("Import Cancelled",
+                                          "No transactions imported. All were identified as duplicates.")
                         return
+                else:
+                    # Some duplicates found - offer review option
+                    message = (f"Duplicate Detection Results:\n\n"
+                              f"Total transactions: {duplicate_report['total_transactions']}\n"
+                              f"Duplicates found: {total_duplicates}\n"
+                              f"  - Already in database: {len(duplicate_report['exact_duplicates'])}\n"
+                              f"  - Within this file: {len(duplicate_report['session_duplicates'])}\n"
+                              f"New transactions: {len(clean_transactions)}\n\n"
+                              f"Would you like to review the duplicates?")
 
-            # Confirm import with clean transaction count
+                    response = messagebox.askyesnocancel("Duplicates Found", message)
+
+                    if response is None:  # Cancel
+                        return
+                    elif response:  # Yes - review duplicates
+                        # Show duplicate review dialog
+                        review_dialog = DuplicateReviewDialog(self, duplicate_report, self.db_path)
+                        result, selected_transactions = review_dialog.show()
+
+                        if result == 'skip_all':
+                            # Proceed with only clean transactions
+                            pass
+                        elif result == 'import_selected' and selected_transactions:
+                            # Add selected duplicates to import list
+                            additional_imports = selected_transactions
+                            clean_transactions.extend(additional_imports)
+                    # else: No - proceed with clean transactions only
+
+            # Update total duplicates count (excluding any that user chose to import)
+            final_duplicate_count = total_duplicates - len(additional_imports)
+
+            # Confirm import with final transaction count
             import_count = len(clean_transactions)
-            result = messagebox.askyesno("Confirm Import",
-                                       f"Import {import_count} new transactions?\n\n"
-                                       f"This will add them to your {self.company_name} company.\n"
-                                       f"({total_duplicates} duplicates will be skipped)")
+            if import_count == 0:
+                messagebox.showinfo("Nothing to Import", "No transactions to import.")
+                return
+
+            confirm_message = f"Import {import_count} transactions?\n\n"
+            confirm_message += f"This will add them to your {self.company_name} company."
+            if final_duplicate_count > 0:
+                confirm_message += f"\n({final_duplicate_count} duplicates will be skipped)"
+            if additional_imports:
+                confirm_message += f"\n({len(additional_imports)} selected from duplicates)"
+
+            result = messagebox.askyesno("Confirm Import", confirm_message)
             if not result:
                 return
 
@@ -1554,6 +1590,7 @@ class ImportFrame(ResponsiveFrame):
 
                     # If we have a QIF reference type, store it in bank_reference for display
                     if qif_ref_type and transaction_id:
+                        conn = None
                         try:
                             import sqlite3
                             conn = sqlite3.connect(self.db_path, timeout=30)
@@ -1563,9 +1600,11 @@ class ImportFrame(ResponsiveFrame):
                                 (qif_ref_type, transaction_id)
                             )
                             conn.commit()
-                            conn.close()
                         except Exception as e:
                             print(f"Error updating bank_reference: {e}")
+                        finally:
+                            if conn:
+                                conn.close()
 
                     imported_count += 1
 
@@ -1579,8 +1618,10 @@ class ImportFrame(ResponsiveFrame):
 
             result_message = f"Import completed!\n\n"
             result_message += f"Successfully imported: {imported_count} transactions\n"
-            if total_duplicates > 0:
-                result_message += f"Duplicates skipped: {total_duplicates}\n"
+            if final_duplicate_count > 0:
+                result_message += f"Duplicates skipped: {final_duplicate_count}\n"
+            if len(additional_imports) > 0:
+                result_message += f"Imported from duplicates: {len(additional_imports)}\n"
             if error_count > 0:
                 result_message += f"Errors: {error_count}\n"
 
@@ -1873,3 +1914,344 @@ class ImportFrame(ResponsiveFrame):
         dialog.wait_window()
 
         return selected_account_id[0]
+
+
+class DuplicateReviewDialog:
+    """
+    Dialog for reviewing and managing duplicate transactions during import.
+    Allows users to view duplicates and select which ones to import anyway.
+    """
+
+    def __init__(self, parent, duplicate_report, db_path):
+        """
+        Initialize the duplicate review dialog.
+
+        Args:
+            parent: Parent window
+            duplicate_report: Dictionary containing duplicate information
+            db_path: Database path for fetching existing transaction details
+        """
+        self.parent = parent
+        self.duplicate_report = duplicate_report
+        self.db_path = db_path
+        self.removed_from_duplicates = []  # Transactions to import despite being flagged as duplicates
+        self.result = None  # Will be set to list of transactions to import
+
+        # Combine all duplicates into a single list for display
+        self.all_duplicates = []
+        self._prepare_duplicates_list()
+
+        # Create and show dialog
+        self._create_dialog()
+
+    def _prepare_duplicates_list(self):
+        """Prepare combined list of all duplicates with their details"""
+        # Add exact duplicates (from database)
+        for dup in self.duplicate_report.get('exact_duplicates', []):
+            self.all_duplicates.append({
+                'type': 'exact',
+                'reason': 'Already exists in database',
+                'transaction': dup['transaction'],
+                'existing': dup.get('existing_transactions', []),
+                'selected': False
+            })
+
+        # Add session duplicates (within file)
+        for dup in self.duplicate_report.get('session_duplicates', []):
+            self.all_duplicates.append({
+                'type': 'session',
+                'reason': 'Duplicate within this file',
+                'transaction': dup['transaction'],
+                'existing': [],
+                'selected': False
+            })
+
+    def _create_dialog(self):
+        """Create the duplicate review dialog"""
+        self.dialog = tk.Toplevel(self.parent)
+        self.dialog.title("Review Duplicate Transactions")
+        self.dialog.geometry("1100x600")
+        self.dialog.transient(self.parent)
+        self.dialog.grab_set()
+
+        # Center dialog
+        self.dialog.update_idletasks()
+        x = (self.dialog.winfo_screenwidth() // 2) - (1100 // 2)
+        y = (self.dialog.winfo_screenheight() // 2) - (600 // 2)
+        self.dialog.geometry(f"+{x}+{y}")
+
+        # Main container
+        main_frame = ttk.Frame(self.dialog, padding=15)
+        main_frame.pack(fill="both", expand=True)
+        main_frame.grid_rowconfigure(2, weight=1)
+        main_frame.grid_columnconfigure(0, weight=1)
+
+        # Header section
+        header_frame = ttk.Frame(main_frame)
+        header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
+
+        title_label = ttk.Label(header_frame,
+                               text="⚠️ Duplicate Transactions Detected",
+                               font=("Segoe UI", 14, "bold"))
+        title_label.pack(side="left")
+
+        # Stats label
+        exact_count = len(self.duplicate_report.get('exact_duplicates', []))
+        session_count = len(self.duplicate_report.get('session_duplicates', []))
+        stats_text = f"Exact duplicates: {exact_count} | File duplicates: {session_count}"
+        stats_label = ttk.Label(header_frame, text=stats_text,
+                               font=("Segoe UI", 10), foreground="gray")
+        stats_label.pack(side="right")
+
+        # Instructions
+        instructions = ttk.Label(main_frame,
+                                text="Select transactions you want to import anyway, then click 'Import Selected'. "
+                                     "Unselected duplicates will be skipped.",
+                                font=("Segoe UI", 10), foreground="#666666")
+        instructions.grid(row=1, column=0, sticky="w", pady=(0, 10))
+
+        # Create treeview for duplicates
+        self._create_treeview(main_frame)
+
+        # Button section
+        self._create_buttons(main_frame)
+
+        # Populate the treeview
+        self._populate_treeview()
+
+    def _create_treeview(self, parent):
+        """Create the treeview to display duplicate transactions"""
+        # Container frame for treeview and scrollbars
+        tree_container = ttk.Frame(parent)
+        tree_container.grid(row=2, column=0, sticky="nsew", pady=(0, 15))
+        tree_container.grid_rowconfigure(0, weight=1)
+        tree_container.grid_columnconfigure(0, weight=1)
+
+        # Columns definition
+        columns = ("select", "date", "description", "amount", "type", "reason", "existing_info")
+
+        self.tree = ttk.Treeview(tree_container, columns=columns, show="headings",
+                                 selectmode="extended", height=15)
+
+        # Column headings and widths
+        self.tree.heading("select", text="☑️")
+        self.tree.heading("date", text="📅 Date")
+        self.tree.heading("description", text="📝 Description")
+        self.tree.heading("amount", text="💰 Amount")
+        self.tree.heading("type", text="Type")
+        self.tree.heading("reason", text="⚠️ Duplicate Reason")
+        self.tree.heading("existing_info", text="📋 Existing Transaction")
+
+        self.tree.column("select", width=50, anchor="center", stretch=False)
+        self.tree.column("date", width=100, anchor="center", stretch=False)
+        self.tree.column("description", width=250, anchor="w", stretch=True)
+        self.tree.column("amount", width=100, anchor="e", stretch=False)
+        self.tree.column("type", width=80, anchor="center", stretch=False)
+        self.tree.column("reason", width=180, anchor="w", stretch=False)
+        self.tree.column("existing_info", width=280, anchor="w", stretch=True)
+
+        # Scrollbars
+        y_scrollbar = ttk.Scrollbar(tree_container, orient="vertical", command=self.tree.yview)
+        x_scrollbar = ttk.Scrollbar(tree_container, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=y_scrollbar.set, xscrollcommand=x_scrollbar.set)
+
+        # Grid layout
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        y_scrollbar.grid(row=0, column=1, sticky="ns")
+        x_scrollbar.grid(row=1, column=0, sticky="ew")
+
+        # Tags for styling
+        self.tree.tag_configure("selected", background="#e6ffe6")
+        self.tree.tag_configure("exact", background="#fff5f5")
+        self.tree.tag_configure("session", background="#fffbf0")
+
+        # Bind click event for toggling selection
+        self.tree.bind("<Button-1>", self._on_click)
+        self.tree.bind("<space>", self._toggle_selected_items)
+
+    def _create_buttons(self, parent):
+        """Create action buttons"""
+        button_frame = ttk.Frame(parent)
+        button_frame.grid(row=3, column=0, sticky="ew")
+
+        # Left side - selection buttons
+        left_buttons = ttk.Frame(button_frame)
+        left_buttons.pack(side="left")
+
+        select_all_btn = ttk.Button(left_buttons, text="Select All",
+                                   command=self._select_all, bootstyle="info-outline")
+        select_all_btn.pack(side="left", padx=(0, 5))
+
+        deselect_all_btn = ttk.Button(left_buttons, text="Deselect All",
+                                     command=self._deselect_all, bootstyle="secondary-outline")
+        deselect_all_btn.pack(side="left", padx=(0, 5))
+
+        # Selection count label
+        self.selection_label = ttk.Label(left_buttons, text="0 selected for import",
+                                        font=("Segoe UI", 10))
+        self.selection_label.pack(side="left", padx=(15, 0))
+
+        # Right side - action buttons
+        right_buttons = ttk.Frame(button_frame)
+        right_buttons.pack(side="right")
+
+        skip_all_btn = ttk.Button(right_buttons, text="Skip All Duplicates",
+                                  command=self._skip_all, bootstyle="warning")
+        skip_all_btn.pack(side="left", padx=(0, 10))
+
+        import_btn = ttk.Button(right_buttons, text="Import Selected",
+                               command=self._import_selected, bootstyle="success")
+        import_btn.pack(side="left")
+
+    def _populate_treeview(self):
+        """Populate the treeview with duplicate transactions"""
+        for idx, dup in enumerate(self.all_duplicates):
+            trans = dup['transaction']
+
+            # Format date
+            date_str = trans.get('date', 'N/A')
+
+            # Format amount
+            amount = trans.get('amount', 0)
+            original_amount = trans.get('original_amount', amount)
+            if original_amount >= 0:
+                amount_str = f"+{amount:,.2f}"
+                trans_type = "Income"
+            else:
+                amount_str = f"-{amount:,.2f}"
+                trans_type = "Expense"
+
+            # Description
+            description = trans.get('description', 'No description')[:50]
+
+            # Reason
+            reason = dup['reason']
+
+            # Existing transaction info
+            existing_info = ""
+            if dup['existing']:
+                if isinstance(dup['existing'][0], tuple):
+                    # Format: (id, date, amount, description, import_hash)
+                    existing = dup['existing'][0]
+                    existing_info = f"ID:{existing[0]} | {existing[1]} | ${existing[2]:,.2f}"
+                elif isinstance(dup['existing'][0], dict):
+                    existing = dup['existing'][0]
+                    existing_info = f"ID:{existing.get('id', 'N/A')} | {existing.get('date', 'N/A')}"
+            elif dup['type'] == 'session':
+                existing_info = "Appears earlier in this file"
+
+            # Checkbox state
+            select_str = "☐"  # Unchecked
+
+            # Determine tag
+            tag = dup['type']
+
+            # Insert row
+            item_id = self.tree.insert("", "end", values=(
+                select_str, date_str, description, amount_str,
+                trans_type, reason, existing_info
+            ), tags=(tag,))
+
+            # Store mapping
+            dup['item_id'] = item_id
+
+    def _on_click(self, event):
+        """Handle click on treeview"""
+        region = self.tree.identify("region", event.x, event.y)
+        if region == "cell":
+            column = self.tree.identify_column(event.x)
+            item = self.tree.identify_row(event.y)
+
+            if item and column == "#1":  # Click on checkbox column
+                self._toggle_item(item)
+
+    def _toggle_item(self, item):
+        """Toggle selection state of an item"""
+        current_values = list(self.tree.item(item, "values"))
+
+        # Find the corresponding duplicate entry
+        for dup in self.all_duplicates:
+            if dup.get('item_id') == item:
+                dup['selected'] = not dup['selected']
+                current_values[0] = "☑" if dup['selected'] else "☐"
+
+                # Update tag for visual feedback
+                current_tags = list(self.tree.item(item, "tags"))
+                if dup['selected']:
+                    if "selected" not in current_tags:
+                        current_tags.append("selected")
+                else:
+                    if "selected" in current_tags:
+                        current_tags.remove("selected")
+
+                self.tree.item(item, values=current_values, tags=current_tags)
+                break
+
+        self._update_selection_count()
+
+    def _toggle_selected_items(self, event=None):
+        """Toggle selection state of all currently selected items in treeview"""
+        for item in self.tree.selection():
+            self._toggle_item(item)
+
+    def _select_all(self):
+        """Select all duplicates for import"""
+        for dup in self.all_duplicates:
+            dup['selected'] = True
+            item = dup.get('item_id')
+            if item:
+                values = list(self.tree.item(item, "values"))
+                values[0] = "☑"
+                tags = list(self.tree.item(item, "tags"))
+                if "selected" not in tags:
+                    tags.append("selected")
+                self.tree.item(item, values=values, tags=tags)
+
+        self._update_selection_count()
+
+    def _deselect_all(self):
+        """Deselect all duplicates"""
+        for dup in self.all_duplicates:
+            dup['selected'] = False
+            item = dup.get('item_id')
+            if item:
+                values = list(self.tree.item(item, "values"))
+                values[0] = "☐"
+                tags = list(self.tree.item(item, "tags"))
+                if "selected" in tags:
+                    tags.remove("selected")
+                self.tree.item(item, values=values, tags=tags)
+
+        self._update_selection_count()
+
+    def _update_selection_count(self):
+        """Update the selection count label"""
+        count = sum(1 for dup in self.all_duplicates if dup['selected'])
+        self.selection_label.config(text=f"{count} selected for import")
+
+    def _skip_all(self):
+        """Skip all duplicates and proceed with clean transactions only"""
+        self.removed_from_duplicates = []
+        self.result = 'skip_all'
+        self.dialog.destroy()
+
+    def _import_selected(self):
+        """Import selected duplicates along with clean transactions"""
+        # Collect selected duplicates
+        self.removed_from_duplicates = [
+            dup['transaction'] for dup in self.all_duplicates if dup['selected']
+        ]
+        self.result = 'import_selected'
+        self.dialog.destroy()
+
+    def get_transactions_to_import(self):
+        """
+        Returns the list of transactions that were marked for import.
+        Call this after dialog is closed.
+        """
+        return self.removed_from_duplicates
+
+    def show(self):
+        """Show the dialog and wait for user action"""
+        self.dialog.wait_window()
+        return self.result, self.removed_from_duplicates
