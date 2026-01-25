@@ -60,7 +60,7 @@ class SimpleSplitDialog:
     def create_dialog(self):
         """Create the split transaction dialog with improved UX design"""
         self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("💰 Split Transaction Entry")
+        self.dialog.title("Split Transaction Entry")
 
         # Set minimum size to ensure all buttons are visible - INCREASED HEIGHT
         self.dialog.minsize(1000, 850)
@@ -93,16 +93,16 @@ class SimpleSplitDialog:
         action_frame = ttk.Frame(title_frame)
         action_frame.pack(side="right")
 
-        help_btn = ttk.Button(action_frame, text="❓ Help", width=10,
+        help_btn = ttk.Button(action_frame, text="Help", width=10,
                              command=self.show_help, bootstyle="info-outline")
         help_btn.pack(side="left", padx=(0, 10))
 
-        exit_btn = ttk.Button(action_frame, text="✕ Close", width=10,
+        exit_btn = ttk.Button(action_frame, text="Close", width=10,
                              command=self.close_dialog, bootstyle="danger-outline")
         exit_btn.pack(side="left")
 
         # Transaction details section with improved layout
-        details_frame = ttk.Labelframe(main_frame, text="📋 Transaction Details", padding=15)
+        details_frame = ttk.Labelframe(main_frame, text="Transaction Details", padding=15)
         details_frame.pack(fill="x", pady=(0, 20))
 
         # Configure grid for better alignment
@@ -110,19 +110,19 @@ class SimpleSplitDialog:
         details_frame.columnconfigure(3, weight=1)
 
         # Date field with better styling
-        ttk.Label(details_frame, text="📅 Date:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(details_frame, text="Date:", font=("Segoe UI", 10, "bold")).grid(
             row=0, column=0, sticky="w", padx=(0, 10), pady=5)
         date_entry = ttk.Entry(details_frame, textvariable=self.date_var, width=15, font=("Segoe UI", 10))
         date_entry.grid(row=0, column=1, sticky="w", padx=(0, 30), pady=5)
 
         # Reference field with better styling
-        ttk.Label(details_frame, text="📝 Reference:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(details_frame, text="Reference:", font=("Segoe UI", 10, "bold")).grid(
             row=0, column=2, sticky="w", padx=(0, 10), pady=5)
         ref_entry = ttk.Entry(details_frame, textvariable=self.ref_var, width=25, font=("Segoe UI", 10))
         ref_entry.grid(row=0, column=3, sticky="ew", pady=5)
         
         # Split lines section with improved design
-        split_frame = ttk.Labelframe(main_frame, text="🔀 Split Transaction Lines", padding=15)
+        split_frame = ttk.Labelframe(main_frame, text="Split Transaction Lines", padding=15)
         split_frame.pack(fill="both", expand=True, pady=(0, 20))
         
         # Create treeview with essential accounting columns and improved styling with grid lines
@@ -143,10 +143,10 @@ class SimpleSplitDialog:
                                 style="Grid.Treeview")
         
         # Configure columns for essential accounting elements (removed GST as not needed yet)
-        self.tree.heading("category", text="📂 Category", anchor="w")
-        self.tree.heading("notes", text="📝 Notes", anchor="w")
-        self.tree.heading("income", text="💰 Income", anchor="e")
-        self.tree.heading("expense", text="💸 Expense", anchor="e")
+        self.tree.heading("category", text="Category", anchor="w")
+        self.tree.heading("notes", text="Notes", anchor="w")
+        self.tree.heading("income", text="Income", anchor="e")
+        self.tree.heading("expense", text="Expense", anchor="e")
 
         # Column widths (redistributed space from removed GST column)
         self.tree.column("category", width=220, anchor="w", stretch=True, minwidth=180)
@@ -170,7 +170,7 @@ class SimpleSplitDialog:
         self.tree.bind("<Double-1>", self.on_double_click_edit)
 
         # Totals section with improved visual design - REDESIGNED for clarity
-        totals_frame = ttk.Labelframe(main_frame, text="📊 Transaction Totals", padding=15)
+        totals_frame = ttk.Labelframe(main_frame, text="Transaction Totals", padding=15)
         totals_frame.pack(fill="x", pady=(0, 15))
 
         # Create totals grid with better alignment and spacing
@@ -221,19 +221,19 @@ class SimpleSplitDialog:
         left_buttons = ttk.Frame(action_frame)
         left_buttons.pack(side="left")
 
-        add_btn = ttk.Button(left_buttons, text="➕ Add Line", command=self.add_split_line,
+        add_btn = ttk.Button(left_buttons, text="Add Line", command=self.add_split_line,
                            bootstyle="success", width=12)
         add_btn.pack(side="left", padx=(0, 10))
 
-        remove_btn = ttk.Button(left_buttons, text="➖ Remove Line", command=self.remove_split_line,
+        remove_btn = ttk.Button(left_buttons, text="Remove Line", command=self.remove_split_line,
                               bootstyle="warning", width=12)
         remove_btn.pack(side="left", padx=(0, 10))
 
-        edit_btn = ttk.Button(left_buttons, text="✏️ Edit Line", command=self.edit_split_line,
+        edit_btn = ttk.Button(left_buttons, text="Edit Line", command=self.edit_split_line,
                             bootstyle="info", width=12)
         edit_btn.pack(side="left", padx=(0, 10))
 
-        duplicate_btn = ttk.Button(left_buttons, text="📋 Duplicate", command=self.duplicate_split_line,
+        duplicate_btn = ttk.Button(left_buttons, text="Duplicate", command=self.duplicate_split_line,
                                  bootstyle="secondary", width=12)
         duplicate_btn.pack(side="left")
 
@@ -241,11 +241,11 @@ class SimpleSplitDialog:
         right_buttons = ttk.Frame(action_frame)
         right_buttons.pack(side="right")
 
-        cancel_btn = ttk.Button(right_buttons, text="❌ Cancel", command=self.close_dialog,
+        cancel_btn = ttk.Button(right_buttons, text="Cancel", command=self.close_dialog,
                               bootstyle="secondary", width=12)
         cancel_btn.pack(side="left", padx=(0, 10))
 
-        save_btn = ttk.Button(right_buttons, text="💾 Save Split", command=self.save_split_transaction,
+        save_btn = ttk.Button(right_buttons, text="Save Split", command=self.save_split_transaction,
                             bootstyle="primary", width=12)
         save_btn.pack(side="left")
 
@@ -304,6 +304,9 @@ class SimpleSplitDialog:
             accounts = self.account_model.get_all_accounts()
             self.accounts = {acc['name']: acc['id'] for acc in accounts}
 
+            # Build grouped category cache for enhanced selection
+            self._build_grouped_category_cache()
+
         except Exception as e:
             print(f"Error loading data: {e}")
             # Fallback data
@@ -312,7 +315,177 @@ class SimpleSplitDialog:
             self.income_categories = []
             self.expense_categories = ["Uncategorized"]
             self.accounts = {"Default": 1}
-    
+            self._cached_categories_flat = ["Uncategorized"]
+            self._cached_categories_selectable = ["Uncategorized"]
+            self._cached_categories_grouped = {}
+
+    def _build_grouped_category_cache(self):
+        """Build category cache grouped by type (Income, Expense, Balance Sheet)"""
+        try:
+            # Get all categories with type info
+            categories = self.category_model.get_all_categories()
+
+            # Group categories into 3 main types
+            income_cats = []
+            expense_cats = []
+            balance_sheet_cats = []
+
+            for cat in categories:
+                if not cat or 'name' not in cat:
+                    continue
+                cat_type = cat.get('type', '').lower()
+                cat_name = cat['name']
+
+                # Map category types to 3 groups
+                if cat_type in ('income', 'revenue', 'sales', 'other income'):
+                    income_cats.append(cat_name)
+                elif cat_type == 'expense':
+                    expense_cats.append(cat_name)
+                else:
+                    # Everything else goes to Balance Sheet (Assets, Liabilities, Equity)
+                    balance_sheet_cats.append(cat_name)
+
+            # Sort each group alphabetically
+            income_cats.sort(key=str.lower)
+            expense_cats.sort(key=str.lower)
+            balance_sheet_cats.sort(key=str.lower)
+
+            # Store grouped structure
+            self._cached_categories_grouped = {
+                'income': income_cats,
+                'expense': expense_cats,
+                'balance_sheet': balance_sheet_cats
+            }
+
+            # Build flat list with group headers for display
+            self._cached_categories_flat = []
+            self._cached_categories_selectable = []
+
+            if income_cats:
+                self._cached_categories_flat.append("-- Income --")
+                for cat in income_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            if expense_cats:
+                self._cached_categories_flat.append("-- Expense --")
+                for cat in expense_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            if balance_sheet_cats:
+                self._cached_categories_flat.append("-- Balance Sheet --")
+                for cat in balance_sheet_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            # Fallback if no categories
+            if not self._cached_categories_flat:
+                self._cached_categories_flat = ["Uncategorized"]
+                self._cached_categories_selectable = ["Uncategorized"]
+
+        except Exception as e:
+            print(f"Error building category cache: {e}")
+            self._cached_categories_flat = ["Uncategorized"]
+            self._cached_categories_selectable = ["Uncategorized"]
+            self._cached_categories_grouped = {}
+
+    def _fuzzy_match_score(self, query: str, target: str) -> int:
+        """
+        Calculate fuzzy match score between query and target string.
+        Higher score = better match.
+        """
+        # Exact match
+        if query == target:
+            return 1000
+
+        # Starts with query
+        if target.startswith(query):
+            return 500 + len(query) * 10
+
+        # Contains query as substring
+        if query in target:
+            # Earlier position is better
+            pos = target.find(query)
+            return 300 - pos + len(query) * 5
+
+        # Word boundary match (query matches start of a word)
+        words = target.split()
+        for i, word in enumerate(words):
+            if word.startswith(query):
+                return 200 - i * 10 + len(query) * 3
+
+        # Character sequence match (all chars appear in order)
+        query_idx = 0
+        for char in target:
+            if query_idx < len(query) and char == query[query_idx]:
+                query_idx += 1
+        if query_idx == len(query):
+            return 100 + len(query) * 2
+
+        return 0
+
+    def _filter_categories_by_text(self, combo_widget, typed_text):
+        """Filter categories based on typed text using fuzzy matching"""
+        try:
+            if not typed_text:
+                # Reset to full grouped list
+                combo_widget['values'] = self._cached_categories_flat
+                return
+
+            typed_lower = typed_text.lower()
+
+            # Use fuzzy matching with scoring
+            scored_matches = []
+            for cat in self._cached_categories_selectable:
+                score = self._fuzzy_match_score(typed_lower, cat.lower())
+                if score > 0:
+                    scored_matches.append((cat, score))
+
+            # Sort by score (highest first)
+            scored_matches.sort(key=lambda x: x[1], reverse=True)
+
+            # Extract category names
+            matching = [cat for cat, score in scored_matches]
+
+            if matching:
+                combo_widget['values'] = matching
+            else:
+                # No matches, show all
+                combo_widget['values'] = self._cached_categories_flat
+
+        except Exception as e:
+            print(f"Error filtering categories: {e}")
+
+    def _on_grouped_category_keypress(self, event, combo_widget):
+        """Handle keyboard input for grouped category search with fuzzy matching"""
+        # Ignore special keys
+        if event.keysym in ('Up', 'Down', 'Left', 'Right', 'Return', 'Tab', 'Escape',
+                           'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
+            return
+
+        # For BackSpace/Delete, filter after a short delay
+        if event.keysym in ('BackSpace', 'Delete'):
+            self.dialog.after(50, lambda: self._filter_categories_by_text(
+                combo_widget, combo_widget.get().strip()))
+            return
+
+        # Schedule filtering after text updates
+        self.dialog.after(50, lambda: self._filter_categories_by_text(
+            combo_widget, combo_widget.get().strip()))
+
+    def _on_grouped_category_selected(self, event, combo_widget, category_var):
+        """Handle category selection from dropdown - ignore headers"""
+        selected = combo_widget.get()
+        # Ignore header selections
+        if selected.startswith("-- ") and selected.endswith(" --"):
+            category_var.set("")
+            return
+
+    def _on_grouped_category_focus(self, combo_widget):
+        """Reset category list when focused"""
+        combo_widget['values'] = self._cached_categories_flat
+
     def load_from_transaction(self):
         """Load data from the original transaction with enhanced validation setup"""
         if self.transaction_data:
@@ -461,7 +634,7 @@ class SimpleSplitDialog:
         ttk.Label(amount_frame, text="(e.g., 123.45)", font=("Segoe UI", 8),
                  foreground="gray").pack(side="left", padx=(10, 0))
 
-        # Row 2: Category selection
+        # Row 2: Category selection with grouped categories
         category_label = ttk.Label(form_frame, text="Category:", font=("Segoe UI", 10, "bold"))
         category_label.grid(row=2, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
 
@@ -469,20 +642,26 @@ class SimpleSplitDialog:
         category_frame.grid(row=2, column=1, sticky="ew", pady=(0, 10))
         category_frame.columnconfigure(0, weight=1)
 
-        # Category combobox with case-insensitive search
+        # Category combobox with grouped categories (Income, Expense, Balance Sheet)
         category_combo = ttk.Combobox(category_frame, textvariable=category_var,
-                                    values=self.all_categories, font=("Segoe UI", 10),
-                                    width=25, state="normal")
+                                    values=self._cached_categories_flat, font=("Segoe UI", 10),
+                                    width=30, state="normal")
         category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
 
-        # Bind events for case-insensitive search and auto-filtering by type
-        category_combo.bind('<KeyRelease>', lambda e: self._on_category_search(category_combo, type_var))
-        category_combo.bind('<Button-1>', lambda e: self._on_category_dropdown_click(category_combo, type_var))
+        # Bind events for fuzzy search and header ignoring
+        category_combo.bind('<KeyRelease>', lambda e: self._on_grouped_category_keypress(e, category_combo))
+        category_combo.bind('<FocusIn>', lambda e: self._on_grouped_category_focus(category_combo))
+        category_combo.bind('<<ComboboxSelected>>', lambda e: self._on_grouped_category_selected(e, category_combo, category_var))
+
+        # Category hint
+        cat_hint = ttk.Label(category_frame, text="Type to search (grouped by type)",
+                            font=("Segoe UI", 8), foreground="#999999")
+        cat_hint.grid(row=1, column=0, sticky="w", pady=(2, 0))
 
         # Add new category button
-        add_cat_btn = ttk.Button(category_frame, text="New Category", width=12,
+        add_cat_btn = ttk.Button(category_frame, text="+ New", width=8,
                                command=lambda: self.add_new_category(category_var),
-                               bootstyle="primary-outline")
+                               bootstyle="outline")
         add_cat_btn.grid(row=0, column=1)
 
         # Row 3: Notes/Description
@@ -519,7 +698,7 @@ class SimpleSplitDialog:
             # Enhanced validation
             errors = self.validate_split_line_data(category, notes, amount, transaction_type)
             if errors:
-                messagebox.showerror("❌ Validation Error",
+                messagebox.showerror("Validation Error",
                                    "Please fix the following issues:\n\n• " + "\n• ".join(errors))
                 return
 
@@ -528,7 +707,7 @@ class SimpleSplitDialog:
 
                 # Ensure positive amount
                 if amount_float <= 0:
-                    messagebox.showerror("❌ Invalid Amount", "Amount must be greater than zero.")
+                    messagebox.showerror("Invalid Amount", "Amount must be greater than zero.")
                     return
 
                 # Determine income/expense columns
@@ -630,7 +809,7 @@ class SimpleSplitDialog:
 
         # Create enhanced edit dialog - INCREASED HEIGHT for buttons
         line_dialog = tk.Toplevel(self.dialog)
-        line_dialog.title("✏️ Edit Split Line")
+        line_dialog.title("Edit Split Line")
         line_dialog.transient(self.dialog)
         line_dialog.grab_set()
 
@@ -664,10 +843,26 @@ class SimpleSplitDialog:
         form_frame = ttk.Frame(line_dialog, padding=20)
         form_frame.pack(fill="both", expand=True)
 
-        # Category with enhanced selection (same as add dialog)
-        ttk.Label(form_frame, text="📂 Category:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", pady=5)
-        category_combo = ttk.Combobox(form_frame, textvariable=category_var, values=self.all_categories)
-        category_combo.grid(row=0, column=1, sticky="ew", pady=5, padx=(10, 0))
+        # Category with grouped selection (Income, Expense, Balance Sheet)
+        ttk.Label(form_frame, text="Category:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", pady=5)
+
+        cat_frame = ttk.Frame(form_frame)
+        cat_frame.grid(row=0, column=1, sticky="ew", pady=5, padx=(10, 0))
+        cat_frame.columnconfigure(0, weight=1)
+
+        category_combo = ttk.Combobox(cat_frame, textvariable=category_var,
+                                     values=self._cached_categories_flat, width=30)
+        category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+
+        # Bind events for fuzzy search
+        category_combo.bind('<KeyRelease>', lambda e: self._on_grouped_category_keypress(e, category_combo))
+        category_combo.bind('<FocusIn>', lambda e: self._on_grouped_category_focus(category_combo))
+        category_combo.bind('<<ComboboxSelected>>', lambda e: self._on_grouped_category_selected(e, category_combo, category_var))
+
+        # New category button
+        ttk.Button(cat_frame, text="+ New", width=6,
+                  command=lambda: self.add_new_category(category_var),
+                  bootstyle="outline").grid(row=0, column=1)
 
         # Notes
         ttk.Label(form_frame, text="Notes:").grid(row=1, column=0, sticky="w", pady=5)
@@ -792,14 +987,14 @@ class SimpleSplitDialog:
                 calc_display = f"{self.currency_symbol}{total_income:,.2f} - {self.currency_symbol}{total_expense:,.2f} = {self.currency_symbol}{net_amount:,.2f}"
 
                 if difference < 0.01:  # Essentially balanced (accounting for floating point precision)
-                    self.balance_var.set(f"✅ Perfectly Balanced | {calc_display}")
+                    self.balance_var.set(f"Perfectly Balanced | {calc_display}")
                     self.is_balanced = True
                 else:
                     # Show unbalanced warning with calculation
                     if abs(net_amount) > original_amount:
-                        self.balance_var.set(f"⚠️ Net exceeds original by {self.currency_symbol}{difference:,.2f} | {calc_display}")
+                        self.balance_var.set(f"Net exceeds original by {self.currency_symbol}{difference:,.2f} | {calc_display}")
                     else:
-                        self.balance_var.set(f"⚠️ Net is {self.currency_symbol}{difference:,.2f} short | {calc_display}")
+                        self.balance_var.set(f"Net is {self.currency_symbol}{difference:,.2f} short | {calc_display}")
                     self.is_balanced = False
 
                 # Add visual feedback to the balance label
@@ -814,13 +1009,13 @@ class SimpleSplitDialog:
                 calc_display = f"{self.currency_symbol}{total_income:,.2f} - {self.currency_symbol}{total_expense:,.2f} = {self.currency_symbol}{net_amount:,.2f}"
 
                 if balance_diff < 0.01:
-                    self.balance_var.set(f"✅ Income and Expense Balanced | {calc_display}")
+                    self.balance_var.set(f"Income and Expense Balanced | {calc_display}")
                     self.is_balanced = True
                 else:
                     if net_amount > 0:
-                        self.balance_var.set(f"⚠️ Income exceeds Expense | {calc_display}")
+                        self.balance_var.set(f"Income exceeds Expense | {calc_display}")
                     else:
-                        self.balance_var.set(f"⚠️ Expense exceeds Income | {calc_display}")
+                        self.balance_var.set(f"Expense exceeds Income | {calc_display}")
                     self.is_balanced = False
 
         # Store net amount for validation (changed from split_total)
@@ -948,7 +1143,7 @@ class SimpleSplitDialog:
         """Add a new category on the fly with GST support and proper validation"""
         # Create a professional dialog for adding new category
         cat_dialog = tk.Toplevel(self.dialog)
-        cat_dialog.title("➕ Add New Category")
+        cat_dialog.title("Add New Category")
         cat_dialog.transient(self.dialog)
         cat_dialog.grab_set()
         cat_dialog.resizable(False, False)
@@ -1027,17 +1222,17 @@ class SimpleSplitDialog:
 
             # Validation
             if not name:
-                error_var.set("❌ Category name is required")
+                error_var.set("Category name is required")
                 name_entry.focus()
                 return
 
             if len(name) > 100:
-                error_var.set("❌ Category name must be less than 100 characters")
+                error_var.set("Category name must be less than 100 characters")
                 return
 
             # Check for duplicates (case-insensitive)
             if any(cat.lower() == name.lower() for cat in self.categories.keys()):
-                error_var.set(f"❌ Category '{name}' already exists")
+                error_var.set(f"Category '{name}' already exists")
                 name_entry.focus()
                 return
 
@@ -1045,11 +1240,11 @@ class SimpleSplitDialog:
             try:
                 gst_percentage = float(gst_str) if gst_str else 0.0
                 if gst_percentage < 0 or gst_percentage > 100:
-                    error_var.set("❌ GST percentage must be between 0 and 100")
+                    error_var.set("GST percentage must be between 0 and 100")
                     gst_entry.focus()
                     return
             except ValueError:
-                error_var.set("❌ GST percentage must be a valid number")
+                error_var.set("GST percentage must be a valid number")
                 gst_entry.focus()
                 return
 
@@ -1075,6 +1270,9 @@ class SimpleSplitDialog:
                 # Update all categories list
                 self.all_categories = sorted(self.categories.keys())
 
+                # Rebuild grouped category cache
+                self._build_grouped_category_cache()
+
                 # Set the new category as selected
                 category_var.set(name)
 
@@ -1082,24 +1280,24 @@ class SimpleSplitDialog:
                 cat_dialog.destroy()
 
                 # Show success message
-                messagebox.showinfo("✅ Success",
+                messagebox.showinfo("Success",
                                   f"Category '{name}' created successfully!\nType: {category_type}\nGST: {gst_percentage}%")
 
             except Exception as e:
-                error_var.set(f"❌ Error creating category: {str(e)}")
+                error_var.set(f"Error creating category: {str(e)}")
                 print(f"Category creation error: {e}")
 
         def cancel_dialog():
             """Cancel without saving"""
             cat_dialog.destroy()
 
-        # Professional buttons with icons
-        save_btn = ttk.Button(btn_frame, text="💾 Save", command=save_category,
+        # Professional buttons
+        save_btn = ttk.Button(btn_frame, text="Save", command=save_category,
                              bootstyle="success", width=15)
         save_btn.pack(side="right", padx=(8, 0))
 
         # Cancel button
-        cancel_btn = ttk.Button(btn_frame, text="✕ Cancel", command=cancel_dialog,
+        cancel_btn = ttk.Button(btn_frame, text="Cancel", command=cancel_dialog,
                                bootstyle="secondary", width=15)
         cancel_btn.pack(side="right")
 
@@ -1317,7 +1515,7 @@ class SimpleSplitDialog:
     def show_help(self):
         """Show help dialog with user guidance"""
         help_dialog = tk.Toplevel(self.dialog)
-        help_dialog.title("💡 Split Transaction Help")
+        help_dialog.title("Split Transaction Help")
         help_dialog.geometry("600x500")
         help_dialog.transient(self.dialog)
         help_dialog.grab_set()
@@ -1348,49 +1546,49 @@ class SimpleSplitDialog:
 
         # Help content
         help_content = """
-🎯 WHAT IS A SPLIT TRANSACTION?
+WHAT IS A SPLIT TRANSACTION?
 A split transaction allows you to divide a single transaction across multiple categories. For example, a $100 grocery bill might be split into $70 for Food and $30 for Household Supplies.
 
-📋 HOW TO USE:
+HOW TO USE:
 1. Fill in the Date and Reference fields
 2. Click "Add Line" to create split entries
 3. For each line:
-   • Select a category from the dropdown
-   • Add descriptive notes
-   • Enter the amount
-   • Choose Income or Expense type
+   - Select a category from the dropdown
+   - Add descriptive notes
+   - Enter the amount
+   - Choose Income or Expense type
 4. Ensure the total matches your original transaction
 5. Click "Save Split" when done
 
-⌨️ KEYBOARD SHORTCUTS:
-• Ctrl+N: Add new split line
-• F2: Edit selected line
-• Delete: Remove selected line
-• Ctrl+D: Duplicate selected line
-• Ctrl+S: Save split transaction
-• F1: Show this help
-• Escape: Close dialog
+KEYBOARD SHORTCUTS:
+- Ctrl+N: Add new split line
+- F2: Edit selected line
+- Delete: Remove selected line
+- Ctrl+D: Duplicate selected line
+- Ctrl+S: Save split transaction
+- F1: Show this help
+- Escape: Close dialog
 
-💡 TIPS FOR NON-TECHNICAL USERS:
-• The balance indicator shows if your split totals match
-• Green ✅ means balanced, Red ⚠️ means unbalanced
-• Use the category filter buttons to find categories quickly
-• Add new categories on-the-fly with the ➕ button
-• Double-click any line to edit it quickly
-• Use descriptive notes to remember what each split is for
+TIPS:
+- The balance indicator shows if your split totals match
+- Green means balanced, Red means unbalanced
+- Use the category filter buttons to find categories quickly
+- Add new categories on-the-fly with the [+] button
+- Double-click any line to edit it quickly
+- Use descriptive notes to remember what each split is for
 
-🔍 CATEGORY MANAGEMENT:
-• Income categories: For money coming in
-• Expense categories: For money going out
-• Click "All" to see all categories
-• Create new categories as needed
+CATEGORY MANAGEMENT:
+- Income categories: For money coming in
+- Expense categories: For money going out
+- Click "All" to see all categories
+- Create new categories as needed
 
-⚖️ BALANCE VALIDATION:
-• Your split lines should add up to the original transaction amount
-• The system will warn you if totals don't match
-• You can save unbalanced splits, but it's not recommended
+BALANCE VALIDATION:
+- Your split lines should add up to the original transaction amount
+- The system will warn you if totals don't match
+- You can save unbalanced splits, but it's not recommended
 
-❓ NEED MORE HELP?
+NEED MORE HELP?
 Contact your system administrator or refer to the user manual for additional assistance.
         """
 
@@ -1401,7 +1599,7 @@ Contact your system administrator or refer to the user manual for additional ass
         scrollbar.pack(side="right", fill="y")
 
         # Close button
-        close_btn = ttk.Button(main_frame, text="✅ Got it!",
+        close_btn = ttk.Button(main_frame, text="Close",
                               command=help_dialog.destroy, bootstyle="success")
         close_btn.pack(pady=(20, 0))
 
@@ -1411,13 +1609,13 @@ Contact your system administrator or refer to the user manual for additional ass
         status_frame = ttk.Frame(self.dialog)
         status_frame.pack(fill="x", side="bottom", padx=20, pady=(0, 10))
 
-        self.status_var = tk.StringVar(value="💡 Tip: Use Ctrl+N to add a new split line")
+        self.status_var = tk.StringVar(value="Tip: Use Ctrl+N to add a new split line")
         status_label = ttk.Label(status_frame, textvariable=self.status_var,
                                 font=("Segoe UI", 9), foreground="#666666")
         status_label.pack(side="left")
 
         # Add progress indicator for balance
-        self.progress_var = tk.StringVar(value="⚪ Ready")
+        self.progress_var = tk.StringVar(value="Ready")
         progress_label = ttk.Label(status_frame, textvariable=self.progress_var,
                                   font=("Segoe UI", 9, "bold"))
         progress_label.pack(side="right")
@@ -1474,7 +1672,7 @@ Contact your system administrator or refer to the user manual for additional ass
 
                     result = messagebox.askyesno(
                         "Balance Warning",
-                        f"⚠️ The system should check the net {type_label} is {self.currency_symbol}{self.original_amount:,.2f}\n\n"
+                        f"The system should check the net {type_label} is {self.currency_symbol}{self.original_amount:,.2f}\n\n"
                         f"Current net amount: {self.currency_symbol}{abs(current_net):,.2f}\n"
                         f"Expected: {self.currency_symbol}{self.original_amount:,.2f}\n\n"
                         "The split does not balance with the original transaction.\n"

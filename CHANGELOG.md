@@ -1,5 +1,53 @@
 # Cashbook Application Update Log
 
+## January 25, 2026 - Version 3.33.8
+
+### Split Transaction UI/UX Overhaul
+
+**FIXED: Split Transaction Indicator Display**
+- Fixed SPLIT indicator not appearing in transaction table for split transactions
+- Now detects both "(SPLIT)" suffix pattern (for edited transactions) and "Split:" prefix pattern (for new splits)
+- SPLIT indicator consistently displayed in dark blue in the notes column
+- Both patterns properly handled for backwards compatibility
+
+**UI CLEANUP: Removed All Emojis**
+- Removed all emoji characters from split transaction dialogs
+- `simple_split_dialog.py`: Replaced emoji buttons with text labels
+  - Help dialog content converted to plain text with proper headings
+  - Status messages cleaned of emoji prefixes
+  - Error/success message boxes use standard titles
+- `split_transaction_frame.py`: Professional text-only button labels
+  - Action buttons: View Details, Calculator, Split Transactions Table, Refresh
+  - Close buttons and column headers cleaned up
+  - Edit Split button uses text instead of pencil emoji
+
+**IMPROVED: Grouped Category Selection in Split Line Dialog**
+- Categories now organized by type: Income, Expense, Balance Sheet
+- Group headers for easy navigation when scrolling through categories
+- Fuzzy search with intelligent scoring:
+  - Exact matches ranked highest
+  - Prefix matches prioritized
+  - Substring and word-boundary matches supported
+  - Character sequence matching for typos
+- Type-ahead filtering updates dropdown in real-time
+- Headers automatically skipped when selected
+- "+" New button for quick category creation
+- Same implementation as Smart Categorization dialog for consistency
+
+**Technical Changes**
+- Added `_build_grouped_category_cache()` method for category organization
+- Added `_fuzzy_match_score()` for search ranking
+- Added `_filter_categories_by_text()` for type-ahead filtering
+- Added `_on_grouped_category_keypress()`, `_on_grouped_category_selected()`, `_on_grouped_category_focus()` event handlers
+- Category cache rebuilt when new categories are created
+
+**Files Modified**:
+- `view/company_frame.py` - Fixed dual pattern SPLIT detection
+- `view/simple_split_dialog.py` - Emoji removal, grouped category selection
+- `view/split_transaction_frame.py` - Emoji removal from buttons and headers
+
+---
+
 ## January 25, 2026 - Version 3.33.7
 
 ### Transaction Table Improvements

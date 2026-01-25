@@ -1327,7 +1327,8 @@ class CompanyFrame(ResponsiveFrame):
                 description = transaction.get('description', '')
 
                 # Check if this is a split transaction and enhance display
-                if "(SPLIT)" in description:
+                # Check both patterns: "(SPLIT)" for edited transactions, "Split:" for new splits
+                if "(SPLIT)" in description or description.startswith("Split:"):
                     # Get split transaction details for better display
                     try:
                         from model.split_transaction import SplitTransaction
@@ -1418,9 +1419,14 @@ class CompanyFrame(ResponsiveFrame):
                 # Get description and clean it for display
                 description = transaction.get('description', '')
                 is_split_transaction = False
-                # Handle (SPLIT) marker - remove it and prepend "SPLIT " to notes
+                # Handle split markers - both "(SPLIT)" and "Split:" prefix
                 if "(SPLIT)" in description:
                     description = description.replace(" (SPLIT)", "").replace("(SPLIT)", "").strip()
+                    description = f"SPLIT {description}"
+                    is_split_transaction = True
+                elif description.startswith("Split:"):
+                    # Remove "Split:" prefix and prepend "SPLIT " for consistent display
+                    description = description[6:].strip()  # Remove "Split:" (6 chars)
                     description = f"SPLIT {description}"
                     is_split_transaction = True
 

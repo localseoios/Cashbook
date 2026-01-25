@@ -58,7 +58,7 @@ class SplitTransactionFrame(ttk.Frame):
 
         # Close button
         if self.close_callback:
-            close_btn = ttk.Button(header_frame, text="✕ Close",
+            close_btn = ttk.Button(header_frame, text="Close",
                                   command=self.close_callback, bootstyle=DANGER)
             close_btn.grid(row=0, column=1, sticky="e")
         
@@ -124,22 +124,22 @@ class SplitTransactionFrame(ttk.Frame):
                                      command=self.delete_selected_split, bootstyle=DANGER)
         delete_split_btn.pack(side="left", padx=(0, 10))
         
-        view_details_btn = ttk.Button(action_frame, text="📋 View Details",
+        view_details_btn = ttk.Button(action_frame, text="View Details",
                                      command=self.view_split_details, bootstyle=INFO)
         view_details_btn.pack(side="left", padx=(0, 10))
 
         # Calculator button
-        calc_btn = ttk.Button(action_frame, text="🧮 Calculator",
+        calc_btn = ttk.Button(action_frame, text="Calculator",
                              command=self.open_calculator, bootstyle=WARNING)
         calc_btn.pack(side="left", padx=(0, 10))
 
         # Split transactions table view button
-        table_btn = ttk.Button(action_frame, text="📊 Split Transactions Table",
+        table_btn = ttk.Button(action_frame, text="Split Transactions Table",
                               command=self.view_split_transactions_table, bootstyle=INFO)
         table_btn.pack(side="left", padx=(0, 10))
 
         # Refresh button on the right
-        refresh_btn = ttk.Button(action_frame, text="🔄 Refresh",
+        refresh_btn = ttk.Button(action_frame, text="Refresh",
                                 command=self.load_split_transactions, bootstyle=SECONDARY)
         refresh_btn.pack(side="right")
         
@@ -395,12 +395,12 @@ class SplitTransactionFrame(ttk.Frame):
             ttk.Label(header_frame, text=f"Split Transaction Details - ID {split_id}",
                      font=("Segoe UI", 14, "bold")).pack(side="left")
 
-            close_btn = ttk.Button(header_frame, text="✕ Close",
+            close_btn = ttk.Button(header_frame, text="Close",
                                   command=details_dialog.destroy, bootstyle=DANGER)
             close_btn.pack(side="right")
 
             # Transaction details in a modern layout
-            details_frame = ttk.Labelframe(main_frame, text="📋 Transaction Information", padding=15)
+            details_frame = ttk.Labelframe(main_frame, text="Transaction Information", padding=15)
             details_frame.pack(fill="x", pady=(0, 15))
 
             # Create a grid layout for details
@@ -435,7 +435,7 @@ class SplitTransactionFrame(ttk.Frame):
             desc_label.grid(row=3, column=1, columnspan=3, sticky="w", pady=(10, 2))
             
             # Split lines with enhanced display
-            lines_frame = ttk.Labelframe(main_frame, text="🔀 Split Lines Details", padding=15)
+            lines_frame = ttk.Labelframe(main_frame, text="Split Lines Details", padding=15)
             lines_frame.pack(fill="both", expand=True, pady=(0, 15))
 
             # Treeview for lines with modern styling
@@ -443,12 +443,12 @@ class SplitTransactionFrame(ttk.Frame):
             lines_tree = ttk.Treeview(lines_frame, columns=lines_columns, show="headings",
                                      height=8, style="Modern.Treeview")
 
-            # Configure headers with icons
-            lines_tree.heading("category", text="📂 Category", anchor="w")
-            lines_tree.heading("amount", text="💰 Amount", anchor="e")
-            lines_tree.heading("percentage", text="📊 Percentage", anchor="e")
-            lines_tree.heading("type", text="🔄 Type", anchor="center")
-            lines_tree.heading("description", text="📝 Description", anchor="w")
+            # Configure headers
+            lines_tree.heading("category", text="Category", anchor="w")
+            lines_tree.heading("amount", text="Amount", anchor="e")
+            lines_tree.heading("percentage", text="Percentage", anchor="e")
+            lines_tree.heading("type", text="Type", anchor="center")
+            lines_tree.heading("description", text="Description", anchor="w")
 
             # Configure columns
             lines_tree.column("category", width=180, anchor="w", stretch=True)
@@ -506,7 +506,7 @@ class SplitTransactionFrame(ttk.Frame):
             button_frame = ttk.Frame(main_frame)
             button_frame.pack(fill="x")
 
-            edit_btn = ttk.Button(button_frame, text="✏️ Edit Split",
+            edit_btn = ttk.Button(button_frame, text="Edit Split",
                                  command=lambda: self.edit_split_from_details(split_id, details_dialog),
                                  bootstyle=PRIMARY)
             edit_btn.pack(side="left", padx=(0, 10))
@@ -556,7 +556,7 @@ class SplitTransactionFrame(ttk.Frame):
             ttk.Label(header_frame, text="Split Transactions - Detailed View",
                      font=("Segoe UI", 14, "bold")).pack(side="left")
 
-            close_btn = ttk.Button(header_frame, text="✕ Close",
+            close_btn = ttk.Button(header_frame, text="Close",
                                   command=split_dialog.destroy, bootstyle=DANGER)
             close_btn.pack(side="right")
 
@@ -571,16 +571,16 @@ class SplitTransactionFrame(ttk.Frame):
                                      style="Modern.Treeview")
 
             # Configure columns for split transactions
-            split_tree.heading("split_id", text="🆔 Split ID", anchor="center")
-            split_tree.heading("date", text="📅 Date", anchor="center")
-            split_tree.heading("description", text="📝 Description", anchor="w")
-            split_tree.heading("total_amount", text="💰 Total Amount", anchor="e")
-            split_tree.heading("account", text="🏦 Account", anchor="w")
-            split_tree.heading("type", text="🔄 Type", anchor="center")
-            split_tree.heading("lines_count", text="📊 Lines", anchor="center")
-            split_tree.heading("categories", text="📂 Categories", anchor="w")
-            split_tree.heading("created_date", text="📅 Created", anchor="center")
-            split_tree.heading("status", text="✅ Status", anchor="center")
+            split_tree.heading("split_id", text="Split ID", anchor="center")
+            split_tree.heading("date", text="Date", anchor="center")
+            split_tree.heading("description", text="Description", anchor="w")
+            split_tree.heading("total_amount", text="Total Amount", anchor="e")
+            split_tree.heading("account", text="Account", anchor="w")
+            split_tree.heading("type", text="Type", anchor="center")
+            split_tree.heading("lines_count", text="Lines", anchor="center")
+            split_tree.heading("categories", text="Categories", anchor="w")
+            split_tree.heading("created_date", text="Created", anchor="center")
+            split_tree.heading("status", text="Status", anchor="center")
 
             split_tree.column("split_id", width=80, anchor="center", stretch=False)
             split_tree.column("date", width=120, anchor="center", stretch=False)
