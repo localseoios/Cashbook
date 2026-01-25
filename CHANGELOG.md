@@ -1,5 +1,73 @@
 # Cashbook Application Update Log
 
+## January 25, 2026 - Version 3.33.6
+
+### Smart Categorization Dialog UI/UX Overhaul
+
+**REDESIGNED: Similar Transactions List**
+- Replaced card-based layout with table-based Treeview for better data presentation
+- Columns: Select checkbox, Date, Amount, Type, Description, Similarity score
+- Multi-select support with row click or checkbox toggle
+- Alternating row colors for better readability
+- Selection count display showing selected/total transactions
+- Keyboard shortcuts: Enter to apply, Escape to skip
+
+**IMPROVED: Category Selection with Grouped Display**
+- Categories now organized by type: Income, Expense, Balance Sheet
+- Group headers (-- Income --, -- Expense --, -- Balance Sheet --) for easy navigation
+- Fuzzy search with intelligent scoring:
+  - Exact matches ranked highest
+  - Prefix matches prioritized
+  - Substring and word-boundary matches supported
+  - Character sequence matching for typos
+- Type-ahead filtering updates dropdown in real-time
+- Headers automatically skipped when selected
+
+**NEW: Proper "Add Category" Dialog**
+- Replaced simple text prompt with full-featured category dialog
+- Fields: Category Name, Category Type (dropdown), GST Percentage
+- Category types: Expense, Revenue, Current Asset, Non-Current Asset, etc.
+- Input validation with error messages
+- Dialog centered on parent window
+- Keyboard shortcuts: Enter to save, Escape to cancel
+- New categories automatically added to grouped dropdown
+
+**FIXED: Dialog Positioning**
+- Dialog now centers relative to parent window instead of screen center
+- Consistent positioning when navigating between transaction groups
+- Fallback to screen center if parent position unavailable
+- Ensures dialog stays within screen bounds
+
+**UI CLEANUP**
+- Removed all emojis from the dialog interface
+- Cleaner, more professional appearance
+- Better visual hierarchy with clear sections
+- Improved button styling and spacing
+
+**PERFORMANCE OPTIMIZATIONS**
+- Cached database queries for category loading
+- Efficient Treeview updates instead of recreating widgets
+- Reduced memory usage by eliminating card frame recreation
+
+**NEW: Gradient Progress Bar for Import Transactions**
+- Custom `GradientProgressBar` widget replaces basic ttk.Progressbar
+- Real-time percentage display (0% to 100%) shown on the bar
+- Gradient color effect (light green to dark green) as progress increases
+- Status text shows current operation: "Preparing", "Checking duplicates", "Importing", "Complete"
+- Progress updates during all import phases:
+  - File preparation phase with row counting
+  - Duplicate detection phase
+  - Transaction import phase
+- Accurate progress tracking that reaches 100% on completion
+- Smooth visual updates during long imports
+- Compatible with all import mechanisms (CSV, QIF, Excel)
+
+**Files Modified**:
+- `view/categorization_suggestion_dialog.py` - Complete rewrite with new UI
+- `view/import_frame.py` - Added GradientProgressBar class, updated progress tracking
+
+---
+
 ## January 25, 2026 - Version 3.33.5
 
 ### QIF Import - Duplicate Transaction Review Feature

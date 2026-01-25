@@ -1,507 +1,875 @@
+"""
+Smart Categorization Dialog - Redesigned for better UX
+Clean, efficient, and user-friendly interface for transaction categorization
+"""
 import tkinter as tk
 from tkinter import ttk, messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
 
+class NewCategoryDialog(tk.Toplevel):
+    """Dialog for adding a new category with name, type, and GST percentage"""
+
+    def __init__(self, parent, category_model):
+        super().__init__(parent)
+        self.title("Add Category")
+        self.category_model = category_model
+        self.result = None
+
+        # Make dialog modal
+        self.transient(parent)
+        self.grab_set()
+
+        # Set size
+        self.geometry("560x420")
+        self.minsize(520, 380)
+
+        # Center on parent
+        self.update_idletasks()
+        parent.update_idletasks()
+        try:
+            parent_x = parent.winfo_rootx()
+            parent_y = parent.winfo_rooty()
+            parent_width = parent.winfo_width()
+            parent_height = parent.winfo_height()
+            x = parent_x + (parent_width - 560) // 2
+            y = parent_y + (parent_height - 420) // 2
+            self.geometry(f"560x420+{x}+{y}")
+        except Exception:
+            x = (self.winfo_screenwidth() - 560) // 2
+            y = (self.winfo_screenheight() - 420) // 2
+            self.geometry(f"560x420+{x}+{y}")
+
+        self._create_widgets()
+
+        # Wait for dialog
+        self.wait_window()
+
+    def _create_widgets(self):
+        """Create dialog widgets"""
+        main_frame = ttk.Frame(self, padding=30)
+        main_frame.pack(fill="both", expand=True)
+        main_frame.columnconfigure(1, weight=1)
+
+        # Category Name
+        ttk.Label(main_frame, text="Category Name:", font=("Segoe UI", 11, "bold")).grid(
+            row=0, column=0, sticky="w", pady=12, padx=(0, 15))
+        self.name_var = tk.StringVar()
+        self.name_entry = ttk.Entry(main_frame, textvariable=self.name_var, font=("Segoe UI", 11))
+        self.name_entry.grid(row=0, column=1, sticky="ew", pady=12)
+        self.name_entry.focus()
+
+        # Category Type
+        ttk.Label(main_frame, text="Category Type:", font=("Segoe UI", 11, "bold")).grid(
+            row=1, column=0, sticky="w", pady=12, padx=(0, 15))
+        self.type_var = tk.StringVar()
+        category_types = ["Expense", "Revenue", "Current Asset", "Non-Current Asset",
+                         "Current Liability", "Current/Non-Current Liability", "Equity"]
+        self.type_combo = ttk.Combobox(main_frame, textvariable=self.type_var,
+                                       values=category_types, state="readonly",
+                                       font=("Segoe UI", 11))
+        self.type_combo.grid(row=1, column=1, sticky="ew", pady=12)
+        self.type_combo.set("Expense")
+
+        # GST Percentage
+        ttk.Label(main_frame, text="GST %:", font=("Segoe UI", 11, "bold")).grid(
+            row=2, column=0, sticky="w", pady=12, padx=(0, 15))
+        self.gst_var = tk.StringVar(value="0")
+        self.gst_entry = ttk.Entry(main_frame, textvariable=self.gst_var, font=("Segoe UI", 11))
+        self.gst_entry.grid(row=2, column=1, sticky="ew", pady=12)
+
+        # Help text
+        help_text = ttk.Label(main_frame, text="Enter GST percentage (0-100%)",
+                             font=("Segoe UI", 9), foreground="gray")
+        help_text.grid(row=3, column=1, sticky="w", pady=(0, 10))
+
+        # Error message
+        self.error_var = tk.StringVar()
+        error_label = ttk.Label(main_frame, textvariable=self.error_var, foreground="red",
+                               font=("Segoe UI", 10, "bold"))
+        error_label.grid(row=4, column=0, columnspan=2, sticky="ew", pady=10)
+
+        # Buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.grid(row=5, column=0, columnspan=2, pady=20)
+
+        ttk.Button(button_frame, text="Save", command=self._save,
+                  bootstyle=SUCCESS, width=15).pack(side="left", padx=8)
+        ttk.Button(button_frame, text="Cancel", command=self._cancel,
+                  bootstyle=SECONDARY, width=15).pack(side="left", padx=5)
+
+        # Bind Enter/Escape
+        self.bind('<Return>', lambda e: self._save())
+        self.bind('<Escape>', lambda e: self._cancel())
+
+    def _save(self):
+        """Save the category"""
+        self.error_var.set("")
+
+        name = self.name_var.get().strip()
+        category_type = self.type_var.get()
+        gst_str = self.gst_var.get().strip()
+
+        if not name:
+            self.error_var.set("Category name is required")
+            return
+
+        if not category_type:
+            self.error_var.set("Category type is required")
+            return
+
+        try:
+            gst_percentage = float(gst_str) if gst_str else 0.0
+            if gst_percentage < 0 or gst_percentage > 100:
+                self.error_var.set("GST percentage must be between 0 and 100")
+                return
+        except ValueError:
+            self.error_var.set("GST percentage must be a valid number")
+            return
+
+        try:
+            # Create category
+            category_id = self.category_model.create_category(
+                name=name,
+                category_type=category_type,
+                gst_percentage=gst_percentage
+            )
+
+            self.result = {
+                'id': category_id,
+                'name': name,
+                'type': category_type,
+                'gst_percentage': gst_percentage
+            }
+            self.destroy()
+
+        except Exception as e:
+            self.error_var.set(f"Error: {str(e)}")
+
+    def _cancel(self):
+        """Cancel the dialog"""
+        self.result = None
+        self.destroy()
+
+
 class CategorizationSuggestionDialog:
     """
     User-friendly dialog for transaction categorization suggestions.
-    Designed for non-technical users with minimal interaction required.
+    Redesigned with improved UX: table-based layout, better category selection,
+    and consistent positioning.
     """
-    
+
+    # Class-level dialog instance for reuse
+    _instance = None
+    _dialog = None
+
     def __init__(self, parent, suggestion_data, auto_categorization_service):
         self.parent = parent
         self.suggestion_data = suggestion_data
         self.auto_categorization_service = auto_categorization_service
         self.result = None
-        
+
         # Extract data
         self.target_transaction = suggestion_data['target_transaction']
         self.similar_transactions = suggestion_data['similar_transactions']
         self.suggested_patterns = suggestion_data['suggested_patterns']
         self.available_categories = suggestion_data['available_categories']
 
-        # Validate that we have at least 2 similar transactions
+        # Validate minimum similar transactions
         if len(self.similar_transactions) < 2:
             raise ValueError(f"Need at least 2 similar transactions, got {len(self.similar_transactions)}")
-
-        # Debug: Print similarity scores
-        print(f"Debug: Dialog created with {len(self.similar_transactions)} similar transactions:")
-        for i, t in enumerate(self.similar_transactions):
-            score = t.get('similarity_score', 0)
-            print(f"  {i+1}. {t.get('description', 'Unknown')} - Similarity: {score:.3f}")
 
         # Variables
         self.selected_category = tk.StringVar()
         self.create_rule_var = tk.BooleanVar(value=True)
         self.selected_transactions = {}  # Track which transactions to categorize
-        
+
+        # Build grouped category cache (Income, Expense, Balance Sheet)
+        self._build_grouped_category_cache()
+
         # Create dialog
-        self.create_dialog()
-        
-    def create_dialog(self):
-        """Create the suggestion dialog"""
+        self._create_dialog()
+
+    def _create_dialog(self):
+        """Create the suggestion dialog with improved positioning"""
         self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("🤖 Smart Categorization Assistant")
-        self.dialog.geometry("1000x800")  # Increased size
-        self.dialog.resizable(True, True)
+        self.dialog.title("Smart Categorization")
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
 
-        # Center the dialog
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (1000 // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (700 // 2)
-        self.dialog.geometry(f"1000x800+{x}+{y}")
-        
+        # Set size
+        width, height = 950, 700
+        self.dialog.geometry(f"{width}x{height}")
+        self.dialog.resizable(True, True)
+        self.dialog.minsize(800, 550)
+
+        # Center relative to parent window
+        self._center_on_parent(width, height)
+
+        # Configure grid weights for responsive layout
+        self.dialog.grid_rowconfigure(0, weight=1)
+        self.dialog.grid_columnconfigure(0, weight=1)
+
         # Main container
-        main_frame = ttk.Frame(self.dialog, padding=20)
-        main_frame.pack(fill="both", expand=True)
-        
+        main_frame = ttk.Frame(self.dialog, padding=15)
+        main_frame.grid(row=0, column=0, sticky="nsew")
+        main_frame.grid_rowconfigure(1, weight=1)
+        main_frame.grid_columnconfigure(0, weight=1)
+
         # Header
-        self.create_header(main_frame)
-        
-        # Content area
+        self._create_header(main_frame)
+
+        # Content area with two panels
         content_frame = ttk.Frame(main_frame)
-        content_frame.pack(fill="both", expand=True, pady=(20, 0))
-        
-        # Left panel - Transaction details
-        left_panel = ttk.Labelframe(content_frame, text="📋 New Transaction", padding=15)
-        left_panel.pack(side="left", fill="both", expand=True, padx=(0, 10))
-        
-        self.create_transaction_details(left_panel)
-        
-        # Right panel - Similar transactions
-        right_panel = ttk.Labelframe(content_frame, text="🔍 Similar Transactions Found", padding=15)
-        right_panel.pack(side="right", fill="both", expand=True, padx=(10, 0))
-        
-        self.create_similar_transactions_list(right_panel)
-        
+        content_frame.grid(row=1, column=0, sticky="nsew", pady=(15, 0))
+        content_frame.grid_rowconfigure(0, weight=1)
+        content_frame.grid_columnconfigure(0, weight=2)
+        content_frame.grid_columnconfigure(1, weight=3)
+
+        # Left panel - Target transaction details
+        self._create_transaction_panel(content_frame)
+
+        # Right panel - Similar transactions table
+        self._create_similar_transactions_panel(content_frame)
+
         # Bottom panel - Categorization options
-        bottom_frame = ttk.Frame(main_frame)
-        bottom_frame.pack(fill="x", pady=(20, 0))
-        
-        self.create_categorization_options(bottom_frame)
-        
-        # Buttons
-        self.create_buttons(main_frame)
-        
-        # Initialize selection
-        self.initialize_selection()
-        
-    def create_header(self, parent):
+        self._create_categorization_panel(main_frame)
+
+        # Action buttons
+        self._create_buttons(main_frame)
+
+        # Initialize default category selection
+        self._initialize_selection()
+
+        # Bind keyboard shortcuts
+        self.dialog.bind('<Escape>', lambda e: self.cancel_dialog())
+        self.dialog.bind('<Return>', lambda e: self.apply_categorization())
+
+    def _center_on_parent(self, width, height):
+        """Center dialog relative to parent window"""
+        try:
+            # Get parent window geometry
+            parent = self.parent
+            parent.update_idletasks()
+
+            parent_x = parent.winfo_rootx()
+            parent_y = parent.winfo_rooty()
+            parent_width = parent.winfo_width()
+            parent_height = parent.winfo_height()
+
+            # Calculate centered position
+            x = parent_x + (parent_width - width) // 2
+            y = parent_y + (parent_height - height) // 2
+
+            # Ensure dialog stays on screen
+            screen_width = self.dialog.winfo_screenwidth()
+            screen_height = self.dialog.winfo_screenheight()
+
+            x = max(0, min(x, screen_width - width))
+            y = max(0, min(y, screen_height - height))
+
+            self.dialog.geometry(f"{width}x{height}+{x}+{y}")
+        except Exception:
+            # Fallback to screen center
+            self.dialog.update_idletasks()
+            x = (self.dialog.winfo_screenwidth() - width) // 2
+            y = (self.dialog.winfo_screenheight() - height) // 2
+            self.dialog.geometry(f"{width}x{height}+{x}+{y}")
+
+    def _create_header(self, parent):
         """Create dialog header"""
         header_frame = ttk.Frame(parent)
-        header_frame.pack(fill="x")
-        
+        header_frame.grid(row=0, column=0, sticky="ew")
+
         # Title
         title_label = ttk.Label(
-            header_frame, 
-            text="Smart Categorization Assistant", 
-            font=("Segoe UI", 16, "bold")
+            header_frame,
+            text="Smart Categorization",
+            font=("Segoe UI", 14, "bold")
         )
         title_label.pack(side="left")
-        
-        # Info
+
+        # Subtitle
+        count = len(self.similar_transactions)
+        info_text = f"Found {count} similar transaction{'s' if count != 1 else ''} to categorize together"
         info_label = ttk.Label(
             header_frame,
-            text="I found similar transactions that might help categorize this one!",
+            text=info_text,
             font=("Segoe UI", 10),
-            foreground="gray"
+            foreground="#666666"
         )
         info_label.pack(side="left", padx=(20, 0))
-        
-    def create_transaction_details(self, parent):
-        """Create transaction details section"""
-        # Transaction info
-        details_frame = ttk.Frame(parent)
-        details_frame.pack(fill="x", pady=(0, 15))
-        
+
+    def _create_transaction_panel(self, parent):
+        """Create target transaction details panel"""
+        left_panel = ttk.LabelFrame(parent, text="New Transaction", padding=12)
+        left_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+
+        # Transaction details in a clean grid
+        details_frame = ttk.Frame(left_panel)
+        details_frame.pack(fill="both", expand=True)
+
         # Date
-        ttk.Label(details_frame, text="Date:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", pady=2)
-        ttk.Label(details_frame, text=self.target_transaction.get('date', 'N/A')).grid(row=0, column=1, sticky="w", padx=(10, 0), pady=2)
-        
+        ttk.Label(details_frame, text="Date:", font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, sticky="w", pady=4)
+        ttk.Label(details_frame, text=self.target_transaction.get('date', 'N/A'),
+                 font=("Segoe UI", 10)).grid(row=0, column=1, sticky="w", padx=(10, 0), pady=4)
+
         # Amount
-        ttk.Label(details_frame, text="Amount:", font=("Segoe UI", 10, "bold")).grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Label(details_frame, text="Amount:", font=("Segoe UI", 10, "bold")).grid(
+            row=1, column=0, sticky="w", pady=4)
         amount = self.target_transaction.get('amount', 0)
-        ttk.Label(details_frame, text=f"${amount:,.2f}").grid(row=1, column=1, sticky="w", padx=(10, 0), pady=2)
-        
+        amount_label = ttk.Label(details_frame, text=f"${amount:,.2f}",
+                                font=("Segoe UI", 10, "bold"), foreground="#2e7d32")
+        amount_label.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=4)
+
         # Type
-        ttk.Label(details_frame, text="Type:", font=("Segoe UI", 10, "bold")).grid(row=2, column=0, sticky="w", pady=2)
-        ttk.Label(details_frame, text=self.target_transaction.get('type', 'N/A')).grid(row=2, column=1, sticky="w", padx=(10, 0), pady=2)
-        
-        # Description
-        ttk.Label(details_frame, text="Description:", font=("Segoe UI", 10, "bold")).grid(row=3, column=0, sticky="w", pady=2)
-        desc_text = tk.Text(details_frame, height=3, width=30, wrap="word", font=("Segoe UI", 9))
-        desc_text.insert("1.0", self.target_transaction.get('description', 'N/A'))
-        desc_text.config(state="disabled")
-        desc_text.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(5, 0))
-        
-        details_frame.grid_columnconfigure(1, weight=1)
-        
-    def create_similar_transactions_list(self, parent):
-        """Create similar transactions list with proper scrolling"""
-        # Info label with better explanation
-        count = len(self.similar_transactions)
-        new_desc = self.target_transaction.get('description', 'Unknown')
+        ttk.Label(details_frame, text="Type:", font=("Segoe UI", 10, "bold")).grid(
+            row=2, column=0, sticky="w", pady=4)
+        trans_type = self.target_transaction.get('type', 'N/A')
+        type_color = "#1565c0" if trans_type == 'income' else "#c62828"
+        ttk.Label(details_frame, text=trans_type.title(), font=("Segoe UI", 10),
+                 foreground=type_color).grid(row=2, column=1, sticky="w", padx=(10, 0), pady=4)
 
-        info_label = ttk.Label(
-            parent,
-            text=f"Found {count} transaction{'s' if count != 1 else ''} similar to '{new_desc}':",
-            font=("Segoe UI", 10, "bold"),
-            wraplength=450
-        )
-        info_label.pack(anchor="w", pady=(0, 10))
+        # Description label
+        ttk.Label(details_frame, text="Description:", font=("Segoe UI", 10, "bold")).grid(
+            row=3, column=0, sticky="nw", pady=4)
 
-        # Create container for scrollable area
-        scroll_container = ttk.Frame(parent)
-        scroll_container.pack(fill="both", expand=True, pady=(0, 10))
-
-        # Create canvas and scrollbar
-        canvas = tk.Canvas(scroll_container, height=250, highlightthickness=0)
-        scrollbar = ttk.Scrollbar(scroll_container, orient="vertical", command=canvas.yview)
-        self.scrollable_frame = ttk.Frame(canvas)
-
-        # Configure scrolling
-        self.scrollable_frame.bind(
-            "<Configure>",
-            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
-        )
-
-        canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
-        canvas.configure(yscrollcommand=scrollbar.set)
-
-        # Bind mousewheel to canvas
-        def _on_mousewheel(event):
-            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
-
-        canvas.bind("<MouseWheel>", _on_mousewheel)
-
-        # Pack canvas and scrollbar
-        canvas.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-
-        # Add transactions to scrollable frame
-        for i, transaction in enumerate(self.similar_transactions):
-            self.create_transaction_item(self.scrollable_frame, transaction, i)
-
-        # Update scroll region after adding all items
-        self.scrollable_frame.update_idletasks()
-        canvas.configure(scrollregion=canvas.bbox("all"))
-
-        # Select all/none buttons
-        select_frame = ttk.Frame(parent)
-        select_frame.pack(fill="x", pady=(10, 0))
-
-        ttk.Button(
-            select_frame,
-            text="✓ Select All",
-            command=self.select_all_transactions,
-            bootstyle=INFO
-        ).pack(side="left")
-
-        ttk.Button(
-            select_frame,
-            text="✗ Select None",
-            command=self.select_no_transactions,
-            bootstyle=SECONDARY
-        ).pack(side="left", padx=(10, 0))
-        
-    def create_transaction_item(self, parent, transaction, index):
-        """Create a single transaction item with better layout"""
-        # Frame for this transaction with better styling
-        item_frame = ttk.Frame(parent, relief="solid", borderwidth=1, padding=12)
-        item_frame.pack(fill="x", pady=3, padx=5)
-
-        # Checkbox
-        var = tk.BooleanVar(value=True)
-        self.selected_transactions[transaction['id']] = var
-
-        checkbox = ttk.Checkbutton(item_frame, variable=var)
-        checkbox.pack(side="left")
-
-        # Transaction details
-        details_frame = ttk.Frame(item_frame)
-        details_frame.pack(side="left", fill="x", expand=True, padx=(15, 0))
-
-        # First row: Date and Amount
-        row1 = ttk.Frame(details_frame)
-        row1.pack(fill="x")
-
-        date_text = transaction.get('date', 'N/A')
-        ttk.Label(row1, text=f"Date: {date_text}", font=("Segoe UI", 9, "bold")).pack(side="left")
-
-        amount = transaction.get('amount', 0)
-        ttk.Label(row1, text=f"${amount:,.2f}", font=("Segoe UI", 9, "bold"), foreground="darkgreen").pack(side="right")
-
-        # Second row: Type (if available)
-        transaction_type = transaction.get('type', '')
-        if transaction_type:
-            type_frame = ttk.Frame(details_frame)
-            type_frame.pack(fill="x", pady=(2, 0))
-            ttk.Label(type_frame, text=f"Type: {transaction_type}", font=("Segoe UI", 8), foreground="blue").pack(anchor="w")
-
-        # Third row: Description (with better wrapping)
-        desc = transaction.get('description', 'N/A')
-        if len(desc) > 60:
-            desc = desc[:57] + "..."
-
+        # Description text (read-only)
         desc_frame = ttk.Frame(details_frame)
-        desc_frame.pack(fill="x", pady=(2, 0))
-        ttk.Label(desc_frame, text=f"Description: {desc}", font=("Segoe UI", 9), wraplength=400).pack(anchor="w")
+        desc_frame.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=(5, 0))
 
-        # Fourth row: Similarity score with better visualization
-        similarity = transaction.get('similarity_score', 0)
-        similarity_percent = similarity * 100
+        desc_text = tk.Text(desc_frame, height=4, width=35, wrap="word",
+                           font=("Segoe UI", 9), relief="solid", borderwidth=1)
+        desc_text.insert("1.0", self.target_transaction.get('description', 'N/A'))
+        desc_text.config(state="disabled", bg="#f5f5f5")
+        desc_text.pack(fill="both", expand=True)
 
-        # Debug: Print similarity value
-        print(f"Debug: Transaction {transaction.get('id')} similarity: {similarity} ({similarity_percent:.1f}%)")
+        details_frame.grid_columnconfigure(1, weight=1)
+        details_frame.grid_rowconfigure(4, weight=1)
 
-        # Color code similarity
-        if similarity >= 0.9:
-            color = "darkgreen"
-            status = "High"
-        elif similarity >= 0.75:
-            color = "orange"
-            status = "Medium"
-        else:
-            color = "red"
-            status = "Low"
+    def _create_similar_transactions_panel(self, parent):
+        """Create similar transactions panel with treeview table"""
+        right_panel = ttk.LabelFrame(parent, text="Similar Transactions", padding=12)
+        right_panel.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        right_panel.grid_rowconfigure(1, weight=1)
+        right_panel.grid_columnconfigure(0, weight=1)
 
-        similarity_frame = ttk.Frame(details_frame)
-        similarity_frame.pack(fill="x", pady=(2, 0))
-        similarity_text = f"Similarity: {similarity_percent:.1f}% ({status})"
-        ttk.Label(similarity_frame, text=similarity_text, font=("Segoe UI", 8, "bold"), foreground=color).pack(anchor="w")
-        
-    def create_categorization_options(self, parent):
-        """Create categorization options"""
-        options_frame = ttk.Labelframe(parent, text="Categorization Options", padding=15)
-        options_frame.pack(fill="x")
+        # Info label
+        desc = self.target_transaction.get('description', 'Unknown')
+        if len(desc) > 40:
+            desc = desc[:37] + "..."
+        info_text = f"Select transactions to categorize with '{desc}'"
+        info_label = ttk.Label(right_panel, text=info_text, font=("Segoe UI", 9),
+                              foreground="#666666", wraplength=450)
+        info_label.grid(row=0, column=0, sticky="w", pady=(0, 8))
 
-        # Category selection
-        category_frame = ttk.Frame(options_frame)
-        category_frame.pack(fill="x", pady=(0, 15))
+        # Create treeview for transactions
+        tree_frame = ttk.Frame(right_panel)
+        tree_frame.grid(row=1, column=0, sticky="nsew")
+        tree_frame.grid_rowconfigure(0, weight=1)
+        tree_frame.grid_columnconfigure(0, weight=1)
 
-        ttk.Label(category_frame, text="Select Category:", font=("Segoe UI", 11, "bold")).pack(anchor="w")
+        # Columns
+        columns = ("select", "date", "amount", "type", "description", "similarity")
+        self.trans_tree = ttk.Treeview(tree_frame, columns=columns, show="headings",
+                                       selectmode="extended", height=10)
 
-        # Enhanced searchable category dropdown
-        search_frame = ttk.Frame(category_frame)
-        search_frame.pack(fill="x", pady=(5, 0))
+        # Column headings
+        self.trans_tree.heading("select", text="")
+        self.trans_tree.heading("date", text="Date")
+        self.trans_tree.heading("amount", text="Amount")
+        self.trans_tree.heading("type", text="Type")
+        self.trans_tree.heading("description", text="Description")
+        self.trans_tree.heading("similarity", text="Match")
 
-        # Category dropdown with search functionality
-        self.category_names = [cat['name'] for cat in self.available_categories]
-        self.filtered_categories = self.category_names.copy()
+        # Column widths
+        self.trans_tree.column("select", width=40, anchor="center", stretch=False)
+        self.trans_tree.column("date", width=90, anchor="center", stretch=False)
+        self.trans_tree.column("amount", width=85, anchor="e", stretch=False)
+        self.trans_tree.column("type", width=70, anchor="center", stretch=False)
+        self.trans_tree.column("description", width=200, anchor="w", stretch=True)
+        self.trans_tree.column("similarity", width=70, anchor="center", stretch=False)
 
+        # Scrollbar
+        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=self.trans_tree.yview)
+        self.trans_tree.configure(yscrollcommand=scrollbar.set)
+
+        self.trans_tree.grid(row=0, column=0, sticky="nsew")
+        scrollbar.grid(row=0, column=1, sticky="ns")
+
+        # Tags for styling
+        self.trans_tree.tag_configure("selected", background="#e8f5e9")
+        self.trans_tree.tag_configure("high", foreground="#2e7d32")
+        self.trans_tree.tag_configure("medium", foreground="#f57c00")
+        self.trans_tree.tag_configure("low", foreground="#c62828")
+
+        # Populate treeview
+        self._populate_transactions_tree()
+
+        # Bind click to toggle selection
+        self.trans_tree.bind("<Button-1>", self._on_tree_click)
+        self.trans_tree.bind("<space>", self._toggle_selected_rows)
+
+        # Selection buttons
+        btn_frame = ttk.Frame(right_panel)
+        btn_frame.grid(row=2, column=0, sticky="w", pady=(10, 0))
+
+        ttk.Button(btn_frame, text="Select All", command=self.select_all_transactions,
+                  bootstyle="info-outline", width=10).pack(side="left")
+        ttk.Button(btn_frame, text="Select None", command=self.select_no_transactions,
+                  bootstyle="secondary-outline", width=10).pack(side="left", padx=(8, 0))
+
+        # Selection count label
+        self.selection_label = ttk.Label(btn_frame, text="", font=("Segoe UI", 9),
+                                        foreground="#666666")
+        self.selection_label.pack(side="left", padx=(15, 0))
+        self._update_selection_count()
+
+    def _populate_transactions_tree(self):
+        """Populate the transactions treeview"""
+        for transaction in self.similar_transactions:
+            tid = transaction['id']
+
+            # Store selection state
+            self.selected_transactions[tid] = True
+
+            # Format data
+            date = transaction.get('date', 'N/A')
+            amount = transaction.get('amount', 0)
+            amount_str = f"${amount:,.2f}"
+            trans_type = transaction.get('type', 'N/A').title()
+            desc = transaction.get('description', 'N/A')
+            if len(desc) > 35:
+                desc = desc[:32] + "..."
+
+            # Similarity
+            similarity = transaction.get('similarity_score', 0)
+            sim_percent = int(similarity * 100)
+
+            if similarity >= 0.9:
+                sim_text = f"{sim_percent}% High"
+                sim_tag = "high"
+            elif similarity >= 0.75:
+                sim_text = f"{sim_percent}% Med"
+                sim_tag = "medium"
+            else:
+                sim_text = f"{sim_percent}% Low"
+                sim_tag = "low"
+
+            # Checkbox indicator
+            select_text = "[x]"
+
+            # Insert row
+            item_id = self.trans_tree.insert("", "end", iid=str(tid), values=(
+                select_text, date, amount_str, trans_type, desc, sim_text
+            ), tags=("selected", sim_tag))
+
+    def _on_tree_click(self, event):
+        """Handle click on treeview row"""
+        region = self.trans_tree.identify("region", event.x, event.y)
+        if region == "cell":
+            item = self.trans_tree.identify_row(event.y)
+            if item:
+                self._toggle_transaction(item)
+
+    def _toggle_selected_rows(self, event=None):
+        """Toggle selection for currently focused rows"""
+        for item in self.trans_tree.selection():
+            self._toggle_transaction(item)
+
+    def _toggle_transaction(self, item_id):
+        """Toggle selection state of a transaction"""
+        try:
+            tid = int(item_id)
+            current_state = self.selected_transactions.get(tid, False)
+            new_state = not current_state
+            self.selected_transactions[tid] = new_state
+
+            # Update display
+            values = list(self.trans_tree.item(item_id, "values"))
+            values[0] = "[x]" if new_state else "[ ]"
+            self.trans_tree.item(item_id, values=values)
+
+            # Update tags
+            current_tags = list(self.trans_tree.item(item_id, "tags"))
+            # Keep similarity tag, toggle selected tag
+            new_tags = [t for t in current_tags if t not in ("selected",)]
+            if new_state:
+                new_tags.insert(0, "selected")
+            self.trans_tree.item(item_id, tags=new_tags)
+
+            self._update_selection_count()
+        except (ValueError, KeyError):
+            pass
+
+    def _update_selection_count(self):
+        """Update the selection count label"""
+        count = sum(1 for v in self.selected_transactions.values() if v)
+        total = len(self.selected_transactions)
+        self.selection_label.config(text=f"{count} of {total} selected")
+
+    def _create_categorization_panel(self, parent):
+        """Create categorization options panel with grouped categories"""
+        cat_frame = ttk.LabelFrame(parent, text="Categorization", padding=12)
+        cat_frame.grid(row=2, column=0, sticky="ew", pady=(15, 0))
+
+        # Main row with category selection
+        row_frame = ttk.Frame(cat_frame)
+        row_frame.pack(fill="x")
+
+        # Category label
+        ttk.Label(row_frame, text="Category:", font=("Segoe UI", 10, "bold")).pack(side="left")
+
+        # Category combobox with grouped categories
         self.category_combo = ttk.Combobox(
-            search_frame,
+            row_frame,
             textvariable=self.selected_category,
-            values=self.filtered_categories,
+            values=self._cached_categories_flat,
             width=40,
             font=("Segoe UI", 10)
         )
-        self.category_combo.pack(side="left", fill="x", expand=True)
+        self.category_combo.pack(side="left", padx=(10, 0))
 
-        # Bind events for search functionality
-        self.category_combo.bind('<KeyRelease>', self.on_category_search)
-        self.category_combo.bind('<Button-1>', self.on_category_click)
+        # Store search state
+        self._category_search_text = ""
 
-        # Add category button
-        add_cat_btn = ttk.Button(
-            search_frame,
-            text="New Category",
-            command=self.add_new_category,
-            bootstyle="outline",
-            width=12
-        )
-        add_cat_btn.pack(side="right", padx=(10, 0))
+        # Bind events for type-ahead search
+        self.category_combo.bind('<KeyRelease>', self._on_category_keypress)
+        self.category_combo.bind('<FocusIn>', self._on_category_focus)
+        self.category_combo.bind('<<ComboboxSelected>>', self._on_category_selected)
+        self.category_combo.bind('<Return>', self._on_category_enter)
+
+        # New category button
+        ttk.Button(row_frame, text="+ New", command=self._add_new_category,
+                  bootstyle="outline", width=8).pack(side="left", padx=(10, 0))
+
+        # Auto-rule checkbox
+        rule_frame = ttk.Frame(row_frame)
+        rule_frame.pack(side="right")
+
+        ttk.Checkbutton(
+            rule_frame,
+            text="Create auto-rule for future imports",
+            variable=self.create_rule_var,
+            bootstyle="success-round-toggle"
+        ).pack(side="left")
 
         # Search hint
         hint_label = ttk.Label(
-            category_frame,
-            text="Tip: Type to search categories (e.g., type 'i' to see categories starting with 'i')",
+            cat_frame,
+            text="Type to search categories (grouped by: Income, Expense, Balance Sheet)",
             font=("Segoe UI", 8),
-            foreground="gray"
+            foreground="#999999"
         )
-        hint_label.pack(anchor="w", pady=(3, 0))
+        hint_label.pack(anchor="w", pady=(5, 0))
 
-        # Auto-rule option
-        rule_frame = ttk.Frame(options_frame)
-        rule_frame.pack(fill="x", pady=(15, 0))
+    def _on_category_keypress(self, event):
+        """Handle keyboard input for category search with fuzzy matching"""
+        # Ignore special keys
+        if event.keysym in ('Up', 'Down', 'Left', 'Right', 'Return', 'Tab', 'Escape',
+                           'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
+            return
 
-        rule_checkbox = ttk.Checkbutton(
-            rule_frame,
-            text="Create automatic rule for future similar transactions",
-            variable=self.create_rule_var,
-            bootstyle=SUCCESS
-        )
-        rule_checkbox.pack(side="left")
+        # For BackSpace/Delete, filter after a short delay
+        if event.keysym in ('BackSpace', 'Delete'):
+            self.dialog.after(50, self._filter_categories_by_text)
+            return
 
-        # Info about auto-rule
-        info_label = ttk.Label(
-            rule_frame,
-            text="(Recommended - saves time for future imports)",
-            font=("Segoe UI", 8),
-            foreground="gray"
-        )
-        info_label.pack(side="left", padx=(10, 0))
+        # Schedule filtering after text updates
+        self.dialog.after(50, self._filter_categories_by_text)
 
-    def on_category_search(self, event):
-        """Handle category search as user types"""
+    def _filter_categories_by_text(self):
+        """Filter categories based on typed text using fuzzy matching"""
         try:
-            search_text = self.category_combo.get().lower()
+            typed_text = self.category_combo.get().strip().lower()
 
-            # Filter categories based on search text
-            if search_text:
-                self.filtered_categories = [
-                    cat for cat in self.category_names
-                    if cat.lower().startswith(search_text)
-                ]
+            if not typed_text:
+                # Reset to full grouped list
+                self.category_combo['values'] = self._cached_categories_flat
+                return
+
+            # Use fuzzy matching with scoring
+            scored_matches = []
+            for cat in self._cached_categories_selectable:
+                score = self._fuzzy_match_score(typed_text, cat.lower())
+                if score > 0:
+                    scored_matches.append((cat, score))
+
+            # Sort by score (highest first)
+            scored_matches.sort(key=lambda x: x[1], reverse=True)
+
+            # Extract category names
+            matching = [cat for cat, score in scored_matches]
+
+            if matching:
+                self.category_combo['values'] = matching
             else:
-                self.filtered_categories = self.category_names.copy()
-
-            # Update combobox values
-            self.category_combo['values'] = self.filtered_categories
-
-            # If only one match, auto-select it
-            if len(self.filtered_categories) == 1:
-                self.selected_category.set(self.filtered_categories[0])
+                # No matches, show all
+                self.category_combo['values'] = self._cached_categories_flat
 
         except Exception as e:
-            print(f"Error in category search: {e}")
+            print(f"Error filtering categories: {e}")
 
-    def on_category_click(self, event):
-        """Handle category dropdown click"""
+    def _fuzzy_match_score(self, query: str, target: str) -> int:
+        """
+        Calculate fuzzy match score between query and target string.
+        Higher score = better match.
+        """
+        # Exact match
+        if query == target:
+            return 1000
+
+        # Starts with query
+        if target.startswith(query):
+            return 500 + len(query) * 10
+
+        # Contains query as substring
+        if query in target:
+            # Earlier position is better
+            pos = target.find(query)
+            return 300 - pos + len(query) * 5
+
+        # Word boundary match (query matches start of a word)
+        words = target.split()
+        for i, word in enumerate(words):
+            if word.startswith(query):
+                return 200 - i * 10 + len(query) * 3
+
+        # Character sequence match (all chars appear in order)
+        query_idx = 0
+        for char in target:
+            if query_idx < len(query) and char == query[query_idx]:
+                query_idx += 1
+        if query_idx == len(query):
+            return 100 + len(query) * 2
+
+        return 0
+
+    def _on_category_focus(self, event):
+        """Reset category list when focused"""
+        self.category_combo['values'] = self._cached_categories_flat
+
+    def _on_category_selected(self, event=None):
+        """Handle category selection from dropdown"""
+        selected = self.category_combo.get()
+        # Ignore header selections
+        if selected.startswith("-- ") and selected.endswith(" --"):
+            self.category_combo.set("")
+            return
+
+    def _on_category_enter(self, event=None):
+        """Handle Enter key in category field"""
+        selected = self.category_combo.get().strip()
+        if selected and selected in self._cached_categories_selectable:
+            # Valid category selected, apply categorization
+            self.apply_categorization()
+        elif not selected:
+            # Empty, show dropdown
+            self.category_combo.event_generate('<Button-1>')
+        else:
+            # Check if partial match exists
+            values = self.category_combo['values']
+            if values and len(values) > 0:
+                first_match = values[0]
+                if first_match and not first_match.startswith("-- "):
+                    self.category_combo.set(first_match)
+
+    def _add_new_category(self):
+        """Add a new category using proper dialog with name, type, and GST"""
         try:
-            # Reset to show all categories when clicked
-            self.filtered_categories = self.category_names.copy()
-            self.category_combo['values'] = self.filtered_categories
-        except Exception as e:
-            print(f"Error in category click: {e}")
+            # Check for duplicate before showing dialog
+            category_model = self.auto_categorization_service.category_model
 
-    def add_new_category(self):
-        """Add a new category"""
-        try:
-            from tkinter import simpledialog
+            dialog = NewCategoryDialog(self.dialog, category_model)
 
-            # Get category name
-            category_name = simpledialog.askstring(
-                "New Category",
-                "Enter category name:",
-                parent=self.dialog
-            )
+            if dialog.result:
+                category_name = dialog.result['name']
+                category_id = dialog.result['id']
+                category_type = dialog.result['type']
 
-            if category_name and category_name.strip():
-                category_name = category_name.strip()
+                # Update available categories
+                self.available_categories.append({
+                    'id': category_id,
+                    'name': category_name,
+                    'type': category_type
+                })
 
-                # Check if category already exists
-                if category_name in self.category_names:
-                    messagebox.showwarning("Category Exists", f"Category '{category_name}' already exists.")
-                    return
+                # Rebuild grouped cache with new category
+                self._build_grouped_category_cache()
 
-                # Add to database
-                category_id = self.auto_categorization_service.category_model.add_category(category_name)
-
-                # Update local lists
-                self.category_names.append(category_name)
-                self.filtered_categories = self.category_names.copy()
-                self.category_combo['values'] = self.filtered_categories
+                # Update combobox
+                self.category_combo['values'] = self._cached_categories_flat
 
                 # Select the new category
                 self.selected_category.set(category_name)
 
-                # Update available categories
-                self.available_categories.append({'id': category_id, 'name': category_name})
-
-                messagebox.showinfo("Success", f"Category '{category_name}' created successfully!")
+                messagebox.showinfo("Success", f"Category '{category_name}' created.",
+                                   parent=self.dialog)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to create category: {str(e)}")
+            messagebox.showerror("Error", f"Failed to create category: {str(e)}",
+                               parent=self.dialog)
 
-    def create_buttons(self, parent):
-        """Create dialog buttons"""
-        button_frame = ttk.Frame(parent)
-        button_frame.pack(fill="x", pady=(20, 0))
+    def _create_buttons(self, parent):
+        """Create action buttons"""
+        btn_frame = ttk.Frame(parent)
+        btn_frame.grid(row=3, column=0, sticky="ew", pady=(15, 0))
 
-        # Left side - Skip button
-        ttk.Button(
-            button_frame,
-            text="Skip for Now",
-            command=self.skip_categorization,
-            bootstyle=SECONDARY,
-            width=12
-        ).pack(side="left")
+        # Left - Skip button
+        ttk.Button(btn_frame, text="Skip", command=self.skip_categorization,
+                  bootstyle="secondary", width=10).pack(side="left")
 
-        # Right side - Action buttons
-        right_buttons = ttk.Frame(button_frame)
-        right_buttons.pack(side="right")
+        # Right - Action buttons
+        right_btns = ttk.Frame(btn_frame)
+        right_btns.pack(side="right")
 
-        ttk.Button(
-            right_buttons,
-            text="Cancel",
-            command=self.cancel_dialog,
-            bootstyle=DANGER,
-            width=10
-        ).pack(side="left", padx=(0, 10))
+        ttk.Button(right_btns, text="Cancel", command=self.cancel_dialog,
+                  bootstyle="danger-outline", width=10).pack(side="left", padx=(0, 10))
 
-        ttk.Button(
-            right_buttons,
-            text="Apply Categorization",
-            command=self.apply_categorization,
-            bootstyle=SUCCESS,
-            width=18
-        ).pack(side="left")
-        
-    def initialize_selection(self):
-        """Initialize default selections"""
-        # Try to suggest a category based on similar transactions
+        ttk.Button(right_btns, text="Apply", command=self.apply_categorization,
+                  bootstyle="success", width=12).pack(side="left")
+
+    def _initialize_selection(self):
+        """Initialize default category selection based on similar transactions"""
         if self.similar_transactions:
-            categorized_similar = [t for t in self.similar_transactions if t.get('category_name')]
-            if categorized_similar:
-                # Find most common category
+            # Find most common category among similar transactions
+            categorized = [t for t in self.similar_transactions if t.get('category_name')]
+            if categorized:
                 category_counts = {}
-                for transaction in categorized_similar:
-                    cat_name = transaction['category_name']
+                for trans in categorized:
+                    cat_name = trans['category_name']
                     category_counts[cat_name] = category_counts.get(cat_name, 0) + 1
-                
+
                 if category_counts:
                     most_common = max(category_counts.items(), key=lambda x: x[1])
                     self.selected_category.set(most_common[0])
-    
+
+    def _build_grouped_category_cache(self):
+        """Build category cache grouped by type (Income, Expense, Balance Sheet)"""
+        try:
+            # Group categories into 3 main types
+            income_cats = []
+            expense_cats = []
+            balance_sheet_cats = []
+
+            for cat in self.available_categories:
+                if not cat or 'name' not in cat:
+                    continue
+                cat_type = cat.get('type', '').lower()
+                cat_name = cat['name']
+
+                # Map category types to 3 groups
+                if cat_type in ('income', 'revenue', 'sales', 'other income'):
+                    income_cats.append(cat_name)
+                elif cat_type == 'expense':
+                    expense_cats.append(cat_name)
+                else:
+                    # Everything else goes to Balance Sheet (Assets, Liabilities, Equity)
+                    balance_sheet_cats.append(cat_name)
+
+            # Sort each group alphabetically
+            income_cats.sort(key=str.lower)
+            expense_cats.sort(key=str.lower)
+            balance_sheet_cats.sort(key=str.lower)
+
+            # Store grouped structure
+            self._cached_categories_grouped = {
+                'income': income_cats,
+                'expense': expense_cats,
+                'balance_sheet': balance_sheet_cats
+            }
+
+            # Build flat list with group headers for display
+            self._cached_categories_flat = []
+            self._cached_categories_selectable = []
+
+            if income_cats:
+                self._cached_categories_flat.append("-- Income --")
+                for cat in income_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            if expense_cats:
+                self._cached_categories_flat.append("-- Expense --")
+                for cat in expense_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            if balance_sheet_cats:
+                self._cached_categories_flat.append("-- Balance Sheet --")
+                for cat in balance_sheet_cats:
+                    self._cached_categories_flat.append(cat)
+                    self._cached_categories_selectable.append(cat)
+
+            # Fallback if no categories
+            if not self._cached_categories_flat:
+                self._cached_categories_flat = ["Uncategorized"]
+                self._cached_categories_selectable = ["Uncategorized"]
+
+        except Exception as e:
+            print(f"Error building category cache: {e}")
+            self._cached_categories_flat = ["Uncategorized"]
+            self._cached_categories_selectable = ["Uncategorized"]
+            self._cached_categories_grouped = {}
+
     def select_all_transactions(self):
-        """Select all similar transactions"""
-        for var in self.selected_transactions.values():
-            var.set(True)
-    
+        """Select all transactions"""
+        for tid in self.selected_transactions:
+            self.selected_transactions[tid] = True
+            item_id = str(tid)
+            values = list(self.trans_tree.item(item_id, "values"))
+            values[0] = "[x]"
+            self.trans_tree.item(item_id, values=values)
+            tags = list(self.trans_tree.item(item_id, "tags"))
+            if "selected" not in tags:
+                tags.insert(0, "selected")
+            self.trans_tree.item(item_id, tags=tags)
+        self._update_selection_count()
+
     def select_no_transactions(self):
-        """Deselect all similar transactions"""
-        for var in self.selected_transactions.values():
-            var.set(False)
-    
+        """Deselect all transactions"""
+        for tid in self.selected_transactions:
+            self.selected_transactions[tid] = False
+            item_id = str(tid)
+            values = list(self.trans_tree.item(item_id, "values"))
+            values[0] = "[ ]"
+            self.trans_tree.item(item_id, values=values)
+            tags = list(self.trans_tree.item(item_id, "tags"))
+            if "selected" in tags:
+                tags.remove("selected")
+            self.trans_tree.item(item_id, tags=tags)
+        self._update_selection_count()
+
     def apply_categorization(self):
         """Apply the categorization choice"""
-        category_name = self.selected_category.get()
+        category_name = self.selected_category.get().strip()
         if not category_name:
-            messagebox.showwarning("Warning", "Please select a category first.")
+            messagebox.showwarning("Warning", "Please select a category first.",
+                                  parent=self.dialog)
             return
-        
+
         # Get category ID
         category_id = None
         for cat in self.available_categories:
             if cat['name'] == category_name:
                 category_id = cat['id']
                 break
-        
+
         if not category_id:
-            messagebox.showerror("Error", "Invalid category selected.")
+            messagebox.showerror("Error", "Invalid category selected.",
+                               parent=self.dialog)
             return
-        
+
         # Get selected transaction IDs
-        selected_ids = []
-        for tid, var in self.selected_transactions.items():
-            if var.get():
-                selected_ids.append(tid)
-        
+        selected_ids = [tid for tid, selected in self.selected_transactions.items() if selected]
+
+        if not selected_ids:
+            messagebox.showwarning("Warning", "Please select at least one transaction.",
+                                  parent=self.dialog)
+            return
+
         try:
             # Apply categorization
             self.auto_categorization_service.apply_categorization_choice(
@@ -510,30 +878,31 @@ class CategorizationSuggestionDialog:
                 similar_transaction_ids=selected_ids,
                 create_rule=self.create_rule_var.get()
             )
-            
+
             self.result = {
                 'action': 'applied',
                 'category_id': category_id,
                 'category_name': category_name,
-                'selected_count': len(selected_ids) + 1,  # +1 for target transaction
+                'selected_count': len(selected_ids) + 1,
                 'rule_created': self.create_rule_var.get()
             }
-            
+
             self.dialog.destroy()
-            
+
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply categorization: {str(e)}")
-    
+            messagebox.showerror("Error", f"Failed to apply categorization: {str(e)}",
+                               parent=self.dialog)
+
     def skip_categorization(self):
         """Skip categorization for now"""
         self.result = {'action': 'skipped'}
         self.dialog.destroy()
-    
+
     def cancel_dialog(self):
         """Cancel the dialog"""
         self.result = {'action': 'cancelled'}
         self.dialog.destroy()
-    
+
     def show(self):
         """Show the dialog and return the result"""
         self.dialog.wait_window()

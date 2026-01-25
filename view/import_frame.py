@@ -17,6 +17,159 @@ from utils.responsive_utils import ResponsiveFrame, responsive_pack
 from utils.intelligent_qif_parser import IntelligentQIFParser
 
 
+class GradientProgressBar(tk.Canvas):
+    """Custom progress bar with gradient colors and percentage display"""
+
+    def __init__(self, parent, width=300, height=25, **kwargs):
+        super().__init__(parent, width=width, height=height,
+                        highlightthickness=0, **kwargs)
+        self.width = width
+        self.height = height
+        self._progress = 0
+        self._maximum = 100
+        self._status_text = ""
+
+        # Gradient colors (light green to dark green)
+        self.start_color = (144, 238, 144)  # Light green
+        self.end_color = (34, 139, 34)      # Forest green
+
+        # Background and border colors
+        self.bg_color = "#e0e0e0"
+        self.border_color = "#999999"
+
+        # Draw initial state
+        self._draw()
+
+        # Bind resize
+        self.bind("<Configure>", self._on_resize)
+
+    def _on_resize(self, event):
+        """Handle resize events"""
+        self.width = event.width
+        self.height = event.height
+        self._draw()
+
+    def _interpolate_color(self, progress_ratio):
+        """Interpolate between start and end colors based on progress"""
+        r = int(self.start_color[0] + (self.end_color[0] - self.start_color[0]) * progress_ratio)
+        g = int(self.start_color[1] + (self.end_color[1] - self.start_color[1]) * progress_ratio)
+        b = int(self.start_color[2] + (self.end_color[2] - self.start_color[2]) * progress_ratio)
+        return f"#{r:02x}{g:02x}{b:02x}"
+
+    def _draw(self):
+        """Draw the progress bar with gradient"""
+        self.delete("all")
+
+        # Draw background
+        self.create_rectangle(0, 0, self.width, self.height,
+                             fill=self.bg_color, outline=self.border_color)
+
+        # Calculate progress width
+        if self._maximum > 0:
+            progress_ratio = min(1.0, self._progress / self._maximum)
+        else:
+            progress_ratio = 0
+
+        progress_width = int((self.width - 4) * progress_ratio)
+
+        # Draw gradient progress bar
+        if progress_width > 0:
+            # Draw gradient using multiple thin rectangles
+            num_segments = max(1, progress_width)
+            for i in range(num_segments):
+                segment_ratio = i / max(1, progress_width - 1) if progress_width > 1 else 1
+                color = self._interpolate_color(segment_ratio * progress_ratio)
+                x1 = 2 + i
+                x2 = 3 + i
+                self.create_rectangle(x1, 2, x2, self.height - 2,
+                                     fill=color, outline=color)
+
+        # Calculate percentage
+        percentage = int(progress_ratio * 100)
+
+        # Build display text
+        if self._status_text:
+            display_text = f"{self._status_text} - {percentage}%"
+        else:
+            display_text = f"{percentage}%"
+
+        # Draw percentage text centered
+        text_x = self.width // 2
+        text_y = self.height // 2
+
+        # Draw text with shadow for better visibility
+        self.create_text(text_x + 1, text_y + 1, text=display_text,
+                        font=("Segoe UI", 10, "bold"), fill="#666666")
+        self.create_text(text_x, text_y, text=display_text,
+                        font=("Segoe UI", 10, "bold"), fill="#000000")
+
+    def set_progress(self, value, maximum=None, status_text=None):
+        """Set progress value and optionally maximum and status text"""
+        if maximum is not None:
+            self._maximum = maximum
+        self._progress = value
+        if status_text is not None:
+            self._status_text = status_text
+        self._draw()
+        self.update_idletasks()
+
+    def set_status(self, text):
+        """Set status text without changing progress"""
+        self._status_text = text
+        self._draw()
+        self.update_idletasks()
+
+    def reset(self):
+        """Reset progress bar to initial state"""
+        self._progress = 0
+        self._maximum = 100
+        self._status_text = ""
+        self._draw()
+
+    def complete(self):
+        """Set progress to 100%"""
+        self._progress = self._maximum
+        self._draw()
+        self.update_idletasks()
+
+    # Compatibility with ttk.Progressbar interface
+    def config(self, **kwargs):
+        """Handle config for compatibility with ttk.Progressbar"""
+        if 'mode' in kwargs:
+            pass  # Ignore mode
+        if 'maximum' in kwargs:
+            self._maximum = kwargs['maximum']
+        if 'value' in kwargs:
+            self._progress = kwargs['value']
+        self._draw()
+
+    def __setitem__(self, key, value):
+        """Support bracket notation for compatibility"""
+        if key == 'value':
+            self._progress = value
+            self._draw()
+            self.update_idletasks()
+        elif key == 'maximum':
+            self._maximum = value
+            self._draw()
+
+    def __getitem__(self, key):
+        """Support bracket notation for reading values"""
+        if key == 'value':
+            return self._progress
+        elif key == 'maximum':
+            return self._maximum
+        return None
+
+    def stop(self):
+        """Stop any animation (compatibility method)"""
+        pass
+
+    def start(self):
+        """Start indeterminate animation (compatibility method)"""
+        pass
+
+
 class ImportFrame(ResponsiveFrame):
     """Modern, user-friendly transaction import frame with full screen support"""
 
@@ -111,8 +264,9 @@ class ImportFrame(ResponsiveFrame):
         
         self.status_label = ttk.Label(self.status_frame, text="Ready to import - Select a file to begin")
         self.status_label.pack(side="left")
-        
-        self.progress_bar = ttk.Progressbar(self.status_frame, mode='determinate')
+
+        # Custom gradient progress bar with percentage display
+        self.progress_bar = GradientProgressBar(self.status_frame, height=28)
         self.progress_bar.pack(side="right", fill="x", expand=True, padx=(20, 0))
         
         # Main action buttons
@@ -1416,12 +1570,18 @@ class ImportFrame(ResponsiveFrame):
 
             # Perform duplicate detection before confirming import
             self.status_label.config(text="Checking for duplicates...")
+            total_rows = len(self.csv_data)
+            self.progress_bar.set_progress(0, maximum=total_rows, status_text="Preparing")
             self.update_idletasks()
 
-            # Prepare transactions for duplicate check
+            # Prepare transactions for duplicate check with progress
             transactions_to_check = []
             for i, row in enumerate(self.csv_data):
                 try:
+                    # Update progress during preparation
+                    if i % 10 == 0:  # Update every 10 rows for performance
+                        self.progress_bar.set_progress(i, status_text="Preparing")
+
                     transaction_row = self.format_row_as_transaction(row, i + 1, 0.0)
                     if transaction_row:
                         date_str = transaction_row[2]
@@ -1450,6 +1610,10 @@ class ImportFrame(ResponsiveFrame):
                 except Exception as e:
                     print(f"Error preparing transaction {i} for duplicate check: {e}")
                     continue
+
+            # Show checking status
+            self.progress_bar.set_progress(total_rows, status_text="Checking duplicates")
+            self.update_idletasks()
 
             # Check for duplicates
             clean_transactions, duplicate_report = self.duplicate_detector.check_bulk_import_duplicates(
@@ -1531,10 +1695,10 @@ class ImportFrame(ResponsiveFrame):
             if not result:
                 return
 
-            # Update status
+            # Update status and reset progress bar
+            total_transactions = len(clean_transactions)
             self.status_label.config(text="Importing transactions...")
-            self.progress_bar.config(mode="determinate", maximum=len(clean_transactions))
-            self.progress_bar['value'] = 0
+            self.progress_bar.set_progress(0, maximum=total_transactions, status_text="Importing")
             self.update_idletasks()
 
             # Process ONLY clean transactions (duplicates already filtered out)
@@ -1543,9 +1707,8 @@ class ImportFrame(ResponsiveFrame):
 
             for i, transaction in enumerate(clean_transactions):
                 try:
-                    # Update progress
-                    self.progress_bar['value'] = i + 1
-                    self.update_idletasks()
+                    # Update progress with percentage
+                    self.progress_bar.set_progress(i + 1, status_text="Importing")
 
                     # Extract transaction data (already validated and normalized)
                     normalized_date = transaction['date']  # Already in YYYY-MM-DD format
@@ -1612,9 +1775,8 @@ class ImportFrame(ResponsiveFrame):
                     print(f"Error processing transaction {i}: {e}")
                     error_count += 1
             
-            # Stop progress and show results
-            self.progress_bar.stop()
-            self.progress_bar.config(mode="determinate", value=100)
+            # Complete progress and show results
+            self.progress_bar.set_progress(total_transactions, status_text="Complete")
 
             result_message = f"Import completed!\n\n"
             result_message += f"Successfully imported: {imported_count} transactions\n"
@@ -1644,7 +1806,7 @@ class ImportFrame(ResponsiveFrame):
                 self.after(100, self.refresh_callback)
             
         except Exception as e:
-            self.progress_bar.stop()
+            self.progress_bar.set_progress(0, status_text="Error")
             messagebox.showerror("Import Error", f"Error during import: {str(e)}")
 
     def _trigger_manual_auto_categorization(self):
