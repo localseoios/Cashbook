@@ -7,7 +7,11 @@
 **FIXED: Split Transaction Indicator Display**
 - Fixed SPLIT indicator not appearing in transaction table for split transactions
 - Now detects both "(SPLIT)" suffix pattern (for edited transactions) and "Split:" prefix pattern (for new splits)
-- SPLIT indicator consistently displayed in dark blue in the notes column
+- Enhanced visibility with:
+  - Light blue background highlight for split transaction rows
+  - Cobalt blue text color (#0047AB) for high contrast
+  - Unicode prefix "► SPLIT:" for visual distinction
+  - Combined row tags (e.g., `expense_alt_split`) to prevent color override
 - Both patterns properly handled for backwards compatibility
 
 **UI CLEANUP: Removed All Emojis**

@@ -1420,27 +1420,27 @@ class CompanyFrame(ResponsiveFrame):
                 description = transaction.get('description', '')
                 is_split_transaction = False
                 # Handle split markers - both "(SPLIT)" and "Split:" prefix
+                # Use ► unicode symbol for visual distinction
                 if "(SPLIT)" in description:
                     description = description.replace(" (SPLIT)", "").replace("(SPLIT)", "").strip()
-                    description = f"SPLIT {description}"
+                    description = f"► SPLIT: {description}"
                     is_split_transaction = True
                 elif description.startswith("Split:"):
-                    # Remove "Split:" prefix and prepend "SPLIT " for consistent display
+                    # Remove "Split:" prefix and prepend "► SPLIT: " for consistent display
                     description = description[6:].strip()  # Remove "Split:" (6 chars)
-                    description = f"SPLIT {description}"
+                    description = f"► SPLIT: {description}"
                     is_split_transaction = True
 
                 # Determine row tag for styling (alternating rows + transaction type)
-                row_tag = f"{transaction_type}"
+                base_tag = f"{transaction_type}"
                 if (start_index + i) % 2 == 1:
-                    row_tag = f"{row_tag}_alt"
+                    base_tag = f"{base_tag}_alt"
 
-                # Add category status tag
-                row_tag = f"{row_tag} {category_status}"
-
-                # Add split tag for dark blue styling
+                # Add split styling with combined tag for visibility
                 if is_split_transaction:
-                    row_tag = f"{row_tag} split"
+                    row_tag = f"{base_tag}_split {category_status}"
+                else:
+                    row_tag = f"{base_tag} {category_status}"
 
                 # Prepare item data (removed checkbox column)
                 item_data = (
@@ -1510,7 +1510,14 @@ class CompanyFrame(ResponsiveFrame):
         # Category status styling
         self.tree.tag_configure("categorized", foreground="#000000")
         self.tree.tag_configure("uncategorized", foreground="#666666", font=("Segoe UI", 9, "italic"))
-        self.tree.tag_configure("split", foreground="#00008B")  # Dark blue for split transactions
+
+        # Split transaction styling - use background highlight for visibility
+        # Create specific split tags that combine with income/expense styling
+        self.tree.tag_configure("split", background="#e6f0ff", foreground="#0047AB")  # Light blue bg, cobalt blue text
+        self.tree.tag_configure("income_split", background="#e6f0ff", foreground="#0047AB")
+        self.tree.tag_configure("income_alt_split", background="#d6e6ff", foreground="#0047AB")
+        self.tree.tag_configure("expense_split", background="#e6f0ff", foreground="#0047AB")
+        self.tree.tag_configure("expense_alt_split", background="#d6e6ff", foreground="#0047AB")
 
 
     def update_summary(self):
