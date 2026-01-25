@@ -121,7 +121,7 @@ class AuditTrailReport(StandardReport):
             SELECT
                 t.id,
                 t.date,
-                t.reference as ref,
+                COALESCE(t.bank_reference, '') as ref,
                 c.name as category_name,
                 t.description as notes,
                 t.type,
