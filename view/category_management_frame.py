@@ -46,17 +46,17 @@ class CategoryManagementFrame(ResponsiveFrame):
         button_container = ttk.Frame(header_frame)
         button_container.pack(side="right")
 
-        # Close button (back/return)
-        ttk.Button(button_container, text="✕ Close", command=self.close_callback,
-            bootstyle=SECONDARY, width=10).pack(side="left", padx=3)
-
         # Action buttons with professional colors
-        ttk.Button(button_container, text="➕ New", command=self.add_category,
+        ttk.Button(button_container, text="New", command=self.add_category,
             bootstyle=SUCCESS, width=10).pack(side="left", padx=3)
-        ttk.Button(button_container, text="✏️ Edit", command=self.edit_category,
+        ttk.Button(button_container, text="Edit", command=self.edit_category,
             bootstyle=WARNING, width=10).pack(side="left", padx=3)
-        ttk.Button(button_container, text="🗑️ Delete", command=self.delete_category,
-            bootstyle=DANGER, width=15).pack(side="left", padx=3)
+        ttk.Button(button_container, text="Delete", command=self.delete_category,
+            bootstyle="danger-outline", width=10).pack(side="left", padx=3)
+
+        # Close button (far right, red)
+        ttk.Button(button_container, text="Close", command=self.close_callback,
+            bootstyle=DANGER, width=10).pack(side="left", padx=(10, 0))
 
         # Three-column layout (Kanban style)
         content_frame = ttk.Frame(main_frame)
@@ -359,10 +359,10 @@ class CategoryDialog(tk.Toplevel):
         button_frame = ttk.Frame(main_frame)
         button_frame.grid(row=5, column=0, columnspan=2, pady=20)
 
-        ttk.Button(button_frame, text="💾 Save", command=self.save, bootstyle=SUCCESS, width=15).pack(
+        ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=15).pack(
             side="left", padx=8
         )
-        ttk.Button(button_frame, text="✕ Cancel", command=self.cancel, bootstyle=SECONDARY, width=15).pack(
+        ttk.Button(button_frame, text="Cancel", command=self.cancel, bootstyle=SECONDARY, width=15).pack(
             side="left", padx=5
         )
 
