@@ -1,5 +1,71 @@
 # Cashbook Application Update Log
 
+## January 26, 2026 - Version 3.36.0
+
+### Complete Share Company Data System Rewrite
+
+**NEW: Database-Backed Share History**
+- All share history now stored in SQLite database (replaced test data)
+- New `share_history` table with comprehensive audit trail
+- New `share_access_log` table for tracking downloads/views
+- New `cloud_backup_schedule` table for automatic backups
+- Track file size, record counts, data hash for integrity verification
+
+**NEW: Complete Cloud Storage Implementation**
+- Full Dropbox integration with chunked uploads for large files
+- Full Google Drive integration with OAuth and folder creation
+- Full OneDrive integration with Microsoft Graph API
+- Full AWS S3 integration with presigned URLs
+- Test connection methods for admin panel validation
+- Provider availability detection based on installed libraries
+
+**NEW: Share History Management**
+- Filter by status (active, expired, revoked) or method (cloud, export, backup)
+- Color-coded status display (green=active, orange=expired, red=revoked)
+- View detailed share information with double-click
+- Copy share links directly from history
+- Revoke access to active shares with confirmation
+
+**NEW: Cloud Backup System**
+- Configure automatic backup schedules (daily, weekly, monthly)
+- Manual backup with progress tracking
+- Backup history with provider and status
+- Next scheduled backup display
+- Integration with share history for audit trail
+
+**NEW: Statistics Dashboard**
+- Total shares, active shares, total downloads
+- Total data shared (MB)
+- Breakdown by method (cloud upload, direct export, backup)
+- Breakdown by provider (Dropbox, Google Drive, OneDrive, S3)
+
+**IMPROVED: Cloud Upload**
+- Progress tracking with percentage and bytes display
+- File hash verification (SHA-256) for integrity
+- Share link generation with configurable expiration
+- Success dialog with copy-to-clipboard functionality
+- Automatic history recording
+
+**IMPROVED: Direct Export**
+- Export to CBX or ZIP format
+- File hash tracking for integrity
+- Automatic history recording
+- Recent exports display
+
+**IMPROVED: UI/UX**
+- Close button moved to header (red, right side) - consistent with other frames
+- Professional 5-tab layout: Cloud Upload, Direct Export, Share History, Cloud Backup, Statistics
+- Status bar with cloud provider availability indicator
+- Tooltips for provider descriptions
+- Professional dialogs for upload success and share details
+
+**Files Created/Modified**:
+- `model/share_history.py` - New share history database model
+- `utils/cloud_storage.py` - Complete cloud provider implementations
+- `view/share_frame.py` - Complete rewrite with proper implementation
+
+---
+
 ## January 26, 2026 - Version 3.35.0
 
 ### Major Bank Reconciliation System Overhaul
