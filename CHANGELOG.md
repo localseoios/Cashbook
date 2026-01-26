@@ -1,5 +1,96 @@
 # Cashbook Application Update Log
 
+## January 26, 2026 - Version 3.35.0
+
+### Major Bank Reconciliation System Overhaul
+
+**NEW: Cleared/Outstanding Transaction Tracking**
+- Mark book transactions as cleared when they appear on bank statement
+- Track outstanding checks and deposits in transit
+- Clearance status persists across reconciliation sessions
+- Visual indicators: ● = cleared, ○ = outstanding
+
+**NEW: Reconciliation Adjustments**
+- Add adjustments directly during reconciliation
+- Supported adjustment types:
+  - Bank Service Fees
+  - Interest Earned/Paid
+  - NSF (Bounced) Checks
+  - Deposit/Withdrawal Errors
+  - Other adjustments
+- Option to create journal entries for adjustments
+- Adjustments automatically update the adjusted book balance
+- Full audit trail for all adjustment changes
+
+**NEW: Outstanding Items Report**
+- View all outstanding checks and deposits in transit
+- Aging analysis by buckets: 0-30, 31-60, 61-90, 90+ days
+- Filter by type (checks vs deposits)
+- Color-coded by age for quick identification
+- Print-ready report format
+
+**NEW: Professional Reconciliation Statement**
+- Generate formal bank reconciliation statements
+- Shows complete reconciliation calculation:
+  - Bank statement balance
+  - Add: Deposits in transit
+  - Less: Outstanding checks
+  - Adjusted bank balance
+  - Book balance
+  - Add/Less: Adjustments
+  - Adjusted book balance
+  - Difference (should be $0.00)
+- Print and export capability
+
+**NEW: Reconciliation Locking**
+- Lock completed reconciliations to prevent modification
+- Requires reason to unlock (audit compliance)
+- Locked status clearly indicated in history
+
+**NEW: Opening Balance Verification**
+- System verifies opening balance matches last reconciled balance
+- Warning if discrepancy detected
+- Helps catch errors before reconciliation begins
+
+**NEW: Comprehensive Audit Trail**
+- All reconciliation actions logged with timestamps
+- Track who matched/unmatched transactions
+- Track adjustment additions and deletions
+- View complete audit history for any session
+
+**IMPROVED: Enhanced Reconciliation UI**
+- Modern card-based dashboard with live balance updates
+- Real-time progress bar showing % matched
+- Search/filter functionality for both bank and book transactions
+- Color-coded transaction status:
+  - Green: Matched/Cleared
+  - Yellow: Pending
+  - Orange: Outstanding
+  - Red: Exception/Error
+- Dual-panel layout for efficient matching
+- Summary statistics always visible
+- Keyboard shortcuts (Ctrl+M: Match, Ctrl+A: Auto Match, F5: Refresh)
+
+**IMPROVED: Transaction Matching**
+- Double-click bank transaction to see potential matches
+- Match confidence scoring with percentage display
+- Bulk matching operations
+- Improved auto-match algorithm
+
+**Database Schema Updates**
+- New `reconciliation_adjustments` table
+- New `transaction_clearance` table
+- New `outstanding_items_history` table
+- New `reconciliation_audit_log` table
+- Added columns: clearance_status, cleared_date to transactions
+- Added columns: is_locked, locked_by, locked_at to sessions
+
+**Files Created/Modified**:
+- `model/bank_reconciliation.py` - Major enhancement with new features
+- `view/bank_reconciliation_frame_enhanced.py` - New professional UI
+
+---
+
 ## January 26, 2026 - Version 3.34.0
 
 ### Major Journal Entry System Overhaul

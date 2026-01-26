@@ -1,756 +1,2176 @@
+"""
+Enhanced Bank Reconciliation Frame with Professional UI/UX
+
+Features:
+- Modern card-based dashboard with live balance updates
+- Step-by-step wizard workflow
+- Color-coded transaction status (cleared/outstanding/matched)
+- Search and filter functionality
+- Quick adjustment entry panel
+- Progress indicator showing reconciliation completion
+- Outstanding items report
+- Professional reconciliation statement generation
+- Keyboard shortcuts for power users
+
+Design Principles:
+- Clean, uncluttered interface with clear visual hierarchy
+- Consistent color coding: Green=matched, Yellow=pending, Red=exception
+- Progressive disclosure - show details on demand
+- Real-time feedback and validation
+- Accessible design with proper contrast and focus states
+"""
 import os
 import tkinter as tk
-from datetime import date, datetime
-from tkinter import filedialog, messagebox, ttk
+from datetime import datetime, date
+from tkinter import filedialog, messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
 from model.account import Account
 from model.bank_format_template import BankFormatTemplate
+from model.bank_reconciliation import BankReconciliationSession
 from utils.bank_reconciliation_manager import BankReconciliationManager
 
 
 class BankReconciliationFrame(ttk.Frame):
     """
-    Bank Reconciliation interface for managing bank statement reconciliation
+    Professional Bank Reconciliation interface with modern UX
     """
-    
-    def __init__(self, parent, db_path, user_role="admin"):
+
+    # Color scheme for status indication
+    COLORS = {
+        'matched': '#28a745',      # Green
+        'cleared': '#28a745',      # Green
+        'pending': '#ffc107',      # Yellow/Amber
+        'outstanding': '#fd7e14',  # Orange
+        'exception': '#dc3545',    # Red
+        'info': '#17a2b8',         # Cyan
+        'muted': '#6c757d'         # Gray
+    }
+
+    def __init__(self, parent, company_name, db_path, close_callback=None,
+                 user_role="admin"):
         super().__init__(parent)
+        self.company_name = company_name
         self.db_path = db_path
+        self.close_callback = close_callback
         self.user_role = user_role
         self.parent = parent
-        
+
         # Initialize managers
         self.reconciliation_manager = BankReconciliationManager(db_path)
+        self.reconciliation_session = BankReconciliationSession(db_path)
         self.account_manager = Account(db_path)
         self.template_manager = BankFormatTemplate(db_path)
-        
-        # Current reconciliation session
+
+        # Current session state
         self.current_session_id = None
         self.current_session_data = None
-        
-        # UI variables
-        self.account_var = tk.StringVar()
-        self.statement_date_var = tk.StringVar()
-        self.statement_balance_var = tk.StringVar()
-        self.template_var = tk.StringVar()
-        self.file_path_var = tk.StringVar()
-        
+        self.current_account_id = None
+
+        # UI state
+        self.bank_transactions = []
+        self.book_transactions = []
+        self.selected_bank_items = set()
+        self.selected_book_items = set()
+
         # Data storage
         self.accounts = {}
         self.templates = {}
-        
-        # Create widgets
-        self.create_widgets()
-        self.load_accounts()
-        self.load_templates()
 
-    def create_widgets(self):
-        """Create the main UI widgets"""
-        # Configure grid
+        # Create UI
+        self._create_widgets()
+        self._load_accounts()
+        self._load_templates()
+        self._bind_shortcuts()
+
+    def _create_widgets(self):
+        """Create the main UI structure"""
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
-        
-        # Title
-        title_label = ttk.Label(self, text="Bank Reconciliation", 
-                               font=("Arial", 16, "bold"))
-        title_label.grid(row=0, column=0, pady=(0, 20), sticky="w")
-        
-        # Main container
-        main_container = ttk.Frame(self)
-        main_container.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
-        main_container.grid_columnconfigure(0, weight=1)
-        main_container.grid_rowconfigure(1, weight=1)
-        
-        # Create notebook for different views
-        self.notebook = ttk.Notebook(main_container)
-        self.notebook.grid(row=0, column=0, sticky="nsew")
-        
-        # Start Reconciliation Tab
-        self.start_frame = ttk.Frame(self.notebook)
-        self.notebook.add(self.start_frame, text="Start Reconciliation")
-        self.create_start_reconciliation_widgets()
-        
-        # Active Reconciliation Tab
-        self.active_frame = ttk.Frame(self.notebook)
-        self.notebook.add(self.active_frame, text="Active Reconciliation")
-        self.create_active_reconciliation_widgets()
-        
-        # History Tab
-        self.history_frame = ttk.Frame(self.notebook)
-        self.notebook.add(self.history_frame, text="Reconciliation History")
-        self.create_history_widgets()
-        
-        # Initially disable active reconciliation tab
-        self.notebook.tab(1, state="disabled")
 
-    def create_start_reconciliation_widgets(self):
-        """Create widgets for starting a new reconciliation"""
-        # Configure grid
-        self.start_frame.grid_columnconfigure(0, weight=1)
-        
-        # Account selection
-        account_frame = ttk.Labelframe(self.start_frame, text="Select Account", padding=15)
-        account_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
-        account_frame.grid_columnconfigure(1, weight=1)
-        
-        ttk.Label(account_frame, text="Account:").grid(row=0, column=0, sticky="w", padx=(0, 10))
-        self.account_combo = ttk.Combobox(account_frame, textvariable=self.account_var, 
-                                         state="readonly", width=40)
-        self.account_combo.grid(row=0, column=1, sticky="ew")
-        
-        # Statement details
-        statement_frame = ttk.Labelframe(self.start_frame, text="Bank Statement Details", padding=15)
-        statement_frame.grid(row=1, column=0, sticky="ew", pady=(0, 15))
-        statement_frame.grid_columnconfigure(1, weight=1)
-        
-        ttk.Label(statement_frame, text="Statement Date:").grid(row=0, column=0, sticky="w", padx=(0, 10))
-        self.date_entry = ttk.DateEntry(statement_frame, dateformat="%Y-%m-%d")
-        self.date_entry.grid(row=0, column=1, sticky="w", pady=(0, 10))
-        
-        ttk.Label(statement_frame, text="Statement Balance:").grid(row=1, column=0, sticky="w", padx=(0, 10))
-        self.balance_entry = ttk.Entry(statement_frame, textvariable=self.statement_balance_var, width=20)
-        self.balance_entry.grid(row=1, column=1, sticky="w")
-        
-        # File upload section
-        upload_frame = ttk.Labelframe(self.start_frame, text="Upload Bank Statement", padding=15)
-        upload_frame.grid(row=2, column=0, sticky="ew", pady=(0, 15))
-        upload_frame.grid_columnconfigure(1, weight=1)
-        
-        ttk.Label(upload_frame, text="Template:").grid(row=0, column=0, sticky="w", padx=(0, 10))
-        self.template_combo = ttk.Combobox(upload_frame, textvariable=self.template_var, 
-                                          state="readonly", width=40)
-        self.template_combo.grid(row=0, column=1, sticky="ew", pady=(0, 10))
-        
-        ttk.Label(upload_frame, text="File:").grid(row=1, column=0, sticky="w", padx=(0, 10))
-        file_frame = ttk.Frame(upload_frame)
-        file_frame.grid(row=1, column=1, sticky="ew")
-        file_frame.grid_columnconfigure(0, weight=1)
-        
-        self.file_entry = ttk.Entry(file_frame, textvariable=self.file_path_var)
-        self.file_entry.grid(row=0, column=0, sticky="ew", padx=(0, 10))
-        
-        browse_btn = ttk.Button(file_frame, text="Browse", command=self.browse_file)
-        browse_btn.grid(row=0, column=1)
-        
+        # Header with title, company name, and close button
+        self._create_header()
+
+        # Main content area with notebook
+        self._create_main_content()
+
+        # Status bar
+        self._create_status_bar()
+
+    def _create_header(self):
+        """Create header section"""
+        header = ttk.Frame(self, padding=(15, 10))
+        header.grid(row=0, column=0, sticky="ew")
+        header.grid_columnconfigure(1, weight=1)
+
+        # Title and company
+        title_frame = ttk.Frame(header)
+        title_frame.grid(row=0, column=0, sticky="w")
+
+        ttk.Label(
+            title_frame,
+            text="Bank Reconciliation",
+            font=("Segoe UI", 18, "bold")
+        ).pack(side="left")
+
+        if self.company_name:
+            ttk.Label(
+                title_frame,
+                text=f" - {self.company_name}",
+                font=("Segoe UI", 12),
+                foreground=self.COLORS['muted']
+            ).pack(side="left", padx=(10, 0))
+
         # Action buttons
-        button_frame = ttk.Frame(self.start_frame)
-        button_frame.grid(row=3, column=0, pady=20)
-        
-        self.start_btn = ttk.Button(button_frame, text="Start Reconciliation", 
-                                   command=self.start_reconciliation, bootstyle=SUCCESS)
-        self.start_btn.pack(side="left", padx=(0, 10))
-        
-        self.upload_btn = ttk.Button(button_frame, text="Upload Statement", 
-                                    command=self.upload_statement, bootstyle=PRIMARY)
-        self.upload_btn.pack(side="left")
-        self.upload_btn.configure(state="disabled")
+        btn_frame = ttk.Frame(header)
+        btn_frame.grid(row=0, column=2, sticky="e")
 
-    def create_active_reconciliation_widgets(self):
-        """Create widgets for active reconciliation management"""
-        # Configure grid
-        self.active_frame.grid_columnconfigure(0, weight=1)
-        self.active_frame.grid_rowconfigure(2, weight=1)
-        
-        # Session info
-        self.session_info_frame = ttk.Labelframe(self.active_frame, text="Reconciliation Session", padding=10)
-        self.session_info_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        
-        # Summary statistics
-        self.summary_frame = ttk.Labelframe(self.active_frame, text="Summary", padding=10)
-        self.summary_frame.grid(row=1, column=0, sticky="ew", pady=(0, 10))
-        
+        ttk.Button(
+            btn_frame,
+            text="Help",
+            command=self._show_help,
+            bootstyle="info-outline",
+            width=8
+        ).pack(side="left", padx=5)
+
+        if self.close_callback:
+            ttk.Button(
+                btn_frame,
+                text="Close",
+                command=self.close_callback,
+                bootstyle=DANGER,
+                width=8
+            ).pack(side="left")
+
+    def _create_main_content(self):
+        """Create main content with tabbed interface"""
+        main_frame = ttk.Frame(self, padding=10)
+        main_frame.grid(row=1, column=0, sticky="nsew")
+        main_frame.grid_columnconfigure(0, weight=1)
+        main_frame.grid_rowconfigure(0, weight=1)
+
+        # Notebook with styled tabs
+        self.notebook = ttk.Notebook(main_frame, bootstyle="primary")
+        self.notebook.grid(row=0, column=0, sticky="nsew")
+
+        # Tab 1: Start New Reconciliation
+        self.start_frame = ttk.Frame(self.notebook, padding=15)
+        self.notebook.add(self.start_frame, text="  Start New  ")
+        self._create_start_tab()
+
+        # Tab 2: Active Reconciliation (Workspace)
+        self.workspace_frame = ttk.Frame(self.notebook, padding=10)
+        self.notebook.add(self.workspace_frame, text="  Workspace  ")
+        self._create_workspace_tab()
+
+        # Tab 3: Adjustments
+        self.adjustments_frame = ttk.Frame(self.notebook, padding=15)
+        self.notebook.add(self.adjustments_frame, text="  Adjustments  ")
+        self._create_adjustments_tab()
+
+        # Tab 4: Outstanding Items
+        self.outstanding_frame = ttk.Frame(self.notebook, padding=15)
+        self.notebook.add(self.outstanding_frame, text="  Outstanding Items  ")
+        self._create_outstanding_tab()
+
+        # Tab 5: History & Reports
+        self.history_frame = ttk.Frame(self.notebook, padding=15)
+        self.notebook.add(self.history_frame, text="  History & Reports  ")
+        self._create_history_tab()
+
+        # Initially disable workspace tabs until session starts
+        self.notebook.tab(1, state="disabled")
+        self.notebook.tab(2, state="disabled")
+
+    def _create_start_tab(self):
+        """Create the Start New Reconciliation tab"""
+        self.start_frame.grid_columnconfigure(0, weight=1)
+
+        # Instructions card
+        intro_card = ttk.Labelframe(
+            self.start_frame,
+            text="Getting Started",
+            padding=15,
+            bootstyle="info"
+        )
+        intro_card.grid(row=0, column=0, sticky="ew", pady=(0, 15))
+
+        intro_text = (
+            "Bank reconciliation matches your book records against your bank statement "
+            "to identify discrepancies. Follow these steps:\n\n"
+            "1. Select the bank account to reconcile\n"
+            "2. Enter the statement ending date and balance\n"
+            "3. Upload your bank statement (CSV format)\n"
+            "4. Match transactions and record any adjustments\n"
+            "5. Complete the reconciliation when balanced"
+        )
+        ttk.Label(
+            intro_card,
+            text=intro_text,
+            wraplength=700,
+            justify="left"
+        ).pack(anchor="w")
+
+        # Previous reconciliation info (if any)
+        self.prev_recon_frame = ttk.Labelframe(
+            self.start_frame,
+            text="Previous Reconciliation",
+            padding=15
+        )
+        self.prev_recon_frame.grid(row=1, column=0, sticky="ew", pady=(0, 15))
+
+        self.prev_recon_label = ttk.Label(
+            self.prev_recon_frame,
+            text="Select an account to see previous reconciliation details",
+            foreground=self.COLORS['muted']
+        )
+        self.prev_recon_label.pack(anchor="w")
+
+        # Account and statement details
+        details_frame = ttk.Labelframe(
+            self.start_frame,
+            text="Reconciliation Details",
+            padding=20
+        )
+        details_frame.grid(row=2, column=0, sticky="ew", pady=(0, 15))
+        details_frame.grid_columnconfigure(1, weight=1)
+
+        # Account selection
+        ttk.Label(
+            details_frame,
+            text="Bank Account:",
+            font=("Segoe UI", 10, "bold")
+        ).grid(row=0, column=0, sticky="w", pady=5)
+
+        self.account_var = tk.StringVar()
+        self.account_combo = ttk.Combobox(
+            details_frame,
+            textvariable=self.account_var,
+            state="readonly",
+            width=40
+        )
+        self.account_combo.grid(row=0, column=1, sticky="w", pady=5, padx=(10, 0))
+        self.account_combo.bind("<<ComboboxSelected>>", self._on_account_selected)
+
+        # Statement date
+        ttk.Label(
+            details_frame,
+            text="Statement Date:",
+            font=("Segoe UI", 10, "bold")
+        ).grid(row=1, column=0, sticky="w", pady=5)
+
+        self.date_entry = ttk.DateEntry(
+            details_frame,
+            dateformat="%Y-%m-%d",
+            width=15
+        )
+        self.date_entry.grid(row=1, column=1, sticky="w", pady=5, padx=(10, 0))
+
+        # Statement ending balance
+        ttk.Label(
+            details_frame,
+            text="Statement Ending Balance:",
+            font=("Segoe UI", 10, "bold")
+        ).grid(row=2, column=0, sticky="w", pady=5)
+
+        balance_frame = ttk.Frame(details_frame)
+        balance_frame.grid(row=2, column=1, sticky="w", pady=5, padx=(10, 0))
+
+        ttk.Label(balance_frame, text="$", font=("Segoe UI", 11)).pack(side="left")
+        self.balance_var = tk.StringVar()
+        self.balance_entry = ttk.Entry(
+            balance_frame,
+            textvariable=self.balance_var,
+            width=15,
+            font=("Segoe UI", 11)
+        )
+        self.balance_entry.pack(side="left", padx=(2, 0))
+
+        # File upload section
+        upload_frame = ttk.Labelframe(
+            self.start_frame,
+            text="Bank Statement File",
+            padding=20
+        )
+        upload_frame.grid(row=3, column=0, sticky="ew", pady=(0, 15))
+        upload_frame.grid_columnconfigure(1, weight=1)
+
+        # Template selection
+        ttk.Label(
+            upload_frame,
+            text="Bank Format:",
+            font=("Segoe UI", 10)
+        ).grid(row=0, column=0, sticky="w", pady=5)
+
+        self.template_var = tk.StringVar(value="Auto-detect / Generic CSV")
+        self.template_combo = ttk.Combobox(
+            upload_frame,
+            textvariable=self.template_var,
+            state="readonly",
+            width=35
+        )
+        self.template_combo.grid(row=0, column=1, sticky="w", pady=5, padx=(10, 0))
+
+        # File path
+        ttk.Label(
+            upload_frame,
+            text="Statement File:",
+            font=("Segoe UI", 10)
+        ).grid(row=1, column=0, sticky="w", pady=5)
+
+        file_frame = ttk.Frame(upload_frame)
+        file_frame.grid(row=1, column=1, sticky="ew", pady=5, padx=(10, 0))
+        file_frame.grid_columnconfigure(0, weight=1)
+
+        self.file_var = tk.StringVar()
+        ttk.Entry(
+            file_frame,
+            textvariable=self.file_var,
+            state="readonly"
+        ).grid(row=0, column=0, sticky="ew")
+
+        ttk.Button(
+            file_frame,
+            text="Browse...",
+            command=self._browse_file,
+            bootstyle="outline",
+            width=10
+        ).grid(row=0, column=1, padx=(5, 0))
+
+        # Action buttons
+        btn_frame = ttk.Frame(self.start_frame)
+        btn_frame.grid(row=4, column=0, pady=20)
+
+        self.start_btn = ttk.Button(
+            btn_frame,
+            text="Start Reconciliation",
+            command=self._start_reconciliation,
+            bootstyle=SUCCESS,
+            width=20
+        )
+        self.start_btn.pack(side="left", padx=5)
+
+        ttk.Button(
+            btn_frame,
+            text="Clear Form",
+            command=self._clear_start_form,
+            bootstyle="secondary-outline",
+            width=12
+        ).pack(side="left", padx=5)
+
+    def _create_workspace_tab(self):
+        """Create the main reconciliation workspace"""
+        self.workspace_frame.grid_columnconfigure(0, weight=1)
+        self.workspace_frame.grid_rowconfigure(2, weight=1)
+
+        # Dashboard summary cards
+        self._create_dashboard_cards()
+
+        # Progress bar
+        self._create_progress_bar()
+
         # Transaction matching area
-        matching_frame = ttk.Labelframe(self.active_frame, text="Transaction Matching", padding=10)
-        matching_frame.grid(row=2, column=0, sticky="nsew")
-        matching_frame.grid_columnconfigure(0, weight=1)
-        matching_frame.grid_rowconfigure(1, weight=1)
-        
-        # Matching controls
-        controls_frame = ttk.Frame(matching_frame)
-        controls_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        
-        auto_match_btn = ttk.Button(controls_frame, text="Auto Match", 
-                                   command=self.auto_match_transactions, bootstyle=SUCCESS)
-        auto_match_btn.pack(side="left", padx=(0, 10))
-        
-        refresh_btn = ttk.Button(controls_frame, text="Refresh", 
-                                command=self.refresh_reconciliation_data, bootstyle=INFO)
-        refresh_btn.pack(side="left", padx=(0, 10))
-        
-        complete_btn = ttk.Button(controls_frame, text="Complete Reconciliation", 
-                                 command=self.complete_reconciliation, bootstyle=SUCCESS)
-        complete_btn.pack(side="right", padx=(10, 0))
-        
-        cancel_btn = ttk.Button(controls_frame, text="Cancel", 
-                               command=self.cancel_reconciliation, bootstyle=DANGER)
-        cancel_btn.pack(side="right")
-        
-        # Transaction lists
-        lists_frame = ttk.Frame(matching_frame)
-        lists_frame.grid(row=1, column=0, sticky="nsew")
-        lists_frame.grid_columnconfigure(0, weight=1)
-        lists_frame.grid_columnconfigure(1, weight=1)
-        lists_frame.grid_rowconfigure(0, weight=1)
-        
-        # Unmatched bank transactions
-        bank_frame = ttk.Labelframe(lists_frame, text="Unmatched Bank Transactions", padding=5)
-        bank_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 5))
-        bank_frame.grid_columnconfigure(0, weight=1)
-        bank_frame.grid_rowconfigure(0, weight=1)
-        
-        self.bank_tree = ttk.Treeview(bank_frame, columns=("date", "description", "amount"), 
-                                     show="headings", height=10)
+        self._create_transaction_panels()
+
+        # Action toolbar
+        self._create_workspace_toolbar()
+
+    def _create_dashboard_cards(self):
+        """Create summary dashboard cards"""
+        cards_frame = ttk.Frame(self.workspace_frame)
+        cards_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        cards_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
+
+        # Card 1: Statement Balance
+        card1 = ttk.Frame(cards_frame, padding=10)
+        card1.grid(row=0, column=0, sticky="ew", padx=(0, 5))
+        card1.configure(style="Card.TFrame")
+
+        ttk.Label(
+            card1,
+            text="Statement Balance",
+            font=("Segoe UI", 9),
+            foreground=self.COLORS['muted']
+        ).pack(anchor="w")
+        self.stmt_balance_label = ttk.Label(
+            card1,
+            text="$0.00",
+            font=("Segoe UI", 16, "bold"),
+            foreground=self.COLORS['info']
+        )
+        self.stmt_balance_label.pack(anchor="w")
+
+        # Card 2: Book Balance
+        card2 = ttk.Frame(cards_frame, padding=10)
+        card2.grid(row=0, column=1, sticky="ew", padx=5)
+
+        ttk.Label(
+            card2,
+            text="Book Balance",
+            font=("Segoe UI", 9),
+            foreground=self.COLORS['muted']
+        ).pack(anchor="w")
+        self.book_balance_label = ttk.Label(
+            card2,
+            text="$0.00",
+            font=("Segoe UI", 16, "bold")
+        )
+        self.book_balance_label.pack(anchor="w")
+
+        # Card 3: Adjusted Balance
+        card3 = ttk.Frame(cards_frame, padding=10)
+        card3.grid(row=0, column=2, sticky="ew", padx=5)
+
+        ttk.Label(
+            card3,
+            text="Adjusted Balance",
+            font=("Segoe UI", 9),
+            foreground=self.COLORS['muted']
+        ).pack(anchor="w")
+        self.adjusted_balance_label = ttk.Label(
+            card3,
+            text="$0.00",
+            font=("Segoe UI", 16, "bold")
+        )
+        self.adjusted_balance_label.pack(anchor="w")
+
+        # Card 4: Difference
+        card4 = ttk.Frame(cards_frame, padding=10)
+        card4.grid(row=0, column=3, sticky="ew", padx=(5, 0))
+
+        ttk.Label(
+            card4,
+            text="Difference",
+            font=("Segoe UI", 9),
+            foreground=self.COLORS['muted']
+        ).pack(anchor="w")
+        self.difference_label = ttk.Label(
+            card4,
+            text="$0.00",
+            font=("Segoe UI", 16, "bold"),
+            foreground=self.COLORS['exception']
+        )
+        self.difference_label.pack(anchor="w")
+
+    def _create_progress_bar(self):
+        """Create reconciliation progress indicator"""
+        progress_frame = ttk.Frame(self.workspace_frame)
+        progress_frame.grid(row=1, column=0, sticky="ew", pady=5)
+        progress_frame.grid_columnconfigure(1, weight=1)
+
+        ttk.Label(
+            progress_frame,
+            text="Progress:",
+            font=("Segoe UI", 9)
+        ).grid(row=0, column=0, sticky="w")
+
+        self.progress_var = tk.DoubleVar(value=0)
+        self.progress_bar = ttk.Progressbar(
+            progress_frame,
+            variable=self.progress_var,
+            bootstyle="success-striped",
+            length=300
+        )
+        self.progress_bar.grid(row=0, column=1, sticky="ew", padx=10)
+
+        self.progress_label = ttk.Label(
+            progress_frame,
+            text="0% complete",
+            font=("Segoe UI", 9),
+            foreground=self.COLORS['muted']
+        )
+        self.progress_label.grid(row=0, column=2, sticky="e")
+
+    def _create_transaction_panels(self):
+        """Create the dual transaction panels"""
+        panels_frame = ttk.Frame(self.workspace_frame)
+        panels_frame.grid(row=2, column=0, sticky="nsew")
+        panels_frame.grid_columnconfigure((0, 1), weight=1)
+        panels_frame.grid_rowconfigure(0, weight=1)
+
+        # Left panel: Bank Statement Transactions
+        bank_panel = ttk.Labelframe(
+            panels_frame,
+            text="Bank Statement Transactions",
+            padding=5
+        )
+        bank_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 5))
+        bank_panel.grid_columnconfigure(0, weight=1)
+        bank_panel.grid_rowconfigure(1, weight=1)
+
+        # Bank search
+        bank_search = ttk.Frame(bank_panel)
+        bank_search.grid(row=0, column=0, sticky="ew", pady=(0, 5))
+
+        self.bank_search_var = tk.StringVar()
+        self.bank_search_var.trace_add("write", self._filter_bank_transactions)
+        ttk.Entry(
+            bank_search,
+            textvariable=self.bank_search_var,
+            width=30
+        ).pack(side="left", fill="x", expand=True)
+        ttk.Label(bank_search, text="🔍").pack(side="right", padx=5)
+
+        # Bank transactions treeview
+        bank_tree_frame = ttk.Frame(bank_panel)
+        bank_tree_frame.grid(row=1, column=0, sticky="nsew")
+        bank_tree_frame.grid_columnconfigure(0, weight=1)
+        bank_tree_frame.grid_rowconfigure(0, weight=1)
+
+        self.bank_tree = ttk.Treeview(
+            bank_tree_frame,
+            columns=("status", "date", "description", "amount"),
+            show="headings",
+            selectmode="extended"
+        )
         self.bank_tree.grid(row=0, column=0, sticky="nsew")
-        
-        # Configure bank tree columns
+
+        # Configure columns
+        self.bank_tree.heading("status", text="")
         self.bank_tree.heading("date", text="Date")
         self.bank_tree.heading("description", text="Description")
         self.bank_tree.heading("amount", text="Amount")
-        self.bank_tree.column("date", width=100)
-        self.bank_tree.column("description", width=200)
-        self.bank_tree.column("amount", width=100)
-        
-        # Bank tree scrollbar
-        bank_scroll = ttk.Scrollbar(bank_frame, orient="vertical", command=self.bank_tree.yview)
+
+        self.bank_tree.column("status", width=30, stretch=False)
+        self.bank_tree.column("date", width=90, stretch=False)
+        self.bank_tree.column("description", width=200, stretch=True)
+        self.bank_tree.column("amount", width=100, anchor="e", stretch=False)
+
+        # Scrollbar
+        bank_scroll = ttk.Scrollbar(
+            bank_tree_frame,
+            orient="vertical",
+            command=self.bank_tree.yview
+        )
         bank_scroll.grid(row=0, column=1, sticky="ns")
         self.bank_tree.configure(yscrollcommand=bank_scroll.set)
-        
-        # Unreconciled book transactions
-        book_frame = ttk.Labelframe(lists_frame, text="Unreconciled Book Transactions", padding=5)
-        book_frame.grid(row=0, column=1, sticky="nsew", padx=(5, 0))
-        book_frame.grid_columnconfigure(0, weight=1)
-        book_frame.grid_rowconfigure(0, weight=1)
-        
-        self.book_tree = ttk.Treeview(book_frame, columns=("date", "description", "amount"), 
-                                     show="headings", height=10)
+
+        # Bank summary
+        self.bank_summary = ttk.Label(
+            bank_panel,
+            text="0 transactions | 0 matched | 0 unmatched",
+            font=("Segoe UI", 9),
+            foreground=self.COLORS['muted']
+        )
+        self.bank_summary.grid(row=2, column=0, sticky="w", pady=(5, 0))
+
+        # Right panel: Book Transactions
+        book_panel = ttk.Labelframe(
+            panels_frame,
+            text="Book Transactions",
+            padding=5
+        )
+        book_panel.grid(row=0, column=1, sticky="nsew", padx=(5, 0))
+        book_panel.grid_columnconfigure(0, weight=1)
+        book_panel.grid_rowconfigure(1, weight=1)
+
+        # Book search
+        book_search = ttk.Frame(book_panel)
+        book_search.grid(row=0, column=0, sticky="ew", pady=(0, 5))
+
+        self.book_search_var = tk.StringVar()
+        self.book_search_var.trace_add("write", self._filter_book_transactions)
+        ttk.Entry(
+            book_search,
+            textvariable=self.book_search_var,
+            width=30
+        ).pack(side="left", fill="x", expand=True)
+        ttk.Label(book_search, text="🔍").pack(side="right", padx=5)
+
+        # Book transactions treeview
+        book_tree_frame = ttk.Frame(book_panel)
+        book_tree_frame.grid(row=1, column=0, sticky="nsew")
+        book_tree_frame.grid_columnconfigure(0, weight=1)
+        book_tree_frame.grid_rowconfigure(0, weight=1)
+
+        self.book_tree = ttk.Treeview(
+            book_tree_frame,
+            columns=("status", "date", "description", "amount", "type"),
+            show="headings",
+            selectmode="extended"
+        )
         self.book_tree.grid(row=0, column=0, sticky="nsew")
-        
-        # Configure book tree columns
+
+        # Configure columns
+        self.book_tree.heading("status", text="")
         self.book_tree.heading("date", text="Date")
         self.book_tree.heading("description", text="Description")
         self.book_tree.heading("amount", text="Amount")
-        self.book_tree.column("date", width=100)
-        self.book_tree.column("description", width=200)
-        self.book_tree.column("amount", width=100)
-        
-        # Book tree scrollbar
-        book_scroll = ttk.Scrollbar(book_frame, orient="vertical", command=self.book_tree.yview)
+        self.book_tree.heading("type", text="Type")
+
+        self.book_tree.column("status", width=30, stretch=False)
+        self.book_tree.column("date", width=90, stretch=False)
+        self.book_tree.column("description", width=180, stretch=True)
+        self.book_tree.column("amount", width=100, anchor="e", stretch=False)
+        self.book_tree.column("type", width=70, anchor="center", stretch=False)
+
+        # Scrollbar
+        book_scroll = ttk.Scrollbar(
+            book_tree_frame,
+            orient="vertical",
+            command=self.book_tree.yview
+        )
         book_scroll.grid(row=0, column=1, sticky="ns")
         self.book_tree.configure(yscrollcommand=book_scroll.set)
-        
-        # Bind double-click events for manual matching
-        self.bank_tree.bind("<Double-1>", self.on_bank_transaction_double_click)
-        self.book_tree.bind("<Double-1>", self.on_book_transaction_double_click)
 
-    def create_history_widgets(self):
-        """Create widgets for reconciliation history"""
-        # Configure grid
+        # Book summary
+        self.book_summary = ttk.Label(
+            book_panel,
+            text="0 transactions | 0 cleared | 0 outstanding",
+            font=("Segoe UI", 9),
+            foreground=self.COLORS['muted']
+        )
+        self.book_summary.grid(row=2, column=0, sticky="w", pady=(5, 0))
+
+        # Configure tag colors
+        self.bank_tree.tag_configure("matched", foreground=self.COLORS['matched'])
+        self.bank_tree.tag_configure("unmatched", foreground=self.COLORS['exception'])
+        self.bank_tree.tag_configure("pending", foreground=self.COLORS['pending'])
+
+        self.book_tree.tag_configure("cleared", foreground=self.COLORS['cleared'])
+        self.book_tree.tag_configure("outstanding", foreground=self.COLORS['outstanding'])
+        self.book_tree.tag_configure("pending", foreground=self.COLORS['pending'])
+
+        # Bind events
+        self.bank_tree.bind("<Double-1>", self._on_bank_double_click)
+        self.book_tree.bind("<Double-1>", self._on_book_double_click)
+
+    def _create_workspace_toolbar(self):
+        """Create workspace action toolbar"""
+        toolbar = ttk.Frame(self.workspace_frame)
+        toolbar.grid(row=3, column=0, sticky="ew", pady=(10, 0))
+
+        # Left side actions
+        left_btns = ttk.Frame(toolbar)
+        left_btns.pack(side="left")
+
+        ttk.Button(
+            left_btns,
+            text="Auto Match",
+            command=self._auto_match,
+            bootstyle=SUCCESS,
+            width=12
+        ).pack(side="left", padx=(0, 5))
+
+        ttk.Button(
+            left_btns,
+            text="Match Selected",
+            command=self._match_selected,
+            bootstyle=PRIMARY,
+            width=14
+        ).pack(side="left", padx=5)
+
+        ttk.Button(
+            left_btns,
+            text="Clear Selected",
+            command=self._mark_cleared,
+            bootstyle="info-outline",
+            width=14
+        ).pack(side="left", padx=5)
+
+        ttk.Button(
+            left_btns,
+            text="Unmatch",
+            command=self._unmatch_selected,
+            bootstyle="warning-outline",
+            width=10
+        ).pack(side="left", padx=5)
+
+        ttk.Button(
+            left_btns,
+            text="Refresh",
+            command=self._refresh_workspace,
+            bootstyle="secondary-outline",
+            width=10
+        ).pack(side="left", padx=5)
+
+        # Right side actions
+        right_btns = ttk.Frame(toolbar)
+        right_btns.pack(side="right")
+
+        ttk.Button(
+            right_btns,
+            text="Cancel",
+            command=self._cancel_reconciliation,
+            bootstyle=DANGER,
+            width=10
+        ).pack(side="right", padx=(5, 0))
+
+        ttk.Button(
+            right_btns,
+            text="Complete",
+            command=self._complete_reconciliation,
+            bootstyle=SUCCESS,
+            width=12
+        ).pack(side="right", padx=5)
+
+    def _create_adjustments_tab(self):
+        """Create the adjustments tab"""
+        self.adjustments_frame.grid_columnconfigure(0, weight=1)
+        self.adjustments_frame.grid_rowconfigure(1, weight=1)
+
+        # Quick add adjustment form
+        add_frame = ttk.Labelframe(
+            self.adjustments_frame,
+            text="Add Adjustment",
+            padding=15
+        )
+        add_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
+        add_frame.grid_columnconfigure(1, weight=1)
+
+        # Adjustment type
+        ttk.Label(add_frame, text="Type:").grid(
+            row=0, column=0, sticky="w", pady=5
+        )
+        self.adj_type_var = tk.StringVar()
+        adj_types = [
+            ("Bank Service Fee", "bank_fee"),
+            ("Interest Earned", "interest_earned"),
+            ("Interest Paid", "interest_paid"),
+            ("NSF Check", "nsf_check"),
+            ("Deposit Error", "deposit_error"),
+            ("Withdrawal Error", "withdrawal_error"),
+            ("Other", "other")
+        ]
+        self.adj_type_combo = ttk.Combobox(
+            add_frame,
+            textvariable=self.adj_type_var,
+            values=[t[0] for t in adj_types],
+            state="readonly",
+            width=25
+        )
+        self.adj_type_combo.grid(row=0, column=1, sticky="w", pady=5, padx=(10, 0))
+        self.adj_type_map = {t[0]: t[1] for t in adj_types}
+
+        # Description
+        ttk.Label(add_frame, text="Description:").grid(
+            row=1, column=0, sticky="w", pady=5
+        )
+        self.adj_desc_var = tk.StringVar()
+        ttk.Entry(
+            add_frame,
+            textvariable=self.adj_desc_var,
+            width=40
+        ).grid(row=1, column=1, sticky="w", pady=5, padx=(10, 0))
+
+        # Amount
+        ttk.Label(add_frame, text="Amount:").grid(
+            row=2, column=0, sticky="w", pady=5
+        )
+        amount_frame = ttk.Frame(add_frame)
+        amount_frame.grid(row=2, column=1, sticky="w", pady=5, padx=(10, 0))
+
+        ttk.Label(amount_frame, text="$").pack(side="left")
+        self.adj_amount_var = tk.StringVar()
+        ttk.Entry(
+            amount_frame,
+            textvariable=self.adj_amount_var,
+            width=12
+        ).pack(side="left", padx=2)
+
+        self.adj_positive_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            amount_frame,
+            text="Increase balance",
+            variable=self.adj_positive_var
+        ).pack(side="left", padx=10)
+
+        # Create journal entry option
+        self.adj_journal_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            add_frame,
+            text="Create journal entry for this adjustment",
+            variable=self.adj_journal_var
+        ).grid(row=3, column=1, sticky="w", pady=5, padx=(10, 0))
+
+        # Add button
+        ttk.Button(
+            add_frame,
+            text="Add Adjustment",
+            command=self._add_adjustment,
+            bootstyle=SUCCESS,
+            width=15
+        ).grid(row=4, column=1, sticky="w", pady=(10, 0), padx=(10, 0))
+
+        # Adjustments list
+        list_frame = ttk.Labelframe(
+            self.adjustments_frame,
+            text="Current Adjustments",
+            padding=10
+        )
+        list_frame.grid(row=1, column=0, sticky="nsew")
+        list_frame.grid_columnconfigure(0, weight=1)
+        list_frame.grid_rowconfigure(0, weight=1)
+
+        self.adj_tree = ttk.Treeview(
+            list_frame,
+            columns=("type", "description", "amount", "date"),
+            show="headings"
+        )
+        self.adj_tree.grid(row=0, column=0, sticky="nsew")
+
+        self.adj_tree.heading("type", text="Type")
+        self.adj_tree.heading("description", text="Description")
+        self.adj_tree.heading("amount", text="Amount")
+        self.adj_tree.heading("date", text="Date")
+
+        self.adj_tree.column("type", width=150)
+        self.adj_tree.column("description", width=250, stretch=True)
+        self.adj_tree.column("amount", width=100, anchor="e")
+        self.adj_tree.column("date", width=100)
+
+        adj_scroll = ttk.Scrollbar(
+            list_frame,
+            orient="vertical",
+            command=self.adj_tree.yview
+        )
+        adj_scroll.grid(row=0, column=1, sticky="ns")
+        self.adj_tree.configure(yscrollcommand=adj_scroll.set)
+
+        # Total and delete button
+        adj_footer = ttk.Frame(list_frame)
+        adj_footer.grid(row=1, column=0, sticky="ew", pady=(10, 0))
+
+        self.adj_total_label = ttk.Label(
+            adj_footer,
+            text="Total Adjustments: $0.00",
+            font=("Segoe UI", 10, "bold")
+        )
+        self.adj_total_label.pack(side="left")
+
+        ttk.Button(
+            adj_footer,
+            text="Delete Selected",
+            command=self._delete_adjustment,
+            bootstyle="danger-outline",
+            width=15
+        ).pack(side="right")
+
+    def _create_outstanding_tab(self):
+        """Create the outstanding items tab"""
+        self.outstanding_frame.grid_columnconfigure(0, weight=1)
+        self.outstanding_frame.grid_rowconfigure(1, weight=1)
+
+        # Filters
+        filter_frame = ttk.Frame(self.outstanding_frame)
+        filter_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+
+        ttk.Label(filter_frame, text="Show:").pack(side="left")
+
+        self.outstanding_filter_var = tk.StringVar(value="all")
+        ttk.Radiobutton(
+            filter_frame,
+            text="All",
+            variable=self.outstanding_filter_var,
+            value="all",
+            command=self._load_outstanding_items
+        ).pack(side="left", padx=10)
+
+        ttk.Radiobutton(
+            filter_frame,
+            text="Outstanding Checks",
+            variable=self.outstanding_filter_var,
+            value="checks",
+            command=self._load_outstanding_items
+        ).pack(side="left", padx=10)
+
+        ttk.Radiobutton(
+            filter_frame,
+            text="Deposits in Transit",
+            variable=self.outstanding_filter_var,
+            value="deposits",
+            command=self._load_outstanding_items
+        ).pack(side="left", padx=10)
+
+        ttk.Button(
+            filter_frame,
+            text="Refresh",
+            command=self._load_outstanding_items,
+            bootstyle="secondary-outline",
+            width=10
+        ).pack(side="right")
+
+        ttk.Button(
+            filter_frame,
+            text="Print Report",
+            command=self._print_outstanding_report,
+            bootstyle="info-outline",
+            width=12
+        ).pack(side="right", padx=10)
+
+        # Outstanding items list
+        list_frame = ttk.Labelframe(
+            self.outstanding_frame,
+            text="Outstanding Items",
+            padding=10
+        )
+        list_frame.grid(row=1, column=0, sticky="nsew")
+        list_frame.grid_columnconfigure(0, weight=1)
+        list_frame.grid_rowconfigure(0, weight=1)
+
+        self.outstanding_tree = ttk.Treeview(
+            list_frame,
+            columns=("type", "date", "description", "amount", "days", "reference"),
+            show="headings"
+        )
+        self.outstanding_tree.grid(row=0, column=0, sticky="nsew")
+
+        self.outstanding_tree.heading("type", text="Type")
+        self.outstanding_tree.heading("date", text="Date")
+        self.outstanding_tree.heading("description", text="Description")
+        self.outstanding_tree.heading("amount", text="Amount")
+        self.outstanding_tree.heading("days", text="Days Out")
+        self.outstanding_tree.heading("reference", text="Reference")
+
+        self.outstanding_tree.column("type", width=130)
+        self.outstanding_tree.column("date", width=100)
+        self.outstanding_tree.column("description", width=250, stretch=True)
+        self.outstanding_tree.column("amount", width=100, anchor="e")
+        self.outstanding_tree.column("days", width=80, anchor="center")
+        self.outstanding_tree.column("reference", width=100)
+
+        out_scroll = ttk.Scrollbar(
+            list_frame,
+            orient="vertical",
+            command=self.outstanding_tree.yview
+        )
+        out_scroll.grid(row=0, column=1, sticky="ns")
+        self.outstanding_tree.configure(yscrollcommand=out_scroll.set)
+
+        # Age buckets summary
+        summary_frame = ttk.Frame(list_frame)
+        summary_frame.grid(row=1, column=0, sticky="ew", pady=(10, 0))
+
+        self.outstanding_summary = ttk.Label(
+            summary_frame,
+            text="",
+            font=("Segoe UI", 9)
+        )
+        self.outstanding_summary.pack(side="left")
+
+        # Color code by age
+        self.outstanding_tree.tag_configure("current", foreground="black")
+        self.outstanding_tree.tag_configure("aged30", foreground=self.COLORS['pending'])
+        self.outstanding_tree.tag_configure("aged60", foreground=self.COLORS['outstanding'])
+        self.outstanding_tree.tag_configure("aged90", foreground=self.COLORS['exception'])
+
+    def _create_history_tab(self):
+        """Create the history and reports tab"""
         self.history_frame.grid_columnconfigure(0, weight=1)
         self.history_frame.grid_rowconfigure(1, weight=1)
-        
+
         # Controls
-        controls_frame = ttk.Frame(self.history_frame)
-        controls_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        
-        refresh_history_btn = ttk.Button(controls_frame, text="Refresh", 
-                                        command=self.load_reconciliation_history, bootstyle=INFO)
-        refresh_history_btn.pack(side="left")
-        
-        # History tree
-        self.history_tree = ttk.Treeview(self.history_frame, 
-                                        columns=("account", "date", "status", "difference", "created"), 
-                                        show="headings", height=15)
-        self.history_tree.grid(row=1, column=0, sticky="nsew")
-        
-        # Configure history tree columns
+        controls = ttk.Frame(self.history_frame)
+        controls.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+
+        ttk.Button(
+            controls,
+            text="Refresh",
+            command=self._load_history,
+            bootstyle="secondary-outline",
+            width=10
+        ).pack(side="left")
+
+        ttk.Button(
+            controls,
+            text="View Report",
+            command=self._view_reconciliation_report,
+            bootstyle="info-outline",
+            width=12
+        ).pack(side="left", padx=10)
+
+        ttk.Button(
+            controls,
+            text="Print Statement",
+            command=self._print_reconciliation_statement,
+            bootstyle="primary-outline",
+            width=14
+        ).pack(side="left", padx=5)
+
+        # History list
+        list_frame = ttk.Labelframe(
+            self.history_frame,
+            text="Reconciliation History",
+            padding=10
+        )
+        list_frame.grid(row=1, column=0, sticky="nsew")
+        list_frame.grid_columnconfigure(0, weight=1)
+        list_frame.grid_rowconfigure(0, weight=1)
+
+        self.history_tree = ttk.Treeview(
+            list_frame,
+            columns=("account", "date", "stmt_balance", "difference",
+                     "status", "created", "completed"),
+            show="headings"
+        )
+        self.history_tree.grid(row=0, column=0, sticky="nsew")
+
         self.history_tree.heading("account", text="Account")
         self.history_tree.heading("date", text="Statement Date")
-        self.history_tree.heading("status", text="Status")
+        self.history_tree.heading("stmt_balance", text="Stmt Balance")
         self.history_tree.heading("difference", text="Difference")
-        self.history_tree.heading("created", text="Created Date")
-        
+        self.history_tree.heading("status", text="Status")
+        self.history_tree.heading("created", text="Created")
+        self.history_tree.heading("completed", text="Completed")
+
         self.history_tree.column("account", width=150)
         self.history_tree.column("date", width=100)
-        self.history_tree.column("status", width=100)
-        self.history_tree.column("difference", width=100)
-        self.history_tree.column("created", width=150)
-        
-        # History tree scrollbar
-        history_scroll = ttk.Scrollbar(self.history_frame, orient="vertical", command=self.history_tree.yview)
-        history_scroll.grid(row=1, column=1, sticky="ns")
-        self.history_tree.configure(yscrollcommand=history_scroll.set)
-        
-        # Bind double-click to view details
-        self.history_tree.bind("<Double-1>", self.view_reconciliation_details)
+        self.history_tree.column("stmt_balance", width=100, anchor="e")
+        self.history_tree.column("difference", width=100, anchor="e")
+        self.history_tree.column("status", width=100, anchor="center")
+        self.history_tree.column("created", width=120)
+        self.history_tree.column("completed", width=120)
 
-    def load_accounts(self):
-        """Load available accounts"""
+        history_scroll = ttk.Scrollbar(
+            list_frame,
+            orient="vertical",
+            command=self.history_tree.yview
+        )
+        history_scroll.grid(row=0, column=1, sticky="ns")
+        self.history_tree.configure(yscrollcommand=history_scroll.set)
+
+        # Status colors
+        self.history_tree.tag_configure(
+            "completed",
+            foreground=self.COLORS['matched']
+        )
+        self.history_tree.tag_configure(
+            "locked",
+            foreground=self.COLORS['info']
+        )
+        self.history_tree.tag_configure(
+            "pending",
+            foreground=self.COLORS['pending']
+        )
+        self.history_tree.tag_configure(
+            "cancelled",
+            foreground=self.COLORS['muted']
+        )
+
+        # Double-click to view details
+        self.history_tree.bind("<Double-1>", self._on_history_double_click)
+
+    def _create_status_bar(self):
+        """Create status bar"""
+        status_frame = ttk.Frame(self, padding=(15, 5))
+        status_frame.grid(row=2, column=0, sticky="ew")
+
+        self.status_var = tk.StringVar(value="Ready")
+        ttk.Label(
+            status_frame,
+            textvariable=self.status_var,
+            font=("Segoe UI", 9)
+        ).pack(side="left")
+
+        # Session info
+        self.session_info_var = tk.StringVar()
+        ttk.Label(
+            status_frame,
+            textvariable=self.session_info_var,
+            font=("Segoe UI", 9),
+            foreground=self.COLORS['info']
+        ).pack(side="right")
+
+    def _bind_shortcuts(self):
+        """Bind keyboard shortcuts"""
+        self.bind_all("<Control-m>", lambda e: self._match_selected())
+        self.bind_all("<Control-a>", lambda e: self._auto_match())
+        self.bind_all("<F5>", lambda e: self._refresh_workspace())
+
+    # ==================== DATA LOADING ====================
+
+    def _load_accounts(self):
+        """Load available bank accounts"""
         try:
             accounts = self.account_manager.get_all_accounts()
-            self.accounts = {f"{acc['name']} ({acc['type']})": acc['id'] for acc in accounts}
-            
-            account_names = list(self.accounts.keys())
-            self.account_combo.configure(values=account_names)
-            
-            if account_names:
-                self.account_var.set(account_names[0])
-                
-        except Exception as e:
-            messagebox.showerror("Error", f"Failed to load accounts: {str(e)}")
+            # Filter to bank/cash accounts only
+            bank_accounts = [
+                a for a in accounts
+                if a.get('type', '').lower() in ('bank', 'cash', 'checking', 'savings')
+                or a.get('classification', '').lower() == 'asset'
+            ]
 
-    def load_templates(self):
-        """Load available bank templates"""
+            self.accounts = {
+                f"{acc['name']} ({acc.get('type', 'Account')})": acc['id']
+                for acc in bank_accounts
+            }
+
+            self.account_combo['values'] = list(self.accounts.keys())
+            if self.accounts:
+                self.account_combo.current(0)
+                self._on_account_selected(None)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to load accounts: {e}")
+
+    def _load_templates(self):
+        """Load bank statement templates"""
         try:
-            # Initialize default templates
             self.template_manager.initialize_default_templates()
-            
             templates = self.template_manager.get_all_templates()
-            self.templates = {f"{template['bank_name']} - {template['name']}": template['id'] 
-                            for template in templates}
-            
-            template_names = list(self.templates.keys())
-            template_names.insert(0, "Auto-detect / Generic CSV")
-            self.template_combo.configure(values=template_names)
-            
-            if template_names:
-                self.template_var.set("Auto-detect / Generic CSV")
-                
-        except Exception as e:
-            messagebox.showerror("Error", f"Failed to load templates: {str(e)}")
 
-    def browse_file(self):
+            self.templates = {
+                f"{t['bank_name']} - {t['name']}": t['id']
+                for t in templates
+            }
+
+            template_names = ["Auto-detect / Generic CSV"] + list(self.templates.keys())
+            self.template_combo['values'] = template_names
+
+        except Exception as e:
+            print(f"Warning: Could not load templates: {e}")
+
+    def _on_account_selected(self, event):
+        """Handle account selection - show last reconciliation info"""
+        account_name = self.account_var.get()
+        if not account_name or account_name not in self.accounts:
+            return
+
+        account_id = self.accounts[account_name]
+        self.current_account_id = account_id
+
+        try:
+            last_recon = self.reconciliation_session.get_last_reconciled_balance(
+                account_id
+            )
+
+            if last_recon:
+                self.prev_recon_label.configure(
+                    text=f"Last reconciled: {last_recon['date']} | "
+                         f"Balance: ${last_recon['balance']:,.2f}",
+                    foreground=self.COLORS['matched']
+                )
+            else:
+                self.prev_recon_label.configure(
+                    text="No previous reconciliation found for this account",
+                    foreground=self.COLORS['muted']
+                )
+
+        except Exception as e:
+            self.prev_recon_label.configure(
+                text="Could not load previous reconciliation info",
+                foreground=self.COLORS['exception']
+            )
+
+    def _browse_file(self):
         """Browse for bank statement file"""
         file_path = filedialog.askopenfilename(
-            title="Select Bank Statement File",
-            filetypes=[("CSV Files", "*.csv"), ("QIF Files", "*.qif"), ("All Files", "*.*")]
+            title="Select Bank Statement",
+            filetypes=[
+                ("CSV Files", "*.csv"),
+                ("QIF Files", "*.qif"),
+                ("All Files", "*.*")
+            ]
         )
-        
         if file_path:
-            self.file_path_var.set(file_path)
+            self.file_var.set(file_path)
 
-    def start_reconciliation(self):
+    def _clear_start_form(self):
+        """Clear the start form"""
+        self.balance_var.set("")
+        self.file_var.set("")
+        self.template_var.set("Auto-detect / Generic CSV")
+
+    # ==================== RECONCILIATION WORKFLOW ====================
+
+    def _start_reconciliation(self):
         """Start a new reconciliation session"""
+        # Validate inputs
+        account_name = self.account_var.get()
+        if not account_name:
+            messagebox.showerror("Error", "Please select a bank account")
+            return
+
+        account_id = self.accounts.get(account_name)
+        if not account_id:
+            messagebox.showerror("Error", "Invalid account selected")
+            return
+
+        statement_date = self.date_entry.entry.get()
+        if not statement_date:
+            messagebox.showerror("Error", "Please select a statement date")
+            return
+
         try:
-            # Validate inputs
-            account_name = self.account_var.get()
-            if not account_name:
-                messagebox.showerror("Error", "Please select an account")
-                return
+            statement_balance = float(self.balance_var.get() or "0")
+        except ValueError:
+            messagebox.showerror("Error", "Please enter a valid balance amount")
+            return
 
-            account_id = self.accounts.get(account_name)
-            if not account_id:
-                messagebox.showerror("Error", "Invalid account selected")
-                return
-
-            statement_date = self.date_entry.entry.get()
-            if not statement_date:
-                messagebox.showerror("Error", "Please select a statement date")
-                return
-
-            try:
-                statement_balance = float(self.statement_balance_var.get() or "0")
-            except ValueError:
-                messagebox.showerror("Error", "Please enter a valid statement balance")
-                return
-
-            # Start reconciliation
+        try:
+            # Create reconciliation session
             session_id = self.reconciliation_manager.start_reconciliation(
-                account_id, statement_date, statement_balance, "current_user"
+                account_id,
+                statement_date,
+                statement_balance,
+                "current_user"
             )
 
             self.current_session_id = session_id
+            self.current_account_id = account_id
 
-            # Enable upload button and switch to active tab
-            self.upload_btn.configure(state="normal")
-            messagebox.showinfo("Success", f"Reconciliation session started successfully.\nSession ID: {session_id}")
+            # Upload statement if file provided
+            file_path = self.file_var.get()
+            if file_path and os.path.exists(file_path):
+                template_name = self.template_var.get()
+                template_id = None
+                if template_name != "Auto-detect / Generic CSV":
+                    template_id = self.templates.get(template_name)
 
-        except Exception as e:
-            messagebox.showerror("Error", f"Failed to start reconciliation: {str(e)}")
+                result = self.reconciliation_manager.upload_bank_statement(
+                    session_id, file_path, template_id
+                )
 
-    def upload_statement(self):
-        """Upload bank statement for reconciliation"""
-        if not self.current_session_id:
-            messagebox.showerror("Error", "Please start a reconciliation session first")
-            return
+                self.status_var.set(
+                    f"Session started. Imported {result['transactions_added']} "
+                    "bank transactions."
+                )
+            else:
+                self.status_var.set(
+                    "Session started. Upload a bank statement to continue."
+                )
 
-        file_path = self.file_path_var.get()
-        if not file_path or not os.path.exists(file_path):
-            messagebox.showerror("Error", "Please select a valid bank statement file")
-            return
-
-        try:
-            # Get template ID
-            template_name = self.template_var.get()
-            template_id = None
-            if template_name != "Auto-detect / Generic CSV":
-                template_id = self.templates.get(template_name)
-
-            # Upload statement
-            result = self.reconciliation_manager.upload_bank_statement(
-                self.current_session_id, file_path, template_id
-            )
-
-            messagebox.showinfo("Success",
-                              f"Bank statement uploaded successfully!\n"
-                              f"Transactions added: {result['transactions_added']}")
-
-            # Switch to active reconciliation tab and load data
+            # Enable workspace tabs
             self.notebook.tab(1, state="normal")
+            self.notebook.tab(2, state="normal")
+
+            # Switch to workspace
             self.notebook.select(1)
-            self.load_reconciliation_data()
 
-        except Exception as e:
-            messagebox.showerror("Error", f"Failed to upload bank statement: {str(e)}")
-
-    def load_reconciliation_data(self):
-        """Load data for active reconciliation"""
-        if not self.current_session_id:
-            return
-
-        try:
-            # Get reconciliation dashboard data
-            dashboard = self.reconciliation_manager.get_reconciliation_dashboard(self.current_session_id)
-            self.current_session_data = dashboard
+            # Load workspace data
+            self._refresh_workspace()
 
             # Update session info
-            self.update_session_info(dashboard['session'])
-
-            # Update summary
-            self.update_summary(dashboard['summary'])
-
-            # Update transaction lists
-            self.update_transaction_lists(dashboard)
+            self.session_info_var.set(
+                f"Session #{session_id} | {account_name} | {statement_date}"
+            )
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load reconciliation data: {str(e)}")
+            messagebox.showerror("Error", f"Failed to start reconciliation: {e}")
 
-    def update_session_info(self, session):
-        """Update session information display"""
-        # Clear existing widgets
-        for widget in self.session_info_frame.winfo_children():
-            widget.destroy()
+    def _refresh_workspace(self):
+        """Refresh workspace data"""
+        if not self.current_session_id:
+            return
 
-        # Create info labels
-        info_text = f"Account: {session['account_name']} | Statement Date: {session['statement_date']} | "
-        info_text += f"Statement Balance: ${session['statement_balance']:.2f} | "
-        info_text += f"Book Balance: ${session['book_balance']:.2f} | "
-        info_text += f"Difference: ${session['difference']:.2f}"
+        try:
+            dashboard = self.reconciliation_manager.get_reconciliation_dashboard(
+                self.current_session_id
+            )
+            self.current_session_data = dashboard
 
-        info_label = ttk.Label(self.session_info_frame, text=info_text, font=("Arial", 10))
-        info_label.pack()
+            # Update summary cards
+            session = dashboard['session']
+            self.stmt_balance_label.configure(
+                text=f"${session['statement_balance']:,.2f}"
+            )
+            self.book_balance_label.configure(
+                text=f"${session['book_balance']:,.2f}"
+            )
 
-    def update_summary(self, summary):
-        """Update summary statistics display"""
-        # Clear existing widgets
-        for widget in self.summary_frame.winfo_children():
-            widget.destroy()
+            # Get adjusted balance from adjustments
+            adjustments = self.reconciliation_session.get_adjustments(
+                self.current_session_id
+            )
+            adj_total = sum(a['amount'] for a in adjustments)
+            adjusted = session['book_balance'] + adj_total
+            self.adjusted_balance_label.configure(
+                text=f"${adjusted:,.2f}"
+            )
 
-        # Create summary grid
-        summary_grid = ttk.Frame(self.summary_frame)
-        summary_grid.pack(fill="x")
+            difference = session['statement_balance'] - adjusted
+            diff_color = (
+                self.COLORS['matched']
+                if abs(difference) < 0.01
+                else self.COLORS['exception']
+            )
+            self.difference_label.configure(
+                text=f"${difference:,.2f}",
+                foreground=diff_color
+            )
 
-        # Bank transactions summary
-        bank_frame = ttk.Labelframe(summary_grid, text="Bank Transactions", padding=5)
-        bank_frame.grid(row=0, column=0, padx=(0, 10), sticky="ew")
+            # Update progress
+            summary = dashboard['summary']
+            total = summary['bank_transactions']['total']
+            matched = summary['bank_transactions']['matched']
+            if total > 0:
+                progress = (matched / total) * 100
+                self.progress_var.set(progress)
+                self.progress_label.configure(text=f"{progress:.0f}% matched")
+            else:
+                self.progress_var.set(0)
+                self.progress_label.configure(text="No transactions")
 
-        ttk.Label(bank_frame, text=f"Total: {summary['bank_transactions']['total']}").pack(anchor="w")
-        ttk.Label(bank_frame, text=f"Matched: {summary['bank_transactions']['matched']}").pack(anchor="w")
-        ttk.Label(bank_frame, text=f"Unmatched: {summary['bank_transactions']['unmatched']}").pack(anchor="w")
+            # Update transaction lists
+            self._update_bank_transactions(dashboard['unmatched_bank_transactions'])
+            self._update_book_transactions(dashboard['unreconciled_book_transactions'])
 
-        # Book transactions summary
-        book_frame = ttk.Labelframe(summary_grid, text="Book Transactions", padding=5)
-        book_frame.grid(row=0, column=1, padx=(0, 10), sticky="ew")
+            # Update summaries
+            self.bank_summary.configure(
+                text=f"{total} transactions | {matched} matched | "
+                     f"{summary['bank_transactions']['unmatched']} unmatched"
+            )
 
-        ttk.Label(book_frame, text=f"Unreconciled: {summary['book_transactions']['total']}").pack(anchor="w")
+            book_total = summary['book_transactions']['total']
+            self.book_summary.configure(
+                text=f"{book_total} unreconciled transactions"
+            )
 
-        # Match statistics
-        match_frame = ttk.Labelframe(summary_grid, text="Matching Statistics", padding=5)
-        match_frame.grid(row=0, column=2, sticky="ew")
+            # Load adjustments
+            self._load_adjustments()
 
-        ttk.Label(match_frame, text=f"Total Matches: {summary['matches']['total']}").pack(anchor="w")
-        ttk.Label(match_frame, text=f"Avg Confidence: {summary['matches']['avg_confidence']:.2f}").pack(anchor="w")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to refresh: {e}")
 
-    def update_transaction_lists(self, dashboard):
-        """Update transaction lists"""
-        # Clear existing items
+    def _update_bank_transactions(self, transactions):
+        """Update bank transactions treeview"""
         for item in self.bank_tree.get_children():
             self.bank_tree.delete(item)
+
+        self.bank_transactions = transactions
+
+        for trans in transactions:
+            status = "●" if trans.get('match_status') == 'matched' else "○"
+            tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
+
+            self.bank_tree.insert(
+                "", "end",
+                iid=str(trans['id']),
+                values=(
+                    status,
+                    trans['date'],
+                    trans['description'][:40],
+                    f"${trans['amount']:,.2f}"
+                ),
+                tags=(tag,)
+            )
+
+    def _update_book_transactions(self, transactions):
+        """Update book transactions treeview"""
+        for item in self.book_tree.get_children():
+            self.book_tree.delete(item)
+
+        self.book_transactions = transactions
+
+        for trans in transactions:
+            status_code = trans.get('clearance_status', 'outstanding')
+            status = "●" if status_code == 'cleared' else "○"
+            tag = "cleared" if status_code == 'cleared' else "outstanding"
+
+            trans_type = "Income" if trans['type'] == 'income' else "Expense"
+
+            self.book_tree.insert(
+                "", "end",
+                iid=str(trans['id']),
+                values=(
+                    status,
+                    trans['date'],
+                    trans['description'][:35],
+                    f"${trans['amount']:,.2f}",
+                    trans_type
+                ),
+                tags=(tag,)
+            )
+
+    def _filter_bank_transactions(self, *args):
+        """Filter bank transactions by search term"""
+        search = self.bank_search_var.get().lower()
+
+        for item in self.bank_tree.get_children():
+            self.bank_tree.delete(item)
+
+        for trans in self.bank_transactions:
+            if (search in trans['description'].lower() or
+                search in str(trans['amount']) or
+                search in trans['date']):
+
+                status = "●" if trans.get('match_status') == 'matched' else "○"
+                tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
+
+                self.bank_tree.insert(
+                    "", "end",
+                    iid=str(trans['id']),
+                    values=(
+                        status,
+                        trans['date'],
+                        trans['description'][:40],
+                        f"${trans['amount']:,.2f}"
+                    ),
+                    tags=(tag,)
+                )
+
+    def _filter_book_transactions(self, *args):
+        """Filter book transactions by search term"""
+        search = self.book_search_var.get().lower()
 
         for item in self.book_tree.get_children():
             self.book_tree.delete(item)
 
-        # Populate unmatched bank transactions
-        for trans in dashboard['unmatched_bank_transactions']:
-            self.bank_tree.insert("", "end", iid=trans['id'], values=(
-                trans['date'],
-                trans['description'][:50] + "..." if len(trans['description']) > 50 else trans['description'],
-                f"${trans['amount']:.2f}"
-            ))
+        for trans in self.book_transactions:
+            if (search in trans['description'].lower() or
+                search in str(trans['amount']) or
+                search in trans['date']):
 
-        # Populate unreconciled book transactions
-        for trans in dashboard['unreconciled_book_transactions']:
-            self.book_tree.insert("", "end", iid=trans['id'], values=(
-                trans['date'],
-                trans['description'][:50] + "..." if len(trans['description']) > 50 else trans['description'],
-                f"${trans['amount']:.2f}"
-            ))
+                status_code = trans.get('clearance_status', 'outstanding')
+                status = "●" if status_code == 'cleared' else "○"
+                tag = "cleared" if status_code == 'cleared' else "outstanding"
 
-    def auto_match_transactions(self):
-        """Automatically match transactions"""
+                trans_type = "Income" if trans['type'] == 'income' else "Expense"
+
+                self.book_tree.insert(
+                    "", "end",
+                    iid=str(trans['id']),
+                    values=(
+                        status,
+                        trans['date'],
+                        trans['description'][:35],
+                        f"${trans['amount']:,.2f}",
+                        trans_type
+                    ),
+                    tags=(tag,)
+                )
+
+    # ==================== MATCHING OPERATIONS ====================
+
+    def _auto_match(self):
+        """Run automatic transaction matching"""
         if not self.current_session_id:
             return
 
         try:
-            result = self.reconciliation_manager.auto_match_transactions(self.current_session_id)
+            result = self.reconciliation_manager.auto_match_transactions(
+                self.current_session_id
+            )
 
-            messagebox.showinfo("Auto Match Complete",
-                              f"Automatically matched {result['matches_made']} transactions")
+            messagebox.showinfo(
+                "Auto Match Complete",
+                f"Matched {result['matches_made']} transactions automatically"
+            )
 
-            # Refresh data
-            self.refresh_reconciliation_data()
+            self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to auto-match transactions: {str(e)}")
+            messagebox.showerror("Error", f"Auto match failed: {e}")
 
-    def refresh_reconciliation_data(self):
-        """Refresh reconciliation data"""
-        self.load_reconciliation_data()
+    def _match_selected(self):
+        """Match selected bank and book transactions"""
+        bank_selection = self.bank_tree.selection()
+        book_selection = self.book_tree.selection()
 
-    def on_bank_transaction_double_click(self, event):
-        """Handle double-click on bank transaction for manual matching"""
+        if not bank_selection or not book_selection:
+            messagebox.showwarning(
+                "Selection Required",
+                "Please select one bank transaction and one book transaction to match"
+            )
+            return
+
+        if len(bank_selection) > 1 or len(book_selection) > 1:
+            messagebox.showwarning(
+                "Single Selection",
+                "Please select only one transaction from each list"
+            )
+            return
+
+        try:
+            bank_id = int(bank_selection[0])
+            book_id = int(book_selection[0])
+
+            success = self.reconciliation_manager.create_manual_match(
+                self.current_session_id,
+                bank_id,
+                book_id
+            )
+
+            if success:
+                self.status_var.set("Match created successfully")
+                self._refresh_workspace()
+            else:
+                messagebox.showerror("Error", "Failed to create match")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Match failed: {e}")
+
+    def _mark_cleared(self):
+        """Mark selected book transactions as cleared"""
+        selection = self.book_tree.selection()
+        if not selection:
+            messagebox.showwarning("Warning", "Select transactions to mark as cleared")
+            return
+
+        try:
+            for item_id in selection:
+                self.reconciliation_session.mark_transaction_cleared(
+                    int(item_id),
+                    self.current_session_id
+                )
+
+            self.status_var.set(f"Marked {len(selection)} transactions as cleared")
+            self._refresh_workspace()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to mark cleared: {e}")
+
+    def _unmatch_selected(self):
+        """Unmatch selected transactions"""
+        bank_selection = self.bank_tree.selection()
+        if not bank_selection:
+            messagebox.showwarning("Warning", "Select bank transactions to unmatch")
+            return
+
+        try:
+            for item_id in bank_selection:
+                self.reconciliation_manager.remove_match(
+                    self.current_session_id,
+                    int(item_id)
+                )
+
+            self.status_var.set(f"Unmatched {len(bank_selection)} transactions")
+            self._refresh_workspace()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to unmatch: {e}")
+
+    def _on_bank_double_click(self, event):
+        """Handle double-click on bank transaction"""
         selection = self.bank_tree.selection()
         if not selection:
             return
 
-        bank_transaction_id = selection[0]
-        self.show_manual_matching_dialog(bank_transaction_id)
+        # Show potential matches dialog
+        bank_id = int(selection[0])
+        self._show_match_dialog(bank_id)
 
-    def on_book_transaction_double_click(self, event):
+    def _on_book_double_click(self, event):
         """Handle double-click on book transaction"""
-        # For now, just show transaction details
         selection = self.book_tree.selection()
         if not selection:
             return
 
-        book_transaction_id = selection[0]
-        messagebox.showinfo("Transaction Details", f"Book Transaction ID: {book_transaction_id}")
-
-    def show_manual_matching_dialog(self, bank_transaction_id):
-        """Show dialog for manual transaction matching"""
+        book_id = int(selection[0])
+        # Toggle cleared status
         try:
-            # Find potential matches
-            potential_matches = self.reconciliation_manager.find_potential_matches(
-                self.current_session_id, bank_transaction_id
+            for trans in self.book_transactions:
+                if trans['id'] == book_id:
+                    if trans.get('clearance_status') == 'cleared':
+                        self.reconciliation_session.mark_transaction_outstanding(
+                            book_id, self.current_session_id
+                        )
+                    else:
+                        self.reconciliation_session.mark_transaction_cleared(
+                            book_id, self.current_session_id
+                        )
+                    break
+
+            self._refresh_workspace()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to toggle status: {e}")
+
+    def _show_match_dialog(self, bank_transaction_id):
+        """Show dialog for selecting a matching book transaction"""
+        try:
+            matches = self.reconciliation_manager.find_potential_matches(
+                self.current_session_id,
+                bank_transaction_id
             )
 
-            if not potential_matches:
-                messagebox.showinfo("No Matches", "No potential matches found for this transaction")
+            if not matches:
+                messagebox.showinfo(
+                    "No Matches",
+                    "No potential matches found for this transaction"
+                )
                 return
 
-            # Create matching dialog
+            # Create dialog
             dialog = tk.Toplevel(self)
-            dialog.title("Manual Transaction Matching")
-            dialog.geometry("800x600")
+            dialog.title("Select Match")
+            dialog.geometry("700x450")
             dialog.transient(self)
             dialog.grab_set()
 
-            # Create treeview for potential matches
+            ttk.Label(
+                dialog,
+                text="Select a book transaction to match:",
+                font=("Segoe UI", 11, "bold"),
+                padding=10
+            ).pack(anchor="w")
+
+            # Matches treeview
             tree_frame = ttk.Frame(dialog)
-            tree_frame.pack(fill="both", expand=True, padx=10, pady=10)
+            tree_frame.pack(fill="both", expand=True, padx=10, pady=5)
 
-            match_tree = ttk.Treeview(tree_frame,
-                                     columns=("date", "description", "amount", "confidence", "type"),
-                                     show="headings")
-            match_tree.pack(fill="both", expand=True)
+            match_tree = ttk.Treeview(
+                tree_frame,
+                columns=("confidence", "date", "description", "amount"),
+                show="headings"
+            )
+            match_tree.pack(fill="both", expand=True, side="left")
 
-            # Configure columns
+            match_tree.heading("confidence", text="Match %")
             match_tree.heading("date", text="Date")
             match_tree.heading("description", text="Description")
             match_tree.heading("amount", text="Amount")
-            match_tree.heading("confidence", text="Confidence")
-            match_tree.heading("type", text="Match Type")
 
-            # Populate potential matches
-            for match in potential_matches:
+            match_tree.column("confidence", width=80, anchor="center")
+            match_tree.column("date", width=100)
+            match_tree.column("description", width=300, stretch=True)
+            match_tree.column("amount", width=100, anchor="e")
+
+            scroll = ttk.Scrollbar(
+                tree_frame,
+                orient="vertical",
+                command=match_tree.yview
+            )
+            scroll.pack(side="right", fill="y")
+            match_tree.configure(yscrollcommand=scroll.set)
+
+            for match in matches:
                 trans = match['transaction']
-                match_tree.insert("", "end", iid=trans['id'], values=(
-                    trans['date'],
-                    trans['description'][:40] + "..." if len(trans['description']) > 40 else trans['description'],
-                    f"${trans['amount']:.2f}",
-                    f"{match['confidence']:.2f}",
-                    match['match_type']
-                ))
+                confidence = match['confidence'] * 100
+                match_tree.insert(
+                    "", "end",
+                    iid=str(trans['id']),
+                    values=(
+                        f"{confidence:.0f}%",
+                        trans['date'],
+                        trans['description'][:45],
+                        f"${trans['amount']:,.2f}"
+                    )
+                )
 
             # Buttons
-            button_frame = ttk.Frame(dialog)
-            button_frame.pack(fill="x", padx=10, pady=10)
+            btn_frame = ttk.Frame(dialog)
+            btn_frame.pack(fill="x", padx=10, pady=10)
 
-            def create_match():
-                selection = match_tree.selection()
-                if not selection:
-                    messagebox.showerror("Error", "Please select a transaction to match")
+            def do_match():
+                sel = match_tree.selection()
+                if not sel:
+                    messagebox.showwarning("Warning", "Select a transaction")
                     return
 
-                book_transaction_id = selection[0]
+                book_id = int(sel[0])
                 try:
-                    success = self.reconciliation_manager.create_manual_match(
-                        self.current_session_id, bank_transaction_id, book_transaction_id
+                    self.reconciliation_manager.create_manual_match(
+                        self.current_session_id,
+                        bank_transaction_id,
+                        book_id
                     )
-
-                    if success:
-                        messagebox.showinfo("Success", "Manual match created successfully")
-                        dialog.destroy()
-                        self.refresh_reconciliation_data()
-                    else:
-                        messagebox.showerror("Error", "Failed to create match")
-
+                    dialog.destroy()
+                    self._refresh_workspace()
                 except Exception as e:
-                    messagebox.showerror("Error", f"Failed to create match: {str(e)}")
+                    messagebox.showerror("Error", f"Match failed: {e}")
 
-            ttk.Button(button_frame, text="Create Match", command=create_match,
-                      bootstyle=SUCCESS).pack(side="left", padx=(0, 10))
-            ttk.Button(button_frame, text="Cancel", command=dialog.destroy,
-                      bootstyle=SECONDARY).pack(side="left")
+            ttk.Button(
+                btn_frame,
+                text="Create Match",
+                command=do_match,
+                bootstyle=SUCCESS,
+                width=12
+            ).pack(side="left")
+
+            ttk.Button(
+                btn_frame,
+                text="Cancel",
+                command=dialog.destroy,
+                bootstyle=SECONDARY,
+                width=10
+            ).pack(side="left", padx=10)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to show matching dialog: {str(e)}")
+            messagebox.showerror("Error", f"Failed to find matches: {e}")
 
-    def complete_reconciliation(self):
-        """Complete the reconciliation process"""
+    # ==================== ADJUSTMENTS ====================
+
+    def _add_adjustment(self):
+        """Add a reconciliation adjustment"""
+        if not self.current_session_id:
+            messagebox.showwarning("Warning", "No active reconciliation session")
+            return
+
+        adj_type_display = self.adj_type_var.get()
+        if not adj_type_display:
+            messagebox.showerror("Error", "Please select an adjustment type")
+            return
+
+        description = self.adj_desc_var.get().strip()
+        if not description:
+            messagebox.showerror("Error", "Please enter a description")
+            return
+
+        try:
+            amount = float(self.adj_amount_var.get() or "0")
+            if not self.adj_positive_var.get():
+                amount = -amount
+        except ValueError:
+            messagebox.showerror("Error", "Please enter a valid amount")
+            return
+
+        try:
+            adj_type = self.adj_type_map.get(adj_type_display, 'other')
+
+            self.reconciliation_session.add_adjustment(
+                self.current_session_id,
+                adj_type,
+                description,
+                amount,
+                create_journal=self.adj_journal_var.get(),
+                created_by="current_user"
+            )
+
+            # Clear form
+            self.adj_type_var.set("")
+            self.adj_desc_var.set("")
+            self.adj_amount_var.set("")
+            self.adj_positive_var.set(False)
+            self.adj_journal_var.set(False)
+
+            self.status_var.set("Adjustment added successfully")
+            self._load_adjustments()
+            self._refresh_workspace()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to add adjustment: {e}")
+
+    def _load_adjustments(self):
+        """Load adjustments for current session"""
         if not self.current_session_id:
             return
 
         try:
-            # Confirm completion
-            if not messagebox.askyesno("Confirm", "Are you sure you want to complete this reconciliation?"):
-                return
+            for item in self.adj_tree.get_children():
+                self.adj_tree.delete(item)
 
-            result = self.reconciliation_manager.complete_reconciliation(self.current_session_id)
+            adjustments = self.reconciliation_session.get_adjustments(
+                self.current_session_id
+            )
+
+            total = 0
+            for adj in adjustments:
+                self.adj_tree.insert(
+                    "", "end",
+                    iid=str(adj['id']),
+                    values=(
+                        adj['type'].replace('_', ' ').title(),
+                        adj['description'],
+                        f"${adj['amount']:,.2f}",
+                        adj['date']
+                    )
+                )
+                total += adj['amount']
+
+            self.adj_total_label.configure(
+                text=f"Total Adjustments: ${total:,.2f}"
+            )
+
+        except Exception as e:
+            print(f"Error loading adjustments: {e}")
+
+    def _delete_adjustment(self):
+        """Delete selected adjustment"""
+        selection = self.adj_tree.selection()
+        if not selection:
+            messagebox.showwarning("Warning", "Select an adjustment to delete")
+            return
+
+        if not messagebox.askyesno("Confirm", "Delete selected adjustment?"):
+            return
+
+        try:
+            for item_id in selection:
+                self.reconciliation_session.delete_adjustment(
+                    int(item_id),
+                    deleted_by="current_user"
+                )
+
+            self._load_adjustments()
+            self._refresh_workspace()
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to delete: {e}")
+
+    # ==================== OUTSTANDING ITEMS ====================
+
+    def _load_outstanding_items(self):
+        """Load outstanding items"""
+        if not self.current_account_id:
+            return
+
+        try:
+            for item in self.outstanding_tree.get_children():
+                self.outstanding_tree.delete(item)
+
+            items = self.reconciliation_session.get_outstanding_items(
+                account_id=self.current_account_id
+            )
+
+            filter_type = self.outstanding_filter_var.get()
+            if filter_type == "checks":
+                items = [i for i in items if i['type'] == 'expense']
+            elif filter_type == "deposits":
+                items = [i for i in items if i['type'] == 'income']
+
+            check_total = 0
+            deposit_total = 0
+
+            for item in items:
+                days = item['days_outstanding']
+                if days <= 30:
+                    tag = "current"
+                elif days <= 60:
+                    tag = "aged30"
+                elif days <= 90:
+                    tag = "aged60"
+                else:
+                    tag = "aged90"
+
+                item_type = item['item_type']
+
+                self.outstanding_tree.insert(
+                    "", "end",
+                    iid=str(item['id']),
+                    values=(
+                        item_type,
+                        item['date'],
+                        item['description'][:40],
+                        f"${item['amount']:,.2f}",
+                        f"{days} days",
+                        item.get('reference', '')
+                    ),
+                    tags=(tag,)
+                )
+
+                if item['type'] == 'expense':
+                    check_total += item['amount']
+                else:
+                    deposit_total += item['amount']
+
+            self.outstanding_summary.configure(
+                text=f"Outstanding Checks: ${check_total:,.2f} | "
+                     f"Deposits in Transit: ${deposit_total:,.2f} | "
+                     f"Total Items: {len(items)}"
+            )
+
+        except Exception as e:
+            print(f"Error loading outstanding items: {e}")
+
+    def _print_outstanding_report(self):
+        """Generate and print outstanding items report"""
+        if not self.current_account_id:
+            messagebox.showwarning("Warning", "No account selected")
+            return
+
+        try:
+            report = self.reconciliation_session.get_outstanding_items_report(
+                self.current_account_id
+            )
+
+            # Create report window
+            report_win = tk.Toplevel(self)
+            report_win.title("Outstanding Items Report")
+            report_win.geometry("800x600")
+
+            text = tk.Text(report_win, wrap="word", padx=20, pady=20)
+            text.pack(fill="both", expand=True)
+
+            # Format report
+            content = f"""
+OUTSTANDING ITEMS REPORT
+========================
+As of: {report['as_of_date']}
+
+SUMMARY
+-------
+Outstanding Checks: ${report['totals']['outstanding_checks']:,.2f}
+Deposits in Transit: ${report['totals']['deposits_in_transit']:,.2f}
+Total Items: {report['totals']['total_items']}
+
+AGING ANALYSIS
+--------------
+"""
+            for bucket, data in report['buckets'].items():
+                if data['items']:
+                    content += f"\n{bucket}:\n"
+                    content += f"  Checks: ${data['outstanding_checks']:,.2f}\n"
+                    content += f"  Deposits: ${data['deposits_in_transit']:,.2f}\n"
+                    content += f"  Count: {data['count']}\n"
+
+            text.insert("1.0", content)
+            text.configure(state="disabled")
+
+            ttk.Button(
+                report_win,
+                text="Close",
+                command=report_win.destroy,
+                width=10
+            ).pack(pady=10)
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to generate report: {e}")
+
+    # ==================== COMPLETION ====================
+
+    def _complete_reconciliation(self):
+        """Complete the reconciliation"""
+        if not self.current_session_id:
+            return
+
+        # Check if balanced
+        if self.current_session_data:
+            session = self.current_session_data['session']
+            adjustments = self.reconciliation_session.get_adjustments(
+                self.current_session_id
+            )
+            adj_total = sum(a['amount'] for a in adjustments)
+            adjusted = session['book_balance'] + adj_total
+            difference = session['statement_balance'] - adjusted
+
+            if abs(difference) > 0.01:
+                if not messagebox.askyesno(
+                    "Unbalanced",
+                    f"Reconciliation has a difference of ${difference:,.2f}.\n\n"
+                    "Complete anyway?"
+                ):
+                    return
+
+        try:
+            self.reconciliation_manager.complete_reconciliation(
+                self.current_session_id
+            )
 
             messagebox.showinfo("Success", "Reconciliation completed successfully!")
 
-            # Reset UI
+            # Reset state
             self.current_session_id = None
             self.current_session_data = None
             self.notebook.tab(1, state="disabled")
+            self.notebook.tab(2, state="disabled")
             self.notebook.select(0)
-            self.upload_btn.configure(state="disabled")
+            self.session_info_var.set("")
 
             # Refresh history
-            self.load_reconciliation_history()
+            self._load_history()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to complete reconciliation: {str(e)}")
+            messagebox.showerror("Error", f"Failed to complete: {e}")
 
-    def cancel_reconciliation(self):
-        """Cancel the reconciliation process"""
+    def _cancel_reconciliation(self):
+        """Cancel the current reconciliation"""
         if not self.current_session_id:
             return
 
+        if not messagebox.askyesno(
+            "Confirm Cancel",
+            "Cancel this reconciliation? All progress will be lost."
+        ):
+            return
+
         try:
-            # Confirm cancellation
-            if not messagebox.askyesno("Confirm", "Are you sure you want to cancel this reconciliation?"):
-                return
+            self.reconciliation_manager.cancel_reconciliation(
+                self.current_session_id
+            )
 
-            success = self.reconciliation_manager.cancel_reconciliation(self.current_session_id)
-
-            if success:
-                messagebox.showinfo("Success", "Reconciliation cancelled successfully!")
-
-                # Reset UI
-                self.current_session_id = None
-                self.current_session_data = None
-                self.notebook.tab(1, state="disabled")
-                self.notebook.select(0)
-                self.upload_btn.configure(state="disabled")
-            else:
-                messagebox.showerror("Error", "Failed to cancel reconciliation")
+            self.current_session_id = None
+            self.current_session_data = None
+            self.notebook.tab(1, state="disabled")
+            self.notebook.tab(2, state="disabled")
+            self.notebook.select(0)
+            self.session_info_var.set("")
+            self.status_var.set("Reconciliation cancelled")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to cancel reconciliation: {str(e)}")
+            messagebox.showerror("Error", f"Failed to cancel: {e}")
 
-    def load_reconciliation_history(self):
+    # ==================== HISTORY & REPORTS ====================
+
+    def _load_history(self):
         """Load reconciliation history"""
         try:
-            # Clear existing items
             for item in self.history_tree.get_children():
                 self.history_tree.delete(item)
 
-            # Get all reconciliation sessions
-            sessions = self.reconciliation_manager.reconciliation_session.get_all_reconciliation_sessions()
+            sessions = self.reconciliation_session.get_all_reconciliation_sessions()
 
             for session in sessions:
-                self.history_tree.insert("", "end", iid=session['id'], values=(
-                    session['account_name'],
-                    session['statement_date'],
-                    session['status'].title(),
-                    f"${session['difference']:.2f}",
-                    session['created_date']
-                ))
+                status = session['status']
+                tag = status if status in ('completed', 'locked', 'pending', 'cancelled') else 'pending'
+
+                self.history_tree.insert(
+                    "", "end",
+                    iid=str(session['id']),
+                    values=(
+                        session['account_name'],
+                        session['statement_date'],
+                        f"${session['statement_balance']:,.2f}",
+                        f"${session['difference']:,.2f}",
+                        status.title(),
+                        session['created_date'][:16] if session['created_date'] else '',
+                        session.get('completed_date', '')[:16] if session.get('completed_date') else ''
+                    ),
+                    tags=(tag,)
+                )
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load reconciliation history: {str(e)}")
+            print(f"Error loading history: {e}")
 
-    def view_reconciliation_details(self, event):
-        """View details of a completed reconciliation"""
+    def _on_history_double_click(self, event):
+        """Handle double-click on history item"""
+        selection = self.history_tree.selection()
+        if selection:
+            self._view_reconciliation_report()
+
+    def _view_reconciliation_report(self):
+        """View detailed reconciliation report"""
         selection = self.history_tree.selection()
         if not selection:
+            messagebox.showwarning("Warning", "Select a reconciliation to view")
             return
 
-        session_id = selection[0]
+        session_id = int(selection[0])
 
         try:
-            # Get reconciliation report
-            report = self.reconciliation_manager.get_reconciliation_report(session_id)
+            report = self.reconciliation_session.generate_reconciliation_report(
+                session_id
+            )
 
-            # Create details dialog
-            dialog = tk.Toplevel(self)
-            dialog.title(f"Reconciliation Details - Session {session_id}")
-            dialog.geometry("900x700")
-            dialog.transient(self)
+            # Create report window
+            report_win = tk.Toplevel(self)
+            report_win.title(f"Reconciliation Report - Session #{session_id}")
+            report_win.geometry("900x700")
 
-            # Create notebook for different sections
-            notebook = ttk.Notebook(dialog)
+            # Notebook for report sections
+            notebook = ttk.Notebook(report_win)
             notebook.pack(fill="both", expand=True, padx=10, pady=10)
 
             # Summary tab
-            summary_frame = ttk.Frame(notebook)
+            summary_frame = ttk.Frame(notebook, padding=20)
             notebook.add(summary_frame, text="Summary")
 
-            summary_text = tk.Text(summary_frame, wrap="word", height=20)
-            summary_text.pack(fill="both", expand=True, padx=10, pady=10)
+            summary_text = tk.Text(summary_frame, wrap="word")
+            summary_text.pack(fill="both", expand=True)
 
-            # Format summary text
-            summary_content = f"""Reconciliation Session Details
+            recon = report['reconciliation']
+            content = f"""
+BANK RECONCILIATION STATEMENT
+=============================
+Account: {report['session']['account_name']}
+Statement Date: {report['session']['statement_date']}
+Report Generated: {report['report_date']}
 
-Account: {report['session_info']['account_name']}
-Statement Date: {report['session_info']['statement_date']}
-Statement Balance: ${report['session_info']['statement_balance']:.2f}
-Book Balance: ${report['session_info']['book_balance']:.2f}
-Difference: ${report['session_info']['difference']:.2f}
-Status: {report['session_info']['status'].title()}
-Created: {report['session_info']['created_date']}
+RECONCILIATION
+--------------
+Bank Statement Balance:                    ${recon['bank_balance']:>12,.2f}
 
-Summary Statistics:
-- Total Bank Transactions: {report['summary']['bank_transactions']['total']}
-- Matched Transactions: {report['summary']['bank_transactions']['matched']}
-- Unmatched Transactions: {report['summary']['bank_transactions']['unmatched']}
-- Total Matches: {report['summary']['matches']['total']}
-- Average Confidence: {report['summary']['matches']['avg_confidence']:.2f}
+Add: Deposits in Transit
+  Total ({len(recon['deposits_in_transit']['items'])} items):  ${recon['deposits_in_transit']['total']:>12,.2f}
 
-Reconciliation Difference: ${report['reconciliation_difference']:.2f}
-Report Generated: {report['generated_date']}
+Less: Outstanding Checks
+  Total ({len(recon['outstanding_checks']['items'])} items):  ${recon['outstanding_checks']['total']:>12,.2f}
+                                           ____________
+Adjusted Bank Balance:                     ${recon['adjusted_bank_balance']:>12,.2f}
+
+
+Book Balance:                              ${recon['book_balance']:>12,.2f}
+
+Add/Less: Adjustments
+  Total ({len(recon['adjustments']['items'])} items):         ${recon['adjustments']['total']:>12,.2f}
+                                           ____________
+Adjusted Book Balance:                     ${recon['adjusted_book_balance']:>12,.2f}
+
+
+DIFFERENCE:                                ${recon['difference']:>12,.2f}
+
+Status: {'✓ RECONCILED' if recon['is_reconciled'] else '✗ NOT RECONCILED'}
 """
 
-            summary_text.insert("1.0", summary_content)
+            summary_text.insert("1.0", content)
             summary_text.configure(state="disabled")
 
             # Close button
-            close_btn = ttk.Button(dialog, text="Close", command=dialog.destroy)
-            close_btn.pack(pady=10)
+            ttk.Button(
+                report_win,
+                text="Close",
+                command=report_win.destroy,
+                width=10
+            ).pack(pady=10)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to view reconciliation details: {str(e)}")
+            messagebox.showerror("Error", f"Failed to load report: {e}")
+
+    def _print_reconciliation_statement(self):
+        """Print formal reconciliation statement"""
+        selection = self.history_tree.selection()
+        if not selection:
+            messagebox.showwarning("Warning", "Select a reconciliation to print")
+            return
+
+        # For now, just view the report
+        self._view_reconciliation_report()
+
+    # ==================== HELP ====================
+
+    def _show_help(self):
+        """Show help dialog"""
+        help_text = """
+BANK RECONCILIATION HELP
+========================
+
+OVERVIEW
+--------
+Bank reconciliation matches your book records against your bank statement
+to ensure accuracy and identify discrepancies.
+
+WORKFLOW
+--------
+1. SELECT ACCOUNT: Choose the bank account to reconcile
+2. ENTER DETAILS: Enter statement date and ending balance
+3. UPLOAD STATEMENT: Import your bank statement CSV file
+4. MATCH TRANSACTIONS: Match bank items to book entries
+5. ADD ADJUSTMENTS: Record bank fees, interest, errors
+6. COMPLETE: Finalize when balanced
+
+MATCHING TRANSACTIONS
+--------------------
+• Auto Match: Automatically match similar transactions
+• Manual Match: Select one bank + one book transaction, click Match
+• Double-click: Show potential matches for a bank transaction
+• Clear: Mark book transactions as cleared by bank
+
+ADJUSTMENTS
+-----------
+Use adjustments for items on bank statement but not in books:
+• Bank fees and charges
+• Interest earned or paid
+• NSF (bounced) checks
+• Deposit/withdrawal errors
+
+KEYBOARD SHORTCUTS
+------------------
+Ctrl+M: Match selected transactions
+Ctrl+A: Auto match all
+F5: Refresh workspace
+
+TIPS
+----
+• Start with Auto Match for efficiency
+• Review unmatched items carefully
+• Add adjustments for bank charges
+• The difference should be $0.00 when complete
+        """
+
+        dialog = tk.Toplevel(self)
+        dialog.title("Bank Reconciliation Help")
+        dialog.geometry("600x600")
+        dialog.transient(self)
+
+        text = tk.Text(dialog, wrap="word", padx=20, pady=20)
+        text.pack(fill="both", expand=True)
+        text.insert("1.0", help_text.strip())
+        text.configure(state="disabled")
+
+        ttk.Button(
+            dialog,
+            text="Close",
+            command=dialog.destroy
+        ).pack(pady=10)

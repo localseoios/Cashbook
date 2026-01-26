@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from model.account import Account
 from model.transaction import TransactionManager
-from view.reconciliation_frame import ReconciliationFrame
+from view.bank_reconciliation_frame import BankReconciliationFrame
 
 
 class TestReconciliationFrame(unittest.TestCase):
@@ -127,15 +127,19 @@ class TestReconciliationFrame(unittest.TestCase):
         # Mock parent for the frame
         self.parent = MagicMock()
         
-        # Create reconciliation frame with mocked parent
+        # Create bank reconciliation frame with mocked parent
+        # Note: Tests need to be updated for the new BankReconciliationFrame structure
         with patch('tkinter.ttk.Frame.__init__', return_value=None):
-            with patch('view.reconciliation_frame.DatePicker'):
-                self.frame = ReconciliationFrame(
-                    self.parent,
-                    "Test Company",
-                    self.db_path,
-                    MagicMock()  # Mock close_callback
-                )
+            with patch('view.bank_reconciliation_frame.BankReconciliationManager'):
+                with patch('view.bank_reconciliation_frame.BankReconciliationSession'):
+                    with patch('view.bank_reconciliation_frame.Account'):
+                        with patch('view.bank_reconciliation_frame.BankFormatTemplate'):
+                            self.frame = BankReconciliationFrame(
+                                self.parent,
+                                "Test Company",
+                                self.db_path,
+                                MagicMock()  # Mock close_callback
+                            )
                 
                 # Mock UI components
                 self.frame.unreconciled_tree = MagicMock()
@@ -360,7 +364,7 @@ class TestReconciliationFrame(unittest.TestCase):
         }
         
         # Call the method
-        with patch('view.reconciliation_frame.messagebox.showinfo'):
+        with patch('view.bank_reconciliation_frame.messagebox.showinfo'):
             with patch.object(self.frame, 'create_reconciliation_record'):
                 with patch.object(self.frame, 'generate_reconciliation_report'):
                     with patch.object(self.frame, 'reset_workspace'):

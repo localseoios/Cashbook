@@ -3747,20 +3747,20 @@ class CompanyFrame(ResponsiveFrame):
         self.tree["show"] = "headings"  # Only show column headings, not tree indicators
 
     def open_reconciliation(self):
-        """Open the reconciliation screen"""
+        """Open the bank reconciliation screen"""
         # Get the main application container
         main_app = self.parent
 
-        # Create reconciliation frame
-        from view.reconciliation_frame import ReconciliationFrame
+        # Create bank reconciliation frame
+        from view.bank_reconciliation_frame import BankReconciliationFrame
         reconciliation_key = f"reconciliation_{self.company_name}"
 
         if reconciliation_key in main_app.screens:
             # Remove existing reconciliation frame
             main_app.remove_screen(reconciliation_key)
 
-        # Create new reconciliation frame
-        reconciliation_frame = ReconciliationFrame(
+        # Create new bank reconciliation frame
+        reconciliation_frame = BankReconciliationFrame(
             main_app,
             self.company_name,
             self.transaction_manager.db_path,
