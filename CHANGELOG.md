@@ -1,5 +1,70 @@
 # Cashbook Application Update Log
 
+## January 25, 2026 - Version 3.33.9
+
+### Financial Charts Overhaul
+
+**NEW: 5 Additional Chart Types**
+- **Top Expenses Chart**: Horizontal bar chart showing top expense categories with percentages
+- **Income Sources Chart**: Horizontal bar chart showing income sources with percentages
+- **Cash Flow Chart**: Operating, Investing, and Financing activities breakdown with inflow/outflow/net visualization
+- **GST Summary Chart**: Monthly GST collected vs GST paid with net payable line graph
+- **Profit Margin Chart**: Dual-axis chart showing profit/loss bars with margin percentage line
+
+**IMPROVED: Charts Frame UI/UX**
+- Modern layout with improved spacing and organization
+- Added "All Time" date range option (now the default, consistent with reports)
+- Added Refresh button for quick chart regeneration
+- Added Chart Info panel showing description of selected chart type
+- Summary statistics bar below chart showing:
+  - Selected period dates
+  - Transaction count
+  - Total income (green)
+  - Total expenses (red)
+  - Net profit/loss with color coding
+- Improved placeholder with list of available chart types
+- Better button styling and organization
+
+**ENHANCED: Existing Charts**
+- All charts now use professional color schemes
+- Added data labels with formatting (currency, percentages)
+- Added summary statistics boxes on charts
+- Improved grid lines and axis formatting
+- Better legend placement and styling
+
+**Chart Types Available (9 total)**
+1. Income vs Expenses - Monthly comparison with net profit line
+2. Monthly Trends - Income, expenses, and net profit trends over time
+3. Category Breakdown - Pie chart by expense or income category
+4. Balance History - Running balance over selected period
+5. Top Expenses - Horizontal bar chart of top expense categories
+6. Income Sources - Horizontal bar chart of income sources
+7. Cash Flow Analysis - Operating/Investing/Financing breakdown
+8. GST Summary - GST collected vs paid with net payable
+9. Profit Margin - Profitability analysis with margin percentages
+
+**FIXED: Chart Rendering**
+- Fixed matplotlib backend from 'Agg' (non-interactive) to 'TkAgg' for proper Tkinter embedding
+- Added `canvas.draw()` call to properly render charts in the embedded widget
+- Charts now display correctly in the application
+
+**Technical Changes**
+- Added `cash_flow_chart()` method to ChartGenerator
+- Added `top_expenses_chart()` method with color gradient
+- Added `income_sources_chart()` method with color gradient
+- Added `gst_summary_chart()` method with dual-bar and line overlay
+- Added `profit_margin_chart()` method with dual-axis support
+- Added `update_statistics()` method for summary panel
+- Charts use matplotlib colormaps for professional gradients
+- All new charts include embedded summary statistics
+- Fixed matplotlib backend configuration for Tkinter compatibility
+
+**Files Modified**:
+- `view/charts_frame.py` - Complete UI/UX overhaul, new chart types integration
+- `utils/visualization.py` - 5 new chart generation methods, backend fix
+
+---
+
 ## January 25, 2026 - Version 3.33.8
 
 ### Split Transaction UI/UX Overhaul

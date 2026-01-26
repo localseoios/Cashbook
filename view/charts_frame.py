@@ -1,5 +1,4 @@
 import datetime
-import os
 import tkinter as tk
 from tkinter import messagebox
 
@@ -12,7 +11,20 @@ from view.components.date_picker import DatePicker
 
 
 class ChartsFrame(ttk.Frame):
-    """Charts frame for displaying financial visualizations"""
+    """Charts frame for displaying financial visualizations with modern UI"""
+
+    # Chart type definitions with descriptions
+    CHART_TYPES = [
+        ("Income vs Expenses", "income_vs_expenses", "Compare monthly income and expenses with net profit line"),
+        ("Monthly Trends", "monthly_trends", "Track income, expenses and net profit trends over time"),
+        ("Category Breakdown", "category_breakdown", "Pie chart showing distribution by category"),
+        ("Balance History", "balance_history", "Running balance over selected period"),
+        ("Top Expenses", "top_expenses", "Horizontal bar chart of top expense categories"),
+        ("Income Sources", "income_sources", "Horizontal bar chart of income sources"),
+        ("Cash Flow", "cash_flow", "Operating, Investing, and Financing activities breakdown"),
+        ("GST Summary", "gst_summary", "GST collected vs paid with net payable"),
+        ("Profit Margin", "profit_margin", "Profitability analysis with margin percentages"),
+    ]
 
     def __init__(self, parent, company_name, db_path, close_callback=None):
         super().__init__(parent)
@@ -28,7 +40,7 @@ class ChartsFrame(ttk.Frame):
         # Create chart generator
         self.chart_generator = ChartGenerator(self.db_path)
 
-        # Current chart
+        # Current chart state
         self.current_chart_type = None
         self.chart_canvas = None
 
@@ -37,18 +49,28 @@ class ChartsFrame(ttk.Frame):
 
     def create_widgets(self):
         # Main frame with padding
-        main_frame = ttk.Frame(self, padding=20)
+        main_frame = ttk.Frame(self, padding=15)
         main_frame.pack(fill="both", expand=True)
 
-        # Header with title
+        # Header with title and close button
         header_frame = ttk.Frame(main_frame)
-        header_frame.pack(fill="x", pady=(0, 20))
+        header_frame.pack(fill="x", pady=(0, 15))
 
-        title_label = ttk.Label(header_frame, text="Financial Charts", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(
+            header_frame,
+            text="Financial Charts",
+            font=("Segoe UI", 18, "bold")
+        )
         title_label.pack(side="left")
 
         if self.close_callback:
-            close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
+            close_button = ttk.Button(
+                header_frame,
+                text="Close",
+                command=self.close_callback,
+                bootstyle=SECONDARY,
+                width=10
+            )
             close_button.pack(side="right")
 
         # Split into left and right panes
@@ -61,70 +83,70 @@ class ChartsFrame(ttk.Frame):
 
         # Right pane: Chart display
         right_frame = ttk.Frame(paned_window, padding=10)
-        paned_window.add(right_frame, weight=3)
+        paned_window.add(right_frame, weight=4)
 
-        # Chart selection
+        # Chart selection with descriptions
         chart_select_frame = ttk.Labelframe(left_frame, text="Chart Type", padding=10)
         chart_select_frame.pack(fill="x", pady=(0, 10))
 
         self.chart_type_var = tk.StringVar(value="income_vs_expenses")
 
-        chart_types = [
-            ("Income vs Expenses", "income_vs_expenses"),
-            ("Category Breakdown", "category_breakdown"),
-            ("Monthly Trends", "monthly_trends"),
-            ("Balance History", "balance_history")
-        ]
+        for text, value, description in self.CHART_TYPES:
+            frame = ttk.Frame(chart_select_frame)
+            frame.pack(fill="x", pady=2)
 
-        for text, value in chart_types:
-            ttk.Radiobutton(
-                chart_select_frame,
+            rb = ttk.Radiobutton(
+                frame,
                 text=text,
                 value=value,
                 variable=self.chart_type_var,
                 command=self.on_chart_type_changed
-            ).pack(anchor="w", pady=2)
+            )
+            rb.pack(anchor="w")
 
         # Chart parameters
-        self.params_frame = ttk.Labelframe(left_frame, text="Chart Parameters", padding=10)
+        self.params_frame = ttk.Labelframe(left_frame, text="Parameters", padding=10)
         self.params_frame.pack(fill="x", pady=(0, 10))
 
-        # Date range
+        # Date range section
         date_frame = ttk.Frame(self.params_frame)
         date_frame.pack(fill="x", pady=5)
 
-        ttk.Label(date_frame, text="Date Range:").grid(row=0, column=0, sticky="w", pady=5)
+        ttk.Label(date_frame, text="Date Range:", font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, sticky="w", pady=5
+        )
 
         date_range_frame = ttk.Frame(date_frame)
         date_range_frame.grid(row=0, column=1, sticky="w", pady=5)
 
         # Date range options
-        self.date_range_var = tk.StringVar(value="last_12_months")
+        self.date_range_var = tk.StringVar(value="All Time")
 
         date_ranges = [
-            ("Last 30 Days", "last_30_days"),
-            ("Last 3 Months", "last_3_months"),
-            ("Last 6 Months", "last_6_months"),
-            ("Last 12 Months", "last_12_months"),
-            ("This Year", "this_year"),
-            ("Last Year", "last_year"),
-            ("Custom", "custom")
+            "All Time",
+            "Last 30 Days",
+            "Last 3 Months",
+            "Last 6 Months",
+            "Last 12 Months",
+            "This Year",
+            "Last Year",
+            "Custom"
         ]
 
         date_range_combobox = ttk.Combobox(
             date_range_frame,
             textvariable=self.date_range_var,
-            values=[text for text, _ in date_ranges],
+            values=date_ranges,
             state="readonly",
             width=15
         )
-        date_range_combobox.current(3)  # Default to "Last 12 Months"
+        date_range_combobox.current(0)  # Default to "All Time"
         date_range_combobox.pack(side="left", padx=(0, 10))
         date_range_combobox.bind("<<ComboboxSelected>>", self.on_date_range_changed)
 
         # Custom date range
         self.custom_date_frame = ttk.Frame(date_frame)
-        self.custom_date_frame.grid(row=1, column=1, sticky="w", pady=5)
+        self.custom_date_frame.grid(row=1, column=0, columnspan=2, sticky="w", pady=5)
 
         ttk.Label(self.custom_date_frame, text="From:").pack(side="left", padx=(0, 5))
         self.date_from_picker = DatePicker(self.custom_date_frame)
@@ -141,7 +163,9 @@ class ChartsFrame(ttk.Frame):
         account_frame = ttk.Frame(self.params_frame)
         account_frame.pack(fill="x", pady=5)
 
-        ttk.Label(account_frame, text="Account:").grid(row=0, column=0, sticky="w")
+        ttk.Label(account_frame, text="Account:", font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, sticky="w"
+        )
 
         # Get accounts
         accounts = self.account_model.get_all_accounts()
@@ -156,7 +180,7 @@ class ChartsFrame(ttk.Frame):
             state="readonly",
             width=20
         )
-        account_combobox.grid(row=0, column=1, sticky="w")
+        account_combobox.grid(row=0, column=1, sticky="w", padx=(10, 0))
 
         # Map account names to IDs
         self.account_map = dict(zip(account_names, account_ids))
@@ -164,16 +188,18 @@ class ChartsFrame(ttk.Frame):
         # Category type selection (for pie chart)
         self.category_type_frame = ttk.Frame(self.params_frame)
 
-        ttk.Label(self.category_type_frame, text="Category Type:").grid(row=0, column=0, sticky="w")
+        ttk.Label(self.category_type_frame, text="Show:", font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, sticky="w"
+        )
 
         self.category_type_var = tk.StringVar(value="expense")
 
         ttk.Radiobutton(
             self.category_type_frame,
-            text="Expense",
+            text="Expenses",
             value="expense",
             variable=self.category_type_var
-        ).grid(row=0, column=1, sticky="w", padx=(0, 10))
+        ).grid(row=0, column=1, sticky="w", padx=(10, 10))
 
         ttk.Radiobutton(
             self.category_type_frame,
@@ -182,40 +208,95 @@ class ChartsFrame(ttk.Frame):
             variable=self.category_type_var
         ).grid(row=0, column=2, sticky="w")
 
-        # Hide category type frame by default
-
-        # Generate chart button
+        # Action buttons frame
         button_frame = ttk.Frame(left_frame)
         button_frame.pack(fill="x", pady=10)
 
+        # Generate button with larger size
         generate_button = ttk.Button(
             button_frame,
             text="Generate Chart",
             command=self.generate_chart,
-            bootstyle=SUCCESS
+            bootstyle=SUCCESS,
+            width=18
         )
-        generate_button.pack(side="left", padx=(0, 10))
+        generate_button.pack(side="left", padx=(0, 5))
 
+        # Refresh button
+        refresh_button = ttk.Button(
+            button_frame,
+            text="Refresh",
+            command=self.generate_chart,
+            bootstyle=INFO,
+            width=10
+        )
+        refresh_button.pack(side="left", padx=(0, 5))
+
+        # Save button
         save_button = ttk.Button(
             button_frame,
-            text="Save Chart",
+            text="Save",
             command=self.save_chart,
-            bootstyle=INFO
+            bootstyle=SECONDARY,
+            width=8
         )
         save_button.pack(side="left")
 
-        # Status bar
-        self.status_var = tk.StringVar(value="Ready")
-        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
+        # Chart description panel
+        self.description_frame = ttk.Labelframe(left_frame, text="Chart Info", padding=10)
+        self.description_frame.pack(fill="x", pady=(10, 0))
+
+        self.description_var = tk.StringVar(value="Select a chart type to see its description")
+        description_label = ttk.Label(
+            self.description_frame,
+            textvariable=self.description_var,
+            wraplength=200,
+            font=("Segoe UI", 9),
+            foreground="#555555"
+        )
+        description_label.pack(fill="x")
+
+        # Status bar at bottom of left panel
+        self.status_var = tk.StringVar(value="Ready - Select a chart type and click Generate")
+        status_bar = ttk.Label(
+            left_frame,
+            textvariable=self.status_var,
+            relief="sunken",
+            anchor="w",
+            padding=(5, 3),
+            font=("Segoe UI", 9)
+        )
         status_bar.pack(fill="x", side="bottom", pady=(10, 0))
 
-        # Chart display frame
-        self.chart_frame = ttk.Labelframe(right_frame, text="Chart", padding=10)
+        # Chart display frame with border
+        self.chart_frame = ttk.Labelframe(right_frame, text="Chart View", padding=10)
         self.chart_frame.pack(fill="both", expand=True)
 
         # Create placeholder for chart
-        placeholder = ttk.Label(self.chart_frame, text="Select a chart type and click 'Generate Chart'")
-        placeholder.pack(fill="both", expand=True)
+        placeholder_frame = ttk.Frame(self.chart_frame)
+        placeholder_frame.pack(fill="both", expand=True)
+
+        placeholder_label = ttk.Label(
+            placeholder_frame,
+            text="Select a chart type and click 'Generate Chart'\n\nAvailable Charts:\n"
+                 "- Income vs Expenses (Monthly comparison)\n"
+                 "- Monthly Trends (Line chart over time)\n"
+                 "- Category Breakdown (Pie chart)\n"
+                 "- Balance History (Running balance)\n"
+                 "- Top Expenses (Bar chart)\n"
+                 "- Income Sources (Bar chart)\n"
+                 "- Cash Flow Analysis\n"
+                 "- GST Summary\n"
+                 "- Profit Margin Analysis",
+            font=("Segoe UI", 11),
+            foreground="#777777",
+            justify="center"
+        )
+        placeholder_label.pack(expand=True)
+
+        # Summary statistics frame (below chart)
+        self.stats_frame = ttk.Frame(right_frame)
+        self.stats_frame.pack(fill="x", pady=(10, 0))
 
         # Initialize with default chart type
         self.on_chart_type_changed()
@@ -229,6 +310,12 @@ class ChartsFrame(ttk.Frame):
             self.category_type_frame.pack(fill="x", pady=5)
         else:
             self.category_type_frame.pack_forget()
+
+        # Update description
+        for text, value, description in self.CHART_TYPES:
+            if value == chart_type:
+                self.description_var.set(description)
+                break
 
         # Update current chart type
         self.current_chart_type = chart_type
@@ -247,7 +334,11 @@ class ChartsFrame(ttk.Frame):
         date_range = self.date_range_var.get()
         today = datetime.date.today()
 
-        if date_range == "Last 30 Days":
+        if date_range == "All Time":
+            # Use a very early start date to capture all transactions
+            start_date = datetime.date(2000, 1, 1)
+            return start_date.strftime("%Y-%m-%d"), today.strftime("%Y-%m-%d")
+        elif date_range == "Last 30 Days":
             start_date = today - datetime.timedelta(days=29)
             return start_date.strftime("%Y-%m-%d"), today.strftime("%Y-%m-%d")
         elif date_range == "Last 3 Months":
@@ -289,6 +380,10 @@ class ChartsFrame(ttk.Frame):
             for widget in self.chart_frame.winfo_children():
                 widget.destroy()
 
+            # Clear stats
+            for widget in self.stats_frame.winfo_children():
+                widget.destroy()
+
             # Set status
             self.status_var.set("Generating chart...")
             self.update_idletasks()
@@ -303,16 +398,115 @@ class ChartsFrame(ttk.Frame):
                 self.chart_generator.monthly_trend_chart(date_from, date_to, account_id)
             elif chart_type == "balance_history":
                 self.chart_generator.balance_history_chart(date_from, date_to, account_id)
+            elif chart_type == "top_expenses":
+                self.chart_generator.top_expenses_chart(date_from, date_to, account_id)
+            elif chart_type == "income_sources":
+                self.chart_generator.income_sources_chart(date_from, date_to, account_id)
+            elif chart_type == "cash_flow":
+                self.chart_generator.cash_flow_chart(date_from, date_to, account_id)
+            elif chart_type == "gst_summary":
+                self.chart_generator.gst_summary_chart(date_from, date_to, account_id)
+            elif chart_type == "profit_margin":
+                self.chart_generator.profit_margin_chart(date_from, date_to, account_id)
 
             # Embed chart in frame
             self.chart_canvas = self.chart_generator.embed_chart(self.chart_frame)
 
-            # Update status
-            self.status_var.set("Chart generated successfully")
+            # Update statistics panel
+            self.update_statistics(chart_type, date_from, date_to, account_id)
+
+            # Update status with date range
+            self.status_var.set(f"Chart generated: {date_from} to {date_to}")
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to generate chart: {str(e)}")
             self.status_var.set(f"Error: {str(e)}")
+
+    def update_statistics(self, chart_type, date_from, date_to, account_id):
+        """Update summary statistics panel below the chart"""
+        import sqlite3
+
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+
+            # Get summary data
+            query = """
+            SELECT
+                COUNT(*) as transaction_count,
+                SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as total_income,
+                SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as total_expense
+            FROM transactions
+            WHERE date >= ? AND date <= ?
+            """
+            params = [date_from, date_to]
+
+            if account_id:
+                query += " AND account_id = ?"
+                params.append(account_id)
+
+            cursor.execute(query, params)
+            result = cursor.fetchone()
+            conn.close()
+
+            if result:
+                count, income, expense = result
+                income = income or 0
+                expense = expense or 0
+                net = income - expense
+
+                # Create statistics display
+                stats_container = ttk.Frame(self.stats_frame)
+                stats_container.pack(fill="x")
+
+                # Period info
+                period_label = ttk.Label(
+                    stats_container,
+                    text=f"Period: {date_from} to {date_to}",
+                    font=("Segoe UI", 9),
+                    foreground="#666666"
+                )
+                period_label.pack(side="left", padx=(0, 20))
+
+                # Transaction count
+                count_label = ttk.Label(
+                    stats_container,
+                    text=f"Transactions: {count:,}",
+                    font=("Segoe UI", 9, "bold")
+                )
+                count_label.pack(side="left", padx=(0, 20))
+
+                # Income
+                income_label = ttk.Label(
+                    stats_container,
+                    text=f"Income: ${income:,.2f}",
+                    font=("Segoe UI", 9, "bold"),
+                    foreground="#27ae60"
+                )
+                income_label.pack(side="left", padx=(0, 20))
+
+                # Expense
+                expense_label = ttk.Label(
+                    stats_container,
+                    text=f"Expenses: ${expense:,.2f}",
+                    font=("Segoe UI", 9, "bold"),
+                    foreground="#e74c3c"
+                )
+                expense_label.pack(side="left", padx=(0, 20))
+
+                # Net
+                net_color = "#27ae60" if net >= 0 else "#e74c3c"
+                net_label = ttk.Label(
+                    stats_container,
+                    text=f"Net: ${net:,.2f}",
+                    font=("Segoe UI", 10, "bold"),
+                    foreground=net_color
+                )
+                net_label.pack(side="left")
+
+        except Exception as e:
+            # Silently fail statistics update
+            pass
 
     def save_chart(self):
         """Save the current chart to a file"""
@@ -323,7 +517,7 @@ class ChartsFrame(ttk.Frame):
         try:
             # Get chart type for filename
             chart_type = self.chart_type_var.get()
-            default_filename = f"{chart_type}_{datetime.datetime.now().strftime('%Y%m%d')}.png"
+            default_filename = f"{chart_type}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
 
             # Save chart
             if self.chart_generator.save_chart(default_filename):
