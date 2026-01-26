@@ -358,7 +358,14 @@ class ChartsFrame(ttk.Frame):
             end_date = datetime.date(today.year - 1, 12, 31)
             return start_date.strftime("%Y-%m-%d"), end_date.strftime("%Y-%m-%d")
         elif date_range == "Custom":
-            return self.date_from_picker.get_date(), self.date_to_picker.get_date()
+            from_date = self.date_from_picker.get_date()
+            to_date = self.date_to_picker.get_date()
+            # Convert to string if datetime.date objects
+            if hasattr(from_date, 'strftime'):
+                from_date = from_date.strftime("%Y-%m-%d")
+            if hasattr(to_date, 'strftime'):
+                to_date = to_date.strftime("%Y-%m-%d")
+            return from_date, to_date
 
         # Default to last 12 months
         start_date = today - datetime.timedelta(days=365)
@@ -371,6 +378,25 @@ class ChartsFrame(ttk.Frame):
         try:
             # Get date range
             date_from, date_to = self.get_date_range()
+
+            # Debug output
+            print(f"[DEBUG] ChartsFrame db_path: {self.db_path}")
+            print(f"[DEBUG] Date range selected: {self.date_range_var.get()}")
+            print(f"[DEBUG] date_from={date_from}, date_to={date_to}")
+
+            # Quick database check
+            import sqlite3
+            try:
+                conn = sqlite3.connect(self.db_path)
+                cursor = conn.cursor()
+                cursor.execute("SELECT COUNT(*) FROM transactions")
+                count = cursor.fetchone()[0]
+                cursor.execute("SELECT MIN(date), MAX(date) FROM transactions")
+                db_dates = cursor.fetchone()
+                conn.close()
+                print(f"[DEBUG] DB has {count} transactions, dates: {db_dates}")
+            except Exception as db_err:
+                print(f"[DEBUG] DB check error: {db_err}")
 
             # Get account ID
             account_name = self.account_var.get()

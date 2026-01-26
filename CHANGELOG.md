@@ -1,5 +1,48 @@
 # Cashbook Application Update Log
 
+## January 26, 2026 - Version 3.33.10
+
+### Critical Chart Date Format Fix
+
+**FIXED: Charts Not Showing Data (DD/MM/YYYY Date Format)**
+- Root cause: Database stores dates in DD/MM/YYYY format, but SQL queries were comparing against YYYY-MM-DD
+- Implemented `_get_date_column_sql()` method that dynamically detects the date format and generates appropriate SQL
+- Added `_parse_db_date()` helper to parse dates in either DD/MM/YYYY or YYYY-MM-DD format
+- All 10 chart methods now properly handle DD/MM/YYYY date format:
+  - Income vs Expenses bar chart
+  - Category pie chart
+  - Income and Expense Trends chart
+  - Balance History chart
+  - Cash Flow chart
+  - Top Expenses chart
+  - Income Sources chart
+  - GST Summary chart
+  - Profit Margin chart
+
+**IMPROVED: Chart Titles**
+- Removed "Monthly" terminology from chart titles per user request:
+  - "Monthly Income and Expense Trends" -> "Income and Expense Trends"
+  - "Income vs Expenses by Month" -> "Income vs Expenses"
+- Changed x-axis labels from "Month" to "Period" for consistency
+
+**IMPROVED: "No Data Available" Error Messages**
+- Charts now show diagnostic information when no data is found:
+  - Total transaction count in database
+  - Actual date range of transactions in database
+  - Sample dates to help identify format issues
+  - Helpful suggestions for resolving the issue
+- Added `diagnose_database()` method for comprehensive database state checking
+
+**FIXED: Custom Date Range Handling**
+- Fixed inconsistency where custom date range returned datetime objects instead of strings
+- All date ranges now consistently return YYYY-MM-DD formatted strings
+
+**Files Modified**:
+- `utils/visualization.py` - Date format handling, chart title updates
+- `view/charts_frame.py` - Debug output, custom date fix
+
+---
+
 ## January 25, 2026 - Version 3.33.9
 
 ### Financial Charts Overhaul
