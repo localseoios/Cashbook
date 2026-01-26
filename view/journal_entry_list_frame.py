@@ -6,6 +6,7 @@ from ttkbootstrap.constants import *
 
 from model.journal_entry import JournalEntry
 from view.components.date_picker import DatePicker
+from view.journal_entry_frame import JournalEntryFrame
 from utils.responsive_utils import ResponsiveFrame
 
 
@@ -148,10 +149,37 @@ class JournalEntryListFrame(ResponsiveFrame):
         )
         view_button.pack(side="left", padx=(0, 5))
 
+        # Edit button
+        edit_button = ttk.Button(
+            actions_frame,
+            text="Edit Entry",
+            command=self.edit_selected_entry,
+            bootstyle=WARNING
+        )
+        edit_button.pack(side="left", padx=5)
+
+        # Duplicate button
+        duplicate_button = ttk.Button(
+            actions_frame,
+            text="Duplicate",
+            command=self.duplicate_selected_entry,
+            bootstyle=INFO
+        )
+        duplicate_button.pack(side="left", padx=5)
+
+        # Reverse button
+        reverse_button = ttk.Button(
+            actions_frame,
+            text="Reverse",
+            command=self.reverse_selected_entry,
+            bootstyle=WARNING
+        )
+        reverse_button.pack(side="left", padx=5)
+
         # Validate button
         validate_button = ttk.Button(
             actions_frame,
-            text="Validate Entry",
+            text="Validate",
             command=self.validate_selected_entry,
             bootstyle=SUCCESS
         )
@@ -160,7 +188,7 @@ class JournalEntryListFrame(ResponsiveFrame):
         # Delete button
         delete_button = ttk.Button(
             actions_frame,
-            text="Delete Entry",
+            text="Delete",
             command=self.delete_selected_entry,
             bootstyle=DANGER
         )
@@ -183,10 +211,33 @@ class JournalEntryListFrame(ResponsiveFrame):
     def create_context_menu(self):
         """Create context menu for the treeview"""
         self.context_menu = tk.Menu(self, tearoff=0)
-        self.context_menu.add_command(label="View Details", command=self.view_journal_entry_details)
-        self.context_menu.add_command(label="Validate Entry", command=self.validate_selected_entry)
+        self.context_menu.add_command(
+            label="View Details",
+            command=self.view_journal_entry_details
+        )
+        self.context_menu.add_command(
+            label="Edit Entry",
+            command=self.edit_selected_entry
+        )
         self.context_menu.add_separator()
-        self.context_menu.add_command(label="Delete Entry", command=self.delete_selected_entry)
+        self.context_menu.add_command(
+            label="Duplicate Entry",
+            command=self.duplicate_selected_entry
+        )
+        self.context_menu.add_command(
+            label="Reverse Entry",
+            command=self.reverse_selected_entry
+        )
+        self.context_menu.add_separator()
+        self.context_menu.add_command(
+            label="Validate Entry",
+            command=self.validate_selected_entry
+        )
+        self.context_menu.add_separator()
+        self.context_menu.add_command(
+            label="Delete Entry",
+            command=self.delete_selected_entry
+        )
 
         # Bind right-click to show context menu
         self.journal_tree.bind("<Button-3>", self.show_context_menu)
@@ -231,8 +282,23 @@ class JournalEntryListFrame(ResponsiveFrame):
 
             # Add entries to treeview
             for entry in entries:
-                status = "Balanced" if entry['is_balanced'] else "Unbalanced"
-                
+                # Show entry status (Draft, Posted, Reversed)
+                entry_status = entry.get('status', 'posted')
+                if entry_status == 'draft':
+                    status_display = "Draft"
+                    tag = "draft"
+                elif entry_status == 'reversed':
+                    status_display = "Reversed"
+                    tag = "reversed"
+                else:
+                    status_display = "Posted"
+                    tag = "posted"
+
+                # Also indicate if unbalanced
+                if not entry['is_balanced']:
+                    status_display += " ⚠"
+                    tag = "unbalanced"
+
                 self.journal_tree.insert(
                     "", "end",
                     values=(
@@ -242,14 +308,16 @@ class JournalEntryListFrame(ResponsiveFrame):
                         entry['reference'] or "",
                         f"${entry['total_debits']:.2f}",
                         f"${entry['total_credits']:.2f}",
-                        status,
+                        status_display,
                         entry['created_by'] or ""
                     ),
-                    tags=(status.lower(),)
+                    tags=(tag,)
                 )
 
-            # Configure row colors
-            self.journal_tree.tag_configure("balanced", background="#e6ffe6")
+            # Configure row colors for different statuses
+            self.journal_tree.tag_configure("posted", background="#e6ffe6")
+            self.journal_tree.tag_configure("draft", background="#fff3cd")
+            self.journal_tree.tag_configure("reversed", background="#f0f0f0")
             self.journal_tree.tag_configure("unbalanced", background="#ffe6e6")
 
             self.status_var.set(f"Loaded {len(entries)} journal entries")
@@ -441,3 +509,202 @@ class JournalEntryListFrame(ResponsiveFrame):
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete entry: {str(e)}")
+
+    def edit_selected_entry(self):
+        """Edit the selected journal entry"""
+        selection = self.journal_tree.selection()
+        if not selection:
+            messagebox.showwarning("Warning", "Please select a journal entry to edit")
+            return
+
+        try:
+            # Get the selected entry
+            item = selection[0]
+            entry_number = self.journal_tree.item(item)['values'][0]
+
+            # Find the entry by entry number
+            entries = self.journal_entry_model.get_all_journal_entries()
+            selected_entry = None
+            for entry in entries:
+                if entry['entry_number'] == entry_number:
+                    selected_entry = entry
+                    break
+
+            if not selected_entry:
+                messagebox.showerror("Error", "Journal entry not found")
+                return
+
+            # Check if entry is reversed - can't edit reversed entries
+            entry_details = self.journal_entry_model.get_journal_entry(
+                selected_entry['id']
+            )
+            if entry_details and entry_details.get('status') == 'reversed':
+                messagebox.showwarning(
+                    "Cannot Edit",
+                    "Reversed entries cannot be edited."
+                )
+                return
+
+            # Open journal entry frame in edit mode
+            self._open_edit_frame(selected_entry['id'])
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to edit entry: {str(e)}")
+
+    def _open_edit_frame(self, entry_id):
+        """Open the journal entry frame for editing"""
+        # Create edit window
+        edit_window = tk.Toplevel(self)
+        edit_window.title(f"Edit Journal Entry - {self.company_name}")
+        edit_window.geometry("1000x700")
+        edit_window.transient(self)
+        edit_window.grab_set()
+
+        def on_close():
+            edit_window.destroy()
+            self.load_journal_entries()  # Refresh list after editing
+
+        # Create journal entry frame in edit mode
+        edit_frame = JournalEntryFrame(
+            edit_window,
+            self.company_name,
+            self.db_path,
+            close_callback=on_close,
+            edit_entry_id=entry_id
+        )
+        edit_frame.pack(fill="both", expand=True)
+
+    def duplicate_selected_entry(self):
+        """Duplicate the selected journal entry"""
+        selection = self.journal_tree.selection()
+        if not selection:
+            messagebox.showwarning(
+                "Warning",
+                "Please select a journal entry to duplicate"
+            )
+            return
+
+        try:
+            # Get the selected entry
+            item = selection[0]
+            entry_number = self.journal_tree.item(item)['values'][0]
+
+            # Find the entry by entry number
+            entries = self.journal_entry_model.get_all_journal_entries()
+            selected_entry = None
+            for entry in entries:
+                if entry['entry_number'] == entry_number:
+                    selected_entry = entry
+                    break
+
+            if not selected_entry:
+                messagebox.showerror("Error", "Journal entry not found")
+                return
+
+            # Confirm duplication
+            if not messagebox.askyesno(
+                "Confirm Duplicate",
+                f"Create a copy of journal entry {entry_number}?\n\n"
+                "The new entry will be created as a draft with today's date."
+            ):
+                return
+
+            # Duplicate the entry
+            new_entry_id = self.journal_entry_model.duplicate_journal_entry(
+                selected_entry['id'],
+                new_date=datetime.now().strftime("%Y-%m-%d"),
+                as_draft=True
+            )
+
+            if new_entry_id:
+                new_entry = self.journal_entry_model.get_journal_entry(new_entry_id)
+                new_number = new_entry['entry_number'] if new_entry else new_entry_id
+
+                messagebox.showinfo(
+                    "Success",
+                    f"Entry duplicated successfully!\n\n"
+                    f"New entry number: {new_number}"
+                )
+                self.load_journal_entries()  # Refresh the list
+                self.status_var.set(f"Entry {entry_number} duplicated as {new_number}")
+            else:
+                messagebox.showerror("Error", "Failed to duplicate entry")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to duplicate entry: {str(e)}")
+
+    def reverse_selected_entry(self):
+        """Create a reversal entry for the selected journal entry"""
+        selection = self.journal_tree.selection()
+        if not selection:
+            messagebox.showwarning(
+                "Warning",
+                "Please select a journal entry to reverse"
+            )
+            return
+
+        try:
+            # Get the selected entry
+            item = selection[0]
+            entry_number = self.journal_tree.item(item)['values'][0]
+
+            # Find the entry by entry number
+            entries = self.journal_entry_model.get_all_journal_entries()
+            selected_entry = None
+            for entry in entries:
+                if entry['entry_number'] == entry_number:
+                    selected_entry = entry
+                    break
+
+            if not selected_entry:
+                messagebox.showerror("Error", "Journal entry not found")
+                return
+
+            # Check if entry is already reversed
+            entry_details = self.journal_entry_model.get_journal_entry(
+                selected_entry['id']
+            )
+            if entry_details and entry_details.get('status') == 'reversed':
+                messagebox.showwarning(
+                    "Already Reversed",
+                    "This entry has already been reversed."
+                )
+                return
+
+            # Confirm reversal
+            if not messagebox.askyesno(
+                "Confirm Reversal",
+                f"Create a reversal entry for {entry_number}?\n\n"
+                "This will create a new entry with debits and credits swapped, "
+                "effectively undoing the original entry.\n\n"
+                "The original entry will be marked as 'Reversed'."
+            ):
+                return
+
+            # Create reversal entry
+            reversal_id = self.journal_entry_model.create_reversal_entry(
+                selected_entry['id'],
+                reversal_date=datetime.now().strftime("%Y-%m-%d"),
+                description=f"Reversal of {entry_number}"
+            )
+
+            if reversal_id:
+                reversal_entry = self.journal_entry_model.get_journal_entry(reversal_id)
+                reversal_number = reversal_entry['entry_number'] if reversal_entry \
+                    else reversal_id
+
+                messagebox.showinfo(
+                    "Success",
+                    f"Reversal entry created!\n\n"
+                    f"Reversal entry number: {reversal_number}\n"
+                    f"Original entry {entry_number} is now marked as Reversed."
+                )
+                self.load_journal_entries()  # Refresh the list
+                self.status_var.set(
+                    f"Entry {entry_number} reversed with {reversal_number}"
+                )
+            else:
+                messagebox.showerror("Error", "Failed to create reversal entry")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to reverse entry: {str(e)}")

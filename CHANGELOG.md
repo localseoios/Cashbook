@@ -1,5 +1,80 @@
 # Cashbook Application Update Log
 
+## January 26, 2026 - Version 3.34.0
+
+### Major Journal Entry System Overhaul
+
+**NEW: Edit Journal Entries**
+- Edit existing journal entries directly from the Journal Entry List
+- Opens dedicated edit window with all entry data pre-loaded
+- Automatically reverses old account balances and applies new ones
+- Draft entries can be edited freely; reversed entries are protected from editing
+- Status badge shows current entry status (Draft/Posted/Reversed)
+
+**NEW: Duplicate Journal Entries**
+- Create a copy of any existing journal entry with one click
+- Duplicated entries are created as drafts with today's date
+- Perfect for recurring patterns not yet set up as templates
+
+**NEW: Reversal Entry Feature**
+- Create reversal entries that swap debits and credits
+- Automatically marks original entry as "Reversed"
+- Reversal entry linked to original for audit trail
+- Prevents double-reversal with status checking
+
+**NEW: Journal Entry Templates**
+- Save commonly used entry patterns as templates
+- Quick Entry dropdown for instant template selection
+- "Save as Template" button to save current entry structure
+- Templates store accounts, descriptions, and default amounts
+- Variable amounts support for flexible templates
+
+**NEW: Recurring Journal Entries (Backend)**
+- Define recurring entries with multiple frequencies:
+  - Daily, Weekly, Monthly, Quarterly, Yearly
+- Set start/end dates and maximum runs
+- Auto-post option for fully automated entries
+- Process all due recurring entries with single method call
+
+**NEW: Draft/Posted Status Workflow**
+- New entries can be saved as Draft (toggle in form)
+- Draft entries don't affect account balances until posted
+- Post button to finalize draft entries
+- Visual status indicators with color coding:
+  - Posted (green background)
+  - Draft (yellow background)
+  - Reversed (gray background)
+  - Unbalanced (red background with ⚠ indicator)
+
+**IMPROVED: Journal Entry Form UI**
+- Account dropdown now shows account numbers: "1010 - Cash"
+- Account type hints show (Debit) or (Credit) based on classification
+- New Memo field for additional notes
+- Help button with comprehensive accounting guidance
+- Better column headers with type hints
+- Improved totals section with balance indicator
+
+**IMPROVED: Journal Entry List**
+- New action buttons: Edit Entry, Duplicate, Reverse
+- Enhanced context menu with all new actions
+- Status column shows Draft/Posted/Reversed instead of just Balanced/Unbalanced
+- Color-coded rows for quick status identification
+
+**Database Schema Updates**
+- New `journal_entry_templates` table
+- New `journal_template_lines` table
+- New `recurring_journal_entries` table
+- New `recurring_journal_lines` table
+- Added columns to `journal_entries`: status, is_reversing, reversed_entry_id, source_template_id, memo, approved_by, approved_at
+- New indexes for improved query performance
+
+**Files Modified**:
+- `model/journal_entry.py` - Complete overhaul with new features
+- `view/journal_entry_frame.py` - Rewritten with edit mode, templates, status workflow
+- `view/journal_entry_list_frame.py` - Added Edit, Duplicate, Reverse functionality
+
+---
+
 ## January 26, 2026 - Version 3.33.10
 
 ### Critical Chart Date Format Fix
