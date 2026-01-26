@@ -190,25 +190,6 @@ Cashbook/
 
 ---
 
-## What's New in v3.32.0
-
-### Highlights
-
-- **PNG Icon System** - Professional icons for admin dashboard
-- **Cross-Platform UI** - Removed emojis for better compatibility
-- **PDF Page Numbering** - Correct "Page X of Y" on every page
-- **Auto-Naming Exports** - Smart filenames for all exports
-- **Performance Monitor** - Real-time system health tracking
-
-### Technical Improvements
-
-- New `AdminIconManager` class for centralized icon handling
-- Two-pass PDF rendering for accurate page counts
-- Enhanced backup status monitoring
-- Improved activity logging system
-
----
-
 ## Building Windows Executable
 
 The project includes GitHub Actions workflow for automated Windows builds:
@@ -266,7 +247,7 @@ The application automatically detects and adapts to:
 
 This is a private repository. For contributors:
 
-1. Branch from `ubuntu` (main branch)
+1. Branch from `mac` (main branch)
 2. Create a feature branch
 3. Implement changes with tests
 4. Submit a merge request with clear description
