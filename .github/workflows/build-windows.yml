@@ -95,7 +95,7 @@ jobs:
         xcopy /E /I /Y resources release\resources
 
         REM Copy release notes
-        copy setup_files\RELEASE_NOTES_v3.33.0.md release\RELEASE_NOTES_v3.33.0.md
+        copy setup_files\RELEASE_NOTES_v3.37.0.md release\RELEASE_NOTES_v3.37.0.md
 
         REM Copy README from setup_files
         copy setup_files\README_RELEASE.txt release\README.txt
@@ -105,9 +105,9 @@ jobs:
         echo start "" "%%~dp0Cashbook.exe" >> release\Launch_Cashbook.bat
 
         REM Create build summary
-        echo Cashbook v3.33.0 Build Summary > release\BUILD_SUMMARY_v3.33.0.txt
-        echo Build Date: %DATE% >> release\BUILD_SUMMARY_v3.33.0.txt
-        echo Platform: Windows x64 >> release\BUILD_SUMMARY_v3.33.0.txt
+        echo Cashbook v3.37.0 Build Summary > release\BUILD_SUMMARY_v3.37.0.txt
+        echo Build Date: %DATE% >> release\BUILD_SUMMARY_v3.37.0.txt
+        echo Platform: Windows x64 >> release\BUILD_SUMMARY_v3.37.0.txt
 
         REM List contents of release folder
         echo === Release Package Contents ===
@@ -116,31 +116,34 @@ jobs:
 
     - name: Create ZIP file
       run: |
-        powershell Compress-Archive -Path release\* -DestinationPath Cashbook-Windows-v3.33.0.zip
-        dir Cashbook-Windows-v3.33.0.zip
+        powershell Compress-Archive -Path release\* -DestinationPath Cashbook-Windows-v3.37.0.zip
+        dir Cashbook-Windows-v3.37.0.zip
       shell: cmd
 
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Cashbook-Windows-v3.33.0
-        path: Cashbook-Windows-v3.33.0.zip
+        name: Cashbook-Windows-v3.37.0
+        path: Cashbook-Windows-v3.37.0.zip
         retention-days: 30
 
     - name: Create GitHub Release
       if: startsWith(github.ref, 'refs/tags/')
       uses: softprops/action-gh-release@v1
       with:
-        files: Cashbook-Windows-v3.33.0.zip
-        name: Cashbook v3.33.0
+        files: Cashbook-Windows-v3.37.0.zip
+        name: Cashbook v3.37.0
         body: |
-          ## Cashbook v3.33.0
+          ## Cashbook v3.37.0
 
           ### What's New
-          - Fix company creation bugs (orphaned files, database locks)
-          - Company card UI redesign with icon buttons and tooltips
-          - Improved CurrencyService with WAL mode and timeouts
-          - Unified card background colors
+          - UI/UX Refinements for professional desktop standards
+          - Removed decorative emojis from Account Management, Transaction Rules, and Import frames
+          - Clean professional button labels and table headings
+          - Preserved functional status indicators (star for default, checkboxes for selection)
+          - Complete cloud storage implementation (Dropbox, Google Drive, OneDrive, AWS S3)
+          - Enhanced bank reconciliation with cleared/outstanding tracking
+          - Major journal entry system overhaul with templates and drafts
 
           ### Installation
           1. Download and extract the ZIP file
@@ -167,18 +170,18 @@ jobs:
         # Upload to Gofile (no account needed, 10 days retention)
         echo "Uploading to Gofile..."
         GOFILE_SERVER=$(curl -s https://api.gofile.io/servers | python -c "import sys,json; print(json.load(sys.stdin)['data']['servers'][0]['name'])")
-        GOFILE_RESPONSE=$(curl -s -F "file=@Cashbook-Windows-v3.33.0.zip" "https://${GOFILE_SERVER}.gofile.io/contents/uploadfile")
+        GOFILE_RESPONSE=$(curl -s -F "file=@Cashbook-Windows-v3.37.0.zip" "https://${GOFILE_SERVER}.gofile.io/contents/uploadfile")
         GOFILE_URL=$(echo "$GOFILE_RESPONSE" | python -c "import sys,json; print(json.load(sys.stdin)['data']['downloadPage'])")
         echo "**Gofile (10 days):** $GOFILE_URL" >> $GITHUB_STEP_SUMMARY
 
         # Upload to Litterbox (no account needed, 72 hours retention)
         echo "Uploading to Litterbox..."
-        LITTERBOX_URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@Cashbook-Windows-v3.33.0.zip" https://litterbox.catbox.moe/resources/internals/api.php)
+        LITTERBOX_URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@Cashbook-Windows-v3.37.0.zip" https://litterbox.catbox.moe/resources/internals/api.php)
         echo "**Litterbox (72 hours):** $LITTERBOX_URL" >> $GITHUB_STEP_SUMMARY
 
         # Upload to 0x0.st (no account needed, 30+ days retention)
         echo "Uploading to 0x0.st..."
-        OXO_URL=$(curl -s -F "file=@Cashbook-Windows-v3.33.0.zip" https://0x0.st)
+        OXO_URL=$(curl -s -F "file=@Cashbook-Windows-v3.37.0.zip" https://0x0.st)
         echo "**0x0.st (30+ days):** $OXO_URL" >> $GITHUB_STEP_SUMMARY
 
         echo "" >> $GITHUB_STEP_SUMMARY

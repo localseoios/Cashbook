@@ -46,11 +46,11 @@ class TransactionRulesFrame(ttk.Frame):
         header_frame = ttk.Frame(self)
         header_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 0))
         
-        ttk.Label(header_frame, text="Transaction Rules Management", 
+        ttk.Label(header_frame, text="Transaction Rules Management",
                  font=("Segoe UI", 16, "bold")).pack(side="left")
-        
-        close_btn = ttk.Button(header_frame, text="✕ Close", command=self.close_frame, 
-                              bootstyle=DANGER)
+
+        close_btn = ttk.Button(header_frame, text="Close", command=self.close_frame,
+                              bootstyle=DANGER, width=10)
         close_btn.pack(side="right")
         
         # Main content
@@ -62,21 +62,21 @@ class TransactionRulesFrame(ttk.Frame):
         content_frame.grid_columnconfigure(1, weight=2)  # Right panel gets more space
         
         # Left panel - Rules list
-        left_panel = ttk.Labelframe(content_frame, text="📋 Existing Rules", padding=10)
+        left_panel = ttk.Labelframe(content_frame, text="Existing Rules", padding=10)
         left_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 5))
         left_panel.grid_rowconfigure(1, weight=1)
         left_panel.grid_columnconfigure(0, weight=1)
-        
+
         # Rules action buttons
         rules_actions = ttk.Frame(left_panel)
         rules_actions.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        
-        ttk.Button(rules_actions, text="➕ New Rule", command=self.new_rule, 
-                  bootstyle=SUCCESS).pack(side="left", padx=(0, 5))
-        ttk.Button(rules_actions, text="✏️ Edit Rule", command=self.edit_rule, 
-                  bootstyle=PRIMARY).pack(side="left", padx=(0, 5))
-        ttk.Button(rules_actions, text="🗑️ Delete Rule", command=self.delete_rule, 
-                  bootstyle=DANGER).pack(side="left", padx=(0, 5))
+
+        ttk.Button(rules_actions, text="New", command=self.new_rule,
+                  bootstyle=SUCCESS, width=8).pack(side="left", padx=(0, 5))
+        ttk.Button(rules_actions, text="Edit", command=self.edit_rule,
+                  bootstyle=WARNING, width=8).pack(side="left", padx=(0, 5))
+        ttk.Button(rules_actions, text="Delete", command=self.delete_rule,
+                  bootstyle="danger-outline", width=8).pack(side="left", padx=(0, 5))
         
         # Rules list
         rules_frame = ttk.Frame(left_panel)
@@ -90,13 +90,13 @@ class TransactionRulesFrame(ttk.Frame):
                                       style="Modern.Treeview")
 
         # Configure columns
-        self.rules_tree.heading("type", text="🤖 Type", anchor="center")
-        self.rules_tree.heading("name", text="📝 Rule Name", anchor="w")
-        self.rules_tree.heading("pattern", text="🔍 Pattern", anchor="w")
-        self.rules_tree.heading("category", text="📂 Category", anchor="w")
-        self.rules_tree.heading("priority", text="⭐ Priority", anchor="center")
-        self.rules_tree.heading("status", text="✅ Status", anchor="center")
-        self.rules_tree.heading("effectiveness", text="📊 Effectiveness", anchor="center")
+        self.rules_tree.heading("type", text="Type", anchor="center")
+        self.rules_tree.heading("name", text="Rule Name", anchor="w")
+        self.rules_tree.heading("pattern", text="Pattern", anchor="w")
+        self.rules_tree.heading("category", text="Category", anchor="w")
+        self.rules_tree.heading("priority", text="Priority", anchor="center")
+        self.rules_tree.heading("status", text="Status", anchor="center")
+        self.rules_tree.heading("effectiveness", text="Effectiveness", anchor="center")
 
         self.rules_tree.column("type", width=60, anchor="center", stretch=False)
         self.rules_tree.column("name", width=140, anchor="w", stretch=True)
@@ -121,7 +121,7 @@ class TransactionRulesFrame(ttk.Frame):
         self.create_context_menu()
         
         # Right panel - Rule editor
-        right_panel = ttk.Labelframe(content_frame, text="🔧 Rule Editor", padding=10)
+        right_panel = ttk.Labelframe(content_frame, text="Rule Editor", padding=10)
         right_panel.grid(row=0, column=1, sticky="nsew", padx=(5, 0))
         right_panel.grid_columnconfigure(1, weight=1)
         # Configure rows to prevent button cutoff
@@ -132,7 +132,7 @@ class TransactionRulesFrame(ttk.Frame):
         self.create_rule_form(right_panel)
         
         # Bottom panel - Test and Apply
-        bottom_panel = ttk.Labelframe(content_frame, text="🧪 Test & Apply Rules", padding=10)
+        bottom_panel = ttk.Labelframe(content_frame, text="Test & Apply Rules", padding=10)
         bottom_panel.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         
         self.create_test_panel(bottom_panel)
@@ -190,17 +190,17 @@ class TransactionRulesFrame(ttk.Frame):
         button_frame = ttk.Frame(parent)
         button_frame.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(20, 0))
         
-        self.save_btn = ttk.Button(button_frame, text="💾 Save Rule", command=self.save_rule, 
-                                  bootstyle=SUCCESS, state="disabled")
+        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save_rule,
+                                  bootstyle=SUCCESS, state="disabled", width=10)
         self.save_btn.pack(side="left", padx=(0, 10))
-        
-        self.cancel_btn = ttk.Button(button_frame, text="❌ Cancel", command=self.cancel_edit, 
-                                    bootstyle=SECONDARY, state="disabled")
+
+        self.cancel_btn = ttk.Button(button_frame, text="Cancel", command=self.cancel_edit,
+                                    bootstyle=SECONDARY, state="disabled", width=10)
         self.cancel_btn.pack(side="left")
-        
+
         # Test button
-        test_btn = ttk.Button(button_frame, text="🧪 Test Pattern", command=self.test_pattern, 
-                             bootstyle=INFO)
+        test_btn = ttk.Button(button_frame, text="Test Pattern", command=self.test_pattern,
+                             bootstyle=INFO, width=12)
         test_btn.pack(side="right")
     
     def create_test_panel(self, parent):
@@ -214,17 +214,17 @@ class TransactionRulesFrame(ttk.Frame):
         test_entry = ttk.Entry(test_frame, textvariable=self.test_ref_var, width=30)
         test_entry.pack(side="left", padx=(10, 10))
         
-        ttk.Button(test_frame, text="🔍 Test All Rules", command=self.test_all_rules, 
+        ttk.Button(test_frame, text="Test All Rules", command=self.test_all_rules,
                   bootstyle=INFO).pack(side="left", padx=(0, 10))
-        
+
         # Apply section
         apply_frame = ttk.Frame(parent)
         apply_frame.pack(fill="x")
-        
-        ttk.Button(apply_frame, text="🚀 Apply Rules to Uncategorized", 
+
+        ttk.Button(apply_frame, text="Apply to Uncategorized",
                   command=self.apply_rules_to_uncategorized, bootstyle=WARNING).pack(side="left")
-        
-        ttk.Button(apply_frame, text="🔄 Apply All Rules", command=self.apply_all_rules, 
+
+        ttk.Button(apply_frame, text="Apply All Rules", command=self.apply_all_rules,
                   bootstyle=DANGER).pack(side="left", padx=(10, 0))
         
         # Results
@@ -250,7 +250,7 @@ class TransactionRulesFrame(ttk.Frame):
                         category_name = category['name']
 
                 # Determine rule type
-                rule_type = "🤖" if rule['name'].startswith('Auto:') else "👤"
+                rule_type = "Auto" if rule['name'].startswith('Auto:') else "Manual"
 
                 # Calculate effectiveness
                 effectiveness = self._calculate_rule_effectiveness(rule)
@@ -580,13 +580,13 @@ class TransactionRulesFrame(ttk.Frame):
     def create_context_menu(self):
         """Create context menu for rules"""
         self.context_menu = tk.Menu(self, tearoff=0)
-        self.context_menu.add_command(label="✅ Enable Rule", command=self.enable_selected_rule)
-        self.context_menu.add_command(label="❌ Disable Rule", command=self.disable_selected_rule)
+        self.context_menu.add_command(label="Enable Rule", command=self.enable_selected_rule)
+        self.context_menu.add_command(label="Disable Rule", command=self.disable_selected_rule)
         self.context_menu.add_separator()
-        self.context_menu.add_command(label="📊 Show Rule Statistics", command=self.show_rule_statistics)
-        self.context_menu.add_command(label="🧪 Test Rule", command=self.test_selected_rule)
+        self.context_menu.add_command(label="Show Statistics", command=self.show_rule_statistics)
+        self.context_menu.add_command(label="Test Rule", command=self.test_selected_rule)
         self.context_menu.add_separator()
-        self.context_menu.add_command(label="🗑️ Delete Rule", command=self.delete_selected_rule)
+        self.context_menu.add_command(label="Delete Rule", command=self.delete_selected_rule)
 
         # Bind right-click
         self.rules_tree.bind("<Button-3>", self.show_context_menu)
@@ -751,7 +751,7 @@ class TransactionRulesFrame(ttk.Frame):
         title_label.pack(pady=(0, 20))
 
         # Statistics
-        stats_frame = ttk.Labelframe(main_frame, text="📊 Rule Performance", padding=15)
+        stats_frame = ttk.Labelframe(main_frame, text="Rule Performance", padding=15)
         stats_frame.pack(fill="x", pady=(0, 20))
 
         ttk.Label(stats_frame, text=f"Total Transactions: {stats['total_transactions']}").pack(anchor="w")
@@ -763,7 +763,7 @@ class TransactionRulesFrame(ttk.Frame):
 
         # Recent matches
         if stats['recent_matches']:
-            matches_frame = ttk.Labelframe(main_frame, text="🔍 Recent Matches", padding=15)
+            matches_frame = ttk.Labelframe(main_frame, text="Recent Matches", padding=15)
             matches_frame.pack(fill="both", expand=True)
 
             for match in stats['recent_matches']:

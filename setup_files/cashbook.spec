@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Cashbook v3.32.0 - PyInstaller Spec File
-# Build Date: January 15, 2026
+# Cashbook v3.37.0 - PyInstaller Spec File
+# Build Date: January 26, 2026
 
 import os
 import sys
@@ -184,6 +184,15 @@ a = Analysis(
         'model.transaction_reports',
         'model.trial_balance',
         'model.company_registry',
+        'model.company_category',
+        'model.gst_calculator',
+        'model.gst_report',
+        'model.gst_manager',
+        'model.service_manager',
+        'model.similarity_engine',
+        'model.auto_categorization_service',
+        'model.currency_manager',
+        'model.share_history',
         'view.login_frame',
         'view.main_app',
         'view.company_frame',
@@ -240,6 +249,13 @@ a = Analysis(
         'view.trial_balance_frame',
         'view.ui_components',
         'view.visualization',
+        'view.admin_frame_backup',
+        'view.company_category_management_frame',
+        'view.improved_transaction_dialog',
+        'view.simple_rules_frame',
+        'view.simple_split_management_frame',
+        'view.categorization_suggestion_dialog',
+        'view.transaction_rules_frame',
         'controller.auth',
         'controller.company',
         'controller.transaction',
@@ -268,6 +284,7 @@ a = Analysis(
         'utils.visualization',
         'utils.admin_icons',
         'utils.intelligent_qif_parser',
+        'utils.currency_utils',
     ],
     hookspath=[],
     hooksconfig={},

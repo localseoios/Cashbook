@@ -43,7 +43,7 @@ class AccountManagementFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="🏦 Banking Accounts", font=("Segoe UI", 18, "bold"))
+        title_label = ttk.Label(header_frame, text="Banking Accounts", font=("Segoe UI", 18, "bold"))
         title_label.pack(side="left")
 
         # Get company currency first
@@ -54,7 +54,7 @@ class AccountManagementFrame(ttk.Frame):
                                  font=("Segoe UI", 10), foreground="#666666")
         currency_info.pack(side="left", padx=(20, 0))
 
-        close_button = ttk.Button(header_frame, text="✕ Close", command=self.close_callback, bootstyle=DANGER)
+        close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER, width=10)
         close_button.pack(side="right")
 
         # Split view: Account list on left, details on right
@@ -62,24 +62,24 @@ class AccountManagementFrame(ttk.Frame):
         content_frame.pack(fill="both", expand=True)
 
         # Left side: Account list with modern styling
-        list_frame = ttk.Labelframe(content_frame, text="💼 Accounts", padding=15)
+        list_frame = ttk.Labelframe(content_frame, text="Accounts", padding=15)
         list_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
 
         # Account list buttons with modern styling
         button_frame = ttk.Frame(list_frame)
         button_frame.pack(fill="x", pady=(0, 15))
 
-        add_button = ttk.Button(button_frame, text="➕ Add Account", command=self.add_account,
-                               bootstyle=SUCCESS)
-        add_button.pack(side="left", padx=(0, 8))
+        add_button = ttk.Button(button_frame, text="New", command=self.add_account,
+                               bootstyle=SUCCESS, width=10)
+        add_button.pack(side="left", padx=(0, 5))
 
-        edit_button = ttk.Button(button_frame, text="✏️ Edit Account", command=self.edit_account,
-                                bootstyle=PRIMARY)
-        edit_button.pack(side="left", padx=4)
+        edit_button = ttk.Button(button_frame, text="Edit", command=self.edit_account,
+                                bootstyle=WARNING, width=10)
+        edit_button.pack(side="left", padx=5)
 
-        delete_button = ttk.Button(button_frame, text="🗑️ Delete Account", command=self.delete_account,
-                                  bootstyle=DANGER)
-        delete_button.pack(side="left", padx=(8, 0))
+        delete_button = ttk.Button(button_frame, text="Delete", command=self.delete_account,
+                                  bootstyle="danger-outline", width=10)
+        delete_button.pack(side="left", padx=5)
 
         # Account treeview with enhanced styling like transaction table
         columns = ("id", "number", "name", "classification", "type", "currency", "balance")
@@ -116,14 +116,14 @@ class AccountManagementFrame(ttk.Frame):
         self.account_tree = ttk.Treeview(tree_frame, columns=columns, show="headings",
                                         height=12, style="Accounts.Treeview")
 
-        # Define modern headings with icons and better text
-        self.account_tree.heading("id", text="🆔 ID", anchor="center")
-        self.account_tree.heading("number", text="🔢 Account Number", anchor="w")
-        self.account_tree.heading("name", text="💼 Account Name", anchor="w")
-        self.account_tree.heading("classification", text="📊 Classification", anchor="w")
-        self.account_tree.heading("type", text="🏷️ Account Type", anchor="w")
-        self.account_tree.heading("currency", text="💰 Currency", anchor="center")
-        self.account_tree.heading("balance", text="💵 Current Balance", anchor="e")
+        # Define headings
+        self.account_tree.heading("id", text="ID", anchor="center")
+        self.account_tree.heading("number", text="Account Number", anchor="w")
+        self.account_tree.heading("name", text="Account Name", anchor="w")
+        self.account_tree.heading("classification", text="Classification", anchor="w")
+        self.account_tree.heading("type", text="Account Type", anchor="w")
+        self.account_tree.heading("currency", text="Currency", anchor="center")
+        self.account_tree.heading("balance", text="Current Balance", anchor="e")
 
         # Define columns with better spacing and alignment
         self.account_tree.column("id", width=80, minwidth=60, anchor="center", stretch=False)
@@ -159,7 +159,7 @@ class AccountManagementFrame(ttk.Frame):
         self.account_tree.bind("<Double-1>", lambda event: self.edit_account())
 
         # Right side: Account details with modern styling
-        self.details_frame = ttk.Labelframe(content_frame, text="📋 Account Details", padding=15)
+        self.details_frame = ttk.Labelframe(content_frame, text="Account Details", padding=15)
         # Initially hidden - will be shown when toggle button is clicked
         self.details_panel_visible = False
 
@@ -167,8 +167,8 @@ class AccountManagementFrame(ttk.Frame):
         form_frame = ttk.Frame(self.details_frame)
         form_frame.pack(fill="both", expand=True)
 
-        # Account name with icon
-        ttk.Label(form_frame, text="📝 Account Name:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", pady=8)
+        # Account name
+        ttk.Label(form_frame, text="Account Name:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", pady=8)
         self.name_var = tk.StringVar()
         name_entry = ttk.Entry(form_frame, textvariable=self.name_var, font=("Segoe UI", 10))
         name_entry.grid(row=0, column=1, sticky="ew", pady=5)

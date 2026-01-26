@@ -1,5 +1,67 @@
 # Cashbook Application Update Log
 
+## January 26, 2026 - Version 3.37.0
+
+### UI/UX Refinements - Professional Desktop Standards
+
+**IMPROVED: Account Management Frame**
+- Removed decorative emojis from title, buttons, and table headings
+- Title: "Banking Accounts" (clean, professional)
+- Buttons: "New", "Edit", "Delete" with proper styling
+- Table headings: ID, Account Number, Account Name, Classification, Type, Currency, Balance
+- Close button: Red (DANGER style), right-aligned in header
+
+**IMPROVED: Transaction Rules Frame**
+- Removed decorative emojis from title, labels, and table headings
+- Rule type indicator changed from emoji to text: "Auto" / "Manual"
+- Professional button labels: "New", "Edit", "Delete", "Save", "Cancel"
+- Test panel buttons: "Test Pattern", "Test All Rules", "Apply to Uncategorized", "Apply All Rules"
+- Clean labelframe titles: "Existing Rules", "Rule Editor", "Test & Apply Rules"
+- Close button: Red (DANGER style), right-aligned in header
+
+**IMPROVED: Import Frame**
+- Removed decorative emojis from tabs, table headings, and dialogs
+- Tab names: "Select File", "Preview", "Field Mapping"
+- Preview table headings: Sel, ID, Date, Type, Category, Notes, Income, Expense, Balance
+- Duplicate detection dialog: Clean professional headings
+- File drop area: Text-based icon replacing emoji
+
+**PRESERVED: Functional Status Indicators**
+- Star indicator (⭐) for default account - retained as functional
+- Match indicators (✅ MATCH / ❌ NO MATCH) - retained as status
+- Checkbox characters (☑/☐) for selection state - retained as functional
+
+**Files Modified**:
+- `view/account_management_frame.py`
+- `view/transaction_rules_frame.py`
+- `view/import_frame.py`
+
+### Build Configuration Updates
+
+**UPDATED: PyInstaller Spec File**
+- Updated version to 3.37.0
+- Added 9 missing model modules (company_category, gst_calculator, gst_report, gst_manager, service_manager, similarity_engine, auto_categorization_service, currency_manager, share_history)
+- Added 7 missing view modules (admin_frame_backup, company_category_management_frame, improved_transaction_dialog, simple_rules_frame, simple_split_management_frame, categorization_suggestion_dialog, transaction_rules_frame)
+- Added 1 missing utils module (currency_utils)
+
+**UPDATED: Version Information**
+- `version_info.py` - Updated to 3.37.0 with build date January 26, 2026
+- `file_version_info.txt` - Updated file and product version to 3.37.0
+
+**UPDATED: GitHub Workflow**
+- Updated all references to v3.37.0
+- Updated release notes with v3.37.0 changes
+- Created new `RELEASE_NOTES_v3.37.0.md`
+
+**Build Files Modified**:
+- `setup_files/cashbook.spec`
+- `setup_files/file_version_info.txt`
+- `setup_files/RELEASE_NOTES_v3.37.0.md` (new)
+- `.github/workflows/build-windows.yml`
+- `version_info.py`
+
+---
+
 ## January 26, 2026 - Version 3.36.0
 
 ### Complete Share Company Data System Rewrite

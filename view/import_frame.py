@@ -231,17 +231,17 @@ class ImportFrame(ResponsiveFrame):
         header_frame.grid_columnconfigure(1, weight=1)
         
         # Title and company info
-        title_label = ttk.Label(header_frame, text="📥 Import Transactions", 
+        title_label = ttk.Label(header_frame, text="Import Transactions",
                                font=("Segoe UI", 16, "bold"))
         title_label.grid(row=0, column=0, sticky="w")
-        
-        company_label = ttk.Label(header_frame, text=f"Company: {self.company_name}", 
+
+        company_label = ttk.Label(header_frame, text=f"Company: {self.company_name}",
                                  font=("Segoe UI", 10), bootstyle="secondary")
         company_label.grid(row=1, column=0, sticky="w", pady=(5, 0))
-        
+
         # Close button
-        close_button = ttk.Button(header_frame, text="✕ Close", 
-                                 command=self.close_callback, bootstyle="danger-outline")
+        close_button = ttk.Button(header_frame, text="Close",
+                                 command=self.close_callback, bootstyle=DANGER, width=10)
         close_button.grid(row=0, column=2, sticky="e")
         
         # Content section with notebook for better organization
@@ -311,7 +311,7 @@ class ImportFrame(ResponsiveFrame):
         self.drop_frame.pack(fill="both", expand=True, pady=(0, 30))
         
         # Drop area content
-        drop_icon = ttk.Label(self.drop_frame, text="📂", font=("Segoe UI", 48))
+        drop_icon = ttk.Label(self.drop_frame, text="[FILE]", font=("Segoe UI", 24, "bold"))
         drop_icon.pack(pady=(0, 20))
         
         drop_title = ttk.Label(self.drop_frame, text="Drag & Drop Your File Here", 
@@ -351,7 +351,7 @@ class ImportFrame(ResponsiveFrame):
     def create_preview_tab(self):
         """Create preview tab to show file contents matching transaction table format"""
         preview_tab = ttk.Frame(self.notebook)
-        self.notebook.add(preview_tab, text="👀 Preview", state="disabled")
+        self.notebook.add(preview_tab, text="Preview", state="disabled")
         
         # Content frame
         content_frame = ttk.Frame(preview_tab, padding=20)
@@ -406,16 +406,16 @@ class ImportFrame(ResponsiveFrame):
         self.preview_tree = ttk.Treeview(self.preview_frame, columns=columns, show="headings",
                                        style="Preview.Treeview", selectmode="extended")
         
-        # Define modern headings with icons exactly matching company frame
-        self.preview_tree.heading("selected", text="☑", anchor="center")
-        self.preview_tree.heading("id", text="🆔 ID", anchor="center")
-        self.preview_tree.heading("date", text="📅 Date", anchor="center")
-        self.preview_tree.heading("type", text="🔄 Type", anchor="center")
-        self.preview_tree.heading("category", text="📂 Category", anchor="w")
-        self.preview_tree.heading("description", text="📝 Notes", anchor="w")
-        self.preview_tree.heading("income", text="💰 Income", anchor="e")
-        self.preview_tree.heading("expense", text="💸 Expense", anchor="e")
-        self.preview_tree.heading("balance", text="💳 Balance", anchor="e")
+        # Define modern headings matching company frame
+        self.preview_tree.heading("selected", text="Sel", anchor="center")
+        self.preview_tree.heading("id", text="ID", anchor="center")
+        self.preview_tree.heading("date", text="Date", anchor="center")
+        self.preview_tree.heading("type", text="Type", anchor="center")
+        self.preview_tree.heading("category", text="Category", anchor="w")
+        self.preview_tree.heading("description", text="Notes", anchor="w")
+        self.preview_tree.heading("income", text="Income", anchor="e")
+        self.preview_tree.heading("expense", text="Expense", anchor="e")
+        self.preview_tree.heading("balance", text="Balance", anchor="e")
 
         # Define columns with exact same widths and alignment as company frame
         self.preview_tree.column("selected", width=60, anchor="center", stretch=False, minwidth=60)
@@ -448,7 +448,7 @@ class ImportFrame(ResponsiveFrame):
     def create_mapping_tab(self):
         """Create field mapping tab"""
         mapping_tab = ttk.Frame(self.notebook)
-        self.notebook.add(mapping_tab, text="🔗 Field Mapping", state="disabled")
+        self.notebook.add(mapping_tab, text="Field Mapping", state="disabled")
         
         # Content frame
         content_frame = ttk.Frame(mapping_tab, padding=20)
@@ -2153,7 +2153,7 @@ class DuplicateReviewDialog:
         header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
 
         title_label = ttk.Label(header_frame,
-                               text="⚠️ Duplicate Transactions Detected",
+                               text="Duplicate Transactions Detected",
                                font=("Segoe UI", 14, "bold"))
         title_label.pack(side="left")
 
@@ -2196,13 +2196,13 @@ class DuplicateReviewDialog:
                                  selectmode="extended", height=15)
 
         # Column headings and widths
-        self.tree.heading("select", text="☑️")
-        self.tree.heading("date", text="📅 Date")
-        self.tree.heading("description", text="📝 Description")
-        self.tree.heading("amount", text="💰 Amount")
+        self.tree.heading("select", text="Sel")
+        self.tree.heading("date", text="Date")
+        self.tree.heading("description", text="Description")
+        self.tree.heading("amount", text="Amount")
         self.tree.heading("type", text="Type")
-        self.tree.heading("reason", text="⚠️ Duplicate Reason")
-        self.tree.heading("existing_info", text="📋 Existing Transaction")
+        self.tree.heading("reason", text="Duplicate Reason")
+        self.tree.heading("existing_info", text="Existing Transaction")
 
         self.tree.column("select", width=50, anchor="center", stretch=False)
         self.tree.column("date", width=100, anchor="center", stretch=False)
