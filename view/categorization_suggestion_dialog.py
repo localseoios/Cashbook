@@ -25,7 +25,10 @@ class NewCategoryDialog(tk.Toplevel):
         self.geometry("560x420")
         self.minsize(520, 380)
 
-        # Center on parent
+        # Create widgets first
+        self._create_widgets()
+
+        # Center on parent AFTER widgets are created for reliable positioning
         self.update_idletasks()
         parent.update_idletasks()
         try:
@@ -33,15 +36,26 @@ class NewCategoryDialog(tk.Toplevel):
             parent_y = parent.winfo_rooty()
             parent_width = parent.winfo_width()
             parent_height = parent.winfo_height()
-            x = parent_x + (parent_width - 560) // 2
-            y = parent_y + (parent_height - 420) // 2
-            self.geometry(f"560x420+{x}+{y}")
+
+            # Only use parent positioning if dimensions are valid
+            if parent_width > 1 and parent_height > 1:
+                x = parent_x + (parent_width - 560) // 2
+                y = parent_y + (parent_height - 420) // 2
+                # Ensure dialog stays on screen
+                screen_width = self.winfo_screenwidth()
+                screen_height = self.winfo_screenheight()
+                x = max(0, min(x, screen_width - 560))
+                y = max(0, min(y, screen_height - 420))
+                self.geometry(f"560x420+{x}+{y}")
+            else:
+                raise ValueError("Invalid parent dimensions")
         except Exception:
+            # Fallback to screen center
             x = (self.winfo_screenwidth() - 560) // 2
             y = (self.winfo_screenheight() - 420) // 2
+            x = max(0, x)
+            y = max(0, y)
             self.geometry(f"560x420+{x}+{y}")
-
-        self._create_widgets()
 
         # Wait for dialog
         self.wait_window()
@@ -204,9 +218,6 @@ class CategorizationSuggestionDialog:
         self.dialog.resizable(True, True)
         self.dialog.minsize(800, 550)
 
-        # Center relative to parent window
-        self._center_on_parent(width, height)
-
         # Configure grid weights for responsive layout
         self.dialog.grid_rowconfigure(0, weight=1)
         self.dialog.grid_columnconfigure(0, weight=1)
@@ -242,40 +253,62 @@ class CategorizationSuggestionDialog:
         # Initialize default category selection
         self._initialize_selection()
 
+        # IMPORTANT: Center dialog AFTER all widgets are created
+        # This ensures proper size calculations and consistent positioning
+        self._center_on_parent(width, height)
+
         # Bind keyboard shortcuts
         self.dialog.bind('<Escape>', lambda e: self.cancel_dialog())
         self.dialog.bind('<Return>', lambda e: self.apply_categorization())
 
     def _center_on_parent(self, width, height):
-        """Center dialog relative to parent window"""
+        """Center dialog relative to parent window with reliable positioning"""
+        # CRITICAL: Update both dialog and parent to ensure proper geometry calculations
+        self.dialog.update_idletasks()
+
         try:
             # Get parent window geometry
             parent = self.parent
             parent.update_idletasks()
 
+            # Verify parent has valid dimensions
             parent_x = parent.winfo_rootx()
             parent_y = parent.winfo_rooty()
             parent_width = parent.winfo_width()
             parent_height = parent.winfo_height()
 
-            # Calculate centered position
-            x = parent_x + (parent_width - width) // 2
-            y = parent_y + (parent_height - height) // 2
+            # Only use parent positioning if dimensions are valid
+            if parent_width > 1 and parent_height > 1:
+                # Calculate centered position
+                x = parent_x + (parent_width - width) // 2
+                y = parent_y + (parent_height - height) // 2
 
-            # Ensure dialog stays on screen
+                # Ensure dialog stays on screen
+                screen_width = self.dialog.winfo_screenwidth()
+                screen_height = self.dialog.winfo_screenheight()
+
+                x = max(0, min(x, screen_width - width))
+                y = max(0, min(y, screen_height - height))
+
+                self.dialog.geometry(f"{width}x{height}+{x}+{y}")
+                return
+        except Exception as e:
+            print(f"Warning: Could not center on parent: {e}")
+
+        # Fallback to screen center (always reliable)
+        try:
             screen_width = self.dialog.winfo_screenwidth()
             screen_height = self.dialog.winfo_screenheight()
-
-            x = max(0, min(x, screen_width - width))
-            y = max(0, min(y, screen_height - height))
-
+            x = (screen_width - width) // 2
+            y = (screen_height - height) // 2
+            # Ensure coordinates are non-negative
+            x = max(0, x)
+            y = max(0, y)
             self.dialog.geometry(f"{width}x{height}+{x}+{y}")
-        except Exception:
-            # Fallback to screen center
-            self.dialog.update_idletasks()
-            x = (self.dialog.winfo_screenwidth() - width) // 2
-            y = (self.dialog.winfo_screenheight() - height) // 2
-            self.dialog.geometry(f"{width}x{height}+{x}+{y}")
+        except Exception as e:
+            print(f"Warning: Could not center on screen: {e}")
+            # Last resort: use default positioning
+            self.dialog.geometry(f"{width}x{height}")
 
     def _create_header(self, parent):
         """Create dialog header"""

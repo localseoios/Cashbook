@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Cashbook v3.37.0 - PyInstaller Spec File
-# Build Date: January 26, 2026
+# Cashbook v3.38.0 - PyInstaller Spec File
+# Build Date: February 3, 2026
 
 import os
 import sys
@@ -44,6 +44,7 @@ a = Analysis(
         (os.path.join(project_root, 'version_info.py'), '.'),
         # Include any template or configuration files
         (os.path.join(project_root, 'requirements.txt'), '.'),   # Requirements for reference
+        # Note: logs/ directory is created at runtime by performance_logger.py
     ],
     hiddenimports=[
         # GUI libraries
@@ -285,6 +286,13 @@ a = Analysis(
         'utils.admin_icons',
         'utils.intelligent_qif_parser',
         'utils.currency_utils',
+        'utils.performance_logger',
+        'utils.performance_indexes',
+        'utils.background_processor',
+        'utils.optimized_import_manager',
+        'utils.chart_performance_optimizer',
+        'utils.threaded_chart_generator',
+        'model.similarity_engine_optimized',
     ],
     hookspath=[],
     hooksconfig={},

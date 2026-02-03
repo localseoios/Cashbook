@@ -15,6 +15,8 @@ from utils.bank_statement_importer import BankStatementImporter
 from utils.duplicate_detector import DuplicateDetector
 from utils.responsive_utils import ResponsiveFrame, responsive_pack
 from utils.intelligent_qif_parser import IntelligentQIFParser
+from utils.optimized_import_manager import get_import_manager
+from utils.performance_logger import logger
 
 
 class GradientProgressBar(tk.Canvas):
@@ -190,6 +192,9 @@ class ImportFrame(ResponsiveFrame):
         self.bank_importer = BankStatementImporter(self.db_path)
         self.duplicate_detector = DuplicateDetector(self.db_path)
         self.intelligent_qif_parser = IntelligentQIFParser()
+
+        # Initialize optimized import manager
+        self.import_manager = get_import_manager(self.db_path)
 
         # Initialize currency manager
         from model.currency_manager import currency_service
@@ -1554,7 +1559,16 @@ class ImportFrame(ResponsiveFrame):
 
     def import_transactions(self):
         """Import transactions with progress feedback - Simplified and Enhanced"""
+        import_start_time = None
         try:
+            import time
+            import_start_time = time.time()
+
+            # Log import initiation
+            if hasattr(self, 'file_path') and self.file_path:
+                import os
+                logger.import_logger.info(f"Starting import from: {os.path.basename(self.file_path)}")
+
             # Check if we have data to import
             if not hasattr(self, 'csv_data') or not self.csv_data:
                 messagebox.showerror("No Data", "No transaction data to import. Please select and preview a file first.")
@@ -1615,9 +1629,13 @@ class ImportFrame(ResponsiveFrame):
             self.progress_bar.set_progress(total_rows, status_text="Checking duplicates")
             self.update_idletasks()
 
-            # Check for duplicates
-            clean_transactions, duplicate_report = self.duplicate_detector.check_bulk_import_duplicates(
-                transactions_to_check, account_id
+            # Check for duplicates (OPTIMIZED with batch queries and logging)
+            clean_transactions, duplicate_report = self.import_manager.check_duplicates_optimized(
+                transactions_to_check,
+                account_id,
+                progress_callback=lambda curr, total: self.progress_bar.set_progress(
+                    curr, maximum=total, status_text="Checking duplicates"
+                )
             )
 
             # Show duplicate detection results
@@ -1710,6 +1728,10 @@ class ImportFrame(ResponsiveFrame):
                     # Update progress with percentage
                     self.progress_bar.set_progress(i + 1, status_text="Importing")
 
+                    # Update UI every 10 transactions for responsiveness
+                    if i % 10 == 0:
+                        self.update_idletasks()
+
                     # Extract transaction data (already validated and normalized)
                     normalized_date = transaction['date']  # Already in YYYY-MM-DD format
                     amount = transaction['amount']  # Absolute value (always positive)
@@ -1778,6 +1800,14 @@ class ImportFrame(ResponsiveFrame):
             # Complete progress and show results
             self.progress_bar.set_progress(total_transactions, status_text="Complete")
 
+            # Log completion
+            if import_start_time:
+                import_duration = time.time() - import_start_time
+                logger.import_logger.info(
+                    f"Import completed: {imported_count} imported, "
+                    f"{error_count} errors, {import_duration:.2f}s total"
+                )
+
             result_message = f"Import completed!\n\n"
             result_message += f"Successfully imported: {imported_count} transactions\n"
             if final_duplicate_count > 0:
@@ -1807,7 +1837,22 @@ class ImportFrame(ResponsiveFrame):
             
         except Exception as e:
             self.progress_bar.set_progress(0, status_text="Error")
-            messagebox.showerror("Import Error", f"Error during import: {str(e)}")
+
+            # Log error with full context
+            logger.log_error(
+                e,
+                context="import_transactions",
+                file_path=getattr(self, 'file_path', 'unknown'),
+                transaction_count=len(getattr(self, 'csv_data', [])) if hasattr(self, 'csv_data') else 0
+            )
+
+            # Show error with log file reference
+            log_file = self.import_manager.get_log_file_path() if hasattr(self, 'import_manager') else None
+            error_msg = f"Error during import: {str(e)}"
+            if log_file:
+                error_msg += f"\n\nCheck log file for details:\n{log_file}"
+
+            messagebox.showerror("Import Error", error_msg)
 
     def _trigger_manual_auto_categorization(self):
         """Manually trigger auto-categorization for imported transactions"""
@@ -1824,10 +1869,60 @@ class ImportFrame(ResponsiveFrame):
 
                 if uncategorized_ids:
                     print(f"Manually triggering auto-categorization for {len(uncategorized_ids)} transactions...")
-                    service_manager.process_imported_transactions(uncategorized_ids)
-                    messagebox.showinfo("Auto-Categorization",
-                                      f"Processing {len(uncategorized_ids)} transactions for auto-categorization.\n\n"
-                                      f"Similar transactions will be grouped and you'll be asked to categorize them.")
+
+                    # Use background processing for large batches
+                    if len(uncategorized_ids) > 50:
+                        logger.import_logger.info(f"Using background processing for {len(uncategorized_ids)} transactions")
+
+                        # Show progress dialog
+                        progress_dialog = tk.Toplevel(self)
+                        progress_dialog.title("Auto-Categorization")
+                        progress_dialog.geometry("400x150")
+                        progress_dialog.transient(self)
+                        progress_dialog.grab_set()
+
+                        ttk.Label(progress_dialog, text="Processing transactions...",
+                                 font=("Segoe UI", 12)).pack(pady=20)
+
+                        progress_label = ttk.Label(progress_dialog, text="0 / 0")
+                        progress_label.pack(pady=10)
+
+                        prog_bar = ttk.Progressbar(progress_dialog, mode='determinate', length=350)
+                        prog_bar.pack(pady=10)
+
+                        def update_progress(progress_data):
+                            current = progress_data.get('current', 0)
+                            total = progress_data.get('total', 0)
+                            prog_bar['maximum'] = total
+                            prog_bar['value'] = current
+                            progress_label.config(text=f"{current} / {total}")
+                            progress_dialog.update_idletasks()
+
+                        def on_complete(result):
+                            progress_dialog.destroy()
+                            messagebox.showinfo("Complete", "Auto-categorization processing complete!")
+
+                        def on_error(error):
+                            progress_dialog.destroy()
+                            messagebox.showerror("Error", f"Auto-categorization failed: {str(error)}")
+
+                        # Run in background with progress reporting
+                        from utils.background_processor import background_processor
+                        background_processor.run_in_background(
+                            service_manager.process_imported_transactions,
+                            on_complete,
+                            on_error,
+                            update_progress,  # Now supported with optimized similarity engine
+                            uncategorized_ids
+                        )
+
+                        # Check for results periodically using the progress dialog
+                        progress_dialog.after(100, lambda: background_processor.check_results(progress_dialog))
+                    else:
+                        service_manager.process_imported_transactions(uncategorized_ids)
+                        messagebox.showinfo("Auto-Categorization",
+                                          f"Processing {len(uncategorized_ids)} transactions for auto-categorization.\n\n"
+                                          f"Similar transactions will be grouped and you'll be asked to categorize them.")
                 else:
                     messagebox.showinfo("Auto-Categorization", "No uncategorized transactions found.")
             else:

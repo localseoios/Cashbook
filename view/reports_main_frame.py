@@ -10,6 +10,8 @@ from ttkbootstrap.constants import *
 from datetime import datetime, timedelta
 from model.reports import get_report_registry, create_report, get_report_categories
 from model.account import Account
+from utils.performance_logger import logger
+from utils.chart_performance_optimizer import get_chart_optimizer
 
 
 class ReportsMainFrame(ttk.Frame):
@@ -31,6 +33,10 @@ class ReportsMainFrame(ttk.Frame):
         self._transaction_date_range = None  # Will store (min_date, max_date)
         self._custom_date_from = None
         self._custom_date_to = None
+
+        # Initialize performance optimizer for reports (creates indexes)
+        self.chart_optimizer = get_chart_optimizer(self.db_path)
+        self.chart_optimizer.ensure_chart_indexes()
 
         # Colors matching system theme
         self.colors = {
@@ -567,6 +573,9 @@ class ReportsMainFrame(ttk.Frame):
         if not self.current_report_id:
             return
 
+        import time
+        report_start_time = time.time()
+
         try:
             date_from, date_to = self._get_date_range()
             self._current_date_from = date_from
@@ -574,6 +583,13 @@ class ReportsMainFrame(ttk.Frame):
 
             # Get selected account_id (None means all accounts)
             account_id = self._selected_account_id
+
+            # Log report generation start
+            logger.import_logger.info(
+                f"Generating report: {self.current_report_id} | "
+                f"Date range: {date_from} to {date_to} | "
+                f"Account: {account_id or 'All'}"
+            )
 
             self.current_report = create_report(
                 self.current_report_id, self.db_path,
@@ -583,10 +599,35 @@ class ReportsMainFrame(ttk.Frame):
             results = self.current_report.generate()
             self._display_report(results)
 
+            # Log successful completion
+            report_duration = time.time() - report_start_time
+            logger.performance_logger.info(
+                f"Report generated: {self.current_report_id} in {report_duration:.2f}s"
+            )
+
         except Exception as e:
+            # Log error with full context
+            report_duration = time.time() - report_start_time
+            logger.log_error(
+                e,
+                context="generate_report",
+                report_id=self.current_report_id,
+                date_from=date_from if 'date_from' in locals() else 'unknown',
+                date_to=date_to if 'date_to' in locals() else 'unknown',
+                account_id=account_id if 'account_id' in locals() else 'unknown',
+                duration=report_duration
+            )
+
+            # Show error with log reference
             self.report_text.configure(state="normal")
             self.report_text.delete("1.0", "end")
-            self.report_text.insert("1.0", f"Error generating report:\n\n{str(e)}")
+
+            error_msg = f"Error generating report:\n\n{str(e)}"
+            if hasattr(self, 'chart_optimizer'):
+                log_file = self.chart_optimizer.db_path.replace('.db', '') + '/logs/errors.log'
+                error_msg += f"\n\nCheck log file for details:\n{log_file}"
+
+            self.report_text.insert("1.0", error_msg)
             self.report_text.configure(state="disabled")
             self.info_label.configure(text=f"Error: {str(e)}", foreground=self.colors['danger'])
 

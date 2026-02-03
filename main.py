@@ -573,19 +573,100 @@ class CashbookApp:
         # Show reports frame
         self.main_app.show_screen(reports_key)
 
-if __name__ == "__main__":
-    # Initialize application (databases, templates, etc.)
-    if initialize_application:
-        try:
-            initialize_application()
-        except Exception as e:
-            print(f"Warning: Application initialization failed: {e}")
+def create_splash_screen(parent):
+    """Create and show splash screen during application startup"""
+    splash = tk.Toplevel(parent)
+    splash.withdraw()  # Hide initially
 
-    # Create a ttkbootstrap window
+    # Remove window decorations
+    splash.overrideredirect(True)
+
+    # Set size and center on screen
+    width = 500
+    height = 300
+    screen_width = splash.winfo_screenwidth()
+    screen_height = splash.winfo_screenheight()
+    x = (screen_width - width) // 2
+    y = (screen_height - height) // 2
+    splash.geometry(f"{width}x{height}+{x}+{y}")
+
+    # Create main frame with background
+    main_frame = tk.Frame(splash, bg="#0d6efd", highlightthickness=2, highlightbackground="#0a58ca")
+    main_frame.pack(fill="both", expand=True)
+
+    # App name
+    app_label = tk.Label(
+        main_frame,
+        text="Cashbook",
+        font=("Segoe UI", 32, "bold"),
+        bg="#0d6efd",
+        fg="white"
+    )
+    app_label.pack(pady=(60, 10))
+
+    # Version
+    version_label = tk.Label(
+        main_frame,
+        text=f"Version {VersionInfo.get_version_string()}",
+        font=("Segoe UI", 12),
+        bg="#0d6efd",
+        fg="white"
+    )
+    version_label.pack(pady=(0, 40))
+
+    # Loading message
+    loading_label = tk.Label(
+        main_frame,
+        text="Loading application...",
+        font=("Segoe UI", 11),
+        bg="#0d6efd",
+        fg="white"
+    )
+    loading_label.pack(pady=(0, 20))
+
+    # Progress bar
+    progress = ttk.Progressbar(main_frame, mode='indeterminate', length=300)
+    progress.pack(pady=(0, 30))
+    progress.start(10)
+
+    # Copyright
+    copyright_label = tk.Label(
+        main_frame,
+        text="© 2026 Cashbook Application",
+        font=("Segoe UI", 9),
+        bg="#0d6efd",
+        fg="white"
+    )
+    copyright_label.pack(side="bottom", pady=10)
+
+    # Show splash screen
+    splash.deiconify()
+    splash.update()
+
+    return splash
+
+
+if __name__ == "__main__":
+    # Create the main ttkbootstrap window first (hidden)
     root = ttk.Window(themename="litera")
     root.title(VersionInfo.get_window_title())
     root.geometry("1000x700")
     root.minsize(800, 600)  # Set minimum window size
+
+    # Keep root hidden while initializing
+    root.withdraw()
+
+    # Show splash screen on the actual root
+    splash = create_splash_screen(root)
+    splash.update()
+
+    # Initialize application (databases, templates, etc.)
+    if initialize_application:
+        try:
+            splash.update()
+            initialize_application()
+        except Exception as e:
+            print(f"Warning: Application initialization failed: {e}")
 
     # Set application icon (shows in taskbar and title bar)
     try:
@@ -612,9 +693,13 @@ if __name__ == "__main__":
         print(f"Could not set application icon: {e}")
 
     app = CashbookApp(root)
-    
+
     # Log system startup
     log_system_startup(app.db.users_db)
+
+    # Close splash screen and show main window
+    splash.destroy()
+    root.deiconify()
 
     root.mainloop()
 

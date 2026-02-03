@@ -109,11 +109,11 @@ class ServiceManager:
         auto_service = self.get_auto_categorization_service()
         return auto_service.get_statistics() if auto_service else {}
     
-    def process_imported_transactions(self, transaction_ids):
+    def process_imported_transactions(self, transaction_ids, progress_callback=None):
         """Process imported transactions for batch auto-categorization"""
         auto_service = self.get_auto_categorization_service()
         if auto_service:
-            auto_service.process_imported_transactions(transaction_ids)
+            auto_service.process_imported_transactions(transaction_ids, progress_callback)
     
     def setup_transaction_manager(self, transaction_manager):
         """Setup transaction manager with auto-categorization service"""

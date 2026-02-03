@@ -2,7 +2,7 @@ import sqlite3
 import threading
 import time
 from typing import Dict, List, Optional, Callable
-from model.similarity_engine import SimilarityDetectionEngine
+from model.similarity_engine_optimized import OptimizedSimilarityEngine
 from model.rules_engine import RulesEngine
 from model.category import Category
 
@@ -15,7 +15,7 @@ class AutoCategorizationService:
     
     def __init__(self, db_path: str):
         self.db_path = db_path
-        self.similarity_engine = SimilarityDetectionEngine(db_path)
+        self.similarity_engine = OptimizedSimilarityEngine(db_path)
         self.rules_engine = RulesEngine(db_path)
         self.category_model = Category(db_path)
         
@@ -88,30 +88,47 @@ class AutoCategorizationService:
         except Exception as e:
             print(f"Error in auto-categorization: {str(e)}")
     
-    def process_imported_transactions(self, transaction_ids: List[int]):
+    def process_imported_transactions(self, transaction_ids: List[int], progress_callback: Optional[Callable] = None):
         """
         Process multiple imported transactions for batch auto-categorization.
-        
+
         Args:
             transaction_ids: List of transaction IDs to process
+            progress_callback: Optional callback(current, total) for progress updates
         """
         if not self.is_enabled:
             return
-        
+
         try:
             # Get all transactions
             transactions = []
-            for tid in transaction_ids:
+            for idx, tid in enumerate(transaction_ids):
                 transaction_data = self._get_transaction_by_id(tid)
                 if transaction_data and not transaction_data.get('category_id'):
                     transactions.append(transaction_data)
-            
+
+                # Report progress during data loading (first 20% of work)
+                if progress_callback and idx % 10 == 0:
+                    progress_callback(idx, len(transaction_ids) * 5)  # Loading is ~20% of total work
+
             if not transactions:
                 return
-            
-            # Group similar transactions
-            groups = self.similarity_engine.group_similar_transactions(transactions)
-            
+
+            # Create progress wrapper for grouping (remaining 80% of work)
+            def grouping_progress(current, total):
+                if progress_callback:
+                    # Map grouping progress to 20-100% of total progress
+                    offset = len(transaction_ids)  # 20% already done
+                    remaining_work = len(transaction_ids) * 4  # 80% remaining
+                    progress = offset + int((current / total) * remaining_work)
+                    progress_callback(progress, len(transaction_ids) * 5)
+
+            # Group similar transactions using OPTIMIZED method with progress reporting
+            groups = self.similarity_engine.group_similar_transactions_optimized(
+                transactions,
+                progress_callback=grouping_progress
+            )
+
             # Process each group (require at least 2 transactions)
             for group_key, group_transactions in groups.items():
                 if len(group_transactions) >= 2:  # Explicitly require at least 2 transactions
@@ -120,7 +137,11 @@ class AutoCategorizationService:
                     similar_in_group = group_transactions[1:]  # Other transactions in the group
                     if len(similar_in_group) >= 1:  # At least 1 other similar transaction
                         self._handle_similar_transactions(representative, similar_in_group)
-                    
+
+            # Report completion
+            if progress_callback:
+                progress_callback(len(transaction_ids) * 5, len(transaction_ids) * 5)
+
         except Exception as e:
             print(f"Error in batch auto-categorization: {str(e)}")
     

@@ -2,7 +2,9 @@ import os
 import json
 import datetime
 import sqlite3
+import time
 from abc import ABC, abstractmethod
+from utils.performance_logger import logger
 
 
 class Report(ABC):
@@ -36,7 +38,34 @@ class Report(ABC):
     def generate(self):
         """Generate the report (must be implemented by subclasses)"""
         pass
-    
+
+    def generate_with_logging(self):
+        """Generate report with performance logging (wrapper for generate)"""
+        start_time = time.time()
+
+        try:
+            logger.import_logger.info(f"Starting report generation: {self.report_name}")
+
+            # Call the actual generate method
+            results = self.generate()
+
+            duration = time.time() - start_time
+            logger.performance_logger.info(
+                f"Report '{self.report_name}' generated in {duration:.2f}s"
+            )
+
+            return results
+
+        except Exception as e:
+            duration = time.time() - start_time
+            logger.log_error(
+                e,
+                context=f"generate_report.{self.report_name}",
+                parameters=self.parameters,
+                duration=duration
+            )
+            raise
+
     def get_results(self):
         """Get the report results"""
         return self.results
@@ -225,35 +254,49 @@ class Report(ABC):
 
 class TransactionReport(Report):
     """Base class for transaction reports"""
-    
+
     def __init__(self, db_path, report_name, description=""):
         super().__init__(db_path, report_name, description)
         self.transaction_manager = None
-    
+
     def _get_connection(self):
         """Get a database connection with proper settings"""
-        conn = sqlite3.connect(self.db_path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-        cursor.execute("PRAGMA busy_timeout = 10000")
-        cursor.execute("PRAGMA foreign_keys = ON")
-        return conn, cursor
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("PRAGMA busy_timeout = 10000")
+            cursor.execute("PRAGMA foreign_keys = ON")
+
+            logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
+
+            return conn, cursor
+        except Exception as e:
+            logger.log_error(e, context=f"_get_connection.{self.report_name}", db_path=self.db_path)
+            raise
 
 
 class FinancialReport(Report):
     """Base class for financial reports"""
-    
+
     def __init__(self, db_path, report_name, description=""):
         super().__init__(db_path, report_name, description)
-    
+
     def _get_connection(self):
         """Get a database connection with proper settings"""
-        conn = sqlite3.connect(self.db_path, timeout=30)
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-        cursor.execute("PRAGMA busy_timeout = 10000")
-        cursor.execute("PRAGMA foreign_keys = ON")
-        return conn, cursor
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("PRAGMA busy_timeout = 10000")
+            cursor.execute("PRAGMA foreign_keys = ON")
+
+            logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
+
+            return conn, cursor
+        except Exception as e:
+            logger.log_error(e, context=f"_get_connection.{self.report_name}", db_path=self.db_path)
+            raise
 
 
 class ReportManager:

@@ -7,6 +7,9 @@ from ttkbootstrap.constants import *
 
 from model.account import Account
 from utils.visualization import ChartGenerator
+from utils.chart_performance_optimizer import get_chart_optimizer
+from utils.threaded_chart_generator import get_threaded_chart_generator
+from utils.performance_logger import logger
 from view.components.date_picker import DatePicker
 
 
@@ -39,6 +42,13 @@ class ChartsFrame(ttk.Frame):
 
         # Create chart generator
         self.chart_generator = ChartGenerator(self.db_path)
+
+        # Initialize performance optimizer and create indexes
+        self.chart_optimizer = get_chart_optimizer(self.db_path)
+        self.chart_optimizer.ensure_chart_indexes()
+
+        # Create threaded chart generator (wraps existing generator)
+        self.threaded_generator = get_threaded_chart_generator(self.db_path, None)
 
         # Current chart state
         self.current_chart_type = None
@@ -371,8 +381,99 @@ class ChartsFrame(ttk.Frame):
         start_date = today - datetime.timedelta(days=365)
         return start_date.strftime("%Y-%m-%d"), today.strftime("%Y-%m-%d")
 
+    def generate_chart_async(self):
+        """Generate chart in background thread (prevents UI freezing)"""
+        # Get chart parameters
+        chart_type = self.chart_type_var.get()
+        date_from, date_to = self.get_date_range()
+        account_name = self.account_var.get()
+        account_id = self.account_map.get(account_name)
+
+        # Validate inputs
+        if not chart_type or not date_from or not date_to:
+            messagebox.showerror("Error", "Please select chart type and date range")
+            return
+
+        # Log chart generation
+        logger.import_logger.info(f"Generating chart: {chart_type} ({date_from} to {date_to})")
+
+        # Clear existing chart
+        for widget in self.chart_frame.winfo_children():
+            widget.destroy()
+
+        # Clear stats
+        for widget in self.stats_frame.winfo_children():
+            widget.destroy()
+
+        # Update status
+        self.status_var.set("Generating chart...")
+        self.update_idletasks()
+
+        # Define callbacks
+        def on_complete():
+            try:
+                # Embed chart in frame
+                self.chart_canvas = self.chart_generator.embed_chart(self.chart_frame)
+
+                # Update statistics panel
+                self.update_statistics(chart_type, date_from, date_to, account_id)
+
+                # Update status
+                self.status_var.set(f"Chart generated: {date_from} to {date_to}")
+                self.update_idletasks()
+            except Exception as e:
+                logger.log_error(
+                    e,
+                    context="generate_chart_async.on_complete",
+                    chart_type=chart_type
+                )
+
+        def on_error(error_msg):
+            self.status_var.set("Chart generation failed")
+            logger.log_error(
+                Exception(error_msg),
+                context="generate_chart_async",
+                chart_type=chart_type,
+                date_from=date_from,
+                date_to=date_to
+            )
+            messagebox.showerror("Chart Error", f"Failed to generate chart:\n\n{error_msg}")
+
+        def on_progress(progress_data):
+            stage = progress_data.get('stage', '')
+            message = progress_data.get('message', 'Processing...')
+            self.status_var.set(message)
+            self.update_idletasks()
+
+        # Start async generation
+        success = self.threaded_generator.generate_chart_async(
+            chart_type=chart_type,
+            date_from=date_from,
+            date_to=date_to,
+            account_id=account_id,
+            on_complete=on_complete,
+            on_error=on_error,
+            on_progress=on_progress
+        )
+
+        if success:
+            # Check status periodically
+            self.threaded_generator.check_generation_status(self)
+
     def generate_chart(self):
-        """Generate the selected chart"""
+        """Generate the selected chart (uses async for better UX)"""
+        # For large datasets, use async generation to prevent UI freezing
+        transaction_count = self.chart_optimizer.get_transaction_count_estimate()
+
+        if transaction_count > 1000:
+            # Use async for large datasets
+            self.generate_chart_async()
+        else:
+            # Use synchronous for small datasets (< 1 second)
+            self.generate_chart_sync()
+
+    def generate_chart_sync(self):
+        """Generate chart synchronously (for small datasets)"""
         chart_type = self.chart_type_var.get()
 
         try:
@@ -445,7 +546,22 @@ class ChartsFrame(ttk.Frame):
             self.status_var.set(f"Chart generated: {date_from} to {date_to}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate chart: {str(e)}")
+            # Log error with full context
+            logger.log_error(
+                e,
+                context="generate_chart_sync",
+                chart_type=self.chart_type_var.get() if hasattr(self, 'chart_type_var') else 'unknown',
+                date_from=date_from if 'date_from' in locals() else 'unknown',
+                date_to=date_to if 'date_to' in locals() else 'unknown'
+            )
+
+            # Show error with log reference
+            error_msg = f"Failed to generate chart: {str(e)}"
+            if hasattr(self, 'chart_optimizer'):
+                log_file = self.chart_optimizer.db_path.replace('.db', '') + '/logs/errors.log'
+                error_msg += f"\n\nCheck log file:\n{log_file}"
+
+            messagebox.showerror("Chart Error", error_msg)
             self.status_var.set(f"Error: {str(e)}")
 
     def update_statistics(self, chart_type, date_from, date_to, account_id):

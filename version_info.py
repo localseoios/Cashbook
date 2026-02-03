@@ -9,14 +9,14 @@ from typing import Dict, Any
 
 # Version Information
 VERSION_MAJOR = 3
-VERSION_MINOR = 37
+VERSION_MINOR = 38
 VERSION_PATCH = 0
-VERSION_BUILD = "20260126"  # YYYYMMDD format
+VERSION_BUILD = "20260203"  # YYYYMMDD format
 
 # Build Information
-BUILD_DATE = "January 26, 2026"
+BUILD_DATE = "February 3, 2026"
 BUILD_TIME = "12:00:00 UTC"
-BUILD_NUMBER = "2026.01.26.001"
+BUILD_NUMBER = "2026.02.03.001"
 
 # Application Information
 APP_NAME = "Cashbook"
