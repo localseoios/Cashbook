@@ -30,13 +30,13 @@
 **Cashbook** is a comprehensive desktop finance application designed for personal and small-business use. Built with Python and featuring a modern GUI, it provides everything you need to manage your finances efficiently.
 
 ```
-   ____          _     _                 _
-  / ___|__ _ ___| |__ | |__   ___   ___ | | __
- | |   / _` / __| '_ \| '_ \ / _ \ / _ \| |/ /
- | |__| (_| \__ \ | | | |_) | (_) | (_) |   <
-  \____\__,_|___/_| |_|_.__/ \___/ \___/|_|\_\
+                                 ____          _     _                 _
+                               / ___|__ _ ___| |__ | |__   ___   ___ | | __
+                              | |   / _` / __| '_ \| '_ \ / _ \ / _ \| |/ /
+                              | |__| (_| \__ \ | | | |_) | (_) | (_) |   <
+                               \____\__,_|___/_| |_|_.__/ \___/ \___/|_|\_\
 
-       Professional Financial Management
+                                    Professional Financial Management
 ```
 
 ---
