@@ -9,12 +9,12 @@ from typing import Dict, Any
 
 # Version Information
 VERSION_MAJOR = 3
-VERSION_MINOR = 38
+VERSION_MINOR = 39
 VERSION_PATCH = 0
-VERSION_BUILD = "20260203"  # YYYYMMDD format
+VERSION_BUILD = "20260210"  # YYYYMMDD format
 
 # Build Information
-BUILD_DATE = "February 3, 2026"
+BUILD_DATE = "February 10, 2026"
 BUILD_TIME = "12:00:00 UTC"
 BUILD_NUMBER = "2026.02.03.001"
 

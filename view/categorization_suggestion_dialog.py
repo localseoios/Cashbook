@@ -172,13 +172,40 @@ class CategorizationSuggestionDialog:
     User-friendly dialog for transaction categorization suggestions.
     Redesigned with improved UX: table-based layout, better category selection,
     and consistent positioning.
+
+    IMPORTANT: This class implements a singleton pattern to prevent multiple
+    dialogs from opening simultaneously (critical for PyInstaller exe).
     """
 
-    # Class-level dialog instance for reuse
+    # Class-level dialog instance for reuse (SINGLETON PATTERN)
     _instance = None
     _dialog = None
 
+    def __new__(cls, parent, suggestion_data, auto_categorization_service):
+        """Enforce singleton pattern - only one dialog instance at a time"""
+        # If an instance already exists and its dialog is still open, return None
+        if cls._instance is not None:
+            if cls._dialog is not None and cls._dialog.winfo_exists():
+                print("Warning: Dialog already open, preventing duplicate")
+                # Raise the existing dialog to top
+                try:
+                    cls._dialog.lift()
+                    cls._dialog.focus_force()
+                except:
+                    pass
+                return None
+
+        # Create new instance
+        instance = super().__new__(cls)
+        cls._instance = instance
+        return instance
+
     def __init__(self, parent, suggestion_data, auto_categorization_service):
+        # Prevent re-initialization if this is the singleton returning
+        if hasattr(self, '_initialized'):
+            return
+
+        self._initialized = True
         self.parent = parent
         self.suggestion_data = suggestion_data
         self.auto_categorization_service = auto_categorization_service
@@ -207,59 +234,103 @@ class CategorizationSuggestionDialog:
 
     def _create_dialog(self):
         """Create the suggestion dialog with improved positioning"""
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Smart Categorization")
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
+        try:
+            print("DEBUG: Creating Smart Categorization dialog...")
 
-        # Set size
-        width, height = 950, 700
-        self.dialog.geometry(f"{width}x{height}")
-        self.dialog.resizable(True, True)
-        self.dialog.minsize(800, 550)
+            self.dialog = tk.Toplevel(self.parent)
+            self.dialog.title("Smart Categorization")
 
-        # Configure grid weights for responsive layout
-        self.dialog.grid_rowconfigure(0, weight=1)
-        self.dialog.grid_columnconfigure(0, weight=1)
+            # CRITICAL: Ensure dialog is visible before proceeding
+            self.dialog.update_idletasks()
 
-        # Main container
-        main_frame = ttk.Frame(self.dialog, padding=15)
-        main_frame.grid(row=0, column=0, sticky="nsew")
-        main_frame.grid_rowconfigure(1, weight=1)
-        main_frame.grid_columnconfigure(0, weight=1)
+            self.dialog.transient(self.parent)
 
-        # Header
-        self._create_header(main_frame)
+            # Store reference to class-level variable for singleton tracking
+            CategorizationSuggestionDialog._dialog = self.dialog
 
-        # Content area with two panels
-        content_frame = ttk.Frame(main_frame)
-        content_frame.grid(row=1, column=0, sticky="nsew", pady=(15, 0))
-        content_frame.grid_rowconfigure(0, weight=1)
-        content_frame.grid_columnconfigure(0, weight=2)
-        content_frame.grid_columnconfigure(1, weight=3)
+            # Bind close event to cleanup singleton
+            self.dialog.protocol("WM_DELETE_WINDOW", self._on_dialog_close)
 
-        # Left panel - Target transaction details
-        self._create_transaction_panel(content_frame)
+            # Set size BEFORE creating widgets
+            width, height = 950, 700
+            self.dialog.geometry(f"{width}x{height}")
+            self.dialog.resizable(True, True)
+            self.dialog.minsize(800, 550)
 
-        # Right panel - Similar transactions table
-        self._create_similar_transactions_panel(content_frame)
+            # Configure grid weights for responsive layout
+            self.dialog.grid_rowconfigure(0, weight=1)
+            self.dialog.grid_columnconfigure(0, weight=1)
 
-        # Bottom panel - Categorization options
-        self._create_categorization_panel(main_frame)
+            print("DEBUG: Creating main container...")
+            # Main container
+            main_frame = ttk.Frame(self.dialog, padding=15)
+            main_frame.grid(row=0, column=0, sticky="nsew")
+            main_frame.grid_rowconfigure(1, weight=1)
+            main_frame.grid_columnconfigure(0, weight=1)
 
-        # Action buttons
-        self._create_buttons(main_frame)
+            print("DEBUG: Creating header...")
+            # Header
+            self._create_header(main_frame)
 
-        # Initialize default category selection
-        self._initialize_selection()
+            print("DEBUG: Creating content area...")
+            # Content area with two panels
+            content_frame = ttk.Frame(main_frame)
+            content_frame.grid(row=1, column=0, sticky="nsew", pady=(15, 0))
+            content_frame.grid_rowconfigure(0, weight=1)
+            content_frame.grid_columnconfigure(0, weight=2)
+            content_frame.grid_columnconfigure(1, weight=3)
 
-        # IMPORTANT: Center dialog AFTER all widgets are created
-        # This ensures proper size calculations and consistent positioning
-        self._center_on_parent(width, height)
+            print("DEBUG: Creating transaction panel...")
+            # Left panel - Target transaction details
+            self._create_transaction_panel(content_frame)
 
-        # Bind keyboard shortcuts
-        self.dialog.bind('<Escape>', lambda e: self.cancel_dialog())
-        self.dialog.bind('<Return>', lambda e: self.apply_categorization())
+            print("DEBUG: Creating similar transactions panel...")
+            # Right panel - Similar transactions table
+            self._create_similar_transactions_panel(content_frame)
+
+            print("DEBUG: Creating categorization panel...")
+            # Bottom panel - Categorization options
+            self._create_categorization_panel(main_frame)
+
+            print("DEBUG: Creating buttons...")
+            # Action buttons
+            self._create_buttons(main_frame)
+
+            print("DEBUG: Initializing selection...")
+            # Initialize default category selection
+            self._initialize_selection()
+
+            # Force update to ensure all widgets are rendered
+            print("DEBUG: Forcing widget update...")
+            self.dialog.update_idletasks()
+            main_frame.update_idletasks()
+
+            # IMPORTANT: Center dialog AFTER all widgets are created
+            # This ensures proper size calculations and consistent positioning
+            print("DEBUG: Centering dialog...")
+            self._center_on_parent(width, height)
+
+            # Bind keyboard shortcuts
+            self.dialog.bind('<Escape>', lambda e: self.cancel_dialog())
+            self.dialog.bind('<Return>', lambda e: self.apply_categorization())
+
+            # CRITICAL: Set grab AFTER all widgets are created and positioned
+            # This prevents grab from blocking widget creation in exe
+            print("DEBUG: Setting modal grab...")
+            self.dialog.grab_set()
+
+            # Force focus to dialog
+            self.dialog.focus_force()
+
+            print("DEBUG: Dialog creation completed successfully!")
+
+        except Exception as e:
+            print(f"CRITICAL ERROR during dialog creation: {e}")
+            import traceback
+            traceback.print_exc()
+            # Cleanup and re-raise
+            self._cleanup_and_close()
+            raise
 
     def _center_on_parent(self, width, height):
         """Center dialog relative to parent window with reliable positioning"""
@@ -312,27 +383,52 @@ class CategorizationSuggestionDialog:
 
     def _create_header(self, parent):
         """Create dialog header"""
-        header_frame = ttk.Frame(parent)
-        header_frame.grid(row=0, column=0, sticky="ew")
+        try:
+            header_frame = ttk.Frame(parent)
+            header_frame.grid(row=0, column=0, sticky="ew")
 
-        # Title
-        title_label = ttk.Label(
-            header_frame,
-            text="Smart Categorization",
-            font=("Segoe UI", 14, "bold")
-        )
-        title_label.pack(side="left")
+            # Title - use fallback font if Segoe UI not available
+            try:
+                title_font = ("Segoe UI", 14, "bold")
+                title_label = ttk.Label(
+                    header_frame,
+                    text="Smart Categorization",
+                    font=title_font
+                )
+            except:
+                # Fallback to default font
+                title_label = ttk.Label(
+                    header_frame,
+                    text="Smart Categorization",
+                    font=("TkDefaultFont", 14, "bold")
+                )
+            title_label.pack(side="left")
 
-        # Subtitle
-        count = len(self.similar_transactions)
-        info_text = f"Found {count} similar transaction{'s' if count != 1 else ''} to categorize together"
-        info_label = ttk.Label(
-            header_frame,
-            text=info_text,
-            font=("Segoe UI", 10),
-            foreground="#666666"
-        )
-        info_label.pack(side="left", padx=(20, 0))
+            # Subtitle
+            count = len(self.similar_transactions)
+            info_text = f"Found {count} similar transaction{'s' if count != 1 else ''} to categorize together"
+            try:
+                info_font = ("Segoe UI", 10)
+                info_label = ttk.Label(
+                    header_frame,
+                    text=info_text,
+                    font=info_font,
+                    foreground="#666666"
+                )
+            except:
+                # Fallback to default font
+                info_label = ttk.Label(
+                    header_frame,
+                    text=info_text,
+                    font=("TkDefaultFont", 10),
+                    foreground="#666666"
+                )
+            info_label.pack(side="left", padx=(20, 0))
+
+            print(f"DEBUG: Header created - {info_text}")
+        except Exception as e:
+            print(f"ERROR creating header: {e}")
+            raise
 
     def _create_transaction_panel(self, parent):
         """Create target transaction details panel"""
@@ -920,7 +1016,7 @@ class CategorizationSuggestionDialog:
                 'rule_created': self.create_rule_var.get()
             }
 
-            self.dialog.destroy()
+            self._cleanup_and_close()
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to apply categorization: {str(e)}",
@@ -929,14 +1025,39 @@ class CategorizationSuggestionDialog:
     def skip_categorization(self):
         """Skip categorization for now"""
         self.result = {'action': 'skipped'}
-        self.dialog.destroy()
+        self._cleanup_and_close()
 
     def cancel_dialog(self):
         """Cancel the dialog"""
         self.result = {'action': 'cancelled'}
-        self.dialog.destroy()
+        self._cleanup_and_close()
+
+    def _on_dialog_close(self):
+        """Handle dialog close event (X button)"""
+        self.result = {'action': 'cancelled'}
+        self._cleanup_and_close()
+
+    def _cleanup_and_close(self):
+        """Cleanup singleton references and close dialog"""
+        try:
+            # Reset class-level singleton references
+            CategorizationSuggestionDialog._instance = None
+            CategorizationSuggestionDialog._dialog = None
+
+            # Destroy dialog
+            if self.dialog and self.dialog.winfo_exists():
+                self.dialog.destroy()
+        except Exception as e:
+            print(f"Error during dialog cleanup: {e}")
 
     def show(self):
         """Show the dialog and return the result"""
-        self.dialog.wait_window()
+        try:
+            # Block until dialog closes (modal behavior)
+            self.dialog.wait_window()
+        except Exception as e:
+            print(f"Error during wait_window: {e}")
+            # Ensure cleanup even if wait_window fails
+            self._cleanup_and_close()
+
         return self.result

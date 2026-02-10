@@ -129,14 +129,18 @@ class AutoCategorizationService:
                 progress_callback=grouping_progress
             )
 
-            # Process each group (require at least 2 transactions)
+            # Process each group (require at least 3 transactions: 1 target + 2 similar)
             for group_key, group_transactions in groups.items():
-                if len(group_transactions) >= 2:  # Explicitly require at least 2 transactions
-                    # Use the first transaction as representative
+                if len(group_transactions) >= 3:  # 1 target + at least 2 similar
+                    # Use the first transaction as representative (target)
                     representative = group_transactions[0]
-                    similar_in_group = group_transactions[1:]  # Other transactions in the group
-                    if len(similar_in_group) >= 1:  # At least 1 other similar transaction
+                    similar_in_group = group_transactions[1:]  # Other similar transactions
+
+                    # Double-check we have at least 2 similar transactions
+                    if len(similar_in_group) >= 2:
                         self._handle_similar_transactions(representative, similar_in_group)
+                    else:
+                        print(f"Skipping group {group_key}: only {len(similar_in_group)} similar transaction(s)")
 
             # Report completion
             if progress_callback:
@@ -159,13 +163,19 @@ class AutoCategorizationService:
     
     def _handle_similar_transactions(self, target_transaction: Dict, similar_transactions: List[Dict]):
         """Handle similar transactions found for a target transaction"""
-        
+
+        # CRITICAL VALIDATION: Ensure we have at least 2 similar transactions
+        # (not counting the target transaction itself)
+        if len(similar_transactions) < 2:
+            print(f"Skipping suggestion - only {len(similar_transactions)} similar transaction(s), need at least 2")
+            return
+
         # Check if we should auto-apply based on high similarity
         high_similarity_transactions = [
-            t for t in similar_transactions 
+            t for t in similar_transactions
             if t.get('similarity_score', 0) >= self.auto_apply_threshold
         ]
-        
+
         # Check if similar transactions have consistent categories
         categorized_similar = [t for t in similar_transactions if t.get('category_id')]
         
@@ -196,10 +206,13 @@ class AutoCategorizationService:
     def _trigger_categorization_suggestion(self, target_transaction: Dict, similar_transactions: List[Dict]):
         """Trigger categorization suggestion dialog"""
 
-        # Ensure similarity scores are preserved in the similar transactions
+        # PERFORMANCE FIX: Don't recalculate similarities - they should already exist!
+        # Only calculate if genuinely missing (which should never happen)
+        missing_count = 0
         for transaction in similar_transactions:
             if 'similarity_score' not in transaction:
-                # Recalculate similarity if missing
+                missing_count += 1
+                # This should never happen - log as warning
                 similarity = self.similarity_engine._calculate_similarity(
                     target_transaction.get('description', ''),
                     target_transaction.get('type', ''),
@@ -209,7 +222,10 @@ class AutoCategorizationService:
                     transaction.get('amount', 0)
                 )
                 transaction['similarity_score'] = similarity
-                print(f"Debug: Recalculated similarity for {transaction.get('description', 'Unknown')}: {similarity:.3f}")
+                print(f"WARNING: Had to recalculate similarity for {transaction.get('description', 'Unknown')}: {similarity:.3f}")
+
+        if missing_count > 0:
+            print(f"WARNING: {missing_count} transactions were missing similarity scores - this indicates a bug in similarity detection")
 
         suggestion_data = {
             'target_transaction': target_transaction,

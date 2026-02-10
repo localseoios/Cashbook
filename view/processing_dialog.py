@@ -1,0 +1,118 @@
+"""
+Lightweight processing dialog for showing progress during long operations.
+Used for smart categorization and other background tasks.
+"""
+import tkinter as tk
+from tkinter import ttk
+import ttkbootstrap as ttk
+from ttkbootstrap.constants import *
+
+
+class ProcessingDialog:
+    """
+    Lightweight modal dialog showing processing progress.
+    Does not block UI thread - shows progress while work happens in background.
+    """
+
+    def __init__(self, parent, title="Processing", message="Please wait..."):
+        """
+        Create processing dialog.
+
+        Args:
+            parent: Parent window
+            title: Dialog title
+            message: Message to display
+        """
+        self.parent = parent
+        self.result = None
+
+        # Create minimal dialog
+        self.dialog = tk.Toplevel(parent)
+        self.dialog.title(title)
+        self.dialog.transient(parent)
+        self.dialog.resizable(False, False)
+
+        # Set size
+        width, height = 400, 150
+        self.dialog.geometry(f"{width}x{height}")
+
+        # Center on parent
+        self._center_on_parent(width, height)
+
+        # Main frame
+        main_frame = ttk.Frame(self.dialog, padding=30)
+        main_frame.pack(fill="both", expand=True)
+
+        # Message
+        self.message_label = ttk.Label(
+            main_frame,
+            text=message,
+            font=("TkDefaultFont", 11),
+            wraplength=350
+        )
+        self.message_label.pack(pady=(0, 15))
+
+        # Progress bar
+        self.progress = ttk.Progressbar(
+            main_frame,
+            mode='indeterminate',
+            bootstyle="info"
+        )
+        self.progress.pack(fill="x", pady=(0, 10))
+        self.progress.start(10)
+
+        # Status label
+        self.status_label = ttk.Label(
+            main_frame,
+            text="",
+            font=("TkDefaultFont", 9),
+            foreground="#666666"
+        )
+        self.status_label.pack()
+
+        # Set modal grab
+        self.dialog.grab_set()
+
+        # Update display
+        self.dialog.update_idletasks()
+
+    def _center_on_parent(self, width, height):
+        """Center dialog on parent window"""
+        try:
+            self.dialog.update_idletasks()
+            parent_x = self.parent.winfo_rootx()
+            parent_y = self.parent.winfo_rooty()
+            parent_width = self.parent.winfo_width()
+            parent_height = self.parent.winfo_height()
+
+            if parent_width > 1 and parent_height > 1:
+                x = parent_x + (parent_width - width) // 2
+                y = parent_y + (parent_height - height) // 2
+
+                # Keep on screen
+                screen_width = self.dialog.winfo_screenwidth()
+                screen_height = self.dialog.winfo_screenheight()
+                x = max(0, min(x, screen_width - width))
+                y = max(0, min(y, screen_height - height))
+
+                self.dialog.geometry(f"{width}x{height}+{x}+{y}")
+        except:
+            # Fallback to center of screen
+            x = (self.dialog.winfo_screenwidth() - width) // 2
+            y = (self.dialog.winfo_screenheight() - height) // 2
+            self.dialog.geometry(f"{width}x{height}+{x}+{y}")
+
+    def update_status(self, message):
+        """Update status message"""
+        self.status_label.config(text=message)
+        self.dialog.update_idletasks()
+
+    def close(self):
+        """Close the dialog"""
+        try:
+            self.progress.stop()
+            if self.dialog and self.dialog.winfo_exists():
+                self.dialog.grab_release()
+                self.dialog.destroy()
+        except Exception as e:
+            print(f"Error closing processing dialog: {e}")

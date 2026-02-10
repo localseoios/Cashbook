@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Cashbook v3.38.0 - PyInstaller Spec File
-# Build Date: February 3, 2026
+# Cashbook v3.39.0 - PyInstaller Spec File
+# Build Date: February 10, 2026
 
 import os
 import sys
@@ -250,12 +250,12 @@ a = Analysis(
         'view.trial_balance_frame',
         'view.ui_components',
         'view.visualization',
-        'view.admin_frame_backup',
         'view.company_category_management_frame',
         'view.improved_transaction_dialog',
         'view.simple_rules_frame',
         'view.simple_split_management_frame',
         'view.categorization_suggestion_dialog',
+        'view.processing_dialog',
         'view.transaction_rules_frame',
         'controller.auth',
         'controller.company',
@@ -340,7 +340,7 @@ exe = EXE(
     entitlements_file=None,
     icon=os.path.join(project_root, 'resources', 'logo.ico'),  # Path to application icon
     version=os.path.join(spec_dir, 'file_version_info.txt'),  # File version info with author details
-    onefile=True,  # Single executable with everything bundled
+    onefile=False,  # PERFORMANCE: Directory mode for fast startup (3-5x faster than onefile)
     uac_admin=False,  # Don't require admin privileges
     uac_uiaccess=False
 )
