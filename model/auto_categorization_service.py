@@ -22,7 +22,7 @@ class AutoCategorizationService:
         # Configuration - balanced requirements
         self.min_similar_transactions = 2  # Minimum similar transactions to trigger suggestion
         self.auto_apply_threshold = 0.95   # Auto-apply if similarity is very high
-        self.min_similarity_for_suggestion = 0.75  # Minimum similarity to show suggestions (balanced)
+        self.min_similarity_for_suggestion = 0.70  # Minimum similarity to show suggestions (relaxed from 0.75)
         self.suggestion_callbacks = []     # Callbacks for UI notifications
         
         # State
@@ -129,18 +129,42 @@ class AutoCategorizationService:
                 progress_callback=grouping_progress
             )
 
-            # Process each group (require at least 3 transactions: 1 target + 2 similar)
+            # Process each group (require at least min_similar_transactions + 1 for target)
+            min_group_size = self.min_similar_transactions + 1  # Target + minimum similar
+            total_groups = len(groups)
+            valid_groups = 0
+            skipped_groups = 0
+
+            print(f"\n=== SMART CATEGORIZATION ANALYSIS ===")
+            print(f"Total groups found: {total_groups}")
+            print(f"Minimum group size required: {min_group_size} (1 target + {self.min_similar_transactions} similar)")
+            print(f"Similarity threshold: {self.min_similarity_for_suggestion}")
+
             for group_key, group_transactions in groups.items():
-                if len(group_transactions) >= 3:  # 1 target + at least 2 similar
+                group_size = len(group_transactions)
+                print(f"\nGroup '{group_key}': {group_size} transactions")
+
+                if group_size >= min_group_size:  # 1 target + at least min_similar_transactions
                     # Use the first transaction as representative (target)
                     representative = group_transactions[0]
                     similar_in_group = group_transactions[1:]  # Other similar transactions
 
-                    # Double-check we have at least 2 similar transactions
-                    if len(similar_in_group) >= 2:
+                    # Double-check we have at least min_similar_transactions
+                    if len(similar_in_group) >= self.min_similar_transactions:
+                        print(f"  ✅ Valid group - triggering suggestion dialog")
+                        valid_groups += 1
                         self._handle_similar_transactions(representative, similar_in_group)
                     else:
-                        print(f"Skipping group {group_key}: only {len(similar_in_group)} similar transaction(s)")
+                        print(f"  ⚠️ Skipped: only {len(similar_in_group)} similar transaction(s), need {self.min_similar_transactions}")
+                        skipped_groups += 1
+                else:
+                    print(f"  ⚠️ Skipped: only {group_size} total transactions (need {min_group_size}+)")
+                    skipped_groups += 1
+
+            print(f"\n=== RESULTS ===")
+            print(f"Valid groups (showing dialogs): {valid_groups}")
+            print(f"Skipped groups: {skipped_groups}")
+            print(f"================\n")
 
             # Report completion
             if progress_callback:
@@ -164,11 +188,17 @@ class AutoCategorizationService:
     def _handle_similar_transactions(self, target_transaction: Dict, similar_transactions: List[Dict]):
         """Handle similar transactions found for a target transaction"""
 
-        # CRITICAL VALIDATION: Ensure we have at least 2 similar transactions
+        # CRITICAL VALIDATION: Ensure we have at least min_similar_transactions
         # (not counting the target transaction itself)
-        if len(similar_transactions) < 2:
-            print(f"Skipping suggestion - only {len(similar_transactions)} similar transaction(s), need at least 2")
+        if len(similar_transactions) < self.min_similar_transactions:
+            print(f"⚠️ VALIDATION FAILED: Only {len(similar_transactions)} similar transaction(s), need at least {self.min_similar_transactions}")
             return
+
+        print(f"✅ VALIDATION PASSED: {len(similar_transactions)} similar transactions found")
+        print(f"   Target: {target_transaction.get('description', 'Unknown')}")
+        for i, trans in enumerate(similar_transactions[:3], 1):  # Show first 3
+            score = trans.get('similarity_score', 0)
+            print(f"   Similar {i}: {trans.get('description', 'Unknown')} (similarity: {score:.2f})")
 
         # Check if we should auto-apply based on high similarity
         high_similarity_transactions = [
@@ -235,7 +265,7 @@ class AutoCategorizationService:
             ),
             'available_categories': self._get_available_categories()
         }
-        
+
         # Notify all registered callbacks
         for callback in self.suggestion_callbacks:
             try:

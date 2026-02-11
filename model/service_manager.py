@@ -6,6 +6,9 @@ Provides a centralized way to access services across the application.
 from model.auto_categorization_service import AutoCategorizationService
 # NOTE: CategorizationSuggestionDialog is lazy-imported to avoid PyInstaller issues
 
+# Use existing performance logger
+from utils.performance_logger import logger as perf_logger
+
 
 class ServiceManager:
     """
@@ -33,7 +36,7 @@ class ServiceManager:
         """Initialize the service manager with database path and main window"""
         self._db_path = db_path
         self._main_window = main_window
-        
+
         # Initialize auto-categorization service
         if 'auto_categorization' not in self._services:
             auto_service = AutoCategorizationService(db_path)
@@ -55,7 +58,6 @@ class ServiceManager:
 
         # CRITICAL: If dialog is already open, queue this suggestion for later
         if self._dialog_open:
-            print(f"Dialog already open, queueing suggestion (queue size: {len(self._suggestion_queue)})")
             self._suggestion_queue.append(suggestion_data)
             return
 
@@ -80,14 +82,12 @@ class ServiceManager:
             ))
 
         except Exception as e:
-            print(f"ERROR showing processing dialog: {e}")
+            perf_logger.log_error(e, context="ServiceManager._handle_categorization_suggestion")
             # Fallback to synchronous dialog
             self._create_categorization_dialog_sync(suggestion_data)
 
     def _create_categorization_dialog_async(self, suggestion_data, progress_dialog):
         """Create categorization dialog asynchronously after progress dialog shown"""
-        import time  # For performance profiling
-        start_time = time.time()
         progress_closed = False  # Track if progress dialog is closed
 
         try:
@@ -95,9 +95,6 @@ class ServiceManager:
 
             # Lazy import to avoid PyInstaller issues
             from view.categorization_suggestion_dialog import CategorizationSuggestionDialog
-
-            print(f"DEBUG: Creating dialog for suggestion...")
-            dialog_start = time.time()
 
             # Close progress dialog BEFORE creating heavy dialog
             progress_dialog.close()
@@ -110,34 +107,26 @@ class ServiceManager:
                 auto_categorization_service=self.get_auto_categorization_service()
             )
 
-            dialog_created = time.time()
-            print(f"PERFORMANCE: Dialog creation took {(dialog_created - dialog_start):.3f} seconds")
-
             # If dialog is None, it means singleton blocked it (shouldn't happen with our flag check)
             if dialog is None:
-                print("WARNING: Dialog creation returned None despite flag check")
                 self._dialog_open = False
                 return
 
-            print("DEBUG: Showing dialog (will block until closed)...")
             result = dialog.show()
-            print(f"DEBUG: Dialog closed with result: {result}")
 
             if result and result.get('action') == 'applied':
                 # Notify about successful categorization
                 self._notify_categorization_applied(result)
 
         except Exception as e:
-            print(f"ERROR showing categorization suggestion: {str(e)}")
-            import traceback
-            traceback.print_exc()
+            perf_logger.log_error(e, context="ServiceManager._create_categorization_dialog_async")
             # Close progress dialog ONLY if not already closed
             if not progress_closed:
                 try:
                     progress_dialog.close()
                     progress_closed = True
-                except Exception as close_error:
-                    print(f"Note: Could not close progress dialog: {close_error}")
+                except:
+                    pass
         finally:
             # Always reset flag, even if error occurs
             self._dialog_open = False
