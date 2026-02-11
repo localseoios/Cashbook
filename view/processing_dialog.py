@@ -3,7 +3,6 @@ Lightweight processing dialog for showing progress during long operations.
 Used for smart categorization and other background tasks.
 """
 import tkinter as tk
-from tkinter import ttk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 

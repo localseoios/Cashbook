@@ -59,6 +59,13 @@ class CompanyFrame(ResponsiveFrame):
         self._cached_categories = None
         self._category_id_cache = None
 
+        # === PHASE 2: Notification System ===
+        # Initialize notification components
+        from view.components.notification_system import NotificationPanel, get_notification_manager
+        self.notification_panel = NotificationPanel(self)
+        self.notification_manager = get_notification_manager()
+        self.notification_manager.set_notification_panel(self.notification_panel)
+
         self.create_widgets()
 
         # Setup auto-categorization service
@@ -70,6 +77,9 @@ class CompanyFrame(ResponsiveFrame):
 
         # Setup responsive behavior for window resize
         self.bind("<Configure>", self.on_window_resize)
+
+        # === PHASE 2 TESTING: Show test notification (REMOVE AFTER TESTING) ===
+        self.after(1000, self._show_test_notification)
 
     def get_company_currency_symbol(self):
         """Get currency symbol for this company"""
@@ -524,6 +534,92 @@ class CompanyFrame(ResponsiveFrame):
         else:
             self.filter_frame.pack_forget()
 
+    # === PHASE 2: Notification System Methods ===
+
+    def toggle_notification_panel(self):
+        """Toggle the visibility of the notification panel"""
+        try:
+            # Show/hide notification panel anchored to notification button
+            self.notification_panel.show_panel(self.notification_button)
+
+            # Update badge after showing panel (counts may change)
+            self.after(100, self.update_notification_badge)
+
+        except Exception as e:
+            print(f"Error toggling notification panel: {e}")
+
+    def show_toast(self, message: str, action_text: str = None,
+                   action_callback=None, style: str = "info",
+                   duration: int = 5000, add_to_panel: bool = True):
+        """
+        Show a toast notification.
+
+        Args:
+            message: Message to display
+            action_text: Text for action button (optional)
+            action_callback: Callback when action clicked (optional)
+            style: Toast style (info, success, warning, danger)
+            duration: Auto-dismiss duration in ms (0 = no auto-dismiss)
+            add_to_panel: Also add to notification panel
+
+        Example:
+            self.show_toast(
+                "Found 49 similar transactions",
+                action_text="Categorize Now",
+                action_callback=lambda: self.open_categorization(),
+                style="info"
+            )
+        """
+        try:
+            self.notification_manager.show_toast(
+                parent=self,
+                message=message,
+                action_text=action_text,
+                action_callback=action_callback,
+                style=style,
+                duration=duration,
+                add_to_panel=add_to_panel
+            )
+
+            # Update badge count
+            self.update_notification_badge()
+
+        except Exception as e:
+            print(f"Error showing toast: {e}")
+
+    def update_notification_badge(self):
+        """Update the notification badge count"""
+        try:
+            count = self.notification_manager.get_unread_count()
+
+            if count > 0:
+                # Show badge with count
+                self.notification_badge.configure(text=str(count))
+                self.notification_badge.place(in_=self.notification_button,
+                                             relx=1.0, rely=0.0,
+                                             anchor="ne", x=-2, y=2)
+            else:
+                # Hide badge
+                self.notification_badge.place_forget()
+
+        except Exception as e:
+            print(f"Error updating notification badge: {e}")
+
+    def _show_test_notification(self):
+        """TESTING ONLY: Show test notification - REMOVE AFTER PHASE 2 TESTING"""
+        try:
+            self.show_toast(
+                message="✨ Notification system is working! Click the bell icon to see notifications.",
+                action_text="Got it!",
+                action_callback=lambda: print("Test notification acknowledged"),
+                style="success",
+                duration=8000
+            )
+        except Exception as e:
+            print(f"Error showing test notification: {e}")
+            import traceback
+            traceback.print_exc()
+
     def create_widgets(self):
         # Main frame
         main_frame = ttk.Frame(self, padding=20)
@@ -596,6 +692,33 @@ class CompanyFrame(ResponsiveFrame):
         except Exception as e:
             print(f"Error loading toolbar style: {e}")
             self.toolbar_style = 'icons'  # Default to icons if settings fail
+
+        # === NOTIFICATION BUTTON (Phase 2) ===
+        # Create notification button with badge
+        notification_frame = ttk.Frame(controls_frame, style="TFrame")
+        notification_frame.pack(side="left", padx=5)
+
+        # Notification button (using bell emoji 🔔)
+        self.notification_button = ttk.Button(
+            notification_frame,
+            text="🔔",
+            style="Transparent.TButton",
+            command=self.toggle_notification_panel,
+            width=3
+        )
+        self.notification_button.pack(side="left")
+        ToolTip(self.notification_button, text="Notifications")
+
+        # Badge label for notification count (initially hidden)
+        self.notification_badge = ttk.Label(
+            notification_frame,
+            text="",
+            font=("TkDefaultFont", 8, "bold"),
+            foreground="white",
+            background="#e74c3c",  # Red background
+            padding=(3, 0)
+        )
+        # Badge is initially not shown (will be shown when count > 0)
 
         # Create a frame with the same background color for each icon button
         search_frame = ttk.Frame(controls_frame, style="TFrame")

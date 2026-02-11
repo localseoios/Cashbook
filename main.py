@@ -3,6 +3,21 @@ import sys
 import tkinter as tk
 from tkinter import messagebox
 
+# Fix locale issue for ttkbootstrap (MUST be before ttkbootstrap import)
+import locale
+try:
+    # Set both LC_ALL and LC_TIME to prevent ttkbootstrap from failing
+    locale.setlocale(locale.LC_ALL, 'en_US.UTF-8')
+    locale.setlocale(locale.LC_TIME, 'en_US.UTF-8')
+except:
+    try:
+        locale.setlocale(locale.LC_ALL, 'C')
+        locale.setlocale(locale.LC_TIME, 'C')
+    except:
+        # Last resort - set environment variable
+        os.environ['LC_ALL'] = 'C'
+        os.environ['LC_TIME'] = 'C'
+
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 

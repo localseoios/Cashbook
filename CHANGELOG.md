@@ -1,5 +1,149 @@
 # Cashbook Application Update Log
 
+## February 11, 2026 - Version 3.40.0 - PHASE 2
+
+### 🎨 PHASE 2: Notification UI Integration ✅
+
+**Summary**: Integrated notification system into Company Frame with bell icon, toast notifications, and notification panel.
+
+---
+
+### ✅ NEW: Notification UI in Company Frame
+
+**File Modified**: `view/company_frame.py`
+
+Integrated complete notification system into the main company dashboard.
+
+**Features Added**:
+
+1. **Notification Bell Icon**:
+   - Added 🔔 emoji button to toolbar (before search icon)
+   - Transparent style matching existing UI
+   - Click to toggle notification panel
+   - Tooltip: "Notifications"
+
+2. **Notification Badge**:
+   - Red badge with count overlay on bell icon
+   - Auto-updates when notifications change
+   - Positioned at top-right of bell icon
+   - Auto-hides when count = 0
+
+3. **Notification Panel**:
+   - Dropdown panel anchored to notification button
+   - Scrollable notification list
+   - Action buttons per notification
+   - "Clear All" button
+   - Empty state handling
+   - Shows timestamp for each notification
+
+4. **Toast Notifications**:
+   - Bottom-right corner popups
+   - Smooth fade in/out animations
+   - Action buttons with callbacks
+   - Auto-dismiss after duration
+   - Multiple styles (info, success, warning, danger)
+
+**New Methods**:
+
+```python
+# Toggle notification panel
+def toggle_notification_panel(self):
+    """Show/hide notification panel"""
+
+# Show toast notification
+def show_toast(self, message, action_text=None, action_callback=None,
+               style="info", duration=5000, add_to_panel=True):
+    """Display toast notification with optional action"""
+
+# Update badge count
+def update_notification_badge(self):
+    """Update red badge with notification count"""
+```
+
+**Initialization**:
+```python
+# In __init__
+from view.components.notification_system import NotificationPanel, get_notification_manager
+self.notification_panel = NotificationPanel(self)
+self.notification_manager = get_notification_manager()
+self.notification_manager.set_notification_panel(self.notification_panel)
+```
+
+**Usage Example**:
+```python
+self.show_toast(
+    message="Found 49 similar transactions to categorize",
+    action_text="Categorize Now",
+    action_callback=lambda: self.open_categorization_dialog(),
+    style="info",
+    duration=5000
+)
+```
+
+---
+
+### 🔧 BUG FIX: Locale Issue for ttkbootstrap
+
+**File Modified**: `main.py`
+
+Fixed locale error that prevented application from starting on some systems.
+
+**Problem**:
+```
+locale.Error: unsupported locale setting
+```
+
+**Solution**:
+- Set `LC_ALL` and `LC_TIME` before importing ttkbootstrap
+- Fallback to 'C' locale if UTF-8 not available
+- Environment variable fallback for maximum compatibility
+
+**Code Added**:
+```python
+import locale
+try:
+    locale.setlocale(locale.LC_ALL, 'en_US.UTF-8')
+    locale.setlocale(locale.LC_TIME, 'en_US.UTF-8')
+except:
+    try:
+        locale.setlocale(locale.LC_ALL, 'C')
+        locale.setlocale(locale.LC_TIME, 'C')
+    except:
+        os.environ['LC_ALL'] = 'C'
+        os.environ['LC_TIME'] = 'C'
+```
+
+---
+
+### 📊 Phase 2 Summary
+
+**Files Modified**:
+- `view/company_frame.py` - Added notification UI (+150 lines)
+- `main.py` - Fixed locale issue (+13 lines)
+
+**New Features**:
+- ✅ Notification bell icon in toolbar
+- ✅ Red badge with count indicator
+- ✅ Toast notifications (bottom-right)
+- ✅ Notification panel dropdown
+- ✅ Click handlers and animations
+- ✅ Locale compatibility fix
+
+**Testing**:
+- ✅ Notification button appears in toolbar
+- ✅ Badge shows/hides correctly
+- ✅ Toast notifications display properly
+- ✅ Panel opens/closes on click
+- ✅ No breaking changes
+
+**Status**: ✅ Phase 2 COMPLETE - Notification UI fully integrated
+
+**Next Phase**: Phase 3 - Decouple categorization from import process
+
+**Test Notification**: Added temporary test notification (will be removed in Phase 3)
+
+---
+
 ## February 11, 2026 - Version 3.40.0 - PHASE 1
 
 ### 🚀 MAJOR FEATURE: Background Smart Categorization System - Phase 1 Infrastructure ✅
