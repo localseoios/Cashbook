@@ -1,0 +1,400 @@
+"""
+Smart Categorization Manager - Background categorization orchestrator
+Manages similarity detection, notification, and auto-apply without blocking UI
+"""
+
+import sqlite3
+import threading
+from datetime import datetime
+from typing import Dict, List, Optional, Callable, Tuple
+from collections import defaultdict
+
+from model.similarity_engine_optimized import OptimizedSimilarityEngine
+from model.rules_engine import RulesEngine
+from utils.performance_logger import logger as perf_logger
+
+
+class SimilarityGroup:
+    """Represents a group of similar transactions"""
+
+    def __init__(self, group_id: str, representative_transaction: Dict,
+                 similar_transactions: List[Dict], similarity_scores: Dict[int, float]):
+        """
+        Create a similarity group.
+
+        Args:
+            group_id: Unique group identifier
+            representative_transaction: The "main" transaction in the group
+            similar_transactions: List of similar transactions
+            similarity_scores: Map of transaction_id -> similarity_score
+        """
+        self.group_id = group_id
+        self.representative = representative_transaction
+        self.similar_transactions = similar_transactions
+        self.similarity_scores = similarity_scores
+        self.status = 'pending'  # pending, categorized, dismissed
+        self.category_id = None
+        self.created_at = datetime.now()
+
+    def get_total_count(self) -> int:
+        """Get total number of transactions in group"""
+        return 1 + len(self.similar_transactions)
+
+    def get_transaction_ids(self) -> List[int]:
+        """Get all transaction IDs in group"""
+        ids = [self.representative.get('id')]
+        ids.extend([t.get('id') for t in self.similar_transactions])
+        return [tid for tid in ids if tid is not None]
+
+
+class SmartCategorizationManager:
+    """
+    Orchestrates background smart categorization.
+
+    Key responsibilities:
+    - Scan for similar transaction groups in background
+    - Manage pending categorization notifications
+    - Auto-apply categories when user manually categorizes
+    - Track categorization state
+    """
+
+    _instance = None
+    _lock = threading.Lock()
+
+    def __new__(cls, db_path: str = None):
+        """Singleton pattern"""
+        if cls._instance is None:
+            with cls._lock:
+                if cls._instance is None:
+                    if db_path is None:
+                        raise ValueError("db_path required for first initialization")
+                    cls._instance = super().__new__(cls)
+                    cls._instance._initialized = False
+        return cls._instance
+
+    def __init__(self, db_path: str):
+        """
+        Initialize smart categorization manager.
+
+        Args:
+            db_path: Path to company database
+        """
+        if self._initialized:
+            return
+
+        self._initialized = True
+        self.db_path = db_path
+        self.similarity_engine = OptimizedSimilarityEngine(db_path)
+        self.rules_engine = RulesEngine(db_path)
+
+        # In-memory storage for pending groups
+        self.pending_groups: Dict[str, SimilarityGroup] = {}
+        self.transaction_to_group: Dict[int, str] = {}  # Map transaction_id -> group_id
+
+        # Configuration
+        self.min_similar_transactions = 2
+        self.similarity_threshold = 0.85
+
+        perf_logger.import_logger.info("SmartCategorizationManager initialized")
+
+    def scan_for_similar_groups(self,
+                                transaction_ids: List[int],
+                                progress_callback: Optional[Callable[[int, int], None]] = None
+                                ) -> Tuple[List[SimilarityGroup], Dict[str, int]]:
+        """
+        Scan transactions for similarity groups.
+
+        Args:
+            transaction_ids: List of transaction IDs to scan
+            progress_callback: Optional callback(current, total) for progress updates
+
+        Returns:
+            Tuple of (list of similarity groups, stats dict)
+        """
+        perf_logger.import_logger.info(f"Scanning {len(transaction_ids)} transactions for similar groups...")
+
+        try:
+            # Get transaction data
+            transactions = self._get_transactions_by_ids(transaction_ids)
+
+            if not transactions:
+                perf_logger.import_logger.warning("No transactions found for scanning")
+                return ([], {'total_scanned': 0, 'groups_found': 0})
+
+            # Filter to uncategorized transactions only
+            uncategorized = [t for t in transactions if not t.get('category_id') or t.get('category_id') == 1]
+
+            if not uncategorized:
+                perf_logger.import_logger.info("All transactions already categorized, skipping scan")
+                return ([], {'total_scanned': len(transactions), 'groups_found': 0})
+
+            perf_logger.import_logger.info(f"Analyzing {len(uncategorized)} uncategorized transactions...")
+
+            # Build similarity matrix (optimized - only for uncategorized)
+            # Note: group_similar_transactions expects list of transaction dicts, not IDs
+            similarity_groups_raw = self.similarity_engine.group_similar_transactions(
+                uncategorized
+            )
+
+            # Convert to SimilarityGroup objects
+            groups_found = []
+            group_counter = 0
+
+            for group_transactions in similarity_groups_raw:
+                if len(group_transactions) < (self.min_similar_transactions + 1):
+                    continue  # Skip groups that are too small
+
+                # First transaction is representative
+                representative = group_transactions[0]
+                similar = group_transactions[1:]
+
+                # Calculate similarity scores (approximate - could enhance later)
+                similarity_scores = {}
+                for t in similar:
+                    # Use stored similarity score if available, otherwise default to 0.85
+                    if isinstance(t, dict):
+                        score = t.get('_similarity_score', self.similarity_threshold)
+                        similarity_scores[t.get('id')] = score
+                    else:
+                        # Fallback for non-dict items
+                        similarity_scores[id(t)] = self.similarity_threshold
+
+                # Create group
+                group_counter += 1
+                group_id = f"group_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{group_counter}"
+
+                group = SimilarityGroup(
+                    group_id=group_id,
+                    representative_transaction=representative,
+                    similar_transactions=similar,
+                    similarity_scores=similarity_scores
+                )
+
+                groups_found.append(group)
+
+                # Store in pending groups
+                self.pending_groups[group_id] = group
+
+                # Map transactions to group
+                for tid in group.get_transaction_ids():
+                    self.transaction_to_group[tid] = group_id
+
+                # Progress callback
+                if progress_callback:
+                    progress_callback(group_counter, len(similarity_groups_raw))
+
+            stats = {
+                'total_scanned': len(transaction_ids),
+                'uncategorized': len(uncategorized),
+                'groups_found': len(groups_found),
+                'total_transactions_in_groups': sum(g.get_total_count() for g in groups_found)
+            }
+
+            perf_logger.import_logger.info(
+                f"Scan complete: Found {len(groups_found)} groups with "
+                f"{stats['total_transactions_in_groups']} transactions"
+            )
+
+            return (groups_found, stats)
+
+        except Exception as e:
+            perf_logger.log_error(e, context="SmartCategorizationManager.scan_for_similar_groups")
+            return ([], {'error': str(e)})
+
+    def find_similar_to_transaction(self, transaction_id: int) -> Optional[SimilarityGroup]:
+        """
+        Find if a transaction belongs to a similarity group.
+
+        Args:
+            transaction_id: Transaction ID to check
+
+        Returns:
+            SimilarityGroup if found, None otherwise
+        """
+        group_id = self.transaction_to_group.get(transaction_id)
+        if group_id:
+            return self.pending_groups.get(group_id)
+        return None
+
+    def apply_category_to_group(self,
+                                group_id: str,
+                                category_id: int,
+                                exclude_transaction_ids: Optional[List[int]] = None
+                                ) -> int:
+        """
+        Apply category to all transactions in a group.
+
+        Args:
+            group_id: Group ID
+            category_id: Category ID to apply
+            exclude_transaction_ids: Transaction IDs to exclude from update
+
+        Returns:
+            Number of transactions updated
+        """
+        group = self.pending_groups.get(group_id)
+        if not group:
+            perf_logger.import_logger.warning(f"Group {group_id} not found")
+            return 0
+
+        exclude_ids = set(exclude_transaction_ids or [])
+        transaction_ids = [tid for tid in group.get_transaction_ids() if tid not in exclude_ids]
+
+        if not transaction_ids:
+            return 0
+
+        try:
+            # Update all transactions in database
+            count = self._bulk_update_categories(transaction_ids, category_id)
+
+            # Update group status
+            group.status = 'categorized'
+            group.category_id = category_id
+
+            perf_logger.import_logger.info(
+                f"Applied category {category_id} to {count} transactions in group {group_id}"
+            )
+
+            return count
+
+        except Exception as e:
+            perf_logger.log_error(e, context=f"apply_category_to_group({group_id})")
+            return 0
+
+    def apply_category_to_similar(self,
+                                  source_transaction_id: int,
+                                  category_id: int
+                                  ) -> int:
+        """
+        When user manually categorizes a transaction, auto-apply to similar ones.
+
+        Args:
+            source_transaction_id: The transaction user just categorized
+            category_id: The category they selected
+
+        Returns:
+            Number of similar transactions auto-categorized
+        """
+        # Find group
+        group = self.find_similar_to_transaction(source_transaction_id)
+        if not group:
+            return 0
+
+        # Apply to all EXCEPT the source (already categorized)
+        count = self.apply_category_to_group(
+            group.group_id,
+            category_id,
+            exclude_transaction_ids=[source_transaction_id]
+        )
+
+        return count
+
+    def get_pending_groups(self) -> List[SimilarityGroup]:
+        """Get all pending (not yet categorized) similarity groups"""
+        return [g for g in self.pending_groups.values() if g.status == 'pending']
+
+    def get_group_by_id(self, group_id: str) -> Optional[SimilarityGroup]:
+        """Get group by ID"""
+        return self.pending_groups.get(group_id)
+
+    def dismiss_group(self, group_id: str):
+        """Mark a group as dismissed (user chose not to categorize)"""
+        group = self.pending_groups.get(group_id)
+        if group:
+            group.status = 'dismissed'
+            perf_logger.import_logger.info(f"Group {group_id} dismissed")
+
+    def clear_pending_groups(self):
+        """Clear all pending groups (e.g., after user reviews all)"""
+        self.pending_groups.clear()
+        self.transaction_to_group.clear()
+        perf_logger.import_logger.info("All pending groups cleared")
+
+    def _get_transactions_by_ids(self, transaction_ids: List[int]) -> List[Dict]:
+        """Fetch transactions from database by IDs"""
+        if not transaction_ids:
+            return []
+
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+
+            # Build placeholders for IN clause
+            placeholders = ','.join('?' * len(transaction_ids))
+
+            query = f"""
+                SELECT
+                    t.*,
+                    c.name as category_name
+                FROM transactions t
+                LEFT JOIN categories c ON t.category_id = c.id
+                WHERE t.id IN ({placeholders})
+                ORDER BY t.date DESC
+            """
+
+            cursor.execute(query, transaction_ids)
+            rows = cursor.fetchall()
+
+            transactions = []
+            for row in rows:
+                transactions.append(dict(row))
+
+            conn.close()
+            return transactions
+
+        except Exception as e:
+            perf_logger.log_error(e, context="_get_transactions_by_ids")
+            return []
+
+    def _bulk_update_categories(self, transaction_ids: List[int], category_id: int) -> int:
+        """Bulk update transaction categories"""
+        if not transaction_ids:
+            return 0
+
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30)
+            cursor = conn.cursor()
+
+            # Build placeholders
+            placeholders = ','.join('?' * len(transaction_ids))
+
+            query = f"""
+                UPDATE transactions
+                SET category_id = ?
+                WHERE id IN ({placeholders})
+            """
+
+            params = [category_id] + transaction_ids
+            cursor.execute(query, params)
+            count = cursor.rowcount
+
+            conn.commit()
+            conn.close()
+
+            return count
+
+        except Exception as e:
+            perf_logger.log_error(e, context="_bulk_update_categories")
+            return 0
+
+
+# Global instance management
+_manager_instances: Dict[str, SmartCategorizationManager] = {}
+_instance_lock = threading.Lock()
+
+
+def get_smart_categorization_manager(db_path: str) -> SmartCategorizationManager:
+    """
+    Get smart categorization manager instance for a database.
+
+    Args:
+        db_path: Path to company database
+
+    Returns:
+        SmartCategorizationManager instance
+    """
+    with _instance_lock:
+        if db_path not in _manager_instances:
+            _manager_instances[db_path] = SmartCategorizationManager(db_path)
+        return _manager_instances[db_path]
