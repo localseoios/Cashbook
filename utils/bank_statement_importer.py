@@ -339,40 +339,32 @@ class BankStatementImporter:
             # Record import statistics
             self._record_import_statistics(file_path, account_id, template_id, import_result)
 
-            # Trigger batch auto-categorization for imported transactions
+            # === PHASE 3: Get imported transaction IDs for background categorization ===
+            # Instead of blocking import with categorization, just collect IDs
             if import_result['imported_count'] > 0:
                 try:
-                    service_manager = get_service_manager()
-                    auto_service = service_manager.get_auto_categorization_service() if service_manager else None
+                    # Get recently imported uncategorized transactions
+                    conn = sqlite3.connect(self.db_path, timeout=30)
+                    cursor = conn.cursor()
+                    cursor.execute("""
+                        SELECT id FROM transactions
+                        WHERE account_id = ? AND (category_id IS NULL OR category_id = 1)
+                        AND import_source = 'QIF Import'
+                        ORDER BY id DESC LIMIT ?
+                    """, (account_id, import_result['imported_count'] * 2))  # Get more to be safe
 
-                    if auto_service:
-                        print(f"Triggering auto-categorization for {import_result['imported_count']} imported transactions...")
+                    transaction_ids = [row[0] for row in cursor.fetchall()]
+                    conn.close()
 
-                        # Get recently imported uncategorized transactions
-                        conn = sqlite3.connect(self.db_path, timeout=30)
-                        cursor = conn.cursor()
-                        cursor.execute("""
-                            SELECT id FROM transactions
-                            WHERE account_id = ? AND category_id IS NULL
-                            AND import_source = 'QIF Import'
-                            ORDER BY id DESC LIMIT ?
-                        """, (account_id, import_result['imported_count'] * 2))  # Get more to be safe
+                    # Store transaction IDs in result for caller to process in background
+                    import_result['imported_transaction_ids'] = transaction_ids
 
-                        transaction_ids = [row[0] for row in cursor.fetchall()]
-                        conn.close()
-
-                        if transaction_ids:
-                            print(f"Processing {len(transaction_ids)} transactions for auto-categorization...")
-                            service_manager.process_imported_transactions(transaction_ids)
-                        else:
-                            print("No uncategorized imported transactions found for auto-categorization")
-                    else:
-                        print("Auto-categorization service not available")
+                    print(f"✓ Import complete: {import_result['imported_count']} transactions imported")
+                    print(f"  → {len(transaction_ids)} uncategorized transactions ready for background scan")
 
                 except Exception as e:
-                    print(f"Auto-categorization failed during import: {str(e)}")
-                    import traceback
-                    traceback.print_exc()
+                    print(f"Warning: Could not get transaction IDs for background scan: {str(e)}")
+                    import_result['imported_transaction_ids'] = []
 
         except Exception as e:
             raise Exception(f"Error during import: {str(e)}")

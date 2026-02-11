@@ -78,9 +78,6 @@ class CompanyFrame(ResponsiveFrame):
         # Setup responsive behavior for window resize
         self.bind("<Configure>", self.on_window_resize)
 
-        # === PHASE 2 TESTING: Show test notification (REMOVE AFTER TESTING) ===
-        self.after(1000, self._show_test_notification)
-
     def get_company_currency_symbol(self):
         """Get currency symbol for this company"""
         try:
@@ -604,21 +601,6 @@ class CompanyFrame(ResponsiveFrame):
 
         except Exception as e:
             print(f"Error updating notification badge: {e}")
-
-    def _show_test_notification(self):
-        """TESTING ONLY: Show test notification - REMOVE AFTER PHASE 2 TESTING"""
-        try:
-            self.show_toast(
-                message="✨ Notification system is working! Click the bell icon to see notifications.",
-                action_text="Got it!",
-                action_callback=lambda: print("Test notification acknowledged"),
-                style="success",
-                duration=8000
-            )
-        except Exception as e:
-            print(f"Error showing test notification: {e}")
-            import traceback
-            traceback.print_exc()
 
     def create_widgets(self):
         # Main frame

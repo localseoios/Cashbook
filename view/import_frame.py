@@ -1817,16 +1817,19 @@ class ImportFrame(ResponsiveFrame):
             if error_count > 0:
                 result_message += f"Errors: {error_count}\n"
 
-            # Add auto-categorization option
-            if imported_count > 0:
-                result_message += f"\nSmart Auto-Categorization is available!\n"
-                result_message += f"Would you like to automatically categorize similar transactions?"
+            # Show simple completion message
+            messagebox.showinfo("Import Complete", result_message)
 
-                response = messagebox.askyesno("Import Complete", result_message)
-                if response:
-                    self._trigger_manual_auto_categorization()
-            else:
-                messagebox.showinfo("Import Complete", result_message)
+            # === PHASE 3: Trigger background categorization ===
+            if imported_count > 0:
+                # Get uncategorized transaction IDs
+                transactions = self.transaction_manager.get_transactions()
+                uncategorized_ids = [t['id'] for t in transactions
+                                   if not t.get('category_id') or t.get('category_id') == 1]
+
+                if uncategorized_ids:
+                    # Trigger background scan after a short delay (let UI update first)
+                    self.after(500, lambda: self._trigger_background_categorization(uncategorized_ids))
 
             # Close import frame first
             self.close_callback()
@@ -1854,83 +1857,119 @@ class ImportFrame(ResponsiveFrame):
 
             messagebox.showerror("Import Error", error_msg)
 
-    def _trigger_manual_auto_categorization(self):
-        """Manually trigger auto-categorization for imported transactions"""
+    def _trigger_background_categorization(self, transaction_ids):
+        """
+        === PHASE 3: Background categorization with toast notifications ===
+        Trigger background similarity scan and show toast when complete
+        """
+        try:
+            from utils.background_worker import run_in_background
+            from model.smart_categorization_manager import get_smart_categorization_manager
+
+            print(f"🔍 Starting background categorization scan for {len(transaction_ids)} transactions...")
+
+            # Get smart categorization manager
+            manager = get_smart_categorization_manager(self.db_path)
+
+            # Define background task
+            def scan_task():
+                """Background task: Scan for similar transaction groups"""
+                groups, stats = manager.scan_for_similar_groups(transaction_ids)
+                return (groups, stats)
+
+            # Define success callback (runs on main thread)
+            def on_scan_complete(result):
+                """Show toast notification with results"""
+                try:
+                    groups, stats = result
+
+                    total_similar = stats.get('total_transactions_in_groups', 0)
+                    group_count = stats.get('groups_found', 0)
+
+                    print(f"✓ Background scan complete: {group_count} groups, {total_similar} transactions")
+
+                    if group_count > 0 and total_similar > 0:
+                        # Show toast on parent (Company Frame)
+                        if hasattr(self.parent, 'show_toast'):
+                            self.parent.show_toast(
+                                message=f"Found {total_similar} similar transactions in {group_count} group(s) ready to categorize!",
+                                action_text="Categorize Now",
+                                action_callback=lambda: self._open_categorization_for_groups(groups),
+                                style="info",
+                                duration=10000  # 10 seconds
+                            )
+                        else:
+                            print("Warning: Parent does not have show_toast method")
+                    else:
+                        print("No similar transaction groups found")
+
+                except Exception as e:
+                    print(f"Error in scan complete callback: {e}")
+                    import traceback
+                    traceback.print_exc()
+
+            # Define error callback
+            def on_scan_error(error):
+                """Handle scan errors"""
+                print(f"Error during background categorization scan: {error}")
+                import traceback
+                traceback.print_exc()
+
+                # Optionally show error toast
+                if hasattr(self.parent, 'show_toast'):
+                    self.parent.show_toast(
+                        message="Background categorization scan failed. Check logs for details.",
+                        style="danger",
+                        duration=5000
+                    )
+
+            # Run scan in background
+            run_in_background(
+                task=scan_task,
+                on_success=on_scan_complete,
+                on_error=on_scan_error,
+                name="similarity_scan_after_import"
+            )
+
+        except Exception as e:
+            print(f"Error triggering background categorization: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def _open_categorization_for_groups(self, groups):
+        """Open categorization dialog for similarity groups"""
         try:
             from model.service_manager import get_service_manager
 
+            # For now, trigger the old dialog system
+            # In Phase 4, we'll show a better group selection UI
             service_manager = get_service_manager()
             auto_service = service_manager.get_auto_categorization_service() if service_manager else None
 
-            if auto_service:
-                # Get all uncategorized transactions
-                transactions = self.transaction_manager.get_transactions()
-                uncategorized_ids = [t['id'] for t in transactions if not t.get('category_id')]
+            if auto_service and groups:
+                # Get first group
+                first_group = groups[0]
 
-                if uncategorized_ids:
-                    print(f"Manually triggering auto-categorization for {len(uncategorized_ids)} transactions...")
+                # Prepare suggestion data for existing dialog
+                suggestion_data = {
+                    'target_transaction': first_group.representative,
+                    'similar_transactions': first_group.similar_transactions,
+                    'suggested_patterns': [],
+                    'available_categories': []
+                }
 
-                    # Use background processing for large batches
-                    if len(uncategorized_ids) > 50:
-                        logger.import_logger.info(f"Using background processing for {len(uncategorized_ids)} transactions")
-
-                        # Show progress dialog
-                        progress_dialog = tk.Toplevel(self)
-                        progress_dialog.title("Auto-Categorization")
-                        progress_dialog.geometry("400x150")
-                        progress_dialog.transient(self)
-                        progress_dialog.grab_set()
-
-                        ttk.Label(progress_dialog, text="Processing transactions...",
-                                 font=("Segoe UI", 12)).pack(pady=20)
-
-                        progress_label = ttk.Label(progress_dialog, text="0 / 0")
-                        progress_label.pack(pady=10)
-
-                        prog_bar = ttk.Progressbar(progress_dialog, mode='determinate', length=350)
-                        prog_bar.pack(pady=10)
-
-                        def update_progress(progress_data):
-                            current = progress_data.get('current', 0)
-                            total = progress_data.get('total', 0)
-                            prog_bar['maximum'] = total
-                            prog_bar['value'] = current
-                            progress_label.config(text=f"{current} / {total}")
-                            progress_dialog.update_idletasks()
-
-                        def on_complete(result):
-                            progress_dialog.destroy()
-                            messagebox.showinfo("Complete", "Auto-categorization processing complete!")
-
-                        def on_error(error):
-                            progress_dialog.destroy()
-                            messagebox.showerror("Error", f"Auto-categorization failed: {str(error)}")
-
-                        # Run in background with progress reporting
-                        from utils.background_processor import background_processor
-                        background_processor.run_in_background(
-                            service_manager.process_imported_transactions,
-                            on_complete,
-                            on_error,
-                            update_progress,  # Now supported with optimized similarity engine
-                            uncategorized_ids
-                        )
-
-                        # Check for results periodically using the progress dialog
-                        progress_dialog.after(100, lambda: background_processor.check_results(progress_dialog))
-                    else:
-                        service_manager.process_imported_transactions(uncategorized_ids)
-                        messagebox.showinfo("Auto-Categorization",
-                                          f"Processing {len(uncategorized_ids)} transactions for auto-categorization.\n\n"
-                                          f"Similar transactions will be grouped and you'll be asked to categorize them.")
-                else:
-                    messagebox.showinfo("Auto-Categorization", "No uncategorized transactions found.")
-            else:
-                messagebox.showwarning("Auto-Categorization", "Auto-categorization service is not available.")
+                # Trigger existing dialog
+                service_manager._handle_categorization_suggestion(suggestion_data)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to trigger auto-categorization: {str(e)}")
-            print(f"Manual auto-categorization error: {e}")
+            print(f"Error opening categorization dialog: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def _trigger_manual_auto_categorization(self):
+        """OLD METHOD - Kept for backward compatibility but not used in Phase 3+"""
+        # This method is no longer called - replaced by _trigger_background_categorization
+        pass
 
     def validate_transaction_data(self, data):
         """Validate transaction data"""
