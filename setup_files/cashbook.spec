@@ -16,36 +16,64 @@ project_root = os.path.dirname(spec_dir)
 print(f"Spec directory: {spec_dir}")
 print(f"Project root: {project_root}")
 
+# Helper function to add directory if it exists
+def add_data_dir(source_dir, dest_dir):
+    """Add directory to datas if it exists, otherwise skip"""
+    full_path = os.path.join(project_root, source_dir)
+    if os.path.exists(full_path):
+        print(f"✓ Including: {source_dir}")
+        return (full_path, dest_dir)
+    else:
+        print(f"⚠ Skipping (not found): {source_dir}")
+        return None
+
+def add_data_file(source_file, dest_dir):
+    """Add file to datas if it exists, otherwise skip"""
+    full_path = os.path.join(project_root, source_file)
+    if os.path.exists(full_path):
+        print(f"✓ Including: {source_file}")
+        return (full_path, dest_dir)
+    else:
+        print(f"⚠ Skipping (not found): {source_file}")
+        return None
+
+# Build datas list with only existing files/directories
+datas_list = []
+
+# Add resources
+for item in [
+    add_data_dir('resources', 'resources'),
+    add_data_dir('resources/icons', 'resources/icons'),
+    add_data_dir('resources/admin', 'resources/admin'),
+    add_data_dir('assets', 'assets'),
+    add_data_dir('assets/fonts', 'assets/fonts'),
+]:
+    if item:
+        datas_list.append(item)
+
+# Add database files
+for db_file in ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']:
+    item = add_data_file(db_file, '.')
+    if item:
+        datas_list.append(item)
+
+# Add application modules (required for dynamic imports)
+for module_dir in ['model', 'view', 'view/components', 'controller', 'utils', 'analytics', 'reports']:
+    item = add_data_dir(module_dir, module_dir)
+    if item:
+        datas_list.append(item)
+
+# Add other files
+for other_file in ['version_info.py', 'requirements.txt']:
+    item = add_data_file(other_file, '.')
+    if item:
+        datas_list.append(item)
+
 a = Analysis(
     [os.path.join(project_root, 'main.py')],  # main Python script
     pathex=[project_root],
     binaries=[],
-    datas=[
-        # Include all necessary data files
-        (os.path.join(project_root, 'resources'), 'resources'),  # Resources folder with images, icons, etc.
-        (os.path.join(project_root, 'resources', 'icons'), 'resources/icons'),  # Icons subfolder
-        (os.path.join(project_root, 'resources', 'admin'), 'resources/admin'),  # Admin panel icons (NEW)
-        (os.path.join(project_root, 'assets'), 'assets'),        # Assets folder with fonts
-        (os.path.join(project_root, 'assets', 'fonts'), 'assets/fonts'),  # Fonts subfolder
-        # Include database files that should be bundled
-        (os.path.join(project_root, 'users.db'), '.'),           # Users database
-        (os.path.join(project_root, 'settings.db'), '.'),        # Settings database
-        (os.path.join(project_root, 'admin_settings.db'), '.'),  # Admin settings database
-        (os.path.join(project_root, 'qif_patterns.db'), '.'),    # QIF patterns database
-        # Include application modules (these are needed for dynamic imports)
-        (os.path.join(project_root, 'model'), 'model'),          # Model directory
-        (os.path.join(project_root, 'view'), 'view'),            # View directory
-        (os.path.join(project_root, 'view', 'components'), 'view/components'),  # View components subdirectory
-        (os.path.join(project_root, 'controller'), 'controller'),# Controller directory
-        (os.path.join(project_root, 'utils'), 'utils'),          # Utils directory
-        (os.path.join(project_root, 'analytics'), 'analytics'),  # Analytics directory
-        (os.path.join(project_root, 'reports'), 'reports'),      # Reports directory
-        # Include settings files and version info
-        (os.path.join(project_root, 'version_info.py'), '.'),
-        # Include any template or configuration files
-        (os.path.join(project_root, 'requirements.txt'), '.'),   # Requirements for reference
-        # Note: logs/ directory is created at runtime by performance_logger.py
-    ],
+    datas=datas_list,  # Use dynamically built list that only includes existing files/dirs
     hiddenimports=[
         # GUI libraries
         'tkinter',
