@@ -21,20 +21,20 @@ def add_data_dir(source_dir, dest_dir):
     """Add directory to datas if it exists, otherwise skip"""
     full_path = os.path.join(project_root, source_dir)
     if os.path.exists(full_path):
-        print(f"✓ Including: {source_dir}")
+        print(f"[OK] Including: {source_dir}")
         return (full_path, dest_dir)
     else:
-        print(f"⚠ Skipping (not found): {source_dir}")
+        print(f"[SKIP] Not found: {source_dir}")
         return None
 
 def add_data_file(source_file, dest_dir):
     """Add file to datas if it exists, otherwise skip"""
     full_path = os.path.join(project_root, source_file)
     if os.path.exists(full_path):
-        print(f"✓ Including: {source_file}")
+        print(f"[OK] Including: {source_file}")
         return (full_path, dest_dir)
     else:
-        print(f"⚠ Skipping (not found): {source_file}")
+        print(f"[SKIP] Not found: {source_file}")
         return None
 
 # Build datas list with only existing files/directories
