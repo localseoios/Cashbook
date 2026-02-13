@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Cashbook v3.39.0 - PyInstaller Spec File
-# Build Date: February 10, 2026
+# Cashbook v3.43.3 - PyInstaller Spec File
+# Build Date: February 13, 2026
 
 import os
 import sys
@@ -257,6 +257,7 @@ a = Analysis(
         'view.categorization_suggestion_dialog',
         'view.processing_dialog',
         'view.transaction_rules_frame',
+        'view.smart_categorization_frame',
         'controller.auth',
         'controller.company',
         'controller.transaction',

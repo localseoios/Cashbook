@@ -130,11 +130,27 @@ class SmartCategorizationManager:
 
             perf_logger.import_logger.info(f"Analyzing {len(uncategorized)} uncategorized transactions...")
 
+            # === FIX: Validate input - ensure all are dicts ===
+            if uncategorized and not isinstance(uncategorized[0], dict):
+                print(f"ERROR: Expected list of transaction dicts, got list of {type(uncategorized[0]).__name__}")
+                print(f"Sample: {uncategorized[:3]}")
+                return ([], {
+                    'groups_found': 0,
+                    'total_transactions_in_groups': 0,
+                    'scan_time': 0
+                })
+
             # Build similarity matrix (optimized - only for uncategorized)
             # Note: group_similar_transactions expects list of transaction dicts, not IDs
-            similarity_groups_raw = self.similarity_engine.group_similar_transactions(
+            similarity_groups_dict = self.similarity_engine.group_similar_transactions(
                 uncategorized
             )
+
+            # === FIX: group_similar_transactions returns Dict[str, List[Dict]], not List[List[Dict]] ===
+            # Convert dict values to list of groups
+            similarity_groups_raw = list(similarity_groups_dict.values()) if isinstance(similarity_groups_dict, dict) else []
+
+            perf_logger.import_logger.info(f"Found {len(similarity_groups_raw)} raw similarity groups")
 
             # Convert to SimilarityGroup objects
             groups_found = []
@@ -144,20 +160,24 @@ class SmartCategorizationManager:
                 if len(group_transactions) < (self.min_similar_transactions + 1):
                     continue  # Skip groups that are too small
 
+                # === FIX: Validate that group_transactions contains dicts ===
+                # Filter out any non-dict items
+                valid_transactions = [t for t in group_transactions if isinstance(t, dict) and 'id' in t]
+
+                if len(valid_transactions) < (self.min_similar_transactions + 1):
+                    print(f"WARNING: Skipping group with invalid transactions. Expected dicts, got: {[type(t).__name__ for t in group_transactions[:3]]}")
+                    continue
+
                 # First transaction is representative
-                representative = group_transactions[0]
-                similar = group_transactions[1:]
+                representative = valid_transactions[0]
+                similar = valid_transactions[1:]
 
                 # Calculate similarity scores (approximate - could enhance later)
                 similarity_scores = {}
                 for t in similar:
                     # Use stored similarity score if available, otherwise default to 0.85
-                    if isinstance(t, dict):
-                        score = t.get('_similarity_score', self.similarity_threshold)
-                        similarity_scores[t.get('id')] = score
-                    else:
-                        # Fallback for non-dict items
-                        similarity_scores[id(t)] = self.similarity_threshold
+                    score = t.get('_similarity_score', self.similarity_threshold)
+                    similarity_scores[t.get('id')] = score
 
                 # Create group
                 group_counter += 1

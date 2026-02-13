@@ -1,25 +1,48 @@
 import os
 import sys
-import tkinter as tk
-from tkinter import messagebox
 
-# Fix locale issue for ttkbootstrap (MUST be before ttkbootstrap import)
+# === CRITICAL: Fix locale issue BEFORE any imports ===
 import locale
+
+# Monkey-patch locale.setlocale to catch and suppress errors during ttkbootstrap import
+_original_setlocale = locale.setlocale
+
+def _safe_setlocale(category, locale_str=None):
+    """Wrapper around setlocale that falls back to 'C' if locale fails"""
+    try:
+        return _original_setlocale(category, locale_str)
+    except locale.Error:
+        # If setting locale fails, use 'C' locale
+        try:
+            return _original_setlocale(category, 'C')
+        except:
+            # If even 'C' fails, return current locale without changing
+            return _original_setlocale(category, None)
+
+# Apply monkey-patch
+locale.setlocale = _safe_setlocale
+
+# Now try to set locale normally
 try:
-    # Set both LC_ALL and LC_TIME to prevent ttkbootstrap from failing
-    locale.setlocale(locale.LC_ALL, 'en_US.UTF-8')
-    locale.setlocale(locale.LC_TIME, 'en_US.UTF-8')
+    _original_setlocale(locale.LC_ALL, 'en_US.UTF-8')
+    _original_setlocale(locale.LC_TIME, 'en_US.UTF-8')
 except:
     try:
-        locale.setlocale(locale.LC_ALL, 'C')
-        locale.setlocale(locale.LC_TIME, 'C')
+        _original_setlocale(locale.LC_ALL, 'C')
+        _original_setlocale(locale.LC_TIME, 'C')
     except:
         # Last resort - set environment variable
         os.environ['LC_ALL'] = 'C'
         os.environ['LC_TIME'] = 'C'
 
+# Now safe to import tkinter and ttkbootstrap
+import tkinter as tk
+from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+
+# Restore original setlocale after ttkbootstrap import
+locale.setlocale = _original_setlocale
 
 # Import our modules
 from model.database import Database

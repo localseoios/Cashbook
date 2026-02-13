@@ -584,14 +584,29 @@ class CompanyFrame(ResponsiveFrame):
         except Exception as e:
             print(f"Error showing toast: {e}")
 
-    def update_notification_badge(self):
-        """Update the notification badge count"""
+    def update_notification_badge(self, scanning=False):
+        """
+        Update the notification badge count
+        === PHASE 4: Added scanning indicator ===
+        """
         try:
             count = self.notification_manager.get_unread_count()
 
-            if count > 0:
+            if scanning:
+                # Show scanning indicator
+                self.notification_badge.configure(
+                    text="🔍",
+                    background="#3498db"  # Blue for scanning
+                )
+                self.notification_badge.place(in_=self.notification_button,
+                                             relx=1.0, rely=0.0,
+                                             anchor="ne", x=-2, y=2)
+            elif count > 0:
                 # Show badge with count
-                self.notification_badge.configure(text=str(count))
+                self.notification_badge.configure(
+                    text=str(count),
+                    background="#e74c3c"  # Red for unread
+                )
                 self.notification_badge.place(in_=self.notification_button,
                                              relx=1.0, rely=0.0,
                                              anchor="ne", x=-2, y=2)
@@ -677,30 +692,8 @@ class CompanyFrame(ResponsiveFrame):
 
         # === NOTIFICATION BUTTON (Phase 2) ===
         # Create notification button with badge
-        notification_frame = ttk.Frame(controls_frame, style="TFrame")
-        notification_frame.pack(side="left", padx=5)
-
-        # Notification button (using bell emoji 🔔)
-        self.notification_button = ttk.Button(
-            notification_frame,
-            text="🔔",
-            style="Transparent.TButton",
-            command=self.toggle_notification_panel,
-            width=3
-        )
-        self.notification_button.pack(side="left")
-        ToolTip(self.notification_button, text="Notifications")
-
-        # Badge label for notification count (initially hidden)
-        self.notification_badge = ttk.Label(
-            notification_frame,
-            text="",
-            font=("TkDefaultFont", 8, "bold"),
-            foreground="white",
-            background="#e74c3c",  # Red background
-            padding=(3, 0)
-        )
-        # Badge is initially not shown (will be shown when count > 0)
+        # === REMOVED: Notification button and badge (no longer needed) ===
+        # Smart categorization now opens directly after scan
 
         # Create a frame with the same background color for each icon button
         search_frame = ttk.Frame(controls_frame, style="TFrame")
@@ -1394,9 +1387,8 @@ class CompanyFrame(ResponsiveFrame):
             categorized_count = 0
             uncategorized_count = 0
 
-            # Limit transactions for better performance (virtual scrolling concept)
-            max_display = 500  # Only show first 500 transactions
-            display_transactions = transactions[:max_display]
+            # === FIX: Show ALL transactions, no artificial limit ===
+            display_transactions = transactions
 
             # Batch insert for better performance
             items_to_insert = []
@@ -1588,9 +1580,8 @@ class CompanyFrame(ResponsiveFrame):
 
             if total_count > 0:
                 categorized_percentage = (categorized_count / displayed_count) * 100 if displayed_count > 0 else 0
-                status_text = f"Showing {displayed_count} of {total_count} transactions"
-                if displayed_count < total_count:
-                    status_text += f" (limited for performance)"
+                # === FIX: Update status to show "Loaded X transactions" instead of "Showing X of Y" ===
+                status_text = f"Loaded {displayed_count} of {total_count} transactions"
                 status_text += f" | Categorized: {categorized_count} ({categorized_percentage:.1f}%) | Uncategorized: {uncategorized_count}"
                 self.status_var.set(status_text)
             else:
@@ -2630,6 +2621,9 @@ class CompanyFrame(ResponsiveFrame):
                     # Provide user feedback
                     self.status_var.set(f"✓ Category updated to '{new_value}'")
 
+                    # === PHASE 4: Check for similar transactions and auto-apply ===
+                    self.after(100, lambda: self._check_and_apply_to_similar(transaction_id, category_id, new_value))
+
                 except Exception as update_error:
                     print(f"Error updating category in database: {update_error}")
                     raise ValueError(f"Failed to update category: {str(update_error)}")
@@ -2648,6 +2642,144 @@ class CompanyFrame(ResponsiveFrame):
             if hasattr(self, '_category_id_cache'):
                 self._category_id_cache = None
             raise e
+
+    def _check_and_apply_to_similar(self, transaction_id, category_id, category_name):
+        """
+        === PHASE 4: Smart Category Auto-Apply ===
+        Check if transaction has similar uncategorized transactions and auto-apply category
+        """
+        try:
+            from model.smart_categorization_manager import get_smart_categorization_manager
+            from utils.background_worker import run_in_background
+
+            # Get smart categorization manager
+            manager = get_smart_categorization_manager(self.transaction_manager.db_path)
+
+            # Check if this transaction is in a similarity group
+            group = manager.find_similar_to_transaction(transaction_id)
+
+            if not group:
+                # No existing group, let's check if there are similar uncategorized transactions
+                def find_similar_task():
+                    """Background: Find similar transactions"""
+                    # Get all uncategorized transactions
+                    transactions = self.transaction_manager.get_transactions()
+                    uncategorized_ids = [t['id'] for t in transactions
+                                       if (not t.get('category_id') or t.get('category_id') == 1)
+                                       and t['id'] != transaction_id]
+
+                    if uncategorized_ids:
+                        # Quick scan for this specific transaction
+                        groups, stats = manager.scan_for_similar_groups([transaction_id] + uncategorized_ids[:100])
+                        return (groups, stats)
+                    return ([], {})
+
+                def on_similar_found(result):
+                    """Handle found similar transactions"""
+                    groups, stats = result
+                    if groups and len(groups) > 0:
+                        first_group = groups[0]
+                        if first_group.get_total_count() > 1:
+                            # Found similar transactions!
+                            similar_count = len(first_group.similar_transactions)
+
+                            # Auto-apply category to similar transactions
+                            applied_count = manager.apply_category_to_group(
+                                first_group.group_id,
+                                category_id,
+                                exclude_transaction_ids=[transaction_id]
+                            )
+
+                            if applied_count > 0:
+                                # Show success toast
+                                self.show_toast(
+                                    message=f"✓ Category '{category_name}' applied to {applied_count} similar transaction(s)!",
+                                    action_text="Review",
+                                    action_callback=lambda: self._show_applied_transactions(first_group),
+                                    style="success",
+                                    duration=7000
+                                )
+
+                                # Refresh transaction list to show updated categories
+                                self.after(500, self.load_transactions)
+
+                # Run similarity check in background
+                run_in_background(
+                    task=find_similar_task,
+                    on_success=on_similar_found,
+                    on_error=lambda e: print(f"Error finding similar transactions: {e}"),
+                    name="find_similar_after_category_change"
+                )
+            else:
+                # Transaction is in existing group, apply to all in group
+                applied_count = manager.apply_category_to_group(
+                    group.group_id,
+                    category_id,
+                    exclude_transaction_ids=[transaction_id]
+                )
+
+                if applied_count > 0:
+                    self.show_toast(
+                        message=f"✓ Category '{category_name}' applied to {applied_count} similar transaction(s)!",
+                        action_text="Undo",
+                        action_callback=lambda: self._undo_category_application(group, transaction_id),
+                        style="success",
+                        duration=7000
+                    )
+
+                    # Refresh transaction list
+                    self.after(500, self.load_transactions)
+
+        except Exception as e:
+            print(f"Error in _check_and_apply_to_similar: {e}")
+            import traceback
+            traceback.print_exc()
+
+    def _show_applied_transactions(self, group):
+        """Show which transactions had category applied"""
+        try:
+            transaction_list = "\n".join([
+                f"• {t.get('description', 'Unknown')} - {t.get('amount', 0)}"
+                for t in group.similar_transactions[:10]
+            ])
+
+            if len(group.similar_transactions) > 10:
+                transaction_list += f"\n... and {len(group.similar_transactions) - 10} more"
+
+            from tkinter import messagebox
+            messagebox.showinfo(
+                "Category Applied",
+                f"Category was applied to these similar transactions:\n\n{transaction_list}"
+            )
+        except Exception as e:
+            print(f"Error showing applied transactions: {e}")
+
+    def _undo_category_application(self, group, source_transaction_id):
+        """Undo category application to similar transactions"""
+        try:
+            from model.smart_categorization_manager import get_smart_categorization_manager
+
+            manager = get_smart_categorization_manager(self.transaction_manager.db_path)
+
+            # Reset to uncategorized (category_id = 1)
+            undo_count = manager.apply_category_to_group(
+                group.group_id,
+                1,  # Unassigned category
+                exclude_transaction_ids=[source_transaction_id]
+            )
+
+            if undo_count > 0:
+                self.show_toast(
+                    message=f"↶ Undone: {undo_count} transaction(s) reset to uncategorized",
+                    style="info",
+                    duration=5000
+                )
+
+                # Refresh transaction list
+                self.after(500, self.load_transactions)
+
+        except Exception as e:
+            print(f"Error undoing category application: {e}")
 
     def _update_type_efficiently(self, transaction_id, new_value, values):
         """Efficiently update type with robust error handling"""
@@ -3257,17 +3389,35 @@ class CompanyFrame(ResponsiveFrame):
             self.load_transactions()
             self.update_summary()
 
-            # Show result message
+            # === PHASE 4: Enhanced toast notification for deletion ===
             if failed_count == 0:
                 self.status_var.set(f"Successfully deleted {deleted_count} transactions")
+                self.show_toast(
+                    message=f"🗑️ Successfully deleted {deleted_count} transaction{'s' if deleted_count != 1 else ''}",
+                    style="success",
+                    duration=4000
+                )
             else:
                 self.status_var.set(f"Deleted {deleted_count} transactions, {failed_count} failed")
+                self.show_toast(
+                    message=f"⚠️ Deleted {deleted_count} transaction{'s' if deleted_count != 1 else ''}, {failed_count} failed",
+                    style="warning",
+                    duration=5000,
+                    add_to_panel=True
+                )
                 if failed_count > 0:
                     messagebox.showwarning("Partial Success",
                                          f"Deleted {deleted_count} transactions successfully.\n"
                                          f"{failed_count} transactions could not be deleted.")
 
         except Exception as e:
+            # === PHASE 4: Error toast for deletion failure ===
+            self.show_toast(
+                message=f"❌ Failed to delete transactions: {str(e)[:80]}",
+                style="danger",
+                duration=5000,
+                add_to_panel=True
+            )
             messagebox.showerror("Error", f"Failed to delete selected transactions: {str(e)}")
 
 
@@ -4228,6 +4378,13 @@ Quick Tips:
         self.load_transactions()
         self.update_summary()
         self.status_var.set("Data refreshed")
+
+        # === PHASE 4: Toast for refresh ===
+        self.show_toast(
+            message="🔄 Data refreshed successfully",
+            style="info",
+            duration=2000
+        )
 
     def close_current_dialog(self):
         """Close current dialog or panel"""
