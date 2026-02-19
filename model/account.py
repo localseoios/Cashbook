@@ -10,6 +10,9 @@ class Account(BaseModel):
     Represents financial accounts in the cashbook system with proper accounting classifications
     """
 
+    # Cache flag: tracks which db_paths have had columns checked
+    _columns_checked = set()
+
     # Account Classifications (Standard Accounting Categories)
     CLASSIFICATION_ASSET = "Asset"
     CLASSIFICATION_LIABILITY = "Liability"
@@ -152,6 +155,8 @@ class Account(BaseModel):
 
     def _ensure_new_columns_exist(self, cursor):
         """Ensure new columns exist in the accounts table for backward compatibility"""
+        if self.db_path in Account._columns_checked:
+            return
         try:
             # Check if new columns exist, if not add them
             cursor.execute("PRAGMA table_info(accounts)")
@@ -178,6 +183,8 @@ class Account(BaseModel):
                     new_classification = self.get_classification_for_type(account_type)
                     if new_classification:
                         cursor.execute("UPDATE accounts SET classification = ? WHERE id = ?", (new_classification, account_id))
+
+            Account._columns_checked.add(self.db_path)
 
         except sqlite3.Error as e:
             print(f"Error adding columns: {e}")

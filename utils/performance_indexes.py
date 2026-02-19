@@ -42,7 +42,7 @@ def add_performance_indexes(db_path):
             {
                 'name': 'idx_transactions_category',
                 'table': 'transactions',
-                'columns': '(category)',
+                'columns': '(category_id)',
                 'reason': 'Categorization queries - speeds up category lookups'
             },
             {
@@ -54,13 +54,13 @@ def add_performance_indexes(db_path):
             {
                 'name': 'idx_transactions_type',
                 'table': 'transactions',
-                'columns': '(transaction_type)',
+                'columns': '(type)',
                 'reason': 'Transaction type filtering'
             },
             {
                 'name': 'idx_transactions_date_category',
                 'table': 'transactions',
-                'columns': '(date, category)',
+                'columns': '(date, category_id)',
                 'reason': 'Report generation and category-based queries'
             }
         ]

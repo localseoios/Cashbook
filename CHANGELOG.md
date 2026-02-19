@@ -1,5 +1,29 @@
 # Cashbook Application Update Log
 
+## February 19, 2026 - Version 3.45.0 - Security & Bug Fixes (GitHub Issues #10-#25)
+
+### 🔒 Security Fixes
+- **#13 Password hashing**: Replaced plain SHA-256 with PBKDF2-HMAC-SHA256 + per-user random salt. Legacy passwords auto-migrate on next login.
+- **#16 Path traversal**: Company names sanitized to alphanumeric + underscore only, preventing directory traversal via `../../` in company names.
+- **#18 SQL injection**: Added column whitelist validation in `edit_transaction()` and `get_transactions()` filter keys before SQL interpolation.
+
+### 🐛 Bug Fixes
+- **#10 Double fetchone()**: Fixed `add_transfer()` calling `cursor.fetchone()` twice, causing all transfers to silently use wrong currency ('USD').
+- **#11 Double WHERE clause**: Fixed `get_balance_summary()` generating `WHERE type = 'income' WHERE account_id = ?` — changed to use `AND` prefix.
+- **#15 Connection leaks**: Added proper `finally` blocks with `conn.close()` to `is_duplicate_transaction`, `delete_duplicate_transaction`, `get_category_by_name`, `get_accounts`.
+
+### ⚡ Performance
+- **#12 Missing indexes**: Added indexes on `account_id`, `date`, `category_id`, `type`, `reconciled`, `import_hash`, and composite `(date, account_id)` to transactions table. Fixed wrong column names in `performance_indexes.py` (`category` → `category_id`, `transaction_type` → `type`).
+- **#23 Redundant schema checks**: `Account._ensure_new_columns_exist()` now runs once per database path and caches the result, eliminating repeated `PRAGMA table_info` calls.
+
+### 🧹 Cleanup
+- **#21 Dead code**: Removed unused `controller/` package. Removed duplicate placeholder `get_active_user_count()` in `admin_frame.py`.
+
+### ⏳ Deferred (Large Refactoring)
+- **#14** Credential encryption, **#17** UI threading, **#19** God class decomposition, **#20** Business logic in views, **#22** Exception handling (761 instances), **#24** BaseModel consistency, **#25** Theme centralization — these require separate planned efforts.
+
+---
+
 ## February 19, 2026 - Version 3.44.0 - Client Feedback Fixes
 
 ### 🐛 Bug Fixes

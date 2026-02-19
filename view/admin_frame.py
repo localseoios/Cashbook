@@ -1205,11 +1205,6 @@ class AdminFrame(ResponsiveFrame):
             if conn:
                 conn.close()
 
-    def get_active_user_count(self):
-        """Get number of users active today"""
-        # Placeholder - implement actual active user tracking
-        return 2
-
     def get_storage_info(self):
         """Get storage information"""
         try:

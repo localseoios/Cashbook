@@ -1,5 +1,6 @@
 import hashlib
 import os
+import secrets
 import sqlite3
 import time
 
@@ -30,6 +31,12 @@ class Database:
                 role TEXT NOT NULL
             )
             ''')
+
+            # Ensure salt column exists for password hashing
+            cursor.execute("PRAGMA table_info(users)")
+            columns = [col[1] for col in cursor.fetchall()]
+            if 'salt' not in columns:
+                cursor.execute("ALTER TABLE users ADD COLUMN salt TEXT")
 
             # Create company_categories table
             cursor.execute('''
@@ -66,10 +73,10 @@ class Database:
             cursor.execute("SELECT COUNT(*) FROM users")
             if cursor.fetchone()[0] == 0:
                 # Create default admin with password 'admin'
-                hashed_password = hashlib.sha256("admin".encode()).hexdigest()
+                hashed_password, salt = self._hash_password("admin")
                 cursor.execute(
-                    "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
-                    ("admin", hashed_password, "Admin")
+                    "INSERT INTO users (username, password, role, salt) VALUES (?, ?, ?, ?)",
+                    ("admin", hashed_password, "Admin", salt)
                 )
 
             # Add default company categories if none exist
@@ -100,9 +107,38 @@ class Database:
             if conn:
                 conn.close()
 
+    @staticmethod
+    def _hash_password(password, salt=None):
+        """Hash password with PBKDF2-HMAC-SHA256 and a random salt"""
+        if salt is None:
+            salt = secrets.token_hex(16)
+        hashed = hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100000).hex()
+        return hashed, salt
+
+    @staticmethod
+    def _verify_password(password, stored_hash, salt=None):
+        """Verify password against stored hash, supporting both legacy SHA-256 and new PBKDF2"""
+        if salt:
+            # New PBKDF2 format
+            hashed = hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100000).hex()
+            return hashed == stored_hash
+        else:
+            # Legacy SHA-256 format (no salt)
+            legacy_hash = hashlib.sha256(password.encode()).hexdigest()
+            return legacy_hash == stored_hash
+
+    @staticmethod
+    def _sanitize_company_name(company_name):
+        """Sanitize company name for safe use as a filename"""
+        import re
+        safe_name = re.sub(r'[^a-z0-9_]', '', company_name.lower().replace(' ', '_'))
+        if not safe_name:
+            raise ValueError("Company name must contain at least one alphanumeric character")
+        return safe_name
+
     def init_company_db(self, company_name):
         """Create a new company database with all required tables"""
-        db_path = f"{company_name.lower().replace(' ', '_')}.db"
+        db_path = f"{self._sanitize_company_name(company_name)}.db"
 
         # Check if database already exists
         if os.path.exists(db_path):
@@ -161,6 +197,15 @@ class Database:
                 FOREIGN KEY (account_id) REFERENCES accounts(id)
             )
             ''')
+
+            # Create indexes on transactions table for query performance
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_reconciled ON transactions(reconciled)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash ON transactions(import_hash)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_account ON transactions(date, account_id)')
 
             # Create bank format templates table
             cursor.execute('''
@@ -499,8 +544,6 @@ class Database:
 
     def authenticate_user(self, username, password):
         """Authenticate a user and return role if successful"""
-        hashed_password = hashlib.sha256(password.encode()).hexdigest()
-
         try:
             conn = sqlite3.connect(self.users_db, timeout=30)
             cursor = conn.cursor()
@@ -509,14 +552,24 @@ class Database:
             cursor.execute("PRAGMA busy_timeout = 10000")
 
             cursor.execute(
-                "SELECT role FROM users WHERE username = ? AND password = ?",
-                (username, hashed_password)
+                "SELECT id, password, role, salt FROM users WHERE username = ?",
+                (username,)
             )
 
             result = cursor.fetchone()
 
             if result:
-                return result[0]  # Return role
+                user_id, stored_hash, role, salt = result
+                if self._verify_password(password, stored_hash, salt):
+                    # Migrate legacy SHA-256 hash to PBKDF2 on successful login
+                    if not salt:
+                        new_hash, new_salt = self._hash_password(password)
+                        cursor.execute(
+                            "UPDATE users SET password = ?, salt = ? WHERE id = ?",
+                            (new_hash, new_salt, user_id)
+                        )
+                        conn.commit()
+                    return role
             return None
 
         except sqlite3.Error as e:
@@ -556,7 +609,7 @@ class Database:
         if role not in ["Admin", "Client"]:
             raise ValueError("Role must be 'Admin' or 'Client'")
 
-        hashed_password = hashlib.sha256(password.encode()).hexdigest()
+        hashed_password, salt = self._hash_password(password)
 
         try:
             conn = sqlite3.connect(self.users_db, timeout=30)
@@ -572,8 +625,8 @@ class Database:
 
             # Insert new user
             cursor.execute(
-                "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
-                (username, hashed_password, role)
+                "INSERT INTO users (username, password, role, salt) VALUES (?, ?, ?, ?)",
+                (username, hashed_password, role, salt)
             )
 
             conn.commit()
@@ -626,9 +679,11 @@ class Database:
                 params.append(username)
 
             if password:
-                hashed_password = hashlib.sha256(password.encode()).hexdigest()
+                hashed_password, salt = self._hash_password(password)
                 update_fields.append("password = ?")
                 params.append(hashed_password)
+                update_fields.append("salt = ?")
+                params.append(salt)
 
             if role:
                 update_fields.append("role = ?")

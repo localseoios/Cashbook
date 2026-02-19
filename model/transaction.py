@@ -300,10 +300,12 @@ class TransactionManager:
 
             # Get account currencies
             cursor.execute("SELECT currency FROM accounts WHERE id = ?", (from_account_id,))
-            from_currency = cursor.fetchone()[0] if cursor.fetchone() else 'USD'
+            row = cursor.fetchone()
+            from_currency = row[0] if row else 'USD'
 
             cursor.execute("SELECT currency FROM accounts WHERE id = ?", (to_account_id,))
-            to_currency = cursor.fetchone()[0] if cursor.fetchone() else 'USD'
+            row = cursor.fetchone()
+            to_currency = row[0] if row else 'USD'
 
             # Calculate amounts for different currencies
             if from_currency != to_currency:
@@ -383,6 +385,12 @@ class TransactionManager:
             current_account_id = result[0]
 
             # Build update query dynamically based on updates dictionary
+            ALLOWED_COLUMNS = {'date', 'description', 'amount', 'category_id', 'account_id',
+                               'reconciled', 'type', 'import_hash', 'bank_reference',
+                               'import_source', 'import_date'}
+            for key in updates.keys():
+                if key not in ALLOWED_COLUMNS:
+                    raise ValueError(f"Invalid column name: {key}")
             set_clause = ", ".join([f"{key} = ?" for key in updates.keys()])
             values = list(updates.values())
             values.append(transaction_id)
@@ -566,13 +574,15 @@ class TransactionManager:
                 params.append(reconciled)
 
             # Add text search filters
+            ALLOWED_FILTER_COLUMNS = {'t.date', 't.description', 't.amount', 't.type',
+                                       't.bank_reference', 't.import_source', 'description'}
             if filters:
                 for key, value in filters.items():
-                    if key.startswith("t."):
-                        conditions.append(f"{key} LIKE ?")
-                        params.append(f"%{value}%")
-                    elif key == "description":
+                    if key == "description":
                         conditions.append("t.description LIKE ?")
+                        params.append(f"%{value}%")
+                    elif key in ALLOWED_FILTER_COLUMNS:
+                        conditions.append(f"{key} LIKE ?")
                         params.append(f"%{value}%")
 
             if conditions:
@@ -627,7 +637,7 @@ class TransactionManager:
                 conditions.append("date <= ?")
                 params.append(date_to)
 
-            where_clause = " WHERE " + " AND ".join(conditions) if conditions else ""
+            where_clause = " AND " + " AND ".join(conditions) if conditions else ""
 
             # Get total income
             income_query = f"SELECT SUM(amount) FROM transactions WHERE type = 'income'{where_clause}"
@@ -728,6 +738,7 @@ class TransactionManager:
 
     def is_duplicate_transaction(self, date, amount, description, account_id):
         """Check if a transaction with the same date, amount, and description exists"""
+        conn = None
         try:
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
@@ -742,15 +753,17 @@ class TransactionManager:
             cursor.execute(query, (date, amount, description, account_id))
             result = cursor.fetchone()
 
-            conn.close()
-
             return result['count'] > 0
 
         except Exception as e:
             raise Exception(f"Error checking for duplicate transaction: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
 
     def delete_duplicate_transaction(self, date, amount, description, account_id):
         """Delete a transaction with the same date, amount, and description"""
+        conn = None
         try:
             conn, cursor = self._get_connection()
 
@@ -776,17 +789,19 @@ class TransactionManager:
 
                 conn.commit()
 
-            conn.close()
-
             return True
 
         except Exception as e:
-            conn.rollback()
-            conn.close()
+            if conn:
+                conn.rollback()
             raise Exception(f"Error deleting duplicate transaction: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
 
     def get_category_by_name(self, name):
         """Get a category by name"""
+        conn = None
         try:
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
@@ -797,8 +812,6 @@ class TransactionManager:
             cursor.execute(query, (name,))
             category = cursor.fetchone()
 
-            conn.close()
-
             if category:
                 return dict(category)
             else:
@@ -806,9 +819,13 @@ class TransactionManager:
 
         except Exception as e:
             raise Exception(f"Error getting category by name: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
 
     def get_accounts(self):
         """Get all accounts"""
+        conn = None
         try:
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
@@ -819,9 +836,10 @@ class TransactionManager:
             cursor.execute(query)
             accounts = [dict(row) for row in cursor.fetchall()]
 
-            conn.close()
-
             return accounts
 
         except Exception as e:
             raise Exception(f"Error getting accounts: {str(e)}")
+        finally:
+            if conn:
+                conn.close()

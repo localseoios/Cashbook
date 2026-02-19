@@ -405,7 +405,9 @@ class CashbookApp:
                 progress_dialog.update()
 
                 # Check if company already exists
-                company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+                import re
+                safe_name = re.sub(r'[^a-z0-9_]', '', company_name.lower().replace(' ', '_'))
+                company_db_filename = f"{safe_name}.db"
                 if os.path.exists(company_db_filename):
                     progress_dialog.destroy()
                     messagebox.showerror("Error", "Company database already exists")
@@ -527,7 +529,8 @@ class CashbookApp:
 
     def open_company(self, company_name):
         # Convert company name to database file name
-        db_name = f"{company_name.lower().replace(' ', '_')}.db"
+        import re
+        db_name = f"{re.sub(r'[^a-z0-9_]', '', company_name.lower().replace(' ', '_'))}.db"
 
         if not os.path.exists(db_name):
             messagebox.showerror(title="Error",
