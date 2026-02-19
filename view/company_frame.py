@@ -1010,7 +1010,7 @@ class CompanyFrame(ResponsiveFrame):
         transactions_frame.pack(fill="both", expand=True)
 
         # Create a modern styled treeview for transactions (removed checkbox column for native selection)
-        columns = ("id", "date", "type", "category", "description", "income", "expense", "balance")
+        columns = ("id", "date", "type", "category", "description", "income", "expense", "gst", "balance")
 
         # Initialize sorting state
         self.sort_column_name = "date"
@@ -1053,6 +1053,7 @@ class CompanyFrame(ResponsiveFrame):
         self.tree.heading("description", text="📝 Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
         self.tree.heading("income", text="💰 Income ↕", anchor="e", command=lambda: self.sort_column("income"))
         self.tree.heading("expense", text="💸 Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
+        self.tree.heading("gst", text="GST", anchor="center")
         self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
 
         # Define columns with optimized widths and alignment for modern clarity (removed selected column)
@@ -1063,6 +1064,7 @@ class CompanyFrame(ResponsiveFrame):
         self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
         self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
         self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
+        self.tree.column("gst", width=60, anchor="center", stretch=False, minwidth=50)
         self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
         # Add scrollbars
@@ -1142,8 +1144,8 @@ class CompanyFrame(ResponsiveFrame):
                 # Sort by expense amount (column index 6) - empty values go to bottom
                 data.sort(key=lambda x: (self._parse_amount(x[1][6]) == 0.0, self._parse_amount(x[1][6])), reverse=self.sort_reverse)
             elif column == "balance":
-                # Sort by balance amount (column index 7)
-                data.sort(key=lambda x: self._parse_amount(x[1][7]), reverse=self.sort_reverse)
+                # Sort by balance amount (column index 8)
+                data.sort(key=lambda x: self._parse_amount(x[1][8]), reverse=self.sort_reverse)
             elif column == "description":
                 # Sort by description/notes (column index 4)
                 data.sort(key=lambda x: str(x[1][4]).lower(), reverse=self.sort_reverse)
@@ -1383,6 +1385,15 @@ class CompanyFrame(ResponsiveFrame):
                         elif t.get('type') == 'expense':
                             running_balance -= t['amount']
 
+            # Build category GST cache for GST column display
+            gst_cache = {}  # category_id -> gst_percentage
+            try:
+                all_cats = self.category_model.get_all_categories()
+                for cat in all_cats:
+                    gst_cache[cat['id']] = cat.get('gst_percentage', 0.0)
+            except Exception:
+                pass
+
             # Track categorization stats
             categorized_count = 0
             uncategorized_count = 0
@@ -1539,15 +1550,33 @@ class CompanyFrame(ResponsiveFrame):
                 else:
                     row_tag = f"{base_tag} {category_status}"
 
+                # Convert date for display (YYYY-MM-DD → DD/MM/YYYY)
+                raw_date = transaction['date']
+                try:
+                    from datetime import datetime
+                    display_date = datetime.strptime(raw_date, '%Y-%m-%d').strftime('%d/%m/%Y')
+                except Exception:
+                    display_date = raw_date
+
+                # Determine GST rate for display
+                cat_id = transaction.get('category_id')
+                if cat_id and cat_id in gst_cache:
+                    gst_display = f"{gst_cache[cat_id]:.0f}%"
+                elif cat_id:
+                    gst_display = "0%"
+                else:
+                    gst_display = "-"
+
                 # Prepare item data (removed checkbox column)
                 item_data = (
                     transaction['id'],
-                    transaction['date'],
+                    display_date,
                     display_type,
                     category,
                     description,
                     income_amount,
                     expense_amount,
+                    gst_display,
                     balance
                 )
 
@@ -2229,8 +2258,9 @@ class CompanyFrame(ResponsiveFrame):
             matching = [cat for cat, score in scored_matches]
 
             if matching:
-                # Update dropdown with matching categories
+                # Update dropdown with matching categories and auto-open
                 self.edit_widget['values'] = matching
+                self.edit_widget.event_generate('<Down>')  # Auto-open dropdown
             else:
                 # No matches, show all categories
                 self.edit_widget['values'] = self._cached_categories_flat
@@ -2826,17 +2856,17 @@ class CompanyFrame(ResponsiveFrame):
         category = values[3]   # Category column
         description = values[4]  # Description column
 
-        # Use transaction type as the primary pattern for rules (this is the key field)
-        pattern = transaction_type
+        # Use description/notes as the primary pattern for rules
+        pattern = description
 
-        # Check if we have a useful type for creating rules
+        # Check if we have a useful description for creating rules
         if not pattern or pattern.strip() == "":
-            # Try to use description instead
-            if description and description.strip():
-                pattern = description
-                messagebox.showinfo("Info", f"Using transaction description '{description}' as pattern since no transaction type is available.")
+            # Try to use transaction type instead
+            if transaction_type and transaction_type.strip():
+                pattern = transaction_type
+                messagebox.showinfo("Info", f"Using transaction type '{transaction_type}' as pattern since no notes/description is available.")
             else:
-                messagebox.showwarning("Warning", "This transaction doesn't have a useful type or description for creating rules. Please edit the transaction to add a type or description first.")
+                messagebox.showwarning("Warning", "This transaction doesn't have a useful description or type for creating rules. Please edit the transaction to add a description first.")
                 return
 
         # Create rule dialog
@@ -2864,13 +2894,13 @@ class CompanyFrame(ResponsiveFrame):
         name_entry.pack(fill="x", pady=(5, 15))
 
         # Pattern
-        ttk.Label(main_frame, text="Type Pattern:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(main_frame, text="Notes Pattern:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
         pattern_var = tk.StringVar(value=pattern)
         pattern_entry = ttk.Entry(main_frame, textvariable=pattern_var, width=50)
         pattern_entry.pack(fill="x", pady=(5, 5))
 
         # Pattern help
-        help_text = "Use * for wildcards. Example: 'Bank*' matches any type starting with Bank"
+        help_text = "Use * for wildcards. Example: 'Bank*' matches any notes starting with Bank"
         ttk.Label(main_frame, text=help_text, font=("Segoe UI", 8), foreground="gray").pack(anchor="w", pady=(0, 15))
 
         # Category

@@ -161,12 +161,12 @@ class RulesEngine:
                 is_regex = rule["is_regex"] == 1
                 is_case_sensitive = rule["is_case_sensitive"] == 1
 
-                # Test against transaction type first (primary matching field)
-                if self._test_pattern_match(pattern, transaction_type, is_regex, is_case_sensitive):
+                # Test against description/notes first (primary matching field)
+                if description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive):
                     return rule["category_id"]
 
-                # If no type match and description available, try description as fallback
-                if description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive):
+                # If no description match, try transaction type as fallback
+                if self._test_pattern_match(pattern, transaction_type, is_regex, is_case_sensitive):
                     return rule["category_id"]
 
             # No matching rule found

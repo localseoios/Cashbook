@@ -16,7 +16,8 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(/Users/akash/Documents/Cashbook/setup_files/dist/Cashbook:*)",
-      "Bash(git pull:*)"
+      "Bash(git pull:*)",
+      "Bash(gh issue:*)"
     ],
     "deny": []
   }

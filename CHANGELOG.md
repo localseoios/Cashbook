@@ -1,5 +1,19 @@
 # Cashbook Application Update Log
 
+## February 19, 2026 - Version 3.44.0 - Client Feedback Fixes
+
+### 🐛 Bug Fixes
+- **Rule Creation**: Rules now use Notes/Description as the pattern instead of transaction type. Match priority reversed — description matched first, type as fallback.
+- **GST Defaults**: Uncategorized transactions now default to 0% GST instead of 15%. Fixed `COALESCE(c.gst_percentage, 15)` → `COALESCE(c.gst_percentage, 0)` in both `gst_manager.py` and `gst_report.py`.
+
+### ✨ Enhancements
+- **Date Format**: Transaction dates now display as DD/MM/YYYY instead of YYYY-MM-DD. Internal storage unchanged.
+- **GST Column**: Added GST column to the transaction table showing each category's GST rate (e.g. "15%", "0%", or "-" for uncategorized).
+- **Category Dropdown**: Dropdown now auto-opens when typing the first character, so matching categories are immediately visible.
+- **GST Report Dates**: Report period dates formatted as DD/MM/YYYY.
+
+---
+
 ## February 13, 2026 - Version 3.43.3 - Final Alignment & Mac Compatibility Fixes
 
 ### 🐛 CRITICAL FIXES - Mac Compatibility & True Alignment

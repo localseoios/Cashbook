@@ -18,6 +18,7 @@ class GSTManager:
     def _ensure_gst_view(self, conn):
         """Ensure v_transaction_gst view exists"""
         cursor = conn.cursor()
+        cursor.execute("DROP VIEW IF EXISTS v_transaction_gst")
         cursor.execute("""
             CREATE VIEW IF NOT EXISTS v_transaction_gst AS
             SELECT
@@ -29,17 +30,17 @@ class GSTManager:
                 t.type,
                 t.category_id,
                 c.name as category_name,
-                COALESCE(c.gst_percentage, 15) as gst_percentage,
+                COALESCE(c.gst_percentage, 0) as gst_percentage,
                 CASE
-                    WHEN COALESCE(c.gst_percentage, 15) > 0
-                    THEN ROUND(t.amount * COALESCE(c.gst_percentage, 15)
-                         / (100 + COALESCE(c.gst_percentage, 15)), 2)
+                    WHEN COALESCE(c.gst_percentage, 0) > 0
+                    THEN ROUND(t.amount * COALESCE(c.gst_percentage, 0)
+                         / (100 + COALESCE(c.gst_percentage, 0)), 2)
                     ELSE 0
                 END as gst_amount,
                 CASE
-                    WHEN COALESCE(c.gst_percentage, 15) > 0
+                    WHEN COALESCE(c.gst_percentage, 0) > 0
                     THEN ROUND(t.amount * 100
-                         / (100 + COALESCE(c.gst_percentage, 15)), 2)
+                         / (100 + COALESCE(c.gst_percentage, 0)), 2)
                     ELSE t.amount
                 END as net_amount
             FROM transactions t

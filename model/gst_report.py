@@ -95,6 +95,7 @@ class GSTReturnReport(Report):
     def _ensure_gst_view(self, conn):
         """Ensure v_transaction_gst view exists"""
         cursor = conn.cursor()
+        cursor.execute("DROP VIEW IF EXISTS v_transaction_gst")
         cursor.execute("""
             CREATE VIEW IF NOT EXISTS v_transaction_gst AS
             SELECT
@@ -106,17 +107,17 @@ class GSTReturnReport(Report):
                 t.type,
                 t.category_id,
                 c.name as category_name,
-                COALESCE(c.gst_percentage, 15) as gst_percentage,
+                COALESCE(c.gst_percentage, 0) as gst_percentage,
                 CASE
-                    WHEN COALESCE(c.gst_percentage, 15) > 0
-                    THEN ROUND(t.amount * COALESCE(c.gst_percentage, 15)
-                         / (100 + COALESCE(c.gst_percentage, 15)), 2)
+                    WHEN COALESCE(c.gst_percentage, 0) > 0
+                    THEN ROUND(t.amount * COALESCE(c.gst_percentage, 0)
+                         / (100 + COALESCE(c.gst_percentage, 0)), 2)
                     ELSE 0
                 END as gst_amount,
                 CASE
-                    WHEN COALESCE(c.gst_percentage, 15) > 0
+                    WHEN COALESCE(c.gst_percentage, 0) > 0
                     THEN ROUND(t.amount * 100
-                         / (100 + COALESCE(c.gst_percentage, 15)), 2)
+                         / (100 + COALESCE(c.gst_percentage, 0)), 2)
                     ELSE t.amount
                 END as net_amount
             FROM transactions t
@@ -286,7 +287,15 @@ class GSTReturnReport(Report):
         gst_num = company.get('gst_number')
         if gst_num:
             output.append(f"GST Registration Number: {gst_num}")
-        output.append(f"Period: {self.date_from} to {self.date_to}")
+        # Format period dates as dd/mm/yyyy
+        try:
+            from datetime import datetime
+            period_from = datetime.strptime(self.date_from, '%Y-%m-%d').strftime('%d/%m/%Y')
+            period_to = datetime.strptime(self.date_to, '%Y-%m-%d').strftime('%d/%m/%Y')
+        except Exception:
+            period_from = self.date_from
+            period_to = self.date_to
+        output.append(f"Period: {period_from} to {period_to}")
         basis = company.get('gst_basis', 'Payments').upper()
         output.append(f"Basis: {basis} BASIS")
         output.append("=" * 80)
