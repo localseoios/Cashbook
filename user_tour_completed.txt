@@ -1,3 +1,0 @@
-Tour offered on: 2025-06-30 22:43:17.265894
-
- .venv\Scripts\Activate.ps1

@@ -1,56 +1,79 @@
-# Ignore Python cache files
+# Python cache
 __pycache__/
 *.py[cod]
+*.pyc
+*.pyo
+*.pyd
+.Python
 
-# Ignore virtual environment folders
-cashbook-env
+# Virtual environments
 venv/
+cashbook-env/
 .env/
 
-# Ignore Jupyter Notebook checkpoints
-.ipynb_checkpoints/
+# Runtime databases (generated at startup)
+users.db
+settings.db
+admin_settings.db
+qif_patterns.db
+*.db-shm
+*.db-wal
+user_tour_completed.txt
 
-# Ignore log files
+# Company databases (user data)
+# Note: only ignore root-level .db files that are runtime data
+# Specific company .db files are created by users
+
+# Test databases
+tests/*.db
+
+# Credentials and secrets
+cloud_settings.json
+gdrive_token.json
+*.pem
+*.key
+
+# Log files
 *.log
 logs/
 
-# Ignore build output
+# Report cache
+reports/cache/
+
+# Build output
 dist/
 build/
+exe_dist/
+setup_files/build/
+setup_files/dist/
 
-# Ignore system files
+# System files
 .DS_Store
 Thumbs.db
+NUL
 
-# Ignore IDE specific files
+# IDE files
 .vscode/
 .idea/
 *.iml
 
-# Ignore test coverage reports
+# Jupyter
+.ipynb_checkpoints/
+
+# Test coverage
 htmlcov/
 .coverage
 *.cover
 *.py,cover
 
-# Ignore pipenv and poetry files
+# Package manager
 Pipfile
 Pipfile.lock
 poetry.lock
-# Development temporary files
+
+# Development temp files
 development/temp_files/*.db
 development/temp_files/*.log
 
-# Build artifacts
-exe_dist/
-dist/
-setup_files/build/
-setup_files/dist/
-
-# Python cache
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
-NUL
+# Archived companies (user data)
+archived_companies/
