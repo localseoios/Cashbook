@@ -23,7 +23,7 @@ jobs:
       id: version
       run: |
         import re, pathlib, os
-        content = pathlib.Path("version_info.py").read_text()
+        content = pathlib.Path("version_info.py").read_text(encoding="utf-8")
         major = re.search(r"VERSION_MAJOR\s*=\s*(\d+)", content).group(1)
         minor = re.search(r"VERSION_MINOR\s*=\s*(\d+)", content).group(1)
         patch = re.search(r"VERSION_PATCH\s*=\s*(\d+)", content).group(1)
