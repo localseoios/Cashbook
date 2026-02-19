@@ -2714,7 +2714,7 @@ class CompanyFrame(ResponsiveFrame):
                                 self.show_toast(
                                     message=f"✓ Category '{category_name}' applied to {applied_count} similar transaction(s)!",
                                     action_text="Review",
-                                    action_callback=lambda: self._show_applied_transactions(first_group),
+                                    action_callback=lambda cname=category_name, g=first_group: self._show_applied_transactions(g, cname),
                                     style="success",
                                     duration=7000
                                 )
@@ -2754,24 +2754,86 @@ class CompanyFrame(ResponsiveFrame):
             import traceback
             traceback.print_exc()
 
-    def _show_applied_transactions(self, group):
-        """Show which transactions had category applied"""
+    def _show_applied_transactions(self, group, category_name=""):
+        """Show a detailed review dialog of transactions that had category applied"""
         try:
-            transaction_list = "\n".join([
-                f"• {t.get('description', 'Unknown')} - {t.get('amount', 0)}"
-                for t in group.similar_transactions[:10]
-            ])
+            transactions = group.similar_transactions
+            count = len(transactions)
 
-            if len(group.similar_transactions) > 10:
-                transaction_list += f"\n... and {len(group.similar_transactions) - 10} more"
+            dialog = tk.Toplevel(self)
+            dialog.title("Categorized Transactions")
+            dialog.geometry("700x400")
+            dialog.transient(self)
+            dialog.resizable(True, True)
 
-            from tkinter import messagebox
-            messagebox.showinfo(
-                "Category Applied",
-                f"Category was applied to these similar transactions:\n\n{transaction_list}"
-            )
+            # Header
+            header_text = f"{count} transaction(s) categorized as '{category_name}'" if category_name else f"{count} transaction(s) categorized"
+            header = ttk.Label(dialog, text=header_text, font=("TkDefaultFont", 11, "bold"))
+            header.pack(padx=15, pady=(12, 8), anchor="w")
+
+            # Treeview with scrollbar
+            tree_frame = ttk.Frame(dialog)
+            tree_frame.pack(fill="both", expand=True, padx=15, pady=(0, 8))
+
+            columns = ("id", "date", "type", "description", "amount")
+            tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=15)
+
+            tree.heading("id", text="ID")
+            tree.heading("date", text="Date")
+            tree.heading("type", text="Type")
+            tree.heading("description", text="Description")
+            tree.heading("amount", text="Amount")
+
+            tree.column("id", width=50, minwidth=40)
+            tree.column("date", width=90, minwidth=80)
+            tree.column("type", width=80, minwidth=60)
+            tree.column("description", width=300, minwidth=150)
+            tree.column("amount", width=100, minwidth=80, anchor="e")
+
+            scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=tree.yview)
+            tree.configure(yscrollcommand=scrollbar.set)
+
+            tree.pack(side="left", fill="both", expand=True)
+            scrollbar.pack(side="right", fill="y")
+
+            # Populate rows
+            for t in transactions:
+                tid = t.get('id', '')
+                raw_date = t.get('date', '')
+                # Format date as DD/MM/YYYY if possible
+                date_str = raw_date
+                if raw_date:
+                    try:
+                        from datetime import datetime as dt
+                        for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S"):
+                            try:
+                                parsed = dt.strptime(str(raw_date).split(' ')[0] if ' ' in str(raw_date) else str(raw_date), fmt)
+                                date_str = parsed.strftime("%d/%m/%Y")
+                                break
+                            except ValueError:
+                                continue
+                    except Exception:
+                        pass
+                ttype = t.get('type', '')
+                desc = t.get('description', 'Unknown')
+                amount = t.get('amount', 0)
+                try:
+                    amount_str = f"₹ {float(amount):,.2f}"
+                except (ValueError, TypeError):
+                    amount_str = str(amount)
+
+                tree.insert("", "end", values=(tid, date_str, ttype, desc, amount_str))
+
+            # Close button
+            btn_frame = ttk.Frame(dialog)
+            btn_frame.pack(fill="x", padx=15, pady=(0, 12))
+            close_btn = ttk.Button(btn_frame, text="Close", command=dialog.destroy, width=10)
+            close_btn.pack(side="right")
+
         except Exception as e:
             print(f"Error showing applied transactions: {e}")
+            import traceback
+            traceback.print_exc()
 
     def _undo_category_application(self, group, source_transaction_id):
         """Undo category application to similar transactions"""

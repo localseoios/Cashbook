@@ -1,5 +1,22 @@
 # Cashbook Application Update Log
 
+## February 19, 2026 - Version 3.48.0 - Toast UI & Review Dialog Fix (#26, #27)
+
+### Toast Notification (notification_system.py)
+- **Explicit colors**: Replaced `ttk.Frame(bootstyle=...)` with `tk.Frame`/`tk.Label`/`tk.Button` using explicit `bg`/`fg` colors for reliable rendering on macOS.
+- **Two-row layout**: Message on top row, buttons on bottom row — no more cramped single-line layout.
+- **Flat styled buttons**: Action button uses slightly darker shade with `relief="solid"`, dismiss button is a clean text button. No more garish green solid blocks.
+- **Better sizing**: Font bumped to 11pt, `wraplength` increased to 440, minimum toast width 500px, minimum height 80px.
+
+### Review Categorized Transactions Dialog (company_frame.py)
+- **Proper table dialog**: Replaced `messagebox.showinfo` with `tk.Toplevel` dialog (700×400, resizable, transient).
+- **Full transaction details**: `ttk.Treeview` with ID, Date, Type, Description, Amount columns instead of just "Type - Amount".
+- **All transactions shown**: Removed 10-item limit — shows all affected transactions with scrollbar.
+- **Category name in header**: Dialog header shows "{count} transactions categorized as '{category}'" with category name passed from toast callback.
+- **Formatted data**: Dates as DD/MM/YYYY, amounts with ₹ currency symbol.
+
+---
+
 ## February 19, 2026 - Version 3.47.0 - Workflow & Engine Fixes (18 Issues)
 
 ### Rules Engine

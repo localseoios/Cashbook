@@ -56,48 +56,80 @@ class ToastNotification:
         self.toast.overrideredirect(True)  # No window decorations
         self.toast.attributes('-topmost', True)  # Always on top
 
-        # Main frame with rounded corners effect
-        self.main_frame = ttk.Frame(self.toast, bootstyle=style)
-        self.main_frame.pack(fill="both", expand=True, padx=2, pady=2)
+        bg_color = colors['bg']
+        fg_color = colors['fg']
+        # Slightly darker shade for button backgrounds
+        btn_bg = {
+            'info': '#2980b9', 'success': '#27ae60',
+            'warning': '#e67e22', 'danger': '#c0392b'
+        }.get(style, '#2980b9')
 
-        # Content frame
-        content_frame = ttk.Frame(self.main_frame)
-        content_frame.pack(fill="both", expand=True, padx=15, pady=12)
+        # Configure toast background
+        self.toast.configure(bg=bg_color)
 
-        # Message label
-        message_label = ttk.Label(
-            content_frame,
+        # Main container with padding
+        self.main_frame = tk.Frame(self.toast, bg=bg_color)
+        self.main_frame.pack(fill="both", expand=True, padx=16, pady=12)
+
+        # Row 1: Message
+        message_label = tk.Label(
+            self.main_frame,
             text=message,
-            font=("TkDefaultFont", 10),
-            wraplength=350,
-            justify="left"
+            font=("TkDefaultFont", 11),
+            wraplength=440,
+            justify="left",
+            anchor="w",
+            bg=bg_color,
+            fg=fg_color
         )
-        message_label.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        message_label.pack(fill="x", pady=(0, 10))
 
-        # Buttons frame
-        button_frame = ttk.Frame(content_frame)
-        button_frame.pack(side="right")
+        # Row 2: Buttons right-aligned
+        button_frame = tk.Frame(self.main_frame, bg=bg_color)
+        button_frame.pack(fill="x")
 
-        # Action button
+        # Action button (styled with border for visibility)
         if action_text and action_callback:
-            action_btn = ttk.Button(
+            action_btn = tk.Button(
                 button_frame,
                 text=action_text,
                 command=self._on_action_clicked,
-                bootstyle=f"{style}-outline",
-                width=12
+                relief="solid",
+                bd=1,
+                bg=btn_bg,
+                fg=fg_color,
+                activebackground=bg_color,
+                activeforeground=fg_color,
+                font=("TkDefaultFont", 10, "bold"),
+                padx=14,
+                pady=4,
+                cursor="hand2",
+                highlightthickness=0
             )
-            action_btn.pack(side="left", padx=2)
+            action_btn.pack(side="right", padx=(6, 0))
 
         # Dismiss button
-        dismiss_btn = ttk.Button(
+        dismiss_btn = tk.Button(
             button_frame,
-            text=dismiss_text,
+            text="Dismiss",
             command=self.dismiss,
-            bootstyle=f"{style}-outline",
-            width=8
+            relief="solid",
+            bd=1,
+            bg=bg_color,
+            fg=fg_color,
+            activebackground=btn_bg,
+            activeforeground=fg_color,
+            font=("TkDefaultFont", 9),
+            padx=10,
+            pady=3,
+            cursor="hand2",
+            highlightthickness=0
         )
-        dismiss_btn.pack(side="left", padx=2)
+        dismiss_btn.pack(side="right")
+
+        # Force minimum size
+        self.toast.update_idletasks()
+        self.toast.geometry(f"500x{max(self.toast.winfo_reqheight(), 80)}")
 
         # Position at bottom-right
         self._position_toast()
