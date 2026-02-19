@@ -1,5 +1,16 @@
 # Cashbook Application Update Log
 
+## February 19, 2026 - Version 3.46.1 - Runtime Fixes & Similarity Engine
+
+### Bug Fixes
+- **Similarity engine type-aware matching**: Auto-categorization now filters by transaction type (income/expense). Categorizing an income "Visa" no longer incorrectly applies the same category to expense "Visa" transactions.
+- **notification_badge AttributeError**: Added `hasattr` guard in `update_notification_badge()` to prevent crash when badge widget is not yet initialized.
+- **Missing `time` import**: Fixed `NameError: name 'time' is not defined` during QIF import caused by missing import in `_import_continue()`.
+- **GST index wrong table**: Fixed `idx_transactions_gst_percentage` index targeting `transactions` table instead of `categories` table where `gst_percentage` column actually exists.
+- **Transaction table pagination**: Removed 100-transaction page limit so all transactions load in the table view.
+
+---
+
 ## February 19, 2026 - Version 3.46.0 - Complete GitHub Issues Resolution (#14-#25)
 
 ### 🔒 Security

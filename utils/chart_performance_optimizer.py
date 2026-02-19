@@ -61,8 +61,8 @@ class ChartPerformanceOptimizer:
                 'reason': 'Composite index for category reports (date + category + type)'
             },
             {
-                'name': 'idx_transactions_gst_percentage',
-                'table': 'transactions',
+                'name': 'idx_categories_gst_percentage',
+                'table': 'categories',
                 'columns': '(gst_percentage)',
                 'reason': 'GST summary chart filtering'
             }

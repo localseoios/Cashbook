@@ -107,11 +107,16 @@ class SimilarityDetectionEngine:
                             desc2: str, type2: str, amount2: float) -> float:
         """Calculate similarity score between two transactions with stricter matching"""
 
+        # CRITICAL: Transactions of different types must NOT be grouped together
+        # e.g., income "Visa" and expense "Visa" are completely different transactions
+        type1_clean = self._clean_text(type1)
+        type2_clean = self._clean_text(type2)
+        if type1_clean and type2_clean and type1_clean != type2_clean:
+            return 0.0
+
         # Clean and normalize text
         desc1_clean = self._clean_text(desc1)
         desc2_clean = self._clean_text(desc2)
-        type1_clean = self._clean_text(type1)
-        type2_clean = self._clean_text(type2)
 
         # If descriptions are too short, require exact match
         if len(desc1_clean) < 5 or len(desc2_clean) < 5:

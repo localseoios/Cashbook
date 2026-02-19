@@ -1655,6 +1655,7 @@ class ImportFrame(ResponsiveFrame):
 
     def _import_continue(self, clean_transactions, duplicate_report, account_id):
         """Continue the import process on the main thread after duplicate detection"""
+        import time
         import_start_time = getattr(self, '_import_start_time', None)
         try:
 

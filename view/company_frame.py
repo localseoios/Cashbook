@@ -590,6 +590,9 @@ class CompanyFrame(ResponsiveFrame):
         === PHASE 4: Added scanning indicator ===
         """
         try:
+            if not hasattr(self, 'notification_badge'):
+                return
+
             count = self.notification_manager.get_unread_count()
 
             if scanning:
@@ -1315,43 +1318,25 @@ class CompanyFrame(ResponsiveFrame):
 
 
     def load_transactions_optimized(self):
-        """Load transactions with pagination for better performance"""
+        """Load all transactions into the tree"""
         try:
-            # Get total count first
-            self.total_transactions = len(self.transaction_manager.get_transactions())
+            # Clear existing items
+            for item in self.tree.get_children():
+                self.tree.delete(item)
 
-            # Load first page
-            self.current_page = 0
-            self.load_transactions_page(0)
+            # Get ALL transactions and populate
+            all_transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
+            self.total_transactions = len(all_transactions)
+
+            # Load all transactions into tree
+            self.populate_tree_with_transactions(all_transactions, 0)
 
             # Update status
-            self.status_var.set(f"Loaded {min(self.transactions_per_page, self.total_transactions)} of {self.total_transactions} transactions")
+            self.status_var.set(f"Showing {self.total_transactions} transactions")
 
         except Exception as e:
             print(f"Error in optimized loading: {e}")
             self.load_transactions()  # Fallback
-
-    def load_transactions_page(self, page):
-        """Load a specific page of transactions"""
-        try:
-            # Calculate offset
-            offset = page * self.transactions_per_page
-
-            # Get transactions for this page
-            all_transactions = self.transaction_manager.get_transactions()
-            page_transactions = all_transactions[offset:offset + self.transactions_per_page]
-
-            # Clear existing items if loading first page
-            if page == 0:
-                for item in self.tree.get_children():
-                    self.tree.delete(item)
-
-
-            # Load transactions into tree
-            self.populate_tree_with_transactions(page_transactions, offset)
-
-        except Exception as e:
-            print(f"Error loading page {page}: {e}")
 
     def load_transactions(self):
         """Load transactions from the database (original method for compatibility)"""
@@ -2260,7 +2245,11 @@ class CompanyFrame(ResponsiveFrame):
             if matching:
                 # Update dropdown with matching categories and auto-open
                 self.edit_widget['values'] = matching
-                self.edit_widget.event_generate('<Down>')  # Auto-open dropdown
+                try:
+                    if self.edit_widget.winfo_exists():
+                        self.edit_widget.event_generate('<Down>')  # Auto-open dropdown
+                except Exception:
+                    pass  # Widget was destroyed before callback fired
             else:
                 # No matches, show all categories
                 self.edit_widget['values'] = self._cached_categories_flat
