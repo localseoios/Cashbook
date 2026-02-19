@@ -1791,26 +1791,16 @@ class ImportFrame(ResponsiveFrame):
                         description=description,
                         category_id=None,  # Use None for uncategorized
                         type_name=actual_type,
-                        import_hash=import_hash
+                        import_hash=import_hash,
+                        skip_auto_categorize=True
                     )
 
                     # If we have a QIF reference type, store it in bank_reference for display
                     if qif_ref_type and transaction_id:
-                        conn = None
                         try:
-                            import sqlite3
-                            conn = sqlite3.connect(self.db_path, timeout=30)
-                            cursor = conn.cursor()
-                            cursor.execute(
-                                "UPDATE transactions SET bank_reference = ? WHERE id = ?",
-                                (qif_ref_type, transaction_id)
-                            )
-                            conn.commit()
+                            self.transaction_manager.update_transaction_reference(transaction_id, qif_ref_type)
                         except Exception as e:
                             print(f"Error updating bank_reference: {e}")
-                        finally:
-                            if conn:
-                                conn.close()
 
                     imported_count += 1
 

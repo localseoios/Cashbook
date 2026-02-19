@@ -1,5 +1,43 @@
 # Cashbook Application Update Log
 
+## February 19, 2026 - Version 3.47.0 - Workflow & Engine Fixes (18 Issues)
+
+### Rules Engine
+- **match_field column**: Rules now support targeting `description`, `type`, or `both` fields instead of always testing both with fallback.
+- **Wildcard matching**: `*` in non-regex patterns now correctly converts to `.*` regex (e.g., `Bank*` matches "Bank Deposit", "Bankwest").
+- **Apply All Rules**: New bulk method applies all rules to uncategorized transactions in one pass. Accessible from right-click context menu.
+- **Default priority 50**: New rules default to priority 50 instead of 0.
+
+### Categorization & Similarity
+- **Singleton removed from SmartCategorizationManager**: Removed broken `__new__`/`_initialized` singleton. The per-db-path factory function already handles instance management correctly.
+- **Similarity engine amount pre-filter removed**: The `±50%` amount SQL filter broke matching for zero/negative amounts and was only 10% weight. Now loads all categorized candidates.
+- **Description length threshold increased**: Raised quick-rejection from `>20` to `>50` chars difference to avoid false rejections on longer descriptions.
+- **Dead code removed**: Deleted unused `_calculate_pattern_similarity()` from `SimilarityDetectionEngine`.
+
+### Import
+- **Skip per-transaction auto-categorize**: Import loop now passes `skip_auto_categorize=True`, preventing dialog spam during bulk imports. Background scan runs after import completes.
+- **bank_reference via model**: Replaced raw `sqlite3.connect` in import_frame with `transaction_manager.update_transaction_reference()`.
+
+### GST
+- **No more DROP VIEW**: `_ensure_gst_view()` no longer drops and recreates the view on every call. Uses `CREATE VIEW IF NOT EXISTS` with a class-level flag to skip repeated calls.
+- **Removed duplicate view method**: `GSTReturnReport` now delegates to `gst_manager._ensure_gst_view()` instead of maintaining its own copy.
+
+### UI (CompanyFrame)
+- **Search debounce**: Typing in search box now waits 300ms before filtering, eliminating per-keystroke flicker.
+- **Context menu created once**: Moved from `on_selection_change()` (called every click) to `create_widgets()` (called once). Prevents menu object accumulation.
+- **SQL-level filtering**: Date range, account, and type filters now pushed to `get_transactions()` SQL query instead of fetching all rows and filtering in Python.
+- **Dead pagination vars removed**: Removed unused `transactions_per_page`, `current_page`, `total_transactions`, `cached_transactions`.
+- **match_field dropdown**: Rule creation dialog now includes a "Match Against" combobox (description/type/both).
+- **Pre-loaded split details**: Split transaction details fetched in bulk before tree population instead of per-row DB queries.
+
+### Thread Safety
+- **Dialog lock**: `ServiceManager._dialog_open` flag now protected by `threading.Lock()` to prevent race conditions in categorization suggestion callbacks.
+
+### CI/CD
+- **build-windows.yml modernized**: Removed hardcoded version strings — now reads from `version_info.py` dynamically. Removed reference to deleted `controller/` directory. Pinned `softprops/action-gh-release` to `v2`. Fixed release notes path. File host uploads use dynamic version in filenames.
+
+---
+
 ## February 19, 2026 - Version 3.46.1 - Runtime Fixes & Similarity Engine
 
 ### Bug Fixes

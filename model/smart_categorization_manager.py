@@ -58,20 +58,6 @@ class SmartCategorizationManager:
     - Track categorization state
     """
 
-    _instance = None
-    _lock = threading.Lock()
-
-    def __new__(cls, db_path: str = None):
-        """Singleton pattern"""
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    if db_path is None:
-                        raise ValueError("db_path required for first initialization")
-                    cls._instance = super().__new__(cls)
-                    cls._instance._initialized = False
-        return cls._instance
-
     def __init__(self, db_path: str):
         """
         Initialize smart categorization manager.
@@ -79,10 +65,6 @@ class SmartCategorizationManager:
         Args:
             db_path: Path to company database
         """
-        if self._initialized:
-            return
-
-        self._initialized = True
         self.db_path = db_path
         self.similarity_engine = OptimizedSimilarityEngine(db_path)
         self.rules_engine = RulesEngine(db_path)

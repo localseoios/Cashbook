@@ -236,49 +236,7 @@ class SimilarityDetectionEngine:
             return 0.0
 
         return jaccard_score
-    
-    def _calculate_pattern_similarity(self, text1: str, text2: str) -> float:
-        """Calculate pattern-based similarity"""
-        
-        # Extract meaningful words (remove common words)
-        common_words = {'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by'}
-        
-        words1 = set(re.findall(r'\b\w+\b', text1.lower())) - common_words
-        words2 = set(re.findall(r'\b\w+\b', text2.lower())) - common_words
-        
-        if not words1 or not words2:
-            return 0.0
-        
-        # Calculate Jaccard similarity
-        intersection = len(words1.intersection(words2))
-        union = len(words1.union(words2))
-        
-        if union == 0:
-            return 0.0
-        
-        jaccard_score = intersection / union
-        
-        # Check for common patterns (prefixes, suffixes)
-        pattern_bonus = 0.0
-        
-        # Common prefix check
-        for i in range(min(len(text1), len(text2))):
-            if text1[i] != text2[i]:
-                break
-            if i >= 3:  # At least 4 character prefix
-                pattern_bonus += 0.1
-                break
-        
-        # Common suffix check
-        for i in range(1, min(len(text1), len(text2)) + 1):
-            if text1[-i] != text2[-i]:
-                break
-            if i >= 3:  # At least 4 character suffix
-                pattern_bonus += 0.1
-                break
-        
-        return min(1.0, jaccard_score + pattern_bonus)
-    
+
     def group_similar_transactions(self, transactions: List[Dict]) -> Dict[str, List[Dict]]:
         """
         Group transactions by similarity.

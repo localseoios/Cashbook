@@ -19,6 +19,20 @@ jobs:
       with:
         python-version: '3.11'
 
+    - name: Extract version from version_info.py
+      id: version
+      run: |
+        import re, pathlib, os
+        content = pathlib.Path("version_info.py").read_text()
+        major = re.search(r"VERSION_MAJOR\s*=\s*(\d+)", content).group(1)
+        minor = re.search(r"VERSION_MINOR\s*=\s*(\d+)", content).group(1)
+        patch = re.search(r"VERSION_PATCH\s*=\s*(\d+)", content).group(1)
+        version = f"{major}.{minor}.{patch}"
+        print(f"Detected version: {version}")
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"version={version}\n")
+      shell: python
+
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
@@ -45,7 +59,6 @@ jobs:
         echo "=== Application Modules ==="
         if (Test-Path "model") { echo "OK: model/" } else { echo "MISSING: model/"; exit 1 }
         if (Test-Path "view") { echo "OK: view/" } else { echo "MISSING: view/"; exit 1 }
-        if (Test-Path "controller") { echo "OK: controller/" } else { echo "MISSING: controller/"; exit 1 }
         if (Test-Path "utils") { echo "OK: utils/" } else { echo "MISSING: utils/"; exit 1 }
         echo "=== Build Files ==="
         if (Test-Path "setup_files/cashbook.spec") { echo "OK: cashbook.spec" } else { echo "MISSING: cashbook.spec"; exit 1 }
@@ -79,6 +92,8 @@ jobs:
       shell: pwsh
 
     - name: Create Release Package
+      env:
+        APP_VERSION: ${{ steps.version.outputs.version }}
       run: |
         mkdir release
 
@@ -87,15 +102,15 @@ jobs:
 
         REM Copy database files
         copy users.db release\
-        copy settings.db release\
-        copy admin_settings.db release\
-        copy qif_patterns.db release\
+        if exist settings.db copy settings.db release\
+        if exist admin_settings.db copy admin_settings.db release\
+        if exist qif_patterns.db copy qif_patterns.db release\
 
         REM Copy resources folder (icons, images, etc.)
         xcopy /E /I /Y resources release\resources
 
-        REM Copy release notes (if exists)
-        if exist setup_files\RELEASE_NOTES_v3.43.3.md copy setup_files\RELEASE_NOTES_v3.43.3.md release\RELEASE_NOTES.md
+        REM Copy release notes (latest available)
+        if exist CHANGELOG.md copy CHANGELOG.md release\CHANGELOG.md
 
         REM Copy README from setup_files (if exists)
         if exist setup_files\README_RELEASE.txt copy setup_files\README_RELEASE.txt release\README.txt
@@ -105,7 +120,7 @@ jobs:
         echo start "" "%%~dp0Cashbook.exe" >> release\Launch_Cashbook.bat
 
         REM Create build summary
-        echo Cashbook v3.43.3 Build Summary > release\BUILD_SUMMARY.txt
+        echo Cashbook v%APP_VERSION% Build Summary > release\BUILD_SUMMARY.txt
         echo Build Date: %DATE% >> release\BUILD_SUMMARY.txt
         echo Platform: Windows x64 >> release\BUILD_SUMMARY.txt
 
@@ -115,43 +130,31 @@ jobs:
       shell: cmd
 
     - name: Create ZIP file
+      env:
+        APP_VERSION: ${{ steps.version.outputs.version }}
       run: |
-        powershell Compress-Archive -Path release\* -DestinationPath Cashbook-Windows-v3.43.3.zip
-        dir Cashbook-Windows-v3.43.3.zip
-      shell: cmd
+        $zipName = "Cashbook-Windows-v${env:APP_VERSION}.zip"
+        Compress-Archive -Path release\* -DestinationPath $zipName
+        echo "zip_name=$zipName" >> $env:GITHUB_OUTPUT
+        dir $zipName
+      shell: pwsh
+      id: zip
 
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Cashbook-Windows-v3.43.3
-        path: Cashbook-Windows-v3.43.3.zip
+        name: Cashbook-Windows-v${{ steps.version.outputs.version }}
+        path: Cashbook-Windows-v${{ steps.version.outputs.version }}.zip
         retention-days: 30
 
     - name: Create GitHub Release
       if: startsWith(github.ref, 'refs/tags/')
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v2
       with:
-        files: Cashbook-Windows-v3.43.3.zip
-        name: Cashbook v3.43.3
+        files: Cashbook-Windows-v${{ steps.version.outputs.version }}.zip
+        name: Cashbook v${{ steps.version.outputs.version }}
         body: |
-          ## Cashbook v3.43.3 - Smart Categorization Complete
-
-          ### What's New
-          - ✅ **Smart Categorization Frame** - Integrated frame-based UI (not separate window)
-          - ✅ **All 25 Groups Displayed** - Navigate through all detected similarity groups
-          - ✅ **Transaction Type Column** - Shows Income/Expense for easy categorization
-          - ✅ **Remove Transactions** - Right-click (or Ctrl+Click on Mac) to remove from group
-          - ✅ **Advanced Category Selection** - Searchable, grouped (Income/Expense/Balance Sheet), white background
-          - ✅ **Fuzzy Search** - Type to filter categories in real-time
-          - ✅ **Perfect Alignment** - Description left-aligned, amounts right-aligned
-          - ✅ **Mac Compatibility** - Context menus work with Ctrl+Click on macOS
-          - ✅ **Cross-Platform** - Tested on Windows, Linux, and macOS
-
-          ### Technical Highlights
-          - Frame-based architecture using main_app.add_screen() pattern
-          - Treeview column alignment via string padding (Tkinter limitation workaround)
-          - Multi-layer combobox styling to override ttkbootstrap dark theme
-          - Platform-specific mouse event bindings (Button-2, Button-3, Ctrl+Click)
+          ## Cashbook v${{ steps.version.outputs.version }}
 
           ### Installation
           1. Download and extract the ZIP file
@@ -162,7 +165,7 @@ jobs:
           - `Cashbook.exe` - Main application
           - `resources/` - Icons and images
           - `*.db` - Database files
-          - `RELEASE_NOTES.md` - Full release notes (if available)
+          - `CHANGELOG.md` - Full change history
 
           See CHANGELOG.md for full technical details.
         draft: false
@@ -171,25 +174,27 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Upload to file hosts for client sharing
+      env:
+        APP_VERSION: ${{ steps.version.outputs.version }}
       run: |
-        echo "## 📦 Client Download Links" >> $GITHUB_STEP_SUMMARY
+        ZIP_NAME="Cashbook-Windows-v${APP_VERSION}.zip"
+        echo "## Client Download Links" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
 
         # Upload to Gofile (no account needed, 10 days retention)
         echo "Uploading to Gofile..."
-        GOFILE_SERVER=$(curl -s https://api.gofile.io/servers | python -c "import sys,json; print(json.load(sys.stdin)['data']['servers'][0]['name'])")
-        GOFILE_RESPONSE=$(curl -s -F "file=@Cashbook-Windows-v3.43.3.zip" "https://${GOFILE_SERVER}.gofile.io/contents/uploadfile")
-        GOFILE_URL=$(echo "$GOFILE_RESPONSE" | python -c "import sys,json; print(json.load(sys.stdin)['data']['downloadPage'])")
+        GOFILE_RESPONSE=$(curl -s -F "file=@${ZIP_NAME}" "https://store1.gofile.io/contents/uploadfile" || true)
+        GOFILE_URL=$(echo "$GOFILE_RESPONSE" | python -c "import sys,json; d=json.load(sys.stdin); print(d.get('data',{}).get('downloadPage','upload failed'))" 2>/dev/null || echo "upload failed")
         echo "**Gofile (10 days):** $GOFILE_URL" >> $GITHUB_STEP_SUMMARY
 
         # Upload to Litterbox (no account needed, 72 hours retention)
         echo "Uploading to Litterbox..."
-        LITTERBOX_URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@Cashbook-Windows-v3.43.3.zip" https://litterbox.catbox.moe/resources/internals/api.php)
+        LITTERBOX_URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@${ZIP_NAME}" https://litterbox.catbox.moe/resources/internals/api.php || echo "upload failed")
         echo "**Litterbox (72 hours):** $LITTERBOX_URL" >> $GITHUB_STEP_SUMMARY
 
         # Upload to 0x0.st (no account needed, 30+ days retention)
         echo "Uploading to 0x0.st..."
-        OXO_URL=$(curl -s -F "file=@Cashbook-Windows-v3.43.3.zip" https://0x0.st)
+        OXO_URL=$(curl -s -F "file=@${ZIP_NAME}" https://0x0.st || echo "upload failed")
         echo "**0x0.st (30+ days):** $OXO_URL" >> $GITHUB_STEP_SUMMARY
 
         echo "" >> $GITHUB_STEP_SUMMARY

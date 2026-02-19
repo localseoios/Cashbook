@@ -3,6 +3,8 @@ Service Manager for managing global services like auto-categorization.
 Provides a centralized way to access services across the application.
 """
 
+import threading
+
 from model.auto_categorization_service import AutoCategorizationService
 # NOTE: CategorizationSuggestionDialog is lazy-imported to avoid PyInstaller issues
 
@@ -30,6 +32,7 @@ class ServiceManager:
             self._db_path = None
             self._main_window = None
             self._dialog_open = False  # Prevent multiple dialogs
+            self._dialog_lock = threading.Lock()
             self._suggestion_queue = []  # Queue for pending suggestions
     
     def initialize(self, db_path, main_window=None):
@@ -56,13 +59,14 @@ class ServiceManager:
         if not self._main_window:
             return
 
-        # CRITICAL: If dialog is already open, queue this suggestion for later
-        if self._dialog_open:
-            self._suggestion_queue.append(suggestion_data)
-            return
+        with self._dialog_lock:
+            # CRITICAL: If dialog is already open, queue this suggestion for later
+            if self._dialog_open:
+                self._suggestion_queue.append(suggestion_data)
+                return
 
-        # Mark dialog as being prepared
-        self._dialog_open = True
+            # Mark dialog as being prepared
+            self._dialog_open = True
 
         # PERFORMANCE OPTIMIZATION: Show progress dialog first, then prepare data
         # This gives user immediate feedback instead of frozen UI
@@ -129,7 +133,8 @@ class ServiceManager:
                     pass
         finally:
             # Always reset flag, even if error occurs
-            self._dialog_open = False
+            with self._dialog_lock:
+                self._dialog_open = False
 
             # Process next suggestion in queue if any
             self._process_next_suggestion()
@@ -164,7 +169,8 @@ class ServiceManager:
             import traceback
             traceback.print_exc()
         finally:
-            self._dialog_open = False
+            with self._dialog_lock:
+                self._dialog_open = False
             self._process_next_suggestion()
     
     def _process_next_suggestion(self):

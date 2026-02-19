@@ -53,20 +53,15 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
             target_desc = str(target_transaction.get('description', '')).strip()
             target_amount = float(target_transaction.get('amount', 0))
 
-            # OPTIMIZATION 1: Pre-filter by amount range (±50%)
-            amount_min = target_amount * 0.5 if target_amount > 0 else 0
-            amount_max = target_amount * 1.5 if target_amount > 0 else float('inf')
-
-            # OPTIMIZATION 2: Only load categorized transactions (learning examples)
+            # Only load categorized transactions (learning examples)
             # and limit to recent transactions for better relevance
             query = """
                 SELECT t.*, c.name as category_name
                 FROM transactions t
                 LEFT JOIN categories c ON t.category_id = c.id
                 WHERE t.category_id IS NOT NULL
-                AND t.amount BETWEEN ? AND ?
             """
-            params = [amount_min, amount_max]
+            params = []
 
             if target_id:
                 query += " AND t.id != ?"
@@ -76,8 +71,7 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
             params.append(max_candidates)
 
             logger.db_logger.debug(
-                f"Loading candidates: amount range {amount_min:.2f} to {amount_max:.2f}, "
-                f"limit {max_candidates}"
+                f"Loading candidates: limit {max_candidates}"
             )
 
             cursor.execute(query, params)
@@ -100,7 +94,7 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
                 cand_desc_clean = self._get_cached_clean_text(cand_desc)
 
                 # Quick rejection: if cleaned descriptions differ too much in length
-                if abs(len(target_desc_clean) - len(cand_desc_clean)) > 20:
+                if abs(len(target_desc_clean) - len(cand_desc_clean)) > 50:
                     continue
 
                 similarity_score = self._calculate_similarity(
@@ -215,7 +209,7 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
 
                 # Quick check: description length difference
                 other_desc = str(other_transaction.get('description', '')).strip()
-                if abs(len(target_desc) - len(other_desc)) > 20:
+                if abs(len(target_desc) - len(other_desc)) > 50:
                     continue
 
                 # Calculate similarity

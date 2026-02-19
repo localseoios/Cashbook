@@ -46,11 +46,8 @@ class CompanyFrame(ResponsiveFrame):
         self.search_panel_visible = False
         self.filter_panel_visible = False
 
-        # Performance optimization variables
-        self.transactions_per_page = 100  # Load transactions in batches
-        self.current_page = 0
-        self.total_transactions = 0
-        self.cached_transactions = []
+        # Debounce timer for search
+        self._search_after_id = None
 
         # Initialize status variable early to prevent errors
         self.status_var = tk.StringVar(value="Ready")
@@ -869,7 +866,7 @@ class CompanyFrame(ResponsiveFrame):
         search_label.pack(side="left", padx=5)
 
         self.search_var = tk.StringVar()
-        self.search_var.trace_add("write", lambda *_: self.filter_transactions())
+        self.search_var.trace_add("write", lambda *_: self._debounced_filter())
 
         search_entry = ttk.Entry(self.search_frame, textvariable=self.search_var)
         search_entry.pack(side="left", padx=5, fill="x", expand=True)
@@ -1108,6 +1105,39 @@ class CompanyFrame(ResponsiveFrame):
         self.tree.bind("<Control-a>", lambda _: self.select_all_transactions())
         self.tree.bind("<Delete>", lambda _: self.delete_selected_transactions())
 
+        # Context menu (created once in create_widgets, not per selection change)
+        self.context_menu = tk.Menu(self, tearoff=0)
+        self.context_menu.add_command(label="Edit Transaction", command=self.edit_transaction)
+        self.context_menu.add_command(label="Split Transaction", command=self.split_transaction)
+        self.context_menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X")
+        self.context_menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
+        self.context_menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V")
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="Insert Line", command=self.insert_line)
+        self.context_menu.add_command(label="Delete Line", command=self.delete_transaction)
+        self.context_menu.add_command(label="Undo Line", command=self.undo_line)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
+        self.context_menu.add_command(label="Delete Selected", command=self.delete_selected_transactions, accelerator="Delete")
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="Spell Check", command=self.spell_check)
+        self.context_menu.add_command(label="Sort A - Z", command=self.sort_transactions)
+        self.context_menu.add_command(label="Find", command=self.find_transaction, accelerator="Ctrl+F")
+        self.context_menu.add_command(label="Merge With", command=self.merge_transactions)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+
+        # Bind right-click to show context menu (cross-platform)
+        self.tree.bind("<Button-3>", self.show_context_menu)
+        self.tree.bind("<Button-2>", self.show_context_menu)
+        self.tree.bind("<Control-Button-1>", self.show_context_menu)
+
+        # Double-click for inline editing
+        self.tree.bind("<Double-1>", self.start_inline_edit)
+        self.tree.bind("<Return>", self.start_inline_edit)
+
         # Configure selection styling
         self.tree.tag_configure("selected_highlight", background="#e6f2ff", foreground="#000000")
 
@@ -1268,53 +1298,6 @@ class CompanyFrame(ResponsiveFrame):
         except Exception as e:
             print(f"Error in selection change: {e}")
 
-        # Add right-click context menu with icons
-        self.context_menu = tk.Menu(self, tearoff=0)
-
-        # Transaction operations
-        self.context_menu.add_command(label="Edit Transaction", command=self.edit_transaction)
-        self.context_menu.add_command(label="Split Transaction", command=self.split_transaction)
-        self.context_menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
-        self.context_menu.add_separator()
-
-        # Edit options
-        self.context_menu.add_command(label="Cut", command=self.cut_transaction,
-                                     accelerator="Ctrl+X")
-        self.context_menu.add_command(label="Copy", command=self.copy_transaction,
-                                     accelerator="Ctrl+C")
-        self.context_menu.add_command(label="Paste", command=self.paste_transaction,
-                                     accelerator="Ctrl+V")
-        self.context_menu.add_separator()
-
-        # Row operations
-        self.context_menu.add_command(label="Insert Line", command=self.insert_line)
-        self.context_menu.add_command(label="Delete Line", command=self.delete_transaction)
-        self.context_menu.add_command(label="Undo Line", command=self.undo_line)
-        self.context_menu.add_separator()
-
-        # Bulk operations
-        self.context_menu.add_command(label="Select All", command=self.select_all_transactions,
-                                     accelerator="Ctrl+A")
-        self.context_menu.add_command(label="Delete Selected", command=self.delete_selected_transactions,
-                                     accelerator="Delete")
-        self.context_menu.add_separator()
-
-        # Additional options
-        self.context_menu.add_command(label="Spell Check", command=self.spell_check)
-        self.context_menu.add_command(label="Sort A - Z", command=self.sort_transactions)
-        self.context_menu.add_command(label="Find", command=self.find_transaction,
-                                     accelerator="Ctrl+F")
-        self.context_menu.add_command(label="Merge With", command=self.merge_transactions)
-
-        # Bind right-click to show context menu (cross-platform)
-        self.tree.bind("<Button-3>", self.show_context_menu)  # Windows/Linux
-        self.tree.bind("<Button-2>", self.show_context_menu)  # Mac right-click
-        self.tree.bind("<Control-Button-1>", self.show_context_menu)  # Mac control-click
-
-        # Double-click for inline editing
-        self.tree.bind("<Double-1>", self.start_inline_edit)
-        self.tree.bind("<Return>", self.start_inline_edit)  # Enter key for editing
-
 
 
     def load_transactions_optimized(self):
@@ -1326,13 +1309,12 @@ class CompanyFrame(ResponsiveFrame):
 
             # Get ALL transactions and populate
             all_transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
-            self.total_transactions = len(all_transactions)
 
             # Load all transactions into tree
             self.populate_tree_with_transactions(all_transactions, 0)
 
             # Update status
-            self.status_var.set(f"Showing {self.total_transactions} transactions")
+            self.status_var.set(f"Showing {len(all_transactions)} transactions")
 
         except Exception as e:
             print(f"Error in optimized loading: {e}")
@@ -1389,6 +1371,23 @@ class CompanyFrame(ResponsiveFrame):
             # Batch insert for better performance
             items_to_insert = []
 
+            # Pre-load split details for all split transactions to avoid per-row DB queries
+            split_details_cache = {}
+            split_transaction_ids = [
+                t['id'] for t in display_transactions
+                if "(SPLIT)" in t.get('description', '') or t.get('description', '').startswith("Split:")
+            ]
+            if split_transaction_ids:
+                try:
+                    from model.split_transaction import SplitTransaction
+                    split_model = SplitTransaction(self.transaction_manager.db_path)
+                    for tid in split_transaction_ids:
+                        splits = split_model.get_transaction_splits(tid)
+                        if splits:
+                            split_details_cache[tid] = splits
+                except Exception as e:
+                    print(f"Error pre-loading split details: {e}")
+
             for i, transaction in enumerate(display_transactions):
                 # Determine transaction type
                 transaction_type = transaction.get('type', '')
@@ -1422,11 +1421,9 @@ class CompanyFrame(ResponsiveFrame):
                 # Check if this is a split transaction and enhance display
                 # Check both patterns: "(SPLIT)" for edited transactions, "Split:" for new splits
                 if "(SPLIT)" in description or description.startswith("Split:"):
-                    # Get split transaction details for better display
+                    # Get split transaction details from pre-loaded cache
                     try:
-                        from model.split_transaction import SplitTransaction
-                        split_model = SplitTransaction(self.transaction_manager.db_path)
-                        splits = split_model.get_transaction_splits(transaction['id'])
+                        splits = split_details_cache.get(transaction['id'])
 
                         if splits:
                             # Calculate NET amount from all split lines (Income - Expense) and collect categories
@@ -1659,10 +1656,18 @@ class CompanyFrame(ResponsiveFrame):
             self.expenses_label.config(text=self.format_currency(0))
             self.balance_label.config(text=self.format_currency(0), foreground="black")
 
+    def _debounced_filter(self):
+        """Debounce search input to avoid filtering on every keystroke"""
+        if self._search_after_id is not None:
+            self.after_cancel(self._search_after_id)
+        self._search_after_id = self.after(300, self.filter_transactions)
+
     def filter_transactions(self):
         """Filter transactions based on search, date range, account, category, type, and status - optimized"""
         if not self.transaction_manager:
             return
+
+        self._search_after_id = None  # Clear debounce timer
 
         # Get filter values
         search_text = self.search_var.get().lower()
@@ -1673,32 +1678,29 @@ class CompanyFrame(ResponsiveFrame):
         type_filter = self.type_filter_var.get()
         status_filter = self.status_filter_var.get()
 
-        # Get all transactions once
-        all_transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
+        # Push date, account, and type filters to SQL for performance
+        sql_account_id = None
+        if account_filter != "All Accounts":
+            sql_account_id = self.account_map_by_name.get(account_filter)
 
-        # Pre-filter transactions using list comprehension for better performance
+        sql_type_name = None
+        if type_filter != "All Types":
+            sql_type_name = type_filter.lower()
+
+        all_transactions = self.transaction_manager.get_transactions(
+            sort_by="date", sort_order="ASC",
+            date_from=from_date or None,
+            date_to=to_date or None,
+            account_id=sql_account_id,
+            type_name=sql_type_name
+        )
+
+        # Python-side filters: category, status, search text
         filtered_transactions = []
         for transaction in all_transactions:
-            # Quick checks first (most likely to filter out)
-            if from_date and transaction['date'] < from_date:
-                continue
-            if to_date and transaction['date'] > to_date:
-                continue
-
-            # Account filter
-            if account_filter != "All Accounts":
-                account_id = self.account_map_by_name.get(account_filter)
-                if account_id and transaction.get('account_id') != account_id:
-                    continue
-
             # Category filter
             if category_filter != "All Categories":
                 if transaction.get('category_name', '') != category_filter:
-                    continue
-
-            # Type filter
-            if type_filter != "All Types":
-                if transaction.get('type', '').capitalize() != type_filter:
                     continue
 
             # Status filter (categorized/uncategorized)
@@ -1716,13 +1718,11 @@ class CompanyFrame(ResponsiveFrame):
                 if search_text not in searchable_text:
                     continue
 
-            # If we get here, transaction passes all filters
             filtered_transactions.append(transaction)
 
         # Clear existing items efficiently
         for item in self.tree.get_children():
             self.tree.delete(item)
-
 
         # Populate tree with filtered transactions
         if filtered_transactions:
@@ -2929,9 +2929,19 @@ class CompanyFrame(ResponsiveFrame):
 
         # Priority
         ttk.Label(options_frame, text="Priority:").pack(side="right", padx=(0, 5))
-        priority_var = tk.IntVar(value=0)
+        priority_var = tk.IntVar(value=50)
         priority_spin = ttk.Spinbox(options_frame, from_=0, to=100, textvariable=priority_var, width=10)
         priority_spin.pack(side="right")
+
+        # Match field
+        match_frame = ttk.Frame(main_frame)
+        match_frame.pack(fill="x", pady=(0, 15))
+        ttk.Label(match_frame, text="Match Against:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        match_field_var = tk.StringVar(value="description")
+        match_field_combo = ttk.Combobox(match_frame, textvariable=match_field_var,
+                                         values=["description", "type", "both"],
+                                         state="readonly", width=20)
+        match_field_combo.pack(anchor="w", pady=(5, 0))
 
         # Buttons
         button_frame = ttk.Frame(main_frame)
@@ -2961,7 +2971,8 @@ class CompanyFrame(ResponsiveFrame):
                     pattern=pattern,
                     category_id=category_id,
                     is_case_sensitive=case_sensitive_var.get(),
-                    priority=priority_var.get()
+                    priority=priority_var.get(),
+                    match_field=match_field_var.get()
                 )
 
                 if rule_id:
@@ -3029,6 +3040,28 @@ class CompanyFrame(ResponsiveFrame):
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to apply rule: {str(e)}")
+
+    def apply_all_rules(self):
+        """Apply all rules to uncategorized transactions"""
+        try:
+            from model.rules_engine import RulesEngine
+            rules_engine = RulesEngine(self.transaction_manager.db_path)
+            stats = rules_engine.apply_all_rules()
+
+            updated = stats.get("updated", 0)
+            skipped = stats.get("skipped", 0)
+
+            if updated > 0:
+                messagebox.showinfo("Apply All Rules",
+                    f"Categorized {updated} transactions.\n{skipped} transactions had no matching rule.")
+                self.load_transactions()
+                self.update_summary()
+            else:
+                messagebox.showinfo("Apply All Rules",
+                    f"No transactions matched any rule. ({skipped} uncategorized transactions checked)")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to apply rules: {str(e)}")
 
     def open_rules_management(self):
         """Open the rules management interface"""

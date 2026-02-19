@@ -83,7 +83,8 @@ class TransactionManager:
         self.connection = None
 
     def add_transaction(self, date, amount, account_id, description="", category_id=None,
-                        type_name="expense", reconciled=0, currency_code=None, exchange_rate=None, base_amount=None, import_hash=None):
+                        type_name="expense", reconciled=0, currency_code=None, exchange_rate=None,
+                        base_amount=None, import_hash=None, skip_auto_categorize=False):
         """
         Add a new transaction to the database with multi-currency support
         type_name should be 'income', 'expense', 'transfer', or 'initial'
@@ -135,7 +136,7 @@ class TransactionManager:
                     pass  # Don't fail transaction if cache invalidation fails
 
             # Trigger auto-categorization if service is available and transaction is uncategorized
-            if self.auto_categorization_service and not category_id:
+            if self.auto_categorization_service and not category_id and not skip_auto_categorize:
                 try:
                     transaction_data = {
                         'id': transaction_id,

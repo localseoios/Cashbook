@@ -11,14 +11,17 @@ from model.gst_calculator import GSTCalculator
 class GSTManager:
     """Manages GST calculations with intelligent caching"""
 
+    _view_ensured = False
+
     def __init__(self, db_path: str):
         self.db_path = db_path
         self.calculator = GSTCalculator(db_path)
 
     def _ensure_gst_view(self, conn):
         """Ensure v_transaction_gst view exists"""
+        if GSTManager._view_ensured:
+            return
         cursor = conn.cursor()
-        cursor.execute("DROP VIEW IF EXISTS v_transaction_gst")
         cursor.execute("""
             CREATE VIEW IF NOT EXISTS v_transaction_gst AS
             SELECT
@@ -46,6 +49,7 @@ class GSTManager:
             FROM transactions t
             LEFT JOIN categories c ON t.category_id = c.id
         """)
+        GSTManager._view_ensured = True
 
     def calculate_transaction_gst(self, transaction_id: int,
                                  use_cache: bool = True) -> Optional[Dict]:
