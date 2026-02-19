@@ -9,9 +9,9 @@ from typing import Dict, Any
 
 # Version Information
 VERSION_MAJOR = 3
-VERSION_MINOR = 39
+VERSION_MINOR = 48
 VERSION_PATCH = 0
-VERSION_BUILD = "20260210"  # YYYYMMDD format
+VERSION_BUILD = "20260219"  # YYYYMMDD format
 
 # Build Information
 BUILD_DATE = "February 10, 2026"
