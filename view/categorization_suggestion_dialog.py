@@ -187,10 +187,11 @@ class CategorizationSuggestionDialog:
         if cls._instance is not None:
             if cls._dialog is not None and cls._dialog.winfo_exists():
                 print("Warning: Dialog already open, preventing duplicate")
-                # Raise the existing dialog to top
+                # Raise the existing dialog to top and notify user
                 try:
                     cls._dialog.lift()
                     cls._dialog.focus_force()
+                    cls._dialog.bell()  # Audio feedback
                 except Exception:
                     pass
                 return None

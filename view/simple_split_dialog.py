@@ -62,19 +62,21 @@ class SimpleSplitDialog:
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Split Transaction Entry")
 
-        # Set minimum size to ensure all buttons are visible - INCREASED HEIGHT
-        self.dialog.minsize(1000, 850)
+        # Set minimum size to ensure all buttons are visible
+        self.dialog.minsize(900, 700)
 
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
         self.dialog.configure(bg='#f8f9fa')
 
-        # Center the dialog - FIXED: Ensure proper sizing with increased height
+        # Center the dialog — cap size to screen bounds
         self.dialog.update_idletasks()
-        width = 1050
-        height = 900
-        x = (self.dialog.winfo_screenwidth() // 2) - (width // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (height // 2)
+        screen_w = self.dialog.winfo_screenwidth()
+        screen_h = self.dialog.winfo_screenheight()
+        width = min(1050, screen_w - 100)
+        height = min(900, screen_h - 100)
+        x = (screen_w // 2) - (width // 2)
+        y = (screen_h // 2) - (height // 2)
         self.dialog.geometry(f"{width}x{height}+{x}+{y}")
 
         # Main container with better padding
@@ -131,7 +133,7 @@ class SimpleSplitDialog:
         # Configure style for grid lines
         style = ttk.Style()
         style.configure("Grid.Treeview",
-                       rowheight=30,
+                       rowheight=25,
                        borderwidth=1,
                        relief="solid")
         style.configure("Grid.Treeview.Heading",

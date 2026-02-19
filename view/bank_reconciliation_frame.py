@@ -181,8 +181,8 @@ class BankReconciliationFrame(ttk.Frame):
         self._create_history_tab()
 
         # Initially disable workspace tabs until session starts
-        self.notebook.tab(1, state="disabled")
-        self.notebook.tab(2, state="disabled")
+        self.notebook.tab(1, text="  Workspace (start session first)  ", state="disabled")
+        self.notebook.tab(2, text="  Adjustments (start session first)  ", state="disabled")
 
     def _create_start_tab(self):
         """Create the Start New Reconciliation tab"""
@@ -1232,9 +1232,9 @@ class BankReconciliationFrame(ttk.Frame):
                     "Session started. Upload a bank statement to continue."
                 )
 
-            # Enable workspace tabs
-            self.notebook.tab(1, state="normal")
-            self.notebook.tab(2, state="normal")
+            # Enable workspace tabs and restore original names
+            self.notebook.tab(1, text="  Workspace  ", state="normal")
+            self.notebook.tab(2, text="  Adjustments  ", state="normal")
 
             # Switch to workspace
             self.notebook.select(1)

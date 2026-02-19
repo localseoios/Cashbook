@@ -67,91 +67,76 @@ class InvoiceDashboardFrame(ResponsiveFrame):
             close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
             close_button.pack(side="right")
 
-        # Action buttons
+        # Row 1: Primary action buttons
         action_frame = ttk.Frame(main_frame)
-        action_frame.pack(fill="x", pady=(0, 10))
+        action_frame.pack(fill="x", pady=(0, 5))
 
         new_invoice_button = ttk.Button(action_frame, text="Create New Invoice",
                                       command=self.create_invoice, bootstyle=SUCCESS)
         new_invoice_button.pack(side="left", padx=(0, 10))
 
-        templates_button = ttk.Button(action_frame, text="Manage Templates",
+        templates_button = ttk.Button(action_frame, text="Templates",
                                     command=self.manage_templates, bootstyle=INFO)
         templates_button.pack(side="left", padx=(0, 10))
 
-        # Email buttons
-        email_frame = ttk.Frame(action_frame)
-        email_frame.pack(side="left", padx=(0, 10))
+        # Email actions grouped in a menubutton
+        email_mb = ttk.Menubutton(action_frame, text="Email ▾", bootstyle="info-outline")
+        email_menu = tk.Menu(email_mb, tearoff=0)
+        email_menu.add_command(label="Email Settings", command=self.open_email_settings)
+        email_menu.add_command(label="Email Templates", command=self.open_email_templates)
+        email_menu.add_command(label="Email History", command=self.open_email_history)
+        email_mb["menu"] = email_menu
+        email_mb.pack(side="left", padx=(0, 10))
 
-        email_settings_button = ttk.Button(email_frame, text="Email Settings",
-                                         command=self.open_email_settings, bootstyle=INFO)
-        email_settings_button.pack(side="left", padx=(0, 5))
-
-        email_templates_button = ttk.Button(email_frame, text="Email Templates",
-                                          command=self.open_email_templates, bootstyle=INFO)
-        email_templates_button.pack(side="left", padx=(0, 5))
-
-        email_history_button = ttk.Button(email_frame, text="Email History",
-                                        command=self.open_email_history, bootstyle=INFO)
-        email_history_button.pack(side="left")
-
-        # Search and filter frame
-        search_filter_frame = ttk.Frame(action_frame)
-        search_filter_frame.pack(side="right")
+        # Row 2: Search and filters
+        search_filter_frame = ttk.Frame(main_frame)
+        search_filter_frame.pack(fill="x", pady=(0, 10))
 
         # Search box
-        search_frame = ttk.Labelframe(search_filter_frame, text="Search", padding=5)
-        search_frame.pack(side="left", padx=(0, 10))
-
+        ttk.Label(search_filter_frame, text="Search:").pack(side="left", padx=(0, 5))
         self.search_var = tk.StringVar()
-        search_entry = ttk.Entry(search_frame, textvariable=self.search_var)
+        search_entry = ttk.Entry(search_filter_frame, textvariable=self.search_var, width=20)
         search_entry.pack(side="left", padx=(0, 5))
         search_entry.bind("<Return>", lambda e: self.search_invoices())
 
-        search_button = ttk.Button(search_frame, text="Search",
+        search_button = ttk.Button(search_filter_frame, text="Search",
                                  command=self.search_invoices, bootstyle=INFO)
-        search_button.pack(side="left")
-
-        # Filter options
-        filter_frame = ttk.Labelframe(search_filter_frame, text="Filter", padding=5)
-        filter_frame.pack(side="left")
+        search_button.pack(side="left", padx=(0, 15))
 
         # Status filter
-        ttk.Label(filter_frame, text="Status:").pack(side="left", padx=(0, 5))
+        ttk.Label(search_filter_frame, text="Status:").pack(side="left", padx=(0, 5))
 
         self.status_var = tk.StringVar(value="all")
         status_values = ["all", Invoice.STATUS_DRAFT, Invoice.STATUS_SENT,
                         Invoice.STATUS_PAID, Invoice.STATUS_OVERDUE,
                         Invoice.STATUS_CANCELLED]
 
-        status_combobox = ttk.Combobox(filter_frame, textvariable=self.status_var,
-                                      values=status_values, state="readonly")
-        status_combobox.pack(side="left", padx=(0, 10))
+        status_combobox = ttk.Combobox(search_filter_frame, textvariable=self.status_var,
+                                      values=status_values, state="readonly", width=12)
+        status_combobox.pack(side="left", padx=(0, 15))
 
         # Date range filter
-        date_frame = ttk.Frame(filter_frame)
-        date_frame.pack(side="left", padx=(0, 10))
+        ttk.Label(search_filter_frame, text="Date:").pack(side="left", padx=(0, 5))
 
         self.date_filter_var = tk.StringVar(value="all")
         date_values = ["all", "this_month", "last_month", "this_year", "overdue"]
         date_labels = ["All Dates", "This Month", "Last Month", "This Year", "Overdue"]
 
-        date_dropdown = ttk.Combobox(date_frame, textvariable=self.date_filter_var,
-                                   values=date_labels, state="readonly")
-        date_dropdown.pack(side="left")
+        date_dropdown = ttk.Combobox(search_filter_frame, textvariable=self.date_filter_var,
+                                   values=date_labels, state="readonly", width=12)
+        date_dropdown.pack(side="left", padx=(0, 10))
 
         # Create mapping between labels and values
         self.date_filter_mapping = dict(zip(date_labels, date_values))
 
-        # Apply filter button
-        apply_filter_button = ttk.Button(filter_frame, text="Apply",
+        # Apply/Reset filter buttons
+        apply_filter_button = ttk.Button(search_filter_frame, text="Apply",
                                        command=self.load_invoices, bootstyle=INFO)
-        apply_filter_button.pack(side="left")
+        apply_filter_button.pack(side="left", padx=(0, 5))
 
-        # Reset filter button
-        reset_filter_button = ttk.Button(filter_frame, text="Reset",
+        reset_filter_button = ttk.Button(search_filter_frame, text="Reset",
                                        command=self.reset_filters, bootstyle=SECONDARY)
-        reset_filter_button.pack(side="left", padx=(5, 0))
+        reset_filter_button.pack(side="left")
 
         # Create notebook for different invoice views
         self.invoice_notebook = ttk.Notebook(main_frame)
@@ -197,10 +182,17 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         columns = ("id", "invoice_number", "client", "issue_date", "due_date",
                   "status", "total_amount")
 
+        # Style treeview headings for visual distinction
+        style = ttk.Style()
+        style.configure("Invoice.Treeview.Heading",
+                        font=("TkDefaultFont", 10, "bold"),
+                        background="#e0e0e0")
+
         treeview = ttk.Treeview(
             tree_frame,
             columns=columns,
             show="headings",
+            style="Invoice.Treeview",
             yscrollcommand=scrollbar_y.set,
             xscrollcommand=scrollbar_x.set
         )
@@ -366,6 +358,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
             for status in ["all", Invoice.STATUS_DRAFT, Invoice.STATUS_SENT, Invoice.STATUS_OVERDUE]:
                 treeview = getattr(self, f"invoice_tree_{status}")
                 treeview.insert("", "end", values=("", "No invoices found", "", "", "", "", ""))
+            self._update_tab_counts()
             return
 
         # Add invoices to appropriate treeviews
@@ -454,6 +447,24 @@ class InvoiceDashboardFrame(ResponsiveFrame):
                 item_id = self.invoice_tree_overdue.insert("", "end", values=values)
                 self.invoice_tree_overdue.tag_configure("overdue", foreground="red")
                 self.invoice_tree_overdue.item(item_id, tags=("overdue",))
+
+        self._update_tab_counts()
+
+    def _update_tab_counts(self):
+        """Update tab labels with item counts"""
+        try:
+            counts = {
+                "all": len(self.invoice_tree_all.get_children()),
+                "draft": len(self.invoice_tree_draft.get_children()),
+                "sent": len(self.invoice_tree_sent.get_children()),
+                "overdue": len(self.invoice_tree_overdue.get_children()),
+            }
+            self.invoice_notebook.tab(0, text=f"All Invoices ({counts['all']})")
+            self.invoice_notebook.tab(1, text=f"Draft ({counts['draft']})")
+            self.invoice_notebook.tab(2, text=f"Sent ({counts['sent']})")
+            self.invoice_notebook.tab(3, text=f"Overdue ({counts['overdue']})")
+        except Exception:
+            pass
 
     def on_tab_changed(self, event):
         """Handle tab change event"""

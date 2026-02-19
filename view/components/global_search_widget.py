@@ -88,8 +88,10 @@ class GlobalSearchWidget(ttk.Frame):
         self.suggestions_frame = ttk.Frame(search_frame)
         self.suggestions_listbox = tk.Listbox(
             self.suggestions_frame,
-            height=5,
-            font=("Segoe UI", 10)
+            height=8,
+            font=("Segoe UI", 10),
+            relief="solid",
+            borderwidth=1
         )
         self.suggestions_listbox.bind("<Double-Button-1>", self.select_suggestion)
         self.suggestions_listbox.bind("<Return>", self.select_suggestion)

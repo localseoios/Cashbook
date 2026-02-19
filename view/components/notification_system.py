@@ -127,9 +127,11 @@ class ToastNotification:
         )
         dismiss_btn.pack(side="right")
 
-        # Force minimum size
+        # Force minimum size, cap to 40% of screen width
         self.toast.update_idletasks()
-        self.toast.geometry(f"500x{max(self.toast.winfo_reqheight(), 80)}")
+        screen_w = self.toast.winfo_screenwidth()
+        toast_w = min(500, int(screen_w * 0.4))
+        self.toast.geometry(f"{toast_w}x{max(self.toast.winfo_reqheight(), 80)}")
 
         # Position at bottom-right
         self._position_toast()

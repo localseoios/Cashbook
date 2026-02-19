@@ -47,7 +47,7 @@ class ProcessingDialog:
             main_frame,
             text=message,
             font=("TkDefaultFont", 11),
-            wraplength=350
+            wraplength=400
         )
         self.message_label.pack(pady=(0, 15))
 
@@ -64,8 +64,8 @@ class ProcessingDialog:
         self.status_label = ttk.Label(
             main_frame,
             text="",
-            font=("TkDefaultFont", 9),
-            foreground="#666666"
+            font=("TkDefaultFont", 10),
+            foreground="#333333"
         )
         self.status_label.pack()
 

@@ -52,9 +52,19 @@ class AdminFrame(ResponsiveFrame):
         # Initialize category system
         self.initialize_category_system()
 
-        # Ensure dashboard loads immediately
-        self.after_idle(self.load_initial_data)
-        self.after_idle(lambda: self.show_section("overview"))
+        # Show loading state and load data
+        self._loading_label = ttk.Label(self, text="Loading...", font=("TkDefaultFont", 10), foreground="#666666")
+        self._loading_label.place(relx=0.5, rely=0.5, anchor="center")
+        self.after_idle(self._load_and_show)
+
+    def _load_and_show(self):
+        """Load initial data and remove loading indicator"""
+        self.load_initial_data()
+        self.show_section("overview")
+        try:
+            self._loading_label.destroy()
+        except Exception:
+            pass
 
     def initialize_category_system(self):
         """Initialize the company category system"""

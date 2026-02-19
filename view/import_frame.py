@@ -99,11 +99,17 @@ class GradientProgressBar(tk.Canvas):
         text_x = self.width // 2
         text_y = self.height // 2
 
-        # Draw text with shadow for better visibility
+        # Draw text with adaptive colors for visibility over the progress bar
+        if percentage > 40:
+            shadow_color = "#333333"
+            text_color = "#FFFFFF"
+        else:
+            shadow_color = "#666666"
+            text_color = "#000000"
         self.create_text(text_x + 1, text_y + 1, text=display_text,
-                        font=("Segoe UI", 10, "bold"), fill="#666666")
+                        font=("Segoe UI", 10, "bold"), fill=shadow_color)
         self.create_text(text_x, text_y, text=display_text,
-                        font=("Segoe UI", 10, "bold"), fill="#000000")
+                        font=("Segoe UI", 10, "bold"), fill=text_color)
 
     def set_progress(self, value, maximum=None, status_text=None):
         """Set progress value and optionally maximum and status text"""

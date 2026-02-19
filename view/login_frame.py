@@ -117,7 +117,7 @@ class LoginFrame(ttk.Frame):
             bootstyle=SUCCESS,
         )
         # Make button fill horizontally, adjust horizontal padding (padx) as needed
-        login_button.pack(pady=(5, 15), ipady=6, fill='x', padx=30)
+        login_button.pack(pady=(5, 15), ipady=6, fill='x', padx=10)
         
         # --- Version Info ---
         try:
@@ -129,8 +129,8 @@ class LoginFrame(ttk.Frame):
         version_label = ttk.Label(
             self.frame,
             text=version_text,
-            font=FontHelper.get_segoe_ui_font(9),
-            foreground=self.SECONDARY_TEXT,
+            font=FontHelper.get_segoe_ui_font(8),
+            foreground="#AAAAAA",
             style='TLabel'
         )
         version_label.pack(side=tk.BOTTOM, pady=(10, 0))

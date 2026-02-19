@@ -163,14 +163,14 @@ class SplitTransactionFrame(ttk.Frame):
         self.splits_tree.heading("lines", text="Split Lines")
         self.splits_tree.heading("created_date", text="Created")
         
-        self.splits_tree.column("id", width=50)
-        self.splits_tree.column("date", width=100)
-        self.splits_tree.column("description", width=200)
-        self.splits_tree.column("total_amount", width=100)
-        self.splits_tree.column("account", width=150)
-        self.splits_tree.column("type", width=80)
-        self.splits_tree.column("lines", width=80)
-        self.splits_tree.column("created_date", width=120)
+        self.splits_tree.column("id", width=50, stretch=False)
+        self.splits_tree.column("date", width=90, stretch=False)
+        self.splits_tree.column("description", width=200, stretch=True)
+        self.splits_tree.column("total_amount", width=100, stretch=False)
+        self.splits_tree.column("account", width=120, stretch=True)
+        self.splits_tree.column("type", width=70, stretch=False)
+        self.splits_tree.column("lines", width=60, stretch=False)
+        self.splits_tree.column("created_date", width=100, stretch=False)
         
         self.splits_tree.grid(row=0, column=0, sticky="nsew")
         

@@ -67,6 +67,10 @@ class JournalEntryFrame(ttk.Frame):
             else:
                 display = acc['name']
 
+            # Truncate long display names
+            if len(display) > 40:
+                display = display[:37] + "..."
+
             self.account_display_list.append(display)
             self.account_map[display] = {
                 'id': acc['id'],

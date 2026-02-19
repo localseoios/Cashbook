@@ -40,7 +40,8 @@ class AccountDashboardFrame(ResponsiveFrame):
         }
         
         self.create_widgets()
-        self.load_accounts()
+        self.status_var.set("Loading accounts...")
+        self.after_idle(self.load_accounts)
     
     def create_widgets(self):
         # Main frame

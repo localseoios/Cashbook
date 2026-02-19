@@ -45,9 +45,9 @@ class ValidatedEntry(ttk.Frame):
         self.error_label = ttk.Label(
             self,
             textvariable=self.error_var,
-            font=("Segoe UI", 8),
+            font=("Segoe UI", 9),
             foreground="red",
-            wraplength=300
+            wraplength=400
         )
         # Don't pack initially
         
@@ -183,9 +183,9 @@ class ValidatedCombobox(ttk.Frame):
         self.error_label = ttk.Label(
             self,
             textvariable=self.error_var,
-            font=("Segoe UI", 8),
+            font=("Segoe UI", 9),
             foreground="red",
-            wraplength=300
+            wraplength=400
         )
     
     def setup_validation(self):

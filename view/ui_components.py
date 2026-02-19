@@ -118,9 +118,15 @@ class ModernUI:
     def _on_sidebar_item_enter(self, frame):
         """Handle sidebar item hover enter"""
         if frame != self.sidebar_items.get(self.active_sidebar_item, {}).get('frame'):
-            frame.configure(background="#E5E5E5")
+            try:
+                hover_color = ttk.Style().lookup("TFrame", "background", default="#E5E5E5")
+                # Slightly darken the theme background for hover effect
+                hover_color = "#E0E0E0"
+            except Exception:
+                hover_color = "#E0E0E0"
+            frame.configure(background=hover_color)
             for child in frame.winfo_children():
-                child.configure(background="#E5E5E5")
+                child.configure(background=hover_color)
     
     def _on_sidebar_item_leave(self, frame, item_id):
         """Handle sidebar item hover leave"""

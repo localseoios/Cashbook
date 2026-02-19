@@ -158,9 +158,15 @@ class DatePicker(ttk.Frame):
         # Create calendar
         self.create_calendar(top, year, month)
 
-        # Position the calendar near the entry field
+        # Position the calendar near the entry field with screen boundary checks
         x = self.winfo_rootx() + self.date_entry.winfo_x()
         y = self.winfo_rooty() + self.date_entry.winfo_y() + self.date_entry.winfo_height()
+        screen_width = top.winfo_screenwidth()
+        screen_height = top.winfo_screenheight()
+        if x + 300 > screen_width:
+            x = screen_width - 300
+        if y + 250 > screen_height:
+            y = screen_height - 250
         top.geometry(f"+{x}+{y}")
 
     def create_calendar(self, parent, year, month):

@@ -168,7 +168,7 @@ class ReportsMainFrame(ttk.Frame):
 
         btn = ttk.Button(btn_frame, text=report['name'],
                          command=lambda rid=report_id: self._on_report_selected(rid),
-                         bootstyle="light", width=24)
+                         bootstyle="light")
         btn.pack(fill="x")
 
         # Store button reference and track current style

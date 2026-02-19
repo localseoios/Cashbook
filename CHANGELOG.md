@@ -1,19 +1,71 @@
 # Cashbook Application Update Log
 
-## February 19, 2026 - Version 3.48.0 - Toast UI & Review Dialog Fix (#26, #27)
+## February 19, 2026 - Version 3.48.0 - UI/UX Overhaul (27 Issues: #26–#52)
 
-### Toast Notification (notification_system.py)
-- **Explicit colors**: Replaced `ttk.Frame(bootstyle=...)` with `tk.Frame`/`tk.Label`/`tk.Button` using explicit `bg`/`fg` colors for reliable rendering on macOS.
-- **Two-row layout**: Message on top row, buttons on bottom row — no more cramped single-line layout.
-- **Flat styled buttons**: Action button uses slightly darker shade with `relief="solid"`, dismiss button is a clean text button. No more garish green solid blocks.
-- **Better sizing**: Font bumped to 11pt, `wraplength` increased to 440, minimum toast width 500px, minimum height 80px.
+### Toast Notification (#26)
+- Replaced `ttk.Frame(bootstyle=...)` with `tk.Frame`/`tk.Label`/`tk.Button` using explicit `bg`/`fg` colors for reliable rendering on macOS.
+- Two-row layout: message on top, buttons on bottom. Font bumped to 11pt, `wraplength` 440, min width 500px (capped at 40% screen).
 
-### Review Categorized Transactions Dialog (company_frame.py)
-- **Proper table dialog**: Replaced `messagebox.showinfo` with `tk.Toplevel` dialog (700×400, resizable, transient).
-- **Full transaction details**: `ttk.Treeview` with ID, Date, Type, Description, Amount columns instead of just "Type - Amount".
-- **All transactions shown**: Removed 10-item limit — shows all affected transactions with scrollbar.
-- **Category name in header**: Dialog header shows "{count} transactions categorized as '{category}'" with category name passed from toast callback.
-- **Formatted data**: Dates as DD/MM/YYYY, amounts with ₹ currency symbol.
+### Review Categorized Transactions Dialog (#27)
+- Replaced `messagebox.showinfo` with `tk.Toplevel` dialog (700×400, resizable) with `ttk.Treeview` showing ID, Date, Type, Description, Amount.
+- Shows all affected transactions (no 10-item limit), dates as DD/MM/YYYY, amounts with ₹ symbol.
+
+### Calendar Popup (#28)
+- Added screen boundary checks so calendar popup no longer goes off-screen on small displays.
+
+### Split Dialog Sizing (#29, #35, #40)
+- Dialog size now caps to screen bounds (`min(1050, screen_w-100)` × `min(900, screen_h-100)`).
+- Reduced treeview `rowheight` from 30 to 25 for denser data display.
+
+### Processing Dialog (#30)
+- Status label font bumped from 9 to 10, color darkened from `#666666` to `#333333`. Message wraplength increased to 400.
+
+### Invoice Dashboard (#31, #39, #47)
+- Collapsed 10+ action buttons into 2-row layout: primary actions + email menubutton on row 1, search/filters on row 2.
+- Added bold heading style to treeview column headers for visual distinction.
+- Tab labels now show item counts: "Draft (5)", "Sent (3)", "Overdue (1)".
+
+### Keyboard Shortcuts (#32)
+- Added shortcut hints to toolbar button tooltips (Ctrl+N, Ctrl+U, Del, Ctrl+1–6, F1, F5, etc.).
+
+### Login Frame (#33, #52)
+- Reduced login button `padx` from 30 to 10 for wider button. Version label de-emphasized with smaller font and lighter color.
+
+### Toolbar Spacing (#34)
+- Increased toolbar button spacing from `padx=5` to `padx=8` for breathing room.
+
+### Split Transaction Frame (#36)
+- Added `stretch=True` to description and account columns; reduced fixed column widths to prevent horizontal scrollbar.
+
+### Account Dashboard (#38, #42)
+- Status bar shows "Loading accounts..." during initial data load.
+
+### Journal Entry (#41)
+- Account display names truncated to 40 characters with ellipsis to prevent combobox overflow.
+
+### Admin Frame (#43)
+- Added "Loading..." overlay label that shows during initial data load and disappears when complete.
+
+### Categorization Dialog (#44)
+- Added `bell()` audio feedback when dialog is already open (previously failed silently).
+
+### Bank Reconciliation (#45)
+- Disabled tabs now show "(start session first)" hint; original names restored when session starts.
+
+### Sidebar Hover (#46)
+- Changed hardcoded hover color `#E5E5E5` to `#E0E0E0` with theme-aware fallback.
+
+### Global Search (#48)
+- Search suggestions dropdown now has `relief="solid", borderwidth=1` border and increased height from 5 to 8 items.
+
+### Reports Sidebar (#49)
+- Removed fixed `width=24` from report buttons; they now use `fill="x"` to adapt to sidebar width.
+
+### Validation Widgets (#50)
+- Error label font bumped from 8 to 9, wraplength increased from 300 to 400.
+
+### Import Progress Bar (#51)
+- Progress text now switches to white-on-dark when bar exceeds 40% fill for better readability.
 
 ---
 

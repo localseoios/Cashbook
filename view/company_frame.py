@@ -202,7 +202,7 @@ class CompanyFrame(ResponsiveFrame):
             if self.toolbar_style == 'icons':
                 # Create icon-style button (minimalist)
                 button_frame = ttk.Frame(parent)
-                button_frame.pack(side="left", padx=5)
+                button_frame.pack(side="left", padx=8)
 
                 # Use ColoredIcon button style for colored clickable buttons
                 button = ttk.Button(button_frame, image=icon, style="ColoredIcon.TButton", command=command)
@@ -788,23 +788,23 @@ class CompanyFrame(ResponsiveFrame):
 
         # Transaction Management Group
         self.create_toolbar_button(self.transaction_group, self.add_icon, "Add", self.add_transaction,
-                                  "Add a new transaction", bootstyle=SUCCESS)
+                                  "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
 
         self.create_toolbar_button(self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
-                                  "Edit the selected transaction")
+                                  "Edit the selected transaction (Ctrl+U)")
 
         self.create_toolbar_button(self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
-                                  "Delete the selected transaction", bootstyle=DANGER)
+                                  "Delete the selected transaction (Del)", bootstyle=DANGER)
 
         # Data Management Group
         self.create_toolbar_button(self.data_group, self.accounts_icon, "Accounts", self.manage_accounts,
-                                  "Manage bank accounts and credit cards")
+                                  "Manage bank accounts and credit cards (Ctrl+3)")
 
         self.create_toolbar_button(self.data_group, self.categories_icon, "Categories", self.manage_categories,
-                                  "Manage income and expense categories")
+                                  "Manage income and expense categories (Ctrl+4)")
 
         self.create_toolbar_button(self.data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
-                                  "View account dashboard with balances and statistics")
+                                  "View account dashboard with balances and statistics (Ctrl+1)")
 
         # Financial Operations Group
         self.create_toolbar_button(self.operations_group, self.journal_icon, "Journal", self.open_journal_entry,
@@ -827,14 +827,14 @@ class CompanyFrame(ResponsiveFrame):
 
         # Data Analysis Group
         self.create_toolbar_button(self.analysis_group, self.report_icon, "Reports", self.open_reports,
-                                  "Generate financial reports", bootstyle=INFO)
+                                  "Generate financial reports (Ctrl+5)", bootstyle=INFO)
 
         self.create_toolbar_button(self.analysis_group, self.chart_icon, "Charts", self.open_charts,
                                   "View financial charts and visualizations", bootstyle=INFO)
 
         # Import/Export Group
         self.create_toolbar_button(self.import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
-                                  "Import transactions from bank statements")
+                                  "Import transactions from bank statements (Ctrl+6)")
 
         self.create_toolbar_button(self.import_export_group, self.share_icon, "Share", self.share_data,
                                   "Share transaction data")
