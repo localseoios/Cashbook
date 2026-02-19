@@ -342,6 +342,13 @@ class SmartCategorizationFrame(ResponsiveFrame):
             text=f"Group {self.current_group_index + 1} of {len(self.groups)}"
         )
 
+        # Reset category selection for new group
+        self.category_var.set("")
+        self.category_combo['values'] = self._cached_categories_flat
+
+        # Focus the combobox for immediate typing
+        self.after(100, lambda: self.category_combo.focus_set())
+
         # Clear transaction tree
         for item in self.transaction_tree.get_children():
             self.transaction_tree.delete(item)

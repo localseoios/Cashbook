@@ -2,6 +2,10 @@
 
 ## February 19, 2026 - Version 3.48.0 - UI/UX Overhaul (27 Issues: #26–#52)
 
+### Smart Categorization Frame
+- **Reset category on group change**: "Apply & Next" and "Skip Group" now clear the category dropdown instead of carrying over the previous selection.
+- **Auto-focus combobox**: Category combobox automatically receives focus when a new group loads, ready for immediate typing/search.
+
 ### Toast Notification (#26)
 - Replaced `ttk.Frame(bootstyle=...)` with `tk.Frame`/`tk.Label`/`tk.Button` using explicit `bg`/`fg` colors for reliable rendering on macOS.
 - Two-row layout: message on top, buttons on bottom. Font bumped to 11pt, `wraplength` 440, min width 500px (capped at 40% screen).
