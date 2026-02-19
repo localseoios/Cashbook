@@ -95,7 +95,7 @@ class ProcessingDialog:
                 y = max(0, min(y, screen_height - height))
 
                 self.dialog.geometry(f"{width}x{height}+{x}+{y}")
-        except:
+        except Exception:
             # Fallback to center of screen
             x = (self.dialog.winfo_screenwidth() - width) // 2
             y = (self.dialog.winfo_screenheight() - height) // 2

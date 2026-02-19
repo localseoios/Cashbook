@@ -125,7 +125,7 @@ class ServiceManager:
                 try:
                     progress_dialog.close()
                     progress_closed = True
-                except:
+                except Exception:
                     pass
         finally:
             # Always reset flag, even if error occurs

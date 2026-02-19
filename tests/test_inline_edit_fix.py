@@ -130,7 +130,7 @@ def test_category_operations():
             # Restore permissions
             try:
                 os.chmod(db_path, 0o644)
-            except:
+            except Exception:
                 pass
         
         print("\n" + "=" * 50)
@@ -145,7 +145,7 @@ def test_category_operations():
         try:
             if os.path.exists(db_path):
                 os.unlink(db_path)
-        except:
+        except Exception:
             pass
 
 def test_inline_edit_simulation():

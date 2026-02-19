@@ -74,7 +74,7 @@ class DatePicker(ttk.Frame):
                 return date.strftime("%Y-%m-%d")
             else:
                 return date.strftime("%d/%m/%Y")  # Default to DD/MM/YYYY
-        except:
+        except Exception:
             # Fallback to DD/MM/YYYY for international users
             return date.strftime("%d/%m/%Y")
 

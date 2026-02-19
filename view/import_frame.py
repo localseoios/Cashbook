@@ -558,7 +558,7 @@ class ImportFrame(ResponsiveFrame):
             try:
                 root_window.tk.call('package', 'require', 'tkdnd')
                 tkdnd_available = True
-            except:
+            except Exception:
                 tkdnd_available = False
 
             if tkdnd_available:
@@ -1413,7 +1413,7 @@ class ImportFrame(ResponsiveFrame):
                     output_format = '%m/%d/%Y'
                 else:
                     output_format = '%Y-%m-%d'
-            except:
+            except Exception:
                 # Default to DD/MM/YYYY for international users
                 output_format = '%d/%m/%Y'
 
@@ -1558,7 +1558,7 @@ class ImportFrame(ResponsiveFrame):
         parent.grid_columnconfigure(0, weight=1)
 
     def import_transactions(self):
-        """Import transactions with progress feedback - Simplified and Enhanced"""
+        """Import transactions with progress feedback - runs heavy work in background thread"""
         import_start_time = None
         try:
             import time
@@ -1581,20 +1581,34 @@ class ImportFrame(ResponsiveFrame):
 
             # Store the account ID to avoid asking again
             self._selected_account_id = account_id
+            self._import_start_time = import_start_time
 
-            # Perform duplicate detection before confirming import
+            # Perform duplicate detection in background thread
             self.status_label.config(text="Checking for duplicates...")
             total_rows = len(self.csv_data)
             self.progress_bar.set_progress(0, maximum=total_rows, status_text="Preparing")
             self.update_idletasks()
 
-            # Prepare transactions for duplicate check with progress
+            import threading
+            thread = threading.Thread(
+                target=self._import_prepare_worker,
+                args=(account_id, total_rows),
+                daemon=True
+            )
+            thread.start()
+
+        except Exception as e:
+            messagebox.showerror("Import Error", f"Failed to start import: {str(e)}")
+
+    def _import_prepare_worker(self, account_id, total_rows):
+        """Background worker for import preparation and duplicate detection"""
+        try:
+            # Prepare transactions for duplicate check
             transactions_to_check = []
             for i, row in enumerate(self.csv_data):
                 try:
-                    # Update progress during preparation
-                    if i % 10 == 0:  # Update every 10 rows for performance
-                        self.progress_bar.set_progress(i, status_text="Preparing")
+                    if i % 10 == 0:
+                        self.after(0, lambda idx=i: self.progress_bar.set_progress(idx, status_text="Preparing"))
 
                     transaction_row = self.format_row_as_transaction(row, i + 1, 0.0)
                     if transaction_row:
@@ -1603,7 +1617,6 @@ class ImportFrame(ResponsiveFrame):
                         income_str = transaction_row[6]
                         expense_str = transaction_row[7]
 
-                        # Normalize date to YYYY-MM-DD format for duplicate detection
                         normalized_date = self._normalize_date_for_db(date_str)
 
                         amount = 0.0
@@ -1613,30 +1626,37 @@ class ImportFrame(ResponsiveFrame):
                             amount = -float(expense_str.replace(',', ''))
 
                         if amount != 0:
-                            # Use absolute value for duplicate detection (matches how we store in DB)
                             transactions_to_check.append({
                                 'date': normalized_date,
                                 'amount': abs(amount),
                                 'description': description,
                                 'row_index': i,
-                                'original_amount': amount  # Keep original for type determination
+                                'original_amount': amount
                             })
                 except Exception as e:
                     print(f"Error preparing transaction {i} for duplicate check: {e}")
                     continue
 
-            # Show checking status
-            self.progress_bar.set_progress(total_rows, status_text="Checking duplicates")
-            self.update_idletasks()
+            self.after(0, lambda: self.progress_bar.set_progress(total_rows, status_text="Checking duplicates"))
 
-            # Check for duplicates (OPTIMIZED with batch queries and logging)
+            # Check for duplicates
             clean_transactions, duplicate_report = self.import_manager.check_duplicates_optimized(
                 transactions_to_check,
                 account_id,
-                progress_callback=lambda curr, total: self.progress_bar.set_progress(
-                    curr, maximum=total, status_text="Checking duplicates"
-                )
+                progress_callback=lambda curr, total: self.after(0,
+                    lambda c=curr, t=total: self.progress_bar.set_progress(c, maximum=t, status_text="Checking duplicates"))
             )
+
+            # Continue import on main thread
+            self.after(0, lambda: self._import_continue(clean_transactions, duplicate_report, account_id))
+
+        except Exception as e:
+            self.after(0, lambda: messagebox.showerror("Import Error", f"Failed during preparation: {str(e)}"))
+
+    def _import_continue(self, clean_transactions, duplicate_report, account_id):
+        """Continue the import process on the main thread after duplicate detection"""
+        import_start_time = getattr(self, '_import_start_time', None)
+        try:
 
             # Show duplicate detection results
             total_duplicates = len(duplicate_report['exact_duplicates']) + len(duplicate_report['session_duplicates'])

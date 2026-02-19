@@ -439,7 +439,7 @@ class HelpTooltipManager:
                 # Add help indicator to button text
                 if not original_text.endswith(' ?'):
                     button.configure(text=f"{original_text}")
-            except:
+            except Exception:
                 pass
     
     def show_context_help(self, context: str):
@@ -862,7 +862,7 @@ class GuidedTour:
                     else:
                         # Widget no longer exists, skip silently
                         pass
-                except:
+                except Exception:
                     # Widget might be destroyed, skip silently
                     pass
             else:
@@ -889,7 +889,7 @@ class GuidedTour:
                     result = self.find_widget_by_name(child, name)
                     if result:
                         return result
-            except:
+            except Exception:
                 pass  # Parent might not have children or be destroyed
 
             return None
@@ -937,7 +937,7 @@ class GuidedTour:
             # Create inner area that matches parent background
             try:
                 parent_bg = self.parent.cget('bg')
-            except:
+            except Exception:
                 parent_bg = '#f0f0f0'
 
             inner_frame = tk.Frame(
@@ -952,7 +952,7 @@ class GuidedTour:
             try:
                 self.highlight_frame.attributes('-alpha', 0.9)
                 self.start_highlight_animation()
-            except:
+            except Exception:
                 pass
 
         except Exception as e:
@@ -970,11 +970,11 @@ class GuidedTour:
                             new_alpha = 0.7 if current_alpha > 0.8 else 0.9
                             self.highlight_frame.attributes('-alpha', new_alpha)
                             self.highlight_frame.after(800, pulse)
-                        except:
+                        except Exception:
                             pass
 
                 pulse()
-            except:
+            except Exception:
                 pass
 
     def remove_highlight(self):
@@ -982,7 +982,7 @@ class GuidedTour:
         if self.highlight_frame:
             try:
                 self.highlight_frame.destroy()
-            except:
+            except Exception:
                 pass
             self.highlight_frame = None
 

@@ -896,7 +896,7 @@ class JournalEntryFrame(ttk.Frame):
         try:
             date = datetime.datetime.strptime(entry['date'], "%Y-%m-%d").date()
             self.date_picker.set_date(date)
-        except:
+        except Exception:
             pass
 
         self.reference_var.set(entry.get('reference', '') or '')

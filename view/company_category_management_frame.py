@@ -257,7 +257,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
                 try:
                     # This is a workaround since ttkbootstrap doesn't easily support per-cell colors
                     pass
-                except:
+                except Exception:
                     pass
 
             # Update status
@@ -482,5 +482,5 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
                 self.color_preview.config(bg=color)
             else:
                 self.color_preview.config(bg="#3498db")
-        except:
+        except Exception:
             self.color_preview.config(bg="#3498db")

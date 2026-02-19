@@ -210,7 +210,7 @@ class BackgroundWorker:
         try:
             self._task_queue.join()
             return True
-        except:
+        except Exception:
             return False
 
     def shutdown(self, wait: bool = True):

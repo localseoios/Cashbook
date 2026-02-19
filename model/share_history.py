@@ -143,7 +143,7 @@ class ShareHistory(BaseModel):
         for idx in indexes:
             try:
                 self.execute_query(idx)
-            except:
+            except Exception:
                 pass
 
     def create_share_record(self, company_name: str, share_method: str,
@@ -264,7 +264,7 @@ class ShareHistory(BaseModel):
                             current_status = self.STATUS_EXPIRED
                             # Update status in database
                             self._update_status(row[0], self.STATUS_EXPIRED)
-                    except:
+                    except Exception:
                         pass
 
                 records.append({
@@ -312,7 +312,7 @@ class ShareHistory(BaseModel):
                 (status, share_id)
             )
             conn.commit()
-        except:
+        except Exception:
             pass
         finally:
             if conn:

@@ -260,7 +260,7 @@ class DropboxProvider(CloudStorageProvider):
                     links = self.client.sharing_list_shared_links(path=remote_path)
                     if links.links:
                         return links.links[0].url
-                except:
+                except Exception:
                     pass
             logger.error(f"Dropbox share link error: {e}")
             return ""
@@ -351,8 +351,13 @@ class GoogleDriveProvider(CloudStorageProvider):
             credentials_file = credentials.get('credentials_file', '')
             token_file = credentials.get('token_file', 'gdrive_token.json')
 
-            # Try to load existing token
-            if os.path.exists(token_file):
+            # Try to load existing token from secure storage first, then file
+            from utils.credential_manager import get_credential, store_credential
+            stored_token = get_credential("gdrive", "oauth_token")
+            if stored_token:
+                import json as _json
+                creds = Credentials.from_authorized_user_info(_json.loads(stored_token), self.SCOPES)
+            elif os.path.exists(token_file):
                 creds = Credentials.from_authorized_user_file(token_file, self.SCOPES)
 
             # If no valid credentials, try to authenticate
@@ -366,9 +371,15 @@ class GoogleDriveProvider(CloudStorageProvider):
                     )
                     creds = flow.run_local_server(port=0)
 
-                    # Save the credentials for next run
-                    with open(token_file, 'w') as token:
-                        token.write(creds.to_json())
+                # Save the credentials securely
+                if creds:
+                    store_credential("gdrive", "oauth_token", creds.to_json())
+                    # Remove plaintext token file if it exists
+                    if os.path.exists(token_file):
+                        try:
+                            os.remove(token_file)
+                        except Exception:
+                            pass
                 else:
                     logger.error("No valid credentials for Google Drive")
                     return False
@@ -1199,7 +1210,7 @@ class CloudStorageManager:
             }
             provider = DropboxProvider()
             return provider.connect(credentials)
-        except:
+        except Exception:
             return False
 
     def test_google_drive_connection(self, client_id: str, client_secret: str,
@@ -1213,7 +1224,7 @@ class CloudStorageManager:
             }
             provider = GoogleDriveProvider()
             return provider.connect(credentials)
-        except:
+        except Exception:
             return False
 
     def test_onedrive_connection(self, client_id: str, client_secret: str,
@@ -1227,7 +1238,7 @@ class CloudStorageManager:
             }
             provider = OneDriveProvider()
             return provider.connect(credentials)
-        except:
+        except Exception:
             return False
 
     def test_s3_connection(self, access_key: str, secret_key: str,
@@ -1242,7 +1253,7 @@ class CloudStorageManager:
             }
             provider = AWSS3Provider()
             return provider.connect(credentials)
-        except:
+        except Exception:
             return False
 
     def get_available_providers(self) -> Dict[str, bool]:

@@ -222,7 +222,7 @@ class BankStatementImporter:
                                     break
                                 except ValueError:
                                     continue
-                        except:
+                        except Exception:
                             pass
                     elif line.startswith('T'):
                         amount_str = line[1:].replace(',', '')

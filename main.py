@@ -15,7 +15,7 @@ def _safe_setlocale(category, locale_str=None):
         # If setting locale fails, use 'C' locale
         try:
             return _original_setlocale(category, 'C')
-        except:
+        except Exception:
             # If even 'C' fails, return current locale without changing
             return _original_setlocale(category, None)
 
@@ -26,11 +26,11 @@ locale.setlocale = _safe_setlocale
 try:
     _original_setlocale(locale.LC_ALL, 'en_US.UTF-8')
     _original_setlocale(locale.LC_TIME, 'en_US.UTF-8')
-except:
+except Exception:
     try:
         _original_setlocale(locale.LC_ALL, 'C')
         _original_setlocale(locale.LC_TIME, 'C')
-    except:
+    except Exception:
         # Last resort - set environment variable
         os.environ['LC_ALL'] = 'C'
         os.environ['LC_TIME'] = 'C'

@@ -182,7 +182,7 @@ class CurrencyConfig:
             currency_manager = CurrencyManager()
             currency = currency_manager.get_currency_by_code(currency_code)
             return currency['decimal_places'] if currency else 2
-        except:
+        except Exception:
             return 2  # Default to 2 decimal places
     
     @staticmethod
@@ -204,7 +204,7 @@ class CurrencyConfig:
                 'symbol': '$',
                 'decimal_places': 2
             }
-        except:
+        except Exception:
             return {
                 'code': 'USD',
                 'name': 'US Dollar', 

@@ -1,5 +1,25 @@
 # Cashbook Application Update Log
 
+## February 19, 2026 - Version 3.46.0 - Complete GitHub Issues Resolution (#14-#25)
+
+### 🔒 Security
+- **#14 Credential encryption**: Created `utils/credential_manager.py` using `keyring` with obfuscated file fallback. SMTP passwords, cloud API keys/secrets, and Google OAuth tokens now stored securely instead of plaintext.
+
+### ⚡ Performance & UI
+- **#17 Background threading**: Cloud upload, PDF generation, bank statement import, and database optimization now run in background threads, preventing UI freezes.
+- **#23 Schema caching**: (included in v3.45.0)
+
+### 🏗 Architecture
+- **#19 AdminFrame decomposition**: Moved user CRUD operations to Database model methods. Dialog classes already extracted. Full decomposition documented for future work.
+- **#20 View-layer DB calls**: Migrated direct `sqlite3.connect` calls in admin_frame.py to use `Database` model methods (`get_user_count`, `get_admin_count`, `delete_user`, `reset_user_password`, `add_user`).
+- **#24 Model cleanup**: Removed unused `model/transaction_model.py`. Service/manager classes intentionally don't extend BaseModel (documented).
+- **#25 Theme system**: Created `utils/theme_manager.py` with centralized `Colors`, `Fonts`, `TreeviewTags`, and `Styles` classes for consistent theming across views.
+
+### 🧹 Code Quality
+- **#22 Bare except clauses**: Replaced all 109 bare `except:` with `except Exception:` across 40 files.
+
+---
+
 ## February 19, 2026 - Version 3.45.0 - Security & Bug Fixes (GitHub Issues #10-#25)
 
 ### 🔒 Security Fixes

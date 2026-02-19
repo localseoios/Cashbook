@@ -49,7 +49,7 @@ class QIFPatternAnalyzer:
         try:
             with open(file_path, 'r', encoding='utf-8', errors='ignore') as file:
                 content = file.read()
-        except:
+        except Exception:
             try:
                 with open(file_path, 'r', encoding='latin-1') as file:
                     content = file.read()
@@ -363,7 +363,7 @@ class IntelligentQIFParser:
         try:
             with open(file_path, 'r', encoding='utf-8', errors='ignore') as file:
                 content = file.read()
-        except:
+        except Exception:
             with open(file_path, 'r', encoding='latin-1') as file:
                 content = file.read()
         

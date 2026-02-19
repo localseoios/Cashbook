@@ -209,7 +209,7 @@ Expected Layout:
     finally:
         try:
             os.unlink(db_path)
-        except:
+        except Exception:
             pass
 
 

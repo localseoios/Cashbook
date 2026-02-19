@@ -1159,19 +1159,7 @@ class AdminFrame(ResponsiveFrame):
 
     def get_user_count(self):
         """Get total number of users"""
-        conn = None
-        try:
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM users")
-            result = cursor.fetchone()
-            return result[0] if result else 0
-        except Exception as e:
-            print(f"Error getting user count: {e}")
-            return 0
-        finally:
-            if conn:
-                conn.close()
+        return self.db.get_user_count()
 
     def get_company_count(self):
         """Get total number of companies from registry"""
@@ -1180,30 +1168,18 @@ class AdminFrame(ResponsiveFrame):
             company_registry = CompanyRegistry(self.db.users_db)
             companies = company_registry.get_all_companies()
             return len(companies)
-        except:
+        except Exception:
             # Fallback to file count method
             try:
                 excluded_files = ['users.db', 'settings.db']
                 db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
                 return len(db_files)
-            except:
+            except Exception:
                 return 0
 
     def get_admin_count(self):
         """Get number of admin users"""
-        conn = None
-        try:
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'")
-            result = cursor.fetchone()
-            return result[0] if result else 0
-        except Exception as e:
-            print(f"Error getting admin count: {e}")
-            return 0
-        finally:
-            if conn:
-                conn.close()
+        return self.db.get_admin_count()
 
     def get_storage_info(self):
         """Get storage information"""
@@ -1211,7 +1187,7 @@ class AdminFrame(ResponsiveFrame):
             total, used, free = shutil.disk_usage(".")
             free_gb = free // (1024**3)
             return f"{free_gb} GB free"
-        except:
+        except Exception:
             return "Unknown"
 
     # Health check methods
@@ -1240,7 +1216,7 @@ class AdminFrame(ResponsiveFrame):
                 return "warning"
             else:
                 return "error"
-        except:
+        except Exception:
             return "warning"
 
     def check_backup_status(self):
@@ -1436,46 +1412,37 @@ class AdminFrame(ResponsiveFrame):
         for widget in self.user_frame.winfo_children():
             widget.destroy()
 
-        conn = None
         try:
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
-            cursor.execute("SELECT username, role FROM users ORDER BY username")
-            users = cursor.fetchall()
-            
+            users = self.db.get_all_users()
+
             # Calculate optimal number of columns based on user count and available space
             user_count = len(users)
             if user_count <= 3:
                 cols_per_row = user_count if user_count > 0 else 1
             elif user_count <= 6:
                 cols_per_row = 3
-            elif user_count <= 12:
-                cols_per_row = 4
             else:
                 cols_per_row = 4
-            
+
             # Configure grid for responsive cards
             for i in range(cols_per_row):
                 self.user_frame.grid_columnconfigure(i, weight=1)
-            
+
             row = 0
             col = 0
-            
-            for username, role in users:
+
+            for user in users:
                 # Create user card
-                self.create_user_card(username, role, row, col)
-                
+                self.create_user_card(user['username'], user['role'], row, col)
+
                 # Update grid position
                 col += 1
                 if col >= cols_per_row:
                     col = 0
                     row += 1
-                
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load users: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def create_user_card(self, username, role, row, col):
         """Create a user card widget"""
@@ -1560,22 +1527,19 @@ class AdminFrame(ResponsiveFrame):
         """Delete user by username"""
         if messagebox.askyesno("Confirm Deletion",
                               f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
-            conn = None
             try:
-                conn = sqlite3.connect(self.db.users_db)
-                cursor = conn.cursor()
-                cursor.execute("DELETE FROM users WHERE username = ?", (username,))
-                conn.commit()
-
-                messagebox.showinfo("Success", f"User '{username}' deleted successfully!")
-                self.load_users()
-                self.update_sidebar_stats()
-
+                # Find user ID by username
+                users = self.db.get_all_users()
+                user = next((u for u in users if u['username'] == username), None)
+                if user:
+                    self.db.delete_user(user['id'])
+                    messagebox.showinfo("Success", f"User '{username}' deleted successfully!")
+                    self.load_users()
+                    self.update_sidebar_stats()
+                else:
+                    messagebox.showerror("Error", f"User '{username}' not found")
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
-            finally:
-                if conn:
-                    conn.close()
     
     def change_user_role_by_name(self, username, current_role):
         """Change user role by username"""
@@ -1602,26 +1566,21 @@ class AdminFrame(ResponsiveFrame):
     
     def reset_user_password_by_name(self, username):
         """Reset user password by username"""
-        new_password = simpledialog.askstring("Reset Password", 
-                                            f"Enter new password for user '{username}':", 
+        new_password = simpledialog.askstring("Reset Password",
+                                            f"Enter new password for user '{username}':",
                                             show='*')
-        
+
         if new_password:
-            conn = None
             try:
-                conn = sqlite3.connect(self.db.users_db)
-                cursor = conn.cursor()
-                cursor.execute("UPDATE users SET password = ? WHERE username = ?",
-                             (new_password, username))
-                conn.commit()
-
-                messagebox.showinfo("Success", f"Password reset successfully for user '{username}'!")
-
+                users = self.db.get_all_users()
+                user = next((u for u in users if u['username'] == username), None)
+                if user:
+                    self.db.reset_user_password(user['id'], new_password)
+                    messagebox.showinfo("Success", f"Password reset successfully for user '{username}'!")
+                else:
+                    messagebox.showerror("Error", f"User '{username}' not found")
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to reset password: {str(e)}")
-            finally:
-                if conn:
-                    conn.close()
 
     # Quick action methods
     def quick_add_user(self):
@@ -3062,7 +3021,7 @@ class AdminFrame(ResponsiveFrame):
             try:
                 registry_companies = self.company_registry.get_all_companies()
                 registry_count = len(registry_companies)
-            except:
+            except Exception:
                 registry_count = 0
         else:
             registry_count = 0
@@ -3335,7 +3294,7 @@ class AdminFrame(ResponsiveFrame):
                     last_modified = datetime.fromtimestamp(file_stats.st_mtime)
                     company_data['last_accessed'] = last_modified.isoformat()
                 conn.close()
-            except:
+            except Exception:
                 # Fallback to file modification time
                 file_stats = os.stat(db_file)
                 last_modified = datetime.fromtimestamp(file_stats.st_mtime)
@@ -3795,7 +3754,7 @@ class AdminFrame(ResponsiveFrame):
             # Inner frames have no border, just background color
             style.configure(inner_style, background=card_bg_color)
             style.configure(label_style, background=card_bg_color)
-        except:
+        except Exception:
             card_style = "AdminCard.TFrame"
             inner_style = "TFrame"
             label_style = "TLabel"
@@ -4201,7 +4160,7 @@ class AdminFrame(ResponsiveFrame):
                         # Try to parse the date string
                         dt = datetime.fromisoformat(created_date.replace('Z', '+00:00'))
                         created_date = dt.strftime('%Y-%m-%d')
-                except:
+                except Exception:
                     created_date = 'Unknown'
 
             self.create_company_card(company['name'], created_date,
@@ -4561,7 +4520,7 @@ class AdminFrame(ResponsiveFrame):
                             mod_time = datetime.fromtimestamp(os.path.getmtime(file_path))
                             if mod_time < cutoff_date:
                                 companies_to_archive.append(file_path)
-                        except:
+                        except Exception:
                             pass
 
             if not companies_to_archive:
@@ -5056,8 +5015,9 @@ class AdminFrame(ResponsiveFrame):
         region_combo.pack(side="right")
 
     def load_cloud_settings(self):
-        """Load current cloud settings from file"""
+        """Load current cloud settings from file (secrets from secure storage)"""
         import json
+        from utils.credential_manager import get_credential
         try:
             with open('cloud_settings.json', 'r') as f:
                 self.cloud_settings = json.load(f)
@@ -5066,12 +5026,21 @@ class AdminFrame(ResponsiveFrame):
             self.cloud_settings = {}
             self.current_cloud_provider = 'None'
 
+        # Load secrets from secure storage
+        secret_keys = ['dropbox_app_secret', 'dropbox_access_token', 'google_client_secret',
+                       'onedrive_client_secret', 'aws_secret_key', 'aws_access_key']
+        for key in secret_keys:
+            secure_val = get_credential("cloud", key)
+            if secure_val:
+                self.cloud_settings[key] = secure_val
+
     def save_cloud_settings(self):
-        """Save cloud settings to file"""
+        """Save cloud settings to file (secrets stored securely)"""
         import json
+        from utils.credential_manager import store_credential
         try:
-            # Update settings with current values
-            self.cloud_settings.update({
+            # Collect all settings
+            all_settings = {
                 'active_provider': self.cloud_provider_var.get(),
                 'dropbox_app_key': self.dropbox_key_var.get(),
                 'dropbox_app_secret': self.dropbox_secret_var.get(),
@@ -5085,14 +5054,25 @@ class AdminFrame(ResponsiveFrame):
                 'aws_secret_key': self.aws_secret_key_var.get(),
                 'aws_bucket': self.aws_bucket_var.get(),
                 'aws_region': self.aws_region_var.get(),
-            })
-            
+            }
+
+            # Store secrets in secure storage, save placeholders in JSON
+            secret_keys = ['dropbox_app_secret', 'dropbox_access_token', 'google_client_secret',
+                           'onedrive_client_secret', 'aws_secret_key', 'aws_access_key']
+            for key in secret_keys:
+                val = all_settings.get(key, '')
+                if val and val != '***SECURED***':
+                    store_credential("cloud", key, val)
+                all_settings[key] = '***SECURED***' if val else ''
+
+            self.cloud_settings.update(all_settings)
+
             with open('cloud_settings.json', 'w') as f:
                 json.dump(self.cloud_settings, f, indent=2)
-            
+
             self.cloud_status_label.config(text="[\u2713] Settings saved successfully", foreground="green")
             self.after(3000, lambda: self.cloud_status_label.config(text=""))
-            
+
         except Exception as e:
             self.cloud_status_label.config(text=f"[\u2715] Error saving settings: {str(e)}", foreground="red")
 
@@ -5643,10 +5623,11 @@ class AdminFrame(ResponsiveFrame):
         messagebox.showinfo("Cleanup", "Cleanup functionality will be implemented soon.")
     
     def optimize_database(self):
-        """Optimize database"""
+        """Optimize database (runs in background thread)"""
         try:
             import sqlite3
             import os
+            import threading
 
             # Get all database files
             db_files = []
@@ -5665,34 +5646,36 @@ class AdminFrame(ResponsiveFrame):
                                      "This may take a few minutes. Continue?"):
                 return
 
-            optimized_count = 0
-            for db_file in db_files:
-                conn = None
-                try:
-                    conn = sqlite3.connect(db_file)
-                    cursor = conn.cursor()
+            def _optimize_worker():
+                optimized_count = 0
+                for db_file in db_files:
+                    conn = None
+                    try:
+                        conn = sqlite3.connect(db_file)
+                        cursor = conn.cursor()
+                        cursor.execute("ANALYZE")
+                        cursor.execute("REINDEX")
+                        conn.commit()
+                        optimized_count += 1
+                    except Exception as e:
+                        print(f"Failed to optimize {db_file}: {e}")
+                    finally:
+                        if conn:
+                            conn.close()
 
-                    # Run optimization commands
-                    cursor.execute("ANALYZE")
-                    cursor.execute("REINDEX")
+                self.after(0, lambda: self._on_optimize_complete(optimized_count, len(db_files)))
 
-                    conn.commit()
-                    optimized_count += 1
-
-                except Exception as e:
-                    print(f"Failed to optimize {db_file}: {e}")
-                finally:
-                    if conn:
-                        conn.close()
-
-            messagebox.showinfo("Optimization Complete",
-                              f"Successfully optimized {optimized_count} of {len(db_files)} databases.")
-
-            # Update database info display
-            self.update_database_info()
+            thread = threading.Thread(target=_optimize_worker, daemon=True)
+            thread.start()
 
         except Exception as e:
             messagebox.showerror("Optimization Error", f"Failed to optimize databases: {str(e)}")
+
+    def _on_optimize_complete(self, optimized_count, total_count):
+        """Handle optimization completion on main thread"""
+        messagebox.showinfo("Optimization Complete",
+                          f"Successfully optimized {optimized_count} of {total_count} databases.")
+        self.update_database_info()
     
     def vacuum_database(self):
         """Vacuum database"""
@@ -7024,7 +7007,7 @@ class AdminFrame(ResponsiveFrame):
                     backup_dir = settings.get('backup_location', '')
                     if backup_dir and os.path.exists(backup_dir):
                         return backup_dir
-            except:
+            except Exception:
                 pass
             
             # Default backup directory
@@ -7289,7 +7272,7 @@ class AdminFrame(ResponsiveFrame):
         try:
             from version_info import VersionInfo
             app_version = f"{VersionInfo.get_version_string()} ({VersionInfo.get_build_info()['build_date']})"
-        except:
+        except Exception:
             app_version = "2.5.0"
         
         # Version information
@@ -7492,22 +7475,18 @@ class AdminFrame(ResponsiveFrame):
         # Confirm deletion
         if messagebox.askyesno("Confirm Deletion",
                               f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
-            conn = None
             try:
-                conn = sqlite3.connect(self.db.users_db)
-                cursor = conn.cursor()
-                cursor.execute("DELETE FROM users WHERE username = ?", (username,))
-                conn.commit()
-
-                messagebox.showinfo("Success", f"User '{username}' deleted successfully!")
-                self.load_users()
-                self.update_sidebar_stats()
-
+                users = self.db.get_all_users()
+                user = next((u for u in users if u['username'] == username), None)
+                if user:
+                    self.db.delete_user(user['id'])
+                    messagebox.showinfo("Success", f"User '{username}' deleted successfully!")
+                    self.load_users()
+                    self.update_sidebar_stats()
+                else:
+                    messagebox.showerror("Error", f"User '{username}' not found")
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
-            finally:
-                if conn:
-                    conn.close()
 
     def reset_user_password(self):
         """Reset user password"""
@@ -7515,35 +7494,27 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a user to reset password.")
             return
-        
+
         # Get selected user data
         item = self.user_tree.item(selection[0])
         username = item['values'][0]
-        
+
         # Get new password
-        new_password = simpledialog.askstring("Reset Password", 
-                                            f"Enter new password for user '{username}':", 
+        new_password = simpledialog.askstring("Reset Password",
+                                            f"Enter new password for user '{username}':",
                                             show='*')
-        
+
         if new_password:
-            conn = None
             try:
-                import hashlib
-                hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
-
-                conn = sqlite3.connect(self.db.users_db)
-                cursor = conn.cursor()
-                cursor.execute("UPDATE users SET password = ? WHERE username = ?",
-                             (hashed_password, username))
-                conn.commit()
-
-                messagebox.showinfo("Success", f"Password reset successfully for user '{username}'!")
-
+                users = self.db.get_all_users()
+                user = next((u for u in users if u['username'] == username), None)
+                if user:
+                    self.db.reset_user_password(user['id'], new_password)
+                    messagebox.showinfo("Success", f"Password reset successfully for user '{username}'!")
+                else:
+                    messagebox.showerror("Error", f"User '{username}' not found")
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to reset password: {str(e)}")
-            finally:
-                if conn:
-                    conn.close()
 
     def change_user_role(self):
         """Change user role"""
@@ -8042,37 +8013,15 @@ class UserWizardDialog:
             messagebox.showerror("Error", "Please fill in all fields")
             return
         
-        conn = None
         try:
-            # Create user in database
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
-
-            # Check if user exists
-            cursor.execute("SELECT username FROM users WHERE username = ?", (username,))
-            if cursor.fetchone():
-                messagebox.showerror("Error", "Username already exists")
-                return
-
-            # Hash password before storing (same as authentication system)
-            import hashlib
-            hashed_password = hashlib.sha256(password.encode()).hexdigest()
-
-            # Insert new user with hashed password
-            cursor.execute("""INSERT INTO users (username, password, role)
-                            VALUES (?, ?, ?)""",
-                          (username, hashed_password, role))
-            conn.commit()
-
+            self.db.add_user(username, password, role)
             self.result = True
             messagebox.showinfo("Success", f"User '{username}' created successfully!")
             self.dialog.destroy()
-
+        except ValueError as e:
+            messagebox.showerror("Error", str(e))
         except Exception as e:
             messagebox.showerror("Error", f"Failed to create user: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
     
     def cancel(self):
         """Cancel dialog"""
@@ -9743,7 +9692,7 @@ class BackupDeletionDialog:
                     # Allow 2 second tolerance for matching
                     if abs((file_mtime - target_date).total_seconds()) <= 2:
                         matching_files.append(file_path)
-                except:
+                except Exception:
                     continue
             
             return matching_files

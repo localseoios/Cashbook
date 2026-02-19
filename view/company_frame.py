@@ -36,7 +36,7 @@ class CompanyFrame(ResponsiveFrame):
         try:
             from model.currency_manager import currency_service
             currency_service.clear_cache()
-        except:
+        except Exception:
             pass
 
         self.currency_symbol = self.get_company_currency_symbol()
@@ -83,7 +83,7 @@ class CompanyFrame(ResponsiveFrame):
         try:
             from utils.currency_utils import get_currency_symbol
             return get_currency_symbol(self.company_db_path)
-        except:
+        except Exception:
             return "$"  # Fallback to NZD symbol
 
     def get_company_currency_code(self):
@@ -91,7 +91,7 @@ class CompanyFrame(ResponsiveFrame):
         try:
             from utils.currency_utils import get_currency_code
             return get_currency_code(self.company_db_path)
-        except:
+        except Exception:
             return "NZD"  # Fallback to NZD
 
     def format_currency(self, amount, show_symbol=True):
@@ -99,7 +99,7 @@ class CompanyFrame(ResponsiveFrame):
         try:
             from utils.currency_utils import format_currency
             return format_currency(amount, self.company_db_path, show_symbol)
-        except:
+        except Exception:
             # Fallback formatting
             if show_symbol:
                 return f"{self.currency_symbol}{amount:,.2f}"
@@ -220,7 +220,7 @@ class CompanyFrame(ResponsiveFrame):
                 try:
                     context = self.get_help_context_for_button(text)
                     help_manager.add_help_tooltip(button, tooltip, context)
-                except:
+                except Exception:
                     # Fallback to basic tooltip if help system fails
                     from ttkbootstrap.tooltip import ToolTip
                     ToolTip(button, text=tooltip)
@@ -236,7 +236,7 @@ class CompanyFrame(ResponsiveFrame):
                 try:
                     context = self.get_help_context_for_button(text)
                     help_manager.add_help_tooltip(button, tooltip, context)
-                except:
+                except Exception:
                     # Fallback to basic tooltip if help system fails
                     from ttkbootstrap.tooltip import ToolTip
                     ToolTip(button, text=tooltip)
@@ -846,7 +846,7 @@ class CompanyFrame(ResponsiveFrame):
         # Add Rules Management button with icon
         try:
             self.rules_icon = self.load_icon("resources/Import Export/icons8-rules-48.png")
-        except:
+        except Exception:
             self.rules_icon = None
 
         self.create_toolbar_button(self.import_export_group, self.rules_icon, "Rules", self.open_rules_management,
@@ -1188,7 +1188,7 @@ class CompanyFrame(ResponsiveFrame):
                 except ValueError:
                     continue
             return datetime.min  # Default for unparseable dates
-        except:
+        except Exception:
             return datetime.min
 
     def _parse_amount(self, amount_str):
@@ -2024,7 +2024,7 @@ class CompanyFrame(ResponsiveFrame):
             if event:
                 try:
                     column = self.tree.identify_column(event.x)
-                except:
+                except Exception:
                     column = "#4"  # Default to category column
             else:
                 column = "#4"
@@ -2481,13 +2481,13 @@ class CompanyFrame(ResponsiveFrame):
             # Get new value efficiently
             try:
                 new_value = self.edit_widget.get().strip()
-            except:
+            except Exception:
                 new_value = ""
 
             # Get current values from tree
             try:
                 values = self.tree.item(self.editing_item, "values")
-            except:
+            except Exception:
                 self.cancel_inline_edit()
                 return
 
@@ -2568,7 +2568,7 @@ class CompanyFrame(ResponsiveFrame):
                     self.tree.unbind("<MouseWheel>")
                     self.tree.unbind("<Button-4>")
                     self.tree.unbind("<Button-5>")
-                except:
+                except Exception:
                     pass
 
             # Clean up edit widget
@@ -2576,19 +2576,19 @@ class CompanyFrame(ResponsiveFrame):
                 try:
                     # Unbind all events first to prevent callbacks
                     self.edit_widget.unbind_all()
-                except:
+                except Exception:
                     pass
 
                 try:
                     # Remove from display
                     self.edit_widget.place_forget()
-                except:
+                except Exception:
                     pass
 
                 try:
                     # Destroy the widget
                     self.edit_widget.destroy()
-                except:
+                except Exception:
                     pass
                 finally:
                     self.edit_widget = None
@@ -2601,7 +2601,7 @@ class CompanyFrame(ResponsiveFrame):
             if hasattr(self, 'tree') and self.tree is not None:
                 try:
                     self.tree.focus_set()
-                except:
+                except Exception:
                     pass
 
         except Exception as e:

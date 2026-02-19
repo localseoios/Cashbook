@@ -226,7 +226,7 @@ class InvoicePaymentFrame(ttk.Frame):
             if payment_amount > self.remaining_balance:
                 self.error_var.set(f"Payment amount cannot exceed remaining balance (${self.remaining_balance:.2f})")
                 return
-        except:
+        except Exception:
             self.error_var.set("Invalid payment amount")
             return
 

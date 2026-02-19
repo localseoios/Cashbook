@@ -130,7 +130,7 @@ def test_new_company_default_categories():
         try:
             import shutil
             shutil.rmtree(temp_dir)
-        except:
+        except Exception:
             pass
 
 if __name__ == "__main__":

@@ -315,7 +315,7 @@ class TransactionManager:
                         from model.currency import Currency
                         currency_model = Currency(self.db_path)
                         exchange_rate = currency_model.get_exchange_rate(from_currency, to_currency)
-                    except:
+                    except Exception:
                         exchange_rate = 1.0
 
                 if to_amount is None:

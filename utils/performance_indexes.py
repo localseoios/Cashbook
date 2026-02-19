@@ -145,7 +145,7 @@ def analyze_database_performance(db_path):
                 cursor.execute(f"SELECT COUNT(*) FROM {table}")
                 count = cursor.fetchone()[0]
                 stats['table_row_counts'][table] = count
-            except:
+            except Exception:
                 stats['table_row_counts'][table] = 'N/A'
 
         # Get all indexes

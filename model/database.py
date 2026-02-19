@@ -713,6 +713,51 @@ class Database:
             if conn:
                 conn.close()
 
+    def get_user_count(self):
+        """Get total number of users"""
+        try:
+            conn = sqlite3.connect(self.users_db, timeout=30)
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM users")
+            result = cursor.fetchone()
+            return result[0] if result else 0
+        except sqlite3.Error:
+            return 0
+        finally:
+            if conn:
+                conn.close()
+
+    def get_admin_count(self):
+        """Get number of admin users"""
+        try:
+            conn = sqlite3.connect(self.users_db, timeout=30)
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin'")
+            result = cursor.fetchone()
+            return result[0] if result else 0
+        except sqlite3.Error:
+            return 0
+        finally:
+            if conn:
+                conn.close()
+
+    def reset_user_password(self, user_id, new_password):
+        """Reset a user's password"""
+        hashed_password, salt = self._hash_password(new_password)
+        try:
+            conn = sqlite3.connect(self.users_db, timeout=30)
+            cursor = conn.cursor()
+            cursor.execute("UPDATE users SET password = ?, salt = ? WHERE id = ?",
+                          (hashed_password, salt, user_id))
+            conn.commit()
+            return cursor.rowcount > 0
+        except sqlite3.Error as e:
+            print(f"Error resetting password: {e}")
+            raise
+        finally:
+            if conn:
+                conn.close()
+
     def get_company_db_path(self, company_name):
         """Get the database path for a company"""
         # Convert company name to database file name

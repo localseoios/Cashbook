@@ -42,7 +42,7 @@ class TestSplitTransactionIntegration(unittest.TestCase):
         """Clean up test database"""
         try:
             os.unlink(self.db_path)
-        except:
+        except Exception:
             pass
     
     def _create_test_data(self):

@@ -187,7 +187,7 @@ class JournalEntry(BaseModel):
         for idx_query in indexes:
             try:
                 self.execute_query(idx_query)
-            except:
+            except Exception:
                 pass  # Index may already exist
 
         # Add new columns to existing tables if they don't exist
@@ -1167,7 +1167,7 @@ class JournalEntry(BaseModel):
             ''', (template_id, entry_id))
 
             conn.commit()
-        except:
+        except Exception:
             pass  # Non-critical update
         finally:
             conn.close()

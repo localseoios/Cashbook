@@ -232,7 +232,7 @@ class SplitTransactionFrame(ttk.Frame):
                     to_date = self.date_to_entry.get().strip()
                     if to_date and to_date != "YYYY-MM-DD":
                         end_date = to_date
-            except:
+            except Exception:
                 pass
             
             # Load split transactions
@@ -265,7 +265,7 @@ class SplitTransactionFrame(ttk.Frame):
                     try:
                         dt = datetime.strptime(created_date, '%Y-%m-%d %H:%M:%S')
                         created_date = dt.strftime('%Y-%m-%d %H:%M')
-                    except:
+                    except Exception:
                         pass
                 
                 self.splits_tree.insert("", "end", values=(
@@ -302,7 +302,7 @@ class SplitTransactionFrame(ttk.Frame):
             self.date_from_entry.insert(0, "YYYY-MM-DD")
             self.date_to_entry.delete(0, tk.END)
             self.date_to_entry.insert(0, "YYYY-MM-DD")
-        except:
+        except Exception:
             pass
         
         self.load_split_transactions()
@@ -632,7 +632,7 @@ class SplitTransactionFrame(ttk.Frame):
                     try:
                         dt = datetime.strptime(created_date, '%Y-%m-%d %H:%M:%S')
                         created_date = dt.strftime('%Y-%m-%d %H:%M')
-                    except:
+                    except Exception:
                         pass
 
                 # Determine status

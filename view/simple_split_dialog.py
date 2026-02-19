@@ -54,7 +54,7 @@ class SimpleSplitDialog:
         try:
             from utils.currency_utils import get_currency_symbol
             return get_currency_symbol(self.db_path)
-        except:
+        except Exception:
             return "$"  # Fallback
     
     def create_dialog(self):
@@ -1486,7 +1486,7 @@ class SimpleSplitDialog:
             if hasattr(widget, 'cget'):
                 try:
                     widget_text = widget.cget('text')
-                except:
+                except Exception:
                     pass
 
             # Add tooltips based on widget text

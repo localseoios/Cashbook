@@ -389,7 +389,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
                     total_paid = self.invoice_payment_model.get_total_paid(invoice["id"])
                     if total_paid > 0:
                         payment_status = "⚠️ Partial "
-                except:
+                except Exception:
                     pass
 
             # Add visual indicator for overdue invoices
@@ -411,7 +411,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
                     if total_paid > 0:
                         remaining = invoice['total_amount'] - total_paid
                         total_amount = f"${remaining:.2f} (of ${invoice['total_amount']:.2f})"
-            except:
+            except Exception:
                 pass
 
             values = (
@@ -447,7 +447,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
                     if 0 < days_until_due <= 7:
                         self.invoice_tree_sent.tag_configure("approaching", foreground="orange")
                         self.invoice_tree_sent.item(item_id, tags=("approaching",))
-                except:
+                except Exception:
                     pass
 
             elif invoice["status"] == Invoice.STATUS_OVERDUE:
@@ -760,27 +760,37 @@ class InvoiceDashboardFrame(ResponsiveFrame):
             return  # User cancelled
 
         try:
-            # Generate PDF
-            pdf_generator = InvoicePDFGenerator(template, invoice, file_path)
-            pdf_path = pdf_generator.generate_pdf()
+            # Generate PDF in background thread to avoid UI freeze
+            import threading
 
-            # Ask if user wants to open the PDF
-            if messagebox.askyesno("PDF Generated",
-                                 f"PDF invoice has been generated successfully.\n\n"
-                                 f"Would you like to open it now?"):
-                # Open the PDF
-                import os
-                import platform
-                import subprocess
+            def _generate_pdf_worker():
+                try:
+                    pdf_generator = InvoicePDFGenerator(template, invoice, file_path)
+                    pdf_path = pdf_generator.generate_pdf()
+                    self.after(0, lambda: self._on_pdf_generated(pdf_path))
+                except Exception as e:
+                    self.after(0, lambda: messagebox.showerror("PDF Error", f"Failed to generate PDF: {str(e)}"))
 
-                if platform.system() == 'Windows':
-                    os.startfile(pdf_path)
-                elif platform.system() == 'Darwin':  # macOS
-                    subprocess.call(['open', pdf_path])
-                else:  # Linux
-                    subprocess.call(['xdg-open', pdf_path])
+            thread = threading.Thread(target=_generate_pdf_worker, daemon=True)
+            thread.start()
         except Exception as e:
             messagebox.showerror("Error", f"Failed to generate PDF: {str(e)}")
+
+    def _on_pdf_generated(self, pdf_path):
+        """Handle PDF generation completion on main thread"""
+        if messagebox.askyesno("PDF Generated",
+                             f"PDF invoice has been generated successfully.\n\n"
+                             f"Would you like to open it now?"):
+            import os
+            import platform
+            import subprocess
+
+            if platform.system() == 'Windows':
+                os.startfile(pdf_path)
+            elif platform.system() == 'Darwin':  # macOS
+                subprocess.call(['open', pdf_path])
+            else:  # Linux
+                subprocess.call(['xdg-open', pdf_path])
 
     def duplicate_invoice(self, status):
         """Duplicate the selected invoice"""

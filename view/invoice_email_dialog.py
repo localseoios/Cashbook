@@ -399,7 +399,7 @@ class InvoiceEmailDialog(tk.Toplevel):
         if self.pdf_path and os.path.exists(self.pdf_path):
             try:
                 os.remove(self.pdf_path)
-            except:
+            except Exception:
                 pass
         
         self.destroy()

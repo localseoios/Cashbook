@@ -191,7 +191,7 @@ class CategorizationSuggestionDialog:
                 try:
                     cls._dialog.lift()
                     cls._dialog.focus_force()
-                except:
+                except Exception:
                     pass
                 return None
 
@@ -395,7 +395,7 @@ class CategorizationSuggestionDialog:
                     text="Smart Categorization",
                     font=title_font
                 )
-            except:
+            except Exception:
                 # Fallback to default font
                 title_label = ttk.Label(
                     header_frame,
@@ -415,7 +415,7 @@ class CategorizationSuggestionDialog:
                     font=info_font,
                     foreground="#666666"
                 )
-            except:
+            except Exception:
                 # Fallback to default font
                 info_label = ttk.Label(
                     header_frame,

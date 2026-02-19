@@ -164,7 +164,7 @@ class EmailHistoryFrame(ttk.Frame):
                 try:
                     dt = datetime.strptime(sent_at, "%Y-%m-%d %H:%M:%S.%f")
                     sent_at = dt.strftime("%Y-%m-%d %H:%M:%S")
-                except:
+                except Exception:
                     pass
 
             # Get invoice number

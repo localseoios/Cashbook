@@ -744,7 +744,7 @@ class ReportsMainFrame(ttk.Frame):
         try:
             dt = datetime.strptime(date_str, '%Y-%m-%d')
             return dt.strftime('%d/%m/%Y')
-        except:
+        except Exception:
             return date_str
 
     def _format_currency(self, amount: float, show_negative_brackets: bool = True) -> str:

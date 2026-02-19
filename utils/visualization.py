@@ -181,7 +181,7 @@ class ChartGenerator:
             parts = date_str.split('-')
             if len(parts) == 3:
                 return f"{parts[2]}/{parts[1]}/{parts[0]}"
-        except:
+        except Exception:
             pass
         return date_str
 

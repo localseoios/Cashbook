@@ -190,7 +190,7 @@ def test_company_list_fix():
     try:
         shutil.rmtree(test_dir)
         print(f"Cleaned up test directory: {test_dir}")
-    except:
+    except Exception:
         print(f"Could not clean up test directory: {test_dir}")
     
     return True

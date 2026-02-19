@@ -778,7 +778,7 @@ class ShareFrame(ttk.Frame):
                     self.status_var.set(f"{provider_display} is not configured by administrator")
             else:
                 self.status_var.set("Cloud storage not configured by administrator")
-        except:
+        except Exception:
             pass
 
     def update_cloud_status(self):
@@ -800,75 +800,69 @@ class ShareFrame(ttk.Frame):
         self.upload_button.configure(state="disabled")
 
     def upload_to_cloud(self):
-        """Upload company data to cloud storage with progress tracking"""
+        """Upload company data to cloud storage with progress tracking (threaded)"""
+        # Disable upload button during process
+        self.upload_button.configure(state="disabled")
+        self.status_var.set("Preparing upload...")
+
+        # Show progress bar
+        self.upload_progress.pack(pady=(10, 5))
+        self.upload_progress_label.pack()
+
+        self.update_progress(10, "Preparing export...")
+
+        import threading
+        thread = threading.Thread(target=self._upload_to_cloud_worker, daemon=True)
+        thread.start()
+
+    def _upload_to_cloud_worker(self):
+        """Background worker for cloud upload"""
         try:
-            # Disable upload button during process
-            self.upload_button.configure(state="disabled")
-            self.status_var.set("Preparing upload...")
-
-            # Show progress bar
-            self.upload_progress.pack(pady=(10, 5))
-            self.upload_progress_label.pack()
-
-            # Step 1: Export preparation
-            self.update_progress(10, "Preparing export...")
-
             from utils.company_export_import import CompanyExportImport
             import tempfile
 
-            # Create temporary file
             with tempfile.NamedTemporaryFile(suffix='.cbx', delete=False) as temp_file:
                 temp_export_path = temp_file.name
 
-            # Step 2: Export company data
-            self.update_progress(30, "Exporting company data...")
+            self.after(0, lambda: self.update_progress(30, "Exporting company data..."))
 
             exporter = CompanyExportImport(self.db_path)
             export_result = exporter.export_company(temp_export_path)
 
             if not export_result['success']:
-                self.hide_progress()
-                self.upload_button.configure(state="normal")
-                messagebox.showerror("Export Error", f"Failed to export: {export_result['message']}")
+                self.after(0, lambda: self._upload_error(f"Failed to export: {export_result['message']}"))
                 return
 
-            # Step 3: Upload to cloud
-            self.update_progress(60, "Uploading to cloud storage...")
+            self.after(0, lambda: self.update_progress(60, "Uploading to cloud storage..."))
 
             expires_in_days = int(self.share_expiry_var.get())
 
             def upload_progress_callback(bytes_uploaded, total_bytes):
                 if total_bytes > 0:
                     progress = 60 + (30 * bytes_uploaded / total_bytes)
-                    self.update_progress(progress, f"Uploading... {bytes_uploaded:,}/{total_bytes:,} bytes")
+                    self.after(0, lambda p=progress, b=bytes_uploaded, t=total_bytes:
+                               self.update_progress(p, f"Uploading... {b:,}/{t:,} bytes"))
 
             upload_result = self.cloud_manager.upload_company_export(
-                temp_export_path,
-                self.company_name,
-                expires_in_days,
+                temp_export_path, self.company_name, expires_in_days,
                 progress_callback=upload_progress_callback
             )
 
-            # Step 4: Finalize
-            self.update_progress(95, "Finalizing...")
+            self.after(0, lambda: self.update_progress(95, "Finalizing..."))
 
             file_size = os.path.getsize(temp_export_path)
-
-            # Calculate file hash for integrity
             with open(temp_export_path, 'rb') as f:
                 file_hash = hashlib.sha256(f.read()).hexdigest()
 
-            # Clean up temporary file
             try:
                 os.unlink(temp_export_path)
-            except:
+            except Exception:
                 pass
 
             if upload_result['success']:
-                self.update_progress(100, "Upload completed!")
+                self.after(0, lambda: self.update_progress(100, "Upload completed!"))
 
-                # Record in share history
-                share_id = self.share_history.create_share_record(
+                self.share_history.create_share_record(
                     company_name=self.company_name,
                     share_method=ShareHistory.METHOD_CLOUD_UPLOAD,
                     provider=self.selected_cloud_var.get(),
@@ -883,23 +877,27 @@ class ShareFrame(ttk.Frame):
                     data_hash=file_hash
                 )
 
-                # Show success dialog
-                self.show_upload_success_dialog(upload_result, export_result)
-
-                # Refresh history and statistics
-                self.load_share_history()
-                self.load_statistics()
-
+                self.after(0, lambda: self._upload_success(upload_result, export_result))
             else:
-                self.hide_progress()
-                messagebox.showerror("Upload Error", f"Failed to upload: {upload_result.get('error', 'Unknown error')}")
+                self.after(0, lambda: self._upload_error(
+                    f"Failed to upload: {upload_result.get('error', 'Unknown error')}"))
 
         except Exception as e:
-            self.hide_progress()
-            messagebox.showerror("Upload Error", f"An error occurred: {str(e)}")
-        finally:
-            self.upload_button.configure(state="normal")
-            self.after(2000, self.hide_progress)
+            self.after(0, lambda: self._upload_error(f"An error occurred: {str(e)}"))
+
+    def _upload_success(self, upload_result, export_result):
+        """Handle successful upload on main thread"""
+        self.show_upload_success_dialog(upload_result, export_result)
+        self.load_share_history()
+        self.load_statistics()
+        self.upload_button.configure(state="normal")
+        self.after(2000, self.hide_progress)
+
+    def _upload_error(self, message):
+        """Handle upload error on main thread"""
+        self.hide_progress()
+        self.upload_button.configure(state="normal")
+        messagebox.showerror("Upload Error", message)
 
     def update_progress(self, value, text):
         """Update progress bar and label"""
@@ -1102,7 +1100,7 @@ class ShareFrame(ttk.Frame):
                     try:
                         dt = datetime.datetime.fromisoformat(created_at)
                         date_str = dt.strftime("%Y-%m-%d %H:%M")
-                    except:
+                    except Exception:
                         date_str = created_at[:16] if len(created_at) > 16 else created_at
                 else:
                     date_str = "N/A"
@@ -1113,7 +1111,7 @@ class ShareFrame(ttk.Frame):
                     try:
                         dt = datetime.datetime.fromisoformat(expires_at)
                         expires_str = dt.strftime("%Y-%m-%d")
-                    except:
+                    except Exception:
                         expires_str = "N/A"
                 else:
                     expires_str = "N/A"
@@ -1343,7 +1341,7 @@ class ShareFrame(ttk.Frame):
                             text=f"Last backup: {dt.strftime('%Y-%m-%d %H:%M')}",
                             foreground="black"
                         )
-                    except:
+                    except Exception:
                         self.last_backup_label.configure(text=f"Last backup: {last_backup[:16]}")
 
                 next_backup = schedule.get('next_backup_at')
@@ -1354,7 +1352,7 @@ class ShareFrame(ttk.Frame):
                             text=f"Next scheduled backup: {dt.strftime('%Y-%m-%d %H:%M')}",
                             foreground="blue"
                         )
-                    except:
+                    except Exception:
                         self.next_backup_label.configure(text=f"Next scheduled backup: {next_backup[:16]}")
                 else:
                     self.next_backup_label.configure(
@@ -1487,7 +1485,7 @@ class ShareFrame(ttk.Frame):
             # Cleanup
             try:
                 os.unlink(temp_export_path)
-            except:
+            except Exception:
                 pass
 
             if upload_result['success']:

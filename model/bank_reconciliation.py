@@ -188,7 +188,7 @@ class BankReconciliationSession(BaseModel):
             for idx in indexes:
                 try:
                     cursor.execute(idx)
-                except:
+                except Exception:
                     pass
 
             conn.commit()

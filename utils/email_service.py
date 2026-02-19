@@ -6,6 +6,8 @@ from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
+from utils.credential_manager import store_credential, get_credential
+
 
 class EmailService:
     """Service for sending emails and tracking email history"""
@@ -145,7 +147,7 @@ Best regards,
         ))
 
     def get_email_settings(self):
-        """Get email settings from the database"""
+        """Get email settings from the database (password from secure storage)"""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
 
@@ -160,12 +162,28 @@ Best regards,
         # Convert to dictionary
         columns = ["id", "smtp_server", "smtp_port", "username", "password",
                   "from_email", "from_name", "signature", "created_at", "updated_at"]
-        return dict(zip(columns, row))
+        settings = dict(zip(columns, row))
+
+        # Retrieve password from secure storage (fall back to DB value for migration)
+        secure_password = get_credential("smtp", settings.get('username', 'default'))
+        if secure_password:
+            settings['password'] = secure_password
+
+        return settings
 
     def save_email_settings(self, settings):
-        """Save email settings to the database"""
+        """Save email settings to the database (password stored securely)"""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
+
+        # Store password securely via credential manager
+        password = settings.get('password', '')
+        username = settings.get('username', 'default')
+        if password:
+            store_credential("smtp", username, password)
+
+        # Store a placeholder in DB instead of real password
+        placeholder = "***SECURED***"
 
         # Check if settings already exist
         cursor.execute("SELECT COUNT(*) FROM email_settings")
@@ -180,8 +198,8 @@ Best regards,
             ''', (
                 settings.get('smtp_server'),
                 settings.get('smtp_port'),
-                settings.get('username'),
-                settings.get('password'),
+                username,
+                placeholder,
                 settings.get('from_email'),
                 settings.get('from_name'),
                 settings.get('signature'),
@@ -196,8 +214,8 @@ Best regards,
             ''', (
                 settings.get('smtp_server'),
                 settings.get('smtp_port'),
-                settings.get('username'),
-                settings.get('password'),
+                username,
+                placeholder,
                 settings.get('from_email'),
                 settings.get('from_name'),
                 settings.get('signature')

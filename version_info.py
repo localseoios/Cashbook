@@ -218,7 +218,7 @@ Developed with ❤️ for better financial management.
                     return False
             
             return len(current_parts) > len(other_parts)
-        except:
+        except Exception:
             return False
     
     @staticmethod

@@ -150,7 +150,7 @@ class ClientFrame(ttk.Frame):
                     result = cursor.fetchone()
                     if result:
                         company_info['created_date'] = result[0]
-                except:
+                except Exception:
                     pass
 
                 # Get last accessed date
@@ -163,16 +163,16 @@ class ClientFrame(ttk.Frame):
                         try:
                             dt = datetime.strptime(result[0], "%Y-%m-%d %H:%M:%S")
                             company_info['last_accessed_timestamp'] = dt.timestamp()
-                        except:
+                        except Exception:
                             pass
-                except:
+                except Exception:
                     pass
 
                 # Get transaction count
                 try:
                     cursor.execute("SELECT COUNT(*) FROM transactions")
                     company_info['transaction_count'] = cursor.fetchone()[0]
-                except:
+                except Exception:
                     pass
 
                 # Get total balance
@@ -180,7 +180,7 @@ class ClientFrame(ttk.Frame):
                     cursor.execute("SELECT SUM(current_balance) FROM accounts")
                     balance = cursor.fetchone()[0]
                     company_info['balance'] = balance or 0.0
-                except:
+                except Exception:
                     pass
 
                 # Get company currency
@@ -198,11 +198,11 @@ class ClientFrame(ttk.Frame):
                                 company_info['currency'] = f"{currency_code} ({currency['symbol']})"
                             else:
                                 company_info['currency'] = currency_code
-                        except:
+                        except Exception:
                             company_info['currency'] = currency_code
                     else:
                         company_info['currency'] = "NZD ($)"
-                except:
+                except Exception:
                     company_info['currency'] = "NZD ($)"
 
                 companies_data.append(company_info)
