@@ -35,6 +35,12 @@ class RulesEngine:
         except sqlite3.OperationalError:
             pass  # Column already exists
 
+        # Migration: convert all type/both rules to description-only
+        try:
+            cursor.execute("UPDATE import_rules SET match_field = 'description' WHERE match_field IN ('type', 'both')")
+        except sqlite3.OperationalError:
+            pass
+
         conn.commit()
         conn.close()
 
@@ -160,7 +166,7 @@ class RulesEngine:
             raise Exception(f"Error getting rules: {str(e)}")
 
     def apply_rules(self, transaction_type, description="", amount=None):
-        """Apply rules to a transaction using match_field to control matching"""
+        """Apply rules to a transaction — matches on description only"""
         try:
             rules = self.get_all_rules()
 
@@ -168,19 +174,9 @@ class RulesEngine:
                 pattern = rule["pattern"]
                 is_regex = bool(rule["is_regex"])
                 is_case_sensitive = bool(rule["is_case_sensitive"])
-                match_field = rule.get("match_field", "description")
 
-                if match_field == "description":
-                    if description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive):
-                        return rule["category_id"]
-                elif match_field == "type":
-                    if self._test_pattern_match(pattern, transaction_type, is_regex, is_case_sensitive):
-                        return rule["category_id"]
-                elif match_field == "both":
-                    if description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive):
-                        return rule["category_id"]
-                    if self._test_pattern_match(pattern, transaction_type, is_regex, is_case_sensitive):
-                        return rule["category_id"]
+                if description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive):
+                    return rule["category_id"]
 
             return None
 
@@ -234,26 +230,12 @@ class RulesEngine:
                     pattern = rule["pattern"]
                     is_regex = bool(rule["is_regex"])
                     is_case_sensitive = bool(rule["is_case_sensitive"])
-                    match_field = rule.get("match_field", "description")
 
                     desc = txn.get("description", "")
-                    txn_type = txn.get("type", "")
 
-                    if match_field == "description":
-                        if desc and self._test_pattern_match(pattern, desc, is_regex, is_case_sensitive):
-                            matched_category = rule["category_id"]
-                            break
-                    elif match_field == "type":
-                        if self._test_pattern_match(pattern, txn_type, is_regex, is_case_sensitive):
-                            matched_category = rule["category_id"]
-                            break
-                    elif match_field == "both":
-                        if desc and self._test_pattern_match(pattern, desc, is_regex, is_case_sensitive):
-                            matched_category = rule["category_id"]
-                            break
-                        if self._test_pattern_match(pattern, txn_type, is_regex, is_case_sensitive):
-                            matched_category = rule["category_id"]
-                            break
+                    if desc and self._test_pattern_match(pattern, desc, is_regex, is_case_sensitive):
+                        matched_category = rule["category_id"]
+                        break
 
                 if matched_category:
                     cursor.execute(

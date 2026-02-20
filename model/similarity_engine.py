@@ -109,14 +109,7 @@ class SimilarityDetectionEngine:
     
     def _calculate_similarity(self, desc1: str, type1: str, amount1: float,
                             desc2: str, type2: str, amount2: float) -> float:
-        """Calculate similarity score between two transactions with stricter matching"""
-
-        # CRITICAL: Transactions of different types must NOT be grouped together
-        # e.g., income "Visa" and expense "Visa" are completely different transactions
-        type1_clean = self._clean_text(type1)
-        type2_clean = self._clean_text(type2)
-        if type1_clean and type2_clean and type1_clean != type2_clean:
-            return 0.0
+        """Calculate similarity score between two transactions — description only matching"""
 
         # Clean and normalize text
         desc1_clean = self._clean_text(desc1)
@@ -129,16 +122,12 @@ class SimilarityDetectionEngine:
 
         # Initialize scores
         desc_score = 0.0
-        type_score = 0.0
         amount_score = 0.0
 
-        # Description similarity (weighted 70% - more important)
+        # Description similarity (weighted 90%)
         desc_score = self._calculate_text_similarity_strict(desc1_clean, desc2_clean)
 
-        # Type similarity (weighted 20%)
-        type_score = self._calculate_text_similarity_strict(type1_clean, type2_clean)
-
-        # Amount similarity (weighted 10% - less important)
+        # Amount similarity (weighted 10%)
         if amount1 > 0 and amount2 > 0:
             amount_diff = abs(amount1 - amount2) / max(amount1, amount2)
             # Only consider amounts similar if within 50% of each other
@@ -147,8 +136,8 @@ class SimilarityDetectionEngine:
             else:
                 amount_score = 0.0
 
-        # Weighted final score with stricter requirements
-        final_score = (desc_score * 0.7) + (type_score * 0.2) + (amount_score * 0.1)
+        # Weighted final score
+        final_score = (desc_score * 0.9) + (amount_score * 0.1)
 
         # Additional penalty for very different descriptions
         if desc_score < 0.5:
@@ -270,10 +259,10 @@ class SimilarityDetectionEngine:
                 
                 similarity = self._calculate_similarity(
                     str(transaction.get('description', '')),
-                    str(transaction.get('type', '')),
+                    "",
                     float(transaction.get('amount', 0)),
                     str(other_transaction.get('description', '')),
-                    str(other_transaction.get('type', '')),
+                    "",
                     float(other_transaction.get('amount', 0))
                 )
                 
@@ -301,15 +290,13 @@ class SimilarityDetectionEngine:
             return []
         
         patterns = []
-        
-        # Extract common patterns from descriptions
+
+        # Extract common patterns from descriptions only
         descriptions = [str(t.get('description', '')) for t in transactions]
-        types = [str(t.get('type', '')) for t in transactions]
-        
+
         # Find common substrings in descriptions
         common_desc_patterns = self._find_common_patterns(descriptions)
-        common_type_patterns = self._find_common_patterns(types)
-        
+
         # Create pattern suggestions
         for pattern in common_desc_patterns:
             if len(pattern) >= 3:  # Minimum pattern length
@@ -319,19 +306,10 @@ class SimilarityDetectionEngine:
                     'confidence': len([d for d in descriptions if pattern.lower() in d.lower()]) / len(descriptions),
                     'matches': len([d for d in descriptions if pattern.lower() in d.lower()])
                 })
-        
-        for pattern in common_type_patterns:
-            if len(pattern) >= 2:  # Minimum pattern length for types
-                patterns.append({
-                    'pattern': pattern,
-                    'field': 'type',
-                    'confidence': len([t for t in types if pattern.lower() in t.lower()]) / len(types),
-                    'matches': len([t for t in types if pattern.lower() in t.lower()])
-                })
-        
+
         # Sort by confidence and matches
         patterns.sort(key=lambda x: (x['confidence'], x['matches']), reverse=True)
-        
+
         return patterns[:5]  # Return top 5 patterns
     
     def _find_common_patterns(self, texts: List[str]) -> List[str]:

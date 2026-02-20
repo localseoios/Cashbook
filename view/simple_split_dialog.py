@@ -427,7 +427,7 @@ class SimpleSplitDialog:
 
         return 0
 
-    def _filter_categories_by_text(self, combo_widget, typed_text):
+    def _filter_categories_by_text(self, combo_widget, typed_text, cursor_pos=None):
         """Filter categories based on typed text using fuzzy matching"""
         try:
             if not typed_text:
@@ -456,6 +456,14 @@ class SimpleSplitDialog:
                 # No matches, show all
                 combo_widget['values'] = self._cached_categories_flat
 
+            # Restore typed text and cursor position (dropdown may have overwritten it)
+            try:
+                if combo_widget.winfo_exists():
+                    combo_widget.set(typed_text)
+                    combo_widget.icursor(cursor_pos if cursor_pos is not None else len(typed_text))
+            except Exception:
+                pass
+
         except Exception as e:
             print(f"Error filtering categories: {e}")
 
@@ -466,15 +474,31 @@ class SimpleSplitDialog:
                             'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
             return
 
-        # For BackSpace/Delete, filter after a short delay
+        # Capture typed text NOW before dropdown can overwrite it
+        try:
+            typed = combo_widget.get()
+            cursor_pos = combo_widget.index(tk.INSERT)
+        except Exception:
+            typed = combo_widget.get()
+            cursor_pos = len(typed)
+
+        # For BackSpace/Delete, capture after keystroke processes
         if event.keysym in ('BackSpace', 'Delete'):
-            self.dialog.after(50, lambda: self._filter_categories_by_text(
-                combo_widget, combo_widget.get().strip()))
+            def _capture_and_filter():
+                try:
+                    t = combo_widget.get()
+                    cp = combo_widget.index(tk.INSERT) if combo_widget.winfo_exists() else len(t)
+                except Exception:
+                    t = ""
+                    cp = 0
+                self._filter_categories_by_text(combo_widget, t.strip(), cp)
+            self.dialog.after(10, _capture_and_filter)
             return
 
-        # Schedule filtering after text updates
-        self.dialog.after(50, lambda: self._filter_categories_by_text(
-            combo_widget, combo_widget.get().strip()))
+        # Store and schedule filter with typed text
+        def _do_filter():
+            self._filter_categories_by_text(combo_widget, typed.strip(), cursor_pos)
+        self.dialog.after(10, _do_filter)
 
     def _on_grouped_category_selected(self, event, combo_widget, category_var):
         """Handle category selection from dropdown - ignore headers"""

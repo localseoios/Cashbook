@@ -702,18 +702,40 @@ class CategorizationSuggestionDialog:
                             'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
             return
 
-        # For BackSpace/Delete, filter after a short delay
+        # Capture typed text NOW before dropdown can overwrite it
+        try:
+            typed = self.category_combo.get()
+            cursor_pos = self.category_combo.index(tk.INSERT)
+        except Exception:
+            typed = self.category_combo.get()
+            cursor_pos = len(typed)
+
+        # For BackSpace/Delete, capture after keystroke processes
         if event.keysym in ('BackSpace', 'Delete'):
-            self.dialog.after(50, self._filter_categories_by_text)
+            def _capture_and_filter():
+                try:
+                    t = self.category_combo.get()
+                    cp = self.category_combo.index(tk.INSERT)
+                except Exception:
+                    t = ""
+                    cp = 0
+                self._last_typed_category_text = t
+                self._last_typed_cursor_pos = cp
+                self._filter_categories_by_text()
+            self.dialog.after(10, _capture_and_filter)
             return
 
-        # Schedule filtering after text updates
-        self.dialog.after(50, self._filter_categories_by_text)
+        self._last_typed_category_text = typed
+        self._last_typed_cursor_pos = cursor_pos
+        self.dialog.after(10, self._filter_categories_by_text)
 
     def _filter_categories_by_text(self):
         """Filter categories based on typed text using fuzzy matching"""
         try:
-            typed_text = self.category_combo.get().strip().lower()
+            # Use tracked typed text instead of get() which may return dropdown-highlighted item
+            typed_text = getattr(self, '_last_typed_category_text', '').strip().lower()
+            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
+            raw_typed = getattr(self, '_last_typed_category_text', '')
 
             if not typed_text:
                 # Reset to full grouped list
@@ -738,6 +760,14 @@ class CategorizationSuggestionDialog:
             else:
                 # No matches, show all
                 self.category_combo['values'] = self._cached_categories_flat
+
+            # Restore typed text and cursor position
+            try:
+                if self.category_combo.winfo_exists():
+                    self.category_combo.set(raw_typed)
+                    self.category_combo.icursor(cursor_pos if cursor_pos is not None else len(raw_typed))
+            except Exception:
+                pass
 
         except Exception as e:
             print(f"Error filtering categories: {e}")

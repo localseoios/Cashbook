@@ -472,9 +472,9 @@ class CompanyFrame(ResponsiveFrame):
 
         # Update balance color
         if balance >= 0:
-            self.balance_label.config(foreground="green")
+            self.balance_label.config(foreground="#006400")
         else:
-            self.balance_label.config(foreground="red")
+            self.balance_label.config(foreground="#8b0000")
 
     def check_search_layout(self):
         """Check and apply responsive layout for search panel"""
@@ -556,7 +556,7 @@ class CompanyFrame(ResponsiveFrame):
 
     def show_toast(self, message: str, action_text: str = None,
                    action_callback=None, style: str = "info",
-                   duration: int = 5000, add_to_panel: bool = True):
+                   duration: int = 7000, add_to_panel: bool = True):
         """
         Show a toast notification.
 
@@ -744,25 +744,25 @@ class CompanyFrame(ResponsiveFrame):
         self.summary_frame.grid_columnconfigure(2, weight=1)
 
         # Income
-        self.income_frame = ttk.Labelframe(self.summary_frame, text="Income", bootstyle=SUCCESS)
+        self.income_frame = ttk.Labelframe(self.summary_frame, text="Income", bootstyle=DEFAULT)
         self.income_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=2)
 
         self.income_label = ttk.Label(
             self.income_frame, text=self.format_currency(0), font=(
-                "Segoe UI", 14, "bold"), foreground="green")
+                "Segoe UI", 14, "bold"), foreground="#006400")
         self.income_label.pack(pady=10)
 
         # Expenses
-        self.expenses_frame = ttk.Labelframe(self.summary_frame, text="Expenses", bootstyle=DANGER)
+        self.expenses_frame = ttk.Labelframe(self.summary_frame, text="Expenses", bootstyle=DEFAULT)
         self.expenses_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
 
         self.expenses_label = ttk.Label(
             self.expenses_frame, text=self.format_currency(0), font=(
-                "Segoe UI", 14, "bold"), foreground="red")
+                "Segoe UI", 14, "bold"), foreground="#8b0000")
         self.expenses_label.pack(pady=10)
 
         # Balance
-        self.balance_frame = ttk.Labelframe(self.summary_frame, text="Balance", bootstyle=INFO)
+        self.balance_frame = ttk.Labelframe(self.summary_frame, text="Balance", bootstyle=DEFAULT)
         self.balance_frame.grid(row=0, column=2, sticky="ew", padx=(5, 0), pady=2)
 
         self.balance_label = ttk.Label(self.balance_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"))
@@ -1109,10 +1109,8 @@ class CompanyFrame(ResponsiveFrame):
         self.uncategorized_count_var = tk.StringVar(value="Uncategorized: 0")
 
         ttk.Label(counts_frame, textvariable=self.total_count_var).pack(side="left", padx=(0, 15))
-        ttk.Label(counts_frame, textvariable=self.categorized_count_var,
-                  bootstyle="success").pack(side="left", padx=(0, 15))
-        ttk.Label(counts_frame, textvariable=self.uncategorized_count_var,
-                  bootstyle="danger").pack(side="left")
+        ttk.Label(counts_frame, textvariable=self.categorized_count_var).pack(side="left", padx=(0, 15))
+        ttk.Label(counts_frame, textvariable=self.uncategorized_count_var).pack(side="left")
 
         # Enhanced multi-selection with visual feedback
         self.tree.bind("<<TreeviewSelect>>", self.on_selection_change)
@@ -1156,6 +1154,7 @@ class CompanyFrame(ResponsiveFrame):
         # Double-click for inline editing
         self.tree.bind("<Double-1>", self.start_inline_edit)
         self.tree.bind("<Return>", self.start_inline_edit)
+        self.tree.bind("<Down>", self._on_tree_down_arrow)
 
         # Configure selection styling
         self.tree.tag_configure("selected_highlight", background="#e6f2ff", foreground="#000000")
@@ -1164,6 +1163,7 @@ class CompanyFrame(ResponsiveFrame):
         self.editing_item = None
         self.editing_column = None
         self.edit_widget = None
+        self._continuous_categorization_mode = False
 
         # Status bar (status_var initialized in __init__)
         status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
@@ -1214,16 +1214,8 @@ class CompanyFrame(ResponsiveFrame):
             for item in self.tree.get_children():
                 self.tree.delete(item)
 
-            for _, values in data:
-                # Determine row styling based on transaction type
-                transaction_type = values[2].lower()
-                if "income" in transaction_type:
-                    tag = "income"
-                elif "expense" in transaction_type:
-                    tag = "expense"
-                else:
-                    tag = "neutral"
-
+            for row_index, (_, values) in enumerate(data):
+                tag = self._compute_row_tag(values, row_index)
                 self.tree.insert("", "end", values=values, tags=(tag,))
 
             # Update column headers with sort indicators
@@ -1236,6 +1228,37 @@ class CompanyFrame(ResponsiveFrame):
         except Exception as e:
             print(f"Error sorting column {column}: {e}")
             self.status_var.set(f"Error sorting by {column}")
+
+    def _compute_row_tag(self, values, row_index):
+        """Compute the proper compound tag for a treeview row to maintain styling"""
+        # Base type from column 2 (type)
+        transaction_type = str(values[2]).lower() if len(values) > 2 else ""
+        if "income" in transaction_type:
+            base_tag = "income"
+        elif "expense" in transaction_type:
+            base_tag = "expense"
+        else:
+            base_tag = "neutral"
+
+        # Alternating row banding
+        if row_index % 2 == 1:
+            base_tag = f"{base_tag}_alt"
+
+        # Split transaction check from description (column 4)
+        description = str(values[4]) if len(values) > 4 else ""
+        is_split = "► SPLIT:" in description or "SPLIT:" in description
+
+        # Category status from column 3
+        category = str(values[3]).strip() if len(values) > 3 else ""
+        if not category or category == "Uncategorized":
+            category_status = "uncategorized"
+        else:
+            category_status = "categorized"
+
+        if is_split:
+            return f"{base_tag}_split {category_status}"
+        else:
+            return f"{base_tag} {category_status}"
 
     def _parse_date(self, date_str):
         """Parse date string for sorting"""
@@ -2148,20 +2171,13 @@ class CompanyFrame(ResponsiveFrame):
             self.tree.bind("<Button-4>", self._on_tree_scroll_cancel_edit)  # Linux scroll up
             self.tree.bind("<Button-5>", self._on_tree_scroll_cancel_edit)  # Linux scroll down
 
-            # Focus the combobox entry and open dropdown
+            # Focus the combobox entry for typing (no auto-open dropdown)
             self.edit_widget.focus_set()
-            self.winfo_toplevel().update_idletasks()
-
-            # Open dropdown and ensure entry is focused for typing
-            self.edit_widget.event_generate('<Button-1>')  # Open dropdown
             self.winfo_toplevel().update_idletasks()
 
             # Select all text and position cursor at end for immediate typing
             self.edit_widget.selection_range(0, tk.END)
             self.edit_widget.icursor(tk.END)
-
-            # Ensure focus is maintained on the entry part
-            self.after(50, lambda: self.edit_widget.focus_set() if self.edit_widget else None)
 
         except Exception as e:
             print(f"Error creating category editor: {e}")
@@ -2249,18 +2265,43 @@ class CompanyFrame(ResponsiveFrame):
 
             # Ignore special keys
             if event.keysym in ('Return', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Tab',
-                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R',
-                                'BackSpace', 'Delete'):
-                # For BackSpace/Delete, still filter after a short delay
-                if event.keysym in ('BackSpace', 'Delete'):
-                    self.after(50, self._filter_categories_by_text)
+                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
                 return
 
-            # Schedule filtering after a short delay to let the text update
-            self.after(50, self._filter_categories_by_text)
+            # Capture typed text NOW before dropdown can overwrite it
+            try:
+                typed = self.edit_widget.get()
+                cursor_pos = self.edit_widget.index(tk.INSERT)
+            except Exception:
+                return
+
+            # For BackSpace/Delete, recalculate from widget after keystroke processes
+            if event.keysym in ('BackSpace', 'Delete'):
+                self.after(10, self._capture_and_filter_categories)
+                return
+
+            # Store typed text and schedule filter
+            self._last_typed_category_text = typed
+            self._last_typed_cursor_pos = cursor_pos
+            self.after(10, self._capture_and_filter_categories)
 
         except Exception as e:
             print(f"Error in category keypress: {e}")
+
+    def _capture_and_filter_categories(self):
+        """Capture current typed text then filter"""
+        try:
+            if not self.edit_widget:
+                return
+            # Read text directly — for backspace/delete this is the updated value
+            self._last_typed_category_text = self.edit_widget.get()
+            try:
+                self._last_typed_cursor_pos = self.edit_widget.index(tk.INSERT)
+            except Exception:
+                self._last_typed_cursor_pos = len(self._last_typed_category_text)
+            self._filter_categories_by_text()
+        except Exception as e:
+            print(f"Error in capture and filter: {e}")
 
     def _filter_categories_by_text(self):
         """Filter categories based on current text in combobox using fuzzy matching"""
@@ -2268,8 +2309,9 @@ class CompanyFrame(ResponsiveFrame):
             if not self.edit_widget:
                 return
 
-            # Get current typed text
-            typed_text = self.edit_widget.get().strip().lower()
+            # Use tracked typed text instead of get() which may return dropdown-highlighted item
+            typed_text = getattr(self, '_last_typed_category_text', '').strip().lower()
+            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
 
             if not typed_text:
                 # Reset to full list with headers
@@ -2291,16 +2333,20 @@ class CompanyFrame(ResponsiveFrame):
             matching = [cat for cat, score in scored_matches]
 
             if matching:
-                # Update dropdown with matching categories and auto-open
+                # Update dropdown values silently (user opens dropdown when they want)
                 self.edit_widget['values'] = matching
-                try:
-                    if self.edit_widget.winfo_exists():
-                        self.edit_widget.event_generate('<Down>')  # Auto-open dropdown
-                except Exception:
-                    pass  # Widget was destroyed before callback fired
             else:
                 # No matches, show all categories
                 self.edit_widget['values'] = self._cached_categories_flat
+
+            # Restore the typed text and cursor position (dropdown may have overwritten it)
+            try:
+                if self.edit_widget and self.edit_widget.winfo_exists():
+                    raw_typed = getattr(self, '_last_typed_category_text', '')
+                    self.edit_widget.set(raw_typed)
+                    self.edit_widget.icursor(cursor_pos if cursor_pos is not None else len(raw_typed))
+            except Exception:
+                pass
 
         except Exception as e:
             print(f"Error filtering categories: {e}")
@@ -2556,6 +2602,11 @@ class CompanyFrame(ResponsiveFrame):
                 self.cancel_inline_edit()
                 return
 
+            # Capture state for continuous categorization before cleanup
+            was_category_edit = self.editing_column == "category"
+            current_item = self.editing_item
+            should_advance = self._continuous_categorization_mode and was_category_edit
+
             # Update based on column type
             try:
                 if self.editing_column == "category":
@@ -2569,12 +2620,18 @@ class CompanyFrame(ResponsiveFrame):
             except Exception as e:
                 print(f"Error updating transaction: {e}")
                 messagebox.showerror("Error", f"Failed to update transaction: {str(e)}")
+                should_advance = False
 
         except Exception as e:
             print(f"Unexpected error in finish_inline_edit: {e}")
+            should_advance = False
+            current_item = None
         finally:
             # Always clean up
             self.cancel_inline_edit()
+            # Schedule advance to next uncategorized after cleanup
+            if should_advance and current_item:
+                self.after(80, lambda: self._advance_to_next_uncategorized(current_item))
 
     def clear_category_cache(self):
         """Clear cached categories when they are updated"""
@@ -2597,6 +2654,9 @@ class CompanyFrame(ResponsiveFrame):
     def cancel_inline_edit(self):
         """Cancel inline editing with robust cleanup to prevent recursion and errors"""
         try:
+            # Reset continuous categorization mode on cancel
+            self._continuous_categorization_mode = False
+
             # Unbind scroll events from tree first
             if hasattr(self, 'tree') and self.tree is not None:
                 try:
@@ -2645,6 +2705,172 @@ class CompanyFrame(ResponsiveFrame):
             self.edit_widget = None
             self.editing_item = None
             self.editing_column = None
+
+    def _find_next_uncategorized(self, start_item=None):
+        """Find the next uncategorized transaction in the treeview, wrapping around"""
+        try:
+            children = self.tree.get_children()
+            if not children:
+                return None
+
+            # Find start index
+            start_idx = 0
+            if start_item:
+                try:
+                    start_idx = list(children).index(start_item) + 1
+                except ValueError:
+                    start_idx = 0
+
+            # Search from start_item to end, then wrap to beginning
+            search_order = list(children[start_idx:]) + list(children[:start_idx])
+
+            for item in search_order:
+                values = self.tree.item(item, "values")
+                if len(values) > 3:
+                    category = str(values[3]).strip()
+                    if not category or category == "Uncategorized":
+                        return item
+
+            return None
+        except Exception as e:
+            print(f"Error finding next uncategorized: {e}")
+            return None
+
+    def _on_tree_down_arrow(self, event):
+        """Handle Down Arrow on treeview — jump to next uncategorized and open category editor"""
+        try:
+            # If editing is active, let normal behavior handle it
+            if self.edit_widget is not None:
+                return
+
+            selection = self.tree.selection()
+            start_item = selection[0] if selection else None
+
+            next_item = self._find_next_uncategorized(start_item)
+            if next_item:
+                # Select and scroll to the item
+                self.tree.selection_set(next_item)
+                self.tree.see(next_item)
+                self.tree.focus(next_item)
+
+                # Enable continuous categorization mode
+                self._continuous_categorization_mode = True
+
+                # Trigger category edit after UI updates
+                self.after(50, lambda: self._trigger_category_edit(next_item))
+            else:
+                self._continuous_categorization_mode = False
+                self.status_var.set("No more uncategorized transactions")
+
+            return "break"
+        except Exception as e:
+            print(f"Error in tree down arrow: {e}")
+
+    def _trigger_category_edit(self, item):
+        """Programmatically open the inline category editor on a specific item"""
+        try:
+            if not item or not self.tree.exists(item):
+                return
+
+            # Ensure item is selected
+            self.tree.selection_set(item)
+            self.tree.focus(item)
+
+            # Set up editing state
+            self.editing_item = item
+            self.editing_column = "category"
+
+            # Get current value
+            values = self.tree.item(item, "values")
+            if not values:
+                return
+
+            current_value = values[3] if len(values) > 3 else ""
+
+            # Get cell position for column #4 (category)
+            bbox = self.tree.bbox(item, "#4")
+            if not bbox:
+                # Item might not be visible yet, try again
+                self.tree.see(item)
+                self.tree.update_idletasks()
+                bbox = self.tree.bbox(item, "#4")
+                if not bbox:
+                    return
+
+            x, y, width, height = bbox
+
+            # Create the category editor (without auto-open dropdown)
+            self._create_category_editor_no_dropdown(current_value, x, y, width, height)
+
+        except Exception as e:
+            print(f"Error triggering category edit: {e}")
+
+    def _create_category_editor_no_dropdown(self, current_value, x, y, width, height):
+        """Create category editor focused for typing, without auto-opening dropdown"""
+        try:
+            # Cancel any existing edit
+            if self.edit_widget is not None:
+                self.cancel_inline_edit()
+
+            # Get categories
+            if not hasattr(self, '_cached_categories_grouped') or not self._cached_categories_grouped:
+                self._build_grouped_category_cache()
+
+            # Create the combobox widget
+            self.edit_widget = ttk.Combobox(
+                self.tree,
+                values=self._cached_categories_flat,
+                state="normal",
+                width=max(20, width // 8)
+            )
+
+            # Store full category list for search filtering
+            self._category_search_list = self._cached_categories_flat.copy()
+            self._category_search_text = ""
+
+            # Start empty for typing
+            self.edit_widget.set("")
+
+            # Position the widget
+            self.edit_widget.place(x=x, y=y, width=width, height=height)
+
+            # Event binding
+            self.edit_widget.bind("<<ComboboxSelected>>", self._on_category_selected)
+            self.edit_widget.bind("<Return>", self._on_category_enter)
+            self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
+            self.edit_widget.bind("<KeyRelease>", self._on_category_keypress)
+            self.edit_widget.bind("<Up>", self._on_category_arrow)
+            self.edit_widget.bind("<Down>", self._on_category_arrow)
+
+            # Bind scroll events to cancel editing
+            self.tree.bind("<MouseWheel>", self._on_tree_scroll_cancel_edit)
+            self.tree.bind("<Button-4>", self._on_tree_scroll_cancel_edit)
+            self.tree.bind("<Button-5>", self._on_tree_scroll_cancel_edit)
+
+            # Focus the combobox entry (NO dropdown auto-open)
+            self.edit_widget.focus_set()
+
+        except Exception as e:
+            print(f"Error creating category editor (no dropdown): {e}")
+            self.cancel_inline_edit()
+
+    def _advance_to_next_uncategorized(self, from_item):
+        """After successful categorization, auto-jump to next uncategorized"""
+        try:
+            next_item = self._find_next_uncategorized(from_item)
+            if next_item:
+                # Re-enable continuous mode for the next edit
+                self._continuous_categorization_mode = True
+                self.tree.selection_set(next_item)
+                self.tree.see(next_item)
+                self.tree.focus(next_item)
+                self.after(50, lambda: self._trigger_category_edit(next_item))
+            else:
+                self._continuous_categorization_mode = False
+                self.status_var.set("All transactions categorized!")
+        except Exception as e:
+            print(f"Error advancing to next uncategorized: {e}")
+            self._continuous_categorization_mode = False
 
     def _update_category_efficiently(self, transaction_id, new_value, values):
         """Efficiently update category with optimized caching and robust error handling"""
@@ -2960,16 +3186,10 @@ class CompanyFrame(ResponsiveFrame):
 
         # Check if we have a useful description for creating rules
         if not pattern or pattern.strip() == "":
-            # Try to use transaction type instead
-            if transaction_type and transaction_type.strip():
-                pattern = transaction_type
-                messagebox.showinfo(
-                    "Info", f"Using transaction type '{transaction_type}' as pattern since no notes/description is available.")
-            else:
-                messagebox.showwarning(
-                    "Warning",
-                    "This transaction doesn't have a useful description or type for creating rules. Please edit the transaction to add a description first.")
-                return
+            messagebox.showwarning(
+                "Warning",
+                "This transaction doesn't have a description for creating rules. Please edit the transaction to add a description first.")
+            return
 
         # Create rule dialog
         self.show_create_rule_dialog(pattern, category, description)
@@ -3046,15 +3266,8 @@ class CompanyFrame(ResponsiveFrame):
         priority_spin = ttk.Spinbox(options_frame, from_=0, to=100, textvariable=priority_var, width=10)
         priority_spin.pack(side="right")
 
-        # Match field
-        match_frame = ttk.Frame(main_frame)
-        match_frame.pack(fill="x", pady=(0, 15))
-        ttk.Label(match_frame, text="Match Against:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        # Match field — description only
         match_field_var = tk.StringVar(value="description")
-        match_field_combo = ttk.Combobox(match_frame, textvariable=match_field_var,
-                                         values=["description", "type", "both"],
-                                         state="readonly", width=20)
-        match_field_combo.pack(anchor="w", pady=(5, 0))
 
         # Buttons
         button_frame = ttk.Frame(main_frame)

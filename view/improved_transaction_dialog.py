@@ -189,7 +189,7 @@ class ImprovedTransactionDialog:
         self.category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
 
         # Bind events for case-insensitive search
-        self.category_combo.bind('<KeyRelease>', lambda e: self._on_category_search())
+        self.category_combo.bind('<KeyRelease>', self._on_category_keyrelease)
         self.category_combo.bind('<Button-1>', lambda e: self._on_category_dropdown_click())
 
         # Add category hint
@@ -461,10 +461,34 @@ class ImprovedTransactionDialog:
         except Exception as e:
             print(f"Error updating category list: {e}")
 
+    def _on_category_keyrelease(self, event):
+        """Handle keyboard input for category search — tracks typed text"""
+        try:
+            # Ignore special keys
+            if event.keysym in ('Up', 'Down', 'Left', 'Right', 'Return', 'Tab', 'Escape',
+                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
+                return
+
+            # Capture typed text NOW before dropdown can overwrite it
+            try:
+                typed = self.category_combo.get()
+                cursor_pos = self.category_combo.index(tk.INSERT)
+            except Exception:
+                typed = self.category_combo.get()
+                cursor_pos = len(typed)
+
+            self._last_typed_category_text = typed
+            self._last_typed_cursor_pos = cursor_pos
+            self._on_category_search()
+        except Exception as e:
+            print(f"Error in category keyrelease: {e}")
+
     def _on_category_search(self):
         """Handle category search with case-insensitive matching"""
         try:
-            search_text = self.category_combo.get().strip()
+            # Use tracked typed text instead of get() which may return dropdown-highlighted item
+            search_text = getattr(self, '_last_typed_category_text', self.category_combo.get()).strip()
+            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
             transaction_type = self.type_var.get()
 
             # Get all categories
@@ -506,6 +530,15 @@ class ImprovedTransactionDialog:
                 # Auto-select if only one match
                 if len(filtered) == 1:
                     self.category_combo.set(filtered[0])
+                    return  # Don't restore typed text on auto-select
+
+            # Restore typed text and cursor position
+            try:
+                if search_text and self.category_combo.winfo_exists():
+                    self.category_combo.set(search_text)
+                    self.category_combo.icursor(cursor_pos if cursor_pos is not None else len(search_text))
+            except Exception:
+                pass
         except Exception as e:
             print(f"Error in category search: {e}")
 

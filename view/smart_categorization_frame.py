@@ -444,15 +444,35 @@ class SmartCategorizationFrame(ResponsiveFrame):
         try:
             # Ignore special keys
             if event.keysym in ('Return', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Tab',
-                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R',
-                                'BackSpace', 'Delete'):
-                # For BackSpace/Delete, still filter after a short delay
-                if event.keysym in ('BackSpace', 'Delete'):
-                    self.after(50, self._filter_categories_by_text)
+                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
                 return
 
-            # Schedule filtering after a short delay to let the text update
-            self.after(50, self._filter_categories_by_text)
+            # Capture typed text NOW before dropdown can overwrite it
+            try:
+                typed = self.category_combo.get()
+                cursor_pos = self.category_combo.index(tk.INSERT)
+            except Exception:
+                typed = self.category_var.get()
+                cursor_pos = len(typed)
+
+            # For BackSpace/Delete, capture after keystroke processes
+            if event.keysym in ('BackSpace', 'Delete'):
+                def _capture_and_filter():
+                    try:
+                        t = self.category_combo.get()
+                        cp = self.category_combo.index(tk.INSERT)
+                    except Exception:
+                        t = self.category_var.get()
+                        cp = len(t)
+                    self._last_typed_category_text = t
+                    self._last_typed_cursor_pos = cp
+                    self._filter_categories_by_text()
+                self.after(10, _capture_and_filter)
+                return
+
+            self._last_typed_category_text = typed
+            self._last_typed_cursor_pos = cursor_pos
+            self.after(10, self._filter_categories_by_text)
 
         except Exception as e:
             print(f"Error in category keypress: {e}")
@@ -460,8 +480,10 @@ class SmartCategorizationFrame(ResponsiveFrame):
     def _filter_categories_by_text(self):
         """Filter categories based on current text in combobox using fuzzy matching"""
         try:
-            # Get current typed text
-            typed_text = self.category_var.get().strip().lower()
+            # Use tracked typed text instead of get() which may return dropdown-highlighted item
+            typed_text = getattr(self, '_last_typed_category_text', '').strip().lower()
+            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
+            raw_typed = getattr(self, '_last_typed_category_text', '')
 
             if not typed_text:
                 # Reset to full list with headers
@@ -484,6 +506,14 @@ class SmartCategorizationFrame(ResponsiveFrame):
 
             # Update combobox values (no headers when filtering)
             self.category_combo['values'] = filtered if filtered else ["No matches"]
+
+            # Restore typed text and cursor position
+            try:
+                if self.category_combo.winfo_exists():
+                    self.category_combo.set(raw_typed)
+                    self.category_combo.icursor(cursor_pos if cursor_pos is not None else len(raw_typed))
+            except Exception:
+                pass
 
         except Exception as e:
             print(f"Error filtering categories: {e}")

@@ -69,20 +69,20 @@ class ToastNotification:
 
         # Main container with padding
         self.main_frame = tk.Frame(self.toast, bg=bg_color)
-        self.main_frame.pack(fill="both", expand=True, padx=16, pady=12)
+        self.main_frame.pack(fill="both", expand=True, padx=20, pady=16)
 
         # Row 1: Message
         message_label = tk.Label(
             self.main_frame,
             text=message,
-            font=("TkDefaultFont", 11),
-            wraplength=440,
+            font=("TkDefaultFont", 13, "bold"),
+            wraplength=500,
             justify="left",
             anchor="w",
             bg=bg_color,
             fg=fg_color
         )
-        message_label.pack(fill="x", pady=(0, 10))
+        message_label.pack(fill="x", pady=(0, 12))
 
         # Row 2: Buttons right-aligned
         button_frame = tk.Frame(self.main_frame, bg=bg_color)
@@ -119,19 +119,19 @@ class ToastNotification:
             fg=fg_color,
             activebackground=btn_bg,
             activeforeground=fg_color,
-            font=("TkDefaultFont", 9),
-            padx=10,
-            pady=3,
+            font=("TkDefaultFont", 10),
+            padx=12,
+            pady=4,
             cursor="hand2",
             highlightthickness=0
         )
         dismiss_btn.pack(side="right")
 
-        # Force minimum size, cap to 40% of screen width
+        # Force minimum size, cap to 45% of screen width
         self.toast.update_idletasks()
         screen_w = self.toast.winfo_screenwidth()
-        toast_w = min(500, int(screen_w * 0.4))
-        self.toast.geometry(f"{toast_w}x{max(self.toast.winfo_reqheight(), 80)}")
+        toast_w = min(600, int(screen_w * 0.45))
+        self.toast.geometry(f"{toast_w}x{max(self.toast.winfo_reqheight(), 100)}")
 
         # Position at bottom-right
         self._position_toast()
@@ -181,11 +181,11 @@ class ToastNotification:
             self.toast.geometry(f"+{x}+{y}")
 
     def _fade_in(self, alpha: float = 0.0):
-        """Fade in animation"""
+        """Fade in animation (fast)"""
         if alpha < 1.0:
-            alpha = min(1.0, alpha + 0.1)
+            alpha = min(1.0, alpha + 0.25)
             self.toast.attributes('-alpha', alpha)
-            self.toast.after(20, lambda: self._fade_in(alpha))
+            self.toast.after(15, lambda: self._fade_in(alpha))
 
     def _fade_out(self, alpha: float = 1.0):
         """Fade out animation"""

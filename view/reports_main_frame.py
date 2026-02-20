@@ -753,6 +753,21 @@ class ReportsMainFrame(ttk.Frame):
             return f"({abs(amount):,.2f})"
         return f"{amount:,.2f}"
 
+    def _fmt_amount(self, value, show_brackets=True):
+        """Unified currency formatting for preview and PDF alignment.
+        No $ prefix, brackets for negatives."""
+        if value is None:
+            value = 0
+        if value < 0 and show_brackets:
+            return f"({abs(value):,.2f})"
+        return f"{value:,.2f}"
+
+    def _estimate_page_count(self, line_count):
+        """Estimate page count based on line count (approx 50 lines per page)"""
+        if line_count <= 0:
+            return 1
+        return max(1, (line_count + 49) // 50)
+
     def _validate_report_data(self, results: dict, report_type: str) -> list:
         """Validate report data and return list of issues/notes"""
         notes = []
@@ -821,16 +836,16 @@ class ReportsMainFrame(ttk.Frame):
 
         if income_items:
             for item in income_items:
-                cat = (item.get('category_name') or 'Uncategorized')[:28]
+                cat = (item.get('category_name') or 'Uncategorized')[:30]
                 pct = f"{int(item.get('percentage', 0))}%" if item.get('percentage', 0) > 0 else ""
-                net = f"{item.get('net_income', 0):,.2f}"
-                gst = f"{item.get('gst_amount', 0):,.2f}"
-                row = f"  {cat}\t{pct}\t{net}\t-\t{gst}\n"
+                net = self._fmt_amount(item.get('net_income', 0))
+                gst = self._fmt_amount(item.get('gst_amount', 0))
+                row = f"  {cat}\t{pct}\t{net}\t\t{gst}\n"
                 self.report_text.insert("end", row, "data")
 
         # Income Total row
         self.report_text.insert("end", f"  {'─' * 76}\n", "separator")
-        row = f"  Total Income\t\t{income_total:,.2f}\t-\t{income_gst:,.2f}\n"
+        row = f"  Income Total\t\t{self._fmt_amount(income_total)}\t\t{self._fmt_amount(income_gst)}\n"
         self.report_text.insert("end", row, "total")
 
         # === EXPENSE SECTION ===
@@ -842,18 +857,18 @@ class ReportsMainFrame(ttk.Frame):
 
         if expense_items:
             for item in expense_items:
-                cat = (item.get('category_name') or 'Uncategorized')[:28]
+                cat = (item.get('category_name') or 'Uncategorized')[:30]
                 pct = f"{int(item.get('percentage', 0))}%"
-                net = f"{item.get('net_expense', 0):,.2f}"
+                net = self._fmt_amount(item.get('net_expense', 0))
                 gst = item.get('gst_amount', 0)
                 gst_str = f"({gst:,.2f})" if gst > 0 else "0.00"
-                row = f"  {cat}\t{pct}\t-\t{net}\t{gst_str}\n"
+                row = f"  {cat}\t{pct}\t\t{net}\t{gst_str}\n"
                 self.report_text.insert("end", row, "data")
 
         # Expense Total row
         exp_gst_str = f"({expense_gst:,.2f})" if expense_gst > 0 else "0.00"
         self.report_text.insert("end", f"  {'─' * 76}\n", "separator")
-        row = f"  Total Expense\t\t-\t{expense_total:,.2f}\t{exp_gst_str}\n"
+        row = f"  Expense Total\t\t\t{self._fmt_amount(expense_total)}\t{exp_gst_str}\n"
         self.report_text.insert("end", row, "total")
 
         # === GRAND TOTAL ===
@@ -864,24 +879,25 @@ class ReportsMainFrame(ttk.Frame):
         grand_expense = results.get('grand_total_expense', expense_total)
         grand_gst = income_gst - expense_gst
 
-        row = f"GRAND TOTAL\t\t{grand_income:,.2f}\t{grand_expense:,.2f}\t{grand_gst:,.2f}\n"
+        row = f"Grand Total:\t\t{self._fmt_amount(grand_income)}\t{self._fmt_amount(grand_expense)}\t{self._fmt_amount(grand_gst)}\n"
         self.report_text.insert("end", row, "grand_total")
         self.report_text.insert("end", "=" * 80 + "\n", "separator")
 
-        # === NET PROFIT / LOSS ===
+        # === CASH PROFIT / LOSS ===
         cash_pl = results.get('cash_profit_loss', grand_income - grand_expense)
         pl_tag = "profit" if cash_pl >= 0 else "loss"
-        pl_label = "NET PROFIT" if cash_pl >= 0 else "NET LOSS"
 
         self.report_text.insert("end", "\n")
-        row = f"{pl_label}\t\t{abs(cash_pl):,.2f}\n"
+        row = f"CASH PROFIT / (LOSS):\t\t{self._fmt_amount(cash_pl)}\n"
         self.report_text.insert("end", row, pl_tag)
 
         # === FOOTER ===
         self.report_text.insert("end", "\n\n")
         self.report_text.insert("end", "-" * 80 + "\n", "separator")
         printed = datetime.now().strftime('%d/%m/%Y')
-        self.report_text.insert("end", f"Page 1 of 1\t\t\t\tPrinted: {printed}\n", "footer")
+        line_count = len(income_items) + len(expense_items) + 15
+        pages = self._estimate_page_count(line_count)
+        self.report_text.insert("end", f"Page 1 of {pages}\t\t\t\tPrinted: {printed}\n", "footer")
 
     def _format_gst_return(self, results: dict):
         """Format GST Return Report matching NZ IR372 format exactly"""
@@ -1297,6 +1313,14 @@ class ReportsMainFrame(ttk.Frame):
             "footer"
         )
 
+        # === FOOTER ===
+        self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "─" * 70 + "\n", "separator")
+        printed = datetime.now().strftime('%d/%m/%Y')
+        total_items = len(results.get('income', [])) + len(results.get('expense', [])) + len(balance_sheet) + 15
+        pages = self._estimate_page_count(total_items)
+        self.report_text.insert("end", f"Page 1 of {pages}\t\tPrinted: {printed}\n", "footer")
+
     def _format_detailed_report(self, results: dict):
         """Format Detailed Transaction Report with clean tab-based layout"""
         header = results.get('header', {})
@@ -1341,7 +1365,7 @@ class ReportsMainFrame(ttk.Frame):
 
                 for trans in transactions:
                     date = self._format_date(trans.get('date', ''))
-                    desc = (trans.get('description', '') or '')[:25]
+                    desc = (trans.get('description', '') or '')[:30]
                     net = trans.get('net_amount', 0)
                     gst = trans.get('gst_amount', 0)
                     gross = trans.get('gross_amount', 0)
@@ -1384,7 +1408,9 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "-" * 75 + "\n", "separator")
         printed = datetime.now().strftime('%d/%m/%Y')
-        self.report_text.insert("end", f"Page 1 of 1\t\tPrinted: {printed}\n", "footer")
+        total_lines = sum(len(txns) for cats in grouped.values() for txns in cats.values()) + 20
+        pages = self._estimate_page_count(total_lines)
+        self.report_text.insert("end", f"Page 1 of {pages}\t\tPrinted: {printed}\n", "footer")
 
     def _format_audit_trail(self, results: dict):
         """Format Audit Trial / Transaction Report matching reference format"""
@@ -1436,8 +1462,8 @@ class ReportsMainFrame(ttk.Frame):
         for trans in transactions:
             date = self._format_date(trans.get('date', ''))
             ref = (trans.get('ref', '') or '')[:6]
-            cat = (trans.get('category_name', '') or '')[:18]
-            notes = (trans.get('notes', '') or '')[:25]
+            cat = (trans.get('category_name', '') or '')[:15]
+            notes = (trans.get('notes', '') or '')[:20]
             income = trans.get('income', 0) or 0
             expense = trans.get('expense', 0) or 0
             gst_rate = trans.get('gst_rate', 0) or 0
@@ -1509,8 +1535,9 @@ class ReportsMainFrame(ttk.Frame):
         # === FOOTER ===
         self.report_text.insert("end", "\n")
         printed = datetime.now().strftime('%d/%m/%Y')
+        pages = self._estimate_page_count(len(transactions) + 15)
         self.report_text.insert(
-            "end", f"Page 1 of 1\t\t\t\t\t\t\t\tPrinted: {printed}\n", "footer"
+            "end", f"Page 1 of {pages}\t\t\t\t\t\t\t\tPrinted: {printed}\n", "footer"
         )
 
     def _format_chart_of_accounts(self, results: dict):
@@ -1564,7 +1591,7 @@ class ReportsMainFrame(ttk.Frame):
 
             for cat in income_cats:
                 code = cat.get('account_code', '')
-                name = cat['name'][:28]
+                name = cat['name'][:30]
                 gst = f"{cat['gst_percentage']:.0f}%"
                 trans = cat.get('transaction_count', 0) or 0
                 amount = self._format_currency(
@@ -1596,7 +1623,7 @@ class ReportsMainFrame(ttk.Frame):
 
             for cat in expense_cats:
                 code = cat.get('account_code', '')
-                name = cat['name'][:28]
+                name = cat['name'][:30]
                 gst = f"{cat['gst_percentage']:.0f}%"
                 trans = cat.get('transaction_count', 0) or 0
                 amount = self._format_currency(
@@ -1628,7 +1655,7 @@ class ReportsMainFrame(ttk.Frame):
 
             for cat in bs_cats:
                 code = cat.get('account_code', '')
-                name = cat['name'][:28]
+                name = cat['name'][:30]
                 gst = f"{cat['gst_percentage']:.0f}%"
                 trans = cat.get('transaction_count', 0) or 0
                 amount = self._format_currency(
@@ -1685,8 +1712,10 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "─" * 75 + "\n", "separator")
         printed = datetime.now().strftime('%d/%m/%Y')
+        total_cats = len(income_cats) + len(expense_cats) + len(bs_cats)
+        pages = self._estimate_page_count(total_cats + 20)
         self.report_text.insert(
-            "end", f"Page 1 of 1\t\t\tPrinted: {printed}\n", "footer"
+            "end", f"Page 1 of {pages}\t\t\tPrinted: {printed}\n", "footer"
         )
 
     def _format_cash_flow(self, results: dict):
@@ -1870,8 +1899,10 @@ class ReportsMainFrame(ttk.Frame):
         # === FOOTER ===
         self.report_text.insert("end", "\n")
         printed = datetime.now().strftime('%d/%m/%Y')
+        total_items = len(income_by_cat) + len(expense_by_cat) + len(inflow_by_cat) + len(outflow_by_cat) + len(fin_inflow) + len(fin_outflow) + 25
+        pages = self._estimate_page_count(total_items)
         self.report_text.insert(
-            "end", f"Page 1 of 1\t\tPrinted: {printed}\n", "footer"
+            "end", f"Page 1 of {pages}\t\tPrinted: {printed}\n", "footer"
         )
 
     def _format_generic(self, results: dict):

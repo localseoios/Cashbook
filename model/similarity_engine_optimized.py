@@ -87,7 +87,6 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
             calc_start = time.time()
             similar_transactions = []
             target_desc_clean = self._get_cached_clean_text(target_desc)
-            target_type = str(target_transaction.get('type', '')).strip()
 
             for candidate in candidates:
                 cand_desc = str(candidate.get('description', '')).strip()
@@ -98,9 +97,9 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
                     continue
 
                 similarity_score = self._calculate_similarity(
-                    target_desc, target_type, target_amount,
+                    target_desc, "", target_amount,
                     cand_desc,
-                    str(candidate.get('type', '')).strip(),
+                    "",
                     float(candidate.get('amount', 0))
                 )
 
@@ -188,7 +187,6 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
             processed.add(i)
 
             target_desc = str(transaction.get('description', '')).strip()
-            target_type = str(transaction.get('type', '')).strip()
             target_amount = float(transaction.get('amount', 0))
 
             # OPTIMIZATION 2: Only compare with next N transactions, not all
@@ -216,9 +214,9 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
 
                 # Calculate similarity
                 similarity = self._calculate_similarity(
-                    target_desc, target_type, target_amount,
+                    target_desc, "", target_amount,
                     other_desc,
-                    str(other_transaction.get('type', '')).strip(),
+                    "",
                     float(other_transaction.get('amount', 0))
                 )
 
@@ -312,15 +310,14 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
                 best_confidence = 0.0
 
                 trans_desc = str(transaction.get('description', '')).strip()
-                trans_type = str(transaction.get('type', '')).strip()
                 trans_amount = float(transaction.get('amount', 0))
 
                 # Find similar categorized transactions
                 for example in categorized_examples:
                     similarity = self._calculate_similarity(
-                        trans_desc, trans_type, trans_amount,
+                        trans_desc, "", trans_amount,
                         str(example.get('description', '')).strip(),
-                        str(example.get('type', '')).strip(),
+                        "",
                         float(example.get('amount', 0))
                     )
 

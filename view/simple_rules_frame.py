@@ -296,23 +296,14 @@ class SimpleRulesFrame(ttk.Frame):
             matches = 0
             
             for transaction in transactions:
-                transaction_type = transaction.get('type', '')
                 description = transaction.get('description', '')
-                
-                # Test if this rule matches
-                is_match = (
-                    self.rules_engine.test_rule(
-                        pattern=rule['pattern'],
-                        description=transaction_type,
-                        is_regex=rule['is_regex'],
-                        is_case_sensitive=rule['is_case_sensitive']
-                    ) or
-                    self.rules_engine.test_rule(
-                        pattern=rule['pattern'],
-                        description=description,
-                        is_regex=rule['is_regex'],
-                        is_case_sensitive=rule['is_case_sensitive']
-                    )
+
+                # Test if this rule matches description
+                is_match = self.rules_engine.test_rule(
+                    pattern=rule['pattern'],
+                    description=description,
+                    is_regex=rule['is_regex'],
+                    is_case_sensitive=rule['is_case_sensitive']
                 )
                 
                 if is_match:

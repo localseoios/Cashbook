@@ -322,32 +322,14 @@ class AutoCategorizationService:
             description = str(transaction_data.get('description', '')).strip()
             transaction_type = str(transaction_data.get('type', '')).strip()
 
-            if not description and not transaction_type:
-                print("Warning: No description or type available for rule creation")
+            if not description:
+                print("Warning: No description available for rule creation")
                 return None
 
-            # Create multiple rules for better matching
+            # Create rules based on description only
             rules_created = []
 
-            # Rule 1: Based on transaction type (primary for QIF imports)
-            if transaction_type and len(transaction_type) >= 3:
-                try:
-                    rule_name = f"Auto-Rule: {transaction_type}"
-                    rule_id = self.rules_engine.add_rule(
-                        name=rule_name,
-                        pattern=transaction_type,
-                        category_id=category_id,
-                        is_regex=False,
-                        is_case_sensitive=False,
-                        priority=10  # High priority for type-based rules
-                    )
-                    if rule_id:
-                        rules_created.append(rule_id)
-                        print(f"Created type-based rule: '{transaction_type}' -> category {category_id}")
-                except Exception as e:
-                    print(f"Failed to create type-based rule: {e}")
-
-            # Rule 2: Based on description keywords
+            # Rule: Based on description keywords
             if description and len(description) >= 5:
                 try:
                     # Extract meaningful keywords from description
@@ -446,15 +428,10 @@ class AutoCategorizationService:
 
         # Extract text data
         descriptions = [str(t.get('description', '')) for t in transactions]
-        types = [str(t.get('type', '')) for t in transactions]
 
-        # Generate patterns for descriptions
+        # Generate patterns for descriptions only
         desc_patterns = self._extract_common_patterns(descriptions, 'description')
         patterns.extend(desc_patterns)
-
-        # Generate patterns for types
-        type_patterns = self._extract_common_patterns(types, 'type')
-        patterns.extend(type_patterns)
 
         # Sort patterns by quality score
         patterns.sort(key=lambda x: x['quality_score'], reverse=True)
@@ -592,19 +569,6 @@ class AutoCategorizationService:
         patterns = []
 
         description = str(transaction_data.get('description', '')).strip()
-        transaction_type = str(transaction_data.get('type', '')).strip()
-
-        # Type-based pattern
-        if transaction_type and len(transaction_type) >= 3:
-            patterns.append({
-                'pattern': transaction_type,
-                'name': f"Auto: {transaction_type}",
-                'field_type': 'type',
-                'quality_score': 0.6,
-                'is_regex': False,
-                'is_case_sensitive': False,
-                'priority': 5
-            })
 
         # Description-based pattern
         if description and len(description) >= 5:
