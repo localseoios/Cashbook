@@ -10,7 +10,6 @@ from typing import Dict, List, Optional, Callable, Tuple
 from collections import defaultdict
 
 from model.similarity_engine_optimized import OptimizedSimilarityEngine
-from model.similarity_engine import DEFAULT_SIMILARITY_THRESHOLD
 from model.rules_engine import RulesEngine
 from utils.performance_logger import logger as perf_logger
 
@@ -77,7 +76,7 @@ class SmartCategorizationManager:
 
         # Configuration
         self.min_similar_transactions = 2
-        self.similarity_threshold = DEFAULT_SIMILARITY_THRESHOLD
+        self.similarity_threshold = 0.85  # Higher threshold for auto-categorization groups
 
         perf_logger.import_logger.info("SmartCategorizationManager initialized")
 
@@ -236,24 +235,26 @@ class SmartCategorizationManager:
         Returns:
             Number of transactions updated
         """
-        group = self.pending_groups.get(group_id)
-        if not group:
-            perf_logger.import_logger.warning(f"Group {group_id} not found")
-            return 0
+        with self._groups_lock:
+            group = self.pending_groups.get(group_id)
+            if not group:
+                perf_logger.import_logger.warning(f"Group {group_id} not found")
+                return 0
 
-        exclude_ids = set(exclude_transaction_ids or [])
-        transaction_ids = [tid for tid in group.get_transaction_ids() if tid not in exclude_ids]
+            exclude_ids = set(exclude_transaction_ids or [])
+            transaction_ids = [tid for tid in group.get_transaction_ids() if tid not in exclude_ids]
 
         if not transaction_ids:
             return 0
 
         try:
-            # Update all transactions in database
+            # Update all transactions in database (outside lock — I/O)
             count = self._bulk_update_categories(transaction_ids, category_id)
 
             # Update group status
-            group.status = 'categorized'
-            group.category_id = category_id
+            with self._groups_lock:
+                group.status = 'categorized'
+                group.category_id = category_id
 
             perf_logger.import_logger.info(
                 f"Applied category {category_id} to {count} transactions in group {group_id}"
@@ -295,18 +296,21 @@ class SmartCategorizationManager:
 
     def get_pending_groups(self) -> List[SimilarityGroup]:
         """Get all pending (not yet categorized) similarity groups"""
-        return [g for g in self.pending_groups.values() if g.status == 'pending']
+        with self._groups_lock:
+            return [g for g in self.pending_groups.values() if g.status == 'pending']
 
     def get_group_by_id(self, group_id: str) -> Optional[SimilarityGroup]:
         """Get group by ID"""
-        return self.pending_groups.get(group_id)
+        with self._groups_lock:
+            return self.pending_groups.get(group_id)
 
     def dismiss_group(self, group_id: str):
         """Mark a group as dismissed (user chose not to categorize)"""
-        group = self.pending_groups.get(group_id)
-        if group:
-            group.status = 'dismissed'
-            perf_logger.import_logger.info(f"Group {group_id} dismissed")
+        with self._groups_lock:
+            group = self.pending_groups.get(group_id)
+            if group:
+                group.status = 'dismissed'
+        perf_logger.import_logger.info(f"Group {group_id} dismissed")
 
     def clear_pending_groups(self):
         """Clear all pending groups (e.g., after user reviews all)"""
@@ -409,13 +413,16 @@ def cleanup_manager(db_path: str):
     """Remove manager instance for a database (call on company switch/close)"""
     with _instance_lock:
         instance = _manager_instances.pop(db_path, None)
-        if instance:
-            instance.clear_pending_groups()
+    # Call clear outside _instance_lock to avoid ABBA deadlock with _groups_lock
+    if instance:
+        instance.clear_pending_groups()
 
 
 def cleanup_all_managers():
     """Remove all manager instances (call on application exit)"""
     with _instance_lock:
-        for instance in _manager_instances.values():
-            instance.clear_pending_groups()
+        instances = list(_manager_instances.values())
         _manager_instances.clear()
+    # Call clear outside _instance_lock to avoid ABBA deadlock with _groups_lock
+    for instance in instances:
+        instance.clear_pending_groups()

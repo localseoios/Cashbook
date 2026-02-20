@@ -160,10 +160,12 @@ class Account(BaseModel):
 
     def _ensure_new_columns_exist(self, cursor):
         """Ensure new columns exist in the accounts table for backward compatibility"""
+        if self.db_path in Account._columns_checked:
+            return  # Fast path — no lock needed
         with Account._columns_lock:
             if self.db_path in Account._columns_checked:
-                return
-            self._do_ensure_columns(cursor)
+                return  # Double-check under lock
+            self._do_ensure_columns(cursor)  # DDL runs under lock only on first call per db_path
 
     def _do_ensure_columns(self, cursor):
         """Actually perform column migration (called under lock)"""

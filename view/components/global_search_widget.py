@@ -25,6 +25,7 @@ class GlobalSearchWidget(ttk.Frame):
         self.search_manager = GlobalSearchManager(db_path)
         self.current_results = []
         self.search_thread = None
+        self._destroyed = False
 
         self.setup_ui()
 
@@ -297,6 +298,8 @@ class GlobalSearchWidget(ttk.Frame):
 
     def perform_search(self, event=None):
         """Perform the actual search"""
+        if self._destroyed:
+            return
         query = self.search_var.get().strip()
         if not query or len(query) < 2:
             return
@@ -407,6 +410,7 @@ class GlobalSearchWidget(ttk.Frame):
 
     def destroy(self):
         """Cancel pending timers before destroying widget"""
+        self._destroyed = True
         if self.search_thread and self.search_thread.is_alive():
             self.search_thread.cancel()
         super().destroy()

@@ -5,7 +5,7 @@ from collections import defaultdict
 from typing import List, Dict, Tuple, Optional
 
 
-    # Centralized similarity threshold — single source of truth
+# Centralized similarity threshold — single source of truth
 DEFAULT_SIMILARITY_THRESHOLD = 0.75
 
 

@@ -1,6 +1,5 @@
 import logging
 import sqlite3
-import time
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
@@ -60,7 +59,12 @@ class TransactionManager:
 
             transaction_ids = []
             for txn in transactions_data:
-                amount = float(txn.get('amount', 0))
+                try:
+                    amount = float(txn.get('amount', 0))
+                except (TypeError, ValueError):
+                    raise ValueError(f"Invalid transaction amount: {txn.get('amount')}")
+                if amount < 0:
+                    raise ValueError("Transaction amount cannot be negative")
                 cursor.execute(
                     """INSERT INTO transactions
                        (date, amount, account_id, description, category_id, type, reconciled,
@@ -96,7 +100,6 @@ class TransactionManager:
                 "CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_id)",
                 "CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions(category_id)",
                 "CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type)",
-                "CREATE INDEX IF NOT EXISTS idx_transactions_description ON transactions(description)",
                 "CREATE INDEX IF NOT EXISTS idx_transactions_reconciled ON transactions(reconciled)",
             ]
             for idx_sql in indexes:
@@ -121,22 +124,17 @@ class TransactionManager:
                 pass
         return self.gst_manager
 
-    def _get_connection(self, retries=3):
-        """Get a database connection with proper settings and retry logic"""
-        last_error = None
-        for attempt in range(retries):
-            try:
-                conn = sqlite3.connect(self.db_path, timeout=30)
-                cursor = conn.cursor()
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
-                return conn, cursor
-            except sqlite3.OperationalError as e:
-                last_error = e
-                if attempt < retries - 1:
-                    time.sleep(0.5 * (attempt + 1))
-                else:
-                    raise sqlite3.OperationalError(f"Failed to connect after {retries} attempts: {e}")
+    def _get_connection(self):
+        """Get a database connection with proper settings"""
+        conn = sqlite3.connect(self.db_path, timeout=30)
+        try:
+            cursor = conn.cursor()
+            cursor.execute("PRAGMA busy_timeout = 10000")
+            cursor.execute("PRAGMA foreign_keys = ON")
+            return conn, cursor
+        except sqlite3.Error:
+            conn.close()
+            raise
 
     def begin_transaction(self):
         """Begin a database transaction"""

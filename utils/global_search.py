@@ -362,6 +362,12 @@ class GlobalSearchManager:
             table = config['table']
             fields = config['fields']
 
+            # Validate table name against known tables BEFORE building query
+            VALID_TABLES = {'transactions', 'clients', 'accounts', 'categories',
+                           'invoices', 'bills', 'journal_entries'}
+            if table not in VALID_TABLES:
+                return results
+
             # Start building WHERE clause
             where_conditions = []
             params = []
@@ -413,7 +419,7 @@ class GlobalSearchManager:
             date_field = criteria.get('date_field', 'date')
 
             # Validate date_field against allowed column names
-            ALLOWED_DATE_FIELDS = {'date', 'created_date', 'due_date', 'created_at', 'updated_at', 'statement_date'}
+            ALLOWED_DATE_FIELDS = {'date', 'created_date', 'due_date', 'created_at', 'updated_at', 'statement_date', 'cleared_date', 'payment_date'}
             if date_field not in ALLOWED_DATE_FIELDS:
                 date_field = 'date'
 
@@ -447,17 +453,10 @@ class GlobalSearchManager:
 
             # Field-specific searches (validate field names as safe SQL identifiers)
             field_searches = criteria.get('field_searches', {})
-            import re as _re
             for field, value in field_searches.items():
-                if field in fields and _re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', field):
+                if field in fields and re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', field):
                     where_conditions.append(f"{field} LIKE ?")
                     params.append(f"%{value}%")
-
-            # Validate table name against known tables
-            VALID_TABLES = {'transactions', 'clients', 'accounts', 'categories',
-                           'invoices', 'bills', 'journal_entries'}
-            if table not in VALID_TABLES:
-                return results
 
             # Build final query
             if where_conditions:

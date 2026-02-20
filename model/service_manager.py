@@ -168,9 +168,7 @@ class ServiceManager:
                 self._notify_categorization_applied(result)
 
         except Exception as e:
-            logger.error(f"Error in sync dialog: {str(e)}")
-            import traceback
-            traceback.print_exc()
+            logger.exception(f"Error in sync dialog: {str(e)}")
         finally:
             with self._dialog_lock:
                 self._dialog_open = False
