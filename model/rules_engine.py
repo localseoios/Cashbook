@@ -60,7 +60,7 @@ class RulesEngine:
 
             return rule_id
 
-        except Exception as e:
+        except sqlite3.Error as e:
             if conn:
                 conn.rollback()
                 conn.close()
@@ -87,7 +87,7 @@ class RulesEngine:
 
             return True
 
-        except Exception as e:
+        except sqlite3.Error as e:
             if conn:
                 conn.rollback()
                 conn.close()
@@ -106,7 +106,7 @@ class RulesEngine:
 
             return True
 
-        except Exception as e:
+        except sqlite3.Error as e:
             if conn:
                 conn.rollback()
                 conn.close()
@@ -129,7 +129,7 @@ class RulesEngine:
             else:
                 return None
 
-        except Exception as e:
+        except sqlite3.Error as e:
             if conn:
                 conn.close()
             raise Exception(f"Error getting rule: {str(e)}")
@@ -154,7 +154,7 @@ class RulesEngine:
 
             return rules
 
-        except Exception as e:
+        except sqlite3.Error as e:
             if conn:
                 conn.close()
             raise Exception(f"Error getting rules: {str(e)}")
@@ -166,8 +166,8 @@ class RulesEngine:
 
             for rule in rules:
                 pattern = rule["pattern"]
-                is_regex = rule["is_regex"] == 1
-                is_case_sensitive = rule["is_case_sensitive"] == 1
+                is_regex = bool(rule["is_regex"])
+                is_case_sensitive = bool(rule["is_case_sensitive"])
                 match_field = rule.get("match_field", "description")
 
                 if match_field == "description":
@@ -184,7 +184,7 @@ class RulesEngine:
 
             return None
 
-        except Exception as e:
+        except (sqlite3.Error, re.error) as e:
             raise Exception(f"Error applying rules: {str(e)}")
 
     def _test_pattern_match(self, pattern, text, is_regex, is_case_sensitive):
@@ -207,7 +207,7 @@ class RulesEngine:
         """Test if a rule pattern matches a description"""
         try:
             return self._test_pattern_match(pattern, description, is_regex, is_case_sensitive)
-        except Exception as e:
+        except (re.error, TypeError) as e:
             raise Exception(f"Error testing rule: {str(e)}")
 
     def apply_all_rules(self):
@@ -232,8 +232,8 @@ class RulesEngine:
                 matched_category = None
                 for rule in rules:
                     pattern = rule["pattern"]
-                    is_regex = rule["is_regex"] == 1
-                    is_case_sensitive = rule["is_case_sensitive"] == 1
+                    is_regex = bool(rule["is_regex"])
+                    is_case_sensitive = bool(rule["is_case_sensitive"])
                     match_field = rule.get("match_field", "description")
 
                     desc = txn.get("description", "")
@@ -268,7 +268,7 @@ class RulesEngine:
             conn.close()
             return {"updated": updated, "skipped": skipped}
 
-        except Exception as e:
+        except (sqlite3.Error, re.error) as e:
             if conn:
                 conn.rollback()
                 conn.close()

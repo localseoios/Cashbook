@@ -5,15 +5,19 @@ from collections import defaultdict
 from typing import List, Dict, Tuple, Optional
 
 
+    # Centralized similarity threshold — single source of truth
+DEFAULT_SIMILARITY_THRESHOLD = 0.75
+
+
 class SimilarityDetectionEngine:
     """
     Advanced similarity detection engine for transaction categorization.
     Combines exact, partial, and pattern-based matching with intelligent scoring.
     """
-    
+
     def __init__(self, db_path):
         self.db_path = db_path
-        self.similarity_threshold = 0.75  # Balanced threshold for precise but not too strict matching
+        self.similarity_threshold = DEFAULT_SIMILARITY_THRESHOLD
         self.exact_match_score = 1.0
         self.partial_match_score = 0.9  # Higher score for partial matches
         self.pattern_match_score = 0.8  # Higher score for pattern matches

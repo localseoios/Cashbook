@@ -130,18 +130,20 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
             raise Exception(f"Error finding similar transactions: {str(e)}")
 
     def _get_cached_clean_text(self, text: str) -> str:
-        """Get cleaned text from cache or compute and cache it"""
-        if text not in self.description_cache:
-            self.description_cache[text] = self._clean_text(text)
+        """Get cleaned text from cache or compute and cache it (LRU eviction)"""
+        if text in self.description_cache:
+            # Move to end (most recently used)
+            self.description_cache[text] = self.description_cache.pop(text)
+            return self.description_cache[text]
 
-            # Limit cache size
-            if len(self.description_cache) > 1000:
-                # Remove oldest half of cache
-                keys_to_remove = list(self.description_cache.keys())[:500]
-                for key in keys_to_remove:
-                    del self.description_cache[key]
+        cleaned = self._clean_text(text)
+        self.description_cache[text] = cleaned
 
-        return self.description_cache[text]
+        # LRU eviction: remove oldest entries when cache exceeds limit
+        while len(self.description_cache) > 1000:
+            self.description_cache.pop(next(iter(self.description_cache)))
+
+        return cleaned
 
     @log_performance("similarity_engine")
     def group_similar_transactions_optimized(self, transactions: List[Dict],

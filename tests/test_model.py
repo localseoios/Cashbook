@@ -225,7 +225,7 @@ class TestTransactionManager(unittest.TestCase):
         )
 
         # Edit transaction
-        self.manager.edit_transaction(
+        self.manager.edit_transaction_fields(
             transaction_id=transaction_id,
             date="2025-01-02",
             amount=200.00,

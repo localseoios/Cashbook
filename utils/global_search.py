@@ -412,6 +412,11 @@ class GlobalSearchManager:
             date_to = criteria.get('date_to')
             date_field = criteria.get('date_field', 'date')
 
+            # Validate date_field against allowed column names
+            ALLOWED_DATE_FIELDS = {'date', 'created_date', 'due_date', 'created_at', 'updated_at', 'statement_date'}
+            if date_field not in ALLOWED_DATE_FIELDS:
+                date_field = 'date'
+
             if date_from:
                 where_conditions.append(f"{date_field} >= ?")
                 params.append(date_from)
@@ -440,12 +445,19 @@ class GlobalSearchManager:
                 where_conditions.append("reconciled = ?")
                 params.append(1 if criteria['reconciled'] else 0)
 
-            # Field-specific searches
+            # Field-specific searches (validate field names as safe SQL identifiers)
             field_searches = criteria.get('field_searches', {})
+            import re as _re
             for field, value in field_searches.items():
-                if field in fields:
+                if field in fields and _re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', field):
                     where_conditions.append(f"{field} LIKE ?")
                     params.append(f"%{value}%")
+
+            # Validate table name against known tables
+            VALID_TABLES = {'transactions', 'clients', 'accounts', 'categories',
+                           'invoices', 'bills', 'journal_entries'}
+            if table not in VALID_TABLES:
+                return results
 
             # Build final query
             if where_conditions:

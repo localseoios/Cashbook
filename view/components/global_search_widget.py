@@ -405,6 +405,12 @@ class GlobalSearchWidget(ttk.Frame):
             result = self.current_results[result_index]
             self.on_result_selected(result)
 
+    def destroy(self):
+        """Cancel pending timers before destroying widget"""
+        if self.search_thread and self.search_thread.is_alive():
+            self.search_thread.cancel()
+        super().destroy()
+
     def clear_search(self):
         """Clear search input and results"""
         self.search_var.set("")

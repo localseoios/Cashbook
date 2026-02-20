@@ -1,8 +1,11 @@
+import logging
 import sqlite3
 import json
 from datetime import datetime
 from difflib import SequenceMatcher
 from model.base_model import BaseModel
+
+logger = logging.getLogger(__name__)
 
 
 class BankReconciliationSession(BaseModel):
@@ -194,7 +197,7 @@ class BankReconciliationSession(BaseModel):
             conn.commit()
 
         except sqlite3.Error as e:
-            print(f"Warning: Error creating enhanced tables: {e}")
+            logger.warning(f"Error creating enhanced tables: {e}")
         finally:
             if conn:
                 conn.close()
@@ -207,7 +210,7 @@ class BankReconciliationSession(BaseModel):
             if column not in columns:
                 cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
         except Exception as e:
-            print(f"Warning: Could not add column {column} to {table}: {e}")
+            logger.warning(f"Could not add column {column} to {table}: {e}")
 
     def create_reconciliation_session(self, account_id, statement_date, statement_balance, created_by=None):
         """Create a new bank reconciliation session"""
@@ -1209,5 +1212,5 @@ class BankReconciliationSession(BaseModel):
             return None
 
         except Exception as e:
-            print(f"Warning: Could not create journal entry: {e}")
+            logger.warning(f"Could not create journal entry: {e}")
             return None

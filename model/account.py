@@ -1,7 +1,11 @@
+import logging
 import sqlite3
+import threading
 from datetime import datetime
 
 from model.base_model import BaseModel
+
+logger = logging.getLogger(__name__)
 
 
 class Account(BaseModel):
@@ -12,6 +16,7 @@ class Account(BaseModel):
 
     # Cache flag: tracks which db_paths have had columns checked
     _columns_checked = set()
+    _columns_lock = threading.Lock()
 
     # Account Classifications (Standard Accounting Categories)
     CLASSIFICATION_ASSET = "Asset"
@@ -155,8 +160,13 @@ class Account(BaseModel):
 
     def _ensure_new_columns_exist(self, cursor):
         """Ensure new columns exist in the accounts table for backward compatibility"""
-        if self.db_path in Account._columns_checked:
-            return
+        with Account._columns_lock:
+            if self.db_path in Account._columns_checked:
+                return
+            self._do_ensure_columns(cursor)
+
+    def _do_ensure_columns(self, cursor):
+        """Actually perform column migration (called under lock)"""
         try:
             # Check if new columns exist, if not add them
             cursor.execute("PRAGMA table_info(accounts)")
@@ -187,7 +197,7 @@ class Account(BaseModel):
             Account._columns_checked.add(self.db_path)
 
         except sqlite3.Error as e:
-            print(f"Error adding columns: {e}")
+            logger.warning(f"Error adding columns: {e}")
             # Continue anyway - the columns might already exist
 
     def create_account(self, name, account_type, currency, opening_balance=0.0, description="",
@@ -235,7 +245,7 @@ class Account(BaseModel):
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
         finally:
             if conn:
@@ -277,7 +287,7 @@ class Account(BaseModel):
             return None
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
         finally:
             if conn:
@@ -320,7 +330,7 @@ class Account(BaseModel):
             return accounts
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
         finally:
             if conn:
@@ -361,7 +371,7 @@ class Account(BaseModel):
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
         finally:
             if conn:
@@ -392,7 +402,7 @@ class Account(BaseModel):
 
                 # Cascade delete: Delete all transactions for this account
                 cursor.execute("DELETE FROM transactions WHERE account_id = ?", (account_id,))
-                print(f"Deleted {transaction_count} transactions associated with account {account_id}")
+                logger.info(f"Deleted {transaction_count} transactions associated with account {account_id}")
 
             # Delete the account
             cursor.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
@@ -406,7 +416,7 @@ class Account(BaseModel):
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
         finally:
             if conn:
@@ -430,7 +440,7 @@ class Account(BaseModel):
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
         finally:
             if conn:
@@ -470,7 +480,7 @@ class Account(BaseModel):
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
         finally:
             if conn:
@@ -509,7 +519,7 @@ class Account(BaseModel):
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()
-            print(f"Database error setting default account: {e}")
+            logger.error(f"Database error setting default account: {e}")
             raise
         finally:
             if conn:
@@ -543,7 +553,7 @@ class Account(BaseModel):
             return None
 
         except (sqlite3.Error, ValueError) as e:
-            print(f"Error getting default account: {e}")
+            logger.error(f"Error getting default account: {e}")
             return None
         finally:
             if conn:
@@ -567,7 +577,7 @@ class Account(BaseModel):
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()
-            print(f"Error clearing default account: {e}")
+            logger.error(f"Error clearing default account: {e}")
             return False
         finally:
             if conn:

@@ -1,6 +1,9 @@
+import logging
 import sqlite3
 import time
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 
 class Transaction:
@@ -29,6 +32,79 @@ class TransactionManager:
         self.connection = None
         self.auto_categorization_service = None  # Will be set by the application
         self.gst_manager = None  # Lazy loaded to avoid circular imports
+        self._ensure_indexes()
+
+    def add_transactions_batch(self, transactions_data, account_id):
+        """
+        Add multiple transactions in a single database connection.
+
+        Args:
+            transactions_data: List of dicts with keys: date, amount, description,
+                             category_id, type_name, import_hash (all optional except date, amount)
+            account_id: Account ID for all transactions
+
+        Returns:
+            List of transaction IDs
+        """
+        if not transactions_data:
+            return []
+
+        conn = None
+        try:
+            conn, cursor = self._get_connection()
+
+            # Get account currency
+            cursor.execute("SELECT currency FROM accounts WHERE id = ?", (account_id,))
+            result = cursor.fetchone()
+            currency_code = result[0] if result and result[0] else 'USD'
+
+            transaction_ids = []
+            for txn in transactions_data:
+                amount = float(txn.get('amount', 0))
+                cursor.execute(
+                    """INSERT INTO transactions
+                       (date, amount, account_id, description, category_id, type, reconciled,
+                        currency_code, exchange_rate, base_amount, import_hash)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (txn.get('date'), amount, account_id,
+                     txn.get('description', ''), txn.get('category_id'),
+                     txn.get('type_name', 'expense'), 0,
+                     currency_code, 1.0, amount, txn.get('import_hash'))
+                )
+                transaction_ids.append(cursor.lastrowid)
+
+            # Update account balance once at the end
+            self._update_account_balance(cursor, account_id)
+            conn.commit()
+            return transaction_ids
+
+        except sqlite3.Error as e:
+            if conn:
+                conn.rollback()
+            raise Exception(f"Error in batch insert: {str(e)}")
+        finally:
+            if conn:
+                conn.close()
+
+    def _ensure_indexes(self):
+        """Create indexes for common search columns if they don't exist"""
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=10)
+            cursor = conn.cursor()
+            indexes = [
+                "CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date)",
+                "CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_id)",
+                "CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions(category_id)",
+                "CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type)",
+                "CREATE INDEX IF NOT EXISTS idx_transactions_description ON transactions(description)",
+                "CREATE INDEX IF NOT EXISTS idx_transactions_reconciled ON transactions(reconciled)",
+            ]
+            for idx_sql in indexes:
+                cursor.execute(idx_sql)
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass  # Non-critical — indexes are performance optimization only
 
     def set_auto_categorization_service(self, service):
         """Set the auto-categorization service"""
@@ -45,13 +121,22 @@ class TransactionManager:
                 pass
         return self.gst_manager
 
-    def _get_connection(self):
-        """Get a database connection with proper settings"""
-        conn = sqlite3.connect(self.db_path, timeout=30)
-        cursor = conn.cursor()
-        cursor.execute("PRAGMA busy_timeout = 10000")
-        cursor.execute("PRAGMA foreign_keys = ON")
-        return conn, cursor
+    def _get_connection(self, retries=3):
+        """Get a database connection with proper settings and retry logic"""
+        last_error = None
+        for attempt in range(retries):
+            try:
+                conn = sqlite3.connect(self.db_path, timeout=30)
+                cursor = conn.cursor()
+                cursor.execute("PRAGMA busy_timeout = 10000")
+                cursor.execute("PRAGMA foreign_keys = ON")
+                return conn, cursor
+            except sqlite3.OperationalError as e:
+                last_error = e
+                if attempt < retries - 1:
+                    time.sleep(0.5 * (attempt + 1))
+                else:
+                    raise sqlite3.OperationalError(f"Failed to connect after {retries} attempts: {e}")
 
     def begin_transaction(self):
         """Begin a database transaction"""
@@ -90,6 +175,14 @@ class TransactionManager:
         type_name should be 'income', 'expense', 'transfer', or 'initial'
         import_hash is used for duplicate detection during imports
         """
+        # Validate amount
+        try:
+            amount = float(amount)
+        except (TypeError, ValueError):
+            raise ValueError(f"Invalid transaction amount: {amount}")
+        if amount < 0:
+            raise ValueError("Transaction amount cannot be negative")
+
         conn = None
         try:
             conn, cursor = self._get_connection()
@@ -98,7 +191,16 @@ class TransactionManager:
             if not currency_code:
                 cursor.execute("SELECT currency FROM accounts WHERE id = ?", (account_id,))
                 result = cursor.fetchone()
-                currency_code = result[0] if result else 'USD'
+                if result and result[0]:
+                    currency_code = result[0]
+                else:
+                    # Fall back to company's base currency from settings
+                    try:
+                        cursor.execute("SELECT value FROM company_metadata WHERE key = 'base_currency'")
+                        meta = cursor.fetchone()
+                        currency_code = meta[0] if meta else 'USD'
+                    except Exception:
+                        currency_code = 'USD'
 
             # Calculate base amount if not provided
             if base_amount is None:
@@ -149,7 +251,7 @@ class TransactionManager:
                     self.auto_categorization_service.process_new_transaction(transaction_id, transaction_data)
                 except Exception as e:
                     # Don't fail the transaction if auto-categorization fails
-                    print(f"Auto-categorization failed: {str(e)}")
+                    logger.warning(f"Auto-categorization failed: {str(e)}")
 
             return transaction_id
         except sqlite3.Error as e:
@@ -160,71 +262,29 @@ class TransactionManager:
             if conn:
                 conn.close()
 
-    def edit_transaction(self, transaction_id, date=None, amount=None, account_id=None,
-                         description=None, category_id=None, type_name=None, reconciled=None):
+    def edit_transaction_fields(self, transaction_id, date=None, amount=None, account_id=None,
+                               description=None, category_id=None, type_name=None, reconciled=None):
         """
-        Edit an existing transaction
-        Only provided parameters will be updated
+        Edit an existing transaction using individual field parameters.
+        Only provided parameters will be updated.
         """
-        conn = None
-        try:
-            conn, cursor = self._get_connection()
-
-            # Get current transaction data
-            cursor.execute(
-                """SELECT date, amount, account_id, description, category_id, type, reconciled
-                   FROM transactions WHERE id = ?""",
-                (transaction_id,)
-            )
-
-            current = cursor.fetchone()
-            if not current:
-                raise ValueError(f"Transaction with ID {transaction_id} not found")
-
-            # Use current values if new ones are not provided
-            date = date if date is not None else current[0]
-            amount = amount if amount is not None else current[1]
-            old_account_id = current[2]
-            new_account_id = account_id if account_id is not None else old_account_id
-            description = description if description is not None else current[3]
-            category_id = category_id if category_id is not None else current[4]
-            type_name = type_name if type_name is not None else current[5]
-            reconciled = reconciled if reconciled is not None else current[6]
-
-            # Update the transaction
-            cursor.execute(
-                """UPDATE transactions
-                   SET date = ?, amount = ?, account_id = ?, description = ?,
-                       category_id = ?, type = ?, reconciled = ?
-                   WHERE id = ?""",
-                (date, amount, new_account_id, description, category_id, type_name, reconciled, transaction_id)
-            )
-
-            # Update account balances if account changed
-            if old_account_id != new_account_id:
-                self._update_account_balance(cursor, old_account_id)
-                self._update_account_balance(cursor, new_account_id)
-            else:
-                self._update_account_balance(cursor, new_account_id)
-
-            conn.commit()
-
-            # Invalidate GST cache for edited transaction
-            gst_mgr = self._get_gst_manager()
-            if gst_mgr:
-                try:
-                    gst_mgr.invalidate_transaction_cache(transaction_id)
-                except Exception:
-                    pass
-
-            return True
-        except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
-            raise Exception(f"Error editing transaction: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
+        # Build updates dict from provided params
+        updates = {}
+        if date is not None:
+            updates['date'] = date
+        if amount is not None:
+            updates['amount'] = amount
+        if account_id is not None:
+            updates['account_id'] = account_id
+        if description is not None:
+            updates['description'] = description
+        if category_id is not None:
+            updates['category_id'] = category_id
+        if type_name is not None:
+            updates['type'] = type_name
+        if reconciled is not None:
+            updates['reconciled'] = reconciled
+        return self.edit_transaction(transaction_id, updates)
 
     def delete_transaction(self, transaction_id):
         """
@@ -733,8 +793,7 @@ class TransactionManager:
             account_id=account_id,
             reconciled=0,
             sort_by="date",
-            sort_order="ASC",
-            limit=1000
+            sort_order="ASC"
         )
 
     def is_duplicate_transaction(self, date, amount, description, account_id):

@@ -42,11 +42,19 @@ class AdminFrame(ResponsiveFrame):
         # Initialize UI state
         self.current_section = None  # Start with None to force initial load
         self.pending_tasks = []
+        self._activity_refresh_id = None
 
         # Initialize settings variables early to prevent attribute errors
         self.initialize_settings_variables()
 
         self.create_modern_interface()
+
+    def destroy(self):
+        """Cancel pending timers before destroying widget"""
+        if self._activity_refresh_id:
+            self.after_cancel(self._activity_refresh_id)
+            self._activity_refresh_id = None
+        super().destroy()
 
         # Initialize category system
         self.initialize_category_system()
@@ -1393,7 +1401,7 @@ class AdminFrame(ResponsiveFrame):
     def schedule_activity_refresh(self):
         """Schedule periodic refresh of activity feed"""
         # Refresh activity every 30 seconds
-        self.after(30000, self.refresh_activity_if_visible)
+        self._activity_refresh_id = self.after(30000, self.refresh_activity_if_visible)
 
     def refresh_activity_if_visible(self):
         """Refresh activity feed if the overview section is visible"""

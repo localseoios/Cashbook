@@ -3,7 +3,10 @@ Service Manager for managing global services like auto-categorization.
 Provides a centralized way to access services across the application.
 """
 
+import logging
 import threading
+
+logger = logging.getLogger(__name__)
 
 from model.auto_categorization_service import AutoCategorizationService
 # NOTE: CategorizationSuggestionDialog is lazy-imported to avoid PyInstaller issues
@@ -145,7 +148,7 @@ class ServiceManager:
             # Lazy import to avoid PyInstaller issues
             from view.categorization_suggestion_dialog import CategorizationSuggestionDialog
 
-            print(f"DEBUG: Creating dialog for suggestion (sync mode)...")
+            logger.debug("Creating dialog for suggestion (sync mode)...")
 
             # Show the categorization suggestion dialog
             dialog = CategorizationSuggestionDialog(
@@ -155,17 +158,17 @@ class ServiceManager:
             )
 
             if dialog is None:
-                print("WARNING: Dialog creation returned None")
+                logger.warning("Dialog creation returned None")
                 return
 
             result = dialog.show()
-            print(f"DEBUG: Dialog closed with result: {result}")
+            logger.debug(f"Dialog closed with result: {result}")
 
             if result and result.get('action') == 'applied':
                 self._notify_categorization_applied(result)
 
         except Exception as e:
-            print(f"ERROR in sync dialog: {str(e)}")
+            logger.error(f"Error in sync dialog: {str(e)}")
             import traceback
             traceback.print_exc()
         finally:
@@ -176,7 +179,7 @@ class ServiceManager:
     def _process_next_suggestion(self):
         """Process the next suggestion in queue"""
         if self._suggestion_queue:
-            print(f"DEBUG: Processing next suggestion from queue (remaining: {len(self._suggestion_queue)})")
+            logger.debug(f"Processing next suggestion from queue (remaining: {len(self._suggestion_queue)})")
             # Get next suggestion
             next_suggestion = self._suggestion_queue.pop(0)
             # Schedule it to run after a short delay to allow UI to update
@@ -206,7 +209,7 @@ class ServiceManager:
                 self._main_window.update_summary()
 
         except Exception as e:
-            print(f"Error notifying categorization: {str(e)}")
+            logger.error(f"Error notifying categorization: {str(e)}")
     
     def enable_auto_categorization(self, enabled=True):
         """Enable or disable auto-categorization"""

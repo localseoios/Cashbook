@@ -393,7 +393,7 @@ class ImprovedTransactionDialog:
             if self.mode == "edit":
                 # Update existing transaction
                 transaction_id = self.transaction_data['id']
-                self.transaction_manager.edit_transaction(
+                self.transaction_manager.edit_transaction_fields(
                     transaction_id=transaction_id,
                     date=data['date'],
                     amount=data['amount'],

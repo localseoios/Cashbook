@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Callable, Tuple
 from collections import defaultdict
 
 from model.similarity_engine_optimized import OptimizedSimilarityEngine
+from model.similarity_engine import DEFAULT_SIMILARITY_THRESHOLD
 from model.rules_engine import RulesEngine
 from utils.performance_logger import logger as perf_logger
 
@@ -69,13 +70,14 @@ class SmartCategorizationManager:
         self.similarity_engine = OptimizedSimilarityEngine(db_path)
         self.rules_engine = RulesEngine(db_path)
 
-        # In-memory storage for pending groups
+        # In-memory storage for pending groups (protected by lock)
+        self._groups_lock = threading.Lock()
         self.pending_groups: Dict[str, SimilarityGroup] = {}
         self.transaction_to_group: Dict[int, str] = {}  # Map transaction_id -> group_id
 
         # Configuration
         self.min_similar_transactions = 2
-        self.similarity_threshold = 0.85
+        self.similarity_threshold = DEFAULT_SIMILARITY_THRESHOLD
 
         perf_logger.import_logger.info("SmartCategorizationManager initialized")
 
@@ -114,8 +116,8 @@ class SmartCategorizationManager:
 
             # === FIX: Validate input - ensure all are dicts ===
             if uncategorized and not isinstance(uncategorized[0], dict):
-                print(f"ERROR: Expected list of transaction dicts, got list of {type(uncategorized[0]).__name__}")
-                print(f"Sample: {uncategorized[:3]}")
+                perf_logger.import_logger.error(f"Expected list of transaction dicts, got list of {type(uncategorized[0]).__name__}")
+                perf_logger.import_logger.error(f"Sample: {uncategorized[:3]}")
                 return ([], {
                     'groups_found': 0,
                     'total_transactions_in_groups': 0,
@@ -147,7 +149,7 @@ class SmartCategorizationManager:
                 valid_transactions = [t for t in group_transactions if isinstance(t, dict) and 'id' in t]
 
                 if len(valid_transactions) < (self.min_similar_transactions + 1):
-                    print(f"WARNING: Skipping group with invalid transactions. Expected dicts, got: {[type(t).__name__ for t in group_transactions[:3]]}")
+                    perf_logger.import_logger.warning(f"Skipping group with invalid transactions. Expected dicts, got: {[type(t).__name__ for t in group_transactions[:3]]}")
                     continue
 
                 # First transaction is representative
@@ -174,12 +176,11 @@ class SmartCategorizationManager:
 
                 groups_found.append(group)
 
-                # Store in pending groups
-                self.pending_groups[group_id] = group
-
-                # Map transactions to group
-                for tid in group.get_transaction_ids():
-                    self.transaction_to_group[tid] = group_id
+                # Store in pending groups (thread-safe)
+                with self._groups_lock:
+                    self.pending_groups[group_id] = group
+                    for tid in group.get_transaction_ids():
+                        self.transaction_to_group[tid] = group_id
 
                 # Progress callback
                 if progress_callback:
@@ -213,9 +214,10 @@ class SmartCategorizationManager:
         Returns:
             SimilarityGroup if found, None otherwise
         """
-        group_id = self.transaction_to_group.get(transaction_id)
-        if group_id:
-            return self.pending_groups.get(group_id)
+        with self._groups_lock:
+            group_id = self.transaction_to_group.get(transaction_id)
+            if group_id:
+                return self.pending_groups.get(group_id)
         return None
 
     def apply_category_to_group(self,
@@ -308,8 +310,9 @@ class SmartCategorizationManager:
 
     def clear_pending_groups(self):
         """Clear all pending groups (e.g., after user reviews all)"""
-        self.pending_groups.clear()
-        self.transaction_to_group.clear()
+        with self._groups_lock:
+            self.pending_groups.clear()
+            self.transaction_to_group.clear()
         perf_logger.import_logger.info("All pending groups cleared")
 
     def _get_transactions_by_ids(self, transaction_ids: List[int]) -> List[Dict]:
@@ -400,3 +403,19 @@ def get_smart_categorization_manager(db_path: str) -> SmartCategorizationManager
         if db_path not in _manager_instances:
             _manager_instances[db_path] = SmartCategorizationManager(db_path)
         return _manager_instances[db_path]
+
+
+def cleanup_manager(db_path: str):
+    """Remove manager instance for a database (call on company switch/close)"""
+    with _instance_lock:
+        instance = _manager_instances.pop(db_path, None)
+        if instance:
+            instance.clear_pending_groups()
+
+
+def cleanup_all_managers():
+    """Remove all manager instances (call on application exit)"""
+    with _instance_lock:
+        for instance in _manager_instances.values():
+            instance.clear_pending_groups()
+        _manager_instances.clear()

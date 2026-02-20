@@ -3434,7 +3434,7 @@ class CompanyFrame(ResponsiveFrame):
                     return
 
                 # Update transaction
-                self.transaction_manager.edit_transaction(
+                self.transaction_manager.edit_transaction_fields(
                     transaction_id=transaction_id,
                     date=date,
                     amount=amount,
