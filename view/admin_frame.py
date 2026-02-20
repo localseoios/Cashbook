@@ -1,3 +1,5 @@
+from utils.admin_icons import get_icon_manager
+from utils.responsive_utils import ResponsiveFrame
 import os
 import sys
 import sqlite3
@@ -12,9 +14,6 @@ from ttkbootstrap.tooltip import ToolTip
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.responsive_utils import ResponsiveFrame
-from utils.admin_icons import get_icon_manager
-
 
 class AdminFrame(ResponsiveFrame):
     """Redesigned Admin Dashboard - User-friendly interface for non-technical users"""
@@ -25,7 +24,7 @@ class AdminFrame(ResponsiveFrame):
         self.username = username
         self.logout_callback = logout_callback
         self.title = "System Administration"
-        
+
         # Store reference to main app for company navigation
         self.main_app = main_app
 
@@ -183,28 +182,28 @@ class AdminFrame(ResponsiveFrame):
         """Create the main admin interface with modern, professional design"""
         # Configure main window style
         self.configure_styles()
-        
+
         # Main container with responsive layout
         main_container = ttk.Frame(self, padding=0)
         main_container.pack(fill="both", expand=True)
-        
+
         # Configure advanced grid layout for full responsiveness
         main_container.grid_columnconfigure(0, minsize=280, weight=0)  # Sidebar fixed width
         main_container.grid_columnconfigure(1, weight=1)  # Content area expands
         main_container.grid_rowconfigure(0, weight=1)
-        
+
         # Create modern sidebar navigation
         self.create_modern_sidebar(main_container)
-        
+
         # Create main content area with header
         self.create_modern_content_area(main_container)
-        
+
         # Show overview section by default
         self.show_section("overview")
-        
+
         # Set up periodic activity refresh (every 30 seconds)
         self.schedule_activity_refresh()
-        
+
         # Load saved settings
         self.load_saved_settings()
 
@@ -304,74 +303,74 @@ class AdminFrame(ResponsiveFrame):
     def configure_styles(self):
         """Configure professional styles for the admin interface"""
         style = ttk.Style()
-        
+
         # Professional color scheme
         primary_color = "#2E7D32"    # Green
         secondary_color = "#1976D2"  # Blue
         accent_color = "#F57C00"     # Orange
         surface_color = "#FAFAFA"    # Light gray
         card_color = "#FFFFFF"       # White
-        
+
         # Modern sidebar style
-        style.configure("Sidebar.TFrame", 
-                       background="#F5F5F5",
-                       relief="flat",
-                       borderwidth=0)
-        
+        style.configure("Sidebar.TFrame",
+                        background="#F5F5F5",
+                        relief="flat",
+                        borderwidth=0)
+
         # Modern card style
-        style.configure("AdminCard.TFrame", 
-                       background=card_color,
-                       relief="solid",
-                       borderwidth=1,
-                       bordercolor="#E0E0E0",
-                       padding=10)
-        
+        style.configure("AdminCard.TFrame",
+                        background=card_color,
+                        relief="solid",
+                        borderwidth=1,
+                        bordercolor="#E0E0E0",
+                        padding=10)
+
         # Card frame style for better visibility
-        style.configure("Card.TFrame", 
-                       background=card_color,
-                       relief="solid",
-                       borderwidth=1,
-                       bordercolor="#E0E0E0",
-                       padding=10)
-        
+        style.configure("Card.TFrame",
+                        background=card_color,
+                        relief="solid",
+                        borderwidth=1,
+                        bordercolor="#E0E0E0",
+                        padding=10)
+
         # Navigation button styles
         style.configure("NavButton.TButton",
-                       background=surface_color,
-                       foreground="#424242",
-                       borderwidth=0,
-                       focuscolor="none",
-                       padding=(15, 12),
-                       anchor="w")
-        
+                        background=surface_color,
+                        foreground="#424242",
+                        borderwidth=0,
+                        focuscolor="none",
+                        padding=(15, 12),
+                        anchor="w")
+
         style.map("NavButton.TButton",
-                 background=[('active', primary_color),
-                           ('pressed', primary_color)],
-                 foreground=[('active', 'white'),
-                           ('pressed', 'white')])
-        
+                  background=[('active', primary_color),
+                              ('pressed', primary_color)],
+                  foreground=[('active', 'white'),
+                              ('pressed', 'white')])
+
         # Active nav button style
         style.configure("ActiveNav.TButton",
-                       background=primary_color,
-                       foreground="white",
-                       borderwidth=0,
-                       focuscolor="none",
-                       padding=(15, 12),
-                       anchor="w")
-        
+                        background=primary_color,
+                        foreground="white",
+                        borderwidth=0,
+                        focuscolor="none",
+                        padding=(15, 12),
+                        anchor="w")
+
         # Professional button styles
         style.configure("Professional.TButton",
-                       padding=(12, 8),
-                       font=("Segoe UI", 9))
-        
+                        padding=(12, 8),
+                        font=("Segoe UI", 9))
+
         # Header label style
         style.configure("Header.TLabel",
-                       font=("Segoe UI", 16, "bold"),
-                       foreground="#1A1A1A")
-        
+                        font=("Segoe UI", 16, "bold"),
+                        foreground="#1A1A1A")
+
         # Subtitle label style
         style.configure("Subtitle.TLabel",
-                       font=("Segoe UI", 10),
-                       foreground="#666666")
+                        font=("Segoe UI", 10),
+                        foreground="#666666")
 
     def create_modern_sidebar(self, parent):
         """Create modern sidebar with professional navigation"""
@@ -379,7 +378,7 @@ class AdminFrame(ResponsiveFrame):
         sidebar = ttk.Frame(parent, style="Sidebar.TFrame", padding=0)
         sidebar.grid(row=0, column=0, sticky="nsew", padx=0, pady=0)
         sidebar.grid_rowconfigure(1, weight=1)  # Make nav section expandable
-        
+
         # App branding section with gradient effect
         brand_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=20)
         brand_frame.pack(fill="x", pady=(0, 2))
@@ -389,86 +388,86 @@ class AdminFrame(ResponsiveFrame):
 
         # App title with professional styling
         app_title = ttk.Label(brand_frame, text="Cashbook Admin",
-                             font=("Segoe UI", 18, "bold"),
-                             foreground="#2E7D32")
+                              font=("Segoe UI", 18, "bold"),
+                              foreground="#2E7D32")
         app_title.pack()
-        
+
         # User welcome with better styling
         welcome_label = ttk.Label(brand_frame, text=f"Welcome back, {self.username}",
-                                 font=("Segoe UI", 11), style="Subtitle.TLabel")
+                                  font=("Segoe UI", 11), style="Subtitle.TLabel")
         welcome_label.pack(pady=(8, 0))
-        
+
         # Current date with professional formatting
         current_date = datetime.now().strftime("%B %d, %Y")
         date_label = ttk.Label(brand_frame, text=current_date,
-                              font=("Segoe UI", 9), style="Subtitle.TLabel")
+                               font=("Segoe UI", 9), style="Subtitle.TLabel")
         date_label.pack(pady=(4, 0))
-        
+
         # Navigation menu with professional styling
         nav_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=10)
         nav_frame.pack(fill="both", expand=True, pady=(0, 2))
-        
+
         # Navigation header
-        nav_header = ttk.Label(nav_frame, text="NAVIGATION", 
-                              font=("Segoe UI", 9, "bold"), 
-                              foreground="#666666")
+        nav_header = ttk.Label(nav_frame, text="NAVIGATION",
+                               font=("Segoe UI", 9, "bold"),
+                               foreground="#666666")
         nav_header.pack(anchor="w", pady=(0, 15))
-        
+
         # Main navigation sections with text-based icons (cross-platform)
         self.nav_buttons = {}
         self.icon_manager = get_icon_manager()
 
         # Dashboard Overview
         self.create_nav_button(nav_frame,
-                              "  Dashboard",
-                              "overview", "System overview and quick actions",
-                              icon_name='dashboard')
+                               "  Dashboard",
+                               "overview", "System overview and quick actions",
+                               icon_name='dashboard')
 
         # User Management
         self.create_nav_button(nav_frame,
-                              "  User Management",
-                              "users", "Manage user accounts and permissions",
-                              icon_name='users')
+                               "  User Management",
+                               "users", "Manage user accounts and permissions",
+                               icon_name='users')
 
         # Company Management
         self.create_nav_button(nav_frame,
-                              "  Company Management",
-                              "companies", "Create and manage company databases",
-                              icon_name='company')
+                               "  Company Management",
+                               "companies", "Create and manage company databases",
+                               icon_name='company')
 
         # Company List
         self.create_nav_button(nav_frame,
-                              "  Company List",
-                              "company_list", "View all companies in a simple list",
-                              icon_name='company')
+                               "  Company List",
+                               "company_list", "View all companies in a simple list",
+                               icon_name='company')
 
         # System Settings
         self.create_nav_button(nav_frame,
-                              "  System Settings",
-                              "settings", "Configure system preferences",
-                              icon_name='settings')
+                               "  System Settings",
+                               "settings", "Configure system preferences",
+                               icon_name='settings')
 
         # Data & Backup
         self.create_nav_button(nav_frame,
-                              "  Data & Backup",
-                              "backup", "Data backup and maintenance",
-                              icon_name='backup')
+                               "  Data & Backup",
+                               "backup", "Data backup and maintenance",
+                               icon_name='backup')
 
         # Help & Support
         self.create_nav_button(nav_frame,
-                              "  Help & Support",
-                              "help", "Documentation and support",
-                              icon_name='help')
-        
+                               "  Help & Support",
+                               "help", "Documentation and support",
+                               icon_name='help')
+
         # Quick stats section with professional styling
         stats_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=15)
         stats_frame.pack(fill="x", pady=(0, 2))
-        
-        stats_header = ttk.Label(stats_frame, text="SYSTEM STATUS", 
-                                font=("Segoe UI", 9, "bold"), 
-                                foreground="#666666")
+
+        stats_header = ttk.Label(stats_frame, text="SYSTEM STATUS",
+                                 font=("Segoe UI", 9, "bold"),
+                                 foreground="#666666")
         stats_header.pack(anchor="w", pady=(0, 10))
-        
+
         # Stats with better formatting
         stats_container = ttk.Frame(stats_frame)
         stats_container.pack(fill="x")
@@ -477,19 +476,19 @@ class AdminFrame(ResponsiveFrame):
         online_icon, online_color = self.icon_manager.get_status_indicator('online')
 
         self.stats_users = ttk.Label(stats_container,
-                                    text=f"{self.icon_manager.get_text_icon('users')}  Users: Loading...",
-                                    font=("Segoe UI", 10))
+                                     text=f"{self.icon_manager.get_text_icon('users')}  Users: Loading...",
+                                     font=("Segoe UI", 10))
         self.stats_users.pack(anchor="w", pady=2)
 
         self.stats_companies = ttk.Label(stats_container,
-                                        text=f"{self.icon_manager.get_text_icon('company')}  Companies: Loading...",
-                                        font=("Segoe UI", 10))
+                                         text=f"{self.icon_manager.get_text_icon('company')}  Companies: Loading...",
+                                         font=("Segoe UI", 10))
         self.stats_companies.pack(anchor="w", pady=2)
 
         self.stats_status = ttk.Label(stats_container,
-                                     text=f"{online_icon}  Status: Online",
-                                     font=("Segoe UI", 10),
-                                     foreground=online_color)
+                                      text=f"{online_icon}  Status: Online",
+                                      font=("Segoe UI", 10),
+                                      foreground=online_color)
         self.stats_status.pack(anchor="w", pady=2)
 
         # Footer actions with professional styling
@@ -498,10 +497,10 @@ class AdminFrame(ResponsiveFrame):
 
         # Logout button with professional styling
         logout_btn = ttk.Button(footer_frame,
-                               text=f"{self.icon_manager.get_text_icon('logout')}  Logout",
-                               command=self.confirm_logout,
-                               bootstyle="danger-outline",
-                               style="Professional.TButton")
+                                text=f"{self.icon_manager.get_text_icon('logout')}  Logout",
+                                command=self.confirm_logout,
+                                bootstyle="danger-outline",
+                                style="Professional.TButton")
         logout_btn.pack(fill="x")
 
     def create_nav_button(self, parent, text, section_id, tooltip, icon_name=None):
@@ -514,15 +513,15 @@ class AdminFrame(ResponsiveFrame):
         if icon_image:
             # Create button with image
             btn = ttk.Button(parent, text=text, image=icon_image, compound="left",
-                            command=lambda: self.show_section(section_id),
-                            style="NavButton.TButton")
+                             command=lambda: self.show_section(section_id),
+                             style="NavButton.TButton")
             # Keep reference to prevent garbage collection
             btn.image = icon_image
         else:
             # Fallback to text-only button
             btn = ttk.Button(parent, text=text,
-                            command=lambda: self.show_section(section_id),
-                            style="NavButton.TButton")
+                             command=lambda: self.show_section(section_id),
+                             style="NavButton.TButton")
         btn.pack(fill="x", pady=1)
 
         # Add tooltip
@@ -538,30 +537,30 @@ class AdminFrame(ResponsiveFrame):
         content_container.grid(row=0, column=1, sticky="nsew")
         content_container.grid_rowconfigure(1, weight=1)
         content_container.grid_columnconfigure(0, weight=1)
-        
+
         # Content header with professional styling
         self.content_header = ttk.Frame(content_container, style="AdminCard.TFrame", padding=20)
         self.content_header.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         self.content_header.grid_columnconfigure(0, weight=1)
-        
+
         # Header content container for better layout
         header_content = ttk.Frame(self.content_header)
         header_content.pack(fill="x")
-        
+
         # Page title with professional styling
-        self.page_title = ttk.Label(header_content, text="Dashboard", 
-                                   style="Header.TLabel")
+        self.page_title = ttk.Label(header_content, text="Dashboard",
+                                    style="Header.TLabel")
         self.page_title.pack(side="left")
-        
+
         # Page subtitle with professional styling
-        self.page_subtitle = ttk.Label(header_content, text="System overview and management", 
-                                      style="Subtitle.TLabel")
+        self.page_subtitle = ttk.Label(header_content, text="System overview and management",
+                                       style="Subtitle.TLabel")
         self.page_subtitle.pack(side="left", padx=(15, 0), pady=(5, 0))
-        
+
         # Quick actions on the right with professional styling
         self.header_actions = ttk.Frame(header_content)
         self.header_actions.pack(side="right")
-        
+
         # Scrollable content area with better responsiveness
         self.create_scrollable_content(content_container)
 
@@ -569,49 +568,49 @@ class AdminFrame(ResponsiveFrame):
         """Create responsive scrollable content area"""
         # Canvas for scrolling with professional styling
         self.content_canvas = tk.Canvas(parent, highlightthickness=0, bg="#FAFAFA")
-        content_scrollbar = ttk.Scrollbar(parent, orient="vertical", 
-                                         command=self.content_canvas.yview)
+        content_scrollbar = ttk.Scrollbar(parent, orient="vertical",
+                                          command=self.content_canvas.yview)
         self.content_frame = ttk.Frame(self.content_canvas)
-        
+
         # Configure canvas scrolling
         self.content_frame.bind(
             "<Configure>",
             lambda e: self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
         )
-        
+
         # Configure canvas window
         self.content_canvas_window = self.content_canvas.create_window((0, 0), window=self.content_frame, anchor="nw")
         self.content_canvas.configure(yscrollcommand=content_scrollbar.set)
-        
+
         # Grid the canvas and scrollbar with better responsiveness
         self.content_canvas.grid(row=1, column=0, sticky="nsew")
         content_scrollbar.grid(row=1, column=1, sticky="ns")
-        
+
         # Bind canvas resize to update content width
         self.content_canvas.bind("<Configure>", self._on_canvas_configure)
-        
+
         # Bind mouse wheel with better handling and error protection
         def _on_mousewheel(event):
             try:
                 if self.content_canvas.winfo_exists():
-                    self.content_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+                    self.content_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
             except (tk.TclError, AttributeError):
                 # Canvas may have been destroyed, ignore the error
                 pass
         self.content_canvas.bind_all("<MouseWheel>", _on_mousewheel)
-        
+
         # Bind frame resize to update scroll region
         self.content_frame.bind("<Configure>", self._on_frame_configure)
-    
+
     def _on_canvas_configure(self, event):
         """Handle canvas resize to make content responsive"""
         # Update the scroll region
         self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
-        
+
         # Update the content frame width to match canvas width
         canvas_width = event.width
         self.content_canvas.itemconfig(self.content_canvas_window, width=canvas_width)
-    
+
     def _on_frame_configure(self, event):
         """Handle frame resize to update scroll region"""
         self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
@@ -638,7 +637,7 @@ class AdminFrame(ResponsiveFrame):
 
         # Update header
         self.update_page_header(section_id)
-        
+
         # Adjust content container padding based on section
         # Get the content container (parent of content_header)
         content_container = self.content_header.master
@@ -674,13 +673,13 @@ class AdminFrame(ResponsiveFrame):
         if hasattr(self, 'content_canvas') and self.content_canvas.winfo_exists():
             self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
         self.update_idletasks()
-    
+
     def cleanup_company_list_view(self):
         """Clean up company list view and restore normal content area"""
         # Remove the company main frame if it exists
         if hasattr(self, 'company_main_frame') and self.company_main_frame.winfo_exists():
             self.company_main_frame.destroy()
-        
+
         # Restore the content_canvas
         if hasattr(self, 'content_canvas'):
             self.content_canvas.grid(row=1, column=0, sticky="nsew")
@@ -704,22 +703,22 @@ class AdminFrame(ResponsiveFrame):
             "backup": ("Data Management", "Backup, restore, and maintain your data"),
             "help": ("Help & Support", "Documentation and troubleshooting")
         }
-        
+
         title, subtitle = headers.get(section_id, ("Dashboard", ""))
         self.page_title.configure(text=title)
         self.page_subtitle.configure(text=subtitle)
-        
+
         # For company_list, also add action buttons to header
         if section_id == "company_list":
             self.add_company_list_header_actions()
         else:
             self.clear_header_actions()
-    
+
     def add_company_list_header_actions(self):
         """Add Company List action buttons to header"""
         # Clear existing actions
         self.clear_header_actions()
-        
+
         # Add Company button with PNG icon
         add_icon = self.icon_manager.get_button_icon('add')
         if add_icon:
@@ -766,7 +765,7 @@ class AdminFrame(ResponsiveFrame):
                 width=12
             )
         refresh_btn.pack(side="right")
-    
+
     def clear_header_actions(self):
         """Clear all header action buttons"""
         for widget in self.header_actions.winfo_children():
@@ -777,13 +776,13 @@ class AdminFrame(ResponsiveFrame):
         """Create modern dashboard overview"""
         # System status cards
         self.create_status_cards()
-        
+
         # Quick actions
         self.create_quick_actions_section()
-        
+
         # Recent activity
         self.create_recent_activity_section()
-        
+
         # System health monitoring
         self.create_system_health_section()
 
@@ -791,49 +790,49 @@ class AdminFrame(ResponsiveFrame):
         """Create status cards showing key metrics"""
         cards_frame = ttk.Frame(self.content_frame)
         cards_frame.pack(fill="x", pady=(0, 25))
-        
+
         # Configure responsive grid
         for i in range(4):
             cards_frame.grid_columnconfigure(i, weight=1)
-        
+
         # System Status Card
         status_icon, _ = self.icon_manager.get_status_indicator('online')
         self.create_metric_card(cards_frame, "System Status", f"{status_icon} Online",
-                               "All systems operational", SUCCESS, 0, 0)
-        
+                                "All systems operational", SUCCESS, 0, 0)
+
         # Users Card
         user_count = self.get_user_count()
-        self.create_metric_card(cards_frame, "Active Users", str(user_count), 
-                               "Registered accounts", INFO, 0, 1)
-        
+        self.create_metric_card(cards_frame, "Active Users", str(user_count),
+                                "Registered accounts", INFO, 0, 1)
+
         # Companies Card
         company_count = self.get_company_count()
-        self.create_metric_card(cards_frame, "Companies", str(company_count), 
-                               "Company databases", PRIMARY, 0, 2)
-        
+        self.create_metric_card(cards_frame, "Companies", str(company_count),
+                                "Company databases", PRIMARY, 0, 2)
+
         # Storage Card
         storage_info = self.get_storage_info()
-        self.create_metric_card(cards_frame, "Storage", storage_info, 
-                               "Available disk space", SECONDARY, 0, 3)
+        self.create_metric_card(cards_frame, "Storage", storage_info,
+                                "Available disk space", SECONDARY, 0, 3)
 
     def create_metric_card(self, parent, title, value, subtitle, style, row, col):
         """Create a metric display card"""
         card = ttk.Labelframe(parent, text=title, padding=15, bootstyle=style)
         card.grid(row=row, column=col, padx=8, pady=5, sticky="ew")
-        
+
         # Value display
         value_label = ttk.Label(card, text=value, font=("Segoe UI", 18, "bold"))
         value_label.pack()
-        
+
         # Subtitle
         subtitle_label = ttk.Label(card, text=subtitle, font=("Segoe UI", 9),
-                                  bootstyle="secondary")
+                                   bootstyle="secondary")
         subtitle_label.pack(pady=(3, 0))
 
     def create_quick_actions_section(self):
         """Create quick actions for common tasks"""
         actions_frame = ttk.Labelframe(self.content_frame, text="Quick Actions",
-                                      padding=20)
+                                       padding=20)
         actions_frame.pack(fill="x", pady=(0, 25))
 
         # Actions grid
@@ -846,22 +845,22 @@ class AdminFrame(ResponsiveFrame):
 
         # Common administrative tasks with PNG icons
         self.create_action_card(actions_grid, "Add User",
-                               "Create new user account",
-                               lambda: self.quick_add_user(), 0, 0,
-                               icon_name='add')
+                                "Create new user account",
+                                lambda: self.quick_add_user(), 0, 0,
+                                icon_name='add')
 
         self.create_action_card(actions_grid, "New Company",
-                               "Set up company database",
-                               lambda: self.quick_add_company(), 0, 1,
-                               icon_name='company')
+                                "Set up company database",
+                                lambda: self.quick_add_company(), 0, 1,
+                                icon_name='company')
 
         self.create_action_card(actions_grid, "Backup Now",
-                               "Create system backup",
-                               lambda: self.quick_backup(), 0, 2,
-                               icon_name='backup')
+                                "Create system backup",
+                                lambda: self.quick_backup(), 0, 2,
+                                icon_name='backup')
 
     def create_action_card(self, parent, title, description, command, row, col,
-                          icon_name=None):
+                           icon_name=None):
         """Create an action card with icon and description"""
         card_frame = ttk.Frame(parent, style="Card.TFrame")
         card_frame.grid(row=row, column=col, padx=10, pady=5, sticky="ew")
@@ -874,21 +873,21 @@ class AdminFrame(ResponsiveFrame):
         # Action button with or without icon
         if icon_image:
             action_btn = ttk.Button(card_frame, text=f" {title}",
-                                   image=icon_image, compound="left",
-                                   command=command,
-                                   bootstyle="outline", width=18)
+                                    image=icon_image, compound="left",
+                                    command=command,
+                                    bootstyle="outline", width=18)
             action_btn.image = icon_image
         else:
             # Fallback to text icon
             text_icon = self.icon_manager.get_text_icon(icon_name) if icon_name else ""
             display_title = f"{text_icon} {title}" if text_icon else title
             action_btn = ttk.Button(card_frame, text=display_title, command=command,
-                                   bootstyle="outline", width=18)
+                                    bootstyle="outline", width=18)
         action_btn.pack(pady=(10, 5))
 
         # Description
         desc_label = ttk.Label(card_frame, text=description,
-                              font=("Segoe UI", 9), bootstyle="secondary")
+                               font=("Segoe UI", 9), bootstyle="secondary")
         desc_label.pack(pady=(0, 10))
 
         # Add hover effect
@@ -897,73 +896,73 @@ class AdminFrame(ResponsiveFrame):
     def create_recent_activity_section(self):
         """Create recent activity monitoring"""
         activity_frame = ttk.Labelframe(self.content_frame, text="Recent Activity",
-                                       padding=15)
+                                        padding=15)
         activity_frame.pack(fill="both", expand=True, pady=(0, 25))
-        
+
         # Create header with refresh button
         header_frame = ttk.Frame(activity_frame)
         header_frame.pack(fill="x", pady=(0, 10))
-        
+
         # Refresh button with PNG icon
         refresh_icon = self.icon_manager.get_button_icon('refresh')
         if refresh_icon:
             refresh_button = ttk.Button(header_frame, text=" Refresh",
-                                      image=refresh_icon, compound="left",
-                                      command=self.manual_refresh_activity,
-                                      width=12)
+                                        image=refresh_icon, compound="left",
+                                        command=self.manual_refresh_activity,
+                                        width=12)
             refresh_button.image = refresh_icon
         else:
             text_icon = self.icon_manager.get_text_icon('refresh')
             refresh_button = ttk.Button(header_frame, text=f"{text_icon} Refresh",
-                                      command=self.manual_refresh_activity,
-                                      width=12)
+                                        command=self.manual_refresh_activity,
+                                        width=12)
         refresh_button.pack(side="right")
-        
+
         # Activity display container
         text_frame = ttk.Frame(activity_frame)
         text_frame.pack(fill="both", expand=True)
-        
+
         # Activity display
         self.activity_text = tk.Text(text_frame, height=8, wrap=tk.WORD,
-                                    font=("Segoe UI", 10), state=tk.DISABLED,
-                                    bg="#f8f9fa", relief="flat")
-        
+                                     font=("Segoe UI", 10), state=tk.DISABLED,
+                                     bg="#f8f9fa", relief="flat")
+
         # Scrollbar for activity
         activity_scroll = ttk.Scrollbar(text_frame, orient="vertical",
-                                       command=self.activity_text.yview)
+                                        command=self.activity_text.yview)
         self.activity_text.configure(yscrollcommand=activity_scroll.set)
-        
+
         # Pack activity widgets
         self.activity_text.pack(side="left", fill="both", expand=True)
         activity_scroll.pack(side="right", fill="y")
-        
+
         # Load activity
         self.load_recent_activity()
 
     def create_system_health_section(self):
         """Create system health monitoring"""
         health_frame = ttk.Labelframe(self.content_frame, text="System Health",
-                                     padding=15)
+                                      padding=15)
         health_frame.pack(fill="x")
-        
+
         # Health indicators grid
         health_grid = ttk.Frame(health_frame)
         health_grid.pack(fill="x")
-        
+
         # Configure grid
         for i in range(4):
             health_grid.grid_columnconfigure(i, weight=1)
-        
+
         # Health checks
         db_status = self.check_database_health()
         self.create_health_indicator(health_grid, "Database", db_status, 0, 0)
-        
+
         disk_status = self.check_disk_space()
         self.create_health_indicator(health_grid, "Disk Space", disk_status, 0, 1)
-        
+
         backup_status = self.check_backup_status()
         self.create_health_indicator(health_grid, "Backups", backup_status, 0, 2)
-        
+
         performance_status = self.check_performance()
         self.create_health_indicator(health_grid, "Performance", performance_status, 0, 3)
 
@@ -988,13 +987,13 @@ class AdminFrame(ResponsiveFrame):
 
         # Status label with colored indicator
         status_label = ttk.Label(indicator_frame, text=f"{icon} {name}",
-                                font=("Segoe UI", 10, "bold"),
-                                foreground=color)
+                                 font=("Segoe UI", 10, "bold"),
+                                 foreground=color)
         status_label.pack()
 
         # Status text
         status_desc = ttk.Label(indicator_frame, text=status_text,
-                               font=("Segoe UI", 9), bootstyle=text_style)
+                                font=("Segoe UI", 9), bootstyle=text_style)
         status_desc.pack()
 
     # USER MANAGEMENT SECTION
@@ -1002,30 +1001,30 @@ class AdminFrame(ResponsiveFrame):
         """Create user-friendly user management interface"""
         # User summary
         self.create_user_summary()
-        
+
         # User actions
         self.create_user_actions()
-        
+
         # User list
         self.create_user_list()
 
     def create_user_summary(self):
         """Create user summary section"""
         summary_frame = ttk.Labelframe(self.content_frame, text="User Overview",
-                                      padding=15)
+                                       padding=15)
         summary_frame.pack(fill="x", pady=(0, 20))
-        
+
         # User statistics
         stats_grid = ttk.Frame(summary_frame)
         stats_grid.pack(fill="x")
-        
+
         for i in range(3):
             stats_grid.grid_columnconfigure(i, weight=1)
-        
+
         total_users = self.get_user_count()
         admin_users = self.get_admin_count()
         active_users = self.get_active_user_count()
-        
+
         self.create_mini_stat(stats_grid, "Total Users", str(total_users), 0, 0)
         self.create_mini_stat(stats_grid, "Administrators", str(admin_users), 0, 1)
         self.create_mini_stat(stats_grid, "Active Today", str(active_users), 0, 2)
@@ -1034,110 +1033,110 @@ class AdminFrame(ResponsiveFrame):
         """Create a mini statistic display"""
         stat_frame = ttk.Frame(parent)
         stat_frame.grid(row=row, column=col, padx=10, pady=5, sticky="ew")
-        
-        value_label = ttk.Label(stat_frame, text=value, 
-                               font=("Segoe UI", 16, "bold"), bootstyle="primary")
+
+        value_label = ttk.Label(stat_frame, text=value,
+                                font=("Segoe UI", 16, "bold"), bootstyle="primary")
         value_label.pack()
-        
-        title_label = ttk.Label(stat_frame, text=title, 
-                               font=("Segoe UI", 9), bootstyle="secondary")
+
+        title_label = ttk.Label(stat_frame, text=title,
+                                font=("Segoe UI", 9), bootstyle="secondary")
         title_label.pack()
 
     def create_user_actions(self):
         """Create user management actions"""
         actions_frame = ttk.Labelframe(self.content_frame, text="User Actions",
-                                      padding=15)
+                                       padding=15)
         actions_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Action buttons
         btn_frame = ttk.Frame(actions_frame)
         btn_frame.pack(fill="x")
-        
+
         # Add user button with PNG icon
         add_icon = self.icon_manager.get_button_icon('add')
         if add_icon:
             add_btn = ttk.Button(btn_frame, text=" Add New User",
-                                image=add_icon, compound="left",
-                                command=self.show_add_user_wizard,
-                                bootstyle="success",
-                                width=15)
+                                 image=add_icon, compound="left",
+                                 command=self.show_add_user_wizard,
+                                 bootstyle="success",
+                                 width=15)
             add_btn.image = add_icon
         else:
             add_btn = ttk.Button(btn_frame, text="Add New User",
-                                command=self.show_add_user_wizard,
-                                bootstyle="success",
-                                width=15)
+                                 command=self.show_add_user_wizard,
+                                 bootstyle="success",
+                                 width=15)
         add_btn.pack(side="left", padx=(0, 10), pady=5)
 
         # Import users button with PNG icon
         import_icon = self.icon_manager.get_button_icon('import')
         if import_icon:
             import_btn = ttk.Button(btn_frame, text=" Import Users",
-                                   image=import_icon, compound="left",
-                                   command=self.import_users,
-                                   bootstyle="info-outline",
-                                   width=13)
+                                    image=import_icon, compound="left",
+                                    command=self.import_users,
+                                    bootstyle="info-outline",
+                                    width=13)
             import_btn.image = import_icon
         else:
             import_btn = ttk.Button(btn_frame, text="Import Users",
-                                   command=self.import_users,
-                                   bootstyle="info-outline",
-                                   width=13)
+                                    command=self.import_users,
+                                    bootstyle="info-outline",
+                                    width=13)
         import_btn.pack(side="left", padx=(0, 10), pady=5)
 
         # Export users button with PNG icon
         export_icon = self.icon_manager.get_button_icon('export')
         if export_icon:
             export_btn = ttk.Button(btn_frame, text=" Export Users",
-                                   image=export_icon, compound="left",
-                                   command=self.export_users,
-                                   bootstyle="secondary-outline",
-                                   width=13)
+                                    image=export_icon, compound="left",
+                                    command=self.export_users,
+                                    bootstyle="secondary-outline",
+                                    width=13)
             export_btn.image = export_icon
         else:
             export_btn = ttk.Button(btn_frame, text="Export Users",
-                                   command=self.export_users,
-                                   bootstyle="secondary-outline",
-                                   width=13)
+                                    command=self.export_users,
+                                    bootstyle="secondary-outline",
+                                    width=13)
         export_btn.pack(side="left", pady=5)
 
     def create_user_list(self):
         """Create user list with modern card-based interface"""
         list_frame = ttk.Labelframe(self.content_frame, text="User Accounts",
-                                   padding=15)
+                                    padding=15)
         list_frame.pack(fill="both", expand=True)
-        
+
         # Instructions for users
-        instructions = ttk.Label(list_frame, 
-                               text="Double-click on a user to edit - Right-click for more options",
-                               font=("Segoe UI", 9), foreground="#666666",
-                               wraplength=800)
+        instructions = ttk.Label(list_frame,
+                                 text="Double-click on a user to edit - Right-click for more options",
+                                 font=("Segoe UI", 9), foreground="#666666",
+                                 wraplength=800)
         instructions.pack(pady=(0, 10), anchor="w")
-        
+
         # User cards container with responsive layout
         self.user_cards_container = ttk.Frame(list_frame)
         self.user_cards_container.pack(fill="both", expand=True, padx=10, pady=10)
-        
+
         # Configure responsive grid - this will be updated dynamically
         self.user_cards_container.grid_columnconfigure(0, weight=1)
         self.user_cards_container.grid_columnconfigure(1, weight=1)
         self.user_cards_container.grid_columnconfigure(2, weight=1)
         self.user_cards_container.grid_rowconfigure(0, weight=1)
-        
+
         # Create scrollable frame for better handling of many users
         self.user_scrollable_frame = ttk.Frame(self.user_cards_container)
         self.user_scrollable_frame.grid(row=0, column=0, columnspan=3, sticky="nsew")
-        
+
         # Configure scrollable frame grid
         for i in range(4):  # Support up to 4 columns
             self.user_scrollable_frame.grid_columnconfigure(i, weight=1)
-        
+
         # Allow rows to expand
         for i in range(10):  # Support up to 10 rows
             self.user_scrollable_frame.grid_rowconfigure(i, weight=1)
-        
+
         self.user_frame = self.user_scrollable_frame
-        
+
         # Load users
         self.load_users()
 
@@ -1182,7 +1181,8 @@ class AdminFrame(ResponsiveFrame):
             # Fallback to file count method
             try:
                 excluded_files = ['users.db', 'settings.db']
-                db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+                db_files = [f for f in os.listdir() if f.endswith(
+                    '.db') and f not in excluded_files and not f.startswith('test_')]
                 return len(db_files)
             except Exception:
                 return 0
@@ -1350,14 +1350,14 @@ class AdminFrame(ResponsiveFrame):
 
         self.activity_text.configure(state=tk.NORMAL)
         self.activity_text.delete(1.0, tk.END)
-        
+
         try:
             # Import activity logger
             from utils.activity_logger import get_recent_activities
-            
+
             # Get recent activities from audit trail
             activities = get_recent_activities(limit=15, db_path=self.db.users_db)
-            
+
             if activities:
                 for activity in activities:
                     activity_line = f"{activity['icon']} {activity['time']} - {activity['description']}\n"
@@ -1367,7 +1367,8 @@ class AdminFrame(ResponsiveFrame):
                 list_icon = self.icon_manager.get_text_icon('list')
                 info_icon = self.icon_manager.get_text_icon('info')
                 self.activity_text.insert(tk.END, f"{list_icon} No recent activities found\n")
-                self.activity_text.insert(tk.END, f"{info_icon} Activities will appear here as users interact with the system\n")
+                self.activity_text.insert(
+                    tk.END, f"{info_icon} Activities will appear here as users interact with the system\n")
 
         except Exception as e:
             # Fallback to sample data if there's an error
@@ -1386,14 +1387,14 @@ class AdminFrame(ResponsiveFrame):
 
             for activity in activities:
                 self.activity_text.insert(tk.END, f"{activity}\n")
-        
+
         self.activity_text.configure(state=tk.DISABLED)
-    
+
     def schedule_activity_refresh(self):
         """Schedule periodic refresh of activity feed"""
         # Refresh activity every 30 seconds
         self.after(30000, self.refresh_activity_if_visible)
-    
+
     def refresh_activity_if_visible(self):
         """Refresh activity feed if the overview section is visible"""
         try:
@@ -1406,7 +1407,7 @@ class AdminFrame(ResponsiveFrame):
         finally:
             # Schedule next refresh
             self.schedule_activity_refresh()
-    
+
     def manual_refresh_activity(self):
         """Manually refresh activity feed (for refresh button)"""
         self.load_recent_activity()
@@ -1459,40 +1460,40 @@ class AdminFrame(ResponsiveFrame):
         # Main card frame
         card_frame = ttk.Frame(self.user_frame, style="AdminCard.TFrame", padding=15)
         card_frame.grid(row=row, column=col, padx=8, pady=8, sticky="nsew")
-        
+
         # Set minimum size for proper visibility
         card_frame.configure(width=280, height=150)
         card_frame.grid_propagate(False)
-        
+
         # User icon and name
         header_frame = ttk.Frame(card_frame)
         header_frame.pack(fill="x", pady=(0, 10))
-        
+
         # User icon
         role_icon = self.icon_manager.get_text_icon('users')
         icon_label = ttk.Label(header_frame, text=role_icon, font=("Segoe UI", 20))
         icon_label.pack(side="left")
-        
+
         # User info
         info_frame = ttk.Frame(header_frame)
         info_frame.pack(side="left", fill="x", expand=True, padx=(10, 0))
-        
+
         # Username
-        username_label = ttk.Label(info_frame, text=username, 
-                                  font=("Segoe UI", 12, "bold"))
+        username_label = ttk.Label(info_frame, text=username,
+                                   font=("Segoe UI", 12, "bold"))
         username_label.pack(anchor="w")
-        
+
         # Role
         role_color = "success" if role == "admin" else "primary"
-        role_label = ttk.Label(info_frame, text=f"Role: {role.title()}", 
-                              font=("Segoe UI", 10), bootstyle=role_color)
+        role_label = ttk.Label(info_frame, text=f"Role: {role.title()}",
+                               font=("Segoe UI", 10), bootstyle=role_color)
         role_label.pack(anchor="w")
-        
+
         # Status
-        status_label = ttk.Label(info_frame, text="Status: Active", 
-                               font=("Segoe UI", 9), foreground="#28a745")
+        status_label = ttk.Label(info_frame, text="Status: Active",
+                                 font=("Segoe UI", 9), foreground="#28a745")
         status_label.pack(anchor="w")
-        
+
         # Action buttons
         button_frame = ttk.Frame(card_frame)
         button_frame.pack(fill="x", pady=(10, 0))
@@ -1503,40 +1504,40 @@ class AdminFrame(ResponsiveFrame):
 
         # Edit button
         edit_btn = ttk.Button(button_frame, text=f"{edit_icon} Edit",
-                             command=lambda: self.edit_user_by_name(username),
-                             bootstyle="info-outline", width=8)
+                              command=lambda: self.edit_user_by_name(username),
+                              bootstyle="info-outline", width=8)
         edit_btn.pack(side="left", padx=(0, 5))
 
         # Delete button
         delete_btn = ttk.Button(button_frame, text=f"{delete_icon} Delete",
-                               command=lambda: self.delete_user_by_name(username),
-                               bootstyle="danger-outline", width=8)
+                                command=lambda: self.delete_user_by_name(username),
+                                bootstyle="danger-outline", width=8)
         delete_btn.pack(side="left", padx=(0, 5))
 
         # Role button
         role_btn = ttk.Button(button_frame, text=f"{refresh_icon} Role",
-                             command=lambda: self.change_user_role_by_name(username, role),
-                             bootstyle="warning-outline", width=8)
+                              command=lambda: self.change_user_role_by_name(username, role),
+                              bootstyle="warning-outline", width=8)
         role_btn.pack(side="left")
-        
+
         # Bind double-click to edit
         card_frame.bind("<Double-Button-1>", lambda e: self.edit_user_by_name(username))
-        
+
         # Bind right-click to context menu
         card_frame.bind("<Button-3>", lambda e: self.show_user_context_menu_by_name(e, username))
-    
+
     def edit_user_by_name(self, username):
         """Edit user by username"""
         dialog = UserEditDialog(self, self.db, username)
         dialog.show()
-        
+
         if dialog.result:
             self.load_users()
-    
+
     def delete_user_by_name(self, username):
         """Delete user by username"""
         if messagebox.askyesno("Confirm Deletion",
-                              f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
+                               f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
             try:
                 # Find user ID by username
                 users = self.db.get_all_users()
@@ -1550,15 +1551,15 @@ class AdminFrame(ResponsiveFrame):
                     messagebox.showerror("Error", f"User '{username}' not found")
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
-    
+
     def change_user_role_by_name(self, username, current_role):
         """Change user role by username"""
         dialog = UserRoleDialog(self, username, current_role)
         dialog.show()
-        
+
         if dialog.result:
             self.load_users()
-    
+
     def show_user_context_menu_by_name(self, event, username):
         """Show context menu for specific user"""
         # Create context menu
@@ -1567,18 +1568,18 @@ class AdminFrame(ResponsiveFrame):
         context_menu.add_command(label="Delete User", command=lambda: self.delete_user_by_name(username))
         context_menu.add_separator()
         context_menu.add_command(label="Reset Password", command=lambda: self.reset_user_password_by_name(username))
-        
+
         # Show context menu
         try:
             context_menu.tk_popup(event.x_root, event.y_root)
         finally:
             context_menu.grab_release()
-    
+
     def reset_user_password_by_name(self, username):
         """Reset user password by username"""
         new_password = simpledialog.askstring("Reset Password",
-                                            f"Enter new password for user '{username}':",
-                                            show='*')
+                                              f"Enter new password for user '{username}':",
+                                              show='*')
 
         if new_password:
             try:
@@ -1611,7 +1612,7 @@ class AdminFrame(ResponsiveFrame):
         """Show simplified user creation wizard"""
         dialog = UserWizardDialog(self, self.db)
         dialog.show()
-        
+
         if dialog.result:
             self.load_users()
             self.update_sidebar_stats()
@@ -1621,7 +1622,7 @@ class AdminFrame(ResponsiveFrame):
         """Create company management interface"""
         # Company summary
         self.create_company_summary()
-        
+
         # Company actions
         self.create_company_actions()
 
@@ -1632,322 +1633,496 @@ class AdminFrame(ResponsiveFrame):
         """Create company list view with direct content container access to maximize space"""
         # CRITICAL FIX: Access the content_container directly, bypassing the content_canvas height restrictions
         content_container = self.content_header.master
-        
+
         # Clear the existing content_frame content
         for widget in self.content_frame.winfo_children():
             widget.destroy()
-        
+
         # Create a NEW full-height frame that replaces the scrollable content for company list
         # This bypasses the content_canvas height limitations
         company_main_frame = ttk.Frame(content_container)
         company_main_frame.grid(row=1, column=0, sticky="nsew", padx=0, pady=0)
-        
+
         # Hide the original content_canvas when showing company list
         if hasattr(self, 'content_canvas'):
             self.content_canvas.grid_remove()
-        
+
         # Store reference to restore later
         self.company_main_frame = company_main_frame
-        
+
         # Now create the company list layout in this full-height frame
         self.setup_company_list_layout(company_main_frame)
-        
+
         # Initialize data and load companies
         self.initialize_company_list_data()
         self.load_companies_optimized()
-    
+
     def setup_company_list_layout(self, parent):
         """Setup the complete company list layout in the given parent"""
         # === STATS BAR (Fixed Height) ===
         stats_frame = ttk.Frame(parent, style="Card.TFrame")
         stats_frame.pack(fill="x", padx=5, pady=(5, 10))
-        
+
         inner_stats = ttk.Frame(stats_frame)
         inner_stats.pack(fill="x", padx=15, pady=10)
-        
+
         # Initialize stats variables
         if not hasattr(self, 'total_companies_var'):
             self.total_companies_var = tk.StringVar(value="0")
             self.active_companies_var = tk.StringVar(value="0")
             self.recent_companies_var = tk.StringVar(value="0")
-        
+
         # Total companies stat
         total_frame = ttk.Frame(inner_stats)
         total_frame.pack(side="left", padx=(0, 30))
         ttk.Label(total_frame, text="\u2302", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
-        ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            total_frame,
+            text="Total Companies",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#374151").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            total_frame,
+            textvariable=self.total_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#1f2937").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # Active companies stat
         active_frame = ttk.Frame(inner_stats)
         active_frame.pack(side="left", padx=(0, 30))
         ttk.Label(active_frame, text="\u26a1", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
-        ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            active_frame,
+            text="Active (30 days)",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#059669").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            active_frame,
+            textvariable=self.active_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#059669").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # Recent companies stat
         recent_frame = ttk.Frame(inner_stats)
         recent_frame.pack(side="left")
         ttk.Label(recent_frame, text="\u231a", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
-        ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            recent_frame,
+            text="Recent (7 days)",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#7c3aed").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            recent_frame,
+            textvariable=self.recent_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#7c3aed").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # === SEARCH & CONTROLS BAR (Fixed Height) ===
         search_frame = ttk.Frame(parent)
         search_frame.pack(fill="x", padx=5, pady=(0, 10))
-        
+
         # Search container
         search_left = ttk.Frame(search_frame)
         search_left.pack(side="left", fill="x", expand=True)
-        
+
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
-        
+
         ttk.Label(search_container, text="\u2315", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
-        
+
         if not hasattr(self, 'search_var'):
             self.search_var = tk.StringVar()
-        
+
         search_entry = ttk.Entry(search_container, textvariable=self.search_var, font=("Segoe UI", 11), width=40)
         search_entry.pack(side="left", fill="x", expand=True)
         search_entry.bind('<KeyRelease>', self.on_search_changed)
-        
+
         # Search placeholder
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
         search_entry.configure(foreground="#9ca3af")
-        
+
         # Controls on the right
         controls_frame = ttk.Frame(search_frame)
         controls_frame.pack(side="right", padx=(20, 0))
-        
+
         # Sort dropdown
         ttk.Label(controls_frame, text="Sort:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
-        
+
         if not hasattr(self, 'sort_var'):
             self.sort_var = tk.StringVar(value="Recent Activity")
-        
+
         sort_combo = ttk.Combobox(controls_frame, textvariable=self.sort_var,
-                                values=["Recent Activity", "Company Name", "Created Date", "IRD Number"],
-                                state="readonly", width=15)
+                                  values=["Recent Activity", "Company Name", "Created Date", "IRD Number"],
+                                  state="readonly", width=15)
         sort_combo.pack(side="left", padx=(0, 15))
         sort_combo.bind("<<ComboboxSelected>>", self.on_sort_changed)
-        
+
         # Items per page dropdown
         ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
-        
+
         if not hasattr(self, 'items_per_page_var'):
             self.items_per_page_var = tk.StringVar(value="100")
-        
+
         items_combo = ttk.Combobox(controls_frame, textvariable=self.items_per_page_var,
-                                  values=["50", "100", "200", "500"],
-                                  state="readonly", width=8)
+                                   values=["50", "100", "200", "500"],
+                                   state="readonly", width=8)
         items_combo.pack(side="left")
         items_combo.bind("<<ComboboxSelected>>", self.on_items_per_page_changed)
-        
+
         # === COMPANY LIST AREA (Expands to fill ALL remaining space) ===
         # This is the critical part - it gets ALL remaining vertical space
         list_container = ttk.Frame(parent)
         list_container.pack(fill="both", expand=True, padx=5, pady=(0, 5))
-        
+
         # Canvas setup - this will now have maximum possible height
         self.company_canvas = tk.Canvas(list_container, highlightthickness=0, background="#ffffff")
         scrollbar = ttk.Scrollbar(list_container, orient="vertical", command=self.company_canvas.yview)
         self.company_canvas.configure(yscrollcommand=scrollbar.set)
-        
+
         # Frame for company items
         self.company_list_frame = ttk.Frame(self.company_canvas)
-        self.company_canvas_window = self.company_canvas.create_window((0, 0), window=self.company_list_frame, anchor="nw")
-        
+        self.company_canvas_window = self.company_canvas.create_window(
+            (0, 0), window=self.company_list_frame, anchor="nw")
+
         # Pack scrollbar and canvas
         scrollbar.pack(side="right", fill="y")
         self.company_canvas.pack(side="left", fill="both", expand=True)
-        
+
         # Bind canvas events
         self.company_list_frame.bind('<Configure>', self.on_company_frame_configure)
         self.company_canvas.bind('<Configure>', self.on_company_canvas_configure)
         self.company_canvas.bind_all('<MouseWheel>', self.on_company_mousewheel)
-        
+
         # === PAGINATION BAR (Fixed Height) ===
         pagination_frame = ttk.Frame(parent)
         pagination_frame.pack(fill="x", padx=5, pady=(5, 5))
-        
+
         # Page info
         info_frame = ttk.Frame(pagination_frame)
         info_frame.pack(side="left")
-        
+
         if not hasattr(self, 'page_info_var'):
             self.page_info_var = tk.StringVar(value="Showing 0 companies")
-        
+
         ttk.Label(info_frame, textvariable=self.page_info_var, font=("Segoe UI", 10), foreground="#6b7280").pack()
-        
+
         # Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
         nav_frame.pack(side="right")
-        
-        self.first_btn = ttk.Button(nav_frame, text="\u23ee", command=self.go_to_first_page, bootstyle="secondary-outline", width=3)
+
+        self.first_btn = ttk.Button(
+            nav_frame,
+            text="\u23ee",
+            command=self.go_to_first_page,
+            bootstyle="secondary-outline",
+            width=3)
         self.first_btn.pack(side="left", padx=(0, 2))
-        
-        self.prev_btn = ttk.Button(nav_frame, text="\u25c0", command=self.go_to_previous_page, bootstyle="secondary-outline", width=3)
+
+        self.prev_btn = ttk.Button(
+            nav_frame,
+            text="\u25c0",
+            command=self.go_to_previous_page,
+            bootstyle="secondary-outline",
+            width=3)
         self.prev_btn.pack(side="left", padx=(0, 10))
-        
+
         self.page_frame = ttk.Frame(nav_frame)
         self.page_frame.pack(side="left", padx=(0, 10))
-        
-        self.next_btn = ttk.Button(nav_frame, text="\u25b6", command=self.go_to_next_page, bootstyle="secondary-outline", width=3)
+
+        self.next_btn = ttk.Button(
+            nav_frame,
+            text="\u25b6",
+            command=self.go_to_next_page,
+            bootstyle="secondary-outline",
+            width=3)
         self.next_btn.pack(side="left", padx=(0, 2))
-        
-        self.last_btn = ttk.Button(nav_frame, text="\u23ed", command=self.go_to_last_page, bootstyle="secondary-outline", width=3)
+
+        self.last_btn = ttk.Button(
+            nav_frame,
+            text="\u23ed",
+            command=self.go_to_last_page,
+            bootstyle="secondary-outline",
+            width=3)
         self.last_btn.pack(side="left")
-    
+
     def create_stats_section(self, parent):
         """Create the statistics bar at the top"""
         stats_frame = ttk.Frame(parent, style="Card.TFrame")
         stats_frame.pack(fill="x", pady=(0, 10))
-        
+
         inner_frame = ttk.Frame(stats_frame)
         inner_frame.pack(fill="x", padx=15, pady=10)
-        
+
         # Initialize stats variables if not exists
         if not hasattr(self, 'total_companies_var'):
             self.total_companies_var = tk.StringVar(value="0")
             self.active_companies_var = tk.StringVar(value="0")
             self.recent_companies_var = tk.StringVar(value="0")
-        
+
         # Total companies
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
         ttk.Label(total_frame, text="\u2302", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
-        ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            total_frame,
+            text="Total Companies",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#374151").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            total_frame,
+            textvariable=self.total_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#1f2937").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # Active companies
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
         ttk.Label(active_frame, text="\u26a1", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
-        ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            active_frame,
+            text="Active (30 days)",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#059669").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            active_frame,
+            textvariable=self.active_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#059669").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # Recent companies
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
         ttk.Label(recent_frame, text="\u231a", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
-        ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
-    
+        ttk.Label(
+            recent_frame,
+            text="Recent (7 days)",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#7c3aed").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            recent_frame,
+            textvariable=self.recent_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#7c3aed").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
     def create_search_section(self, parent):
         """Create the search and filter controls"""
         search_frame = ttk.Frame(parent)
         search_frame.pack(fill="x", pady=(0, 10))
-        
+
         # Left side - Search
         search_left = ttk.Frame(search_frame)
         search_left.pack(side="left", fill="x", expand=True)
-        
+
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
-        
+
         ttk.Label(search_container, text="\u2315", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
-        
+
         # Initialize search variable if not exists
         if not hasattr(self, 'search_var'):
             self.search_var = tk.StringVar()
-        
+
         search_entry = ttk.Entry(search_container, textvariable=self.search_var, font=("Segoe UI", 11), width=40)
         search_entry.pack(side="left", fill="x", expand=True)
         search_entry.bind('<KeyRelease>', self.on_search_changed)
-        
+
         # Placeholder functionality
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
         search_entry.configure(foreground="#9ca3af")
-        
+
         # Right side - Controls
         controls_frame = ttk.Frame(search_frame)
         controls_frame.pack(side="right", padx=(20, 0))
-        
+
         # Sort dropdown
         ttk.Label(controls_frame, text="Sort:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
-        
+
         if not hasattr(self, 'sort_var'):
             self.sort_var = tk.StringVar(value="Recent Activity")
-        
+
         sort_combo = ttk.Combobox(controls_frame, textvariable=self.sort_var,
-                                values=["Recent Activity", "Company Name", "Created Date", "IRD Number"],
-                                state="readonly", width=15)
+                                  values=["Recent Activity", "Company Name", "Created Date", "IRD Number"],
+                                  state="readonly", width=15)
         sort_combo.pack(side="left", padx=(0, 15))
         sort_combo.bind("<<ComboboxSelected>>", self.on_sort_changed)
-        
+
         # Items per page dropdown
         ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
-        
+
         if not hasattr(self, 'items_per_page_var'):
             self.items_per_page_var = tk.StringVar(value="100")
-        
+
         items_combo = ttk.Combobox(controls_frame, textvariable=self.items_per_page_var,
-                                  values=["50", "100", "200", "500"],
-                                  state="readonly", width=8)
+                                   values=["50", "100", "200", "500"],
+                                   state="readonly", width=8)
         items_combo.pack(side="left")
         items_combo.bind("<<ComboboxSelected>>", self.on_items_per_page_changed)
-    
+
     def setup_company_canvas(self, parent):
         """Setup the scrollable canvas for company list - this is the critical part"""
         # Create canvas that fills ALL the available space in the parent
         self.company_canvas = tk.Canvas(parent, highlightthickness=0, background="#ffffff")
-        
+
         # Scrollbar
         scrollbar = ttk.Scrollbar(parent, orient="vertical", command=self.company_canvas.yview)
         self.company_canvas.configure(yscrollcommand=scrollbar.set)
-        
+
         # Frame inside the canvas to hold company items
         self.company_list_frame = ttk.Frame(self.company_canvas)
-        self.company_canvas_window = self.company_canvas.create_window((0, 0), window=self.company_list_frame, anchor="nw")
-        
+        self.company_canvas_window = self.company_canvas.create_window(
+            (0, 0), window=self.company_list_frame, anchor="nw")
+
         # Pack canvas and scrollbar - CRITICAL: canvas must expand to fill all space
         scrollbar.pack(side="right", fill="y")
         self.company_canvas.pack(side="left", fill="both", expand=True)
-        
+
         # Bind events for proper scrolling and resizing
         self.company_list_frame.bind('<Configure>', self.on_company_frame_configure)
         self.company_canvas.bind('<Configure>', self.on_company_canvas_configure)
         self.company_canvas.bind_all('<MouseWheel>', self.on_company_mousewheel)
-    
+
     def create_pagination_section(self, parent):
         """Create pagination controls at the bottom"""
         pagination_frame = ttk.Frame(parent)
         pagination_frame.pack(fill="x", pady=(5, 0))
-        
+
         # Left side - Info
         info_frame = ttk.Frame(pagination_frame)
         info_frame.pack(side="left")
-        
+
         if not hasattr(self, 'page_info_var'):
             self.page_info_var = tk.StringVar(value="Showing 0 companies")
-        
+
         ttk.Label(info_frame, textvariable=self.page_info_var, font=("Segoe UI", 10), foreground="#6b7280").pack()
-        
+
         # Right side - Navigation
         nav_frame = ttk.Frame(pagination_frame)
         nav_frame.pack(side="right")
-        
+
         # Navigation buttons
-        self.first_btn = ttk.Button(nav_frame, text="\u23ee", command=self.go_to_first_page, bootstyle="secondary-outline", width=3)
+        self.first_btn = ttk.Button(
+            nav_frame,
+            text="\u23ee",
+            command=self.go_to_first_page,
+            bootstyle="secondary-outline",
+            width=3)
         self.first_btn.pack(side="left", padx=(0, 2))
-        
-        self.prev_btn = ttk.Button(nav_frame, text="\u25c0", command=self.go_to_previous_page, bootstyle="secondary-outline", width=3)
+
+        self.prev_btn = ttk.Button(
+            nav_frame,
+            text="\u25c0",
+            command=self.go_to_previous_page,
+            bootstyle="secondary-outline",
+            width=3)
         self.prev_btn.pack(side="left", padx=(0, 10))
-        
+
         self.page_frame = ttk.Frame(nav_frame)
         self.page_frame.pack(side="left", padx=(0, 10))
-        
-        self.next_btn = ttk.Button(nav_frame, text="\u25b6", command=self.go_to_next_page, bootstyle="secondary-outline", width=3)
+
+        self.next_btn = ttk.Button(
+            nav_frame,
+            text="\u25b6",
+            command=self.go_to_next_page,
+            bootstyle="secondary-outline",
+            width=3)
         self.next_btn.pack(side="left", padx=(0, 2))
-        
-        self.last_btn = ttk.Button(nav_frame, text="\u23ed", command=self.go_to_last_page, bootstyle="secondary-outline", width=3)
+
+        self.last_btn = ttk.Button(
+            nav_frame,
+            text="\u23ed",
+            command=self.go_to_last_page,
+            bootstyle="secondary-outline",
+            width=3)
         self.last_btn.pack(side="left")
-    
+
     def initialize_company_list_data(self):
         """Initialize variables for company list functionality"""
         if not hasattr(self, 'companies_per_page'):
@@ -1971,55 +2146,121 @@ class AdminFrame(ResponsiveFrame):
         """Create compact statistics bar showing company metrics"""
         stats_frame = ttk.Frame(parent, style="Card.TFrame")
         stats_frame.pack(fill="x")
-        
+
         # Inner frame with reduced padding
         inner_frame = ttk.Frame(stats_frame)
         inner_frame.pack(fill="x", padx=15, pady=10)
-        
+
         # Stats variables
         self.total_companies_var = tk.StringVar(value="0")
         self.active_companies_var = tk.StringVar(value="0")
         self.recent_companies_var = tk.StringVar(value="0")
-        
+
         # Total companies
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
-        
+
         ttk.Label(total_frame, text="\u2302", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
-        ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            total_frame,
+            text="Total Companies",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#374151").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            total_frame,
+            textvariable=self.total_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#1f2937").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # Active this month
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
-        
+
         ttk.Label(active_frame, text="\u26a1", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
-        ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            active_frame,
+            text="Active (30 days)",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#059669").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            active_frame,
+            textvariable=self.active_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#059669").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # Recent access
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
-        
+
         ttk.Label(recent_frame, text="\u231a", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
-        ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
+        ttk.Label(
+            recent_frame,
+            text="Recent (7 days)",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#7c3aed").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            recent_frame,
+            textvariable=self.recent_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#7c3aed").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
 
     def create_company_search_bar_content(self, parent):
         """Create compact search and filter controls"""
         search_frame = ttk.Frame(parent)
         search_frame.pack(fill="x")
-        
+
         # Left side - Search
         search_left = ttk.Frame(search_frame)
         search_left.pack(side="left", fill="x", expand=True)
-        
+
         # Search icon and entry
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
-        
+
         ttk.Label(search_container, text="\u2315", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
-        
+
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(
             search_container,
@@ -2029,20 +2270,20 @@ class AdminFrame(ResponsiveFrame):
         )
         search_entry.pack(side="left", fill="x", expand=True)
         search_entry.bind('<KeyRelease>', self.on_search_changed)
-        
+
         # Search placeholder
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
         search_entry.configure(foreground="#9ca3af")
-        
+
         # Right side - Sort and view options
         controls_frame = ttk.Frame(search_frame)
         controls_frame.pack(side="right", padx=(20, 0))
-        
+
         # Sort options
         ttk.Label(controls_frame, text="Sort:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
-        
+
         self.sort_var = tk.StringVar(value="Recent Activity")
         sort_combo = ttk.Combobox(
             controls_frame,
@@ -2053,10 +2294,10 @@ class AdminFrame(ResponsiveFrame):
         )
         sort_combo.pack(side="left", padx=(0, 15))
         sort_combo.bind("<<ComboboxSelected>>", self.on_sort_changed)
-        
+
         # View options
         ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
-        
+
         self.items_per_page_var = tk.StringVar(value="100")
         items_combo = ttk.Combobox(
             controls_frame,
@@ -2072,18 +2313,18 @@ class AdminFrame(ResponsiveFrame):
         """Create pagination controls at bottom"""
         pagination_frame = ttk.Frame(parent)
         pagination_frame.pack(fill="x")
-        
+
         # Left side - Page info
         info_frame = ttk.Frame(pagination_frame)
         info_frame.pack(side="left")
-        
+
         self.page_info_var = tk.StringVar(value="Showing 0 companies")
         ttk.Label(info_frame, textvariable=self.page_info_var, font=("Segoe UI", 10), foreground="#6b7280").pack()
-        
+
         # Right side - Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
         nav_frame.pack(side="right")
-        
+
         # First page
         self.first_btn = ttk.Button(
             nav_frame,
@@ -2093,7 +2334,7 @@ class AdminFrame(ResponsiveFrame):
             width=3
         )
         self.first_btn.pack(side="left", padx=(0, 2))
-        
+
         # Previous page
         self.prev_btn = ttk.Button(
             nav_frame,
@@ -2103,11 +2344,11 @@ class AdminFrame(ResponsiveFrame):
             width=3
         )
         self.prev_btn.pack(side="left", padx=(0, 10))
-        
+
         # Page numbers
         self.page_frame = ttk.Frame(nav_frame)
         self.page_frame.pack(side="left", padx=(0, 10))
-        
+
         # Next page
         self.next_btn = ttk.Button(
             nav_frame,
@@ -2117,7 +2358,7 @@ class AdminFrame(ResponsiveFrame):
             width=3
         )
         self.next_btn.pack(side="left", padx=(0, 2))
-        
+
         # Last page
         self.last_btn = ttk.Button(
             nav_frame,
@@ -2132,55 +2373,121 @@ class AdminFrame(ResponsiveFrame):
         """Create compact statistics bar showing company metrics"""
         stats_frame = ttk.Frame(parent, style="Card.TFrame")
         stats_frame.pack(fill="x", pady=(0, 10))
-        
+
         # Inner frame with reduced padding
         inner_frame = ttk.Frame(stats_frame)
         inner_frame.pack(fill="x", padx=15, pady=10)
-        
+
         # Stats variables
         self.total_companies_var = tk.StringVar(value="0")
         self.active_companies_var = tk.StringVar(value="0")
         self.recent_companies_var = tk.StringVar(value="0")
-        
+
         # Total companies
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
-        
+
         ttk.Label(total_frame, text="\u2302", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(total_frame, text="Total Companies", font=("Segoe UI", 9, "bold"), foreground="#374151").pack(side="left", padx=(8, 0))
-        ttk.Label(total_frame, textvariable=self.total_companies_var, font=("Segoe UI", 14, "bold"), foreground="#1f2937").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            total_frame,
+            text="Total Companies",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#374151").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            total_frame,
+            textvariable=self.total_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#1f2937").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # Active this month
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
-        
+
         ttk.Label(active_frame, text="\u26a1", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(active_frame, text="Active (30 days)", font=("Segoe UI", 9, "bold"), foreground="#059669").pack(side="left", padx=(8, 0))
-        ttk.Label(active_frame, textvariable=self.active_companies_var, font=("Segoe UI", 14, "bold"), foreground="#059669").pack(side="left", padx=(5, 0))
-        
+        ttk.Label(
+            active_frame,
+            text="Active (30 days)",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#059669").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            active_frame,
+            textvariable=self.active_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#059669").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
+
         # Recent access
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
-        
+
         ttk.Label(recent_frame, text="\u231a", font=("Segoe UI", 16)).pack(side="left")
-        ttk.Label(recent_frame, text="Recent (7 days)", font=("Segoe UI", 9, "bold"), foreground="#7c3aed").pack(side="left", padx=(8, 0))
-        ttk.Label(recent_frame, textvariable=self.recent_companies_var, font=("Segoe UI", 14, "bold"), foreground="#7c3aed").pack(side="left", padx=(5, 0))
+        ttk.Label(
+            recent_frame,
+            text="Recent (7 days)",
+            font=(
+                "Segoe UI",
+                9,
+                "bold"),
+            foreground="#7c3aed").pack(
+            side="left",
+            padx=(
+                8,
+                 0))
+        ttk.Label(
+            recent_frame,
+            textvariable=self.recent_companies_var,
+            font=(
+                "Segoe UI",
+                14,
+                "bold"),
+            foreground="#7c3aed").pack(
+            side="left",
+            padx=(
+                5,
+                 0))
 
     def create_company_search_bar(self, parent):
         """Create compact search and filter controls"""
         search_frame = ttk.Frame(parent)
         search_frame.pack(fill="x", pady=(0, 10))
-        
+
         # Left side - Search
         search_left = ttk.Frame(search_frame)
         search_left.pack(side="left", fill="x", expand=True)
-        
+
         # Search icon and entry
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
-        
+
         ttk.Label(search_container, text="\u2315", font=("Segoe UI", 14)).pack(side="left", padx=(0, 8))
-        
+
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(
             search_container,
@@ -2190,20 +2497,20 @@ class AdminFrame(ResponsiveFrame):
         )
         search_entry.pack(side="left", fill="x", expand=True)
         search_entry.bind('<KeyRelease>', self.on_search_changed)
-        
+
         # Search placeholder
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
         search_entry.configure(foreground="#9ca3af")
-        
+
         # Right side - Sort and view options
         controls_frame = ttk.Frame(search_frame)
         controls_frame.pack(side="right", padx=(20, 0))
-        
+
         # Sort options
         ttk.Label(controls_frame, text="Sort:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
-        
+
         self.sort_var = tk.StringVar(value="Recent Activity")
         sort_combo = ttk.Combobox(
             controls_frame,
@@ -2214,10 +2521,10 @@ class AdminFrame(ResponsiveFrame):
         )
         sort_combo.pack(side="left", padx=(0, 15))
         sort_combo.bind("<<ComboboxSelected>>", self.on_sort_changed)
-        
+
         # View options
         ttk.Label(controls_frame, text="Show:", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 5))
-        
+
         self.items_per_page_var = tk.StringVar(value="100")
         items_combo = ttk.Combobox(
             controls_frame,
@@ -2234,30 +2541,31 @@ class AdminFrame(ResponsiveFrame):
         # Container frame - use full width and height, no padding
         container_frame = ttk.Frame(parent)
         container_frame.pack(fill="both", expand=True, padx=0, pady=0)
-        
+
         # Ensure container frame expands properly
         container_frame.grid_rowconfigure(0, weight=1)
         container_frame.grid_columnconfigure(0, weight=1)
-        
+
         # Create canvas for scrolling with explicit height configuration
         self.company_canvas = tk.Canvas(
             container_frame,
             highlightthickness=0,
             background="#ffffff"
         )
-        
+
         # Scrollbar
         scrollbar = ttk.Scrollbar(container_frame, orient="vertical", command=self.company_canvas.yview)
         self.company_canvas.configure(yscrollcommand=scrollbar.set)
-        
+
         # Scrollable frame
         self.company_list_frame = ttk.Frame(self.company_canvas)
-        self.company_canvas_window = self.company_canvas.create_window((0, 0), window=self.company_list_frame, anchor="nw")
-        
+        self.company_canvas_window = self.company_canvas.create_window(
+            (0, 0), window=self.company_list_frame, anchor="nw")
+
         # Pack scrollbar and canvas - ensure full expansion
         scrollbar.pack(side="right", fill="y")
         self.company_canvas.pack(side="left", fill="both", expand=True)
-        
+
         # Bind events for scrolling
         self.company_list_frame.bind('<Configure>', self.on_company_frame_configure)
         self.company_canvas.bind('<Configure>', self.on_company_canvas_configure)
@@ -2267,18 +2575,18 @@ class AdminFrame(ResponsiveFrame):
         """Create pagination controls at bottom"""
         pagination_frame = ttk.Frame(parent)
         pagination_frame.pack(side="bottom", fill="x", pady=(5, 0))
-        
+
         # Left side - Page info
         info_frame = ttk.Frame(pagination_frame)
         info_frame.pack(side="left")
-        
+
         self.page_info_var = tk.StringVar(value="Showing 0 companies")
         ttk.Label(info_frame, textvariable=self.page_info_var, font=("Segoe UI", 10), foreground="#6b7280").pack()
-        
+
         # Right side - Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
         nav_frame.pack(side="right")
-        
+
         # First page
         self.first_btn = ttk.Button(
             nav_frame,
@@ -2288,7 +2596,7 @@ class AdminFrame(ResponsiveFrame):
             width=3
         )
         self.first_btn.pack(side="left", padx=(0, 2))
-        
+
         # Previous page
         self.prev_btn = ttk.Button(
             nav_frame,
@@ -2298,11 +2606,11 @@ class AdminFrame(ResponsiveFrame):
             width=3
         )
         self.prev_btn.pack(side="left", padx=(0, 10))
-        
+
         # Page numbers
         self.page_frame = ttk.Frame(nav_frame)
         self.page_frame.pack(side="left", padx=(0, 10))
-        
+
         # Next page
         self.next_btn = ttk.Button(
             nav_frame,
@@ -2312,7 +2620,7 @@ class AdminFrame(ResponsiveFrame):
             width=3
         )
         self.next_btn.pack(side="left", padx=(0, 2))
-        
+
         # Last page
         self.last_btn = ttk.Button(
             nav_frame,
@@ -2329,50 +2637,50 @@ class AdminFrame(ResponsiveFrame):
             # Initialize search query if not set
             if not hasattr(self, 'search_query'):
                 self.search_query = ""
-            
+
             # Show loading indicator
             self.show_loading_indicator("Loading companies...")
-            
+
             # Get companies using optimized query
             companies = self.get_companies_with_metadata()
             print(f"Debug: load_companies_optimized - Got {len(companies)} companies from get_companies_with_metadata")
-            
+
             # Update statistics
             self.update_company_statistics(companies)
-            
+
             # Apply search filter if active
             if self.search_query:
                 print(f"Debug: Applying search filter for: '{self.search_query}'")
                 companies = self.filter_companies_by_search(companies, self.search_query)
                 print(f"Debug: After search filter: {len(companies)} companies")
-            
+
             # Sort companies
             companies = self.sort_companies(companies)
             print(f"Debug: After sorting: {len(companies)} companies")
-            
+
             # Store filtered results
             self.filtered_companies = companies
             self.total_companies = len(companies)
             print(f"Debug: Set filtered_companies to {len(self.filtered_companies)} companies")
-            
+
             # Calculate pagination
             self.total_pages = max(1, (self.total_companies + self.companies_per_page - 1) // self.companies_per_page)
-            
+
             # Ensure current page is valid
             if self.current_page > self.total_pages:
                 self.current_page = max(1, self.total_pages)
-            
+
             # Display current page
             print(f"Debug: About to call display_current_page with {len(self.filtered_companies)} filtered companies")
             self.display_current_page()
             print(f"Debug: display_current_page completed")
-            
+
             # Update pagination controls
             self.update_pagination_controls()
-            
+
             # Hide loading indicator
             self.hide_loading_indicator()
-            
+
         except Exception as e:
             print(f"Error in load_companies_optimized: {str(e)}")
             import traceback
@@ -2380,7 +2688,8 @@ class AdminFrame(ResponsiveFrame):
             self.hide_loading_indicator()
             # Ensure we show something even if there's an error
             if hasattr(self, 'filtered_companies'):
-                print(f"Debug: Exception occurred, but filtered_companies exists with {len(self.filtered_companies)} items")
+                print(
+                    f"Debug: Exception occurred, but filtered_companies exists with {len(self.filtered_companies)} items")
                 try:
                     self.display_current_page()
                 except Exception as e2:
@@ -2392,25 +2701,25 @@ class AdminFrame(ResponsiveFrame):
     def get_companies_with_metadata(self):
         """Get all companies with their metadata efficiently"""
         companies = []
-        
+
         try:
             # Get companies from registry
             from model.company_registry import CompanyRegistry
             self.company_registry = CompanyRegistry(self.db.users_db)  # Store as instance variable
             registry_companies = self.company_registry.get_all_companies()
-            
+
             print(f"Debug: Found {len(registry_companies)} companies in registry")
-            
+
             # Process each company to get metadata
             for company in registry_companies:
                 try:
                     db_file = company['db_filename']
                     print(f"Debug: Processing company {company.get('name', 'Unknown')}, db_file: {db_file}")
-                    
+
                     if not os.path.exists(db_file):
                         print(f"Debug: Database file {db_file} does not exist")
                         continue
-                    
+
                     # Get enhanced metadata
                     metadata = self.get_enhanced_company_metadata(company, db_file)
                     if metadata:
@@ -2418,14 +2727,14 @@ class AdminFrame(ResponsiveFrame):
                         print(f"Debug: Successfully added company {metadata['name']}")
                     else:
                         print(f"Debug: Failed to get metadata for {company.get('name', 'Unknown')}")
-                        
+
                 except Exception as e:
                     print(f"Error processing company {company.get('name', 'Unknown')}: {e}")
                     continue
-            
+
             print(f"Debug: Returning {len(companies)} companies with metadata")
             return companies
-            
+
         except Exception as e:
             print(f"Error getting companies with metadata: {e}")
             import traceback
@@ -2452,24 +2761,24 @@ class AdminFrame(ResponsiveFrame):
                 'total_balance': 0.0,
                 'currency': 'USD'
             }
-            
+
             # Connect to company database for metadata
             conn = sqlite3.connect(db_file)
             cursor = conn.cursor()
-            
+
             # Get metadata in a single query for efficiency
             cursor.execute("""
-                SELECT key, value FROM metadata 
+                SELECT key, value FROM metadata
                 WHERE key IN ('last_accessed', 'created_date', 'company_name', 'currency_code')
             """)
-            
+
             db_metadata = dict(cursor.fetchall())
-            
+
             # Update metadata
             metadata['last_accessed'] = db_metadata.get('last_accessed', metadata['last_accessed'])
             metadata['created_date'] = db_metadata.get('created_date', metadata['created_date'])
             metadata['currency'] = db_metadata.get('currency_code', 'USD')
-            
+
             # Get transaction count
             cursor.execute("SELECT COUNT(*) FROM transactions")
             result = cursor.fetchone()
@@ -2481,14 +2790,14 @@ class AdminFrame(ResponsiveFrame):
             if result:
                 metadata['account_count'] = result[0]
                 metadata['total_balance'] = result[1]
-            
+
             conn.close()
-            
+
             # Calculate activity score for sorting
             metadata['activity_score'] = self.calculate_activity_score(metadata)
-            
+
             return metadata
-            
+
         except Exception as e:
             print(f"Error getting enhanced metadata for {company.get('name', 'Unknown')}: {e}")
             return None
@@ -2497,14 +2806,14 @@ class AdminFrame(ResponsiveFrame):
         """Calculate activity score for intelligent sorting"""
         try:
             score = 0
-            
+
             # Recent access weight (most important)
             last_accessed = metadata['last_accessed']
             if last_accessed != '1900-01-01':
                 try:
                     last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
                     days_ago = (datetime.now() - last_dt).days
-                    
+
                     if days_ago == 0:
                         score += 1000  # Today
                     elif days_ago <= 7:
@@ -2513,18 +2822,18 @@ class AdminFrame(ResponsiveFrame):
                         score += 200 - (days_ago * 5)  # This month
                     else:
                         score += max(0, 100 - days_ago)  # Older
-                        
+
                 except Exception:
                     pass
-            
+
             # Transaction count weight
             score += min(metadata['transaction_count'], 100)
-            
+
             # Account activity weight
             score += min(metadata['account_count'] * 10, 50)
-            
+
             return score
-            
+
         except Exception:
             return 0
 
@@ -2532,10 +2841,10 @@ class AdminFrame(ResponsiveFrame):
         """Filter companies by search query"""
         if not query.strip():
             return companies
-        
+
         query = query.lower().strip()
         filtered = []
-        
+
         for company in companies:
             # Search in multiple fields
             searchable_text = f"""
@@ -2545,23 +2854,23 @@ class AdminFrame(ResponsiveFrame):
                 {company['description'].lower()}
                 {company['category_name'].lower()}
             """
-            
+
             if query in searchable_text:
                 filtered.append(company)
-        
+
         return filtered
 
     def sort_companies(self, companies):
         """Sort companies based on current sort criteria"""
         if not companies:
             return companies
-        
+
         try:
             sort_by = getattr(self, 'sort_by', 'recent_access')
             sort_order = getattr(self, 'sort_order', 'desc')
-            
+
             print(f"Debug: Sorting {len(companies)} companies by {sort_by} ({sort_order})")
-            
+
             if sort_by == 'recent_access':
                 # Sort by activity score (higher scores first)
                 companies.sort(key=lambda x: x.get('activity_score', 0), reverse=(sort_order == 'desc'))
@@ -2577,10 +2886,10 @@ class AdminFrame(ResponsiveFrame):
             else:
                 # Default to activity score
                 companies.sort(key=lambda x: x.get('activity_score', 0), reverse=True)
-            
+
             print(f"Debug: Sorted companies successfully")
             return companies
-            
+
         except Exception as e:
             print(f"Error sorting companies: {e}")
             # Return unsorted companies if sorting fails
@@ -2590,11 +2899,11 @@ class AdminFrame(ResponsiveFrame):
     def on_search_changed(self, event=None):
         """Handle search input changes"""
         query = self.search_var.get()
-        
+
         # Ignore placeholder text
         if query == "Search companies by name, IRD, or description...":
             query = ""
-        
+
         # Update search query and reload if changed
         if query != self.search_query:
             self.search_query = query
@@ -2604,7 +2913,7 @@ class AdminFrame(ResponsiveFrame):
     def on_sort_changed(self, event=None):
         """Handle sort option changes"""
         sort_text = self.sort_var.get()
-        
+
         # Map display text to internal values
         sort_mapping = {
             "Recent Activity": "recent_access",
@@ -2612,9 +2921,9 @@ class AdminFrame(ResponsiveFrame):
             "Created Date": "created_date",
             "IRD Number": "ird_number"
         }
-        
+
         new_sort = sort_mapping.get(sort_text, "recent_access")
-        
+
         if new_sort != self.sort_by:
             self.sort_by = new_sort
             self.current_page = 1  # Reset to first page
@@ -2679,25 +2988,26 @@ class AdminFrame(ResponsiveFrame):
         # Clear existing content
         for widget in self.company_list_frame.winfo_children():
             widget.destroy()
-        
-        print(f"Debug: display_current_page called, filtered_companies length: {len(getattr(self, 'filtered_companies', []))}")
-        
+
+        print(
+            f"Debug: display_current_page called, filtered_companies length: {len(getattr(self, 'filtered_companies', []))}")
+
         if not hasattr(self, 'filtered_companies') or not self.filtered_companies:
             print("Debug: No filtered companies, showing empty state")
             self.show_empty_state()
             self.update_page_info(0, 0, 0)
             return
-        
+
         # Calculate pagination
         start_idx = (self.current_page - 1) * self.companies_per_page
         end_idx = min(start_idx + self.companies_per_page, len(self.filtered_companies))
         page_companies = self.filtered_companies[start_idx:end_idx]
-        
+
         print(f"Debug: Displaying companies {start_idx+1}-{end_idx} of {len(self.filtered_companies)}")
-        
+
         # Update page info
         self.update_page_info(start_idx + 1, end_idx, len(self.filtered_companies))
-        
+
         # Display companies
         if page_companies:
             print(f"Debug: Creating {len(page_companies)} company cards")
@@ -2718,9 +3028,9 @@ class AdminFrame(ResponsiveFrame):
                     except Exception as e2:
                         print(f"Debug: Even fallback card failed for {company.get('name', 'Unknown')}: {e2}")
                         continue
-                
+
             print(f"Debug: Successfully created {cards_created} cards out of {len(page_companies)} companies")
-            
+
             # Force update the canvas scroll region multiple times to ensure it works
             try:
                 self.company_list_frame.update_idletasks()
@@ -2729,36 +3039,36 @@ class AdminFrame(ResponsiveFrame):
                 print(f"Debug: Updated canvas scroll region")
             except Exception as e:
                 print(f"Debug: Error updating canvas: {e}")
-                
+
             # Verify cards are actually in the frame
             card_count = len(self.company_list_frame.winfo_children())
             print(f"Debug: Company list frame now has {card_count} child widgets")
-            
+
         else:
             print("Debug: No companies in current page")
             self.show_empty_state()
-    
+
     def create_modern_company_card(self, company, index):
         """Create a minimal numbered list item for company display"""
         # Calculate the actual number based on pagination
         company_number = (self.current_page - 1) * self.companies_per_page + index + 1
-        
+
         # Main list item frame with minimal styling
         item_frame = ttk.Frame(self.company_list_frame)
         item_frame.pack(fill="x", padx=5, pady=1)
-        
+
         # Inner content frame with minimal padding
         content_frame = ttk.Frame(item_frame, relief="flat", borderwidth=1)
         content_frame.pack(fill="x", padx=2, pady=1)
-        
+
         # Single row layout: Number + Company Name + Open button
         row_frame = ttk.Frame(content_frame)
         row_frame.pack(fill="x", padx=8, pady=6)
-        
+
         # Left side - Number and company name
         left_frame = ttk.Frame(row_frame)
         left_frame.pack(side="left", fill="x", expand=True)
-        
+
         # Company number
         number_label = ttk.Label(
             left_frame,
@@ -2768,7 +3078,7 @@ class AdminFrame(ResponsiveFrame):
             width=4
         )
         number_label.pack(side="left", padx=(0, 8))
-        
+
         # Company name
         name_label = ttk.Label(
             left_frame,
@@ -2777,7 +3087,7 @@ class AdminFrame(ResponsiveFrame):
             foreground="#1f2937"
         )
         name_label.pack(side="left", anchor="w")
-        
+
         # Right side - Open button (compact)
         open_btn = ttk.Button(
             row_frame,
@@ -2787,41 +3097,41 @@ class AdminFrame(ResponsiveFrame):
             width=8
         )
         open_btn.pack(side="right")
-        
+
         # Add hover effects for better UX
         self.add_minimal_hover_effects(content_frame)
-        
+
         # Double-click to open
         def on_double_click(event):
             self.open_company_optimized(company)
-        
+
         for widget in [content_frame, row_frame, left_frame, number_label, name_label]:
             widget.bind("<Double-Button-1>", on_double_click)
-    
+
     def add_minimal_hover_effects(self, widget):
         """Add subtle hover effects for minimal list items"""
         def on_enter(event):
             widget.configure(relief="solid", borderwidth=1)
-        
+
         def on_leave(event):
             widget.configure(relief="flat", borderwidth=1)
-        
+
         widget.bind("<Enter>", on_enter)
         widget.bind("<Leave>", on_leave)
-    
+
     def create_simple_fallback_card(self, company, index):
         """Create a minimal fallback list item when full item creation fails"""
         # Calculate the actual number based on pagination
         company_number = (self.current_page - 1) * self.companies_per_page + index + 1
-        
+
         # Very simple frame
         item_frame = ttk.Frame(self.company_list_frame)
         item_frame.pack(fill="x", padx=5, pady=1)
-        
+
         # Single line with number and name
         line_frame = ttk.Frame(item_frame)
         line_frame.pack(fill="x", padx=10, pady=4)
-        
+
         # Simple label with number and company name
         text = f"{company_number}. {company['name']}"
         name_label = ttk.Label(
@@ -2831,7 +3141,7 @@ class AdminFrame(ResponsiveFrame):
             foreground="#374151"
         )
         name_label.pack(side="left", anchor="w")
-        
+
         # Simple open button
         open_btn = ttk.Button(
             line_frame,
@@ -2840,11 +3150,11 @@ class AdminFrame(ResponsiveFrame):
             width=6
         )
         open_btn.pack(side="right")
-        
+
         # Double-click to open
         def on_double_click(event):
             self.open_company_optimized(company)
-        
+
         item_frame.bind("<Double-Button-1>", on_double_click)
         name_label.bind("<Double-Button-1>", on_double_click)
 
@@ -2852,7 +3162,7 @@ class AdminFrame(ResponsiveFrame):
         """Update pagination button states"""
         if not hasattr(self, 'total_pages'):
             return
-        
+
         # Update button states
         if self.current_page <= 1:
             self.first_btn.configure(state="disabled")
@@ -2860,14 +3170,14 @@ class AdminFrame(ResponsiveFrame):
         else:
             self.first_btn.configure(state="normal")
             self.prev_btn.configure(state="normal")
-        
+
         if self.current_page >= self.total_pages:
             self.next_btn.configure(state="disabled")
             self.last_btn.configure(state="disabled")
         else:
             self.next_btn.configure(state="normal")
             self.last_btn.configure(state="normal")
-        
+
         # Update page numbers
         self.update_page_numbers()
 
@@ -2876,21 +3186,21 @@ class AdminFrame(ResponsiveFrame):
         # Clear existing page numbers
         for widget in self.page_frame.winfo_children():
             widget.destroy()
-        
+
         if not hasattr(self, 'total_pages') or self.total_pages <= 1:
             return
-        
+
         # Show up to 5 page numbers
         start_page = max(1, self.current_page - 2)
         end_page = min(self.total_pages, start_page + 4)
-        
+
         # Adjust start if we're near the end
         if end_page - start_page < 4:
             start_page = max(1, end_page - 4)
-        
+
         for page in range(start_page, end_page + 1):
             style = "primary" if page == self.current_page else "secondary-outline"
-            
+
             page_btn = ttk.Button(
                 self.page_frame,
                 text=str(page),
@@ -2915,7 +3225,7 @@ class AdminFrame(ResponsiveFrame):
             info_text = "Showing 1 company"
         else:
             info_text = f"Showing {start}-{end} of {total} companies"
-        
+
         self.page_info_var.set(info_text)
 
     # UI Helper methods
@@ -2946,10 +3256,10 @@ class AdminFrame(ResponsiveFrame):
         try:
             if last_accessed == '1900-01-01':
                 return "Never accessed"
-            
+
             last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
             days_ago = (datetime.now() - last_dt).days
-            
+
             if days_ago == 0:
                 return "Today"
             elif days_ago == 1:
@@ -2960,7 +3270,7 @@ class AdminFrame(ResponsiveFrame):
                 return f"{days_ago} days ago"
             else:
                 return last_dt.strftime("%b %d, %Y")
-                
+
         except Exception:
             return "Unknown"
 
@@ -2968,10 +3278,10 @@ class AdminFrame(ResponsiveFrame):
         """Add hover effects to a widget"""
         def on_enter(event):
             widget.configure(style="Hover.TFrame")
-        
+
         def on_leave(event):
             widget.configure(style="Card.TFrame")
-        
+
         widget.bind("<Enter>", on_enter)
         widget.bind("<Leave>", on_leave)
 
@@ -2980,17 +3290,17 @@ class AdminFrame(ResponsiveFrame):
         # Clear existing content
         for widget in self.company_list_frame.winfo_children():
             widget.destroy()
-        
+
         # Show loading message
         loading_frame = ttk.Frame(self.company_list_frame)
         loading_frame.pack(fill="both", expand=True, pady=50)
-        
+
         ttk.Label(
             loading_frame,
             text="\u231b",
             font=("Segoe UI", 24)
         ).pack()
-        
+
         ttk.Label(
             loading_frame,
             text=message,
@@ -3008,25 +3318,25 @@ class AdminFrame(ResponsiveFrame):
         # Clear existing content
         for widget in self.company_list_frame.winfo_children():
             widget.destroy()
-            
+
         empty_frame = ttk.Frame(self.company_list_frame)
         empty_frame.pack(fill="both", expand=True, pady=50)
-        
+
         # Center content
         center_frame = ttk.Frame(empty_frame)
         center_frame.place(relx=0.5, rely=0.5, anchor="center")
-        
+
         # Icon
         ttk.Label(
             center_frame,
             text="\u2315",
             font=("Segoe UI", 48)
         ).pack()
-        
+
         # Check if there are any companies in registry vs filtered
         total_companies = getattr(self, 'total_companies', 0)
         search_query = getattr(self, 'search_query', "")
-        
+
         if hasattr(self, 'company_registry'):
             try:
                 registry_companies = self.company_registry.get_all_companies()
@@ -3035,7 +3345,7 @@ class AdminFrame(ResponsiveFrame):
                 registry_count = 0
         else:
             registry_count = 0
-        
+
         # Determine the appropriate message
         if registry_count == 0:
             # No companies at all
@@ -3049,7 +3359,7 @@ class AdminFrame(ResponsiveFrame):
             # Companies exist but not loading properly
             title = "Companies not loading"
             message = f"Found {registry_count} companies in database but they're not displaying properly. Try refreshing the page."
-        
+
         # Title
         ttk.Label(
             center_frame,
@@ -3057,7 +3367,7 @@ class AdminFrame(ResponsiveFrame):
             font=("Segoe UI", 16, "bold"),
             foreground="#374151"
         ).pack(pady=(10, 5))
-        
+
         # Message
         ttk.Label(
             center_frame,
@@ -3067,7 +3377,7 @@ class AdminFrame(ResponsiveFrame):
             wraplength=400,
             justify="center"
         ).pack()
-        
+
         # Debug info for development
         debug_text = f"Debug: Registry={registry_count}, Filtered={total_companies}, Search='{search_query}'"
         ttk.Label(
@@ -3082,22 +3392,22 @@ class AdminFrame(ResponsiveFrame):
         # Clear existing content
         for widget in self.company_list_frame.winfo_children():
             widget.destroy()
-        
+
         # Show error
         error_frame = ttk.Frame(self.company_list_frame)
         error_frame.pack(fill="both", expand=True, pady=50)
-        
+
         # Center content
         center_frame = ttk.Frame(error_frame)
         center_frame.place(relx=0.5, rely=0.5, anchor="center")
-        
+
         # Icon
         ttk.Label(
             center_frame,
             text="!",
             font=("Segoe UI", 48)
         ).pack()
-        
+
         # Error message
         ttk.Label(
             center_frame,
@@ -3105,7 +3415,7 @@ class AdminFrame(ResponsiveFrame):
             font=("Segoe UI", 16, "bold"),
             foreground="#dc2626"
         ).pack(pady=(10, 5))
-        
+
         # Error details
         ttk.Label(
             center_frame,
@@ -3118,27 +3428,27 @@ class AdminFrame(ResponsiveFrame):
     def update_company_statistics(self, companies):
         """Update company statistics display"""
         total = len(companies)
-        
+
         # Calculate active companies (accessed in last 30 days)
         active_count = 0
         recent_count = 0
-        
+
         current_time = datetime.now()
-        
+
         for company in companies:
             try:
                 last_accessed = company['last_accessed']
                 if last_accessed != '1900-01-01':
                     last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
                     days_ago = (current_time - last_dt).days
-                    
+
                     if days_ago <= 30:
                         active_count += 1
                     if days_ago <= 7:
                         recent_count += 1
             except Exception:
                 continue
-        
+
         # Update statistics
         self.total_companies_var.set(str(total))
         self.active_companies_var.set(str(active_count))
@@ -3169,25 +3479,23 @@ class AdminFrame(ResponsiveFrame):
         try:
             # Update last accessed time
             self.update_company_last_accessed(company['db_filename'])
-            
+
             # Open company using existing method
             if hasattr(self, 'main_app') and self.main_app:
                 self.main_app.open_company(company['name'])
             else:
                 # Fallback to direct company opening
                 messagebox.showinfo("Info", f"Opening {company['name']}...")
-            
+
             # Refresh the list to update sorting
             self.load_companies_optimized()
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to open company: {str(e)}")
 
     def refresh_company_list_optimized(self):
         """Refresh company list with current settings"""
         self.load_companies_optimized()
-
-
 
     def create_simple_company_list(self):
         """Create the simple responsive company list"""
@@ -3217,7 +3525,7 @@ class AdminFrame(ResponsiveFrame):
         def _on_mousewheel(event):
             try:
                 if canvas.winfo_exists():
-                    canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+                    canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
             except (tk.TclError, AttributeError):
                 # Canvas may have been destroyed, ignore the error
                 pass
@@ -3489,14 +3797,14 @@ class AdminFrame(ResponsiveFrame):
 
         # Category management description
         desc_label = ttk.Label(category_frame,
-                              text="Manage company categories to organize your companies by type or industry.",
-                              font=("Segoe UI", 10), foreground="#666666")
+                               text="Manage company categories to organize your companies by type or industry.",
+                               font=("Segoe UI", 10), foreground="#666666")
         desc_label.pack(anchor="w", pady=(0, 10))
 
         # Category management button
         manage_categories_btn = ttk.Button(category_frame, text="Manage Categories",
-                                          command=self.show_category_management,
-                                          bootstyle="info", width=20)
+                                           command=self.show_category_management,
+                                           bootstyle="info", width=20)
         manage_categories_btn.pack(anchor="w")
 
     def show_category_management(self):
@@ -3530,20 +3838,20 @@ class AdminFrame(ResponsiveFrame):
     def create_company_summary(self):
         """Create company summary section"""
         summary_frame = ttk.Labelframe(self.content_frame, text="Company Overview",
-                                      padding=15)
+                                       padding=15)
         summary_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Company statistics
         stats_grid = ttk.Frame(summary_frame)
         stats_grid.pack(fill="x")
-        
+
         for i in range(3):
             stats_grid.grid_columnconfigure(i, weight=1)
-        
+
         total_companies = self.get_company_count()
         active_companies = self.get_active_company_count()
         storage_used = self.get_storage_info()
-        
+
         self.create_mini_stat(stats_grid, "Total Companies", str(total_companies), 0, 0)
         self.create_mini_stat(stats_grid, "Active Companies", str(active_companies), 0, 1)
         self.create_mini_stat(stats_grid, "Storage Used", storage_used, 0, 2)
@@ -3551,39 +3859,39 @@ class AdminFrame(ResponsiveFrame):
     def create_company_actions(self):
         """Create company management actions"""
         actions_frame = ttk.Labelframe(self.content_frame, text="Company Actions",
-                                      padding=15)
+                                       padding=15)
         actions_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Action buttons
         btn_frame = ttk.Frame(actions_frame)
         btn_frame.pack(fill="x")
-        
+
         # Add company button
         add_btn = ttk.Button(btn_frame, text="Create New Company",
-                            command=self.show_add_company_wizard,
-                            bootstyle="success",
-                            width=20)
+                             command=self.show_add_company_wizard,
+                             bootstyle="success",
+                             width=20)
         add_btn.pack(side="left", padx=(0, 10), pady=5)
-        
+
         # Import company button
         import_btn = ttk.Button(btn_frame, text="Import Company",
-                               command=self.import_company,
-                               bootstyle="info-outline",
-                               width=15)
+                                command=self.import_company,
+                                bootstyle="info-outline",
+                                width=15)
         import_btn.pack(side="left", padx=(0, 10), pady=5)
 
         # Category management button
         category_btn = ttk.Button(btn_frame, text="Manage Categories",
-                                 command=self.show_category_management,
-                                 bootstyle="warning-outline",
-                                 width=18)
+                                  command=self.show_category_management,
+                                  bootstyle="warning-outline",
+                                  width=18)
         category_btn.pack(side="left", padx=(0, 10), pady=5)
 
         # Archive companies button
         archive_btn = ttk.Button(btn_frame, text="Archive Companies",
-                               command=self.archive_companies,
-                               bootstyle="secondary-outline",
-                               width=17)
+                                 command=self.archive_companies,
+                                 bootstyle="secondary-outline",
+                                 width=17)
         archive_btn.pack(side="left", padx=(0, 10), pady=5)
 
         # Category filter
@@ -3592,15 +3900,15 @@ class AdminFrame(ResponsiveFrame):
 
         self.category_filter_var = tk.StringVar()
         category_combo = ttk.Combobox(btn_frame, textvariable=self.category_filter_var,
-                                     width=15, state="readonly")
+                                      width=15, state="readonly")
         category_combo.pack(side="left", padx=(0, 10), pady=5)
         self.category_filter_combo = category_combo
 
         # Apply filter button
         filter_btn = ttk.Button(btn_frame, text="Apply Filter",
-                               command=self.apply_company_filters,
-                               bootstyle="primary-outline",
-                               width=12)
+                                command=self.apply_company_filters,
+                                bootstyle="primary-outline",
+                                width=12)
         filter_btn.pack(side="left", pady=5)
 
         # Initialize filter options
@@ -3609,39 +3917,39 @@ class AdminFrame(ResponsiveFrame):
     def create_company_list(self):
         """Create company list with modern card-based interface"""
         list_frame = ttk.Labelframe(self.content_frame, text="Company Databases",
-                                   padding=15)
+                                    padding=15)
         list_frame.pack(fill="both", expand=True)
-        
+
         # Instructions for companies
-        instructions = ttk.Label(list_frame, 
-                               text="Double-click on a company to open dashboard - Right-click for more options",
-                               font=("Segoe UI", 9), foreground="#666666",
-                               wraplength=800)
+        instructions = ttk.Label(list_frame,
+                                 text="Double-click on a company to open dashboard - Right-click for more options",
+                                 font=("Segoe UI", 9), foreground="#666666",
+                                 wraplength=800)
         instructions.pack(pady=(0, 10), anchor="w")
-        
+
         # Company cards container with responsive layout
         self.company_cards_container = ttk.Frame(list_frame)
         self.company_cards_container.pack(fill="both", expand=True, padx=10, pady=10)
-        
+
         # Configure responsive grid - this will be updated dynamically
         self.company_cards_container.grid_columnconfigure(0, weight=1)
         self.company_cards_container.grid_columnconfigure(1, weight=1)
         self.company_cards_container.grid_rowconfigure(0, weight=1)
-        
+
         # Create scrollable frame for better handling of many companies
         self.company_scrollable_frame = ttk.Frame(self.company_cards_container)
         self.company_scrollable_frame.grid(row=0, column=0, columnspan=2, sticky="nsew")
-        
+
         # Configure scrollable frame grid
         for i in range(3):  # Support up to 3 columns
             self.company_scrollable_frame.grid_columnconfigure(i, weight=1)
-        
+
         # Allow rows to expand
         for i in range(10):  # Support up to 10 rows
             self.company_scrollable_frame.grid_rowconfigure(i, weight=1)
-        
+
         self.company_frame = self.company_scrollable_frame
-        
+
         # Load companies
         self.load_companies()
 
@@ -3711,7 +4019,7 @@ class AdminFrame(ResponsiveFrame):
                 db_file = f"{company_name.lower().replace(' ', '_')}.db"
                 if os.path.exists(db_file):
                     valid_companies.append(company)
-            
+
             # Calculate optimal number of columns based on company count and available space
             company_count = len(valid_companies)
             if company_count <= 2:
@@ -3737,10 +4045,10 @@ class AdminFrame(ResponsiveFrame):
                     if col >= cols_per_row:
                         col = 0
                         row += 1
-                
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load companies: {str(e)}")
-    
+
     def create_company_card(self, company_name, created_date, db_size, tx_count, row, col):
         """Create a company card widget"""
         # Get company currency
@@ -3796,9 +4104,9 @@ class AdminFrame(ResponsiveFrame):
         # Category color indicator (small circle) - now more prominent since card has subtle background
         if category_info:
             category_indicator = ttk.Label(icon_frame, text="●",
-                                        font=("Segoe UI", 12),
-                                        foreground=category_info['color'],
-                                        style=label_style)
+                                           font=("Segoe UI", 12),
+                                           foreground=category_info['color'],
+                                           style=label_style)
             category_indicator.pack(pady=(2, 0))
 
         # Company info
@@ -3807,24 +4115,24 @@ class AdminFrame(ResponsiveFrame):
 
         # Company name
         name_label = ttk.Label(info_frame, text=company_name,
-                              font=("Segoe UI", 14, "bold"), style=label_style)
+                               font=("Segoe UI", 14, "bold"), style=label_style)
         name_label.pack(anchor="w")
 
         # Category (if available)
         if category_info:
             category_label = ttk.Label(info_frame, text=f"Category: {category_info['name']}",
-                                     font=("Segoe UI", 9), foreground=category_info['color'],
-                                     style=label_style)
+                                       font=("Segoe UI", 9), foreground=category_info['color'],
+                                       style=label_style)
             category_label.pack(anchor="w")
 
         # Status
         status_label = ttk.Label(info_frame, text="Status: Active",
-                               font=("Segoe UI", 10), foreground="#28a745", style=label_style)
+                                 font=("Segoe UI", 10), foreground="#28a745", style=label_style)
         status_label.pack(anchor="w")
 
         # Created date
         created_label = ttk.Label(info_frame, text=f"Created: {created_date}",
-                                font=("Segoe UI", 9), foreground="#666666", style=label_style)
+                                  font=("Segoe UI", 9), foreground="#666666", style=label_style)
         created_label.pack(anchor="w")
 
         # Statistics
@@ -3847,7 +4155,7 @@ class AdminFrame(ResponsiveFrame):
 
         ttk.Label(size_frame, text="\u25a0", font=("Segoe UI", 12), style=label_style).pack(side="left")
         ttk.Label(size_frame, text=f"Size: {db_size}",
-                 font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
+                  font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Transaction count
         tx_frame = ttk.Frame(stats_grid, style=inner_style)
@@ -3855,7 +4163,7 @@ class AdminFrame(ResponsiveFrame):
 
         ttk.Label(tx_frame, text="\u2261", font=("Segoe UI", 12), style=label_style).pack(side="left")
         ttk.Label(tx_frame, text=f"Transactions: {tx_count}",
-                 font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
+                  font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Currency
         currency_frame = ttk.Frame(stats_grid, style=inner_style)
@@ -3863,7 +4171,7 @@ class AdminFrame(ResponsiveFrame):
 
         ttk.Label(currency_frame, text="\u00a4", font=("Segoe UI", 12), style=label_style).pack(side="left")
         ttk.Label(currency_frame, text=f"Currency: {company_currency}",
-                 font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
+                  font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Last access
         access_frame = ttk.Frame(stats_grid, style=inner_style)
@@ -3871,7 +4179,7 @@ class AdminFrame(ResponsiveFrame):
 
         ttk.Label(access_frame, text="\u231a", font=("Segoe UI", 12), style=label_style).pack(side="left")
         ttk.Label(access_frame, text="Last: Recent",
-                 font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
+                  font=("Segoe UI", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Action buttons - clean layout with main button + icon buttons
         button_frame = ttk.Frame(card_frame, style=inner_style)
@@ -3879,8 +4187,8 @@ class AdminFrame(ResponsiveFrame):
 
         # Open dashboard button - main action button
         open_btn = ttk.Button(button_frame, text="Open Dashboard",
-                             command=lambda: self.open_company_dashboard_by_name(company_name),
-                             bootstyle="success", width=16)
+                              command=lambda: self.open_company_dashboard_by_name(company_name),
+                              bootstyle="success", width=16)
         open_btn.pack(side="left", padx=(0, 10))
 
         # Icon buttons container (right side)
@@ -3895,9 +4203,9 @@ class AdminFrame(ResponsiveFrame):
 
         # Edit button with icon
         edit_btn = ttk.Button(icon_btn_frame, image=edit_icon if edit_icon else None,
-                             text="" if edit_icon else "✏",
-                             command=lambda: self.edit_company_by_name(company_name),
-                             bootstyle="info-outline", width=3)
+                              text="" if edit_icon else "✏",
+                              command=lambda: self.edit_company_by_name(company_name),
+                              bootstyle="info-outline", width=3)
         if edit_icon:
             edit_btn.image = edit_icon
         edit_btn.pack(side="left", padx=(0, 5))
@@ -3905,9 +4213,9 @@ class AdminFrame(ResponsiveFrame):
 
         # Backup button with icon
         backup_btn = ttk.Button(icon_btn_frame, image=backup_icon if backup_icon else None,
-                               text="" if backup_icon else "💾",
-                               command=lambda: self.backup_company_by_name(company_name),
-                               bootstyle="warning-outline", width=3)
+                                text="" if backup_icon else "💾",
+                                command=lambda: self.backup_company_by_name(company_name),
+                                bootstyle="warning-outline", width=3)
         if backup_icon:
             backup_btn.image = backup_icon
         backup_btn.pack(side="left", padx=(0, 5))
@@ -3915,9 +4223,9 @@ class AdminFrame(ResponsiveFrame):
 
         # Export button with icon
         export_btn = ttk.Button(icon_btn_frame, image=export_icon if export_icon else None,
-                               text="" if export_icon else "📤",
-                               command=lambda: self.export_database_for_debugging(company_name),
-                               bootstyle="secondary-outline", width=3)
+                                text="" if export_icon else "📤",
+                                command=lambda: self.export_database_for_debugging(company_name),
+                                bootstyle="secondary-outline", width=3)
         if export_icon:
             export_btn.image = export_icon
         export_btn.pack(side="left", padx=(0, 5))
@@ -3925,17 +4233,17 @@ class AdminFrame(ResponsiveFrame):
 
         # Delete button with icon
         delete_btn = ttk.Button(icon_btn_frame, image=delete_icon if delete_icon else None,
-                               text="" if delete_icon else "🗑",
-                               command=lambda: self.delete_company_by_name(company_name),
-                               bootstyle="danger-outline", width=3)
+                                text="" if delete_icon else "🗑",
+                                command=lambda: self.delete_company_by_name(company_name),
+                                bootstyle="danger-outline", width=3)
         if delete_icon:
             delete_btn.image = delete_icon
         delete_btn.pack(side="left")
         self.create_tooltip(delete_btn, "Delete Company")
-        
+
         # Bind double-click to open dashboard
         card_frame.bind("<Double-Button-1>", lambda e: self.open_company_dashboard_by_name(company_name))
-        
+
         # Bind right-click to context menu
         card_frame.bind("<Button-3>", lambda e: self.show_company_context_menu_by_name(e, company_name))
 
@@ -3956,8 +4264,8 @@ class AdminFrame(ResponsiveFrame):
             tooltip.wm_geometry(f"+{x}+{y}")
 
             label = ttk.Label(tooltip, text=text, background="#333333", foreground="white",
-                            relief="solid", borderwidth=1, padding=(8, 4),
-                            font=("Segoe UI", 9))
+                              relief="solid", borderwidth=1, padding=(8, 4),
+                              font=("Segoe UI", 9))
             label.pack()
 
         def hide_tooltip(event):
@@ -4084,8 +4392,8 @@ class AdminFrame(ResponsiveFrame):
         if not companies:
             # No results
             no_results_label = ttk.Label(self.company_frame,
-                                       text="No companies match the current filters",
-                                       font=("Segoe UI", 12), foreground="#666666")
+                                         text="No companies match the current filters",
+                                         font=("Segoe UI", 12), foreground="#666666")
             no_results_label.pack(pady=50)
             return
 
@@ -4174,7 +4482,7 @@ class AdminFrame(ResponsiveFrame):
                     created_date = 'Unknown'
 
             self.create_company_card(company['name'], created_date,
-                                   db_size, tx_count, row, col)
+                                     db_size, tx_count, row, col)
             return True  # Card created successfully
 
         except Exception as e:
@@ -4218,29 +4526,29 @@ class AdminFrame(ResponsiveFrame):
             if self.main_app and hasattr(self.main_app, 'open_company'):
                 self.main_app.open_company(company_name)
                 return
-            
+
             # Fallback to window approach but with proper navigation
             company_db_path = self.db.get_company_db_path(company_name)
-            
+
             from view.company_frame import CompanyFrame
             from model.transaction import TransactionManager
-            
+
             transaction_manager = TransactionManager(company_db_path)
-            
+
             dashboard_window = tk.Toplevel(self)
             dashboard_window.title(f"Company Dashboard - {company_name}")
             dashboard_window.geometry("1200x800")
             dashboard_window.state('zoomed')  # Maximize window
-            
+
             def close_callback():
                 dashboard_window.destroy()
-            
+
             company_frame = CompanyFrame(dashboard_window, company_name, transaction_manager, close_callback)
             company_frame.pack(fill="both", expand=True)
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to open company dashboard: {str(e)}")
-    
+
     def edit_company_by_name(self, company_name):
         """Edit company by name"""
         dialog = CompanyEditDialog(self, self.db, company_name)
@@ -4251,19 +4559,19 @@ class AdminFrame(ResponsiveFrame):
             self.after_idle(self.load_companies)
             # Also refresh the sidebar stats
             self.after_idle(self.update_sidebar_stats)
-    
+
     def backup_company_by_name(self, company_name):
         """Backup company by name"""
         dialog = CompanyBackupDialog(self, company_name)
         dialog.show()
-    
+
     def delete_company_by_name(self, company_name):
         """Delete company by name - removes both database file and registry entry"""
         if messagebox.askyesno("Confirm Deletion",
-                              f"Are you sure you want to delete company '{company_name}'?\n\n" +
-                              "This will permanently delete all company data including:\n" +
-                              "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
-                              "This action cannot be undone!"):
+                               f"Are you sure you want to delete company '{company_name}'?\n\n" +
+                               "This will permanently delete all company data including:\n" +
+                               "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
+                               "This action cannot be undone!"):
             try:
                 # Get company database file
                 company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
@@ -4304,17 +4612,18 @@ class AdminFrame(ResponsiveFrame):
 
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
-    
+
     def show_company_context_menu_by_name(self, event, company_name):
         """Show context menu for specific company"""
         # Create context menu
         context_menu = tk.Menu(self, tearoff=0)
-        context_menu.add_command(label="Open Dashboard", command=lambda: self.open_company_dashboard_by_name(company_name))
+        context_menu.add_command(label="Open Dashboard",
+                                 command=lambda: self.open_company_dashboard_by_name(company_name))
         context_menu.add_command(label="Edit Company", command=lambda: self.edit_company_by_name(company_name))
         context_menu.add_command(label="Delete Company", command=lambda: self.delete_company_by_name(company_name))
         context_menu.add_separator()
         context_menu.add_command(label="Backup Company", command=lambda: self.backup_company_by_name(company_name))
-        
+
         # Show context menu
         try:
             context_menu.tk_popup(event.x_root, event.y_root)
@@ -4325,7 +4634,7 @@ class AdminFrame(ResponsiveFrame):
         """Show company creation wizard"""
         dialog = CompanyWizardDialog(self, self.db)
         dialog.show()
-        
+
         if dialog.result:
             self.load_companies()
             self.update_sidebar_stats()
@@ -4466,9 +4775,9 @@ class AdminFrame(ResponsiveFrame):
             content.pack(fill="both", expand=True)
 
             ttk.Label(content, text="Archive companies older than how many days?",
-                     font=("Segoe UI", 11)).pack(pady=(0, 5))
+                      font=("Segoe UI", 11)).pack(pady=(0, 5))
             ttk.Label(content, text="(Companies not accessed for this period will be archived)",
-                     font=("Segoe UI", 9), foreground="#666666").pack(pady=(0, 15))
+                      font=("Segoe UI", 9), foreground="#666666").pack(pady=(0, 15))
 
             # Days input
             days_var = tk.StringVar(value="365")
@@ -4498,9 +4807,9 @@ class AdminFrame(ResponsiveFrame):
             btn_frame.pack(fill="x")
 
             ttk.Button(btn_frame, text="Archive", command=on_ok,
-                      bootstyle="primary", width=12).pack(side="left", padx=(0, 10))
+                       bootstyle="primary", width=12).pack(side="left", padx=(0, 10))
             ttk.Button(btn_frame, text="Cancel", command=on_cancel,
-                      bootstyle="secondary-outline", width=12).pack(side="left")
+                       bootstyle="secondary-outline", width=12).pack(side="left")
 
             # Handle Enter key
             dialog.bind('<Return>', lambda e: on_ok())
@@ -4539,8 +4848,8 @@ class AdminFrame(ResponsiveFrame):
 
             # Confirm archiving
             if not messagebox.askyesno("Confirm Archive",
-                                     f"Found {len(companies_to_archive)} companies to archive.\n"
-                                     f"These will be moved to '{archive_dir}' folder. Continue?"):
+                                       f"Found {len(companies_to_archive)} companies to archive.\n"
+                                       f"These will be moved to '{archive_dir}' folder. Continue?"):
                 return
 
             # Archive companies
@@ -4555,7 +4864,7 @@ class AdminFrame(ResponsiveFrame):
                     print(f"Failed to archive {company_file}: {e}")
 
             messagebox.showinfo("Archive Complete",
-                              f"Successfully archived {archived_count} companies to '{archive_dir}' folder.")
+                                f"Successfully archived {archived_count} companies to '{archive_dir}' folder.")
 
             # Refresh company list
             self.load_companies()
@@ -4569,34 +4878,34 @@ class AdminFrame(ResponsiveFrame):
             from tkinter import filedialog
             import shutil
             import datetime
-            
+
             # Get the database file path
             db_filename = f"{company_name.lower().replace(' ', '_')}.db"
             db_path = os.path.join(os.getcwd(), db_filename)
-            
+
             if not os.path.exists(db_path):
                 messagebox.showerror("Error", f"Database file not found: {db_filename}")
                 return
-            
+
             # Ask user where to save the export
             timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
             default_filename = f"{company_name}_database_export_{timestamp}.db"
-            
+
             export_path = filedialog.asksaveasfilename(
                 title="Export Database for Debugging",
                 defaultextension=".db",
                 filetypes=[("Database files", "*.db"), ("All files", "*.*")],
                 initialfile=default_filename
             )
-            
+
             if export_path:
                 # Copy the database file
                 shutil.copy2(db_path, export_path)
-                
+
                 # Get database info for the user
                 db_size = os.path.getsize(export_path)
                 db_size_mb = db_size / (1024 * 1024)
-                
+
                 messagebox.showinfo(
                     "Export Complete",
                     f"Database exported successfully!\n\n"
@@ -4605,17 +4914,17 @@ class AdminFrame(ResponsiveFrame):
                     f"Size: {db_size_mb:.2f} MB\n\n"
                     f"You can now share this file for debugging purposes."
                 )
-                
+
         except Exception as e:
             messagebox.showerror("Export Error", f"Failed to export database: {str(e)}")
-    
+
     def export_database_selected_company(self):
         """Export database for selected company from context menu"""
         selection = self.company_tree.selection()
         if not selection:
             messagebox.showwarning("No Selection", "Please select a company to export.")
             return
-        
+
         # Get company name from tree
         company_name = self.company_tree.item(selection[0], "values")[0]
         self.export_database_for_debugging(company_name)
@@ -4626,7 +4935,7 @@ class AdminFrame(ResponsiveFrame):
         selection = self.company_tree.selection()
         if not selection:
             return
-        
+
         # Create context menu
         context_menu = tk.Menu(self, tearoff=0)
         context_menu.add_command(label="Open Company Dashboard", command=self.open_company_dashboard)
@@ -4636,7 +4945,7 @@ class AdminFrame(ResponsiveFrame):
         context_menu.add_command(label="Backup Company", command=self.backup_selected_company)
         context_menu.add_command(label="Export Company Data", command=self.export_selected_company)
         context_menu.add_command(label="Export Database", command=self.export_database_selected_company)
-        
+
         # Show context menu
         try:
             context_menu.tk_popup(event.x_root, event.y_root)
@@ -4653,35 +4962,35 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a company to open.")
             return
-        
+
         # Get selected company data
         item = self.company_tree.item(selection[0])
         company_name = item['values'][0]
-        
+
         try:
             # Get company database path
             company_db_path = self.db.get_company_db_path(company_name)
-            
+
             # Import necessary modules
             from view.company_frame import CompanyFrame
             from model.transaction import TransactionManager
-            
+
             # Create transaction manager for the company
             transaction_manager = TransactionManager(company_db_path)
-            
+
             # Create new window for company dashboard
             dashboard_window = tk.Toplevel(self)
             dashboard_window.title(f"Company Dashboard - {company_name}")
             dashboard_window.geometry("1200x800")
-            
+
             # Define close callback
             def close_callback():
                 dashboard_window.destroy()
-            
+
             # Create company frame
             company_frame = CompanyFrame(dashboard_window, company_name, transaction_manager, close_callback)
             company_frame.pack(fill="both", expand=True)
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to open company dashboard: {str(e)}")
 
@@ -4691,15 +5000,15 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a company to edit.")
             return
-        
+
         # Get selected company data
         item = self.company_tree.item(selection[0])
         company_name = item['values'][0]
-        
+
         # Open edit dialog
         dialog = CompanyEditDialog(self, self.db, company_name)
         dialog.show()
-        
+
         if dialog.result:
             self.load_companies()
 
@@ -4709,21 +5018,21 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a company to delete.")
             return
-        
+
         # Get selected company data
         item = self.company_tree.item(selection[0])
         company_name = item['values'][0]
-        
+
         # Confirm deletion
-        if messagebox.askyesno("Confirm Deletion", 
-                              f"Are you sure you want to delete company '{company_name}'?\n\n" +
-                              "This will permanently delete all company data including:\n" +
-                              "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
-                              "This action cannot be undone!"):
+        if messagebox.askyesno("Confirm Deletion",
+                               f"Are you sure you want to delete company '{company_name}'?\n\n" +
+                               "This will permanently delete all company data including:\n" +
+                               "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
+                               "This action cannot be undone!"):
             try:
                 # Get company database file
                 company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
-                
+
                 # Delete the database file
                 if os.path.exists(company_db_filename):
                     os.remove(company_db_filename)
@@ -4732,7 +5041,7 @@ class AdminFrame(ResponsiveFrame):
                     self.update_sidebar_stats()
                 else:
                     messagebox.showwarning("Warning", f"Company database file not found: {company_db_filename}")
-                    
+
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
 
@@ -4742,11 +5051,11 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a company to backup.")
             return
-        
+
         # Get selected company data
         item = self.company_tree.item(selection[0])
         company_name = item['values'][0]
-        
+
         # Show backup dialog
         dialog = CompanyBackupDialog(self, company_name)
         dialog.show()
@@ -4757,11 +5066,11 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a company to export.")
             return
-        
+
         # Get selected company data
         item = self.company_tree.item(selection[0])
         company_name = item['values'][0]
-        
+
         messagebox.showinfo("Coming Soon", f"Export functionality for '{company_name}' will be implemented")
 
     def create_system_settings(self):
@@ -4769,7 +5078,7 @@ class AdminFrame(ResponsiveFrame):
         # Create notebook for settings tabs
         self.settings_notebook = ttk.Notebook(self.content_frame)
         self.settings_notebook.pack(fill="both", expand=True, padx=20, pady=20)
-        
+
         # Create settings tabs
         self.create_general_settings_tab()
         self.create_display_settings_tab()
@@ -4779,158 +5088,156 @@ class AdminFrame(ResponsiveFrame):
         self.create_performance_settings_tab()
         self.create_cloud_settings_tab()
         self.create_advanced_settings_tab()
-        
+
         # Save settings button at the bottom
         self.create_save_settings_button()
 
     def create_app_settings(self):
         """Create application settings section"""
         app_frame = ttk.Labelframe(self.content_frame, text="Application Settings",
-                                  padding=15)
+                                   padding=15)
         app_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Settings grid
         settings_grid = ttk.Frame(app_frame)
         settings_grid.pack(fill="x")
-        
+
         # Auto-save settings
         auto_save_frame = ttk.Frame(settings_grid)
         auto_save_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(auto_save_frame, text="Auto-save interval:").pack(side="left")
-        
+
         self.autosave_var = tk.StringVar(value="5 minutes")
         autosave_combo = ttk.Combobox(auto_save_frame, textvariable=self.autosave_var,
-                                     values=["1 minute", "5 minutes", "10 minutes", "30 minutes"],
-                                     state="readonly", width=15)
+                                      values=["1 minute", "5 minutes", "10 minutes", "30 minutes"],
+                                      state="readonly", width=15)
         autosave_combo.pack(side="right")
-        
+
         # Backup retention
         retention_frame = ttk.Frame(settings_grid)
         retention_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(retention_frame, text="Backup retention:").pack(side="left")
-        
+
         self.retention_var = tk.StringVar(value="30 days")
         retention_combo = ttk.Combobox(retention_frame, textvariable=self.retention_var,
-                                      values=["7 days", "30 days", "90 days", "1 year"],
-                                      state="readonly", width=15)
+                                       values=["7 days", "30 days", "90 days", "1 year"],
+                                       state="readonly", width=15)
         retention_combo.pack(side="right")
-        
+
         # Regional Settings
         regional_frame = ttk.Frame(app_frame)
         regional_frame.pack(fill="x", pady=(15, 0))
-        
-        regional_label = ttk.Label(regional_frame, text="Regional Settings", 
-                                 font=("Segoe UI", 11, "bold"))
-        regional_label.pack(anchor="w", pady=(0, 10))
-        
 
-        
+        regional_label = ttk.Label(regional_frame, text="Regional Settings",
+                                   font=("Segoe UI", 11, "bold"))
+        regional_label.pack(anchor="w", pady=(0, 10))
+
         # Date format setting
         date_frame = ttk.Frame(regional_frame)
         date_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(date_frame, text="Date Format:").pack(side="left")
         self.date_format_var = tk.StringVar(value="DD/MM/YYYY")
         date_combo = ttk.Combobox(date_frame, textvariable=self.date_format_var,
-                                 values=["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"],
-                                 state="readonly", width=15)
+                                  values=["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"],
+                                  state="readonly", width=15)
         date_combo.pack(side="right")
-        
+
         # Application Behavior
         behavior_frame = ttk.Frame(app_frame)
         behavior_frame.pack(fill="x", pady=(15, 0))
-        
-        behavior_label = ttk.Label(behavior_frame, text="Application Behavior", 
-                                 font=("Segoe UI", 11, "bold"))
+
+        behavior_label = ttk.Label(behavior_frame, text="Application Behavior",
+                                   font=("Segoe UI", 11, "bold"))
         behavior_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Auto-save option
         self.auto_save_var = tk.BooleanVar(value=True)
         auto_save_check = ttk.Checkbutton(behavior_frame, text="Auto-save forms and data",
-                                         variable=self.auto_save_var)
+                                          variable=self.auto_save_var)
         auto_save_check.pack(anchor="w", pady=2)
-        
+
         # Confirm delete option
         self.confirm_delete_var = tk.BooleanVar(value=True)
         confirm_delete_check = ttk.Checkbutton(behavior_frame, text="Confirm before deleting items",
-                                              variable=self.confirm_delete_var)
+                                               variable=self.confirm_delete_var)
         confirm_delete_check.pack(anchor="w", pady=2)
-        
+
         # Show tooltips option
         self.show_tooltips_var = tk.BooleanVar(value=True)
         tooltips_check = ttk.Checkbutton(behavior_frame, text="Show helpful tooltips",
-                                       variable=self.show_tooltips_var)
+                                         variable=self.show_tooltips_var)
         tooltips_check.pack(anchor="w", pady=2)
 
     def create_cloud_settings(self):
         """Create cloud integration settings section"""
         cloud_frame = ttk.Labelframe(self.content_frame, text="Cloud Integration Settings",
-                                    padding=15)
+                                     padding=15)
         cloud_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Load current cloud settings
         self.load_cloud_settings()
-        
+
         # Provider selection
         provider_frame = ttk.Frame(cloud_frame)
         provider_frame.pack(fill="x", pady=(0, 15))
-        
+
         ttk.Label(provider_frame, text="Default Cloud Provider:").pack(side="left")
-        
+
         self.cloud_provider_var = tk.StringVar(value=self.current_cloud_provider)
         provider_combo = ttk.Combobox(provider_frame, textvariable=self.cloud_provider_var,
-                                     values=["None", "Dropbox", "Google Drive", "OneDrive", "AWS S3"],
-                                     state="readonly", width=15)
+                                      values=["None", "Dropbox", "Google Drive", "OneDrive", "AWS S3"],
+                                      state="readonly", width=15)
         provider_combo.pack(side="right")
         provider_combo.bind('<<ComboboxSelected>>', self.on_provider_changed)
-        
+
         # Provider configuration sections
         self.create_dropbox_config(cloud_frame)
         self.create_google_drive_config(cloud_frame)
         self.create_onedrive_config(cloud_frame)
         self.create_aws_s3_config(cloud_frame)
-        
+
         # Connection test and save buttons
         button_frame = ttk.Frame(cloud_frame)
         button_frame.pack(fill="x", pady=(15, 0))
-        
-        test_button = ttk.Button(button_frame, text="Test Connection", 
-                               command=self.test_cloud_connection)
+
+        test_button = ttk.Button(button_frame, text="Test Connection",
+                                 command=self.test_cloud_connection)
         test_button.pack(side="left", padx=(0, 10))
-        
-        save_button = ttk.Button(button_frame, text="Save Settings", 
-                               command=self.save_cloud_settings)
+
+        save_button = ttk.Button(button_frame, text="Save Settings",
+                                 command=self.save_cloud_settings)
         save_button.pack(side="left")
-        
+
         # Status label
         self.cloud_status_label = ttk.Label(button_frame, text="")
         self.cloud_status_label.pack(side="right")
-        
+
         # Show/hide configuration sections based on current provider
         self.update_cloud_config_visibility()
 
     def create_dropbox_config(self, parent):
         """Create Dropbox configuration section"""
         self.dropbox_frame = ttk.Labelframe(parent, text="Dropbox Configuration",
-                                          padding=10)
+                                            padding=10)
         self.dropbox_frame.pack(fill="x", pady=(10, 0))
-        
+
         # App Key
         key_frame = ttk.Frame(self.dropbox_frame)
         key_frame.pack(fill="x", pady=2)
         ttk.Label(key_frame, text="App Key:").pack(side="left")
         self.dropbox_key_var = tk.StringVar(value=self.cloud_settings.get('dropbox_app_key', ''))
         ttk.Entry(key_frame, textvariable=self.dropbox_key_var, width=40).pack(side="right")
-        
+
         # App Secret
         secret_frame = ttk.Frame(self.dropbox_frame)
         secret_frame.pack(fill="x", pady=2)
         ttk.Label(secret_frame, text="App Secret:").pack(side="left")
         self.dropbox_secret_var = tk.StringVar(value=self.cloud_settings.get('dropbox_app_secret', ''))
         ttk.Entry(secret_frame, textvariable=self.dropbox_secret_var, width=40, show="*").pack(side="right")
-        
+
         # Access Token
         token_frame = ttk.Frame(self.dropbox_frame)
         token_frame.pack(fill="x", pady=2)
@@ -4941,23 +5248,23 @@ class AdminFrame(ResponsiveFrame):
     def create_google_drive_config(self, parent):
         """Create Google Drive configuration section"""
         self.google_frame = ttk.Labelframe(parent, text="Google Drive Configuration",
-                                         padding=10)
+                                           padding=10)
         self.google_frame.pack(fill="x", pady=(10, 0))
-        
+
         # Client ID
         client_id_frame = ttk.Frame(self.google_frame)
         client_id_frame.pack(fill="x", pady=2)
         ttk.Label(client_id_frame, text="Client ID:").pack(side="left")
         self.google_client_id_var = tk.StringVar(value=self.cloud_settings.get('google_client_id', ''))
         ttk.Entry(client_id_frame, textvariable=self.google_client_id_var, width=40).pack(side="right")
-        
+
         # Client Secret
         client_secret_frame = ttk.Frame(self.google_frame)
         client_secret_frame.pack(fill="x", pady=2)
         ttk.Label(client_secret_frame, text="Client Secret:").pack(side="left")
         self.google_client_secret_var = tk.StringVar(value=self.cloud_settings.get('google_client_secret', ''))
         ttk.Entry(client_secret_frame, textvariable=self.google_client_secret_var, width=40, show="*").pack(side="right")
-        
+
         # Credentials file
         creds_frame = ttk.Frame(self.google_frame)
         creds_frame.pack(fill="x", pady=2)
@@ -4970,58 +5277,59 @@ class AdminFrame(ResponsiveFrame):
     def create_onedrive_config(self, parent):
         """Create OneDrive configuration section"""
         self.onedrive_frame = ttk.Labelframe(parent, text="OneDrive Configuration",
-                                           padding=10)
+                                             padding=10)
         self.onedrive_frame.pack(fill="x", pady=(10, 0))
-        
+
         # Client ID
         client_id_frame = ttk.Frame(self.onedrive_frame)
         client_id_frame.pack(fill="x", pady=2)
         ttk.Label(client_id_frame, text="Client ID:").pack(side="left")
         self.onedrive_client_id_var = tk.StringVar(value=self.cloud_settings.get('onedrive_client_id', ''))
         ttk.Entry(client_id_frame, textvariable=self.onedrive_client_id_var, width=40).pack(side="right")
-        
+
         # Client Secret
         client_secret_frame = ttk.Frame(self.onedrive_frame)
         client_secret_frame.pack(fill="x", pady=2)
         ttk.Label(client_secret_frame, text="Client Secret:").pack(side="left")
         self.onedrive_client_secret_var = tk.StringVar(value=self.cloud_settings.get('onedrive_client_secret', ''))
-        ttk.Entry(client_secret_frame, textvariable=self.onedrive_client_secret_var, width=40, show="*").pack(side="right")
+        ttk.Entry(client_secret_frame, textvariable=self.onedrive_client_secret_var,
+                  width=40, show="*").pack(side="right")
 
     def create_aws_s3_config(self, parent):
         """Create AWS S3 configuration section"""
         self.aws_frame = ttk.Labelframe(parent, text="AWS S3 Configuration",
-                                      padding=10)
+                                        padding=10)
         self.aws_frame.pack(fill="x", pady=(10, 0))
-        
+
         # Access Key
         access_key_frame = ttk.Frame(self.aws_frame)
         access_key_frame.pack(fill="x", pady=2)
         ttk.Label(access_key_frame, text="Access Key:").pack(side="left")
         self.aws_access_key_var = tk.StringVar(value=self.cloud_settings.get('aws_access_key', ''))
         ttk.Entry(access_key_frame, textvariable=self.aws_access_key_var, width=40).pack(side="right")
-        
+
         # Secret Key
         secret_key_frame = ttk.Frame(self.aws_frame)
         secret_key_frame.pack(fill="x", pady=2)
         ttk.Label(secret_key_frame, text="Secret Key:").pack(side="left")
         self.aws_secret_key_var = tk.StringVar(value=self.cloud_settings.get('aws_secret_key', ''))
         ttk.Entry(secret_key_frame, textvariable=self.aws_secret_key_var, width=40, show="*").pack(side="right")
-        
+
         # Bucket Name
         bucket_frame = ttk.Frame(self.aws_frame)
         bucket_frame.pack(fill="x", pady=2)
         ttk.Label(bucket_frame, text="Bucket Name:").pack(side="left")
         self.aws_bucket_var = tk.StringVar(value=self.cloud_settings.get('aws_bucket', ''))
         ttk.Entry(bucket_frame, textvariable=self.aws_bucket_var, width=40).pack(side="right")
-        
+
         # Region
         region_frame = ttk.Frame(self.aws_frame)
         region_frame.pack(fill="x", pady=2)
         ttk.Label(region_frame, text="Region:").pack(side="left")
         self.aws_region_var = tk.StringVar(value=self.cloud_settings.get('aws_region', 'us-east-1'))
         region_combo = ttk.Combobox(region_frame, textvariable=self.aws_region_var,
-                                  values=["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-1"],
-                                  state="readonly", width=37)
+                                    values=["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-1"],
+                                    state="readonly", width=37)
         region_combo.pack(side="right")
 
     def load_cloud_settings(self):
@@ -5092,13 +5400,13 @@ class AdminFrame(ResponsiveFrame):
         if provider == "None":
             self.cloud_status_label.config(text="[\u2715] No provider selected", foreground="red")
             return
-        
+
         self.cloud_status_label.config(text="[\u231b] Testing connection...", foreground="blue")
-        
+
         try:
             from utils.cloud_storage import CloudStorageManager
             cloud_manager = CloudStorageManager()
-            
+
             # Test connection based on provider
             if provider == "Dropbox":
                 success = cloud_manager.test_dropbox_connection(
@@ -5114,12 +5422,12 @@ class AdminFrame(ResponsiveFrame):
                 )
             else:
                 success = False
-                
+
             if success:
                 self.cloud_status_label.config(text="[\u2713] Connection successful", foreground="green")
             else:
                 self.cloud_status_label.config(text="[\u2715] Connection failed", foreground="red")
-                
+
         except Exception as e:
             self.cloud_status_label.config(text=f"[\u2715] Test failed: {str(e)}", foreground="red")
 
@@ -5130,13 +5438,13 @@ class AdminFrame(ResponsiveFrame):
     def update_cloud_config_visibility(self):
         """Show/hide configuration sections based on selected provider"""
         provider = self.cloud_provider_var.get()
-        
+
         # Hide all sections first
         self.dropbox_frame.pack_forget()
         self.google_frame.pack_forget()
         self.onedrive_frame.pack_forget()
         self.aws_frame.pack_forget()
-        
+
         # Show relevant section
         if provider == "Dropbox":
             self.dropbox_frame.pack(fill="x", pady=(10, 0))
@@ -5160,404 +5468,412 @@ class AdminFrame(ResponsiveFrame):
     def create_security_settings(self):
         """Create security settings section"""
         security_frame = ttk.Labelframe(self.content_frame, text="Security Settings",
-                                       padding=15)
+                                        padding=15)
         security_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Security options
         security_grid = ttk.Frame(security_frame)
         security_grid.pack(fill="x")
-        
+
         # Session timeout
         timeout_frame = ttk.Frame(security_grid)
         timeout_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(timeout_frame, text="Session timeout:").pack(side="left")
-        
+
         self.session_timeout_var = tk.StringVar(value="30 minutes")
         timeout_combo = ttk.Combobox(timeout_frame, textvariable=self.session_timeout_var,
-                                    values=["15 minutes", "30 minutes", "1 hour", "2 hours"],
-                                    state="readonly", width=15)
+                                     values=["15 minutes", "30 minutes", "1 hour", "2 hours"],
+                                     state="readonly", width=15)
         timeout_combo.pack(side="right")
-        
+
         # Password requirements
         password_frame = ttk.Frame(security_grid)
         password_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(password_frame, text="Password complexity:").pack(side="left")
-        
+
         self.password_complexity_var = tk.StringVar(value="Medium")
         password_combo = ttk.Combobox(password_frame, textvariable=self.password_complexity_var,
-                                     values=["Low", "Medium", "High", "Very High"],
-                                     state="readonly", width=15)
+                                      values=["Low", "Medium", "High", "Very High"],
+                                      state="readonly", width=15)
         password_combo.pack(side="right")
-        
+
         # Strong password requirement
         strong_password_frame = ttk.Frame(security_grid)
         strong_password_frame.pack(fill="x", pady=5)
-        
+
         self.require_strong_passwords = tk.BooleanVar(value=True)
         ttk.Checkbutton(strong_password_frame, text="Require strong passwords",
-                       variable=self.require_strong_passwords).pack(anchor="w")
-        
+                        variable=self.require_strong_passwords).pack(anchor="w")
+
         # Two-factor authentication
         self.enable_2fa = tk.BooleanVar(value=False)
         ttk.Checkbutton(security_grid, text="Enable two-factor authentication (coming soon)",
-                       variable=self.enable_2fa, state="disabled").pack(anchor="w", pady=5)
+                        variable=self.enable_2fa, state="disabled").pack(anchor="w", pady=5)
 
     def create_display_settings(self):
         """Create display settings section"""
         display_frame = ttk.Labelframe(self.content_frame, text="Display Settings",
-                                      padding=15)
+                                       padding=15)
         display_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Theme Settings
         theme_section = ttk.Frame(display_frame)
         theme_section.pack(fill="x", pady=(0, 15))
-        
-        theme_label = ttk.Label(theme_section, text="Theme Settings", 
-                               font=("Segoe UI", 11, "bold"))
+
+        theme_label = ttk.Label(theme_section, text="Theme Settings",
+                                font=("Segoe UI", 11, "bold"))
         theme_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Application theme
         theme_frame = ttk.Frame(theme_section)
         theme_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(theme_frame, text="Application Theme:").pack(side="left")
         self.theme_var = tk.StringVar(value="litera")
         theme_combo = ttk.Combobox(theme_frame, textvariable=self.theme_var,
-                                  values=["litera", "flatly", "darkly", "superhero", "solar", "cosmo", "minty", "lumen"],
-                                  state="readonly", width=15)
+                                   values=[
+                                       "litera",
+                                       "flatly",
+                                       "darkly",
+                                       "superhero",
+                                       "solar",
+                                       "cosmo",
+                                       "minty",
+                                       "lumen"],
+                                   state="readonly", width=15)
         theme_combo.pack(side="right")
         theme_combo.bind('<<ComboboxSelected>>', self.on_theme_changed)
-        
+
         # Font Settings
         font_section = ttk.Frame(display_frame)
         font_section.pack(fill="x", pady=(0, 15))
-        
-        font_label = ttk.Label(font_section, text="Font Settings", 
-                              font=("Segoe UI", 11, "bold"))
+
+        font_label = ttk.Label(font_section, text="Font Settings",
+                               font=("Segoe UI", 11, "bold"))
         font_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Font size
         font_frame = ttk.Frame(font_section)
         font_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(font_frame, text="Font Size:").pack(side="left")
         self.font_size_var = tk.StringVar(value="10")
         font_combo = ttk.Combobox(font_frame, textvariable=self.font_size_var,
-                                 values=["8", "9", "10", "11", "12", "14", "16"],
-                                 state="readonly", width=15)
+                                  values=["8", "9", "10", "11", "12", "14", "16"],
+                                  state="readonly", width=15)
         font_combo.pack(side="right")
-        
+
         # Font family
         font_family_frame = ttk.Frame(font_section)
         font_family_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(font_family_frame, text="Font Family:").pack(side="left")
         self.font_family_var = tk.StringVar(value="Segoe UI")
         font_family_combo = ttk.Combobox(font_family_frame, textvariable=self.font_family_var,
-                                        values=["Segoe UI", "Arial", "Helvetica", "Times New Roman", "Courier New"],
-                                        state="readonly", width=15)
+                                         values=["Segoe UI", "Arial", "Helvetica", "Times New Roman", "Courier New"],
+                                         state="readonly", width=15)
         font_family_combo.pack(side="right")
-        
+
         # Display Options
         display_section = ttk.Frame(display_frame)
         display_section.pack(fill="x", pady=(0, 15))
-        
-        display_label = ttk.Label(display_section, text="Display Options", 
-                                 font=("Segoe UI", 11, "bold"))
+
+        display_label = ttk.Label(display_section, text="Display Options",
+                                  font=("Segoe UI", 11, "bold"))
         display_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Show tooltips option
         self.display_tooltips_var = tk.BooleanVar(value=True)
         tooltips_check = ttk.Checkbutton(display_section, text="Show helpful tooltips",
-                                        variable=self.display_tooltips_var)
+                                         variable=self.display_tooltips_var)
         tooltips_check.pack(anchor="w", pady=2)
-        
+
         # Show status bar
         self.show_status_bar_var = tk.BooleanVar(value=True)
         status_bar_check = ttk.Checkbutton(display_section, text="Show status bar",
-                                          variable=self.show_status_bar_var)
+                                           variable=self.show_status_bar_var)
         status_bar_check.pack(anchor="w", pady=2)
-        
+
         # Animated transitions
         self.animated_transitions_var = tk.BooleanVar(value=True)
         animations_check = ttk.Checkbutton(display_section, text="Enable animated transitions",
-                                          variable=self.animated_transitions_var)
+                                           variable=self.animated_transitions_var)
         animations_check.pack(anchor="w", pady=2)
-        
+
         # Button Style Options
         button_section = ttk.Frame(display_frame)
         button_section.pack(fill="x", pady=(0, 15))
-        
-        button_label = ttk.Label(button_section, text="Button Style", 
-                                font=("Segoe UI", 11, "bold"))
+
+        button_label = ttk.Label(button_section, text="Button Style",
+                                 font=("Segoe UI", 11, "bold"))
         button_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Button style selection
         self.button_style_var = tk.StringVar(value="icon_text")
-        
-        icon_text_radio = ttk.Radiobutton(button_section, text="Icon + Text", 
-                                         variable=self.button_style_var, value="icon_text")
+
+        icon_text_radio = ttk.Radiobutton(button_section, text="Icon + Text",
+                                          variable=self.button_style_var, value="icon_text")
         icon_text_radio.pack(anchor="w", pady=2)
-        
-        icon_only_radio = ttk.Radiobutton(button_section, text="Icon Only", 
-                                         variable=self.button_style_var, value="icon_only")
+
+        icon_only_radio = ttk.Radiobutton(button_section, text="Icon Only",
+                                          variable=self.button_style_var, value="icon_only")
         icon_only_radio.pack(anchor="w", pady=2)
-        
+
         text_only_radio = ttk.Radiobutton(button_section, text="Text Only",
-                                         variable=self.button_style_var, value="text_only")
+                                          variable=self.button_style_var, value="text_only")
         text_only_radio.pack(anchor="w", pady=2)
 
         # Show tips
         self.show_tips = tk.BooleanVar(value=True)
         ttk.Checkbutton(button_section, text="Show helpful tips and hints",
-                       variable=self.show_tips).pack(anchor="w", pady=5)
+                        variable=self.show_tips).pack(anchor="w", pady=5)
 
     def create_advanced_settings(self):
         """Create advanced settings section"""
         advanced_frame = ttk.Labelframe(self.content_frame, text="Advanced Settings",
-                                       padding=15)
+                                        padding=15)
         advanced_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Advanced options
         advanced_grid = ttk.Frame(advanced_frame)
         advanced_grid.pack(fill="x")
-        
+
         # Debug mode
         self.debug_mode = tk.BooleanVar(value=False)
         ttk.Checkbutton(advanced_grid, text="Enable debug logging",
-                       variable=self.debug_mode).pack(anchor="w", pady=2)
-        
+                        variable=self.debug_mode).pack(anchor="w", pady=2)
+
         # Performance monitoring
         self.performance_monitoring = tk.BooleanVar(value=True)
         ttk.Checkbutton(advanced_grid, text="Enable performance monitoring",
-                       variable=self.performance_monitoring).pack(anchor="w", pady=2)
-        
+                        variable=self.performance_monitoring).pack(anchor="w", pady=2)
+
         # Auto-updates
         self.auto_updates = tk.BooleanVar(value=True)
         ttk.Checkbutton(advanced_grid, text="Automatically check for updates",
-                       variable=self.auto_updates).pack(anchor="w", pady=2)
-        
+                        variable=self.auto_updates).pack(anchor="w", pady=2)
+
         # Deleted account recovery
         self.deleted_account_recovery = tk.BooleanVar(value=True)
         ttk.Checkbutton(advanced_grid, text="Enable deleted account recovery (30 days)",
-                       variable=self.deleted_account_recovery).pack(anchor="w", pady=2)
-    
+                        variable=self.deleted_account_recovery).pack(anchor="w", pady=2)
+
     def create_backup_settings(self):
         """Create backup settings section"""
         backup_frame = ttk.Labelframe(self.content_frame, text="Backup Settings",
-                                     padding=15)
+                                      padding=15)
         backup_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Auto Backup Settings
         auto_backup_section = ttk.Frame(backup_frame)
         auto_backup_section.pack(fill="x", pady=(0, 15))
-        
-        auto_backup_label = ttk.Label(auto_backup_section, text="Automatic Backup", 
-                                     font=("Segoe UI", 11, "bold"))
+
+        auto_backup_label = ttk.Label(auto_backup_section, text="Automatic Backup",
+                                      font=("Segoe UI", 11, "bold"))
         auto_backup_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Enable auto backup
         self.backup_auto_enabled_var = tk.BooleanVar(value=True)
         auto_backup_check = ttk.Checkbutton(auto_backup_section, text="Enable automatic backups",
-                                           variable=self.backup_auto_enabled_var)
+                                            variable=self.backup_auto_enabled_var)
         auto_backup_check.pack(anchor="w", pady=2)
-        
+
         # Backup frequency
         freq_frame = ttk.Frame(auto_backup_section)
         freq_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(freq_frame, text="Backup frequency:").pack(side="left")
         self.backup_frequency_var = tk.StringVar(value="Daily")
         freq_combo = ttk.Combobox(freq_frame, textvariable=self.backup_frequency_var,
-                                 values=["Hourly", "Daily", "Weekly", "Monthly"],
-                                 state="readonly", width=15)
+                                  values=["Hourly", "Daily", "Weekly", "Monthly"],
+                                  state="readonly", width=15)
         freq_combo.pack(side="right")
-        
+
         # Backup retention
         retention_frame = ttk.Frame(auto_backup_section)
         retention_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(retention_frame, text="Keep backups for:").pack(side="left")
         self.backup_retention_var = tk.StringVar(value="30 days")
         retention_combo = ttk.Combobox(retention_frame, textvariable=self.backup_retention_var,
-                                      values=["7 days", "30 days", "90 days", "1 year", "Forever"],
-                                      state="readonly", width=15)
+                                       values=["7 days", "30 days", "90 days", "1 year", "Forever"],
+                                       state="readonly", width=15)
         retention_combo.pack(side="right")
-        
+
         # Backup location
         location_frame = ttk.Frame(auto_backup_section)
         location_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(location_frame, text="Backup location:").pack(anchor="w")
         self.backup_location_var = tk.StringVar(value="./backups")
         location_entry = ttk.Entry(location_frame, textvariable=self.backup_location_var)
         location_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Manual Backup
         manual_backup_section = ttk.Frame(backup_frame)
         manual_backup_section.pack(fill="x", pady=(0, 15))
-        
-        manual_backup_label = ttk.Label(manual_backup_section, text="Manual Backup", 
-                                       font=("Segoe UI", 11, "bold"))
+
+        manual_backup_label = ttk.Label(manual_backup_section, text="Manual Backup",
+                                        font=("Segoe UI", 11, "bold"))
         manual_backup_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Backup buttons
         backup_buttons_frame = ttk.Frame(manual_backup_section)
         backup_buttons_frame.pack(fill="x")
-        
+
         backup_now_btn = ttk.Button(backup_buttons_frame, text="Backup Now",
-                                   command=self.backup_now, bootstyle="success")
+                                    command=self.backup_now, bootstyle="success")
         backup_now_btn.pack(side="left", padx=(0, 10))
-        
+
         restore_btn = ttk.Button(backup_buttons_frame, text="Restore from Backup",
-                                command=self.restore_backup, bootstyle="info")
+                                 command=self.restore_backup, bootstyle="info")
         restore_btn.pack(side="left", padx=(0, 10))
-        
+
         cleanup_btn = ttk.Button(backup_buttons_frame, text="Clean Old Backups",
-                                command=self.cleanup_old_backups, bootstyle="warning")
+                                 command=self.cleanup_old_backups, bootstyle="warning")
         cleanup_btn.pack(side="left")
-    
+
     def create_database_settings(self):
         """Create database settings section"""
         database_frame = ttk.Labelframe(self.content_frame, text="Database Settings",
-                                       padding=15)
+                                        padding=15)
         database_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Database Maintenance
         maintenance_section = ttk.Frame(database_frame)
         maintenance_section.pack(fill="x", pady=(0, 15))
-        
-        maintenance_label = ttk.Label(maintenance_section, text="Database Maintenance", 
-                                     font=("Segoe UI", 11, "bold"))
+
+        maintenance_label = ttk.Label(maintenance_section, text="Database Maintenance",
+                                      font=("Segoe UI", 11, "bold"))
         maintenance_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Auto-optimize
         self.auto_optimize_var = tk.BooleanVar(value=True)
         auto_optimize_check = ttk.Checkbutton(maintenance_section, text="Auto-optimize database weekly",
-                                             variable=self.auto_optimize_var)
+                                              variable=self.auto_optimize_var)
         auto_optimize_check.pack(anchor="w", pady=2)
-        
+
         # Auto-vacuum
         self.auto_vacuum_var = tk.BooleanVar(value=True)
         auto_vacuum_check = ttk.Checkbutton(maintenance_section, text="Auto-vacuum database",
-                                           variable=self.auto_vacuum_var)
+                                            variable=self.auto_vacuum_var)
         auto_vacuum_check.pack(anchor="w", pady=2)
-        
+
         # Database Actions
         actions_section = ttk.Frame(database_frame)
         actions_section.pack(fill="x", pady=(0, 15))
-        
-        actions_label = ttk.Label(actions_section, text="Database Actions", 
-                                 font=("Segoe UI", 11, "bold"))
+
+        actions_label = ttk.Label(actions_section, text="Database Actions",
+                                  font=("Segoe UI", 11, "bold"))
         actions_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Database action buttons
         db_buttons_frame = ttk.Frame(actions_section)
         db_buttons_frame.pack(fill="x")
-        
+
         optimize_btn = ttk.Button(db_buttons_frame, text="Optimize Database",
-                                 command=self.optimize_database, bootstyle="info")
+                                  command=self.optimize_database, bootstyle="info")
         optimize_btn.pack(side="left", padx=(0, 10))
-        
+
         vacuum_btn = ttk.Button(db_buttons_frame, text="Vacuum Database",
-                               command=self.vacuum_database, bootstyle="info")
+                                command=self.vacuum_database, bootstyle="info")
         vacuum_btn.pack(side="left", padx=(0, 10))
-        
+
         repair_btn = ttk.Button(db_buttons_frame, text="Repair Database",
-                               command=self.repair_database, bootstyle="warning")
+                                command=self.repair_database, bootstyle="warning")
         repair_btn.pack(side="left")
-        
+
         # Database Info
         info_section = ttk.Frame(database_frame)
         info_section.pack(fill="x", pady=(0, 15))
-        
-        info_label = ttk.Label(info_section, text="Database Information", 
-                              font=("Segoe UI", 11, "bold"))
+
+        info_label = ttk.Label(info_section, text="Database Information",
+                               font=("Segoe UI", 11, "bold"))
         info_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Database size info
         self.db_size_label = ttk.Label(info_section, text="Database size: Calculating...")
         self.db_size_label.pack(anchor="w", pady=2)
-        
+
         # Last optimization info
         self.last_optimize_label = ttk.Label(info_section, text="Last optimization: Never")
         self.last_optimize_label.pack(anchor="w", pady=2)
-        
+
         # Update database info
         self.update_database_info()
-    
+
     def create_performance_settings(self):
         """Create performance settings section"""
         performance_frame = ttk.Labelframe(self.content_frame, text="Performance Settings",
-                                          padding=15)
+                                           padding=15)
         performance_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Cache Settings
         cache_section = ttk.Frame(performance_frame)
         cache_section.pack(fill="x", pady=(0, 15))
-        
-        cache_label = ttk.Label(cache_section, text="Cache Settings", 
-                               font=("Segoe UI", 11, "bold"))
+
+        cache_label = ttk.Label(cache_section, text="Cache Settings",
+                                font=("Segoe UI", 11, "bold"))
         cache_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Cache size
         cache_size_frame = ttk.Frame(cache_section)
         cache_size_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(cache_size_frame, text="Cache size:").pack(side="left")
         self.cache_size_var = tk.StringVar(value="100 MB")
         cache_size_combo = ttk.Combobox(cache_size_frame, textvariable=self.cache_size_var,
-                                       values=["50 MB", "100 MB", "200 MB", "500 MB", "1 GB"],
-                                       state="readonly", width=15)
+                                        values=["50 MB", "100 MB", "200 MB", "500 MB", "1 GB"],
+                                        state="readonly", width=15)
         cache_size_combo.pack(side="right")
-        
+
         # Memory Settings
         memory_section = ttk.Frame(performance_frame)
         memory_section.pack(fill="x", pady=(0, 15))
-        
-        memory_label = ttk.Label(memory_section, text="Memory Settings", 
-                                font=("Segoe UI", 11, "bold"))
+
+        memory_label = ttk.Label(memory_section, text="Memory Settings",
+                                 font=("Segoe UI", 11, "bold"))
         memory_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Memory usage limit
         memory_limit_frame = ttk.Frame(memory_section)
         memory_limit_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(memory_limit_frame, text="Memory usage limit:").pack(side="left")
         self.memory_limit_var = tk.StringVar(value="512 MB")
         memory_limit_combo = ttk.Combobox(memory_limit_frame, textvariable=self.memory_limit_var,
-                                         values=["256 MB", "512 MB", "1 GB", "2 GB", "4 GB"],
-                                         state="readonly", width=15)
+                                          values=["256 MB", "512 MB", "1 GB", "2 GB", "4 GB"],
+                                          state="readonly", width=15)
         memory_limit_combo.pack(side="right")
-        
+
         # Performance Options
         options_section = ttk.Frame(performance_frame)
         options_section.pack(fill="x", pady=(0, 15))
-        
-        options_label = ttk.Label(options_section, text="Performance Options", 
-                                 font=("Segoe UI", 11, "bold"))
+
+        options_label = ttk.Label(options_section, text="Performance Options",
+                                  font=("Segoe UI", 11, "bold"))
         options_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Enable lazy loading
         self.lazy_loading_var = tk.BooleanVar(value=True)
         lazy_loading_check = ttk.Checkbutton(options_section, text="Enable lazy loading",
-                                            variable=self.lazy_loading_var)
+                                             variable=self.lazy_loading_var)
         lazy_loading_check.pack(anchor="w", pady=2)
-        
+
         # Enable compression
         self.compression_var = tk.BooleanVar(value=True)
         compression_check = ttk.Checkbutton(options_section, text="Enable data compression",
-                                           variable=self.compression_var)
+                                            variable=self.compression_var)
         compression_check.pack(anchor="w", pady=2)
-        
+
         # Parallel processing
         self.parallel_processing_var = tk.BooleanVar(value=True)
         parallel_check = ttk.Checkbutton(options_section, text="Enable parallel processing",
-                                        variable=self.parallel_processing_var)
+                                         variable=self.parallel_processing_var)
         parallel_check.pack(anchor="w", pady=2)
-    
+
     def on_theme_changed(self, event=None):
         """Handle theme change"""
         new_theme = self.theme_var.get()
@@ -5567,7 +5883,7 @@ class AdminFrame(ResponsiveFrame):
             messagebox.showinfo("Theme Changed", f"Theme changed to {new_theme}. Some changes may require restart.")
         except Exception as e:
             messagebox.showerror("Theme Error", f"Failed to apply theme: {str(e)}")
-    
+
     def backup_now(self):
         """Perform immediate backup"""
         try:
@@ -5618,20 +5934,20 @@ class AdminFrame(ResponsiveFrame):
                         print(f"Failed to backup {settings_file}: {e}")
 
             messagebox.showinfo("Backup Complete",
-                              f"Backup completed successfully!\n\nLocation: {full_backup_path}\n"
-                              f"Files backed up: {len(db_files)} databases + settings")
+                                f"Backup completed successfully!\n\nLocation: {full_backup_path}\n"
+                                f"Files backed up: {len(db_files)} databases + settings")
 
         except Exception as e:
             messagebox.showerror("Backup Error", f"Failed to create backup: {str(e)}")
-    
+
     def restore_backup(self):
         """Restore from backup"""
         messagebox.showinfo("Restore", "Restore functionality will be implemented soon.")
-    
+
     def cleanup_old_backups(self):
         """Clean up old backups"""
         messagebox.showinfo("Cleanup", "Cleanup functionality will be implemented soon.")
-    
+
     def optimize_database(self):
         """Optimize database (runs in background thread)"""
         try:
@@ -5652,8 +5968,8 @@ class AdminFrame(ResponsiveFrame):
 
             # Confirm optimization
             if not messagebox.askyesno("Confirm Optimization",
-                                     f"This will optimize {len(db_files)} database(s).\n"
-                                     "This may take a few minutes. Continue?"):
+                                       f"This will optimize {len(db_files)} database(s).\n"
+                                       "This may take a few minutes. Continue?"):
                 return
 
             def _optimize_worker():
@@ -5684,9 +6000,9 @@ class AdminFrame(ResponsiveFrame):
     def _on_optimize_complete(self, optimized_count, total_count):
         """Handle optimization completion on main thread"""
         messagebox.showinfo("Optimization Complete",
-                          f"Successfully optimized {optimized_count} of {total_count} databases.")
+                            f"Successfully optimized {optimized_count} of {total_count} databases.")
         self.update_database_info()
-    
+
     def vacuum_database(self):
         """Vacuum database"""
         try:
@@ -5706,8 +6022,8 @@ class AdminFrame(ResponsiveFrame):
 
             # Confirm vacuum operation
             if not messagebox.askyesno("Confirm Vacuum",
-                                     f"This will vacuum {len(db_files)} database(s) to reclaim space.\n"
-                                     "This may take a few minutes. Continue?"):
+                                       f"This will vacuum {len(db_files)} database(s) to reclaim space.\n"
+                                       "This may take a few minutes. Continue?"):
                 return
 
             vacuumed_count = 0
@@ -5749,15 +6065,15 @@ class AdminFrame(ResponsiveFrame):
                 space_str = f"{total_space_saved} bytes"
 
             messagebox.showinfo("Vacuum Complete",
-                              f"Successfully vacuumed {vacuumed_count} of {len(db_files)} databases.\n"
-                              f"Space reclaimed: {space_str}")
+                                f"Successfully vacuumed {vacuumed_count} of {len(db_files)} databases.\n"
+                                f"Space reclaimed: {space_str}")
 
             # Update database info display
             self.update_database_info()
 
         except Exception as e:
             messagebox.showerror("Vacuum Error", f"Failed to vacuum databases: {str(e)}")
-    
+
     def repair_database(self):
         """Repair database"""
         try:
@@ -5777,8 +6093,8 @@ class AdminFrame(ResponsiveFrame):
 
             # Confirm repair operation
             if not messagebox.askyesno("Confirm Repair",
-                                     f"This will attempt to repair {len(db_files)} database(s).\n"
-                                     "This operation will check for corruption and fix issues. Continue?"):
+                                       f"This will attempt to repair {len(db_files)} database(s).\n"
+                                       "This operation will check for corruption and fix issues. Continue?"):
                 return
 
             repaired_count = 0
@@ -5818,18 +6134,18 @@ class AdminFrame(ResponsiveFrame):
 
             if issues_found == 0:
                 messagebox.showinfo("Repair Complete",
-                                  f"All {len(db_files)} databases are healthy. No repairs needed.")
+                                    f"All {len(db_files)} databases are healthy. No repairs needed.")
             else:
                 messagebox.showinfo("Repair Complete",
-                                  f"Found issues in {issues_found} database(s).\n"
-                                  f"Successfully repaired {repaired_count} database(s).")
+                                    f"Found issues in {issues_found} database(s).\n"
+                                    f"Successfully repaired {repaired_count} database(s).")
 
             # Update database info display
             self.update_database_info()
 
         except Exception as e:
             messagebox.showerror("Repair Error", f"Failed to repair databases: {str(e)}")
-    
+
     def update_database_info(self):
         """Update database information display"""
         try:
@@ -5908,20 +6224,20 @@ class AdminFrame(ResponsiveFrame):
             if hasattr(self, 'last_optimize_label'):
                 self.last_optimize_label.config(text="Last optimization: Error")
             print(f"Failed to update database info: {e}")
-    
+
     def create_save_settings_button(self):
         """Create save settings button"""
         save_frame = ttk.Frame(self.content_frame)
         save_frame.pack(fill="x", pady=20)
-        
-        save_button = ttk.Button(save_frame, text="Save All Settings", 
-                               command=self.save_all_settings, bootstyle="success")
+
+        save_button = ttk.Button(save_frame, text="Save All Settings",
+                                 command=self.save_all_settings, bootstyle="success")
         save_button.pack(side="right", padx=20)
-        
-        reset_button = ttk.Button(save_frame, text="Reset to Defaults", 
-                                command=self.reset_to_defaults, bootstyle="warning")
+
+        reset_button = ttk.Button(save_frame, text="Reset to Defaults",
+                                  command=self.reset_to_defaults, bootstyle="warning")
         reset_button.pack(side="right", padx=(0, 10))
-    
+
     def save_all_settings(self):
         """Save all settings to configuration file"""
         try:
@@ -5934,7 +6250,7 @@ class AdminFrame(ResponsiveFrame):
                 'auto_save': self.auto_save_var.get(),
                 'confirm_delete': self.confirm_delete_var.get(),
                 'show_tooltips': self.show_tooltips_var.get(),
-                
+
                 # Display settings
                 'theme': self.theme_var.get(),
                 'font_size': self.font_size_var.get(),
@@ -5943,36 +6259,36 @@ class AdminFrame(ResponsiveFrame):
                 'show_status_bar': self.show_status_bar_var.get(),
                 'animated_transitions': self.animated_transitions_var.get(),
                 'button_style': self.button_style_var.get(),
-                
+
                 # Security settings
                 'session_timeout': self.session_timeout_var.get(),
                 'password_complexity': self.password_complexity_var.get(),
                 'enable_2fa': self.enable_2fa.get(),
-                
+
                 # Backup settings
                 'backup_auto_enabled': self.backup_auto_enabled_var.get(),
                 'backup_frequency': self.backup_frequency_var.get(),
                 'backup_retention_period': self.backup_retention_var.get(),
                 'backup_location': self.backup_location_var.get(),
-                
+
                 # Database settings
                 'auto_optimize': self.auto_optimize_var.get(),
                 'auto_vacuum': self.auto_vacuum_var.get(),
-                
+
                 # Performance settings
                 'cache_size': self.cache_size_var.get(),
                 'memory_limit': self.memory_limit_var.get(),
                 'lazy_loading': self.lazy_loading_var.get(),
                 'compression': self.compression_var.get(),
                 'parallel_processing': self.parallel_processing_var.get(),
-                
+
                 # Advanced settings
                 'debug_mode': self.debug_mode.get(),
                 'performance_monitoring': self.performance_monitoring.get(),
                 'auto_updates': self.auto_updates.get(),
                 'deleted_account_recovery': self.deleted_account_recovery.get(),
             }
-            
+
             # Save to settings.db database instead of JSON
             from model.application_settings import SettingsManager
             settings_manager = SettingsManager()
@@ -5982,15 +6298,15 @@ class AdminFrame(ResponsiveFrame):
                 settings_manager.set(key, value)
 
             messagebox.showinfo("Settings Saved", "All settings have been saved successfully to settings.db!")
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save settings: {str(e)}")
-    
+
     def reset_to_defaults(self):
         """Reset all settings to default values"""
-        if messagebox.askyesno("Reset Settings", 
-                             "Are you sure you want to reset all settings to defaults?\n\n"
-                             "This will lose all your current preferences."):
+        if messagebox.askyesno("Reset Settings",
+                               "Are you sure you want to reset all settings to defaults?\n\n"
+                               "This will lose all your current preferences."):
             try:
                 # Reset all variables to default values
                 self.autosave_var.set("5 minutes")
@@ -6000,7 +6316,7 @@ class AdminFrame(ResponsiveFrame):
                 self.auto_save_var.set(True)
                 self.confirm_delete_var.set(True)
                 self.show_tooltips_var.set(True)
-                
+
                 # Display settings
                 self.theme_var.set("litera")
                 self.font_size_var.set("10")
@@ -6009,40 +6325,40 @@ class AdminFrame(ResponsiveFrame):
                 self.show_status_bar_var.set(True)
                 self.animated_transitions_var.set(True)
                 self.button_style_var.set("icon_text")
-                
+
                 # Security settings
                 self.session_timeout_var.set("30 minutes")
                 self.password_complexity_var.set("Medium")
                 self.enable_2fa.set(False)
-                
+
                 # Backup settings
                 self.backup_auto_enabled_var.set(True)
                 self.backup_frequency_var.set("Daily")
                 self.backup_retention_var.set("30 days")
                 self.backup_location_var.set("./backups")
-                
+
                 # Database settings
                 self.auto_optimize_var.set(True)
                 self.auto_vacuum_var.set(True)
-                
+
                 # Performance settings
                 self.cache_size_var.set("100 MB")
                 self.memory_limit_var.set("512 MB")
                 self.lazy_loading_var.set(True)
                 self.compression_var.set(True)
                 self.parallel_processing_var.set(True)
-                
+
                 # Advanced settings
                 self.debug_mode.set(False)
                 self.performance_monitoring.set(True)
                 self.auto_updates.set(True)
                 self.deleted_account_recovery.set(True)
-                
+
                 messagebox.showinfo("Reset Complete", "All settings have been reset to defaults!")
-                
+
             except Exception as e:
                 messagebox.showerror("Error", f"Failed to reset settings: {str(e)}")
-    
+
     def load_saved_settings(self):
         """Load saved settings from settings.db database"""
         try:
@@ -6050,7 +6366,7 @@ class AdminFrame(ResponsiveFrame):
             settings_manager = SettingsManager()
 
             # Load settings from database with fallback to defaults
-            
+
             # Apply loaded settings to variables using settings manager
             self.autosave_var.set(settings_manager.get('autosave_interval', '5 minutes'))
             self.retention_var.set(settings_manager.get('backup_retention', '30 days'))
@@ -6093,11 +6409,11 @@ class AdminFrame(ResponsiveFrame):
         """Create general settings tab"""
         general_frame = ttk.Frame(self.settings_notebook)
         self.settings_notebook.add(general_frame, text="General")
-        
+
         # Create content frame with padding
         content_frame = ttk.Frame(general_frame, padding=20)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Create general settings content
         self.create_app_settings_content(content_frame)
 
@@ -6105,11 +6421,11 @@ class AdminFrame(ResponsiveFrame):
         """Create display settings tab"""
         display_frame = ttk.Frame(self.settings_notebook)
         self.settings_notebook.add(display_frame, text="Display")
-        
+
         # Create content frame with padding
         content_frame = ttk.Frame(display_frame, padding=20)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Create display settings content
         self.create_display_settings_content(content_frame)
 
@@ -6117,11 +6433,11 @@ class AdminFrame(ResponsiveFrame):
         """Create security settings tab"""
         security_frame = ttk.Frame(self.settings_notebook)
         self.settings_notebook.add(security_frame, text="Security")
-        
+
         # Create content frame with padding
         content_frame = ttk.Frame(security_frame, padding=20)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Create security settings content
         self.create_security_settings_content(content_frame)
 
@@ -6129,11 +6445,11 @@ class AdminFrame(ResponsiveFrame):
         """Create backup settings tab"""
         backup_frame = ttk.Frame(self.settings_notebook)
         self.settings_notebook.add(backup_frame, text="Backup")
-        
+
         # Create content frame with padding
         content_frame = ttk.Frame(backup_frame, padding=20)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Create backup settings content
         self.create_backup_settings_content(content_frame)
 
@@ -6141,11 +6457,11 @@ class AdminFrame(ResponsiveFrame):
         """Create database settings tab"""
         database_frame = ttk.Frame(self.settings_notebook)
         self.settings_notebook.add(database_frame, text="Database")
-        
+
         # Create content frame with padding
         content_frame = ttk.Frame(database_frame, padding=20)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Create database settings content
         self.create_database_settings_content(content_frame)
 
@@ -6153,11 +6469,11 @@ class AdminFrame(ResponsiveFrame):
         """Create performance settings tab"""
         performance_frame = ttk.Frame(self.settings_notebook)
         self.settings_notebook.add(performance_frame, text="Performance")
-        
+
         # Create content frame with padding
         content_frame = ttk.Frame(performance_frame, padding=20)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Create performance settings content
         self.create_performance_settings_content(content_frame)
 
@@ -6165,11 +6481,11 @@ class AdminFrame(ResponsiveFrame):
         """Create cloud settings tab"""
         cloud_frame = ttk.Frame(self.settings_notebook)
         self.settings_notebook.add(cloud_frame, text="Cloud")
-        
+
         # Create content frame with padding
         content_frame = ttk.Frame(cloud_frame, padding=20)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Create cloud settings content
         self.create_cloud_settings_content(content_frame)
 
@@ -6177,11 +6493,11 @@ class AdminFrame(ResponsiveFrame):
         """Create advanced settings tab"""
         advanced_frame = ttk.Frame(self.settings_notebook)
         self.settings_notebook.add(advanced_frame, text="Advanced")
-        
+
         # Create content frame with padding
         content_frame = ttk.Frame(advanced_frame, padding=20)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Create advanced settings content
         self.create_advanced_settings_content(content_frame)
 
@@ -6190,41 +6506,41 @@ class AdminFrame(ResponsiveFrame):
         # Application settings
         app_frame = ttk.Labelframe(parent, text="Application Settings", padding=15)
         app_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Settings grid
         settings_grid = ttk.Frame(app_frame)
         settings_grid.pack(fill="x")
-        
+
         # Auto-save settings
         auto_save_frame = ttk.Frame(settings_grid)
         auto_save_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(auto_save_frame, text="Auto-save interval:").pack(side="left")
-        
+
         self.autosave_var = tk.StringVar(value="5 minutes")
         autosave_combo = ttk.Combobox(auto_save_frame, textvariable=self.autosave_var,
-                                     values=["1 minute", "5 minutes", "10 minutes", "30 minutes"],
-                                     state="readonly", width=15)
+                                      values=["1 minute", "5 minutes", "10 minutes", "30 minutes"],
+                                      state="readonly", width=15)
         autosave_combo.pack(side="right")
-        
+
         # Backup retention
         retention_frame = ttk.Frame(settings_grid)
         retention_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(retention_frame, text="Backup retention:").pack(side="left")
-        
+
         self.retention_var = tk.StringVar(value="30 days")
         retention_combo = ttk.Combobox(retention_frame, textvariable=self.retention_var,
-                                      values=["7 days", "30 days", "90 days", "1 year"],
-                                      state="readonly", width=15)
+                                       values=["7 days", "30 days", "90 days", "1 year"],
+                                       state="readonly", width=15)
         retention_combo.pack(side="right")
-        
+
         # Regional Settings
         regional_frame = ttk.Frame(app_frame)
         regional_frame.pack(fill="x", pady=(15, 0))
 
         regional_label = ttk.Label(regional_frame, text="Regional Settings",
-                                 font=("Segoe UI", 11, "bold"))
+                                   font=("Segoe UI", 11, "bold"))
         regional_label.pack(anchor="w", pady=(0, 10))
 
         # Currency Management Section
@@ -6238,7 +6554,7 @@ class AdminFrame(ResponsiveFrame):
         ttk.Label(currency_frame, text="Default Currency:").pack(side="left")
         self.currency_var = tk.StringVar(value="USD")
         self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
-                                          state="readonly", width=20)
+                                           state="readonly", width=20)
         self.currency_combo.pack(side="right")
 
         # Currency management buttons
@@ -6246,360 +6562,368 @@ class AdminFrame(ResponsiveFrame):
         currency_buttons.pack(fill="x", pady=(10, 0))
 
         manage_btn = ttk.Button(currency_buttons, text="Manage Currencies",
-                               command=self.open_currency_management, bootstyle=INFO,
-                               width=18)
+                                command=self.open_currency_management, bootstyle=INFO,
+                                width=18)
         manage_btn.pack(side="left", padx=(0, 10))
 
         refresh_btn = ttk.Button(currency_buttons, text="Refresh",
-                                command=self.refresh_currency_list, bootstyle=SECONDARY,
-                                width=12)
+                                 command=self.refresh_currency_list, bootstyle=SECONDARY,
+                                 width=12)
         refresh_btn.pack(side="left")
 
         # Currency status
         self.currency_status_label = ttk.Label(currency_section, text="Loading currency info...",
-                                              font=("Segoe UI", 9), foreground="#666666")
+                                               font=("Segoe UI", 9), foreground="#666666")
         self.currency_status_label.pack(anchor="w", pady=(5, 0))
 
         # Load currencies
         self.refresh_currency_list()
-        
+
         # Currency setting
         currency_frame = ttk.Frame(regional_frame)
         currency_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(currency_frame, text="Default Currency:").pack(side="left")
         self.currency_var = tk.StringVar(value="USD")
         currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
-                                     values=["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "INR", "LKR", "CNY"],
-                                     state="readonly", width=15)
+                                      values=["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "INR", "LKR", "CNY"],
+                                      state="readonly", width=15)
         currency_combo.pack(side="right")
-        
+
         # Date format setting
         date_frame = ttk.Frame(regional_frame)
         date_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(date_frame, text="Date Format:").pack(side="left")
         self.date_format_var = tk.StringVar(value="DD/MM/YYYY")
         date_combo = ttk.Combobox(date_frame, textvariable=self.date_format_var,
-                                 values=["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"],
-                                 state="readonly", width=15)
+                                  values=["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"],
+                                  state="readonly", width=15)
         date_combo.pack(side="right")
-        
+
         # Application Behavior
         behavior_frame = ttk.Frame(app_frame)
         behavior_frame.pack(fill="x", pady=(15, 0))
-        
-        behavior_label = ttk.Label(behavior_frame, text="Application Behavior", 
-                                 font=("Segoe UI", 11, "bold"))
+
+        behavior_label = ttk.Label(behavior_frame, text="Application Behavior",
+                                   font=("Segoe UI", 11, "bold"))
         behavior_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Auto-save option
         self.auto_save_var = tk.BooleanVar(value=True)
         auto_save_check = ttk.Checkbutton(behavior_frame, text="Auto-save forms and data",
-                                         variable=self.auto_save_var)
+                                          variable=self.auto_save_var)
         auto_save_check.pack(anchor="w", pady=2)
-        
+
         # Confirm delete option
         self.confirm_delete_var = tk.BooleanVar(value=True)
         confirm_delete_check = ttk.Checkbutton(behavior_frame, text="Confirm before deleting items",
-                                              variable=self.confirm_delete_var)
+                                               variable=self.confirm_delete_var)
         confirm_delete_check.pack(anchor="w", pady=2)
-        
+
         # Show tooltips option
         self.show_tooltips_var = tk.BooleanVar(value=True)
         tooltips_check = ttk.Checkbutton(behavior_frame, text="Show helpful tooltips",
-                                       variable=self.show_tooltips_var)
+                                         variable=self.show_tooltips_var)
         tooltips_check.pack(anchor="w", pady=2)
 
     def create_display_settings_content(self, parent):
         """Create display settings content"""
         display_frame = ttk.Labelframe(parent, text="Display Settings", padding=15)
         display_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Theme Settings
         theme_section = ttk.Frame(display_frame)
         theme_section.pack(fill="x", pady=(0, 15))
-        
-        theme_label = ttk.Label(theme_section, text="Theme Settings", 
-                               font=("Segoe UI", 11, "bold"))
+
+        theme_label = ttk.Label(theme_section, text="Theme Settings",
+                                font=("Segoe UI", 11, "bold"))
         theme_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Application theme
         theme_frame = ttk.Frame(theme_section)
         theme_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(theme_frame, text="Application Theme:").pack(side="left")
         self.theme_var = tk.StringVar(value="litera")
         theme_combo = ttk.Combobox(theme_frame, textvariable=self.theme_var,
-                                  values=["litera", "flatly", "darkly", "superhero", "solar", "cosmo", "minty", "lumen"],
-                                  state="readonly", width=15)
+                                   values=[
+                                       "litera",
+                                       "flatly",
+                                       "darkly",
+                                       "superhero",
+                                       "solar",
+                                       "cosmo",
+                                       "minty",
+                                       "lumen"],
+                                   state="readonly", width=15)
         theme_combo.pack(side="right")
         theme_combo.bind('<<ComboboxSelected>>', self.on_theme_changed)
-        
+
         # Font Settings
         font_section = ttk.Frame(display_frame)
         font_section.pack(fill="x", pady=(0, 15))
-        
-        font_label = ttk.Label(font_section, text="Font Settings", 
-                              font=("Segoe UI", 11, "bold"))
+
+        font_label = ttk.Label(font_section, text="Font Settings",
+                               font=("Segoe UI", 11, "bold"))
         font_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Font size
         font_frame = ttk.Frame(font_section)
         font_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(font_frame, text="Font Size:").pack(side="left")
         self.font_size_var = tk.StringVar(value="10")
         font_combo = ttk.Combobox(font_frame, textvariable=self.font_size_var,
-                                 values=["8", "9", "10", "11", "12", "14", "16"],
-                                 state="readonly", width=15)
+                                  values=["8", "9", "10", "11", "12", "14", "16"],
+                                  state="readonly", width=15)
         font_combo.pack(side="right")
-        
+
         # Font family
         font_family_frame = ttk.Frame(font_section)
         font_family_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(font_family_frame, text="Font Family:").pack(side="left")
         self.font_family_var = tk.StringVar(value="Segoe UI")
         font_family_combo = ttk.Combobox(font_family_frame, textvariable=self.font_family_var,
-                                        values=["Segoe UI", "Arial", "Helvetica", "Times New Roman", "Courier New"],
-                                        state="readonly", width=15)
+                                         values=["Segoe UI", "Arial", "Helvetica", "Times New Roman", "Courier New"],
+                                         state="readonly", width=15)
         font_family_combo.pack(side="right")
-        
+
         # Display Options
         display_section = ttk.Frame(display_frame)
         display_section.pack(fill="x", pady=(0, 15))
-        
-        display_label = ttk.Label(display_section, text="Display Options", 
-                                 font=("Segoe UI", 11, "bold"))
+
+        display_label = ttk.Label(display_section, text="Display Options",
+                                  font=("Segoe UI", 11, "bold"))
         display_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Show tooltips option
         self.display_tooltips_var = tk.BooleanVar(value=True)
         tooltips_check = ttk.Checkbutton(display_section, text="Show helpful tooltips",
-                                        variable=self.display_tooltips_var)
+                                         variable=self.display_tooltips_var)
         tooltips_check.pack(anchor="w", pady=2)
-        
+
         # Show status bar
         self.show_status_bar_var = tk.BooleanVar(value=True)
         status_bar_check = ttk.Checkbutton(display_section, text="Show status bar",
-                                          variable=self.show_status_bar_var)
+                                           variable=self.show_status_bar_var)
         status_bar_check.pack(anchor="w", pady=2)
-        
+
         # Animated transitions
         self.animated_transitions_var = tk.BooleanVar(value=True)
         animations_check = ttk.Checkbutton(display_section, text="Enable animated transitions",
-                                          variable=self.animated_transitions_var)
+                                           variable=self.animated_transitions_var)
         animations_check.pack(anchor="w", pady=2)
-        
+
         # Button Style Options
         button_section = ttk.Frame(display_frame)
         button_section.pack(fill="x", pady=(0, 15))
-        
-        button_label = ttk.Label(button_section, text="Button Style", 
-                                font=("Segoe UI", 11, "bold"))
+
+        button_label = ttk.Label(button_section, text="Button Style",
+                                 font=("Segoe UI", 11, "bold"))
         button_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Button style selection
         self.button_style_var = tk.StringVar(value="icon_text")
-        
-        icon_text_radio = ttk.Radiobutton(button_section, text="Icon + Text", 
-                                         variable=self.button_style_var, value="icon_text")
+
+        icon_text_radio = ttk.Radiobutton(button_section, text="Icon + Text",
+                                          variable=self.button_style_var, value="icon_text")
         icon_text_radio.pack(anchor="w", pady=2)
-        
-        icon_only_radio = ttk.Radiobutton(button_section, text="Icon Only", 
-                                         variable=self.button_style_var, value="icon_only")
+
+        icon_only_radio = ttk.Radiobutton(button_section, text="Icon Only",
+                                          variable=self.button_style_var, value="icon_only")
         icon_only_radio.pack(anchor="w", pady=2)
-        
-        text_only_radio = ttk.Radiobutton(button_section, text="Text Only", 
-                                         variable=self.button_style_var, value="text_only")
+
+        text_only_radio = ttk.Radiobutton(button_section, text="Text Only",
+                                          variable=self.button_style_var, value="text_only")
         text_only_radio.pack(anchor="w", pady=2)
 
     def create_security_settings_content(self, parent):
         """Create security settings content"""
         security_frame = ttk.Labelframe(parent, text="Security Settings", padding=15)
         security_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Security options
         security_grid = ttk.Frame(security_frame)
         security_grid.pack(fill="x")
-        
+
         # Session timeout
         timeout_frame = ttk.Frame(security_grid)
         timeout_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(timeout_frame, text="Session timeout:").pack(side="left")
-        
+
         self.session_timeout_var = tk.StringVar(value="30 minutes")
         timeout_combo = ttk.Combobox(timeout_frame, textvariable=self.session_timeout_var,
-                                    values=["15 minutes", "30 minutes", "1 hour", "2 hours"],
-                                    state="readonly", width=15)
+                                     values=["15 minutes", "30 minutes", "1 hour", "2 hours"],
+                                     state="readonly", width=15)
         timeout_combo.pack(side="right")
-        
+
         # Password requirements
         password_frame = ttk.Frame(security_grid)
         password_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(password_frame, text="Password complexity:").pack(side="left")
-        
+
         self.password_complexity_var = tk.StringVar(value="Medium")
         password_combo = ttk.Combobox(password_frame, textvariable=self.password_complexity_var,
-                                     values=["Low", "Medium", "High", "Very High"],
-                                     state="readonly", width=15)
+                                      values=["Low", "Medium", "High", "Very High"],
+                                      state="readonly", width=15)
         password_combo.pack(side="right")
-        
+
         # Strong password requirement
         strong_password_frame = ttk.Frame(security_grid)
         strong_password_frame.pack(fill="x", pady=5)
-        
+
         self.require_strong_passwords = tk.BooleanVar(value=True)
         ttk.Checkbutton(strong_password_frame, text="Require strong passwords",
-                       variable=self.require_strong_passwords).pack(anchor="w")
-        
+                        variable=self.require_strong_passwords).pack(anchor="w")
+
         # Two-factor authentication
         self.enable_2fa = tk.BooleanVar(value=False)
         ttk.Checkbutton(security_grid, text="Enable two-factor authentication (coming soon)",
-                       variable=self.enable_2fa, state="disabled").pack(anchor="w", pady=5)
+                        variable=self.enable_2fa, state="disabled").pack(anchor="w", pady=5)
 
     def create_backup_settings_content(self, parent):
         """Create backup settings content"""
         backup_frame = ttk.Labelframe(parent, text="Backup Settings", padding=15)
         backup_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Auto Backup Settings
         auto_backup_section = ttk.Frame(backup_frame)
         auto_backup_section.pack(fill="x", pady=(0, 15))
-        
-        auto_backup_label = ttk.Label(auto_backup_section, text="Automatic Backup", 
-                                     font=("Segoe UI", 11, "bold"))
+
+        auto_backup_label = ttk.Label(auto_backup_section, text="Automatic Backup",
+                                      font=("Segoe UI", 11, "bold"))
         auto_backup_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Enable auto backup
         self.backup_auto_enabled_var = tk.BooleanVar(value=True)
         auto_backup_check = ttk.Checkbutton(auto_backup_section, text="Enable automatic backups",
-                                           variable=self.backup_auto_enabled_var)
+                                            variable=self.backup_auto_enabled_var)
         auto_backup_check.pack(anchor="w", pady=2)
-        
+
         # Backup frequency
         freq_frame = ttk.Frame(auto_backup_section)
         freq_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(freq_frame, text="Backup frequency:").pack(side="left")
         self.backup_frequency_var = tk.StringVar(value="Daily")
         freq_combo = ttk.Combobox(freq_frame, textvariable=self.backup_frequency_var,
-                                 values=["Hourly", "Daily", "Weekly", "Monthly"],
-                                 state="readonly", width=15)
+                                  values=["Hourly", "Daily", "Weekly", "Monthly"],
+                                  state="readonly", width=15)
         freq_combo.pack(side="right")
-        
+
         # Backup retention
         retention_frame = ttk.Frame(auto_backup_section)
         retention_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(retention_frame, text="Keep backups for:").pack(side="left")
         self.backup_retention_var = tk.StringVar(value="30 days")
         retention_combo = ttk.Combobox(retention_frame, textvariable=self.backup_retention_var,
-                                      values=["7 days", "30 days", "90 days", "1 year", "Forever"],
-                                      state="readonly", width=15)
+                                       values=["7 days", "30 days", "90 days", "1 year", "Forever"],
+                                       state="readonly", width=15)
         retention_combo.pack(side="right")
-        
+
         # Backup location
         location_frame = ttk.Frame(auto_backup_section)
         location_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(location_frame, text="Backup location:").pack(anchor="w")
         self.backup_location_var = tk.StringVar(value="./backups")
         location_entry = ttk.Entry(location_frame, textvariable=self.backup_location_var)
         location_entry.pack(fill="x", pady=(5, 0))
-        
+
         # Manual Backup
         manual_backup_section = ttk.Frame(backup_frame)
         manual_backup_section.pack(fill="x", pady=(0, 15))
-        
-        manual_backup_label = ttk.Label(manual_backup_section, text="Manual Backup", 
-                                       font=("Segoe UI", 11, "bold"))
+
+        manual_backup_label = ttk.Label(manual_backup_section, text="Manual Backup",
+                                        font=("Segoe UI", 11, "bold"))
         manual_backup_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Backup buttons
         backup_buttons_frame = ttk.Frame(manual_backup_section)
         backup_buttons_frame.pack(fill="x")
-        
+
         backup_now_btn = ttk.Button(backup_buttons_frame, text="Backup Now",
-                                   command=self.backup_now, bootstyle="success")
+                                    command=self.backup_now, bootstyle="success")
         backup_now_btn.pack(side="left", padx=(0, 10))
-        
+
         restore_btn = ttk.Button(backup_buttons_frame, text="Restore from Backup",
-                                command=self.restore_backup, bootstyle="info")
+                                 command=self.restore_backup, bootstyle="info")
         restore_btn.pack(side="left", padx=(0, 10))
-        
+
         cleanup_btn = ttk.Button(backup_buttons_frame, text="Clean Old Backups",
-                                command=self.cleanup_old_backups, bootstyle="warning")
+                                 command=self.cleanup_old_backups, bootstyle="warning")
         cleanup_btn.pack(side="left")
 
     def create_database_settings_content(self, parent):
         """Create database settings content"""
         database_frame = ttk.Labelframe(parent, text="Database Settings", padding=15)
         database_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Database Maintenance
         maintenance_section = ttk.Frame(database_frame)
         maintenance_section.pack(fill="x", pady=(0, 15))
-        
-        maintenance_label = ttk.Label(maintenance_section, text="Database Maintenance", 
-                                     font=("Segoe UI", 11, "bold"))
+
+        maintenance_label = ttk.Label(maintenance_section, text="Database Maintenance",
+                                      font=("Segoe UI", 11, "bold"))
         maintenance_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Auto-optimize
         self.auto_optimize_var = tk.BooleanVar(value=True)
         auto_optimize_check = ttk.Checkbutton(maintenance_section, text="Auto-optimize database weekly",
-                                             variable=self.auto_optimize_var)
+                                              variable=self.auto_optimize_var)
         auto_optimize_check.pack(anchor="w", pady=2)
-        
+
         # Auto-vacuum
         self.auto_vacuum_var = tk.BooleanVar(value=True)
         auto_vacuum_check = ttk.Checkbutton(maintenance_section, text="Auto-vacuum database",
-                                           variable=self.auto_vacuum_var)
+                                            variable=self.auto_vacuum_var)
         auto_vacuum_check.pack(anchor="w", pady=2)
-        
+
         # Database Actions
         actions_section = ttk.Frame(database_frame)
         actions_section.pack(fill="x", pady=(0, 15))
-        
-        actions_label = ttk.Label(actions_section, text="Database Actions", 
-                                 font=("Segoe UI", 11, "bold"))
+
+        actions_label = ttk.Label(actions_section, text="Database Actions",
+                                  font=("Segoe UI", 11, "bold"))
         actions_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Database action buttons
         db_buttons_frame = ttk.Frame(actions_section)
         db_buttons_frame.pack(fill="x")
-        
+
         optimize_btn = ttk.Button(db_buttons_frame, text="Optimize Database",
-                                 command=self.optimize_database, bootstyle="info")
+                                  command=self.optimize_database, bootstyle="info")
         optimize_btn.pack(side="left", padx=(0, 10))
-        
+
         vacuum_btn = ttk.Button(db_buttons_frame, text="Vacuum Database",
-                               command=self.vacuum_database, bootstyle="info")
+                                command=self.vacuum_database, bootstyle="info")
         vacuum_btn.pack(side="left", padx=(0, 10))
-        
+
         repair_btn = ttk.Button(db_buttons_frame, text="Repair Database",
-                               command=self.repair_database, bootstyle="warning")
+                                command=self.repair_database, bootstyle="warning")
         repair_btn.pack(side="left")
-        
+
         # Database Info
         info_section = ttk.Frame(database_frame)
         info_section.pack(fill="x", pady=(0, 15))
-        
-        info_label = ttk.Label(info_section, text="Database Information", 
-                              font=("Segoe UI", 11, "bold"))
+
+        info_label = ttk.Label(info_section, text="Database Information",
+                               font=("Segoe UI", 11, "bold"))
         info_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Database size info
         self.db_size_label = ttk.Label(info_section, text="Database size: Calculating...")
         self.db_size_label.pack(anchor="w", pady=2)
-        
+
         # Last optimization info
         self.last_optimize_label = ttk.Label(info_section, text="Last optimization: Never")
         self.last_optimize_label.pack(anchor="w", pady=2)
-        
+
         # Update database info
         self.update_database_info()
 
@@ -6607,114 +6931,114 @@ class AdminFrame(ResponsiveFrame):
         """Create performance settings content"""
         performance_frame = ttk.Labelframe(parent, text="Performance Settings", padding=15)
         performance_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Cache Settings
         cache_section = ttk.Frame(performance_frame)
         cache_section.pack(fill="x", pady=(0, 15))
-        
-        cache_label = ttk.Label(cache_section, text="Cache Settings", 
-                               font=("Segoe UI", 11, "bold"))
+
+        cache_label = ttk.Label(cache_section, text="Cache Settings",
+                                font=("Segoe UI", 11, "bold"))
         cache_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Cache size
         cache_size_frame = ttk.Frame(cache_section)
         cache_size_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(cache_size_frame, text="Cache size:").pack(side="left")
         self.cache_size_var = tk.StringVar(value="100 MB")
         cache_size_combo = ttk.Combobox(cache_size_frame, textvariable=self.cache_size_var,
-                                       values=["50 MB", "100 MB", "200 MB", "500 MB", "1 GB"],
-                                       state="readonly", width=15)
+                                        values=["50 MB", "100 MB", "200 MB", "500 MB", "1 GB"],
+                                        state="readonly", width=15)
         cache_size_combo.pack(side="right")
-        
+
         # Memory Settings
         memory_section = ttk.Frame(performance_frame)
         memory_section.pack(fill="x", pady=(0, 15))
-        
-        memory_label = ttk.Label(memory_section, text="Memory Settings", 
-                                font=("Segoe UI", 11, "bold"))
+
+        memory_label = ttk.Label(memory_section, text="Memory Settings",
+                                 font=("Segoe UI", 11, "bold"))
         memory_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Memory usage limit
         memory_limit_frame = ttk.Frame(memory_section)
         memory_limit_frame.pack(fill="x", pady=2)
-        
+
         ttk.Label(memory_limit_frame, text="Memory usage limit:").pack(side="left")
         self.memory_limit_var = tk.StringVar(value="512 MB")
         memory_limit_combo = ttk.Combobox(memory_limit_frame, textvariable=self.memory_limit_var,
-                                         values=["256 MB", "512 MB", "1 GB", "2 GB", "4 GB"],
-                                         state="readonly", width=15)
+                                          values=["256 MB", "512 MB", "1 GB", "2 GB", "4 GB"],
+                                          state="readonly", width=15)
         memory_limit_combo.pack(side="right")
-        
+
         # Performance Options
         options_section = ttk.Frame(performance_frame)
         options_section.pack(fill="x", pady=(0, 15))
-        
-        options_label = ttk.Label(options_section, text="Performance Options", 
-                                 font=("Segoe UI", 11, "bold"))
+
+        options_label = ttk.Label(options_section, text="Performance Options",
+                                  font=("Segoe UI", 11, "bold"))
         options_label.pack(anchor="w", pady=(0, 10))
-        
+
         # Enable lazy loading
         self.lazy_loading_var = tk.BooleanVar(value=True)
         lazy_loading_check = ttk.Checkbutton(options_section, text="Enable lazy loading",
-                                            variable=self.lazy_loading_var)
+                                             variable=self.lazy_loading_var)
         lazy_loading_check.pack(anchor="w", pady=2)
-        
+
         # Enable compression
         self.compression_var = tk.BooleanVar(value=True)
         compression_check = ttk.Checkbutton(options_section, text="Enable data compression",
-                                           variable=self.compression_var)
+                                            variable=self.compression_var)
         compression_check.pack(anchor="w", pady=2)
-        
+
         # Parallel processing
         self.parallel_processing_var = tk.BooleanVar(value=True)
         parallel_check = ttk.Checkbutton(options_section, text="Enable parallel processing",
-                                        variable=self.parallel_processing_var)
+                                         variable=self.parallel_processing_var)
         parallel_check.pack(anchor="w", pady=2)
 
     def create_cloud_settings_content(self, parent):
         """Create cloud settings content"""
         cloud_frame = ttk.Labelframe(parent, text="Cloud Integration Settings", padding=15)
         cloud_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Load current cloud settings
         self.load_cloud_settings()
-        
+
         # Provider selection
         provider_frame = ttk.Frame(cloud_frame)
         provider_frame.pack(fill="x", pady=(0, 15))
-        
+
         ttk.Label(provider_frame, text="Default Cloud Provider:").pack(side="left")
-        
+
         self.cloud_provider_var = tk.StringVar(value=self.current_cloud_provider)
         provider_combo = ttk.Combobox(provider_frame, textvariable=self.cloud_provider_var,
-                                     values=["None", "Dropbox", "Google Drive", "OneDrive", "AWS S3"],
-                                     state="readonly", width=15)
+                                      values=["None", "Dropbox", "Google Drive", "OneDrive", "AWS S3"],
+                                      state="readonly", width=15)
         provider_combo.pack(side="right")
         provider_combo.bind('<<ComboboxSelected>>', self.on_provider_changed)
-        
+
         # Provider configuration sections
         self.create_dropbox_config(cloud_frame)
         self.create_google_drive_config(cloud_frame)
         self.create_onedrive_config(cloud_frame)
         self.create_aws_s3_config(cloud_frame)
-        
+
         # Connection test and save buttons
         button_frame = ttk.Frame(cloud_frame)
         button_frame.pack(fill="x", pady=(15, 0))
-        
-        test_button = ttk.Button(button_frame, text="Test Connection", 
-                               command=self.test_cloud_connection)
+
+        test_button = ttk.Button(button_frame, text="Test Connection",
+                                 command=self.test_cloud_connection)
         test_button.pack(side="left", padx=(0, 10))
-        
-        save_button = ttk.Button(button_frame, text="Save Settings", 
-                               command=self.save_cloud_settings)
+
+        save_button = ttk.Button(button_frame, text="Save Settings",
+                                 command=self.save_cloud_settings)
         save_button.pack(side="left")
-        
+
         # Status label
         self.cloud_status_label = ttk.Label(button_frame, text="")
         self.cloud_status_label.pack(side="right")
-        
+
         # Show/hide configuration sections based on current provider
         self.update_cloud_config_visibility()
 
@@ -6722,34 +7046,35 @@ class AdminFrame(ResponsiveFrame):
         """Create advanced settings content"""
         advanced_frame = ttk.Labelframe(parent, text="Advanced Settings", padding=15)
         advanced_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Advanced options
         advanced_grid = ttk.Frame(advanced_frame)
         advanced_grid.pack(fill="x")
-        
+
         # Debug mode
         self.debug_mode = tk.BooleanVar(value=False)
         ttk.Checkbutton(advanced_grid, text="Enable debug logging",
-                       variable=self.debug_mode).pack(anchor="w", pady=2)
-        
+                        variable=self.debug_mode).pack(anchor="w", pady=2)
+
         # Performance monitoring
         self.performance_monitoring = tk.BooleanVar(value=True)
         ttk.Checkbutton(advanced_grid, text="Enable performance monitoring",
-                       variable=self.performance_monitoring).pack(anchor="w", pady=2)
-        
+                        variable=self.performance_monitoring).pack(anchor="w", pady=2)
+
         # Auto-updates
         self.auto_updates = tk.BooleanVar(value=True)
         ttk.Checkbutton(advanced_grid, text="Automatically check for updates",
-                       variable=self.auto_updates).pack(anchor="w", pady=2)
-        
+                        variable=self.auto_updates).pack(anchor="w", pady=2)
+
         # Deleted account recovery
         self.deleted_account_recovery = tk.BooleanVar(value=True)
         ttk.Checkbutton(advanced_grid, text="Enable deleted account recovery (30 days)",
-                       variable=self.deleted_account_recovery).pack(anchor="w", pady=2)
+                        variable=self.deleted_account_recovery).pack(anchor="w", pady=2)
 
     def reset_settings(self):
         """Reset all settings to defaults"""
-        if messagebox.askyesno("Reset Settings", "Are you sure you want to reset all settings to their default values?"):
+        if messagebox.askyesno("Reset Settings",
+                               "Are you sure you want to reset all settings to their default values?"):
             # Reset all variables to defaults
             self.autosave_var.set("5 minutes")
             self.retention_var.set("30 days")
@@ -6765,45 +7090,45 @@ class AdminFrame(ResponsiveFrame):
             self.deleted_account_recovery.set(True)
             self.data_retention_var.set("1 year")
             self.audit_logging.set(True)
-            
+
             messagebox.showinfo("Settings Reset", "All settings have been reset to their default values.")
 
     def create_backup_management(self):
         """Create backup management interface"""
         # Backup status
         self.create_backup_status()
-        
+
         # Backup actions
         self.create_backup_actions()
-        
+
         # Backup history
         self.create_backup_history()
-        
+
         # Restore options
         self.create_restore_options()
 
     def create_backup_status(self):
         """Create backup status section"""
         status_frame = ttk.Labelframe(self.content_frame, text="Backup Status",
-                                     padding=15)
+                                      padding=15)
         status_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Status grid
         status_grid = ttk.Frame(status_frame)
         status_grid.pack(fill="x")
-        
+
         # Configure grid
         for i in range(3):
             status_grid.grid_columnconfigure(i, weight=1)
-        
+
         # Last backup
         last_backup = "2024-01-15 14:30"  # Placeholder
         self.create_mini_stat(status_grid, "Last Backup", last_backup, 0, 0)
-        
+
         # Backup size
         backup_size = "125 MB"  # Placeholder
         self.create_mini_stat(status_grid, "Backup Size", backup_size, 0, 1)
-        
+
         # Backup location
         backup_location = "Local Storage"  # Placeholder
         self.create_mini_stat(status_grid, "Location", backup_location, 0, 2)
@@ -6811,108 +7136,108 @@ class AdminFrame(ResponsiveFrame):
     def create_backup_actions(self):
         """Create backup action buttons"""
         actions_frame = ttk.Labelframe(self.content_frame, text="Backup Actions",
-                                      padding=15)
+                                       padding=15)
         actions_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Action buttons grid
         btn_grid = ttk.Frame(actions_frame)
         btn_grid.pack(fill="x")
-        
+
         # Configure grid
         for i in range(3):
             btn_grid.grid_columnconfigure(i, weight=1)
-        
+
         # Create backup button
-        backup_btn = ttk.Button(btn_grid, text="Create Backup Now", 
-                               command=self.create_backup_now,
-                               bootstyle="success", width=20)
+        backup_btn = ttk.Button(btn_grid, text="Create Backup Now",
+                                command=self.create_backup_now,
+                                bootstyle="success", width=20)
         backup_btn.grid(row=0, column=0, padx=5, pady=5, sticky="ew")
         ToolTip(backup_btn, text="Create an immediate backup of all data")
-        
+
         # Schedule backup button
-        schedule_btn = ttk.Button(btn_grid, text="Schedule Backup", 
-                                 command=self.schedule_backup,
-                                 bootstyle="info-outline", width=20)
+        schedule_btn = ttk.Button(btn_grid, text="Schedule Backup",
+                                  command=self.schedule_backup,
+                                  bootstyle="info-outline", width=20)
         schedule_btn.grid(row=0, column=1, padx=5, pady=5, sticky="ew")
         ToolTip(schedule_btn, text="Set up automatic backup schedule")
-        
+
         # Export backup button
-        export_btn = ttk.Button(btn_grid, text="Export Backup", 
-                               command=self.export_backup,
-                               bootstyle="secondary-outline", width=20)
+        export_btn = ttk.Button(btn_grid, text="Export Backup",
+                                command=self.export_backup,
+                                bootstyle="secondary-outline", width=20)
         export_btn.grid(row=0, column=2, padx=5, pady=5, sticky="ew")
         ToolTip(export_btn, text="Export backup to external location")
 
     def create_backup_history(self):
         """Create backup history section"""
         history_frame = ttk.Labelframe(self.content_frame, text="Backup History",
-                                      padding=15)
+                                       padding=15)
         history_frame.pack(fill="both", expand=True, pady=(0, 20))
-        
+
         # Backup history treeview
         columns = ("date", "size", "type", "status")
         self.backup_tree = ttk.Treeview(history_frame, columns=columns, show="headings",
-                                       height=8)
-        
+                                        height=8)
+
         # Configure columns
         self.backup_tree.heading("date", text="Date & Time")
         self.backup_tree.heading("size", text="Size")
         self.backup_tree.heading("type", text="Type")
         self.backup_tree.heading("status", text="Status")
-        
+
         self.backup_tree.column("date", width=150)
         self.backup_tree.column("size", width=100)
         self.backup_tree.column("type", width=100)
         self.backup_tree.column("status", width=100)
-        
+
         # Scrollbar
         backup_scroll = ttk.Scrollbar(history_frame, orient="vertical",
-                                     command=self.backup_tree.yview)
+                                      command=self.backup_tree.yview)
         self.backup_tree.configure(yscrollcommand=backup_scroll.set)
-        
+
         # Pack treeview
         self.backup_tree.pack(side="left", fill="both", expand=True)
         backup_scroll.pack(side="right", fill="y")
-        
+
         # Load backup history
         self.load_backup_history()
 
     def create_restore_options(self):
         """Create restore options section"""
         restore_frame = ttk.Labelframe(self.content_frame, text="Restore Options",
-                                      padding=15)
+                                       padding=15)
         restore_frame.pack(fill="x")
-        
+
         # Restore instructions
         instruction_text = ("Select a backup from the history above and click 'Restore' to "
-                          "recover your data. Warning: This will replace current data.")
-        
+                            "recover your data. Warning: This will replace current data.")
+
         instruction_label = ttk.Label(restore_frame, text=instruction_text,
-                                     font=("Segoe UI", 10), wraplength=600)
+                                      font=("Segoe UI", 10), wraplength=600)
         instruction_label.pack(pady=(0, 15))
-        
+
         # Restore buttons
         restore_btn_frame = ttk.Frame(restore_frame)
         restore_btn_frame.pack(fill="x")
-        
+
         # Restore selected backup
-        restore_btn = ttk.Button(restore_btn_frame, text="Restore Selected", 
-                                command=self.restore_backup,
-                                bootstyle="warning", width=20)
+        restore_btn = ttk.Button(restore_btn_frame, text="Restore Selected",
+                                 command=self.restore_backup,
+                                 bootstyle="warning", width=20)
         restore_btn.pack(side="left", padx=(0, 10))
         ToolTip(restore_btn, text="Restore the selected backup (WARNING: replaces current data)")
-        
+
         # Import backup from file
-        import_backup_btn = ttk.Button(restore_btn_frame, text="Import Backup File", 
-                                      command=self.import_backup_file,
-                                      bootstyle="info-outline", width=20)
+        import_backup_btn = ttk.Button(restore_btn_frame, text="Import Backup File",
+                                       command=self.import_backup_file,
+                                       bootstyle="info-outline", width=20)
         import_backup_btn.pack(side="left", padx=(0, 10))
         ToolTip(import_backup_btn, text="Import a backup file from external source")
-        
+
         # Delete old backups button
-        delete_backup_btn = ttk.Button(restore_btn_frame, text="Delete Old Backups", 
-                                      command=self.delete_old_backups,
-                                      bootstyle="danger-outline", width=20)
+        delete_backup_btn = ttk.Button(restore_btn_frame, text="Delete Old Backups",
+                                       command=self.delete_old_backups,
+                                       bootstyle="danger-outline", width=20)
         delete_backup_btn.pack(side="left")
         ToolTip(delete_backup_btn, text="Delete old backup files to free up space")
 
@@ -6921,32 +7246,32 @@ class AdminFrame(ResponsiveFrame):
         # Clear existing items
         for item in self.backup_tree.get_children():
             self.backup_tree.delete(item)
-        
+
         # Load actual backup files from backup directory
         backup_history = self.get_actual_backup_history()
-        
+
         if not backup_history:
             # If no backups exist, show a message
             self.backup_tree.insert("", "end", values=("No backups found", "-", "-", "Ready"))
         else:
             for date, size, backup_type, status in backup_history:
                 self.backup_tree.insert("", "end", values=(date, size, backup_type, status))
-    
+
     def get_actual_backup_history(self):
         """Get actual backup files from backup directory"""
         import os
         import glob
         from datetime import datetime
-        
+
         backup_history = []
-        
+
         try:
             # Get backup directory from settings
             backup_dir = self.get_backup_directory()
-            
+
             if not os.path.exists(backup_dir):
                 return backup_history
-            
+
             # Look for backup files (*.db, *.backup, *.sql, *.zip)
             backup_patterns = [
                 os.path.join(backup_dir, "*.db"),
@@ -6956,21 +7281,21 @@ class AdminFrame(ResponsiveFrame):
                 os.path.join(backup_dir, "backup_*.db"),
                 os.path.join(backup_dir, "*_backup.db"),
             ]
-            
+
             backup_files = []
             for pattern in backup_patterns:
                 backup_files.extend(glob.glob(pattern))
-            
+
             # Sort by modification time (newest first)
             backup_files.sort(key=lambda x: os.path.getmtime(x), reverse=True)
-            
+
             for file_path in backup_files:
                 try:
                     # Get file stats
                     stat = os.stat(file_path)
                     file_size = stat.st_size
                     mod_time = datetime.fromtimestamp(stat.st_mtime)
-                    
+
                     # Format file size
                     if file_size < 1024:
                         size_str = f"{file_size} B"
@@ -6978,10 +7303,10 @@ class AdminFrame(ResponsiveFrame):
                         size_str = f"{file_size / 1024:.1f} KB"
                     else:
                         size_str = f"{file_size / (1024 * 1024):.1f} MB"
-                    
+
                     # Format date
                     date_str = mod_time.strftime("%Y-%m-%d %H:%M:%S")
-                    
+
                     # Determine backup type
                     file_name = os.path.basename(file_path).lower()
                     if "full" in file_name or file_name.endswith(".db"):
@@ -6990,25 +7315,25 @@ class AdminFrame(ResponsiveFrame):
                         backup_type = "Incremental"
                     else:
                         backup_type = "Auto"
-                    
+
                     backup_history.append((date_str, size_str, backup_type, "Completed"))
-                    
+
                 except Exception as e:
                     print(f"Error processing backup file {file_path}: {e}")
                     continue
-                    
+
         except Exception as e:
             print(f"Error loading backup history: {e}")
-            
+
         return backup_history
-    
+
     def get_backup_directory(self):
         """Get backup directory from settings"""
         try:
             # Try to load from settings file
             if hasattr(self, 'backup_location_var') and self.backup_location_var.get():
                 return self.backup_location_var.get()
-            
+
             # Try to load from admin_settings.json
             import json
             try:
@@ -7019,13 +7344,13 @@ class AdminFrame(ResponsiveFrame):
                         return backup_dir
             except Exception:
                 pass
-            
+
             # Default backup directory
             default_backup_dir = os.path.join(os.getcwd(), "backups")
             if not os.path.exists(default_backup_dir):
                 os.makedirs(default_backup_dir, exist_ok=True)
             return default_backup_dir
-            
+
         except Exception as e:
             print(f"Error getting backup directory: {e}")
             return os.path.join(os.getcwd(), "backups")
@@ -7037,32 +7362,32 @@ class AdminFrame(ResponsiveFrame):
                 # Create backup
                 backup_result = self.perform_backup()
                 if backup_result:
-                    messagebox.showinfo("Backup Complete", 
-                                      f"Backup created successfully!\n\nLocation: {backup_result}")
+                    messagebox.showinfo("Backup Complete",
+                                        f"Backup created successfully!\n\nLocation: {backup_result}")
                     # Reload backup history to show new backup
                     self.load_backup_history()
                 else:
                     messagebox.showerror("Backup Failed", "Failed to create backup. Please check logs for details.")
             except Exception as e:
                 messagebox.showerror("Backup Error", f"Error creating backup: {str(e)}")
-    
+
     def perform_backup(self):
         """Perform the actual backup operation"""
         import shutil
         from datetime import datetime
-        
+
         try:
             # Get backup directory
             backup_dir = self.get_backup_directory()
-            
+
             # Create backup filename with timestamp
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             backup_filename = f"cashbook_backup_{timestamp}.db"
             backup_path = os.path.join(backup_dir, backup_filename)
-            
+
             # Find all database files to backup
             db_files = []
-            
+
             # Main databases
             if os.path.exists("users.db"):
                 db_files.append(("users.db", "users_backup.db"))
@@ -7070,34 +7395,34 @@ class AdminFrame(ResponsiveFrame):
                 db_files.append(("company.db", "company_backup.db"))
             if os.path.exists("settings.db"):
                 db_files.append(("settings.db", "settings_backup.db"))
-            
+
             # Company-specific databases
             import glob
             company_dbs = glob.glob("*.db")
             for db_file in company_dbs:
                 if db_file not in ["users.db", "company.db", "settings.db"]:
                     db_files.append((db_file, f"company_{db_file}"))
-            
+
             if not db_files:
                 print("No database files found to backup")
                 return None
-            
+
             # Create a combined backup
             combined_backup_path = os.path.join(backup_dir, f"full_backup_{timestamp}.zip")
-            
+
             import zipfile
             with zipfile.ZipFile(combined_backup_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
                 for source_file, archive_name in db_files:
                     if os.path.exists(source_file):
                         zipf.write(source_file, archive_name)
-                
+
                 # Also backup admin settings
                 if os.path.exists("admin_settings.json"):
                     zipf.write("admin_settings.json", "admin_settings.json")
-            
+
             print(f"Backup created: {combined_backup_path}")
             return combined_backup_path
-            
+
         except Exception as e:
             print(f"Error creating backup: {e}")
             return None
@@ -7117,32 +7442,32 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a backup to restore.")
             return
-        
-        if messagebox.askyesno("Confirm Restore", 
-                              "WARNING: This will replace all current data with the selected backup. "
-                              "This action cannot be undone. Continue?"):
+
+        if messagebox.askyesno("Confirm Restore",
+                               "WARNING: This will replace all current data with the selected backup. "
+                               "This action cannot be undone. Continue?"):
             # Show restore progress
             messagebox.showinfo("Restore Started", "Backup restore has started. Please wait...")
 
     def import_backup_file(self):
         """Import backup from file"""
         from tkinter import filedialog
-        
+
         filename = filedialog.askopenfilename(
             title="Select Backup File",
             filetypes=[("Backup files", "*.backup"), ("All files", "*.*")]
         )
-        
+
         if filename:
             if messagebox.askyesno("Import Backup", f"Import backup from {filename}?"):
                 messagebox.showinfo("Import Started", "Backup import has started. Please wait...")
-    
+
     def delete_old_backups(self):
         """Delete old backup files to free up space"""
         # Create backup deletion dialog
         delete_dialog = BackupDeletionDialog(self)
         delete_dialog.show()
-        
+
         # Refresh backup history if deletions were made
         if hasattr(delete_dialog, 'deletions_made') and delete_dialog.deletions_made:
             self.load_backup_history()
@@ -7151,171 +7476,171 @@ class AdminFrame(ResponsiveFrame):
         """Create help and support interface"""
         # Quick help section
         self.create_quick_help()
-        
+
         # Documentation section
         self.create_documentation()
-        
+
         # Support resources
         self.create_support_resources()
-        
+
         # System information
         self.create_system_info()
 
     def create_quick_help(self):
         """Create quick help section"""
         help_frame = ttk.Labelframe(self.content_frame, text="Quick Help",
-                                   padding=15)
+                                    padding=15)
         help_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Help topics grid
         help_grid = ttk.Frame(help_frame)
         help_grid.pack(fill="x")
-        
+
         # Configure grid
         for i in range(3):
             help_grid.grid_columnconfigure(i, weight=1)
-        
+
         # Common help topics
         self.create_help_card(help_grid, "User Management",
-                             "Learn how to add, edit, and manage user accounts",
-                             lambda: self.show_help_topic("users"), 0, 0)
+                              "Learn how to add, edit, and manage user accounts",
+                              lambda: self.show_help_topic("users"), 0, 0)
 
         self.create_help_card(help_grid, "Company Setup",
-                             "Step-by-step guide to create and configure companies",
-                             lambda: self.show_help_topic("companies"), 0, 1)
+                              "Step-by-step guide to create and configure companies",
+                              lambda: self.show_help_topic("companies"), 0, 1)
 
         self.create_help_card(help_grid, "Data Backup",
-                             "How to backup and restore your important data",
-                             lambda: self.show_help_topic("backup"), 0, 2)
+                              "How to backup and restore your important data",
+                              lambda: self.show_help_topic("backup"), 0, 2)
 
     def create_help_card(self, parent, title, description, command, row, col):
         """Create a help topic card"""
         card_frame = ttk.Frame(parent, style="Card.TFrame")
         card_frame.grid(row=row, column=col, padx=5, pady=5, sticky="ew")
-        
+
         # Help button
         help_btn = ttk.Button(card_frame, text=title, command=command,
-                             bootstyle="info-outline", width=20)
+                              bootstyle="info-outline", width=20)
         help_btn.pack(pady=(10, 5))
-        
+
         # Description
-        desc_label = ttk.Label(card_frame, text=description, 
-                              font=("Segoe UI", 9), bootstyle="secondary",
-                              wraplength=150)
+        desc_label = ttk.Label(card_frame, text=description,
+                               font=("Segoe UI", 9), bootstyle="secondary",
+                               wraplength=150)
         desc_label.pack(pady=(0, 10))
-        
+
         ToolTip(help_btn, text=description)
 
     def create_documentation(self):
         """Create documentation section"""
         docs_frame = ttk.Labelframe(self.content_frame, text="Documentation",
-                                   padding=15)
+                                    padding=15)
         docs_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Documentation links
         docs_grid = ttk.Frame(docs_frame)
         docs_grid.pack(fill="x")
-        
+
         # User guide button
-        user_guide_btn = ttk.Button(docs_grid, text="User Guide", 
-                                   command=self.open_user_guide,
-                                   bootstyle="primary-outline", width=15)
+        user_guide_btn = ttk.Button(docs_grid, text="User Guide",
+                                    command=self.open_user_guide,
+                                    bootstyle="primary-outline", width=15)
         user_guide_btn.pack(side="left", padx=(0, 10))
         ToolTip(user_guide_btn, text="Complete user guide and manual")
-        
+
         # Admin guide button
-        admin_guide_btn = ttk.Button(docs_grid, text="Admin Guide", 
-                                    command=self.open_admin_guide,
-                                    bootstyle="secondary-outline", width=15)
+        admin_guide_btn = ttk.Button(docs_grid, text="Admin Guide",
+                                     command=self.open_admin_guide,
+                                     bootstyle="secondary-outline", width=15)
         admin_guide_btn.pack(side="left", padx=(0, 10))
         ToolTip(admin_guide_btn, text="Administrator's guide and best practices")
-        
+
         # FAQ button
-        faq_btn = ttk.Button(docs_grid, text="FAQ", 
-                            command=self.open_faq,
-                            bootstyle="info-outline", width=15)
+        faq_btn = ttk.Button(docs_grid, text="FAQ",
+                             command=self.open_faq,
+                             bootstyle="info-outline", width=15)
         faq_btn.pack(side="left")
         ToolTip(faq_btn, text="Frequently asked questions")
 
     def create_support_resources(self):
         """Create support resources section"""
         support_frame = ttk.Labelframe(self.content_frame, text="Support Resources",
-                                      padding=15)
+                                       padding=15)
         support_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Support options
         support_grid = ttk.Frame(support_frame)
         support_grid.pack(fill="x")
-        
+
         # Contact support button
-        contact_btn = ttk.Button(support_grid, text="Contact Support", 
-                                command=self.contact_support,
-                                bootstyle="success-outline", width=18)
+        contact_btn = ttk.Button(support_grid, text="Contact Support",
+                                 command=self.contact_support,
+                                 bootstyle="success-outline", width=18)
         contact_btn.pack(side="left", padx=(0, 10))
         ToolTip(contact_btn, text="Get help from our support team")
-        
+
         # Report bug button
-        bug_btn = ttk.Button(support_grid, text="Report Bug", 
-                            command=self.report_bug,
-                            bootstyle="warning-outline", width=15)
+        bug_btn = ttk.Button(support_grid, text="Report Bug",
+                             command=self.report_bug,
+                             bootstyle="warning-outline", width=15)
         bug_btn.pack(side="left", padx=(0, 10))
         ToolTip(bug_btn, text="Report a bug or issue")
-        
+
         # Feature request button
-        feature_btn = ttk.Button(support_grid, text="Request Feature", 
-                               command=self.request_feature,
-                               bootstyle="info-outline", width=18)
+        feature_btn = ttk.Button(support_grid, text="Request Feature",
+                                 command=self.request_feature,
+                                 bootstyle="info-outline", width=18)
         feature_btn.pack(side="left")
         ToolTip(feature_btn, text="Suggest a new feature")
 
     def create_system_info(self):
         """Create system information section"""
         info_frame = ttk.Labelframe(self.content_frame, text="System Information",
-                                   padding=15)
+                                    padding=15)
         info_frame.pack(fill="x")
-        
+
         # System info grid
         info_grid = ttk.Frame(info_frame)
         info_grid.pack(fill="x")
-        
+
         # Get version info
         try:
             from version_info import VersionInfo
             app_version = f"{VersionInfo.get_version_string()} ({VersionInfo.get_build_info()['build_date']})"
         except Exception:
             app_version = "2.5.0"
-        
+
         # Version information
         version_frame = ttk.Frame(info_grid)
         version_frame.pack(fill="x", pady=2)
-        
-        ttk.Label(version_frame, text="Application Version:", 
-                 font=("Segoe UI", 10, "bold")).pack(side="left")
+
+        ttk.Label(version_frame, text="Application Version:",
+                  font=("Segoe UI", 10, "bold")).pack(side="left")
         ttk.Label(version_frame, text=app_version).pack(side="right")
-        
+
         # Database version
         db_frame = ttk.Frame(info_grid)
         db_frame.pack(fill="x", pady=2)
-        
-        ttk.Label(db_frame, text="Database Version:", 
-                 font=("Segoe UI", 10, "bold")).pack(side="left")
+
+        ttk.Label(db_frame, text="Database Version:",
+                  font=("Segoe UI", 10, "bold")).pack(side="left")
         ttk.Label(db_frame, text="SQLite 3.x").pack(side="right")
-        
+
         # Python version
         python_frame = ttk.Frame(info_grid)
         python_frame.pack(fill="x", pady=2)
-        
-        ttk.Label(python_frame, text="Python Version:", 
-                 font=("Segoe UI", 10, "bold")).pack(side="left")
+
+        ttk.Label(python_frame, text="Python Version:",
+                  font=("Segoe UI", 10, "bold")).pack(side="left")
         ttk.Label(python_frame, text=f"{sys.version.split()[0]}").pack(side="right")
-        
+
         # Export logs button
         export_logs_frame = ttk.Frame(info_frame)
         export_logs_frame.pack(fill="x", pady=(15, 0))
-        
-        export_logs_btn = ttk.Button(export_logs_frame, text="Export System Logs", 
-                                    command=self.export_system_logs,
-                                    bootstyle="secondary-outline", width=20)
+
+        export_logs_btn = ttk.Button(export_logs_frame, text="Export System Logs",
+                                     command=self.export_system_logs,
+                                     bootstyle="secondary-outline", width=20)
         export_logs_btn.pack()
         ToolTip(export_logs_btn, text="Export system logs for troubleshooting")
 
@@ -7323,70 +7648,70 @@ class AdminFrame(ResponsiveFrame):
         """Show help for specific topic"""
         help_content = {
             "users": ("User Management Help",
-                     "To add a new user:\n"
-                     "1. Click 'Add New User' button\n"
-                     "2. Enter username and password\n"
-                     "3. Select user role (User or Admin)\n"
-                     "4. Click 'Create User'\n\n"
-                     "To edit an existing user:\n"
-                     "1. Double-click on the user in the list\n"
-                     "2. Modify the information\n"
-                     "3. Save changes"),
-            
+                      "To add a new user:\n"
+                      "1. Click 'Add New User' button\n"
+                      "2. Enter username and password\n"
+                      "3. Select user role (User or Admin)\n"
+                      "4. Click 'Create User'\n\n"
+                      "To edit an existing user:\n"
+                      "1. Double-click on the user in the list\n"
+                      "2. Modify the information\n"
+                      "3. Save changes"),
+
             "companies": ("Company Setup Help",
-                         "To create a new company:\n"
-                         "1. Click 'Create New Company' button\n"
-                         "2. Enter company name and details\n"
-                         "3. Choose database location\n"
-                         "4. Click 'Create Company'\n\n"
-                         "Company databases are stored separately\n"
-                         "for data isolation and security."),
-            
+                          "To create a new company:\n"
+                          "1. Click 'Create New Company' button\n"
+                          "2. Enter company name and details\n"
+                          "3. Choose database location\n"
+                          "4. Click 'Create Company'\n\n"
+                          "Company databases are stored separately\n"
+                          "for data isolation and security."),
+
             "backup": ("Data Backup Help",
-                      "To create a backup:\n"
-                      "1. Go to Backup section\n"
-                      "2. Click 'Create Backup Now'\n"
-                      "3. Wait for completion\n\n"
-                      "To restore from backup:\n"
-                      "1. Select backup from history\n"
-                      "2. Click 'Restore Selected'\n"
-                      "3. Confirm the action\n\n"
-                      "Note: Restore will replace current data!")
+                       "To create a backup:\n"
+                       "1. Go to Backup section\n"
+                       "2. Click 'Create Backup Now'\n"
+                       "3. Wait for completion\n\n"
+                       "To restore from backup:\n"
+                       "1. Select backup from history\n"
+                       "2. Click 'Restore Selected'\n"
+                       "3. Confirm the action\n\n"
+                       "Note: Restore will replace current data!")
         }
-        
+
         title, content = help_content.get(topic, ("Help", "No help available for this topic."))
-        
+
         # Create help dialog
         help_dialog = tk.Toplevel(self)
         help_dialog.title(title)
         help_dialog.geometry("600x450")
         help_dialog.resizable(True, True)
-        
+
         # Center the dialog
         help_dialog.transient(self)
         help_dialog.grab_set()
-        
+
         # Main frame
         main_frame = ttk.Frame(help_dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
-        title_label = ttk.Label(main_frame, text=title, 
-                               font=("Segoe UI", 14, "bold"))
+        title_label = ttk.Label(main_frame, text=title,
+                                font=("Segoe UI", 14, "bold"))
         title_label.pack(pady=(0, 15))
-        
+
         # Help content
-        help_text = scrolledtext.ScrolledText(main_frame, wrap=tk.WORD, 
-                                             font=("Segoe UI", 11), 
-                                             height=18, width=60)
+        help_text = scrolledtext.ScrolledText(main_frame, wrap=tk.WORD,
+                                              font=("Segoe UI", 11),
+                                              height=18, width=60)
         help_text.pack(fill="both", expand=True, pady=(0, 15))
         help_text.insert("1.0", content)
         help_text.configure(state="disabled")
-        
+
         # Close button
-        close_btn = ttk.Button(main_frame, text="Close", 
-                              command=help_dialog.destroy,
-                              bootstyle="primary")
+        close_btn = ttk.Button(main_frame, text="Close",
+                               command=help_dialog.destroy,
+                               bootstyle="primary")
         close_btn.pack(pady=(0, 0))
 
     def open_user_guide(self):
@@ -7416,13 +7741,13 @@ class AdminFrame(ResponsiveFrame):
     def export_system_logs(self):
         """Export system logs"""
         from tkinter import filedialog
-        
+
         filename = filedialog.asksaveasfilename(
             title="Export System Logs",
             defaultextension=".log",
             filetypes=[("Log files", "*.log"), ("Text files", "*.txt"), ("All files", "*.*")]
         )
-        
+
         if filename:
             messagebox.showinfo("Export Complete", f"System logs exported to {filename}")
 
@@ -7438,7 +7763,7 @@ class AdminFrame(ResponsiveFrame):
         selection = self.user_tree.selection()
         if not selection:
             return
-        
+
         # Create context menu
         context_menu = tk.Menu(self, tearoff=0)
         context_menu.add_command(label="Edit User", command=self.edit_selected_user)
@@ -7446,7 +7771,7 @@ class AdminFrame(ResponsiveFrame):
         context_menu.add_separator()
         context_menu.add_command(label="Reset Password", command=self.reset_user_password)
         context_menu.add_command(label="Change Role", command=self.change_user_role)
-        
+
         # Show context menu
         try:
             context_menu.tk_popup(event.x_root, event.y_root)
@@ -7459,15 +7784,15 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a user to edit.")
             return
-        
+
         # Get selected user data
         item = self.user_tree.item(selection[0])
         username = item['values'][0]
-        
+
         # Open edit dialog
         dialog = UserEditDialog(self, self.db, username)
         dialog.show()
-        
+
         if dialog.result:
             self.load_users()
 
@@ -7477,14 +7802,14 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a user to delete.")
             return
-        
+
         # Get selected user data
         item = self.user_tree.item(selection[0])
         username = item['values'][0]
-        
+
         # Confirm deletion
         if messagebox.askyesno("Confirm Deletion",
-                              f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
+                               f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
             try:
                 users = self.db.get_all_users()
                 user = next((u for u in users if u['username'] == username), None)
@@ -7511,8 +7836,8 @@ class AdminFrame(ResponsiveFrame):
 
         # Get new password
         new_password = simpledialog.askstring("Reset Password",
-                                            f"Enter new password for user '{username}':",
-                                            show='*')
+                                              f"Enter new password for user '{username}':",
+                                              show='*')
 
         if new_password:
             try:
@@ -7532,16 +7857,16 @@ class AdminFrame(ResponsiveFrame):
         if not selection:
             messagebox.showwarning("No Selection", "Please select a user to change role.")
             return
-        
+
         # Get selected user data
         item = self.user_tree.item(selection[0])
         username = item['values'][0]
         current_role = item['values'][1].lower()
-        
+
         # Create role selection dialog
         dialog = UserRoleDialog(self, username, current_role)
         dialog.show()
-        
+
         if dialog.result:
             self.load_users()
 
@@ -7628,7 +7953,7 @@ class CurrencyManagementDialog:
 
         # Title
         title_label = ttk.Label(main_frame, text="Currency Management",
-                               font=("Segoe UI", 16, "bold"))
+                                font=("Segoe UI", 16, "bold"))
         title_label.pack(anchor="w", pady=(0, 20))
 
         # Toolbar
@@ -7636,19 +7961,19 @@ class CurrencyManagementDialog:
         toolbar_frame.pack(fill="x", pady=(0, 10))
 
         add_btn = ttk.Button(toolbar_frame, text="Add Currency",
-                            command=self.add_currency, bootstyle=SUCCESS)
+                             command=self.add_currency, bootstyle=SUCCESS)
         add_btn.pack(side="left", padx=(0, 10))
 
         edit_btn = ttk.Button(toolbar_frame, text="Edit Currency",
-                             command=self.edit_currency, bootstyle=INFO)
+                              command=self.edit_currency, bootstyle=INFO)
         edit_btn.pack(side="left", padx=(0, 10))
 
         delete_btn = ttk.Button(toolbar_frame, text="Delete Currency",
-                               command=self.delete_currency, bootstyle=DANGER)
+                                command=self.delete_currency, bootstyle=DANGER)
         delete_btn.pack(side="left", padx=(0, 10))
 
         refresh_btn = ttk.Button(toolbar_frame, text="Refresh",
-                                command=self.load_currencies, bootstyle=SECONDARY)
+                                 command=self.load_currencies, bootstyle=SECONDARY)
         refresh_btn.pack(side="right")
 
         # Currency list
@@ -7685,7 +8010,7 @@ class CurrencyManagementDialog:
 
         # Close button
         close_btn = ttk.Button(main_frame, text="Close",
-                              command=self.dialog.destroy, bootstyle=SECONDARY)
+                               command=self.dialog.destroy, bootstyle=SECONDARY)
         close_btn.pack(pady=(10, 0))
 
     def load_currencies(self):
@@ -7758,8 +8083,8 @@ class CurrencyManagementDialog:
 
         # Confirm deletion
         if messagebox.askyesno("Confirm Delete",
-                              f"Are you sure you want to delete the currency '{currency_code} - {currency_name}'?\n\n"
-                              "This will deactivate the currency but preserve historical data."):
+                               f"Are you sure you want to delete the currency '{currency_code} - {currency_name}'?\n\n"
+                               "This will deactivate the currency but preserve historical data."):
 
             # Find currency ID
             currency_id = None
@@ -7905,7 +8230,8 @@ class CurrencyEditDialog:
                 self.result = True
                 self.dialog.destroy()
             else:
-                messagebox.showerror("Error", f"Failed to {action.replace('ed', '')} currency. Currency code may already exist.")
+                messagebox.showerror(
+                    "Error", f"Failed to {action.replace('ed', '')} currency. Currency code may already exist.")
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save currency: {str(e)}")
@@ -7913,12 +8239,12 @@ class CurrencyEditDialog:
 
 class UserWizardDialog:
     """Simplified user creation wizard"""
-    
+
     def __init__(self, parent, db):
         self.parent = parent
         self.db = db
         self.result = None
-        
+
     def show(self):
         """Show the user creation dialog"""
         # Create dialog window
@@ -7926,28 +8252,28 @@ class UserWizardDialog:
         self.dialog.title("Add New User")
         self.dialog.geometry("550x520")
         self.dialog.resizable(False, False)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Create form
         self.create_form()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def create_form(self):
         """Create user form"""
         main_frame = ttk.Frame(self.dialog, padding=25)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
         title_label = ttk.Label(main_frame, text="Create New User Account")
         title_label.pack(pady=(0, 25))
@@ -7981,48 +8307,48 @@ class UserWizardDialog:
         ttk.Label(role_frame, text="Role:").pack(anchor="w")
         self.role_var = tk.StringVar(value="user")
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                 values=["user", "admin"], state="readonly")
+                                  values=["user", "admin"], state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
-        
+
         # Buttons section with better visibility - always at bottom
         button_section = ttk.Frame(main_frame)
         button_section.pack(side="bottom", fill="x", pady=(20, 10))
-        
+
         # Button container with background
         button_container = ttk.Frame(button_section, padding=15)
         button_container.pack(fill="x")
-        
+
         # Button frame
         button_frame = ttk.Frame(button_container)
         button_frame.pack(fill="x")
-        
+
         # Add spacer
         spacer = ttk.Frame(button_frame)
         spacer.pack(side="left", fill="x", expand=True)
-        
-        cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary",
-                               width=12)
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
+                                command=self.cancel, bootstyle="secondary",
+                                width=12)
         cancel_btn.pack(side="right", padx=(15, 0), pady=5)
-        
-        create_btn = ttk.Button(button_frame, text="Create User", 
-                               command=self.create_user, bootstyle="success",
-                               width=12)
+
+        create_btn = ttk.Button(button_frame, text="Create User",
+                                command=self.create_user, bootstyle="success",
+                                width=12)
         create_btn.pack(side="right", pady=5)
-        
+
         # Focus on username
         username_entry.focus()
-    
+
     def create_user(self):
         """Create the user"""
         username = self.username_var.get().strip()
         password = self.password_var.get().strip()
         role = self.role_var.get()
-        
+
         if not username or not password:
             messagebox.showerror("Error", "Please fill in all fields")
             return
-        
+
         try:
             self.db.add_user(username, password, role)
             self.result = True
@@ -8032,7 +8358,7 @@ class UserWizardDialog:
             messagebox.showerror("Error", str(e))
         except Exception as e:
             messagebox.showerror("Error", f"Failed to create user: {str(e)}")
-    
+
     def cancel(self):
         """Cancel dialog"""
         self.result = None
@@ -8055,7 +8381,7 @@ class CompanyWizardDialog:
         self.description_var = tk.StringVar()
         self.category_var = tk.StringVar()
         self.currency_var = tk.StringVar(value="NZD")
-        
+
     def show(self):
         """Show the company creation dialog"""
         # Create dialog window
@@ -8064,37 +8390,37 @@ class CompanyWizardDialog:
         self.dialog.geometry("650x850")
         self.dialog.resizable(True, True)
         self.dialog.minsize(600, 800)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Create form
         self.create_form()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def create_form(self):
         """Create company form"""
         main_frame = ttk.Frame(self.dialog, padding=25)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
-        title_label = ttk.Label(main_frame, text="Create New Company Database", 
-                               font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(main_frame, text="Create New Company Database",
+                                font=("Segoe UI", 16, "bold"))
         title_label.pack(pady=(0, 25))
-        
+
         # Form fields in a card
         form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
         form_card.pack(fill="x", pady=(0, 20))
-        
+
         # Company name
         name_frame = ttk.Frame(form_card)
         name_frame.pack(fill="x", pady=(0, 15))
@@ -8147,7 +8473,7 @@ class CompanyWizardDialog:
         ttk.Label(category_frame, text="Category (Optional):").pack(anchor="w")
         self.category_var = tk.StringVar()
         self.category_combo = ttk.Combobox(category_frame, textvariable=self.category_var,
-                                          state="readonly")
+                                           state="readonly")
         self.category_combo.pack(fill="x", pady=(5, 0))
 
         # Load categories
@@ -8162,7 +8488,7 @@ class CompanyWizardDialog:
         if not hasattr(self, 'currency_var'):
             self.currency_var = tk.StringVar(value="NZD - New Zealand Dollar ($)")
         self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
-                                          state="readonly")
+                                           state="readonly")
         self.currency_combo.pack(fill="x", pady=(5, 0))
 
         # Load currencies
@@ -8189,15 +8515,15 @@ class CompanyWizardDialog:
         spacer.pack(side="left", fill="x", expand=True)
 
         cancel_btn = ttk.Button(button_frame, text="Cancel",
-                               command=self.cancel, bootstyle="secondary",
-                               width=15)
+                                command=self.cancel, bootstyle="secondary",
+                                width=15)
         cancel_btn.pack(side="right", padx=(15, 0), pady=5)
 
         create_btn = ttk.Button(button_frame, text="Create Company",
-                               command=self.create_company, bootstyle="success",
-                               width=15)
+                                command=self.create_company, bootstyle="success",
+                                width=15)
         create_btn.pack(side="right", pady=5)
-        
+
         # Focus on company name
         company_entry.focus()
 
@@ -8233,7 +8559,11 @@ class CompanyWizardDialog:
         except Exception as e:
             print(f"Error loading currencies: {e}")
             # Fallback to basic currencies with NZD first
-            self.currency_combo['values'] = ["NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
+            self.currency_combo['values'] = [
+                "NZD - New Zealand Dollar ($)",
+                "USD - US Dollar ($)",
+                "EUR - Euro (€)",
+                "GBP - British Pound (£)"]
             self.currency_var.set("NZD - New Zealand Dollar ($)")
 
     def load_categories(self):
@@ -8257,7 +8587,7 @@ class CompanyWizardDialog:
             # Only show empty option if no categories exist
             self.category_combo['values'] = [""]
             self.category_var.set("")
-    
+
     def create_company(self):
         """Create the company with progress indication"""
         company_name = self.company_name_var.get().strip()
@@ -8304,14 +8634,14 @@ class CompanyWizardDialog:
         main_frame.pack(fill="both", expand=True)
 
         ttk.Label(main_frame, text="Creating company database...",
-                 font=("Segoe UI", 12)).pack(pady=(0, 15))
+                  font=("Segoe UI", 12)).pack(pady=(0, 15))
 
         progress_bar = ttk.Progressbar(main_frame, mode='indeterminate')
         progress_bar.pack(fill="x", pady=(0, 15))
         progress_bar.start()
 
         status_label = ttk.Label(main_frame, text="Initializing...",
-                                font=("Segoe UI", 10), foreground="#666666")
+                                 font=("Segoe UI", 10), foreground="#666666")
         status_label.pack()
 
         progress_dialog.progress_bar = progress_bar
@@ -8320,7 +8650,7 @@ class CompanyWizardDialog:
         return progress_dialog
 
     def _create_company_async(self, progress_dialog, company_name, phone, email,
-                             trd_no, description, category_name, currency_code):
+                              trd_no, description, category_name, currency_code):
         """Create company asynchronously with progress updates"""
         try:
             # Update progress
@@ -8388,16 +8718,16 @@ class CompanyWizardDialog:
             # Update metadata with additional info
             if phone:
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                              ("company_phone", phone))
+                               ("company_phone", phone))
             if email:
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                              ("company_email", email))
+                               ("company_email", email))
             if trd_no:
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                              ("company_trd_no", trd_no))
+                               ("company_trd_no", trd_no))
             if description:
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                              ("company_description", description))
+                               ("company_description", description))
 
             # Update progress
             progress_dialog.status_label.config(text="Setting up currency...")
@@ -8405,7 +8735,7 @@ class CompanyWizardDialog:
 
             # Set company currency directly in the same connection to avoid database lock
             cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                          ("currency_code", currency_code))
+                           ("currency_code", currency_code))
 
             conn.commit()
             conn.close()
@@ -8464,7 +8794,7 @@ class CompanyWizardDialog:
         except Exception as e:
             progress_dialog.destroy()
             messagebox.showerror("Error", f"Failed to create company: {str(e)}")
-    
+
     def cancel(self):
         """Cancel dialog"""
         self.result = None
@@ -8473,10 +8803,10 @@ class CompanyWizardDialog:
 
 class BackupProgressDialog:
     """Progress dialog for backup operations"""
-    
+
     def __init__(self, parent):
         self.parent = parent
-        
+
     def show(self):
         """Show the backup progress dialog"""
         # Create dialog window
@@ -8484,49 +8814,49 @@ class BackupProgressDialog:
         self.dialog.title("Creating Backup")
         self.dialog.geometry("400x200")
         self.dialog.resizable(False, False)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Create progress interface
         self.create_progress_interface()
-        
+
         # Start backup simulation
         self.start_backup()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def create_progress_interface(self):
         """Create progress interface"""
         main_frame = ttk.Frame(self.dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
-        title_label = ttk.Label(main_frame, text="Creating System Backup", 
-                               font=("Segoe UI", 14, "bold"))
+        title_label = ttk.Label(main_frame, text="Creating System Backup",
+                                font=("Segoe UI", 14, "bold"))
         title_label.pack(pady=(0, 20))
-        
+
         # Progress bar
         self.progress = ttk.Progressbar(main_frame, mode="determinate", length=300)
         self.progress.pack(pady=(0, 10))
-        
+
         # Status label
         self.status_label = ttk.Label(main_frame, text="Initializing backup...")
         self.status_label.pack(pady=(0, 20))
-        
+
         # Cancel button
-        self.cancel_btn = ttk.Button(main_frame, text="Cancel", 
-                                    command=self.cancel_backup, bootstyle="secondary")
+        self.cancel_btn = ttk.Button(main_frame, text="Cancel",
+                                     command=self.cancel_backup, bootstyle="secondary")
         self.cancel_btn.pack()
-    
+
     def start_backup(self):
         """Start backup simulation"""
         self.backup_cancelled = False
@@ -8539,23 +8869,23 @@ class BackupProgressDialog:
             "Finalizing backup...",
             "Backup completed successfully!"
         ]
-        
+
         self.update_backup_progress()
-    
+
     def update_backup_progress(self):
         """Update backup progress"""
         if self.backup_cancelled or self.backup_step >= len(self.backup_steps):
             return
-        
+
         # Update status
         self.status_label.configure(text=self.backup_steps[self.backup_step])
-        
+
         # Update progress bar
         progress_value = (self.backup_step + 1) * (100 / len(self.backup_steps))
         self.progress.configure(value=progress_value)
-        
+
         self.backup_step += 1
-        
+
         if self.backup_step < len(self.backup_steps):
             # Continue backup after delay
             self.dialog.after(1000, self.update_backup_progress)
@@ -8563,7 +8893,7 @@ class BackupProgressDialog:
             # Backup completed
             self.cancel_btn.configure(text="Close")
             messagebox.showinfo("Backup Complete", "System backup has been created successfully!")
-    
+
     def cancel_backup(self):
         """Cancel backup or close dialog"""
         if self.backup_step >= len(self.backup_steps):
@@ -8578,10 +8908,10 @@ class BackupProgressDialog:
 
 class BackupScheduleDialog:
     """Dialog for scheduling automatic backups"""
-    
+
     def __init__(self, parent):
         self.parent = parent
-        
+
     def show(self):
         """Show the backup schedule dialog"""
         # Create dialog window
@@ -8589,84 +8919,84 @@ class BackupScheduleDialog:
         self.dialog.title("Schedule Automatic Backups")
         self.dialog.geometry("400x300")
         self.dialog.resizable(False, False)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Create schedule interface
         self.create_schedule_interface()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def create_schedule_interface(self):
         """Create schedule interface"""
         main_frame = ttk.Frame(self.dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
-        title_label = ttk.Label(main_frame, text="Backup Schedule Settings", 
-                               font=("Segoe UI", 14, "bold"))
+        title_label = ttk.Label(main_frame, text="Backup Schedule Settings",
+                                font=("Segoe UI", 14, "bold"))
         title_label.pack(pady=(0, 20))
-        
+
         # Schedule options
         schedule_frame = ttk.Labelframe(main_frame, text="Schedule Options", padding=15)
         schedule_frame.pack(fill="x", pady=(0, 20))
-        
+
         # Enable automatic backups
         self.enable_auto_backup = tk.BooleanVar(value=True)
         ttk.Checkbutton(schedule_frame, text="Enable automatic backups",
-                       variable=self.enable_auto_backup).pack(anchor="w", pady=5)
-        
+                        variable=self.enable_auto_backup).pack(anchor="w", pady=5)
+
         # Backup frequency
         freq_frame = ttk.Frame(schedule_frame)
         freq_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(freq_frame, text="Backup frequency:").pack(side="left")
-        
+
         self.frequency_var = tk.StringVar(value="Daily")
         freq_combo = ttk.Combobox(freq_frame, textvariable=self.frequency_var,
-                                 values=["Hourly", "Daily", "Weekly", "Monthly"],
-                                 state="readonly", width=15)
+                                  values=["Hourly", "Daily", "Weekly", "Monthly"],
+                                  state="readonly", width=15)
         freq_combo.pack(side="right")
-        
+
         # Backup time
         time_frame = ttk.Frame(schedule_frame)
         time_frame.pack(fill="x", pady=5)
-        
+
         ttk.Label(time_frame, text="Backup time:").pack(side="left")
-        
+
         self.time_var = tk.StringVar(value="2:00 AM")
         time_combo = ttk.Combobox(time_frame, textvariable=self.time_var,
-                                 values=["12:00 AM", "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM"],
-                                 state="readonly", width=15)
+                                  values=["12:00 AM", "1:00 AM", "2:00 AM", "3:00 AM", "4:00 AM"],
+                                  state="readonly", width=15)
         time_combo.pack(side="right")
-        
+
         # Buttons
         button_frame = ttk.Frame(main_frame)
         button_frame.pack(fill="x")
-        
-        cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
+                                command=self.cancel, bootstyle="secondary")
         cancel_btn.pack(side="right", padx=(10, 0))
-        
-        save_btn = ttk.Button(button_frame, text="Save Schedule", 
-                             command=self.save_schedule, bootstyle="success")
+
+        save_btn = ttk.Button(button_frame, text="Save Schedule",
+                              command=self.save_schedule, bootstyle="success")
         save_btn.pack(side="right")
-    
+
     def save_schedule(self):
         """Save backup schedule"""
         # Here you would save the schedule settings
         messagebox.showinfo("Schedule Saved", "Backup schedule has been saved successfully!")
         self.dialog.destroy()
-    
+
     def cancel(self):
         """Cancel dialog"""
         self.dialog.destroy()
@@ -8674,13 +9004,13 @@ class BackupScheduleDialog:
 
 class UserEditDialog:
     """Dialog for editing existing users"""
-    
+
     def __init__(self, parent, db, username):
         self.parent = parent
         self.db = db
         self.username = username
         self.result = None
-        
+
     def show(self):
         """Show the user edit dialog"""
         # Create dialog window
@@ -8688,26 +9018,26 @@ class UserEditDialog:
         self.dialog.title("Edit User")
         self.dialog.geometry("550x520")
         self.dialog.resizable(False, False)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Load current user data
         self.load_user_data()
-        
+
         # Create form
         self.create_form()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def load_user_data(self):
         """Load current user data"""
         conn = None
@@ -8726,12 +9056,12 @@ class UserEditDialog:
         finally:
             if conn:
                 conn.close()
-    
+
     def create_form(self):
         """Create user edit form"""
         main_frame = ttk.Frame(self.dialog, padding=25)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
         title_label = ttk.Label(main_frame, text=f"Edit User: {self.username}")
         title_label.pack(pady=(0, 25))
@@ -8765,35 +9095,35 @@ class UserEditDialog:
         ttk.Label(role_frame, text="Role:").pack(anchor="w")
         self.role_var = tk.StringVar(value=self.current_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                 values=["user", "admin"], state="readonly")
+                                  values=["user", "admin"], state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
-        
+
         # Buttons section with better visibility - always at bottom
         button_section = ttk.Frame(main_frame)
         button_section.pack(side="bottom", fill="x", pady=(20, 10))
-        
+
         # Button container with background
         button_container = ttk.Frame(button_section, padding=15)
         button_container.pack(fill="x")
-        
+
         # Button frame
         button_frame = ttk.Frame(button_container)
         button_frame.pack(fill="x")
-        
+
         # Add spacer
         spacer = ttk.Frame(button_frame)
         spacer.pack(side="left", fill="x", expand=True)
-        
-        cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary",
-                               width=12)
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
+                                command=self.cancel, bootstyle="secondary",
+                                width=12)
         cancel_btn.pack(side="right", padx=(15, 0), pady=5)
-        
-        save_btn = ttk.Button(button_frame, text="Save Changes", 
-                             command=self.save_changes, bootstyle="success",
-                             width=12)
+
+        save_btn = ttk.Button(button_frame, text="Save Changes",
+                              command=self.save_changes, bootstyle="success",
+                              width=12)
         save_btn.pack(side="right", pady=5)
-    
+
     def save_changes(self):
         """Save user changes"""
         new_password = self.password_var.get().strip()
@@ -8806,14 +9136,14 @@ class UserEditDialog:
 
             # Update role
             cursor.execute("UPDATE users SET role = ? WHERE username = ?",
-                          (role, self.username))
+                           (role, self.username))
 
             # Update password if provided
             if new_password:
                 import hashlib
                 hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
                 cursor.execute("UPDATE users SET password = ? WHERE username = ?",
-                              (hashed_password, self.username))
+                               (hashed_password, self.username))
 
             conn.commit()
 
@@ -8826,7 +9156,7 @@ class UserEditDialog:
         finally:
             if conn:
                 conn.close()
-    
+
     def cancel(self):
         """Cancel dialog"""
         self.result = None
@@ -8835,13 +9165,13 @@ class UserEditDialog:
 
 class UserRoleDialog:
     """Dialog for changing user role"""
-    
+
     def __init__(self, parent, username, current_role):
         self.parent = parent
         self.username = username
         self.current_role = current_role
         self.result = None
-        
+
     def show(self):
         """Show the role change dialog"""
         # Create dialog window
@@ -8849,76 +9179,76 @@ class UserRoleDialog:
         self.dialog.title("Change User Role")
         self.dialog.geometry("500x400")
         self.dialog.resizable(False, False)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Create form
         self.create_form()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def create_form(self):
         """Create role change form"""
         main_frame = ttk.Frame(self.dialog, padding=25)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
-        title_label = ttk.Label(main_frame, text=f"Change Role for: {self.username}", 
-                               font=("Segoe UI", 14, "bold"))
+        title_label = ttk.Label(main_frame, text=f"Change Role for: {self.username}",
+                                font=("Segoe UI", 14, "bold"))
         title_label.pack(pady=(0, 25))
-        
+
         # Form fields in a card
         form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
         form_card.pack(fill="x", pady=(0, 20))
-        
+
         # Current role
-        current_label = ttk.Label(form_card, text=f"Current Role: {self.current_role.title()}", 
-                                 font=("Segoe UI", 11))
+        current_label = ttk.Label(form_card, text=f"Current Role: {self.current_role.title()}",
+                                  font=("Segoe UI", 11))
         current_label.pack(pady=(0, 15))
-        
+
         # New role
         role_frame = ttk.Frame(form_card)
         role_frame.pack(fill="x")
-        
+
         ttk.Label(role_frame, text="New Role:").pack(anchor="w")
         self.role_var = tk.StringVar(value=self.current_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                 values=["user", "admin"], state="readonly")
+                                  values=["user", "admin"], state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
-        
+
         # Buttons section with better visibility
         button_section = ttk.Frame(main_frame)
         button_section.pack(fill="x", pady=(20, 0))
-        
+
         # Button container with background
         button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
         button_container.pack(fill="x")
-        
+
         # Button frame
         button_frame = ttk.Frame(button_container)
         button_frame.pack(fill="x")
-        
+
         # Add spacer
         spacer = ttk.Frame(button_frame)
         spacer.pack(side="left", fill="x", expand=True)
-        
-        cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
+                                command=self.cancel, bootstyle="secondary")
         cancel_btn.pack(side="right", padx=(15, 0), ipadx=10)
-        
-        change_btn = ttk.Button(button_frame, text="Change Role", 
-                               command=self.change_role, bootstyle="primary")
+
+        change_btn = ttk.Button(button_frame, text="Change Role",
+                                command=self.change_role, bootstyle="primary")
         change_btn.pack(side="right", ipadx=10)
-    
+
     def change_role(self):
         """Change user role"""
         new_role = self.role_var.get()
@@ -8932,7 +9262,7 @@ class UserRoleDialog:
             conn = sqlite3.connect(self.parent.db.users_db)
             cursor = conn.cursor()
             cursor.execute("UPDATE users SET role = ? WHERE username = ?",
-                          (new_role, self.username))
+                           (new_role, self.username))
             conn.commit()
 
             self.result = True
@@ -8944,12 +9274,11 @@ class UserRoleDialog:
         finally:
             if conn:
                 conn.close()
-    
+
     def cancel(self):
         """Cancel dialog"""
         self.result = None
         self.dialog.destroy()
-
 
     def export_database_for_debugging(self, company_name):
         """Export company database for debugging purposes"""
@@ -8957,34 +9286,34 @@ class UserRoleDialog:
             from tkinter import filedialog
             import shutil
             import datetime
-            
+
             # Get the database file path
             db_filename = f"{company_name.lower().replace(' ', '_')}.db"
             db_path = os.path.join(os.getcwd(), db_filename)
-            
+
             if not os.path.exists(db_path):
                 messagebox.showerror("Error", f"Database file not found: {db_filename}")
                 return
-            
+
             # Ask user where to save the export
             timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
             default_filename = f"{company_name}_database_export_{timestamp}.db"
-            
+
             export_path = filedialog.asksaveasfilename(
                 title="Export Database for Debugging",
                 defaultextension=".db",
                 filetypes=[("Database files", "*.db"), ("All files", "*.*")],
                 initialfile=default_filename
             )
-            
+
             if export_path:
                 # Copy the database file
                 shutil.copy2(db_path, export_path)
-                
+
                 # Get database info for the user
                 db_size = os.path.getsize(export_path)
                 db_size_mb = db_size / (1024 * 1024)
-                
+
                 messagebox.showinfo(
                     "Export Complete",
                     f"Database exported successfully!\n\n"
@@ -8993,20 +9322,20 @@ class UserRoleDialog:
                     f"Size: {db_size_mb:.2f} MB\n\n"
                     f"You can now share this file for debugging purposes."
                 )
-                
+
         except Exception as e:
             messagebox.showerror("Export Error", f"Failed to export database: {str(e)}")
 
 
 class CompanyEditDialog:
     """Dialog for editing company information"""
-    
+
     def __init__(self, parent, db, company_name):
         self.parent = parent
         self.db = db
         self.company_name = company_name
         self.result = None
-        
+
     def show(self):
         """Show the company edit dialog"""
         # Create dialog window
@@ -9015,26 +9344,26 @@ class CompanyEditDialog:
         self.dialog.geometry("650x850")
         self.dialog.resizable(True, True)
         self.dialog.minsize(600, 800)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Load current company data
         self.load_company_data()
-        
+
         # Create form
         self.create_form()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def load_company_data(self):
         """Load current company data"""
         conn = None
@@ -9083,21 +9412,21 @@ class CompanyEditDialog:
         finally:
             if conn:
                 conn.close()
-    
+
     def create_form(self):
         """Create company edit form"""
         main_frame = ttk.Frame(self.dialog, padding=25)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
-        title_label = ttk.Label(main_frame, text=f"Edit Company: {self.company_name}", 
-                               font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(main_frame, text=f"Edit Company: {self.company_name}",
+                                font=("Segoe UI", 16, "bold"))
         title_label.pack(pady=(0, 25))
-        
+
         # Form fields in a card
         form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
         form_card.pack(fill="x", pady=(0, 20))
-        
+
         # Company name (readonly)
         name_frame = ttk.Frame(form_card)
         name_frame.pack(fill="x", pady=(0, 15))
@@ -9150,7 +9479,7 @@ class CompanyEditDialog:
         ttk.Label(category_frame, text="Category (Optional):").pack(anchor="w")
         self.category_var = tk.StringVar(value=self.current_category_name)
         self.category_combo = ttk.Combobox(category_frame, textvariable=self.category_var,
-                                          state="readonly")
+                                           state="readonly")
         self.category_combo.pack(fill="x", pady=(5, 0))
 
         # Load categories
@@ -9163,7 +9492,7 @@ class CompanyEditDialog:
         ttk.Label(currency_frame, text="Default Currency:").pack(anchor="w")
         self.currency_var = tk.StringVar()
         self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
-                                          state="readonly")
+                                           state="readonly")
         self.currency_combo.pack(fill="x", pady=(5, 0))
 
         # Load currencies and set current
@@ -9190,13 +9519,13 @@ class CompanyEditDialog:
         spacer.pack(side="left", fill="x", expand=True)
 
         cancel_btn = ttk.Button(button_frame, text="Cancel",
-                               command=self.cancel, bootstyle="secondary",
-                               width=15)
+                                command=self.cancel, bootstyle="secondary",
+                                width=15)
         cancel_btn.pack(side="right", padx=(15, 0), pady=5)
 
         save_btn = ttk.Button(button_frame, text="Save Changes",
-                             command=self.save_changes, bootstyle="success",
-                             width=15)
+                              command=self.save_changes, bootstyle="success",
+                              width=15)
         save_btn.pack(side="right", pady=5)
 
     def load_categories_for_edit(self):
@@ -9255,7 +9584,7 @@ class CompanyEditDialog:
             # Fallback to basic currencies
             self.currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
             self.currency_var.set("USD - US Dollar ($)")
-    
+
     def save_changes(self):
         """Save company changes"""
         phone = self.phone_var.get().strip()
@@ -9277,25 +9606,25 @@ class CompanyEditDialog:
             # Update metadata
             if phone:
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                              ("company_phone", phone))
+                               ("company_phone", phone))
             else:
                 cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_phone",))
 
             if email:
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                              ("company_email", email))
+                               ("company_email", email))
             else:
                 cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_email",))
 
             if trd_no:
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                              ("company_trd_no", trd_no))
+                               ("company_trd_no", trd_no))
             else:
                 cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_trd_no",))
 
             if description:
                 cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                              ("company_description", description))
+                               ("company_description", description))
             else:
                 cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_description",))
 
@@ -9366,11 +9695,11 @@ class CompanyEditDialog:
 
 class CompanyBackupDialog:
     """Dialog for backing up company data"""
-    
+
     def __init__(self, parent, company_name):
         self.parent = parent
         self.company_name = company_name
-        
+
     def show(self):
         """Show the backup dialog"""
         # Create dialog window
@@ -9378,98 +9707,99 @@ class CompanyBackupDialog:
         self.dialog.title("Backup Company")
         self.dialog.geometry("450x300")
         self.dialog.resizable(False, False)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Create form
         self.create_form()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def create_form(self):
         """Create backup form"""
         main_frame = ttk.Frame(self.dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
-        title_label = ttk.Label(main_frame, text=f"Backup Company: {self.company_name}", 
-                               font=("Segoe UI", 14, "bold"))
+        title_label = ttk.Label(main_frame, text=f"Backup Company: {self.company_name}",
+                                font=("Segoe UI", 14, "bold"))
         title_label.pack(pady=(0, 20))
-        
+
         # Description
-        desc_label = ttk.Label(main_frame, 
-                              text="This will create a backup of all company data including:\n" +
-                                   "• All transactions\n• All accounts\n• All invoices\n• All reports\n• All settings",
-                              font=("Segoe UI", 10))
+        desc_label = ttk.Label(main_frame,
+                               text="This will create a backup of all company data including:\n" +
+                               "• All transactions\n• All accounts\n• All invoices\n• All reports\n• All settings",
+                               font=("Segoe UI", 10))
         desc_label.pack(pady=(0, 20))
-        
+
         # Backup location
         location_frame = ttk.Frame(main_frame)
         location_frame.pack(fill="x", pady=(0, 20))
-        
+
         ttk.Label(location_frame, text="Backup Location:").pack(anchor="w")
-        self.location_var = tk.StringVar(value=f"{self.company_name.lower().replace(' ', '_')}_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
+        self.location_var = tk.StringVar(
+            value=f"{self.company_name.lower().replace(' ', '_')}_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
         location_entry = ttk.Entry(location_frame, textvariable=self.location_var)
         location_entry.pack(fill="x", pady=(2, 5))
-        
-        browse_btn = ttk.Button(location_frame, text="Browse...", 
-                               command=self.browse_location, bootstyle="outline")
+
+        browse_btn = ttk.Button(location_frame, text="Browse...",
+                                command=self.browse_location, bootstyle="outline")
         browse_btn.pack(anchor="e")
-        
+
         # Buttons
         button_frame = ttk.Frame(main_frame)
         button_frame.pack(fill="x")
-        
-        cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary")
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
+                                command=self.cancel, bootstyle="secondary")
         cancel_btn.pack(side="right", padx=(10, 0))
-        
-        backup_btn = ttk.Button(button_frame, text="Create Backup", 
-                               command=self.create_backup, bootstyle="success")
+
+        backup_btn = ttk.Button(button_frame, text="Create Backup",
+                                command=self.create_backup, bootstyle="success")
         backup_btn.pack(side="right")
-    
+
     def browse_location(self):
         """Browse for backup location"""
         from tkinter import filedialog
-        
+
         filename = filedialog.asksaveasfilename(
             title="Save Backup As",
             defaultextension=".db",
             filetypes=[("Database files", "*.db"), ("All files", "*.*")]
         )
-        
+
         if filename:
             self.location_var.set(filename)
-    
+
     def create_backup(self):
         """Create company backup"""
         backup_location = self.location_var.get().strip()
-        
+
         if not backup_location:
             messagebox.showerror("Error", "Please specify a backup location.")
             return
-        
+
         try:
             company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
-            
+
             # Copy database file
             shutil.copy2(company_db_filename, backup_location)
-            
+
             messagebox.showinfo("Success", f"Company backup created successfully at:\n{backup_location}")
             self.dialog.destroy()
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to create backup: {str(e)}")
-    
+
     def cancel(self):
         """Cancel dialog"""
         self.dialog.destroy()
@@ -9477,11 +9807,11 @@ class CompanyBackupDialog:
 
 class BackupDeletionDialog:
     """Dialog for deleting old backup files"""
-    
+
     def __init__(self, parent):
         self.parent = parent
         self.deletions_made = False
-        
+
     def show(self):
         """Show the backup deletion dialog"""
         # Create dialog window
@@ -9489,132 +9819,132 @@ class BackupDeletionDialog:
         self.dialog.title("Delete Old Backups")
         self.dialog.geometry("600x500")
         self.dialog.resizable(False, False)
-        
+
         # Center the dialog
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
         # Center dialog on screen
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
         self.dialog.geometry(f"+{x}+{y}")
-        
+
         # Create interface
         self.create_interface()
-        
+
         # Wait for dialog to close
         self.dialog.wait_window()
-    
+
     def create_interface(self):
         """Create the deletion interface"""
         main_frame = ttk.Frame(self.dialog, padding=25)
         main_frame.pack(fill="both", expand=True)
-        
+
         # Title
-        title_label = ttk.Label(main_frame, text="Delete Old Backup Files", 
-                               font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(main_frame, text="Delete Old Backup Files",
+                                font=("Segoe UI", 16, "bold"))
         title_label.pack(pady=(0, 25))
-        
+
         # Instructions
-        instructions = ttk.Label(main_frame, 
-                               text="Select backup files to delete. This will permanently remove them from storage.",
-                               font=("Segoe UI", 10), foreground="#666666",
-                               wraplength=550)
+        instructions = ttk.Label(main_frame,
+                                 text="Select backup files to delete. This will permanently remove them from storage.",
+                                 font=("Segoe UI", 10), foreground="#666666",
+                                 wraplength=550)
         instructions.pack(pady=(0, 15), anchor="w")
-        
+
         # Backup list with checkboxes
         list_frame = ttk.Labelframe(main_frame, text="Available Backups", padding=15)
         list_frame.pack(fill="both", expand=True, pady=(0, 20))
-        
+
         # Create backup list from actual files
         self.backup_vars = []
         self.backup_files = []
-        
+
         # Get actual backup files
         backup_history = self.parent.get_actual_backup_history()
-        
+
         if not backup_history:
             # No backups found message
-            no_backups_label = ttk.Label(list_frame, 
-                                       text="No backup files found in the backup directory.",
-                                       font=("Segoe UI", 10), foreground="#666666")
+            no_backups_label = ttk.Label(list_frame,
+                                         text="No backup files found in the backup directory.",
+                                         font=("Segoe UI", 10), foreground="#666666")
             no_backups_label.pack(pady=20)
         else:
             for i, (date, size, backup_type, status) in enumerate(backup_history):
                 backup_var = tk.BooleanVar()
                 self.backup_vars.append(backup_var)
-                
+
                 # Store backup file info for deletion
                 self.backup_files.append((date, size, backup_type))
-                
+
                 backup_frame = ttk.Frame(list_frame)
                 backup_frame.pack(fill="x", pady=2)
-                
+
                 # Checkbox
                 checkbox = ttk.Checkbutton(backup_frame, variable=backup_var)
                 checkbox.pack(side="left", padx=(0, 10))
-                
+
                 # Backup info
-                info_label = ttk.Label(backup_frame, text=f"{date} - {size} ({backup_type})", 
-                                     font=("Segoe UI", 10))
+                info_label = ttk.Label(backup_frame, text=f"{date} - {size} ({backup_type})",
+                                       font=("Segoe UI", 10))
                 info_label.pack(side="left")
-        
+
         # Quick selection buttons
         quick_frame = ttk.Frame(main_frame)
         quick_frame.pack(fill="x", pady=(0, 20))
-        
-        select_all_btn = ttk.Button(quick_frame, text="Select All", 
-                                   command=self.select_all,
-                                   bootstyle="info-outline", width=15)
+
+        select_all_btn = ttk.Button(quick_frame, text="Select All",
+                                    command=self.select_all,
+                                    bootstyle="info-outline", width=15)
         select_all_btn.pack(side="left", padx=(0, 10))
-        
-        select_none_btn = ttk.Button(quick_frame, text="Select None", 
-                                    command=self.select_none,
-                                    bootstyle="secondary-outline", width=15)
+
+        select_none_btn = ttk.Button(quick_frame, text="Select None",
+                                     command=self.select_none,
+                                     bootstyle="secondary-outline", width=15)
         select_none_btn.pack(side="left", padx=(0, 10))
-        
-        select_old_btn = ttk.Button(quick_frame, text="Select Old (>30 days)", 
-                                   command=self.select_old,
-                                   bootstyle="warning-outline", width=18)
+
+        select_old_btn = ttk.Button(quick_frame, text="Select Old (>30 days)",
+                                    command=self.select_old,
+                                    bootstyle="warning-outline", width=18)
         select_old_btn.pack(side="left")
-        
+
         # Buttons section
         button_section = ttk.Frame(main_frame)
         button_section.pack(fill="x", pady=(20, 0))
-        
+
         # Button container
         button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
         button_container.pack(fill="x")
-        
+
         # Button frame
         button_frame = ttk.Frame(button_container)
         button_frame.pack(fill="x")
-        
+
         # Add spacer
         spacer = ttk.Frame(button_frame)
         spacer.pack(side="left", fill="x", expand=True)
-        
-        cancel_btn = ttk.Button(button_frame, text="Cancel", 
-                               command=self.cancel, bootstyle="secondary",
-                               width=15)
+
+        cancel_btn = ttk.Button(button_frame, text="Cancel",
+                                command=self.cancel, bootstyle="secondary",
+                                width=15)
         cancel_btn.pack(side="right", padx=(10, 0), pady=5)
-        
-        delete_btn = ttk.Button(button_frame, text="Delete Selected", 
-                               command=self.delete_selected, bootstyle="danger",
-                               width=15)
+
+        delete_btn = ttk.Button(button_frame, text="Delete Selected",
+                                command=self.delete_selected, bootstyle="danger",
+                                width=15)
         delete_btn.pack(side="right", pady=5)
-    
+
     def select_all(self):
         """Select all backups"""
         for var in self.backup_vars:
             var.set(True)
-    
+
     def select_none(self):
         """Deselect all backups"""
         for var in self.backup_vars:
             var.set(False)
-    
+
     def select_old(self):
         """Select backups older than 30 days"""
         # For demo purposes, select last 3 items
@@ -9623,31 +9953,31 @@ class BackupDeletionDialog:
                 var.set(True)
             else:
                 var.set(False)
-    
+
     def delete_selected(self):
         """Delete selected backup files"""
         selected_count = sum(1 for var in self.backup_vars if var.get())
-        
+
         if selected_count == 0:
             messagebox.showwarning("No Selection", "Please select at least one backup to delete.")
             return
-        
+
         # Confirm deletion
-        if not messagebox.askyesno("Confirm Deletion", 
-                                  f"Are you sure you want to delete {selected_count} backup file(s)?\n\n"
-                                  "This action cannot be undone."):
+        if not messagebox.askyesno("Confirm Deletion",
+                                   f"Are you sure you want to delete {selected_count} backup file(s)?\n\n"
+                                   "This action cannot be undone."):
             return
-        
+
         # Get backup directory
         backup_dir = self.parent.get_backup_directory()
         deleted_count = 0
-        
+
         try:
             # Delete selected backups
             for i, backup_var in enumerate(self.backup_vars):
                 if backup_var.get() and i < len(self.backup_files):
                     date, size, backup_type = self.backup_files[i]
-                    
+
                     # Find the actual backup file
                     backup_files = self.find_backup_files_by_date(backup_dir, date)
                     for file_path in backup_files:
@@ -9657,43 +9987,43 @@ class BackupDeletionDialog:
                             print(f"Deleted backup: {file_path}")
                         except Exception as e:
                             print(f"Error deleting {file_path}: {e}")
-            
+
             # Show result
             if deleted_count > 0:
-                messagebox.showinfo("Deletion Complete", 
-                                  f"Successfully deleted {deleted_count} backup file(s).")
+                messagebox.showinfo("Deletion Complete",
+                                    f"Successfully deleted {deleted_count} backup file(s).")
                 self.deletions_made = True
                 self.dialog.destroy()
             else:
                 messagebox.showwarning("Deletion Failed", "No backup files were deleted.")
-                
+
         except Exception as e:
             messagebox.showerror("Error", f"Error deleting backups: {str(e)}")
-    
+
     def find_backup_files_by_date(self, backup_dir, date_str):
         """Find backup files that match the given date"""
         import glob
         from datetime import datetime
-        
+
         try:
             # Parse the date string
             target_date = datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S")
-            
+
             # Get all backup files
             backup_patterns = [
                 os.path.join(backup_dir, "*.db"),
-                os.path.join(backup_dir, "*.backup"), 
+                os.path.join(backup_dir, "*.backup"),
                 os.path.join(backup_dir, "*.sql"),
                 os.path.join(backup_dir, "*.zip"),
                 os.path.join(backup_dir, "backup_*.db"),
                 os.path.join(backup_dir, "*_backup.db"),
                 os.path.join(backup_dir, "full_backup_*.zip"),
             ]
-            
+
             backup_files = []
             for pattern in backup_patterns:
                 backup_files.extend(glob.glob(pattern))
-            
+
             # Find files with matching modification time
             matching_files = []
             for file_path in backup_files:
@@ -9704,13 +10034,13 @@ class BackupDeletionDialog:
                         matching_files.append(file_path)
                 except Exception:
                     continue
-            
+
             return matching_files
-            
+
         except Exception as e:
             print(f"Error finding backup files: {e}")
             return []
-    
+
     def cancel(self):
         """Cancel dialog"""
         self.dialog.destroy()

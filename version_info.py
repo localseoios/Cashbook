@@ -47,7 +47,7 @@ DOCUMENTATION_URL = "https://docs.cashbook.app"
 # Feature Information
 FEATURES = [
     "Complete transaction management",
-    "Multi-account support", 
+    "Multi-account support",
     "Advanced reporting",
     "Cloud integration (Dropbox, Google Drive, OneDrive, AWS S3)",
     "Import/Export capabilities",
@@ -70,22 +70,22 @@ DATABASE_SCHEMA_VERSION = "20250627"
 
 class VersionInfo:
     """Version information utility class"""
-    
+
     @staticmethod
     def get_version_string() -> str:
         """Get formatted version string"""
         return f"{VERSION_MAJOR}.{VERSION_MINOR}.{VERSION_PATCH}"
-    
+
     @staticmethod
     def get_full_version_string() -> str:
         """Get full version string with build"""
         return f"{VERSION_MAJOR}.{VERSION_MINOR}.{VERSION_PATCH}.{VERSION_BUILD}"
-    
+
     @staticmethod
     def get_version_tuple() -> tuple:
         """Get version as tuple"""
         return (VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH)
-    
+
     @staticmethod
     def get_build_info() -> Dict[str, str]:
         """Get build information"""
@@ -96,7 +96,7 @@ class VersionInfo:
             "build_time": BUILD_TIME,
             "build_number": BUILD_NUMBER
         }
-    
+
     @staticmethod
     def get_app_info() -> Dict[str, str]:
         """Get application information"""
@@ -108,7 +108,7 @@ class VersionInfo:
             "version": VersionInfo.get_version_string(),
             "copyright": COPYRIGHT_NOTICE
         }
-    
+
     @staticmethod
     def get_author_info() -> Dict[str, Any]:
         """Get author information"""
@@ -119,7 +119,7 @@ class VersionInfo:
             "copyright_holder": COPYRIGHT_HOLDER,
             "copyright_notice": COPYRIGHT_NOTICE
         }
-    
+
     @staticmethod
     def get_contact_info() -> Dict[str, str]:
         """Get contact information"""
@@ -128,7 +128,7 @@ class VersionInfo:
             "website": WEBSITE,
             "documentation": DOCUMENTATION_URL
         }
-    
+
     @staticmethod
     def get_system_info() -> Dict[str, Any]:
         """Get system requirements"""
@@ -139,12 +139,12 @@ class VersionInfo:
             "database_version": DATABASE_VERSION,
             "database_schema": DATABASE_SCHEMA_VERSION
         }
-    
+
     @staticmethod
     def get_features() -> list:
         """Get feature list"""
         return FEATURES.copy()
-    
+
     @staticmethod
     def get_about_text() -> str:
         """Get formatted about text"""
@@ -168,7 +168,7 @@ Website: {WEBSITE}
 
 Developed with ❤️ for better financial management.
         """.strip()
-    
+
     @staticmethod
     def get_short_about_text() -> str:
         """Get short about text for dialogs"""
@@ -191,36 +191,36 @@ Key Features:
 
 Developed with ❤️ for better financial management.
         """.strip()
-    
+
     @staticmethod
     def get_window_title(subtitle: str = None) -> str:
         """Get formatted window title"""
         if subtitle:
             return f"{APP_NAME} v{VersionInfo.get_version_string()} - {subtitle}"
         return f"{APP_NAME} v{VersionInfo.get_version_string()}"
-    
+
     @staticmethod
     def get_status_bar_text() -> str:
         """Get status bar version text"""
         return f"{APP_NAME} v{VersionInfo.get_version_string()} | {COPYRIGHT_NOTICE}"
-    
+
     @staticmethod
     def is_version_newer(other_version: str) -> bool:
         """Check if current version is newer than other version"""
         try:
             other_parts = [int(x) for x in other_version.split('.')]
             current_parts = [VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH]
-            
+
             for i in range(min(len(current_parts), len(other_parts))):
                 if current_parts[i] > other_parts[i]:
                     return True
                 elif current_parts[i] < other_parts[i]:
                     return False
-            
+
             return len(current_parts) > len(other_parts)
         except Exception:
             return False
-    
+
     @staticmethod
     def get_export_metadata() -> Dict[str, str]:
         """Get metadata for export files"""
@@ -238,13 +238,16 @@ def get_version():
     """Get version string"""
     return VersionInfo.get_version_string()
 
+
 def get_build_date():
     """Get build date"""
     return BUILD_DATE
 
+
 def get_copyright():
     """Get copyright notice"""
     return COPYRIGHT_NOTICE
+
 
 def get_app_name():
     """Get application name"""

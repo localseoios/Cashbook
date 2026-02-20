@@ -14,7 +14,7 @@ class SimpleSplitDialog:
     Simple split transaction dialog matching the reference image
     Uses the same table format as the company frame transaction table
     """
-    
+
     def __init__(self, parent, db_path, transaction_data=None, split_transaction_id=None, callback=None):
         self.parent = parent
         self.db_path = db_path
@@ -48,7 +48,7 @@ class SimpleSplitDialog:
             self.load_existing_split()
         elif self.transaction_data:
             self.load_from_transaction()
-    
+
     def get_currency_symbol(self):
         """Get currency symbol for this company"""
         try:
@@ -56,7 +56,7 @@ class SimpleSplitDialog:
             return get_currency_symbol(self.db_path)
         except Exception:
             return "$"  # Fallback
-    
+
     def create_dialog(self):
         """Create the split transaction dialog with improved UX design"""
         self.dialog = tk.Toplevel(self.parent)
@@ -88,7 +88,7 @@ class SimpleSplitDialog:
         title_frame.pack(fill="x", pady=(0, 20))
 
         title_label = ttk.Label(title_frame, text="Split Transaction Entry",
-                               font=("Segoe UI", 16, "bold"), foreground="#2c3e50")
+                                font=("Segoe UI", 16, "bold"), foreground="#2c3e50")
         title_label.pack(side="left")
 
         # Action buttons (top right) with better styling
@@ -96,11 +96,11 @@ class SimpleSplitDialog:
         action_frame.pack(side="right")
 
         help_btn = ttk.Button(action_frame, text="Help", width=10,
-                             command=self.show_help, bootstyle="info-outline")
+                              command=self.show_help, bootstyle="info-outline")
         help_btn.pack(side="left", padx=(0, 10))
 
         exit_btn = ttk.Button(action_frame, text="Close", width=10,
-                             command=self.close_dialog, bootstyle="danger-outline")
+                              command=self.close_dialog, bootstyle="danger-outline")
         exit_btn.pack(side="left")
 
         # Transaction details section with improved layout
@@ -122,28 +122,28 @@ class SimpleSplitDialog:
             row=0, column=2, sticky="w", padx=(0, 10), pady=5)
         ref_entry = ttk.Entry(details_frame, textvariable=self.ref_var, width=25, font=("Segoe UI", 10))
         ref_entry.grid(row=0, column=3, sticky="ew", pady=5)
-        
+
         # Split lines section with improved design
         split_frame = ttk.Labelframe(main_frame, text="Split Transaction Lines", padding=15)
         split_frame.pack(fill="both", expand=True, pady=(0, 20))
-        
+
         # Create treeview with essential accounting columns and improved styling with grid lines
         columns = ("category", "notes", "income", "expense")
 
         # Configure style for grid lines
         style = ttk.Style()
         style.configure("Grid.Treeview",
-                       rowheight=25,
-                       borderwidth=1,
-                       relief="solid")
+                        rowheight=25,
+                        borderwidth=1,
+                        relief="solid")
         style.configure("Grid.Treeview.Heading",
-                       font=("Segoe UI", 10, "bold"),
-                       background="#e0e0e0",
-                       foreground="#000000")
+                        font=("Segoe UI", 10, "bold"),
+                        background="#e0e0e0",
+                        foreground="#000000")
 
         self.tree = ttk.Treeview(split_frame, columns=columns, show="headings", height=10,
-                                style="Grid.Treeview")
-        
+                                 style="Grid.Treeview")
+
         # Configure columns for essential accounting elements (removed GST as not needed yet)
         self.tree.heading("category", text="Category", anchor="w")
         self.tree.heading("notes", text="Notes", anchor="w")
@@ -188,22 +188,22 @@ class SimpleSplitDialog:
 
         # Income row - NO COLORS, clear alignment
         ttk.Label(totals_grid, text="Income Total:",
-                 font=("Segoe UI", 11, "bold")).grid(row=0, column=0, sticky="e", padx=(0, 10), pady=5)
+                  font=("Segoe UI", 11, "bold")).grid(row=0, column=0, sticky="e", padx=(0, 10), pady=5)
 
         self.total_income_var = tk.StringVar(value="$0.00")
         ttk.Label(totals_grid, textvariable=self.total_income_var,
-                 font=("Segoe UI", 12, "bold")).grid(row=0, column=1, sticky="w", pady=5)
+                  font=("Segoe UI", 12, "bold")).grid(row=0, column=1, sticky="w", pady=5)
 
         # Spacer
         ttk.Label(totals_grid, text="").grid(row=0, column=2, padx=30)
 
         # Expense row - NO COLORS, clear alignment
         ttk.Label(totals_grid, text="Expense Total:",
-                 font=("Segoe UI", 11, "bold")).grid(row=0, column=3, sticky="e", padx=(0, 10), pady=5)
+                  font=("Segoe UI", 11, "bold")).grid(row=0, column=3, sticky="e", padx=(0, 10), pady=5)
 
         self.total_expense_var = tk.StringVar(value="$0.00")
         ttk.Label(totals_grid, textvariable=self.total_expense_var,
-                 font=("Segoe UI", 12, "bold")).grid(row=0, column=4, sticky="w", pady=5)
+                  font=("Segoe UI", 12, "bold")).grid(row=0, column=4, sticky="w", pady=5)
 
         # Separator line
         separator = ttk.Separator(totals_frame, orient="horizontal")
@@ -212,7 +212,7 @@ class SimpleSplitDialog:
         # Balance indicator - with color only for status
         self.balance_var = tk.StringVar(value="Balanced ✓")
         self.balance_label = ttk.Label(totals_frame, textvariable=self.balance_var,
-                                font=("Segoe UI", 11, "bold"), foreground="#27ae60")
+                                       font=("Segoe UI", 11, "bold"), foreground="#27ae60")
         self.balance_label.pack(pady=(0, 5))
 
         # Action buttons with improved design and layout
@@ -224,19 +224,19 @@ class SimpleSplitDialog:
         left_buttons.pack(side="left")
 
         add_btn = ttk.Button(left_buttons, text="Add Line", command=self.add_split_line,
-                           bootstyle="success", width=12)
+                             bootstyle="success", width=12)
         add_btn.pack(side="left", padx=(0, 10))
 
         remove_btn = ttk.Button(left_buttons, text="Remove Line", command=self.remove_split_line,
-                              bootstyle="warning", width=12)
+                                bootstyle="warning", width=12)
         remove_btn.pack(side="left", padx=(0, 10))
 
         edit_btn = ttk.Button(left_buttons, text="Edit Line", command=self.edit_split_line,
-                            bootstyle="info", width=12)
+                              bootstyle="info", width=12)
         edit_btn.pack(side="left", padx=(0, 10))
 
         duplicate_btn = ttk.Button(left_buttons, text="Duplicate", command=self.duplicate_split_line,
-                                 bootstyle="secondary", width=12)
+                                   bootstyle="secondary", width=12)
         duplicate_btn.pack(side="left")
 
         # Right side buttons (main actions)
@@ -244,11 +244,11 @@ class SimpleSplitDialog:
         right_buttons.pack(side="right")
 
         cancel_btn = ttk.Button(right_buttons, text="Cancel", command=self.close_dialog,
-                              bootstyle="secondary", width=12)
+                                bootstyle="secondary", width=12)
         cancel_btn.pack(side="left", padx=(0, 10))
 
         save_btn = ttk.Button(right_buttons, text="Save Split", command=self.save_split_transaction,
-                            bootstyle="primary", width=12)
+                              bootstyle="primary", width=12)
         save_btn.pack(side="left")
 
         # Setup keyboard shortcuts
@@ -270,7 +270,7 @@ class SimpleSplitDialog:
 
         # Initial totals calculation
         self.update_totals()
-    
+
     def load_data(self):
         """Load categories and accounts with enhanced organization"""
         try:
@@ -463,7 +463,7 @@ class SimpleSplitDialog:
         """Handle keyboard input for grouped category search with fuzzy matching"""
         # Ignore special keys
         if event.keysym in ('Up', 'Down', 'Left', 'Right', 'Return', 'Tab', 'Escape',
-                           'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
+                            'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
             return
 
         # For BackSpace/Delete, filter after a short delay
@@ -503,17 +503,17 @@ class SimpleSplitDialog:
             # Add original amount display to UI
             if hasattr(self, 'dialog'):
                 self.add_original_amount_display()
-    
+
     def add_initial_line(self):
         """Add the first line with the original transaction amount"""
         if self.transaction_data:
             amount = abs(float(self.transaction_data.get('amount', 0)))
             transaction_type = self.transaction_data.get('type', 'expense').lower()
-            
+
             # Determine if it's income or expense
             income_amount = f"{amount:.2f}" if transaction_type == 'income' else ""
             expense_amount = f"{amount:.2f}" if transaction_type == 'expense' else ""
-            
+
             # Add to tree with alternating row colors
             self._insert_tree_row((
                 self.transaction_data.get('category_name', 'Uncategorized'),
@@ -521,7 +521,7 @@ class SimpleSplitDialog:
                 income_amount,
                 expense_amount
             ))
-            
+
             self.update_totals()
 
     def load_existing_split(self):
@@ -594,9 +594,9 @@ class SimpleSplitDialog:
         header_frame.pack(fill="x", pady=(0, 15))
 
         ttk.Label(header_frame, text="Add New Split Line",
-                 font=("Segoe UI", 12, "bold")).pack(anchor="w")
+                  font=("Segoe UI", 12, "bold")).pack(anchor="w")
         ttk.Label(header_frame, text="Enter the details for this split transaction line",
-                 font=("Segoe UI", 9), foreground="gray").pack(anchor="w", pady=(3, 0))
+                  font=("Segoe UI", 9), foreground="gray").pack(anchor="w", pady=(3, 0))
 
         # Form container with clean spacing
         form_frame = ttk.Labelframe(main_container, text="Transaction Details", padding=15)
@@ -614,11 +614,11 @@ class SimpleSplitDialog:
 
         # Clean radio buttons with command to auto-filter categories
         income_radio = ttk.Radiobutton(type_frame, text="Income", variable=type_var,
-                                     value="income", command=lambda: self._update_category_filter_on_type_change(category_combo, type_var))
+                                       value="income", command=lambda: self._update_category_filter_on_type_change(category_combo, type_var))
         income_radio.pack(side="left", padx=(0, 15))
 
         expense_radio = ttk.Radiobutton(type_frame, text="Expense", variable=type_var,
-                                      value="expense", command=lambda: self._update_category_filter_on_type_change(category_combo, type_var))
+                                        value="expense", command=lambda: self._update_category_filter_on_type_change(category_combo, type_var))
         expense_radio.pack(side="left")
 
         # Row 1: Amount
@@ -629,12 +629,12 @@ class SimpleSplitDialog:
         amount_frame.grid(row=1, column=1, sticky="ew", pady=(0, 10))
 
         amount_entry = ttk.Entry(amount_frame, textvariable=amount_var, font=("Segoe UI", 10),
-                               width=20, justify="right")
+                                 width=20, justify="right")
         amount_entry.pack(side="left")
 
         # Amount validation hint
         ttk.Label(amount_frame, text="(e.g., 123.45)", font=("Segoe UI", 8),
-                 foreground="gray").pack(side="left", padx=(10, 0))
+                  foreground="gray").pack(side="left", padx=(10, 0))
 
         # Row 2: Category selection with grouped categories
         category_label = ttk.Label(form_frame, text="Category:", font=("Segoe UI", 10, "bold"))
@@ -646,24 +646,29 @@ class SimpleSplitDialog:
 
         # Category combobox with grouped categories (Income, Expense, Balance Sheet)
         category_combo = ttk.Combobox(category_frame, textvariable=category_var,
-                                    values=self._cached_categories_flat, font=("Segoe UI", 10),
-                                    width=30, state="normal")
+                                      values=self._cached_categories_flat, font=("Segoe UI", 10),
+                                      width=30, state="normal")
         category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
 
         # Bind events for fuzzy search and header ignoring
         category_combo.bind('<KeyRelease>', lambda e: self._on_grouped_category_keypress(e, category_combo))
         category_combo.bind('<FocusIn>', lambda e: self._on_grouped_category_focus(category_combo))
-        category_combo.bind('<<ComboboxSelected>>', lambda e: self._on_grouped_category_selected(e, category_combo, category_var))
+        category_combo.bind(
+            '<<ComboboxSelected>>',
+            lambda e: self._on_grouped_category_selected(
+                e,
+                category_combo,
+                category_var))
 
         # Category hint
         cat_hint = ttk.Label(category_frame, text="Type to search (grouped by type)",
-                            font=("Segoe UI", 8), foreground="#999999")
+                             font=("Segoe UI", 8), foreground="#999999")
         cat_hint.grid(row=1, column=0, sticky="w", pady=(2, 0))
 
         # Add new category button
         add_cat_btn = ttk.Button(category_frame, text="+ New", width=8,
-                               command=lambda: self.add_new_category(category_var),
-                               bootstyle="outline")
+                                 command=lambda: self.add_new_category(category_var),
+                                 bootstyle="outline")
         add_cat_btn.grid(row=0, column=1)
 
         # Row 3: Notes/Description
@@ -674,12 +679,12 @@ class SimpleSplitDialog:
         notes_frame.grid(row=3, column=1, sticky="ew", pady=(0, 10))
 
         notes_entry = ttk.Entry(notes_frame, textvariable=notes_var, font=("Segoe UI", 10),
-                              width=30)
+                                width=30)
         notes_entry.pack(fill="x", expand=True)
 
         # Notes hint
         ttk.Label(notes_frame, text="Optional description",
-                 font=("Segoe UI", 8), foreground="gray").pack(anchor="w", pady=(2, 0))
+                  font=("Segoe UI", 8), foreground="gray").pack(anchor="w", pady=(2, 0))
 
         # Action buttons
         button_frame = ttk.Frame(main_container)
@@ -701,7 +706,7 @@ class SimpleSplitDialog:
             errors = self.validate_split_line_data(category, notes, amount, transaction_type)
             if errors:
                 messagebox.showerror("Validation Error",
-                                   "Please fix the following issues:\n\n• " + "\n• ".join(errors))
+                                     "Please fix the following issues:\n\n• " + "\n• ".join(errors))
                 return
 
             try:
@@ -730,29 +735,29 @@ class SimpleSplitDialog:
 
                 # Success feedback
                 messagebox.showinfo("Success",
-                                  f"Split line added successfully!\n\n"
-                                  f"Amount: ${amount_float:.2f}\n"
-                                  f"Type: {transaction_type.title()}\n"
-                                  f"Category: {category or 'Uncategorized'}")
+                                    f"Split line added successfully!\n\n"
+                                    f"Amount: ${amount_float:.2f}\n"
+                                    f"Type: {transaction_type.title()}\n"
+                                    f"Category: {category or 'Uncategorized'}")
 
             except ValueError:
                 messagebox.showerror("Invalid Amount",
-                                   "Please enter a valid numeric amount (e.g., 123.45)")
+                                     "Please enter a valid numeric amount (e.g., 123.45)")
 
         def cancel_dialog():
             """Cancel dialog with confirmation if data entered"""
             if any([category_var.get().strip(), notes_var.get().strip(), amount_var.get().strip()]):
                 result = messagebox.askyesno("Confirm Cancel",
-                                           "You have entered some data. Are you sure you want to cancel?")
+                                             "You have entered some data. Are you sure you want to cancel?")
                 if not result:
                     return
             line_dialog.destroy()
 
         # Action buttons
         ttk.Button(btn_container, text="Add Split Line", command=add_line,
-                  bootstyle="success", width=15).pack(side="right", padx=(10, 0))
+                   bootstyle="success", width=15).pack(side="right", padx=(10, 0))
         ttk.Button(btn_container, text="Cancel", command=cancel_dialog,
-                  bootstyle="secondary", width=10).pack(side="right")
+                   bootstyle="secondary", width=10).pack(side="right")
 
         # Keyboard shortcuts
         line_dialog.bind('<Return>', lambda e: add_line())
@@ -767,7 +772,7 @@ class SimpleSplitDialog:
         help_frame.pack(fill="x", pady=(8, 0))
 
         ttk.Label(help_frame, text="Tip: Use Tab to navigate, Enter to add, Escape to cancel",
-                 font=("Segoe UI", 8), foreground="gray").pack(anchor="w")
+                  font=("Segoe UI", 8), foreground="gray").pack(anchor="w")
 
     def remove_split_line(self):
         """Remove selected split line"""
@@ -853,18 +858,23 @@ class SimpleSplitDialog:
         cat_frame.columnconfigure(0, weight=1)
 
         category_combo = ttk.Combobox(cat_frame, textvariable=category_var,
-                                     values=self._cached_categories_flat, width=30)
+                                      values=self._cached_categories_flat, width=30)
         category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 8))
 
         # Bind events for fuzzy search
         category_combo.bind('<KeyRelease>', lambda e: self._on_grouped_category_keypress(e, category_combo))
         category_combo.bind('<FocusIn>', lambda e: self._on_grouped_category_focus(category_combo))
-        category_combo.bind('<<ComboboxSelected>>', lambda e: self._on_grouped_category_selected(e, category_combo, category_var))
+        category_combo.bind(
+            '<<ComboboxSelected>>',
+            lambda e: self._on_grouped_category_selected(
+                e,
+                category_combo,
+                category_var))
 
         # New category button
         ttk.Button(cat_frame, text="+ New", width=6,
-                  command=lambda: self.add_new_category(category_var),
-                  bootstyle="outline").grid(row=0, column=1)
+                   command=lambda: self.add_new_category(category_var),
+                   bootstyle="outline").grid(row=0, column=1)
 
         # Notes
         ttk.Label(form_frame, text="Notes:").grid(row=1, column=0, sticky="w", pady=5)
@@ -994,7 +1004,8 @@ class SimpleSplitDialog:
                 else:
                     # Show unbalanced warning with calculation
                     if abs(net_amount) > original_amount:
-                        self.balance_var.set(f"Net exceeds original by {self.currency_symbol}{difference:,.2f} | {calc_display}")
+                        self.balance_var.set(
+                            f"Net exceeds original by {self.currency_symbol}{difference:,.2f} | {calc_display}")
                     else:
                         self.balance_var.set(f"Net is {self.currency_symbol}{difference:,.2f} short | {calc_display}")
                     self.is_balanced = False
@@ -1164,13 +1175,13 @@ class SimpleSplitDialog:
 
         # Header
         header_label = ttk.Label(main_frame, text="Create New Category",
-                                font=("Segoe UI", 14, "bold"), foreground="#2c3e50")
+                                 font=("Segoe UI", 14, "bold"), foreground="#2c3e50")
         header_label.pack(anchor="w", pady=(0, 20))
 
         # Error message label
         error_var = tk.StringVar()
         error_label = ttk.Label(main_frame, textvariable=error_var,
-                               foreground="red", font=("Segoe UI", 10, "bold"))
+                                foreground="red", font=("Segoe UI", 10, "bold"))
         error_label.pack(anchor="w", pady=(0, 10))
 
         # Form frame
@@ -1196,7 +1207,7 @@ class SimpleSplitDialog:
             "Current/Non-Current Liability", "Equity", "Revenue", "Expense"
         ]
         type_combo = ttk.Combobox(form_frame, textvariable=type_var, values=category_types,
-                                 state="readonly", font=("Segoe UI", 11))
+                                  state="readonly", font=("Segoe UI", 11))
         type_combo.grid(row=1, column=1, sticky="ew", pady=(0, 12))
 
         # GST Percentage
@@ -1208,7 +1219,7 @@ class SimpleSplitDialog:
 
         # Help text for GST
         help_text = ttk.Label(form_frame, text="Enter GST percentage (0-100)",
-                             font=("Segoe UI", 9), foreground="gray")
+                              font=("Segoe UI", 9), foreground="gray")
         help_text.grid(row=3, column=1, sticky="w", pady=(0, 10))
 
         # Buttons frame
@@ -1283,7 +1294,7 @@ class SimpleSplitDialog:
 
                 # Show success message
                 messagebox.showinfo("Success",
-                                  f"Category '{name}' created successfully!\nType: {category_type}\nGST: {gst_percentage}%")
+                                    f"Category '{name}' created successfully!\nType: {category_type}\nGST: {gst_percentage}%")
 
             except Exception as e:
                 error_var.set(f"Error creating category: {str(e)}")
@@ -1295,19 +1306,17 @@ class SimpleSplitDialog:
 
         # Professional buttons
         save_btn = ttk.Button(btn_frame, text="Save", command=save_category,
-                             bootstyle="success", width=15)
+                              bootstyle="success", width=15)
         save_btn.pack(side="right", padx=(8, 0))
 
         # Cancel button
         cancel_btn = ttk.Button(btn_frame, text="Cancel", command=cancel_dialog,
-                               bootstyle="secondary", width=15)
+                                bootstyle="secondary", width=15)
         cancel_btn.pack(side="right")
 
         # Keyboard shortcuts
         cat_dialog.bind('<Return>', lambda e: save_category())
         cat_dialog.bind('<Escape>', lambda e: cancel_dialog())
-
-
 
     def validate_split_line_data(self, category, notes, amount, line_type):
         """Validate split line data with enhanced checks"""
@@ -1400,9 +1409,10 @@ class SimpleSplitDialog:
 
         # Check for missing descriptions on large amounts (warning)
         large_amounts = [i for i, line in enumerate(split_lines)
-                        if line.get('amount', 0) > 1000 and not line.get('description', '').strip()]
+                         if line.get('amount', 0) > 1000 and not line.get('description', '').strip()]
         if large_amounts:
-            errors.append(f"Warning: Large amounts on lines {', '.join(str(i+1) for i in large_amounts)} have no description")
+            errors.append(
+                f"Warning: Large amounts on lines {', '.join(str(i+1) for i in large_amounts)} have no description")
 
         return errors
 
@@ -1461,7 +1471,7 @@ class SimpleSplitDialog:
                     tooltip.wm_overrideredirect(True)
                     tooltip.wm_geometry(f"+{event.x_root+10}+{event.y_root+10}")
                     label = ttk.Label(tooltip, text=text, background="#ffffe0",
-                                    relief="solid", borderwidth=1, font=("Segoe UI", 9))
+                                      relief="solid", borderwidth=1, font=("Segoe UI", 9))
                     label.pack()
                     widget.tooltip = tooltip
 
@@ -1534,7 +1544,7 @@ class SimpleSplitDialog:
 
         # Title
         title_label = ttk.Label(main_frame, text="Split Transaction Help",
-                               font=("Segoe UI", 16, "bold"))
+                                font=("Segoe UI", 16, "bold"))
         title_label.pack(pady=(0, 20))
 
         # Create text widget with scrollbar
@@ -1542,7 +1552,7 @@ class SimpleSplitDialog:
         text_frame.pack(fill="both", expand=True)
 
         text_widget = tk.Text(text_frame, wrap="word", font=("Segoe UI", 10),
-                             bg="#f8f9fa", relief="flat", padx=10, pady=10)
+                              bg="#f8f9fa", relief="flat", padx=10, pady=10)
         scrollbar = ttk.Scrollbar(text_frame, orient="vertical", command=text_widget.yview)
         text_widget.configure(yscrollcommand=scrollbar.set)
 
@@ -1602,7 +1612,7 @@ Contact your system administrator or refer to the user manual for additional ass
 
         # Close button
         close_btn = ttk.Button(main_frame, text="Close",
-                              command=help_dialog.destroy, bootstyle="success")
+                               command=help_dialog.destroy, bootstyle="success")
         close_btn.pack(pady=(20, 0))
 
     def _add_visual_feedback(self):
@@ -1613,13 +1623,13 @@ Contact your system administrator or refer to the user manual for additional ass
 
         self.status_var = tk.StringVar(value="Tip: Use Ctrl+N to add a new split line")
         status_label = ttk.Label(status_frame, textvariable=self.status_var,
-                                font=("Segoe UI", 9), foreground="#666666")
+                                 font=("Segoe UI", 9), foreground="#666666")
         status_label.pack(side="left")
 
         # Add progress indicator for balance
         self.progress_var = tk.StringVar(value="Ready")
         progress_label = ttk.Label(status_frame, textvariable=self.progress_var,
-                                  font=("Segoe UI", 9, "bold"))
+                                   font=("Segoe UI", 9, "bold"))
         progress_label.pack(side="right")
 
     def update_status_message(self, message):
@@ -1645,9 +1655,9 @@ Contact your system administrator or refer to the user manual for additional ass
                             orig_frame.pack(fill="x", pady=(10, 0))
 
                             ttk.Label(orig_frame, text="Original Transaction Amount:",
-                                    font=("Segoe UI", 10, "bold"), foreground="#3498db").pack(side="left")
+                                      font=("Segoe UI", 10, "bold"), foreground="#3498db").pack(side="left")
                             ttk.Label(orig_frame, text=f"{self.currency_symbol}{self.original_amount:,.2f}",
-                                    font=("Segoe UI", 12, "bold"), foreground="#3498db").pack(side="left", padx=(10, 0))
+                                      font=("Segoe UI", 12, "bold"), foreground="#3498db").pack(side="left", padx=(10, 0))
                             break
 
     def save_split_transaction(self):

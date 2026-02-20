@@ -14,67 +14,67 @@ class SplitTransactionFrame(ttk.Frame):
     """
     Frame for managing split transactions
     """
-    
+
     def __init__(self, parent, db_path, user_role="admin", close_callback=None):
         super().__init__(parent)
         self.db_path = db_path
         self.user_role = user_role
         self.parent = parent
         self.close_callback = close_callback
-        
+
         # Initialize models
         self.split_transaction_model = SplitTransaction(db_path)
         self.account_model = Account(db_path)
-        
+
         # Data storage
         self.accounts = {}
         self.current_splits = []
-        
+
         # UI variables
         self.account_filter_var = tk.StringVar()
         self.date_from_var = tk.StringVar()
         self.date_to_var = tk.StringVar()
         self.search_var = tk.StringVar()
-        
+
         # Create widgets
         self.create_widgets()
         self.load_accounts()
         self.load_split_transactions()
-    
+
     def create_widgets(self):
         """Create the main UI widgets"""
         # Configure grid
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(2, weight=1)
-        
+
         # Header frame with title and close button
         header_frame = ttk.Frame(self)
         header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 20))
         header_frame.grid_columnconfigure(0, weight=1)
 
         title_label = ttk.Label(header_frame, text="Split Transaction Management",
-                               font=("Arial", 16, "bold"))
+                                font=("Arial", 16, "bold"))
         title_label.grid(row=0, column=0, sticky="w")
 
         # Close button
         if self.close_callback:
             close_btn = ttk.Button(header_frame, text="Close",
-                                  command=self.close_callback, bootstyle=DANGER)
+                                   command=self.close_callback, bootstyle=DANGER)
             close_btn.grid(row=0, column=1, sticky="e")
-        
+
         # Filters frame
         filters_frame = ttk.Labelframe(self, text="Filters", padding=10)
         filters_frame.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         filters_frame.grid_columnconfigure(1, weight=1)
         filters_frame.grid_columnconfigure(3, weight=1)
         filters_frame.grid_columnconfigure(5, weight=1)
-        
+
         # Account filter
         ttk.Label(filters_frame, text="Account:").grid(row=0, column=0, sticky="w", padx=(0, 5))
-        self.account_filter_combo = ttk.Combobox(filters_frame, textvariable=self.account_filter_var, 
-                                                state="readonly", width=20)
+        self.account_filter_combo = ttk.Combobox(filters_frame, textvariable=self.account_filter_var,
+                                                 state="readonly", width=20)
         self.account_filter_combo.grid(row=0, column=1, sticky="ew", padx=(0, 10))
-        
+
         # Date range filters
         ttk.Label(filters_frame, text="From:").grid(row=0, column=2, sticky="w", padx=(0, 5))
         self.date_from_entry = ttk.Entry(filters_frame, width=12)
@@ -85,74 +85,74 @@ class SplitTransactionFrame(ttk.Frame):
         self.date_to_entry = ttk.Entry(filters_frame, width=12)
         self.date_to_entry.grid(row=0, column=5, sticky="ew", padx=(0, 10))
         self.date_to_entry.insert(0, "YYYY-MM-DD")
-        
+
         # Search and filter buttons
         search_frame = ttk.Frame(filters_frame)
         search_frame.grid(row=0, column=6, sticky="ew", padx=(10, 0))
-        
+
         ttk.Label(search_frame, text="Search:").pack(side="left", padx=(0, 5))
         search_entry = ttk.Entry(search_frame, textvariable=self.search_var, width=15)
         search_entry.pack(side="left", padx=(0, 5))
-        
-        filter_btn = ttk.Button(search_frame, text="Filter", command=self.apply_filters, 
-                               bootstyle=INFO, width=8)
+
+        filter_btn = ttk.Button(search_frame, text="Filter", command=self.apply_filters,
+                                bootstyle=INFO, width=8)
         filter_btn.pack(side="left", padx=(0, 5))
-        
-        clear_btn = ttk.Button(search_frame, text="Clear", command=self.clear_filters, 
-                              bootstyle=SECONDARY, width=8)
+
+        clear_btn = ttk.Button(search_frame, text="Clear", command=self.clear_filters,
+                               bootstyle=SECONDARY, width=8)
         clear_btn.pack(side="left")
-        
+
         # Main content frame
         content_frame = ttk.Frame(self)
         content_frame.grid(row=2, column=0, sticky="nsew")
         content_frame.grid_columnconfigure(0, weight=1)
         content_frame.grid_rowconfigure(1, weight=1)
-        
+
         # Action buttons
         action_frame = ttk.Frame(content_frame)
         action_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        
-        new_split_btn = ttk.Button(action_frame, text="New Split Transaction", 
-                                  command=self.create_new_split, bootstyle=SUCCESS)
+
+        new_split_btn = ttk.Button(action_frame, text="New Split Transaction",
+                                   command=self.create_new_split, bootstyle=SUCCESS)
         new_split_btn.pack(side="left", padx=(0, 10))
-        
-        edit_split_btn = ttk.Button(action_frame, text="Edit Split", 
-                                   command=self.edit_selected_split, bootstyle=PRIMARY)
+
+        edit_split_btn = ttk.Button(action_frame, text="Edit Split",
+                                    command=self.edit_selected_split, bootstyle=PRIMARY)
         edit_split_btn.pack(side="left", padx=(0, 10))
-        
-        delete_split_btn = ttk.Button(action_frame, text="Delete Split", 
-                                     command=self.delete_selected_split, bootstyle=DANGER)
+
+        delete_split_btn = ttk.Button(action_frame, text="Delete Split",
+                                      command=self.delete_selected_split, bootstyle=DANGER)
         delete_split_btn.pack(side="left", padx=(0, 10))
-        
+
         view_details_btn = ttk.Button(action_frame, text="View Details",
-                                     command=self.view_split_details, bootstyle=INFO)
+                                      command=self.view_split_details, bootstyle=INFO)
         view_details_btn.pack(side="left", padx=(0, 10))
 
         # Calculator button
         calc_btn = ttk.Button(action_frame, text="Calculator",
-                             command=self.open_calculator, bootstyle=WARNING)
+                              command=self.open_calculator, bootstyle=WARNING)
         calc_btn.pack(side="left", padx=(0, 10))
 
         # Split transactions table view button
         table_btn = ttk.Button(action_frame, text="Split Transactions Table",
-                              command=self.view_split_transactions_table, bootstyle=INFO)
+                               command=self.view_split_transactions_table, bootstyle=INFO)
         table_btn.pack(side="left", padx=(0, 10))
 
         # Refresh button on the right
         refresh_btn = ttk.Button(action_frame, text="Refresh",
-                                command=self.load_split_transactions, bootstyle=SECONDARY)
+                                 command=self.load_split_transactions, bootstyle=SECONDARY)
         refresh_btn.pack(side="right")
-        
+
         # Split transactions list
         list_frame = ttk.Labelframe(content_frame, text="Split Transactions", padding=10)
         list_frame.grid(row=1, column=0, sticky="nsew")
         list_frame.grid_columnconfigure(0, weight=1)
         list_frame.grid_rowconfigure(0, weight=1)
-        
+
         # Treeview for split transactions
         columns = ("id", "date", "description", "total_amount", "account", "type", "lines", "created_date")
         self.splits_tree = ttk.Treeview(list_frame, columns=columns, show="headings", height=15)
-        
+
         # Configure columns
         self.splits_tree.heading("id", text="ID")
         self.splits_tree.heading("date", text="Date")
@@ -162,7 +162,7 @@ class SplitTransactionFrame(ttk.Frame):
         self.splits_tree.heading("type", text="Type")
         self.splits_tree.heading("lines", text="Split Lines")
         self.splits_tree.heading("created_date", text="Created")
-        
+
         self.splits_tree.column("id", width=50, stretch=False)
         self.splits_tree.column("date", width=90, stretch=False)
         self.splits_tree.column("description", width=200, stretch=True)
@@ -171,47 +171,47 @@ class SplitTransactionFrame(ttk.Frame):
         self.splits_tree.column("type", width=70, stretch=False)
         self.splits_tree.column("lines", width=60, stretch=False)
         self.splits_tree.column("created_date", width=100, stretch=False)
-        
+
         self.splits_tree.grid(row=0, column=0, sticky="nsew")
-        
+
         # Scrollbars
         v_scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=self.splits_tree.yview)
         v_scrollbar.grid(row=0, column=1, sticky="ns")
         self.splits_tree.configure(yscrollcommand=v_scrollbar.set)
-        
+
         h_scrollbar = ttk.Scrollbar(list_frame, orient="horizontal", command=self.splits_tree.xview)
         h_scrollbar.grid(row=1, column=0, sticky="ew")
         self.splits_tree.configure(xscrollcommand=h_scrollbar.set)
-        
+
         # Bind double-click to view details
         self.splits_tree.bind("<Double-1>", lambda e: self.view_split_details())
-        
+
         # Status bar
         status_frame = ttk.Frame(content_frame)
         status_frame.grid(row=2, column=0, sticky="ew", pady=(10, 0))
-        
+
         self.status_var = tk.StringVar()
         status_label = ttk.Label(status_frame, textvariable=self.status_var)
         status_label.pack(side="left")
-        
+
         # Summary on the right
         self.summary_var = tk.StringVar()
         summary_label = ttk.Label(status_frame, textvariable=self.summary_var, font=("Arial", 9, "bold"))
         summary_label.pack(side="right")
-    
+
     def load_accounts(self):
         """Load available accounts"""
         try:
             accounts = self.account_model.get_all_accounts()
             self.accounts = {f"{acc['name']} ({acc['type']})": acc['id'] for acc in accounts}
-            
+
             account_names = ["All Accounts"] + list(self.accounts.keys())
             self.account_filter_combo.configure(values=account_names)
             self.account_filter_var.set("All Accounts")
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load accounts: {str(e)}")
-    
+
     def load_split_transactions(self):
         """Load split transactions with current filters"""
         try:
@@ -219,7 +219,7 @@ class SplitTransactionFrame(ttk.Frame):
             account_id = None
             if self.account_filter_var.get() != "All Accounts":
                 account_id = self.accounts.get(self.account_filter_var.get())
-            
+
             start_date = None
             end_date = None
 
@@ -234,31 +234,31 @@ class SplitTransactionFrame(ttk.Frame):
                         end_date = to_date
             except Exception:
                 pass
-            
+
             # Load split transactions
             self.current_splits = self.split_transaction_model.get_all_split_transactions(
                 account_id=account_id, start_date=start_date, end_date=end_date
             )
-            
+
             # Apply search filter
             search_term = self.search_var.get().lower()
             if search_term:
                 self.current_splits = [
                     split for split in self.current_splits
                     if search_term in split['description'].lower() or
-                       search_term in str(split['total_amount']) or
-                       search_term in split.get('account_name', '').lower()
+                    search_term in str(split['total_amount']) or
+                    search_term in split.get('account_name', '').lower()
                 ]
-            
+
             # Clear existing items
             for item in self.splits_tree.get_children():
                 self.splits_tree.delete(item)
-            
+
             # Populate treeview
             total_amount = 0
             for split in self.current_splits:
                 total_amount += split['total_amount']
-                
+
                 # Format created date
                 created_date = split.get('created_date', '')
                 if created_date:
@@ -267,7 +267,7 @@ class SplitTransactionFrame(ttk.Frame):
                         created_date = dt.strftime('%Y-%m-%d %H:%M')
                     except Exception:
                         pass
-                
+
                 self.splits_tree.insert("", "end", values=(
                     split['id'],
                     split['date'],
@@ -278,24 +278,24 @@ class SplitTransactionFrame(ttk.Frame):
                     split.get('line_count', 0),
                     created_date
                 ))
-            
+
             # Update status and summary
             self.status_var.set(f"Loaded {len(self.current_splits)} split transactions")
             self.summary_var.set(f"Total Amount: ${total_amount:.2f}")
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load split transactions: {str(e)}")
             self.status_var.set("Error loading split transactions")
-    
+
     def apply_filters(self):
         """Apply current filters"""
         self.load_split_transactions()
-    
+
     def clear_filters(self):
         """Clear all filters"""
         self.account_filter_var.set("All Accounts")
         self.search_var.set("")
-        
+
         # Clear date filters
         try:
             self.date_from_entry.delete(0, tk.END)
@@ -304,9 +304,9 @@ class SplitTransactionFrame(ttk.Frame):
             self.date_to_entry.insert(0, "YYYY-MM-DD")
         except Exception:
             pass
-        
+
         self.load_split_transactions()
-    
+
     def create_new_split(self):
         """Create a new split transaction"""
         from view.simple_split_dialog import SimpleSplitDialog
@@ -315,7 +315,7 @@ class SplitTransactionFrame(ttk.Frame):
             db_path=self.db_path,
             callback=self.load_split_transactions
         )
-    
+
     def edit_selected_split(self):
         """Edit the selected split transaction"""
         selection = self.splits_tree.selection()
@@ -336,22 +336,22 @@ class SplitTransactionFrame(ttk.Frame):
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to edit split transaction: {str(e)}")
-    
+
     def delete_selected_split(self):
         """Delete the selected split transaction"""
         selection = self.splits_tree.selection()
         if not selection:
             messagebox.showwarning("Warning", "Please select a split transaction to delete")
             return
-        
+
         split_id = self.splits_tree.item(selection[0], "values")[0]
         description = self.splits_tree.item(selection[0], "values")[2]
-        
-        if not messagebox.askyesno("Confirm Delete", 
-                                  f"Are you sure you want to delete the split transaction '{description}'?\n\n"
-                                  f"This action cannot be undone."):
+
+        if not messagebox.askyesno("Confirm Delete",
+                                   f"Are you sure you want to delete the split transaction '{description}'?\n\n"
+                                   f"This action cannot be undone."):
             return
-        
+
         try:
             success = self.split_transaction_model.delete_split_transaction(int(split_id))
             if success:
@@ -359,25 +359,25 @@ class SplitTransactionFrame(ttk.Frame):
                 self.load_split_transactions()
             else:
                 messagebox.showerror("Error", "Failed to delete split transaction")
-                
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete split transaction: {str(e)}")
-    
+
     def view_split_details(self):
         """View details of the selected split transaction"""
         selection = self.splits_tree.selection()
         if not selection:
             messagebox.showwarning("Warning", "Please select a split transaction to view")
             return
-        
+
         split_id = self.splits_tree.item(selection[0], "values")[0]
-        
+
         try:
             split_data = self.split_transaction_model.get_split_transaction(int(split_id))
             if not split_data:
                 messagebox.showerror("Error", "Split transaction not found")
                 return
-            
+
             # Create enhanced details dialog
             details_dialog = tk.Toplevel(self)
             details_dialog.title(f"Split Transaction Details - ID {split_id}")
@@ -393,10 +393,10 @@ class SplitTransactionFrame(ttk.Frame):
             header_frame.pack(fill="x", pady=(0, 15))
 
             ttk.Label(header_frame, text=f"Split Transaction Details - ID {split_id}",
-                     font=("Segoe UI", 14, "bold")).pack(side="left")
+                      font=("Segoe UI", 14, "bold")).pack(side="left")
 
             close_btn = ttk.Button(header_frame, text="Close",
-                                  command=details_dialog.destroy, bootstyle=DANGER)
+                                   command=details_dialog.destroy, bootstyle=DANGER)
             close_btn.pack(side="right")
 
             # Transaction details in a modern layout
@@ -408,32 +408,90 @@ class SplitTransactionFrame(ttk.Frame):
             details_grid.pack(fill="x")
 
             # Row 1
-            ttk.Label(details_grid, text="ID:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(
+                details_grid, text="ID:", font=(
+                    "Segoe UI", 10, "bold")).grid(
+                row=0, column=0, sticky="w", padx=(
+                    0, 10), pady=2)
             ttk.Label(details_grid, text=str(split_data['id'])).grid(row=0, column=1, sticky="w", padx=(0, 30), pady=2)
 
-            ttk.Label(details_grid, text="Date:", font=("Segoe UI", 10, "bold")).grid(row=0, column=2, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(
+                details_grid, text="Date:", font=(
+                    "Segoe UI", 10, "bold")).grid(
+                row=0, column=2, sticky="w", padx=(
+                    0, 10), pady=2)
             ttk.Label(details_grid, text=split_data['date']).grid(row=0, column=3, sticky="w", pady=2)
 
             # Row 2
-            ttk.Label(details_grid, text="Total Amount:", font=("Segoe UI", 10, "bold")).grid(row=1, column=0, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(
+                details_grid,
+                text="Total Amount:",
+                font=(
+                    "Segoe UI",
+                    10,
+                    "bold")).grid(
+                row=1,
+                column=0,
+                sticky="w",
+                padx=(
+                    0,
+                    10),
+                pady=2)
             ttk.Label(details_grid, text=f"${split_data['total_amount']:.2f}",
-                     font=("Segoe UI", 10, "bold"), foreground="green").grid(row=1, column=1, sticky="w", padx=(0, 30), pady=2)
+                      font=("Segoe UI", 10, "bold"), foreground="green").grid(row=1, column=1, sticky="w", padx=(0, 30), pady=2)
 
-            ttk.Label(details_grid, text="Type:", font=("Segoe UI", 10, "bold")).grid(row=1, column=2, sticky="w", padx=(0, 10), pady=2)
+            ttk.Label(
+                details_grid, text="Type:", font=(
+                    "Segoe UI", 10, "bold")).grid(
+                row=1, column=2, sticky="w", padx=(
+                    0, 10), pady=2)
             ttk.Label(details_grid, text=split_data['type'].title()).grid(row=1, column=3, sticky="w", pady=2)
 
             # Row 3
-            ttk.Label(details_grid, text="Account:", font=("Segoe UI", 10, "bold")).grid(row=2, column=0, sticky="w", padx=(0, 10), pady=2)
-            ttk.Label(details_grid, text=split_data.get('account_name', 'N/A')).grid(row=2, column=1, sticky="w", padx=(0, 30), pady=2)
+            ttk.Label(
+                details_grid,
+                text="Account:",
+                font=(
+                    "Segoe UI",
+                    10,
+                    "bold")).grid(
+                row=2,
+                column=0,
+                sticky="w",
+                padx=(
+                    0,
+                    10),
+                pady=2)
+            ttk.Label(details_grid, text=split_data.get('account_name', 'N/A')
+                      ).grid(row=2, column=1, sticky="w", padx=(0, 30), pady=2)
 
-            ttk.Label(details_grid, text="Created:", font=("Segoe UI", 10, "bold")).grid(row=2, column=2, sticky="w", padx=(0, 10), pady=2)
-            ttk.Label(details_grid, text=split_data.get('created_date', 'N/A')).grid(row=2, column=3, sticky="w", pady=2)
+            ttk.Label(
+                details_grid,
+                text="Created:",
+                font=(
+                    "Segoe UI",
+                    10,
+                    "bold")).grid(
+                row=2,
+                column=2,
+                sticky="w",
+                padx=(
+                    0,
+                    10),
+                pady=2)
+            ttk.Label(details_grid, text=split_data.get('created_date', 'N/A')
+                      ).grid(row=2, column=3, sticky="w", pady=2)
 
             # Description (full width)
-            ttk.Label(details_grid, text="Description:", font=("Segoe UI", 10, "bold")).grid(row=3, column=0, sticky="w", padx=(0, 10), pady=(10, 2))
+            ttk.Label(
+                details_grid, text="Description:", font=(
+                    "Segoe UI", 10, "bold")).grid(
+                row=3, column=0, sticky="w", padx=(
+                    0, 10), pady=(
+                    10, 2))
             desc_label = ttk.Label(details_grid, text=split_data['description'], wraplength=600)
             desc_label.grid(row=3, column=1, columnspan=3, sticky="w", pady=(10, 2))
-            
+
             # Split lines with enhanced display
             lines_frame = ttk.Labelframe(main_frame, text="Split Lines Details", padding=15)
             lines_frame.pack(fill="both", expand=True, pady=(0, 15))
@@ -441,7 +499,7 @@ class SplitTransactionFrame(ttk.Frame):
             # Treeview for lines with modern styling
             lines_columns = ("category", "amount", "percentage", "type", "description")
             lines_tree = ttk.Treeview(lines_frame, columns=lines_columns, show="headings",
-                                     height=8, style="Modern.Treeview")
+                                      height=8, style="Modern.Treeview")
 
             # Configure headers
             lines_tree.heading("category", text="Category", anchor="w")
@@ -498,23 +556,23 @@ class SplitTransactionFrame(ttk.Frame):
             summary_frame.pack(fill="x", pady=(0, 15))
 
             ttk.Label(summary_frame, text=f"Total Split Lines: {len(split_data.get('lines', []))}",
-                     font=("Segoe UI", 10, "bold")).pack(side="left")
+                      font=("Segoe UI", 10, "bold")).pack(side="left")
             ttk.Label(summary_frame, text=f"Total Amount: ${split_data['total_amount']:.2f}",
-                     font=("Segoe UI", 10, "bold"), foreground="green").pack(side="right")
+                      font=("Segoe UI", 10, "bold"), foreground="green").pack(side="right")
 
             # Action buttons
             button_frame = ttk.Frame(main_frame)
             button_frame.pack(fill="x")
 
             edit_btn = ttk.Button(button_frame, text="Edit Split",
-                                 command=lambda: self.edit_split_from_details(split_id, details_dialog),
-                                 bootstyle=PRIMARY)
+                                  command=lambda: self.edit_split_from_details(split_id, details_dialog),
+                                  bootstyle=PRIMARY)
             edit_btn.pack(side="left", padx=(0, 10))
 
             close_btn = ttk.Button(button_frame, text="Close", command=details_dialog.destroy,
-                                  bootstyle=SECONDARY)
+                                   bootstyle=SECONDARY)
             close_btn.pack(side="right")
-            
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load split transaction details: {str(e)}")
 
@@ -554,10 +612,10 @@ class SplitTransactionFrame(ttk.Frame):
             header_frame.pack(fill="x", pady=(0, 10))
 
             ttk.Label(header_frame, text="Split Transactions - Detailed View",
-                     font=("Segoe UI", 14, "bold")).pack(side="left")
+                      font=("Segoe UI", 14, "bold")).pack(side="left")
 
             close_btn = ttk.Button(header_frame, text="Close",
-                                  command=split_dialog.destroy, bootstyle=DANGER)
+                                   command=split_dialog.destroy, bootstyle=DANGER)
             close_btn.pack(side="right")
 
             # Split transactions table
@@ -566,9 +624,9 @@ class SplitTransactionFrame(ttk.Frame):
 
             # Create treeview for split transactions with detailed columns
             columns = ("split_id", "date", "description", "total_amount", "account", "type",
-                      "lines_count", "categories", "created_date", "status")
+                       "lines_count", "categories", "created_date", "status")
             split_tree = ttk.Treeview(table_frame, columns=columns, show="headings",
-                                     style="Modern.Treeview")
+                                      style="Modern.Treeview")
 
             # Configure columns for split transactions
             split_tree.heading("split_id", text="Split ID", anchor="center")

@@ -79,7 +79,7 @@ class NewCategoryDialog(tk.Toplevel):
             row=1, column=0, sticky="w", pady=12, padx=(0, 15))
         self.type_var = tk.StringVar()
         category_types = ["Expense", "Revenue", "Current Asset", "Non-Current Asset",
-                         "Current Liability", "Current/Non-Current Liability", "Equity"]
+                          "Current Liability", "Current/Non-Current Liability", "Equity"]
         self.type_combo = ttk.Combobox(main_frame, textvariable=self.type_var,
                                        values=category_types, state="readonly",
                                        font=("Segoe UI", 11))
@@ -95,13 +95,13 @@ class NewCategoryDialog(tk.Toplevel):
 
         # Help text
         help_text = ttk.Label(main_frame, text="Enter GST percentage (0-100%)",
-                             font=("Segoe UI", 9), foreground="gray")
+                              font=("Segoe UI", 9), foreground="gray")
         help_text.grid(row=3, column=1, sticky="w", pady=(0, 10))
 
         # Error message
         self.error_var = tk.StringVar()
         error_label = ttk.Label(main_frame, textvariable=self.error_var, foreground="red",
-                               font=("Segoe UI", 10, "bold"))
+                                font=("Segoe UI", 10, "bold"))
         error_label.grid(row=4, column=0, columnspan=2, sticky="ew", pady=10)
 
         # Buttons
@@ -109,9 +109,9 @@ class NewCategoryDialog(tk.Toplevel):
         button_frame.grid(row=5, column=0, columnspan=2, pady=20)
 
         ttk.Button(button_frame, text="Save", command=self._save,
-                  bootstyle=SUCCESS, width=15).pack(side="left", padx=8)
+                   bootstyle=SUCCESS, width=15).pack(side="left", padx=8)
         ttk.Button(button_frame, text="Cancel", command=self._cancel,
-                  bootstyle=SECONDARY, width=15).pack(side="left", padx=5)
+                   bootstyle=SECONDARY, width=15).pack(side="left", padx=5)
 
         # Bind Enter/Escape
         self.bind('<Return>', lambda e: self._save())
@@ -444,14 +444,14 @@ class CategorizationSuggestionDialog:
         ttk.Label(details_frame, text="Date:", font=("Segoe UI", 10, "bold")).grid(
             row=0, column=0, sticky="w", pady=4)
         ttk.Label(details_frame, text=self.target_transaction.get('date', 'N/A'),
-                 font=("Segoe UI", 10)).grid(row=0, column=1, sticky="w", padx=(10, 0), pady=4)
+                  font=("Segoe UI", 10)).grid(row=0, column=1, sticky="w", padx=(10, 0), pady=4)
 
         # Amount
         ttk.Label(details_frame, text="Amount:", font=("Segoe UI", 10, "bold")).grid(
             row=1, column=0, sticky="w", pady=4)
         amount = self.target_transaction.get('amount', 0)
         amount_label = ttk.Label(details_frame, text=f"${amount:,.2f}",
-                                font=("Segoe UI", 10, "bold"), foreground="#2e7d32")
+                                 font=("Segoe UI", 10, "bold"), foreground="#2e7d32")
         amount_label.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=4)
 
         # Type
@@ -460,7 +460,7 @@ class CategorizationSuggestionDialog:
         trans_type = self.target_transaction.get('type', 'N/A')
         type_color = "#1565c0" if trans_type == 'income' else "#c62828"
         ttk.Label(details_frame, text=trans_type.title(), font=("Segoe UI", 10),
-                 foreground=type_color).grid(row=2, column=1, sticky="w", padx=(10, 0), pady=4)
+                  foreground=type_color).grid(row=2, column=1, sticky="w", padx=(10, 0), pady=4)
 
         # Description label
         ttk.Label(details_frame, text="Description:", font=("Segoe UI", 10, "bold")).grid(
@@ -471,7 +471,7 @@ class CategorizationSuggestionDialog:
         desc_frame.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=(5, 0))
 
         desc_text = tk.Text(desc_frame, height=4, width=35, wrap="word",
-                           font=("Segoe UI", 9), relief="solid", borderwidth=1)
+                            font=("Segoe UI", 9), relief="solid", borderwidth=1)
         desc_text.insert("1.0", self.target_transaction.get('description', 'N/A'))
         desc_text.config(state="disabled", bg="#f5f5f5")
         desc_text.pack(fill="both", expand=True)
@@ -492,7 +492,7 @@ class CategorizationSuggestionDialog:
             desc = desc[:37] + "..."
         info_text = f"Select transactions to categorize with '{desc}'"
         info_label = ttk.Label(right_panel, text=info_text, font=("Segoe UI", 9),
-                              foreground="#666666", wraplength=450)
+                               foreground="#666666", wraplength=450)
         info_label.grid(row=0, column=0, sticky="w", pady=(0, 8))
 
         # Create treeview for transactions
@@ -547,13 +547,13 @@ class CategorizationSuggestionDialog:
         btn_frame.grid(row=2, column=0, sticky="w", pady=(10, 0))
 
         ttk.Button(btn_frame, text="Select All", command=self.select_all_transactions,
-                  bootstyle="info-outline", width=10).pack(side="left")
+                   bootstyle="info-outline", width=10).pack(side="left")
         ttk.Button(btn_frame, text="Select None", command=self.select_no_transactions,
-                  bootstyle="secondary-outline", width=10).pack(side="left", padx=(8, 0))
+                   bootstyle="secondary-outline", width=10).pack(side="left", padx=(8, 0))
 
         # Selection count label
         self.selection_label = ttk.Label(btn_frame, text="", font=("Segoe UI", 9),
-                                        foreground="#666666")
+                                         foreground="#666666")
         self.selection_label.pack(side="left", padx=(15, 0))
         self._update_selection_count()
 
@@ -673,7 +673,7 @@ class CategorizationSuggestionDialog:
 
         # New category button
         ttk.Button(row_frame, text="+ New", command=self._add_new_category,
-                  bootstyle="outline", width=8).pack(side="left", padx=(10, 0))
+                   bootstyle="outline", width=8).pack(side="left", padx=(10, 0))
 
         # Auto-rule checkbox
         rule_frame = ttk.Frame(row_frame)
@@ -699,7 +699,7 @@ class CategorizationSuggestionDialog:
         """Handle keyboard input for category search with fuzzy matching"""
         # Ignore special keys
         if event.keysym in ('Up', 'Down', 'Left', 'Right', 'Return', 'Tab', 'Escape',
-                           'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
+                            'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
             return
 
         # For BackSpace/Delete, filter after a short delay
@@ -836,11 +836,11 @@ class CategorizationSuggestionDialog:
                 self.selected_category.set(category_name)
 
                 messagebox.showinfo("Success", f"Category '{category_name}' created.",
-                                   parent=self.dialog)
+                                    parent=self.dialog)
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to create category: {str(e)}",
-                               parent=self.dialog)
+                                 parent=self.dialog)
 
     def _create_buttons(self, parent):
         """Create action buttons"""
@@ -849,17 +849,17 @@ class CategorizationSuggestionDialog:
 
         # Left - Skip button
         ttk.Button(btn_frame, text="Skip", command=self.skip_categorization,
-                  bootstyle="secondary", width=10).pack(side="left")
+                   bootstyle="secondary", width=10).pack(side="left")
 
         # Right - Action buttons
         right_btns = ttk.Frame(btn_frame)
         right_btns.pack(side="right")
 
         ttk.Button(right_btns, text="Cancel", command=self.cancel_dialog,
-                  bootstyle="danger-outline", width=10).pack(side="left", padx=(0, 10))
+                   bootstyle="danger-outline", width=10).pack(side="left", padx=(0, 10))
 
         ttk.Button(right_btns, text="Apply", command=self.apply_categorization,
-                  bootstyle="success", width=12).pack(side="left")
+                   bootstyle="success", width=12).pack(side="left")
 
     def _initialize_selection(self):
         """Initialize default category selection based on similar transactions"""
@@ -977,7 +977,7 @@ class CategorizationSuggestionDialog:
         category_name = self.selected_category.get().strip()
         if not category_name:
             messagebox.showwarning("Warning", "Please select a category first.",
-                                  parent=self.dialog)
+                                   parent=self.dialog)
             return
 
         # Get category ID
@@ -989,7 +989,7 @@ class CategorizationSuggestionDialog:
 
         if not category_id:
             messagebox.showerror("Error", "Invalid category selected.",
-                               parent=self.dialog)
+                                 parent=self.dialog)
             return
 
         # Get selected transaction IDs
@@ -997,7 +997,7 @@ class CategorizationSuggestionDialog:
 
         if not selected_ids:
             messagebox.showwarning("Warning", "Please select at least one transaction.",
-                                  parent=self.dialog)
+                                   parent=self.dialog)
             return
 
         try:
@@ -1021,7 +1021,7 @@ class CategorizationSuggestionDialog:
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to apply categorization: {str(e)}",
-                               parent=self.dialog)
+                                 parent=self.dialog)
 
     def skip_categorization(self):
         """Skip categorization for now"""

@@ -273,14 +273,14 @@ class CompanyFrame(ResponsiveFrame):
         """Setup responsive behavior for the toolbar"""
         # Configure the toolbar frame to respond to resize events
         self.toolbar_frame.bind("<Configure>", self.on_toolbar_resize)
-        
+
         # Track current layout mode
         self.current_layout_mode = "normal"  # "normal", "compact", "minimal"
-        
+
         # Group sizes for responsive calculations
         self.group_min_widths = {
             "Transaction": 200,
-            "Data Management": 250, 
+            "Data Management": 250,
             "Operations": 450,
             "Analysis": 150,
             "Import/Export": 300,
@@ -292,10 +292,10 @@ class CompanyFrame(ResponsiveFrame):
         if event and event.widget == self.toolbar_frame:
             # Get current width
             current_width = self.toolbar_frame.winfo_width()
-            
+
             # Determine layout mode based on available width
             new_layout_mode = self.determine_layout_mode(current_width)
-            
+
             # Apply layout if mode changed
             if new_layout_mode != self.current_layout_mode:
                 self.current_layout_mode = new_layout_mode
@@ -311,12 +311,12 @@ class CompanyFrame(ResponsiveFrame):
         # Clear current grid layout
         for group in self.toolbar_groups:
             group.grid_forget()
-        
+
         # Configure toolbar frame grid
         for i in range(10):  # Clear any existing grid configuration
             self.toolbar_frame.grid_columnconfigure(i, weight=0)
             self.toolbar_frame.grid_rowconfigure(i, weight=0)
-        
+
         if self.current_layout_mode == "normal":
             self.apply_normal_layout()
         elif self.current_layout_mode == "compact":
@@ -332,7 +332,16 @@ class CompanyFrame(ResponsiveFrame):
             if group == self.help_group:
                 # Help group stays on the right
                 self.toolbar_frame.grid_columnconfigure(i, weight=0)
-                group.grid(row=0, column=i, sticky="ew", padx=(5, 0 if i == len(self.toolbar_groups)-1 else 5), pady=2)
+                group.grid(
+                    row=0,
+                    column=i,
+                    sticky="ew",
+                    padx=(
+                        5,
+                        0 if i == len(
+                            self.toolbar_groups) -
+                        1 else 5),
+                    pady=2)
             else:
                 self.toolbar_frame.grid_columnconfigure(i, weight=1)
                 group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
@@ -344,7 +353,7 @@ class CompanyFrame(ResponsiveFrame):
         for i, group in enumerate(primary_groups):
             self.toolbar_frame.grid_columnconfigure(i, weight=1)
             group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
-        
+
         # Second row: Analysis, Import/Export, Help
         secondary_groups = [self.analysis_group, self.import_export_group, self.help_group]
         for i, group in enumerate(secondary_groups):
@@ -360,12 +369,12 @@ class CompanyFrame(ResponsiveFrame):
             group1 = self.toolbar_groups[i]
             self.toolbar_frame.grid_columnconfigure(0, weight=1)
             group1.grid(row=row, column=0, sticky="ew", padx=(0, 5), pady=2)
-            
+
             if i + 1 < len(self.toolbar_groups):
                 group2 = self.toolbar_groups[i + 1]
                 self.toolbar_frame.grid_columnconfigure(1, weight=1 if group2 != self.help_group else 0)
                 group2.grid(row=row, column=1, sticky="ew", padx=(5, 0), pady=2)
-            
+
             row += 1
 
     def on_window_resize(self, event=None):
@@ -407,7 +416,7 @@ class CompanyFrame(ResponsiveFrame):
         except Exception as e:
             # Silently handle errors to prevent UI disruption
             pass
-    
+
     def on_quick_account_change(self, event=None):
         """Handle quick account switcher change - auto-filter transactions"""
         selected_account = self.quick_account_var.get()
@@ -472,7 +481,7 @@ class CompanyFrame(ResponsiveFrame):
         try:
             # Get current width
             current_width = self.search_frame.winfo_width()
-            
+
             # Hide quick search buttons on very small screens
             if current_width < 800:
                 self.quick_search_frame.pack_forget()
@@ -486,7 +495,7 @@ class CompanyFrame(ResponsiveFrame):
         try:
             # Get current width
             current_width = self.summary_frame.winfo_width()
-            
+
             # Determine if we need vertical layout for summary (very small screens)
             if current_width < 600:  # Very small screens
                 self.apply_vertical_summary_layout()
@@ -498,9 +507,9 @@ class CompanyFrame(ResponsiveFrame):
     def apply_horizontal_summary_layout(self):
         """Apply horizontal layout for summary components"""
         for i, component in enumerate(self.summary_components):
-            component.grid(row=0, column=i, sticky="ew", 
-                          padx=(0 if i == 0 else 5, 0 if i == len(self.summary_components)-1 else 5), 
-                          pady=2)
+            component.grid(row=0, column=i, sticky="ew",
+                           padx=(0 if i == 0 else 5, 0 if i == len(self.summary_components) - 1 else 5),
+                           pady=2)
 
     def apply_vertical_summary_layout(self):
         """Apply vertical layout for summary components on very small screens"""
@@ -524,7 +533,10 @@ class CompanyFrame(ResponsiveFrame):
         """Toggle the visibility of the filter panel"""
         self.filter_panel_visible = not self.filter_panel_visible
         if self.filter_panel_visible:
-            self.filter_frame.pack(fill="x", pady=5, after=self.search_frame if self.search_panel_visible else self.toolbar_frame)
+            self.filter_frame.pack(
+                fill="x",
+                pady=5,
+                after=self.search_frame if self.search_panel_visible else self.toolbar_frame)
         else:
             self.filter_frame.pack_forget()
 
@@ -599,8 +611,8 @@ class CompanyFrame(ResponsiveFrame):
                     background="#3498db"  # Blue for scanning
                 )
                 self.notification_badge.place(in_=self.notification_button,
-                                             relx=1.0, rely=0.0,
-                                             anchor="ne", x=-2, y=2)
+                                              relx=1.0, rely=0.0,
+                                              anchor="ne", x=-2, y=2)
             elif count > 0:
                 # Show badge with count
                 self.notification_badge.configure(
@@ -608,8 +620,8 @@ class CompanyFrame(ResponsiveFrame):
                     background="#e74c3c"  # Red for unread
                 )
                 self.notification_badge.place(in_=self.notification_button,
-                                             relx=1.0, rely=0.0,
-                                             anchor="ne", x=-2, y=2)
+                                              relx=1.0, rely=0.0,
+                                              anchor="ne", x=-2, y=2)
             else:
                 # Hide badge
                 self.notification_badge.place_forget()
@@ -642,37 +654,37 @@ class CompanyFrame(ResponsiveFrame):
 
         # Configure a completely transparent button style
         style.configure("Transparent.TButton",
-                       background=bg_color,  # Match parent background
-                       foreground=bg_color,  # Match parent background
-                       borderwidth=0,        # No border
-                       focusthickness=0,     # No focus thickness
-                       focuscolor=bg_color,  # No focus color
-                       relief="flat",        # Flat appearance
-                       padding=4)            # Small padding
+                        background=bg_color,  # Match parent background
+                        foreground=bg_color,  # Match parent background
+                        borderwidth=0,        # No border
+                        focusthickness=0,     # No focus thickness
+                        focuscolor=bg_color,  # No focus color
+                        relief="flat",        # Flat appearance
+                        padding=4)            # Small padding
 
         # Configure hover effect without changing background
         style.map("Transparent.TButton",
-                 background=[("active", bg_color)],  # Keep background on hover
-                 relief=[("active", "flat")])        # Keep flat on hover
+                  background=[("active", bg_color)],  # Keep background on hover
+                  relief=[("active", "flat")])        # Keep flat on hover
 
         # Configure colored icon button style for navigation
         style.configure("ColoredIcon.TButton",
-                       background="#E3F2FD",      # Light blue background
-                       foreground="#0078D4",      # Blue foreground
-                       borderwidth=1,             # Thin border
-                       focusthickness=2,          # Focus thickness
-                       focuscolor="#0078D4",      # Blue focus color
-                       relief="flat",             # Flat appearance
-                       padding=6,                 # Reduced padding for icons to prevent cutoff
-                       bordercolor="#90CAF9")     # Light blue border
+                        background="#E3F2FD",      # Light blue background
+                        foreground="#0078D4",      # Blue foreground
+                        borderwidth=1,             # Thin border
+                        focusthickness=2,          # Focus thickness
+                        focuscolor="#0078D4",      # Blue focus color
+                        relief="flat",             # Flat appearance
+                        padding=6,                 # Reduced padding for icons to prevent cutoff
+                        bordercolor="#90CAF9")     # Light blue border
 
         # Configure hover and active effects
         style.map("ColoredIcon.TButton",
-                 background=[("active", "#BBDEFB"),     # Darker blue on hover
-                            ("pressed", "#90CAF9")],    # Even darker when pressed
-                 bordercolor=[("active", "#0078D4"),    # Darker border on hover
-                             ("focus", "#0078D4")],     # Blue border on focus
-                 relief=[("pressed", "sunken")])        # Sunken when pressed
+                  background=[("active", "#BBDEFB"),     # Darker blue on hover
+                              ("pressed", "#90CAF9")],    # Even darker when pressed
+                  bordercolor=[("active", "#0078D4"),    # Darker border on hover
+                               ("focus", "#0078D4")],     # Blue border on focus
+                  relief=[("pressed", "sunken")])        # Sunken when pressed
 
         # Load icons for search and filter
         search_icon = self.load_icon("resources/icons/icons8-search-48.png", (24, 24))
@@ -701,7 +713,7 @@ class CompanyFrame(ResponsiveFrame):
 
         # Search button with icon using transparent style
         search_button = ttk.Button(search_frame, image=search_icon, style="Transparent.TButton",
-                                  command=self.toggle_search_panel)
+                                   command=self.toggle_search_panel)
         search_button.image = search_icon  # Keep a reference to prevent garbage collection
         search_button.pack(side="left")
         ToolTip(search_button, text="Search transactions")
@@ -712,14 +724,14 @@ class CompanyFrame(ResponsiveFrame):
 
         # Filter button with icon using transparent style
         filter_button = ttk.Button(filter_frame, image=filter_icon, style="Transparent.TButton",
-                                  command=self.toggle_filter_panel)
+                                   command=self.toggle_filter_panel)
         filter_button.image = filter_icon  # Keep a reference to prevent garbage collection
         filter_button.pack(side="left")
         ToolTip(filter_button, text="Filter transactions")
 
         # Close company button
         close_button = ttk.Button(controls_frame, text="Close Company",
-                                 command=self.close_callback, bootstyle=DANGER)
+                                  command=self.close_callback, bootstyle=DANGER)
         close_button.pack(side="left", padx=5)
 
         # Summary frame with responsive grid
@@ -735,14 +747,18 @@ class CompanyFrame(ResponsiveFrame):
         self.income_frame = ttk.Labelframe(self.summary_frame, text="Income", bootstyle=SUCCESS)
         self.income_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=2)
 
-        self.income_label = ttk.Label(self.income_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"), foreground="green")
+        self.income_label = ttk.Label(
+            self.income_frame, text=self.format_currency(0), font=(
+                "Segoe UI", 14, "bold"), foreground="green")
         self.income_label.pack(pady=10)
 
         # Expenses
         self.expenses_frame = ttk.Labelframe(self.summary_frame, text="Expenses", bootstyle=DANGER)
         self.expenses_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
 
-        self.expenses_label = ttk.Label(self.expenses_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"), foreground="red")
+        self.expenses_label = ttk.Label(
+            self.expenses_frame, text=self.format_currency(0), font=(
+                "Segoe UI", 14, "bold"), foreground="red")
         self.expenses_label.pack(pady=10)
 
         # Balance
@@ -751,7 +767,7 @@ class CompanyFrame(ResponsiveFrame):
 
         self.balance_label = ttk.Label(self.balance_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"))
         self.balance_label.pack(pady=10)
-        
+
         # Store summary components for responsive behavior
         self.summary_components = [self.income_frame, self.expenses_frame, self.balance_frame]
 
@@ -769,79 +785,79 @@ class CompanyFrame(ResponsiveFrame):
         self.analysis_group = ttk.Labelframe(self.toolbar_frame, text="Analysis", padding=(5, 0, 5, 5))
         self.import_export_group = ttk.Labelframe(self.toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
         self.help_group = ttk.Labelframe(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
-        
+
         # Store groups for responsive layout
         self.toolbar_groups = [
             self.transaction_group,
-            self.data_group, 
+            self.data_group,
             self.operations_group,
             self.analysis_group,
             self.import_export_group,
             self.help_group
         ]
-        
+
         # Apply initial responsive layout
         self.apply_responsive_toolbar_layout()
-        
+
         # Schedule an initial layout check after the UI is fully constructed
         self.after(100, self.check_toolbar_layout)
 
         # Transaction Management Group
         self.create_toolbar_button(self.transaction_group, self.add_icon, "Add", self.add_transaction,
-                                  "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
+                                   "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
 
         self.create_toolbar_button(self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
-                                  "Edit the selected transaction (Ctrl+U)")
+                                   "Edit the selected transaction (Ctrl+U)")
 
         self.create_toolbar_button(self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
-                                  "Delete the selected transaction (Del)", bootstyle=DANGER)
+                                   "Delete the selected transaction (Del)", bootstyle=DANGER)
 
         # Data Management Group
         self.create_toolbar_button(self.data_group, self.accounts_icon, "Accounts", self.manage_accounts,
-                                  "Manage bank accounts and credit cards (Ctrl+3)")
+                                   "Manage bank accounts and credit cards (Ctrl+3)")
 
         self.create_toolbar_button(self.data_group, self.categories_icon, "Categories", self.manage_categories,
-                                  "Manage income and expense categories (Ctrl+4)")
+                                   "Manage income and expense categories (Ctrl+4)")
 
         self.create_toolbar_button(self.data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
-                                  "View account dashboard with balances and statistics (Ctrl+1)")
+                                   "View account dashboard with balances and statistics (Ctrl+1)")
 
         # Financial Operations Group
         self.create_toolbar_button(self.operations_group, self.journal_icon, "Journal", self.open_journal_entry,
-                                  "Create journal entries for accounting adjustments")
+                                   "Create journal entries for accounting adjustments")
 
         self.create_toolbar_button(self.operations_group, self.reconcile_icon, "Reconcile", self.open_reconciliation,
-                                  "Reconcile accounts with bank statements")
+                                   "Reconcile accounts with bank statements")
 
         self.create_toolbar_button(self.operations_group, self.split_icon, "Splits", self.open_split_management,
-                                  "Manage split transactions", bootstyle=INFO)
+                                   "Manage split transactions", bootstyle=INFO)
 
         self.create_toolbar_button(self.operations_group, self.bill_icon, "Bills", self.open_bills_dashboard,
-                                  "Manage bills and recurring payments", bootstyle=WARNING)
+                                   "Manage bills and recurring payments", bootstyle=WARNING)
 
         self.create_toolbar_button(self.operations_group, self.invoice_icon, "Invoices", self.open_invoice_dashboard,
-                                  "Create and manage invoices", bootstyle=INFO)
+                                   "Create and manage invoices", bootstyle=INFO)
 
         self.create_toolbar_button(self.operations_group, self.reminder_icon, "Reminders", self.open_reminder_settings,
-                                  "Configure bill reminders and notifications")
+                                   "Configure bill reminders and notifications")
 
         # Data Analysis Group
         self.create_toolbar_button(self.analysis_group, self.report_icon, "Reports", self.open_reports,
-                                  "Generate financial reports (Ctrl+5)", bootstyle=INFO)
+                                   "Generate financial reports (Ctrl+5)", bootstyle=INFO)
 
         self.create_toolbar_button(self.analysis_group, self.chart_icon, "Charts", self.open_charts,
-                                  "View financial charts and visualizations", bootstyle=INFO)
+                                   "View financial charts and visualizations", bootstyle=INFO)
 
         # Import/Export Group
         self.create_toolbar_button(self.import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
-                                  "Import transactions from bank statements (Ctrl+6)")
+                                   "Import transactions from bank statements (Ctrl+6)")
 
         self.create_toolbar_button(self.import_export_group, self.share_icon, "Share", self.share_data,
-                                  "Share transaction data")
+                                   "Share transaction data")
 
         # Add company-level export button
         self.create_toolbar_button(self.import_export_group, self.export_icon, "Export Co.", self.export_company,
-                                  "Export complete company data for collaboration")
+                                   "Export complete company data for collaboration")
 
         # Add Rules Management button with icon
         try:
@@ -850,11 +866,11 @@ class CompanyFrame(ResponsiveFrame):
             self.rules_icon = None
 
         self.create_toolbar_button(self.import_export_group, self.rules_icon, "Rules", self.open_rules_management,
-                                  "Manage transaction categorization rules", bootstyle=WARNING)
+                                   "Manage transaction categorization rules", bootstyle=WARNING)
 
         # Help Group
         self.create_toolbar_button(self.help_group, self.help_icon, "Help", self.show_help_menu,
-                                  "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
+                                   "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
 
         # Search frame - initially hidden
         self.search_frame = ttk.Frame(main_frame)
@@ -877,13 +893,13 @@ class CompanyFrame(ResponsiveFrame):
 
         # Store quick search buttons for responsive behavior
         self.quick_search_buttons = []
-        
+
         quick_search_data = [
             ("Today", lambda: self.quick_search("today")),
             ("This Week", lambda: self.quick_search("week")),
             ("This Month", lambda: self.quick_search("month"))
         ]
-        
+
         for text, command in quick_search_data:
             btn = ttk.Button(self.quick_search_frame, text=text, command=command)
             btn.pack(side="left", padx=3)
@@ -896,7 +912,7 @@ class CompanyFrame(ResponsiveFrame):
         # Date range filter
         date_filter_frame = ttk.Frame(self.filter_frame)
         date_filter_frame.pack(side="left", padx=10)
-        
+
         # Configure grid weights
         date_filter_frame.grid_columnconfigure(2, weight=1)  # From date entry
         date_filter_frame.grid_columnconfigure(4, weight=1)  # To date entry
@@ -932,7 +948,7 @@ class CompanyFrame(ResponsiveFrame):
         self.account_map_by_name = {account["name"]: account["id"] for account in accounts}
 
         account_combo = ttk.Combobox(account_filter_frame, textvariable=self.account_filter_var,
-                                    values=account_names, width=15, state="readonly")
+                                     values=account_names, width=15, state="readonly")
         account_combo.current(0)  # Set to "All Accounts"
         account_combo.grid(row=0, column=1, padx=5)
 
@@ -954,7 +970,7 @@ class CompanyFrame(ResponsiveFrame):
 
         # Left side - title
         ttk.Label(transaction_header, text="Transactions",
-                 font=("Segoe UI", 12, "bold")).pack(side="left")
+                  font=("Segoe UI", 12, "bold")).pack(side="left")
 
         # Right side - transaction controls
         transaction_controls = ttk.Frame(transaction_header)
@@ -970,7 +986,7 @@ class CompanyFrame(ResponsiveFrame):
         category_names = ["All Categories"] + [cat["name"] for cat in categories]
 
         category_filter = ttk.Combobox(transaction_controls, textvariable=self.category_filter_var,
-                                     values=category_names, width=15, state="readonly")
+                                       values=category_names, width=15, state="readonly")
         category_filter.pack(side="left", padx=(0, 10))
         category_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
 
@@ -981,7 +997,7 @@ class CompanyFrame(ResponsiveFrame):
         ttk.Label(transaction_controls, text="Status:").pack(side="left", padx=(0, 5))
         self.status_filter_var = tk.StringVar(value="All")
         status_filter = ttk.Combobox(transaction_controls, textvariable=self.status_filter_var,
-                                   values=["All", "Categorized", "Uncategorized"], width=12, state="readonly")
+                                     values=["All", "Categorized", "Uncategorized"], width=12, state="readonly")
         status_filter.pack(side="left", padx=(0, 10))
         status_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
 
@@ -1001,7 +1017,7 @@ class CompanyFrame(ResponsiveFrame):
 
         account_names = list(self.quick_account_map.keys())
         self.quick_account_combo = ttk.Combobox(transaction_controls, textvariable=self.quick_account_var,
-                                               values=account_names, width=18, state="readonly")
+                                                values=account_names, width=18, state="readonly")
         self.quick_account_combo.pack(side="left")
         self.quick_account_combo.bind("<<ComboboxSelected>>", self.on_quick_account_change)
 
@@ -1022,28 +1038,28 @@ class CompanyFrame(ResponsiveFrame):
 
         # Configure the custom Treeview style with striping and modern look
         style.configure("Modern.Treeview",
-                       rowheight=28,
-                       fieldbackground="white",
-                       background="white",
-                       foreground="#333333",
-                       borderwidth=0)
+                        rowheight=28,
+                        fieldbackground="white",
+                        background="white",
+                        foreground="#333333",
+                        borderwidth=0)
 
         # Configure the heading style
         style.configure("Modern.Treeview.Heading",
-                       font=("Segoe UI", 10, "bold"),
-                       borderwidth=1,
-                       relief="solid",
-                       background="#f0f0f0",
-                       foreground="#333333")
+                        font=("Segoe UI", 10, "bold"),
+                        borderwidth=1,
+                        relief="solid",
+                        background="#f0f0f0",
+                        foreground="#333333")
 
         # Configure selection colors
         style.map("Modern.Treeview",
-                 background=[("selected", "#e6f2ff")],
-                 foreground=[("selected", "#000000")])
+                  background=[("selected", "#e6f2ff")],
+                  foreground=[("selected", "#000000")])
 
         # Create the treeview with the modern style
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
-                               style="Modern.Treeview", selectmode="extended")
+                                 style="Modern.Treeview", selectmode="extended")
 
         # Define modern headings with icons, better text, and sorting capabilities
         self.tree.heading("id", text="🆔 ID", anchor="center")
@@ -1094,9 +1110,9 @@ class CompanyFrame(ResponsiveFrame):
 
         ttk.Label(counts_frame, textvariable=self.total_count_var).pack(side="left", padx=(0, 15))
         ttk.Label(counts_frame, textvariable=self.categorized_count_var,
-                 bootstyle="success").pack(side="left", padx=(0, 15))
+                  bootstyle="success").pack(side="left", padx=(0, 15))
         ttk.Label(counts_frame, textvariable=self.uncategorized_count_var,
-                 bootstyle="danger").pack(side="left")
+                  bootstyle="danger").pack(side="left")
 
         # Enhanced multi-selection with visual feedback
         self.tree.bind("<<TreeviewSelect>>", self.on_selection_change)
@@ -1120,7 +1136,10 @@ class CompanyFrame(ResponsiveFrame):
         self.context_menu.add_command(label="Undo Line", command=self.undo_line)
         self.context_menu.add_separator()
         self.context_menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
-        self.context_menu.add_command(label="Delete Selected", command=self.delete_selected_transactions, accelerator="Delete")
+        self.context_menu.add_command(
+            label="Delete Selected",
+            command=self.delete_selected_transactions,
+            accelerator="Delete")
         self.context_menu.add_separator()
         self.context_menu.add_command(label="Spell Check", command=self.spell_check)
         self.context_menu.add_command(label="Sort A - Z", command=self.sort_transactions)
@@ -1172,10 +1191,18 @@ class CompanyFrame(ResponsiveFrame):
                 data.sort(key=lambda x: self._parse_date(x[1][1]), reverse=self.sort_reverse)
             elif column == "income":
                 # Sort by income amount (column index 5) - empty values go to bottom
-                data.sort(key=lambda x: (self._parse_amount(x[1][5]) == 0.0, self._parse_amount(x[1][5])), reverse=self.sort_reverse)
+                data.sort(
+                    key=lambda x: (
+                        self._parse_amount(
+                            x[1][5]) == 0.0, self._parse_amount(
+                            x[1][5])), reverse=self.sort_reverse)
             elif column == "expense":
                 # Sort by expense amount (column index 6) - empty values go to bottom
-                data.sort(key=lambda x: (self._parse_amount(x[1][6]) == 0.0, self._parse_amount(x[1][6])), reverse=self.sort_reverse)
+                data.sort(
+                    key=lambda x: (
+                        self._parse_amount(
+                            x[1][6]) == 0.0, self._parse_amount(
+                            x[1][6])), reverse=self.sort_reverse)
             elif column == "balance":
                 # Sort by balance amount (column index 8)
                 data.sort(key=lambda x: self._parse_amount(x[1][8]), reverse=self.sort_reverse)
@@ -1298,8 +1325,6 @@ class CompanyFrame(ResponsiveFrame):
         except Exception as e:
             print(f"Error in selection change: {e}")
 
-
-
     def load_transactions_optimized(self):
         """Load all transactions into the tree"""
         try:
@@ -1325,8 +1350,6 @@ class CompanyFrame(ResponsiveFrame):
         # Clear existing items
         for item in self.tree.get_children():
             self.tree.delete(item)
-
-
 
         # Get all transactions and populate
         if self.transaction_manager:
@@ -1455,11 +1478,13 @@ class CompanyFrame(ResponsiveFrame):
 
                             # Recalculate income/expense amounts with correct split total
                             if is_income_transaction:
-                                running_balance = running_balance - float(transaction.get('amount', 0)) + amount  # Adjust balance
+                                running_balance = running_balance - \
+                                    float(transaction.get('amount', 0)) + amount  # Adjust balance
                                 income_amount = self.format_currency(amount)
                                 expense_amount = ""
                             elif is_expense_transaction:
-                                running_balance = running_balance + float(transaction.get('amount', 0)) - amount  # Adjust balance
+                                running_balance = running_balance + \
+                                    float(transaction.get('amount', 0)) - amount  # Adjust balance
                                 income_amount = ""
                                 expense_amount = self.format_currency(amount)
 
@@ -1626,7 +1651,6 @@ class CompanyFrame(ResponsiveFrame):
         self.tree.tag_configure("expense_split", background="#e6f0ff", foreground="#0047AB")
         self.tree.tag_configure("expense_alt_split", background="#d6e6ff", foreground="#0047AB")
 
-
     def update_summary(self):
         """Update summary information with caching for better performance"""
         if not self.transaction_manager:
@@ -1764,7 +1788,8 @@ class CompanyFrame(ResponsiveFrame):
 
                 # If no category was assigned, mention auto-categorization
                 if not data['category_id']:
-                    self.status_var.set(f"✅ Added transaction (ID: {transaction_id}) - Auto-categorization may suggest categories")
+                    self.status_var.set(
+                        f"✅ Added transaction (ID: {transaction_id}) - Auto-categorization may suggest categories")
 
         except ImportError:
             # Fallback to original dialog if import fails
@@ -1786,7 +1811,18 @@ class CompanyFrame(ResponsiveFrame):
         frame.pack(fill="both", expand=True)
 
         # Transaction type selection - updated to support QIF L field values
-        ttk.Label(frame, text="Transaction Type:", font=("Segoe UI", 11)).grid(row=0, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(
+            frame,
+            text="Transaction Type:",
+            font=(
+                "Segoe UI",
+                11)).grid(
+            row=0,
+            column=0,
+            sticky="w",
+            pady=(
+                0,
+                10))
 
         type_var = tk.StringVar(value="expense")
         type_combobox = ttk.Combobox(frame, textvariable=type_var, width=20, state="readonly")
@@ -1812,7 +1848,18 @@ class CompanyFrame(ResponsiveFrame):
         desc_entry.grid(row=2, column=1, sticky="ew", pady=(0, 10))
 
         # Amount field
-        ttk.Label(frame, text=f"Amount ({self.currency_symbol}):", font=("Segoe UI", 11)).grid(row=3, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(
+            frame,
+            text=f"Amount ({self.currency_symbol}):",
+            font=(
+                "Segoe UI",
+                11)).grid(
+            row=3,
+            column=0,
+            sticky="w",
+            pady=(
+                0,
+                10))
         amount_var = tk.DoubleVar(value=0.0)
         amount_entry = ttk.Entry(frame, textvariable=amount_var)
         amount_entry.grid(row=3, column=1, sticky="ew", pady=(0, 10))
@@ -2015,7 +2062,8 @@ class CompanyFrame(ResponsiveFrame):
                 column = "#4"
 
             # Updated column mapping after removing checkbox column
-            # New structure: id(#1), date(#2), type(#3), category(#4), description(#5), income(#6), expense(#7), balance(#8)
+            # New structure: id(#1), date(#2), type(#3), category(#4),
+            # description(#5), income(#6), expense(#7), balance(#8)
             column_map = {
                 "#1": "id", "#2": "date", "#3": "type", "#4": "category",
                 "#5": "description", "#6": "income", "#7": "expense", "#8": "balance"
@@ -2131,7 +2179,7 @@ class CompanyFrame(ResponsiveFrame):
             # Group categories into 3 main types
             income_cats = []        # Revenue/Income types
             expense_cats = []       # Expense types
-            balance_sheet_cats = [] # Assets, Liabilities, Equity
+            balance_sheet_cats = []  # Assets, Liabilities, Equity
 
             for cat in categories:
                 if not cat or 'name' not in cat:
@@ -2459,8 +2507,6 @@ class CompanyFrame(ResponsiveFrame):
             print(f"Error handling category selection: {e}")
             self.cancel_inline_edit()
 
-
-
     def finish_inline_edit(self):
         """Finish inline editing and save changes - enhanced with robust error handling"""
         try:
@@ -2684,8 +2730,8 @@ class CompanyFrame(ResponsiveFrame):
                     # Get all uncategorized transactions
                     transactions = self.transaction_manager.get_transactions()
                     uncategorized_ids = [t['id'] for t in transactions
-                                       if (not t.get('category_id') or t.get('category_id') == 1)
-                                       and t['id'] != transaction_id]
+                                         if (not t.get('category_id') or t.get('category_id') == 1)
+                                         and t['id'] != transaction_id]
 
                     if uncategorized_ids:
                         # Quick scan for this specific transaction
@@ -2714,7 +2760,8 @@ class CompanyFrame(ResponsiveFrame):
                                 self.show_toast(
                                     message=f"✓ Category '{category_name}' applied to {applied_count} similar transaction(s)!",
                                     action_text="Review",
-                                    action_callback=lambda cname=category_name, g=first_group: self._show_applied_transactions(g, cname),
+                                    action_callback=lambda cname=category_name, g=first_group: self._show_applied_transactions(
+                                        g, cname),
                                     style="success",
                                     duration=7000
                                 )
@@ -2807,7 +2854,8 @@ class CompanyFrame(ResponsiveFrame):
                         from datetime import datetime as dt
                         for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S"):
                             try:
-                                parsed = dt.strptime(str(raw_date).split(' ')[0] if ' ' in str(raw_date) else str(raw_date), fmt)
+                                parsed = dt.strptime(
+                                    str(raw_date).split(' ')[0] if ' ' in str(raw_date) else str(raw_date), fmt)
                                 date_str = parsed.strftime("%d/%m/%Y")
                                 break
                             except ValueError:
@@ -2915,9 +2963,12 @@ class CompanyFrame(ResponsiveFrame):
             # Try to use transaction type instead
             if transaction_type and transaction_type.strip():
                 pattern = transaction_type
-                messagebox.showinfo("Info", f"Using transaction type '{transaction_type}' as pattern since no notes/description is available.")
+                messagebox.showinfo(
+                    "Info", f"Using transaction type '{transaction_type}' as pattern since no notes/description is available.")
             else:
-                messagebox.showwarning("Warning", "This transaction doesn't have a useful description or type for creating rules. Please edit the transaction to add a description first.")
+                messagebox.showwarning(
+                    "Warning",
+                    "This transaction doesn't have a useful description or type for creating rules. Please edit the transaction to add a description first.")
                 return
 
         # Create rule dialog
@@ -2936,7 +2987,7 @@ class CompanyFrame(ResponsiveFrame):
 
         # Header
         ttk.Label(main_frame, text="Create Categorization Rule",
-                 font=("Segoe UI", 14, "bold")).pack(pady=(0, 20))
+                  font=("Segoe UI", 14, "bold")).pack(pady=(0, 20))
 
         # Rule name
         ttk.Label(main_frame, text="Rule Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
@@ -2972,7 +3023,7 @@ class CompanyFrame(ResponsiveFrame):
             return
 
         category_combo = ttk.Combobox(main_frame, textvariable=category_var,
-                                     values=category_names, state="readonly", width=47)
+                                      values=category_names, state="readonly", width=47)
         category_combo.pack(fill="x", pady=(5, 15))
 
         # Set current category if it exists
@@ -2987,7 +3038,7 @@ class CompanyFrame(ResponsiveFrame):
 
         case_sensitive_var = tk.BooleanVar()
         ttk.Checkbutton(options_frame, text="Case Sensitive",
-                       variable=case_sensitive_var).pack(side="left")
+                        variable=case_sensitive_var).pack(side="left")
 
         # Priority
         ttk.Label(options_frame, text="Priority:").pack(side="right", padx=(0, 5))
@@ -3042,7 +3093,8 @@ class CompanyFrame(ResponsiveFrame):
                     rule_dialog.destroy()
 
                     # Ask if user wants to apply the rule now
-                    if messagebox.askyesno("Apply Rule", "Would you like to apply this rule to existing transactions now?"):
+                    if messagebox.askyesno(
+                            "Apply Rule", "Would you like to apply this rule to existing transactions now?"):
                         self.apply_single_rule(rule_id, rules_engine)
                 else:
                     messagebox.showerror("Error", "Failed to create rule")
@@ -3051,9 +3103,9 @@ class CompanyFrame(ResponsiveFrame):
                 messagebox.showerror("Error", f"Failed to create rule: {str(e)}")
 
         ttk.Button(button_frame, text="💾 Save Rule", command=save_rule,
-                  bootstyle=SUCCESS).pack(side="right", padx=(10, 0))
+                   bootstyle=SUCCESS).pack(side="right", padx=(10, 0))
         ttk.Button(button_frame, text="❌ Cancel", command=rule_dialog.destroy,
-                  bootstyle=SECONDARY).pack(side="right")
+                   bootstyle=SECONDARY).pack(side="right")
 
     def apply_single_rule(self, rule_id, rules_engine):
         """Apply a single rule to existing transactions"""
@@ -3115,12 +3167,12 @@ class CompanyFrame(ResponsiveFrame):
 
             if updated > 0:
                 messagebox.showinfo("Apply All Rules",
-                    f"Categorized {updated} transactions.\n{skipped} transactions had no matching rule.")
+                                    f"Categorized {updated} transactions.\n{skipped} transactions had no matching rule.")
                 self.load_transactions()
                 self.update_summary()
             else:
                 messagebox.showinfo("Apply All Rules",
-                    f"No transactions matched any rule. ({skipped} uncategorized transactions checked)")
+                                    f"No transactions matched any rule. ({skipped} uncategorized transactions checked)")
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to apply rules: {str(e)}")
@@ -3239,7 +3291,18 @@ class CompanyFrame(ResponsiveFrame):
         frame.pack(fill="both", expand=True)
 
         # Transaction type selection
-        ttk.Label(frame, text="Transaction Type:", font=("Segoe UI", 11)).grid(row=0, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(
+            frame,
+            text="Transaction Type:",
+            font=(
+                "Segoe UI",
+                11)).grid(
+            row=0,
+            column=0,
+            sticky="w",
+            pady=(
+                0,
+                10))
 
         type_var = tk.StringVar(value=transaction.get('type', 'expense'))
         type_frame = ttk.Frame(frame)
@@ -3290,7 +3353,9 @@ class CompanyFrame(ResponsiveFrame):
                 current_category = name
                 break
 
-        category_var = tk.StringVar(value=current_category if current_category else (category_names[0] if category_names else ""))
+        category_var = tk.StringVar(
+            value=current_category if current_category else (
+                category_names[0] if category_names else ""))
         category_dropdown = ttk.Combobox(frame, textvariable=category_var, values=category_names, state="readonly")
         category_dropdown.grid(row=4, column=1, sticky="ew", pady=(0, 10))
 
@@ -3312,7 +3377,9 @@ class CompanyFrame(ResponsiveFrame):
                 current_account = name
                 break
 
-        account_var = tk.StringVar(value=current_account if current_account else (account_names[0] if account_names else ""))
+        account_var = tk.StringVar(
+            value=current_account if current_account else (
+                account_names[0] if account_names else ""))
         account_dropdown = ttk.Combobox(frame, textvariable=account_var, values=account_names, state="readonly")
         account_dropdown.grid(row=5, column=1, sticky="ew", pady=(0, 10))
 
@@ -3412,7 +3479,8 @@ class CompanyFrame(ResponsiveFrame):
         description = self.tree.item(selected[0], "values")[4]
 
         # Confirm deletion
-        if not messagebox.askyesno("Confirm", f"Are you sure you want to delete the transaction '{description}'?\n\nThis action cannot be undone."):
+        if not messagebox.askyesno(
+                "Confirm", f"Are you sure you want to delete the transaction '{description}'?\n\nThis action cannot be undone."):
             return
 
         try:
@@ -3521,8 +3589,8 @@ class CompanyFrame(ResponsiveFrame):
                 )
                 if failed_count > 0:
                     messagebox.showwarning("Partial Success",
-                                         f"Deleted {deleted_count} transactions successfully.\n"
-                                         f"{failed_count} transactions could not be deleted.")
+                                           f"Deleted {deleted_count} transactions successfully.\n"
+                                           f"{failed_count} transactions could not be deleted.")
 
         except Exception as e:
             # === PHASE 4: Error toast for deletion failure ===
@@ -3533,8 +3601,6 @@ class CompanyFrame(ResponsiveFrame):
                 add_to_panel=True
             )
             messagebox.showerror("Error", f"Failed to delete selected transactions: {str(e)}")
-
-
 
     def share_data(self):
         """Open the Share Frame for company data sharing"""
@@ -3563,12 +3629,12 @@ class CompanyFrame(ResponsiveFrame):
             main_app.show_screen(share_key)
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The share functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open share screen: {str(e)}"
             )
 
@@ -3642,15 +3708,11 @@ class CompanyFrame(ResponsiveFrame):
 
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The export functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror("Export Error", f"An error occurred during export:\n{str(e)}")
-
-
-
-
 
     def show_context_menu(self, event):
         """Show the context menu on right-click"""
@@ -3797,10 +3859,6 @@ class CompanyFrame(ResponsiveFrame):
             # Otherwise, open the full transaction editor
             self.edit_transaction()
 
-
-
-
-
     def mark_as_reconciled(self):
         """Mark the selected transaction as reconciled"""
         # Get selected item
@@ -3876,12 +3934,12 @@ class CompanyFrame(ResponsiveFrame):
             main_app.show_screen(account_key)
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The account management functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open account management screen: {str(e)}"
             )
 
@@ -3951,12 +4009,12 @@ class CompanyFrame(ResponsiveFrame):
             main_app.show_screen(category_key)
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The category management functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open category management screen: {str(e)}"
             )
 
@@ -3988,12 +4046,12 @@ class CompanyFrame(ResponsiveFrame):
             main_app.show_screen(dashboard_key)
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The account dashboard functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open account dashboard: {str(e)}"
             )
 
@@ -4024,12 +4082,12 @@ class CompanyFrame(ResponsiveFrame):
             main_app.show_screen(journal_key)
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The journal entry functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open journal entry screen: {str(e)}"
             )
 
@@ -4079,7 +4137,7 @@ class CompanyFrame(ResponsiveFrame):
             if today.month == 12:
                 end_of_month = today.replace(day=31)
             else:
-                end_of_month = today.replace(month=today.month+1, day=1) - datetime.timedelta(days=1)
+                end_of_month = today.replace(month=today.month + 1, day=1) - datetime.timedelta(days=1)
             self.from_date_var.set(start_of_month.strftime("%Y-%m-%d"))
             self.to_date_var.set(end_of_month.strftime("%Y-%m-%d"))
 
@@ -4093,24 +4151,24 @@ class CompanyFrame(ResponsiveFrame):
 
         # Configure the Modern Treeview to have better grid lines and spacing
         style.configure("Modern.Treeview",
-                       rowheight=28,  # Increased row height for better readability
-                       fieldbackground="white",
-                       borderwidth=1,
-                       relief="solid",
-                       font=("Segoe UI", 9))
+                        rowheight=28,  # Increased row height for better readability
+                        fieldbackground="white",
+                        borderwidth=1,
+                        relief="solid",
+                        font=("Segoe UI", 9))
 
         # Configure the heading style with modern borders and colors
         style.configure("Modern.Treeview.Heading",
-                       font=("Segoe UI", 10, "bold"),
-                       borderwidth=1,
-                       relief="solid",
-                       background="#f8f9fa",
-                       foreground="#495057")
+                        font=("Segoe UI", 10, "bold"),
+                        borderwidth=1,
+                        relief="solid",
+                        background="#f8f9fa",
+                        foreground="#495057")
 
         # Configure selection colors
         style.map("Modern.Treeview",
-                 background=[("selected", "#e3f2fd")],
-                 foreground=[("selected", "#1976d2")])
+                  background=[("selected", "#e3f2fd")],
+                  foreground=[("selected", "#1976d2")])
 
         # Enable the built-in display of grid lines in the treeview
         self.tree["show"] = "headings"  # Only show column headings, not tree indicators
@@ -4184,7 +4242,6 @@ class CompanyFrame(ResponsiveFrame):
             for item in self.tree.get_children():
                 self.tree.delete(item)
 
-
             # Force reload transactions from database
             self.load_transactions()
 
@@ -4230,7 +4287,8 @@ class CompanyFrame(ResponsiveFrame):
             self.tree.heading("date", text="📅 Date ↕", anchor="center", command=lambda: self.sort_column("date"))
             self.tree.heading("type", text="🔄 Type", anchor="center")
             self.tree.heading("category", text="📂 Category", anchor="w")
-            self.tree.heading("description", text="📝 Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
+            self.tree.heading("description", text="📝 Notes ↕", anchor="w",
+                              command=lambda: self.sort_column("description"))
             self.tree.heading("income", text="💰 Income ↕", anchor="e", command=lambda: self.sort_column("income"))
             self.tree.heading("expense", text="💸 Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
             self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
@@ -4266,12 +4324,12 @@ class CompanyFrame(ResponsiveFrame):
             main_app.show_screen(import_key)
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The import functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open import screen: {str(e)}"
             )
 
@@ -4352,12 +4410,12 @@ class CompanyFrame(ResponsiveFrame):
             main_app.show_screen(invoices_key)
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The invoice dashboard functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open invoice dashboard: {str(e)}"
             )
 
@@ -4417,12 +4475,12 @@ class CompanyFrame(ResponsiveFrame):
                 main_app.show_screen(reports_key)
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The reports functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open reports screen: {str(e)}"
             )
 
@@ -4536,12 +4594,12 @@ Quick Tips:
             HelpMenuManager.show_help_menu()
         except ImportError:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 "The help system is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
             messagebox.showerror(
-                "Error", 
+                "Error",
                 f"Failed to open help menu: {str(e)}"
             )
 

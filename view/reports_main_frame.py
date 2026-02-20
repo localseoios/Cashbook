@@ -209,8 +209,8 @@ class ReportsMainFrame(ttk.Frame):
         title_row.pack(fill="x")
 
         self.title_label = ttk.Label(title_row, text="Profit & Loss Report",
-                                      font=("Segoe UI", 14, "bold"),
-                                      foreground=self.colors['dark'])
+                                     font=("Segoe UI", 14, "bold"),
+                                     foreground=self.colors['dark'])
         self.title_label.pack(side="left")
 
         # Action buttons on same row as title (right-aligned)
@@ -261,30 +261,30 @@ class ReportsMainFrame(ttk.Frame):
 
         self.date_from_var = tk.StringVar()
         self.date_from_entry = ttk.Entry(self.custom_date_frame, textvariable=self.date_from_var,
-                                          width=12, font=("Segoe UI", 9))
+                                         width=12, font=("Segoe UI", 9))
         self.date_from_entry.pack(side="left")
         self.date_from_entry.bind("<FocusOut>", self._on_custom_date_changed)
         self.date_from_entry.bind("<Return>", self._on_custom_date_changed)
 
         # Date picker button for From
         self.from_picker_btn = ttk.Button(self.custom_date_frame, text="\U0001F4C5", width=3,
-                                           bootstyle="secondary-outline",
-                                           command=lambda: self._show_date_picker('from'))
+                                          bootstyle="secondary-outline",
+                                          command=lambda: self._show_date_picker('from'))
         self.from_picker_btn.pack(side="left", padx=(2, 0))
 
         ttk.Label(self.custom_date_frame, text="To:", font=("Segoe UI", 9)).pack(side="left", padx=(10, 3))
 
         self.date_to_var = tk.StringVar()
         self.date_to_entry = ttk.Entry(self.custom_date_frame, textvariable=self.date_to_var,
-                                        width=12, font=("Segoe UI", 9))
+                                       width=12, font=("Segoe UI", 9))
         self.date_to_entry.pack(side="left")
         self.date_to_entry.bind("<FocusOut>", self._on_custom_date_changed)
         self.date_to_entry.bind("<Return>", self._on_custom_date_changed)
 
         # Date picker button for To
         self.to_picker_btn = ttk.Button(self.custom_date_frame, text="\U0001F4C5", width=3,
-                                         bootstyle="secondary-outline",
-                                         command=lambda: self._show_date_picker('to'))
+                                        bootstyle="secondary-outline",
+                                        command=lambda: self._show_date_picker('to'))
         self.to_picker_btn.pack(side="left", padx=(2, 0))
 
         # Account selector group
@@ -302,8 +302,8 @@ class ReportsMainFrame(ttk.Frame):
 
         # Date range indicator label
         self.date_range_label = ttk.Label(controls_frame, text="",
-                                           font=("Segoe UI", 9),
-                                           foreground=self.colors['secondary'])
+                                          font=("Segoe UI", 9),
+                                          foreground=self.colors['secondary'])
         self.date_range_label.pack(side="right", padx=(15, 0))
 
         # Initialize custom date fields if needed
@@ -316,7 +316,7 @@ class ReportsMainFrame(ttk.Frame):
 
         # This will be populated dynamically based on data validation
         self.info_label = ttk.Label(self.info_frame, text="", font=("Segoe UI", 9),
-                                     foreground=self.colors['secondary'], wraplength=700)
+                                    foreground=self.colors['secondary'], wraplength=700)
         self.info_label.pack(anchor="w")
 
     def _create_report_display(self, parent):
@@ -501,7 +501,7 @@ class ReportsMainFrame(ttk.Frame):
         except ImportError:
             # Fallback: simple entry-based date selection
             messagebox.showinfo("Date Picker",
-                               "Enter date in DD/MM/YYYY format\n(e.g., 01/04/2024)")
+                                "Enter date in DD/MM/YYYY format\n(e.g., 01/04/2024)")
 
     def _detect_transaction_date_range(self):
         """Detect the date range of transactions in the database"""
@@ -721,7 +721,7 @@ class ReportsMainFrame(ttk.Frame):
             self.report_text.insert("end", "No data available for the selected period.")
             self.report_text.configure(state="disabled")
             self.info_label.configure(text="No transactions found for the selected date range.",
-                                       foreground=self.colors['warning'])
+                                      foreground=self.colors['warning'])
             return
 
         formatters = {
@@ -1301,7 +1301,9 @@ class ReportsMainFrame(ttk.Frame):
         """Format Detailed Transaction Report with clean tab-based layout"""
         header = results.get('header', {})
 
-        self.info_label.configure(text="Detailed report shows all transactions grouped by category.", foreground=self.colors['info'])
+        self.info_label.configure(
+            text="Detailed report shows all transactions grouped by category.",
+            foreground=self.colors['info'])
 
         # Configure tabs for Detailed Report
         self.report_text.configure(tabs=('100', '300', '400', '480', '560'))
@@ -1351,7 +1353,8 @@ class ReportsMainFrame(ttk.Frame):
 
                 gross_total = category_total + category_gst
                 self.report_text.insert("end", f"  {'─' * 73}\n", "separator")
-                self.report_text.insert("end", f"  Subtotal\t\t{category_total:,.2f}\t{category_gst:,.2f}\t{gross_total:,.2f}\n", "total")
+                self.report_text.insert(
+                    "end", f"  Subtotal\t\t{category_total:,.2f}\t{category_gst:,.2f}\t{gross_total:,.2f}\n", "total")
 
             self.report_text.insert("end", "\n")
 
@@ -2048,10 +2051,10 @@ class ReportsMainFrame(ttk.Frame):
             doc = SimpleDocTemplate(
                 file_path,
                 pagesize=A4,
-                leftMargin=15*mm,
-                rightMargin=15*mm,
-                topMargin=15*mm,
-                bottomMargin=20*mm
+                leftMargin=15 * mm,
+                rightMargin=15 * mm,
+                topMargin=15 * mm,
+                bottomMargin=20 * mm
             )
 
             elements = []
@@ -2118,7 +2121,10 @@ class ReportsMainFrame(ttk.Frame):
         # Title and header
         elements.append(Paragraph(header.get('title', 'Profit And Loss Report'), title_style))
         elements.append(Paragraph(f"Account: {header.get('account', '*** ALL ***')}", header_style))
-        elements.append(Paragraph(f"Period: {self._format_date(results.get('date_from', ''))} to {self._format_date(results.get('date_to', ''))}", header_style))
+        elements.append(
+            Paragraph(
+                f"Period: {self._format_date(results.get('date_from', ''))} to {self._format_date(results.get('date_to', ''))}",
+                header_style))
         elements.append(Spacer(1, 12))
 
         # Build table data
@@ -2205,7 +2211,8 @@ class ReportsMainFrame(ttk.Frame):
 
             # Total rows - bold
             ('FONTNAME', (0, len(income_items) + 2), (-1, len(income_items) + 2), 'Helvetica-Bold'),
-            ('FONTNAME', (0, len(income_items) + len(expense_items) + 6), (-1, len(income_items) + len(expense_items) + 6), 'Helvetica-Bold'),
+            ('FONTNAME', (0, len(income_items) + len(expense_items) + 6),
+             (-1, len(income_items) + len(expense_items) + 6), 'Helvetica-Bold'),
 
             # Grand Total row
             ('FONTNAME', (0, -3), (-1, -3), 'Helvetica-Bold'),
@@ -2448,7 +2455,7 @@ class ReportsMainFrame(ttk.Frame):
         for i in range(1, len(detail_data) - 1):
             if i % 2 == 0:
                 detail_style.append(('BACKGROUND', (0, i), (-1, i),
-                                   colors.Color(0.97, 0.97, 0.97)))
+                                     colors.Color(0.97, 0.97, 0.97)))
 
         detail_table.setStyle(TableStyle(detail_style))
         elements.append(detail_table)
@@ -2470,7 +2477,7 @@ class ReportsMainFrame(ttk.Frame):
         return elements
 
     def _build_pdf_trial_balance(self, results, elements,
-                                    title_style, header_style, styles):
+                                 title_style, header_style, styles):
         """Build Trial Balance PDF content matching reference format"""
         from reportlab.lib import colors
         from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
@@ -2634,7 +2641,10 @@ class ReportsMainFrame(ttk.Frame):
         header = results.get('header', {})
         elements.append(Paragraph("Detailed Transaction Report", title_style))
         elements.append(Paragraph(f"Account: {header.get('account', '*** ALL ***')}", header_style))
-        elements.append(Paragraph(f"Period: {self._format_date(header.get('date_from', self._current_date_from))} to {self._format_date(header.get('date_to', self._current_date_to))}", header_style))
+        elements.append(
+            Paragraph(
+                f"Period: {self._format_date(header.get('date_from', self._current_date_from))} to {self._format_date(header.get('date_to', self._current_date_to))}",
+                header_style))
         elements.append(Spacer(1, 12))
 
         grouped = results.get('grouped_transactions', {})
@@ -2699,7 +2709,7 @@ class ReportsMainFrame(ttk.Frame):
         return elements
 
     def _build_pdf_audit_trail(self, results, elements,
-                                  title_style, header_style, styles):
+                               title_style, header_style, styles):
         """Build Audit Trial PDF content matching reference format"""
         from reportlab.lib import colors
         from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
@@ -2843,7 +2853,7 @@ class ReportsMainFrame(ttk.Frame):
         return elements
 
     def _build_pdf_chart_of_accounts(self, results, elements,
-                                      title_style, header_style, styles):
+                                     title_style, header_style, styles):
         """Build Chart of Accounts PDF content with comprehensive layout"""
         from reportlab.lib import colors
         from reportlab.platypus import Table, TableStyle, Paragraph, Spacer

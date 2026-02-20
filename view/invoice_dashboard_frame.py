@@ -72,11 +72,11 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         action_frame.pack(fill="x", pady=(0, 5))
 
         new_invoice_button = ttk.Button(action_frame, text="Create New Invoice",
-                                      command=self.create_invoice, bootstyle=SUCCESS)
+                                        command=self.create_invoice, bootstyle=SUCCESS)
         new_invoice_button.pack(side="left", padx=(0, 10))
 
         templates_button = ttk.Button(action_frame, text="Templates",
-                                    command=self.manage_templates, bootstyle=INFO)
+                                      command=self.manage_templates, bootstyle=INFO)
         templates_button.pack(side="left", padx=(0, 10))
 
         # Email actions grouped in a menubutton
@@ -100,7 +100,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         search_entry.bind("<Return>", lambda e: self.search_invoices())
 
         search_button = ttk.Button(search_filter_frame, text="Search",
-                                 command=self.search_invoices, bootstyle=INFO)
+                                   command=self.search_invoices, bootstyle=INFO)
         search_button.pack(side="left", padx=(0, 15))
 
         # Status filter
@@ -108,11 +108,11 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
         self.status_var = tk.StringVar(value="all")
         status_values = ["all", Invoice.STATUS_DRAFT, Invoice.STATUS_SENT,
-                        Invoice.STATUS_PAID, Invoice.STATUS_OVERDUE,
-                        Invoice.STATUS_CANCELLED]
+                         Invoice.STATUS_PAID, Invoice.STATUS_OVERDUE,
+                         Invoice.STATUS_CANCELLED]
 
         status_combobox = ttk.Combobox(search_filter_frame, textvariable=self.status_var,
-                                      values=status_values, state="readonly", width=12)
+                                       values=status_values, state="readonly", width=12)
         status_combobox.pack(side="left", padx=(0, 15))
 
         # Date range filter
@@ -123,7 +123,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         date_labels = ["All Dates", "This Month", "Last Month", "This Year", "Overdue"]
 
         date_dropdown = ttk.Combobox(search_filter_frame, textvariable=self.date_filter_var,
-                                   values=date_labels, state="readonly", width=12)
+                                     values=date_labels, state="readonly", width=12)
         date_dropdown.pack(side="left", padx=(0, 10))
 
         # Create mapping between labels and values
@@ -131,11 +131,11 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
         # Apply/Reset filter buttons
         apply_filter_button = ttk.Button(search_filter_frame, text="Apply",
-                                       command=self.load_invoices, bootstyle=INFO)
+                                         command=self.load_invoices, bootstyle=INFO)
         apply_filter_button.pack(side="left", padx=(0, 5))
 
         reset_filter_button = ttk.Button(search_filter_frame, text="Reset",
-                                       command=self.reset_filters, bootstyle=SECONDARY)
+                                         command=self.reset_filters, bootstyle=SECONDARY)
         reset_filter_button.pack(side="left")
 
         # Create notebook for different invoice views
@@ -180,7 +180,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
         # Create treeview
         columns = ("id", "invoice_number", "client", "issue_date", "due_date",
-                  "status", "total_amount")
+                   "status", "total_amount")
 
         # Style treeview headings for visual distinction
         style = ttk.Style()
@@ -233,41 +233,41 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         # Create context menu
         context_menu = tk.Menu(treeview, tearoff=0)
         context_menu.add_command(label="Edit Invoice",
-                                command=lambda s=status: self.edit_selected_invoice(s))
+                                 command=lambda s=status: self.edit_selected_invoice(s))
         context_menu.add_command(label="View/Print PDF",
-                                command=lambda s=status: self.generate_pdf(s))
+                                 command=lambda s=status: self.generate_pdf(s))
         context_menu.add_command(label="Duplicate Invoice",
-                                command=lambda s=status: self.duplicate_invoice(s))
+                                 command=lambda s=status: self.duplicate_invoice(s))
         context_menu.add_separator()
 
         # Email submenu
         email_menu = tk.Menu(context_menu, tearoff=0)
         email_menu.add_command(label="Send Invoice Email",
-                             command=lambda s=status: self.send_invoice_email(s))
+                               command=lambda s=status: self.send_invoice_email(s))
         email_menu.add_command(label="View Email History",
-                             command=lambda s=status: self.view_email_history(s))
+                               command=lambda s=status: self.view_email_history(s))
         context_menu.add_cascade(label="Email", menu=email_menu)
 
         context_menu.add_separator()
 
         # Payment options
         context_menu.add_command(label="Record Payment",
-                                command=lambda s=status: self.record_payment(s),
-                                foreground="green")
+                                 command=lambda s=status: self.record_payment(s),
+                                 foreground="green")
         context_menu.add_command(label="View Payment History",
-                                command=lambda s=status: self.view_payment_history(s))
+                                 command=lambda s=status: self.view_payment_history(s))
         context_menu.add_separator()
 
         # Status options
         context_menu.add_command(label="Mark as Sent",
-                                command=lambda s=status: self.mark_as_sent(s))
+                                 command=lambda s=status: self.mark_as_sent(s))
         context_menu.add_command(label="Mark as Paid",
-                                command=lambda s=status: self.mark_as_paid(s))
+                                 command=lambda s=status: self.mark_as_paid(s))
         context_menu.add_command(label="Mark as Overdue",
-                                command=lambda s=status: self.mark_as_overdue(s))
+                                 command=lambda s=status: self.mark_as_overdue(s))
         context_menu.add_separator()
         context_menu.add_command(label="Cancel Invoice",
-                                command=lambda s=status: self.cancel_invoice(s))
+                                 command=lambda s=status: self.cancel_invoice(s))
 
         # Store context menu reference
         setattr(self, f"context_menu_{status}", context_menu)
@@ -342,7 +342,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
                     search_term in invoice.get('client_name', '').lower() or
                     search_term in invoice.get('client_company', '').lower() or
                     search_term in invoice.get('notes', '').lower() or
-                    search_term in str(invoice['total_amount']).lower()):
+                        search_term in str(invoice['total_amount']).lower()):
                     filtered_invoices.append(invoice)
 
             invoices = filtered_invoices
@@ -595,7 +595,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
         # Confirm status change
         if not messagebox.askyesno("Confirm Status Change",
-                                  f"Are you sure you want to mark this invoice as {new_status}?"):
+                                   f"Are you sure you want to mark this invoice as {new_status}?"):
             return
 
         # Update invoice status
@@ -645,7 +645,8 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
         # Check if invoice is in a valid state for payment
         if invoice['status'] == Invoice.STATUS_DRAFT:
-            messagebox.showwarning("Invalid Status", "Cannot record payment for a draft invoice. Please mark it as sent first.")
+            messagebox.showwarning("Invalid Status",
+                                   "Cannot record payment for a draft invoice. Please mark it as sent first.")
             return
 
         if invoice['status'] == Invoice.STATUS_CANCELLED:
@@ -707,7 +708,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
             # Show notification if any invoices were marked as overdue
             if count > 0:
                 messagebox.showinfo("Overdue Invoices",
-                                  f"{count} invoice(s) have been marked as overdue.")
+                                    f"{count} invoice(s) have been marked as overdue.")
         except Exception as e:
             print(f"Error checking overdue invoices: {str(e)}")
 
@@ -790,8 +791,8 @@ class InvoiceDashboardFrame(ResponsiveFrame):
     def _on_pdf_generated(self, pdf_path):
         """Handle PDF generation completion on main thread"""
         if messagebox.askyesno("PDF Generated",
-                             f"PDF invoice has been generated successfully.\n\n"
-                             f"Would you like to open it now?"):
+                               f"PDF invoice has been generated successfully.\n\n"
+                               f"Would you like to open it now?"):
             import os
             import platform
             import subprocess
@@ -824,8 +825,8 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
         # Confirm duplication
         if not messagebox.askyesno("Confirm Duplication",
-                                 f"Are you sure you want to duplicate invoice {invoice['invoice_number']}?\n\n"
-                                 f"A new invoice will be created with the same details but a new invoice number."):
+                                   f"Are you sure you want to duplicate invoice {invoice['invoice_number']}?\n\n"
+                                   f"A new invoice will be created with the same details but a new invoice number."):
             return
 
         try:
@@ -879,8 +880,8 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
             # Show success message
             messagebox.showinfo("Success",
-                              f"Invoice duplicated successfully.\n\n"
-                              f"New invoice number: {new_invoice['invoice_number']}")
+                                f"Invoice duplicated successfully.\n\n"
+                                f"New invoice number: {new_invoice['invoice_number']}")
 
             # Reload invoices
             self.load_invoices()
@@ -905,7 +906,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         settings = self.email_service.get_email_settings()
         if not settings:
             if messagebox.askyesno("Email Settings Required",
-                                 "Email settings are not configured. Would you like to configure them now?"):
+                                   "Email settings are not configured. Would you like to configure them now?"):
                 self.open_email_settings()
             return
 
@@ -990,7 +991,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 20))
 
         title_label = ttk.Label(header_frame, text=f"Payment History - Invoice {invoice['invoice_number']}",
-                              font=("Segoe UI", 14, "bold"))
+                                font=("Segoe UI", 14, "bold"))
         title_label.pack(side="left")
 
         # Invoice details
@@ -999,10 +1000,32 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
         # Create grid for invoice details
         ttk.Label(details_frame, text="Invoice Number:").grid(row=0, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(details_frame, text=invoice['invoice_number'], font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
+        ttk.Label(
+            details_frame,
+            text=invoice['invoice_number'],
+            font=(
+                "Segoe UI",
+                10,
+                "bold")).grid(
+            row=0,
+            column=1,
+            sticky="w",
+            padx=5,
+            pady=2)
 
         ttk.Label(details_frame, text="Total Amount:").grid(row=0, column=2, sticky="w", padx=5, pady=2)
-        ttk.Label(details_frame, text=f"${invoice['total_amount']:.2f}", font=("Segoe UI", 10, "bold")).grid(row=0, column=3, sticky="w", padx=5, pady=2)
+        ttk.Label(
+            details_frame,
+            text=f"${invoice['total_amount']:.2f}",
+            font=(
+                "Segoe UI",
+                10,
+                "bold")).grid(
+            row=0,
+            column=3,
+            sticky="w",
+            padx=5,
+            pady=2)
 
         ttk.Label(details_frame, text="Status:").grid(row=1, column=0, sticky="w", padx=5, pady=2)
         ttk.Label(details_frame, text=invoice['status']).grid(row=1, column=1, sticky="w", padx=5, pady=2)
@@ -1012,11 +1035,19 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         remaining = invoice['total_amount'] - total_paid
 
         ttk.Label(details_frame, text="Amount Paid:").grid(row=1, column=2, sticky="w", padx=5, pady=2)
-        ttk.Label(details_frame, text=f"${total_paid:.2f}", foreground="green").grid(row=1, column=3, sticky="w", padx=5, pady=2)
+        ttk.Label(
+            details_frame,
+            text=f"${total_paid:.2f}",
+            foreground="green").grid(
+            row=1,
+            column=3,
+            sticky="w",
+            padx=5,
+            pady=2)
 
         ttk.Label(details_frame, text="Remaining:").grid(row=2, column=2, sticky="w", padx=5, pady=2)
         ttk.Label(details_frame, text=f"${remaining:.2f}",
-                foreground="red" if remaining > 0 else "green").grid(row=2, column=3, sticky="w", padx=5, pady=2)
+                  foreground="red" if remaining > 0 else "green").grid(row=2, column=3, sticky="w", padx=5, pady=2)
 
         # Payments list
         payments_frame = ttk.Labelframe(main_frame, text="Payment History", padding=10)

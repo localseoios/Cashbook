@@ -24,7 +24,7 @@ class GradientProgressBar(tk.Canvas):
 
     def __init__(self, parent, width=300, height=25, **kwargs):
         super().__init__(parent, width=width, height=height,
-                        highlightthickness=0, **kwargs)
+                         highlightthickness=0, **kwargs)
         self.width = width
         self.height = height
         self._progress = 0
@@ -64,7 +64,7 @@ class GradientProgressBar(tk.Canvas):
 
         # Draw background
         self.create_rectangle(0, 0, self.width, self.height,
-                             fill=self.bg_color, outline=self.border_color)
+                              fill=self.bg_color, outline=self.border_color)
 
         # Calculate progress width
         if self._maximum > 0:
@@ -84,7 +84,7 @@ class GradientProgressBar(tk.Canvas):
                 x1 = 2 + i
                 x2 = 3 + i
                 self.create_rectangle(x1, 2, x2, self.height - 2,
-                                     fill=color, outline=color)
+                                      fill=color, outline=color)
 
         # Calculate percentage
         percentage = int(progress_ratio * 100)
@@ -107,9 +107,9 @@ class GradientProgressBar(tk.Canvas):
             shadow_color = "#666666"
             text_color = "#000000"
         self.create_text(text_x + 1, text_y + 1, text=display_text,
-                        font=("Segoe UI", 10, "bold"), fill=shadow_color)
+                         font=("Segoe UI", 10, "bold"), fill=shadow_color)
         self.create_text(text_x, text_y, text=display_text,
-                        font=("Segoe UI", 10, "bold"), fill=text_color)
+                         font=("Segoe UI", 10, "bold"), fill=text_color)
 
     def set_progress(self, value, maximum=None, status_text=None):
         """Set progress value and optionally maximum and status text"""
@@ -235,188 +235,188 @@ class ImportFrame(ResponsiveFrame):
         self.grid_rowconfigure(1, weight=1)  # Content
         self.grid_rowconfigure(2, weight=0)  # Actions
         self.grid_columnconfigure(0, weight=1)
-        
+
         # Header section
         header_frame = ttk.Frame(self, padding=(20, 15, 20, 10))
         header_frame.grid(row=0, column=0, sticky="ew")
         header_frame.grid_columnconfigure(1, weight=1)
-        
+
         # Title and company info
         title_label = ttk.Label(header_frame, text="Import Transactions",
-                               font=("Segoe UI", 16, "bold"))
+                                font=("Segoe UI", 16, "bold"))
         title_label.grid(row=0, column=0, sticky="w")
 
         company_label = ttk.Label(header_frame, text=f"Company: {self.company_name}",
-                                 font=("Segoe UI", 10), bootstyle="secondary")
+                                  font=("Segoe UI", 10), bootstyle="secondary")
         company_label.grid(row=1, column=0, sticky="w", pady=(5, 0))
 
         # Close button
         close_button = ttk.Button(header_frame, text="Close",
-                                 command=self.close_callback, bootstyle=DANGER, width=10)
+                                  command=self.close_callback, bootstyle=DANGER, width=10)
         close_button.grid(row=0, column=2, sticky="e")
-        
+
         # Content section with notebook for better organization
         self.notebook = ttk.Notebook(self)
         self.notebook.grid(row=1, column=0, sticky="nsew", padx=20, pady=(0, 10))
-        
+
         # Create tabs
         self.create_file_selection_tab()
         self.create_preview_tab()
         self.create_mapping_tab()
-        
+
         # Action buttons section
         action_frame = ttk.Frame(self, padding=(20, 10, 20, 15))
         action_frame.grid(row=2, column=0, sticky="ew")
         action_frame.grid_columnconfigure(0, weight=1)
-        
+
         # Progress and status
         self.status_frame = ttk.Frame(action_frame)
         self.status_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        
+
         self.status_label = ttk.Label(self.status_frame, text="Ready to import - Select a file to begin")
         self.status_label.pack(side="left")
 
         # Custom gradient progress bar with percentage display
         self.progress_bar = GradientProgressBar(self.status_frame, height=28)
         self.progress_bar.pack(side="right", fill="x", expand=True, padx=(20, 0))
-        
+
         # Main action buttons
         button_frame = ttk.Frame(action_frame)
         button_frame.grid(row=1, column=0, sticky="ew")
-        
+
         # Back button
-        self.back_button = ttk.Button(button_frame, text="← Back", 
-                                     command=self.previous_step, state="disabled")
+        self.back_button = ttk.Button(button_frame, text="← Back",
+                                      command=self.previous_step, state="disabled")
         self.back_button.pack(side="left")
-        
+
         # Next/Import button
-        self.next_button = ttk.Button(button_frame, text="Select File", 
-                                     command=self.next_step, bootstyle="primary")
+        self.next_button = ttk.Button(button_frame, text="Select File",
+                                      command=self.next_step, bootstyle="primary")
         self.next_button.pack(side="right")
-        
+
         # Cancel button
-        cancel_button = ttk.Button(button_frame, text="Cancel", 
-                                  command=self.close_callback, bootstyle="secondary")
+        cancel_button = ttk.Button(button_frame, text="Cancel",
+                                   command=self.close_callback, bootstyle="secondary")
         cancel_button.pack(side="right", padx=(0, 10))
 
     def create_file_selection_tab(self):
         """Create file selection tab with drag & drop"""
         file_tab = ttk.Frame(self.notebook)
         self.notebook.add(file_tab, text="Select File")
-        
+
         # Main content frame
         content_frame = ttk.Frame(file_tab, padding=30)
         content_frame.pack(fill="both", expand=True)
-        
+
         # Instructions
-        instructions = ttk.Label(content_frame, 
-                                text="Select your bank statement file to import transactions.\n" +
-                                     "Supported formats: CSV, QIF, Excel (XLSX)\n" +
-                                     "We'll automatically detect the format and map your data.",
-                                font=("Segoe UI", 11), justify="center")
+        instructions = ttk.Label(content_frame,
+                                 text="Select your bank statement file to import transactions.\n" +
+                                 "Supported formats: CSV, QIF, Excel (XLSX)\n" +
+                                 "We'll automatically detect the format and map your data.",
+                                 font=("Segoe UI", 11), justify="center")
         instructions.pack(pady=(0, 30))
-        
+
         # Large drag & drop area
-        self.drop_frame = ttk.Frame(content_frame, relief="solid", borderwidth=2, 
-                                   style="Card.TFrame", padding=50)
+        self.drop_frame = ttk.Frame(content_frame, relief="solid", borderwidth=2,
+                                    style="Card.TFrame", padding=50)
         self.drop_frame.pack(fill="both", expand=True, pady=(0, 30))
-        
+
         # Drop area content
         drop_icon = ttk.Label(self.drop_frame, text="[FILE]", font=("Segoe UI", 24, "bold"))
         drop_icon.pack(pady=(0, 20))
-        
-        drop_title = ttk.Label(self.drop_frame, text="Drag & Drop Your File Here", 
-                              font=("Segoe UI", 14, "bold"))
+
+        drop_title = ttk.Label(self.drop_frame, text="Drag & Drop Your File Here",
+                               font=("Segoe UI", 14, "bold"))
         drop_title.pack(pady=(0, 10))
-        
-        drop_subtitle = ttk.Label(self.drop_frame, text="or click the button below to browse", 
-                                 font=("Segoe UI", 10), bootstyle="secondary")
+
+        drop_subtitle = ttk.Label(self.drop_frame, text="or click the button below to browse",
+                                  font=("Segoe UI", 10), bootstyle="secondary")
         drop_subtitle.pack(pady=(0, 30))
-        
+
         # Browse button
         browse_btn = ttk.Button(self.drop_frame, text="Browse Files",
-                               command=self.browse_file, bootstyle="primary",
-                               style="Large.TButton")
+                                command=self.browse_file, bootstyle="primary",
+                                style="Large.TButton")
         browse_btn.pack()
-        
+
         # File info section
         self.file_info_frame = ttk.Frame(content_frame)
         self.file_info_frame.pack(fill="x")
-        
+
         # Enable drag and drop
         self.setup_drag_drop()
-        
+
         # Selected file display (initially hidden)
-        self.selected_file_frame = ttk.Labelframe(content_frame, text="Selected File", 
-                                                 padding=15)
-        
+        self.selected_file_frame = ttk.Labelframe(content_frame, text="Selected File",
+                                                  padding=15)
+
         self.file_path_var = tk.StringVar()
-        self.file_name_label = ttk.Label(self.selected_file_frame, text="", 
-                                        font=("Segoe UI", 11, "bold"))
+        self.file_name_label = ttk.Label(self.selected_file_frame, text="",
+                                         font=("Segoe UI", 11, "bold"))
         self.file_name_label.pack(anchor="w")
-        
-        self.file_details_label = ttk.Label(self.selected_file_frame, text="", 
-                                           font=("Segoe UI", 9), bootstyle="secondary")
+
+        self.file_details_label = ttk.Label(self.selected_file_frame, text="",
+                                            font=("Segoe UI", 9), bootstyle="secondary")
         self.file_details_label.pack(anchor="w", pady=(5, 0))
 
     def create_preview_tab(self):
         """Create preview tab to show file contents matching transaction table format"""
         preview_tab = ttk.Frame(self.notebook)
         self.notebook.add(preview_tab, text="Preview", state="disabled")
-        
+
         # Content frame
         content_frame = ttk.Frame(preview_tab, padding=20)
         content_frame.pack(fill="both", expand=True)
         content_frame.grid_rowconfigure(1, weight=1)
         content_frame.grid_columnconfigure(0, weight=1)
-        
+
         # Info section
         info_frame = ttk.Frame(content_frame)
         info_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
-        
-        info_label = ttk.Label(info_frame, text="Preview: How transactions will appear in your table", 
-                              font=("Segoe UI", 12, "bold"))
+
+        info_label = ttk.Label(info_frame, text="Preview: How transactions will appear in your table",
+                               font=("Segoe UI", 12, "bold"))
         info_label.pack(anchor="w")
-        
-        self.preview_info_label = ttk.Label(info_frame, text="", 
-                                           font=("Segoe UI", 10), bootstyle="secondary")
+
+        self.preview_info_label = ttk.Label(info_frame, text="",
+                                            font=("Segoe UI", 10), bootstyle="secondary")
         self.preview_info_label.pack(anchor="w", pady=(5, 0))
-        
+
         # Preview table with same styling as company frame
         self.preview_frame = ttk.Frame(content_frame, padding=5)
         self.preview_frame.grid(row=1, column=0, sticky="nsew")
-        
+
         # Transaction table columns matching company frame exactly
         columns = ("selected", "id", "date", "type", "category", "description", "income", "expense", "balance")
-        
+
         # Create custom style matching company frame
         style = ttk.Style()
-        
+
         # Configure the custom Treeview style with striping and modern look
         style.configure("Preview.Treeview",
-                       rowheight=28,
-                       fieldbackground="white",
-                       background="white",
-                       foreground="#333333",
-                       borderwidth=0)
+                        rowheight=28,
+                        fieldbackground="white",
+                        background="white",
+                        foreground="#333333",
+                        borderwidth=0)
 
         # Configure the heading style
         style.configure("Preview.Treeview.Heading",
-                       font=("Segoe UI", 10, "bold"),
-                       borderwidth=1,
-                       relief="solid",
-                       background="#f0f0f0",
-                       foreground="#333333")
+                        font=("Segoe UI", 10, "bold"),
+                        borderwidth=1,
+                        relief="solid",
+                        background="#f0f0f0",
+                        foreground="#333333")
 
         # Configure selection colors
         style.map("Preview.Treeview",
-                 background=[("selected", "#e6f2ff")],
-                 foreground=[("selected", "#000000")])
-        
+                  background=[("selected", "#e6f2ff")],
+                  foreground=[("selected", "#000000")])
+
         # Create the treeview with exact same style as company frame
         self.preview_tree = ttk.Treeview(self.preview_frame, columns=columns, show="headings",
-                                       style="Preview.Treeview", selectmode="extended")
-        
+                                         style="Preview.Treeview", selectmode="extended")
+
         # Define modern headings matching company frame
         self.preview_tree.heading("selected", text="Sel", anchor="center")
         self.preview_tree.heading("id", text="ID", anchor="center")
@@ -438,21 +438,21 @@ class ImportFrame(ResponsiveFrame):
         self.preview_tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
         self.preview_tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
         self.preview_tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
-        
+
         # Add scrollbars
-        v_scrollbar = ttk.Scrollbar(self.preview_frame, orient="vertical", 
-                                   command=self.preview_tree.yview)
-        h_scrollbar = ttk.Scrollbar(self.preview_frame, orient="horizontal", 
-                                   command=self.preview_tree.xview)
-        
-        self.preview_tree.configure(yscrollcommand=v_scrollbar.set, 
-                                   xscrollcommand=h_scrollbar.set)
-        
+        v_scrollbar = ttk.Scrollbar(self.preview_frame, orient="vertical",
+                                    command=self.preview_tree.yview)
+        h_scrollbar = ttk.Scrollbar(self.preview_frame, orient="horizontal",
+                                    command=self.preview_tree.xview)
+
+        self.preview_tree.configure(yscrollcommand=v_scrollbar.set,
+                                    xscrollcommand=h_scrollbar.set)
+
         # Pack widgets
         v_scrollbar.pack(side="right", fill="y")
         h_scrollbar.pack(side="bottom", fill="x")
         self.preview_tree.pack(fill="both", expand=True)
-        
+
         self.preview_frame.grid_rowconfigure(0, weight=1)
         self.preview_frame.grid_columnconfigure(0, weight=1)
 
@@ -460,43 +460,43 @@ class ImportFrame(ResponsiveFrame):
         """Create field mapping tab"""
         mapping_tab = ttk.Frame(self.notebook)
         self.notebook.add(mapping_tab, text="Field Mapping", state="disabled")
-        
+
         # Content frame
         content_frame = ttk.Frame(mapping_tab, padding=20)
         content_frame.pack(fill="both", expand=True)
         content_frame.grid_rowconfigure(1, weight=1)
         content_frame.grid_columnconfigure(0, weight=1)
-        
+
         # Instructions
         instructions_frame = ttk.Frame(content_frame)
         instructions_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
-        
-        instructions_label = ttk.Label(instructions_frame, 
-                                      text="Map your file columns to transaction fields:", 
-                                      font=("Segoe UI", 12, "bold"))
+
+        instructions_label = ttk.Label(instructions_frame,
+                                       text="Map your file columns to transaction fields:",
+                                       font=("Segoe UI", 12, "bold"))
         instructions_label.pack(anchor="w")
-        
-        help_label = ttk.Label(instructions_frame, 
-                              text="We've automatically detected most mappings. Adjust if needed.", 
-                              font=("Segoe UI", 10), bootstyle="secondary")
+
+        help_label = ttk.Label(instructions_frame,
+                               text="We've automatically detected most mappings. Adjust if needed.",
+                               font=("Segoe UI", 10), bootstyle="secondary")
         help_label.pack(anchor="w", pady=(5, 0))
-        
+
         # Mapping frame
         self.mapping_frame = ttk.Frame(content_frame)
         self.mapping_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 15))
-        
+
         # Template selection
-        template_frame = ttk.Labelframe(content_frame, text="Bank Template (Optional)", 
-                                       padding=15)
+        template_frame = ttk.Labelframe(content_frame, text="Bank Template (Optional)",
+                                        padding=15)
         template_frame.grid(row=2, column=0, sticky="ew")
         template_frame.grid_columnconfigure(1, weight=1)
-        
-        ttk.Label(template_frame, text="Template:").grid(row=0, column=0, sticky="w", 
+
+        ttk.Label(template_frame, text="Template:").grid(row=0, column=0, sticky="w",
                                                          padx=(0, 10))
-        
+
         self.template_var = tk.StringVar()
         self.template_combo = ttk.Combobox(template_frame, textvariable=self.template_var,
-                                          state="readonly")
+                                           state="readonly")
         self.template_combo.grid(row=0, column=1, sticky="ew")
         self.template_combo.bind('<<ComboboxSelected>>', self.on_template_selected)
 
@@ -543,7 +543,8 @@ class ImportFrame(ResponsiveFrame):
                     if ext in ['.csv', '.qif', '.xlsx', '.xls']:
                         self.process_selected_file(file_path)
                     else:
-                        messagebox.showerror("Error", f"Unsupported file format: {ext}\nSupported formats: CSV, QIF, Excel")
+                        messagebox.showerror(
+                            "Error", f"Unsupported file format: {ext}\nSupported formats: CSV, QIF, Excel")
                 else:
                     messagebox.showerror("Error", f"File not found: {file_path}")
             except Exception as e:
@@ -660,13 +661,13 @@ class ImportFrame(ResponsiveFrame):
         paste_frame.pack(pady=(10, 0))
 
         paste_btn = ttk.Button(paste_frame, text="Paste File Path",
-                              command=self.paste_file_path, bootstyle="secondary")
+                               command=self.paste_file_path, bootstyle="secondary")
         paste_btn.pack()
 
         # Add instruction
         paste_label = ttk.Label(paste_frame,
-                               text="Copy file path and click 'Paste File Path'",
-                               font=("Segoe UI", 8), bootstyle="secondary")
+                                text="Copy file path and click 'Paste File Path'",
+                                font=("Segoe UI", 8), bootstyle="secondary")
         paste_label.pack(pady=(5, 0))
 
     def paste_file_path(self):
@@ -693,16 +694,16 @@ class ImportFrame(ResponsiveFrame):
         file_types = [
             ("All Supported", "*.csv;*.qif;*.xlsx;*.xls"),
             ("CSV files", "*.csv"),
-            ("QIF files", "*.qif"), 
+            ("QIF files", "*.qif"),
             ("Excel files", "*.xlsx;*.xls"),
             ("All files", "*.*")
         ]
-        
+
         filename = filedialog.askopenfilename(
             title="Select Bank Statement File",
             filetypes=file_types
         )
-        
+
         if filename:
             self.process_selected_file(filename)
 
@@ -710,27 +711,27 @@ class ImportFrame(ResponsiveFrame):
         """Process the selected file"""
         self.file_path = filename
         self.file_path_var.set(filename)
-        
+
         # Update file info
         file_name = os.path.basename(filename)
         file_size = os.path.getsize(filename)
         file_size_str = f"{file_size:,} bytes"
-        
+
         if file_size > 1024:
             file_size_str = f"{file_size/1024:.1f} KB"
-        if file_size > 1024*1024:
+        if file_size > 1024 * 1024:
             file_size_str = f"{file_size/(1024*1024):.1f} MB"
-        
+
         self.file_name_label.config(text=file_name)
         self.file_details_label.config(text=f"Size: {file_size_str}")
-        
+
         # Show selected file frame
         self.selected_file_frame.pack(fill="x", pady=(20, 0))
-        
+
         # Update status and enable next step
         self.status_label.config(text=f"File selected: {file_name}")
         self.next_button.config(text="Preview →")
-        
+
         # Auto-detect format and load preview
         self.auto_detect_and_preview()
 
@@ -882,7 +883,8 @@ class ImportFrame(ResponsiveFrame):
 
                     # Check if this looks like a transaction type
                     # Common patterns: POS, DD, AP, BP, FEE, FT, DC, or with N prefix like NPOS, NBP
-                    transaction_type_patterns = ['POS', 'DD', 'AP', 'BP', 'FEE', 'FT', 'DC', 'DEP', 'CHK', 'ATM', 'TFR', 'INT', 'DIV']
+                    transaction_type_patterns = ['POS', 'DD', 'AP', 'BP', 'FEE',
+                                                 'FT', 'DC', 'DEP', 'CHK', 'ATM', 'TFR', 'INT', 'DIV']
 
                     # Check if it's a known transaction type (with or without N prefix)
                     is_transaction_type = False
@@ -1088,7 +1090,7 @@ class ImportFrame(ResponsiveFrame):
             print(f"Error in update_preview_display: {e}")
             self.preview_info_label.config(text="Error displaying preview")
             return False
-    
+
     def format_row_as_transaction(self, row, transaction_id, current_balance):
         """Format a data row to match transaction table structure - Enhanced"""
         try:
@@ -1165,7 +1167,7 @@ class ImportFrame(ResponsiveFrame):
                 "Expense", "Uncategorized", f"Row {transaction_id} (parsing error)",
                 "", "0.00", f"{current_balance:,.2f}"
             ]
-    
+
     def detect_date_field(self, row):
         """Try to detect date field from row data - Enhanced"""
         date_patterns = [
@@ -1196,7 +1198,7 @@ class ImportFrame(ResponsiveFrame):
             return row[0].strip()
 
         return ""
-    
+
     def detect_amount_field(self, row):
         """Try to detect amount/numeric field from row data - Enhanced with proper decimal handling"""
         best_amount = None
@@ -1211,95 +1213,95 @@ class ImportFrame(ResponsiveFrame):
                 if amount_result['success']:
                     amount = amount_result['amount']
                     confidence = amount_result['confidence']
-                    
+
                     # Higher confidence for larger absolute values
                     if abs(amount) > 1:
                         confidence += 1
-                    
+
                     # Higher confidence for values with exactly 2 decimal places
                     if '.' in str(amount) and len(str(amount).split('.')[1]) == 2:
                         confidence += 1
-                    
+
                     if confidence > best_confidence:
                         best_confidence = confidence
                         best_amount = amount
 
         return best_amount if best_amount is not None else 0
-    
+
     def parse_amount_with_locale(self, amount_str):
         """Parse amount string handling various decimal and thousand separators"""
         try:
             original = amount_str
             confidence = 1
-            
+
             # Remove currency symbols and whitespace
             cleaned = amount_str.strip()
-            
+
             # Check for currency symbols and increase confidence
             currency_symbols = ['$', '€', '£', '¥', '₹', 'NZ$', 'USD', 'EUR', 'GBP']
             for symbol in currency_symbols:
                 if symbol in cleaned:
                     confidence += 2
                     cleaned = cleaned.replace(symbol, '')
-            
+
             # Remove any remaining whitespace
             cleaned = cleaned.strip()
-            
+
             if not cleaned:
                 return {'success': False, 'amount': 0, 'confidence': 0}
-            
+
             # Handle different decimal/thousand separator patterns
             # Pattern 1: American/UK format: 1,234.56 or 1234.56
             if re.match(r'^[+-]?\d{1,3}(,\d{3})*\.\d{2}$', cleaned):
                 # Thousands with commas, decimal with dot
                 cleaned = cleaned.replace(',', '')
                 return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 2}
-            
+
             # Pattern 2: European format: 1.234,56 or 1234,56
             elif re.match(r'^[+-]?\d{1,3}(\.\d{3})*,\d{2}$', cleaned):
                 # Thousands with dots, decimal with comma
                 cleaned = cleaned.replace('.', '').replace(',', '.')
                 return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 2}
-            
+
             # Pattern 3: Simple decimal with dot: 123.45
             elif re.match(r'^[+-]?\d+\.\d+$', cleaned):
                 return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 1}
-            
+
             # Pattern 4: Simple decimal with comma: 123,45
             elif re.match(r'^[+-]?\d+,\d+$', cleaned):
                 cleaned = cleaned.replace(',', '.')
                 return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 1}
-            
+
             # Pattern 5: Whole number with thousand separators: 1,234 or 1.234
             elif re.match(r'^[+-]?\d{1,3}[,.](\d{3}[,.])*\d{3}$', cleaned):
                 # Remove all separators for whole numbers
                 cleaned = re.sub(r'[,.]', '', cleaned)
                 return {'success': True, 'amount': float(cleaned), 'confidence': confidence}
-            
+
             # Pattern 6: Simple whole number
             elif re.match(r'^[+-]?\d+$', cleaned):
                 return {'success': True, 'amount': float(cleaned), 'confidence': confidence}
-            
+
             # Pattern 7: Handle edge case like "20,625.00" which should be parsed correctly
             elif re.match(r'^[+-]?\d+,\d{3}\.\d{2}$', cleaned):
                 # This is likely American format: 20,625.00
                 cleaned = cleaned.replace(',', '')
                 return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 1}
-            
+
             # Pattern 8: Handle "0.89" or "0,89" type values
             elif re.match(r'^[+-]?0[,.]\d+$', cleaned):
                 cleaned = cleaned.replace(',', '.')
                 return {'success': True, 'amount': float(cleaned), 'confidence': confidence + 1}
-            
+
             # If nothing matches, try removing all non-digit characters except last decimal separator
             digits_and_separators = re.findall(r'[\d,.]', cleaned)
             if digits_and_separators:
                 numeric_part = ''.join(digits_and_separators)
-                
+
                 # Find the last decimal separator
                 last_dot = numeric_part.rfind('.')
                 last_comma = numeric_part.rfind(',')
-                
+
                 if last_dot > last_comma and last_dot > 0:
                     # Dot is likely decimal separator
                     before_dot = numeric_part[:last_dot].replace(',', '').replace('.', '')
@@ -1307,7 +1309,7 @@ class ImportFrame(ResponsiveFrame):
                     if len(after_dot) <= 3:  # Reasonable decimal places
                         numeric_part = before_dot + '.' + after_dot
                         return {'success': True, 'amount': float(numeric_part), 'confidence': confidence}
-                
+
                 elif last_comma > last_dot and last_comma > 0:
                     # Comma is likely decimal separator
                     before_comma = numeric_part[:last_comma].replace(',', '').replace('.', '')
@@ -1315,13 +1317,13 @@ class ImportFrame(ResponsiveFrame):
                     if len(after_comma) <= 3:  # Reasonable decimal places
                         numeric_part = before_comma + '.' + after_comma
                         return {'success': True, 'amount': float(numeric_part), 'confidence': confidence}
-            
+
             return {'success': False, 'amount': 0, 'confidence': 0}
-            
+
         except (ValueError, TypeError) as e:
             print(f"Amount parsing error for '{amount_str}': {e}")
             return {'success': False, 'amount': 0, 'confidence': 0}
-    
+
     def detect_description_field(self, row):
         """Try to detect description field (usually longest text field) - Enhanced"""
         text_fields = []
@@ -1481,47 +1483,47 @@ class ImportFrame(ResponsiveFrame):
         # Clear existing mapping widgets
         for widget in self.mapping_frame.winfo_children():
             widget.destroy()
-        
+
         if not self.headers:
             return
-        
+
         # Required transaction fields
         required_fields = {
             "Date": "Transaction date",
-            "Amount": "Transaction amount", 
+            "Amount": "Transaction amount",
             "Description": "Transaction description"
         }
-        
+
         optional_fields = {
             "Category": "Transaction category",
             "Account": "Account name",
             "Reference": "Reference number",
             "Notes": "Additional notes"
         }
-        
+
         # Create mapping variables
         self.field_mappings = {}
-        
+
         # Header
         header_frame = ttk.Frame(self.mapping_frame)
         header_frame.pack(fill="x", pady=(0, 15))
-        
-        ttk.Label(header_frame, text="Transaction Field", 
-                 font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w")
-        ttk.Label(header_frame, text="Your File Column", 
-                 font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=(150, 0))
-        
+
+        ttk.Label(header_frame, text="Transaction Field",
+                  font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w")
+        ttk.Label(header_frame, text="Your File Column",
+                  font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=(150, 0))
+
         # Required fields
         req_frame = ttk.Labelframe(self.mapping_frame, text="Required Fields", padding=15)
         req_frame.pack(fill="x", pady=(0, 10))
-        
+
         for i, (field, description) in enumerate(required_fields.items()):
             self.create_mapping_row(req_frame, field, description, i, required=True)
-        
+
         # Optional fields
         opt_frame = ttk.Labelframe(self.mapping_frame, text="Optional Fields", padding=15)
         opt_frame.pack(fill="x")
-        
+
         for i, (field, description) in enumerate(optional_fields.items()):
             self.create_mapping_row(opt_frame, field, description, i, required=False)
 
@@ -1530,37 +1532,37 @@ class ImportFrame(ResponsiveFrame):
         # Field label
         field_frame = ttk.Frame(parent)
         field_frame.grid(row=row, column=0, sticky="ew", pady=5, padx=(0, 20))
-        
-        field_label = ttk.Label(field_frame, text=field_name, 
-                               font=("Segoe UI", 10, "bold" if required else "normal"))
+
+        field_label = ttk.Label(field_frame, text=field_name,
+                                font=("Segoe UI", 10, "bold" if required else "normal"))
         field_label.pack(anchor="w")
-        
-        desc_label = ttk.Label(field_frame, text=description, 
-                              font=("Segoe UI", 9), bootstyle="secondary")
+
+        desc_label = ttk.Label(field_frame, text=description,
+                               font=("Segoe UI", 9), bootstyle="secondary")
         desc_label.pack(anchor="w")
-        
+
         # Column selection
         self.field_mappings[field_name] = tk.StringVar()
-        
+
         # Auto-detect mapping
         auto_value = "None"
         field_lower = field_name.lower()
         for header in self.headers:
             header_lower = header.lower()
-            if (field_lower in header_lower or 
+            if (field_lower in header_lower or
                 (field_name == "Amount" and any(word in header_lower for word in ["amount", "value", "total", "sum"])) or
                 (field_name == "Date" and any(word in header_lower for word in ["date", "time"])) or
-                (field_name == "Description" and any(word in header_lower for word in ["desc", "details", "memo", "narration"]))):
+                    (field_name == "Description" and any(word in header_lower for word in ["desc", "details", "memo", "narration"]))):
                 auto_value = header
                 break
-        
+
         self.field_mappings[field_name].set(auto_value)
-        
+
         combo_values = ["None"] + self.headers
         combo = ttk.Combobox(parent, textvariable=self.field_mappings[field_name],
-                           values=combo_values, state="readonly", width=30)
+                             values=combo_values, state="readonly", width=30)
         combo.grid(row=row, column=1, sticky="w", pady=5)
-        
+
         parent.grid_columnconfigure(0, weight=1)
 
     def import_transactions(self):
@@ -1577,7 +1579,8 @@ class ImportFrame(ResponsiveFrame):
 
             # Check if we have data to import
             if not hasattr(self, 'csv_data') or not self.csv_data:
-                messagebox.showerror("No Data", "No transaction data to import. Please select and preview a file first.")
+                messagebox.showerror(
+                    "No Data", "No transaction data to import. Please select and preview a file first.")
                 return
 
             # Get account for import first and store it
@@ -1650,7 +1653,7 @@ class ImportFrame(ResponsiveFrame):
                 transactions_to_check,
                 account_id,
                 progress_callback=lambda curr, total: self.after(0,
-                    lambda c=curr, t=total: self.progress_bar.set_progress(c, maximum=t, status_text="Checking duplicates"))
+                                                                 lambda c=curr, t=total: self.progress_bar.set_progress(c, maximum=t, status_text="Checking duplicates"))
             )
 
             # Continue import on main thread
@@ -1673,7 +1676,7 @@ class ImportFrame(ResponsiveFrame):
                 if total_duplicates == duplicate_report['total_transactions']:
                     # All are duplicates - show review dialog to allow override
                     message = (f"All {total_duplicates} transactions appear to be duplicates.\n\n"
-                              f"Would you like to review them and select any to import anyway?")
+                               f"Would you like to review them and select any to import anyway?")
 
                     if messagebox.askyesno("All Duplicates", message):
                         # Show duplicate review dialog
@@ -1682,7 +1685,7 @@ class ImportFrame(ResponsiveFrame):
 
                         if result == 'skip_all' or not selected_transactions:
                             messagebox.showinfo("Import Cancelled",
-                                              "No transactions imported. All were identified as duplicates.")
+                                                "No transactions imported. All were identified as duplicates.")
                             return
                         else:
                             # Add selected duplicates to import list
@@ -1690,17 +1693,17 @@ class ImportFrame(ResponsiveFrame):
                             clean_transactions = additional_imports  # Only import selected duplicates
                     else:
                         messagebox.showinfo("Import Cancelled",
-                                          "No transactions imported. All were identified as duplicates.")
+                                            "No transactions imported. All were identified as duplicates.")
                         return
                 else:
                     # Some duplicates found - offer review option
                     message = (f"Duplicate Detection Results:\n\n"
-                              f"Total transactions: {duplicate_report['total_transactions']}\n"
-                              f"Duplicates found: {total_duplicates}\n"
-                              f"  - Already in database: {len(duplicate_report['exact_duplicates'])}\n"
-                              f"  - Within this file: {len(duplicate_report['session_duplicates'])}\n"
-                              f"New transactions: {len(clean_transactions)}\n\n"
-                              f"Would you like to review the duplicates?")
+                               f"Total transactions: {duplicate_report['total_transactions']}\n"
+                               f"Duplicates found: {total_duplicates}\n"
+                               f"  - Already in database: {len(duplicate_report['exact_duplicates'])}\n"
+                               f"  - Within this file: {len(duplicate_report['session_duplicates'])}\n"
+                               f"New transactions: {len(clean_transactions)}\n\n"
+                               f"Would you like to review the duplicates?")
 
                     response = messagebox.askyesnocancel("Duplicates Found", message)
 
@@ -1779,7 +1782,8 @@ class ImportFrame(ResponsiveFrame):
 
                     # Determine actual income/expense type based on original amount sign
                     actual_type = "income" if original_amount > 0 else "expense"
-                    qif_ref_type = transaction_type if transaction_type not in ['Income', 'Expense', 'Unassigned'] else ''
+                    qif_ref_type = transaction_type if transaction_type not in [
+                        'Income', 'Expense', 'Unassigned'] else ''
 
                     # Generate import hash for duplicate detection (amount is already absolute)
                     import_hash = self.duplicate_detector.generate_transaction_hash(
@@ -1813,7 +1817,7 @@ class ImportFrame(ResponsiveFrame):
                 except Exception as e:
                     print(f"Error processing transaction {i}: {e}")
                     error_count += 1
-            
+
             # Complete progress and show results
             self.progress_bar.set_progress(total_transactions, status_text="Complete")
 
@@ -1850,7 +1854,7 @@ class ImportFrame(ResponsiveFrame):
                 # Get uncategorized transaction IDs
                 transactions = self.transaction_manager.get_transactions()
                 uncategorized_ids = [t['id'] for t in transactions
-                                   if not t.get('category_id') or t.get('category_id') == 1]
+                                     if not t.get('category_id') or t.get('category_id') == 1]
 
                 print(f"DEBUG: Found {len(uncategorized_ids)} uncategorized transactions after import")
 
@@ -1859,7 +1863,7 @@ class ImportFrame(ResponsiveFrame):
                     print(f"🔍 Starting similarity scan for {len(uncategorized_ids)} transactions...")
                     print("DEBUG: Triggering background categorization")
                     self._trigger_background_categorization(uncategorized_ids)
-            
+
         except Exception as e:
             self.progress_bar.set_progress(0, status_text="Error")
 
@@ -2031,17 +2035,17 @@ class ImportFrame(ResponsiveFrame):
             # Check required fields
             if not data.get('date') or not data.get('amount') or not data.get('description'):
                 return False
-            
+
             # Validate amount is numeric
             float(data.get('amount', 0))
-            
+
             # Basic date validation - should be implemented more thoroughly
             date_str = data.get('date', '')
             if len(date_str) < 8:  # Basic check
                 return False
-            
+
             return True
-            
+
         except (ValueError, TypeError):
             return False
 
@@ -2093,8 +2097,8 @@ class ImportFrame(ResponsiveFrame):
             if not accounts:
                 # No accounts exist, create a default one
                 result = messagebox.askyesno("No Accounts Found",
-                                           "No accounts found in this company.\n\n"
-                                           "Would you like to create a default account for importing transactions?")
+                                             "No accounts found in this company.\n\n"
+                                             "Would you like to create a default account for importing transactions?")
                 if result:
                     # Get company currency
                     company_currency = self.get_company_currency()
@@ -2116,11 +2120,11 @@ class ImportFrame(ResponsiveFrame):
                 # Only one account, ask for confirmation
                 account = accounts[0]
                 result = messagebox.askyesno("Confirm Account",
-                                           f"Import transactions to account:\n\n"
-                                           f"Account: {account['name']}\n"
-                                           f"Type: {account['type']}\n"
-                                           f"Currency: {account.get('currency', 'USD')}\n\n"
-                                           f"Continue with this account?")
+                                             f"Import transactions to account:\n\n"
+                                             f"Account: {account['name']}\n"
+                                             f"Type: {account['type']}\n"
+                                             f"Currency: {account.get('currency', 'USD')}\n\n"
+                                             f"Continue with this account?")
                 if result:
                     return account['id']
                 else:
@@ -2171,12 +2175,12 @@ class ImportFrame(ResponsiveFrame):
 
         # Header
         header_label = ttk.Label(main_frame, text="Select Account for Import",
-                                font=("Segoe UI", 14, "bold"))
+                                 font=("Segoe UI", 14, "bold"))
         header_label.pack(pady=(0, 10))
 
         info_label = ttk.Label(main_frame,
-                              text="Double-click an account to import transactions:",
-                              font=("Segoe UI", 10))
+                               text="Double-click an account to import transactions:",
+                               font=("Segoe UI", 10))
         info_label.pack(pady=(0, 15))
 
         # Account list frame
@@ -2255,9 +2259,9 @@ class ImportFrame(ResponsiveFrame):
 
         # Instruction label at bottom
         instruction_label = ttk.Label(main_frame,
-                                     text="Tip: Double-click to select or press Enter. Press Escape to cancel.",
-                                     font=("Segoe UI", 9),
-                                     foreground="gray")
+                                      text="Tip: Double-click to select or press Enter. Press Escape to cancel.",
+                                      font=("Segoe UI", 9),
+                                      foreground="gray")
         instruction_label.pack(pady=(10, 0))
 
         # Wait for dialog to close
@@ -2341,8 +2345,8 @@ class DuplicateReviewDialog:
         header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
 
         title_label = ttk.Label(header_frame,
-                               text="Duplicate Transactions Detected",
-                               font=("Segoe UI", 14, "bold"))
+                                text="Duplicate Transactions Detected",
+                                font=("Segoe UI", 14, "bold"))
         title_label.pack(side="left")
 
         # Stats label
@@ -2350,14 +2354,14 @@ class DuplicateReviewDialog:
         session_count = len(self.duplicate_report.get('session_duplicates', []))
         stats_text = f"Exact duplicates: {exact_count} | File duplicates: {session_count}"
         stats_label = ttk.Label(header_frame, text=stats_text,
-                               font=("Segoe UI", 10), foreground="gray")
+                                font=("Segoe UI", 10), foreground="gray")
         stats_label.pack(side="right")
 
         # Instructions
         instructions = ttk.Label(main_frame,
-                                text="Select transactions you want to import anyway, then click 'Import Selected'. "
-                                     "Unselected duplicates will be skipped.",
-                                font=("Segoe UI", 10), foreground="#666666")
+                                 text="Select transactions you want to import anyway, then click 'Import Selected'. "
+                                 "Unselected duplicates will be skipped.",
+                                 font=("Segoe UI", 10), foreground="#666666")
         instructions.grid(row=1, column=0, sticky="w", pady=(0, 10))
 
         # Create treeview for duplicates
@@ -2429,16 +2433,16 @@ class DuplicateReviewDialog:
         left_buttons.pack(side="left")
 
         select_all_btn = ttk.Button(left_buttons, text="Select All",
-                                   command=self._select_all, bootstyle="info-outline")
+                                    command=self._select_all, bootstyle="info-outline")
         select_all_btn.pack(side="left", padx=(0, 5))
 
         deselect_all_btn = ttk.Button(left_buttons, text="Deselect All",
-                                     command=self._deselect_all, bootstyle="secondary-outline")
+                                      command=self._deselect_all, bootstyle="secondary-outline")
         deselect_all_btn.pack(side="left", padx=(0, 5))
 
         # Selection count label
         self.selection_label = ttk.Label(left_buttons, text="0 selected for import",
-                                        font=("Segoe UI", 10))
+                                         font=("Segoe UI", 10))
         self.selection_label.pack(side="left", padx=(15, 0))
 
         # Right side - action buttons
@@ -2450,7 +2454,7 @@ class DuplicateReviewDialog:
         skip_all_btn.pack(side="left", padx=(0, 10))
 
         import_btn = ttk.Button(right_buttons, text="Import Selected",
-                               command=self._import_selected, bootstyle="success")
+                                command=self._import_selected, bootstyle="success")
         import_btn.pack(side="left")
 
     def _populate_treeview(self):

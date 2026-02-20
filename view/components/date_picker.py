@@ -11,6 +11,7 @@ class DatePicker(ttk.Frame):
     """
     A date picker component that allows selecting a date from a calendar
     """
+
     def __init__(self, parent, initial_date=None, command=None):
         super().__init__(parent)
 
@@ -64,7 +65,7 @@ class DatePicker(ttk.Frame):
             from model.application_settings import ApplicationSettings
             settings = ApplicationSettings()
             date_format_setting = settings.get_setting('date_format', 'DD/MM/YYYY')
-            
+
             # Map setting to format string
             if 'DD/MM' in date_format_setting:
                 return date.strftime("%d/%m/%Y")
@@ -82,20 +83,20 @@ class DatePicker(ttk.Frame):
         """Parse date string in various formats"""
         if not date_str:
             return None
-            
+
         # Try multiple date formats
         formats = [
             "%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d",  # Primary formats
             "%d-%m-%Y", "%m-%d-%Y", "%d.%m.%Y",  # Alternative separators
             "%d/%m/%y", "%m/%d/%y", "%y-%m-%d"   # 2-digit years
         ]
-        
+
         for fmt in formats:
             try:
                 return datetime.datetime.strptime(date_str, fmt).date()
             except ValueError:
                 continue
-        
+
         return None
 
     def validate_date(self, event=None):
@@ -211,7 +212,7 @@ class DatePicker(ttk.Frame):
                     if (year, month, day) == (self.selected_date.year, self.selected_date.month, self.selected_date.day):
                         day_button.configure(bootstyle=SUCCESS)
 
-                    day_button.grid(row=week_idx+1, column=day_idx, sticky="nsew", padx=1, pady=1)
+                    day_button.grid(row=week_idx + 1, column=day_idx, sticky="nsew", padx=1, pady=1)
 
         # Configure grid to expand
         for i in range(7):

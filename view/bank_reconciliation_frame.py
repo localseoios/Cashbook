@@ -1384,7 +1384,7 @@ class BankReconciliationFrame(ttk.Frame):
         for trans in self.bank_transactions:
             if (search in trans['description'].lower() or
                 search in str(trans['amount']) or
-                search in trans['date']):
+                    search in trans['date']):
 
                 status = "●" if trans.get('match_status') == 'matched' else "○"
                 tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
@@ -1411,7 +1411,7 @@ class BankReconciliationFrame(ttk.Frame):
         for trans in self.book_transactions:
             if (search in trans['description'].lower() or
                 search in str(trans['amount']) or
-                search in trans['date']):
+                    search in trans['date']):
 
                 status_code = trans.get('clearance_status', 'outstanding')
                 status = "●" if status_code == 'cleared' else "○"

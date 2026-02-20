@@ -123,7 +123,17 @@ class SmartCategorizationFrame(ResponsiveFrame):
         right_frame.pack(side="right", fill="both", padx=(10, 0))
 
         # Category selection with white background and grouped categories
-        ttk.Label(right_frame, text="Select Category:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(
+            right_frame,
+            text="Select Category:",
+            font=(
+                "TkDefaultFont",
+                11,
+                "bold")).pack(
+            anchor="w",
+            pady=(
+                0,
+                5))
 
         # Use tkinter Combobox for white background (ttkbootstrap doesn't support bg color)
         from tkinter import ttk as tk_ttk
@@ -142,10 +152,10 @@ class SmartCategorizationFrame(ResponsiveFrame):
             # Configure the combobox style for white background
             combo_style = ttk.Style()
             combo_style.map('TCombobox',
-                fieldbackground=[('readonly', 'white'), ('!readonly', 'white')],
-                background=[('readonly', 'white'), ('!readonly', 'white')],
-                foreground=[('readonly', 'black'), ('!readonly', 'black')]
-            )
+                            fieldbackground=[('readonly', 'white'), ('!readonly', 'white')],
+                            background=[('readonly', 'white'), ('!readonly', 'white')],
+                            foreground=[('readonly', 'black'), ('!readonly', 'black')]
+                            )
 
             # Access the dropdown listbox and set white background
             self.category_combo.option_add('*TCombobox*Listbox.background', 'white')
@@ -235,11 +245,11 @@ class SmartCategorizationFrame(ResponsiveFrame):
                 # Configure the listbox inside the popdown
                 listbox = f'{popdown}.f.l'
                 self.category_combo.tk.call(listbox, 'configure',
-                    '-background', 'white',
-                    '-foreground', 'black',
-                    '-selectbackground', '#0078d7',
-                    '-selectforeground', 'white'
-                )
+                                            '-background', 'white',
+                                            '-foreground', 'black',
+                                            '-selectbackground', '#0078d7',
+                                            '-selectforeground', 'white'
+                                            )
         except Exception as e:
             # Fallback: try to access children directly
             try:
@@ -262,7 +272,7 @@ class SmartCategorizationFrame(ResponsiveFrame):
             # Group categories into 3 main types
             income_cats = []        # Revenue/Income types
             expense_cats = []       # Expense types
-            balance_sheet_cats = [] # Assets, Liabilities, Equity
+            balance_sheet_cats = []  # Assets, Liabilities, Equity
 
             for cat in categories:
                 if not cat or 'name' not in cat or cat['id'] == 1:  # Skip Uncategorized
