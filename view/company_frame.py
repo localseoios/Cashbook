@@ -303,7 +303,6 @@ class CompanyFrame(ResponsiveFrame):
 
     def determine_layout_mode(self, width):
         """Determine the appropriate layout mode based on available width"""
-        # Force 'normal' layout to keep all groups in one row as requested by user
         return "normal"
 
     def apply_responsive_toolbar_layout(self):
@@ -556,7 +555,7 @@ class CompanyFrame(ResponsiveFrame):
 
     def show_toast(self, message: str, action_text: str = None,
                    action_callback=None, style: str = "info",
-                   duration: int = 7000, add_to_panel: bool = True):
+                   duration: int = 5000, add_to_panel: bool = True):
         """
         Show a toast notification.
 
@@ -3030,50 +3029,69 @@ class CompanyFrame(ResponsiveFrame):
     def _show_applied_transactions(self, group, category_name=""):
         """Show a detailed review dialog of transactions that had category applied"""
         try:
-            transactions = group.similar_transactions
+            transactions = list(group.similar_transactions)
             count = len(transactions)
+            currency = getattr(self, 'currency_symbol', '$')
 
             dialog = tk.Toplevel(self)
             dialog.title("Categorized Transactions")
-            dialog.geometry("700x400")
-            dialog.transient(self)
+            dialog.geometry("750x420")
+            dialog.transient(self.winfo_toplevel())
+            dialog.grab_set()
+            dialog.focus_force()
             dialog.resizable(True, True)
 
-            # Header
+            # Center on parent window
+            self.winfo_toplevel().update_idletasks()
+            px = self.winfo_toplevel().winfo_x()
+            py = self.winfo_toplevel().winfo_y()
+            pw = self.winfo_toplevel().winfo_width()
+            ph = self.winfo_toplevel().winfo_height()
+            dialog.geometry(f"750x420+{px + (pw - 750) // 2}+{py + (ph - 420) // 2}")
+
+            # Header with count
+            header_frame = ttk.Frame(dialog)
+            header_frame.pack(fill="x", padx=15, pady=(12, 4))
+
             header_text = f"{count} transaction(s) categorized as '{category_name}'" if category_name else f"{count} transaction(s) categorized"
-            header = ttk.Label(dialog, text=header_text, font=("TkDefaultFont", 11, "bold"))
-            header.pack(padx=15, pady=(12, 8), anchor="w")
+            self._review_header_var = tk.StringVar(value=header_text)
+            header = ttk.Label(header_frame, textvariable=self._review_header_var, font=("TkDefaultFont", 11, "bold"))
+            header.pack(side="left")
+
+            # Hint label
+            hint = ttk.Label(dialog, text="Select a transaction and click Remove to exclude it from this category.",
+                             font=("TkDefaultFont", 9), foreground="#888888")
+            hint.pack(padx=15, pady=(0, 6), anchor="w")
 
             # Treeview with scrollbar
             tree_frame = ttk.Frame(dialog)
             tree_frame.pack(fill="both", expand=True, padx=15, pady=(0, 8))
 
             columns = ("id", "date", "type", "description", "amount")
-            tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=15)
+            review_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=12, selectmode="extended")
 
-            tree.heading("id", text="ID")
-            tree.heading("date", text="Date")
-            tree.heading("type", text="Type")
-            tree.heading("description", text="Description")
-            tree.heading("amount", text="Amount")
+            review_tree.heading("id", text="ID", anchor="w")
+            review_tree.heading("date", text="Date", anchor="w")
+            review_tree.heading("type", text="Type", anchor="w")
+            review_tree.heading("description", text="Description", anchor="w")
+            review_tree.heading("amount", text="Amount", anchor="e")
 
-            tree.column("id", width=50, minwidth=40)
-            tree.column("date", width=90, minwidth=80)
-            tree.column("type", width=80, minwidth=60)
-            tree.column("description", width=300, minwidth=150)
-            tree.column("amount", width=100, minwidth=80, anchor="e")
+            review_tree.column("id", width=45, minwidth=40, stretch=False)
+            review_tree.column("date", width=85, minwidth=75, stretch=False)
+            review_tree.column("type", width=75, minwidth=60, stretch=False)
+            review_tree.column("description", width=350, minwidth=200, stretch=True)
+            review_tree.column("amount", width=110, minwidth=90, stretch=False, anchor="e")
 
-            scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=tree.yview)
-            tree.configure(yscrollcommand=scrollbar.set)
+            scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=review_tree.yview)
+            review_tree.configure(yscrollcommand=scrollbar.set)
 
-            tree.pack(side="left", fill="both", expand=True)
+            review_tree.pack(side="left", fill="both", expand=True)
             scrollbar.pack(side="right", fill="y")
 
             # Populate rows
             for t in transactions:
                 tid = t.get('id', '')
                 raw_date = t.get('date', '')
-                # Format date as DD/MM/YYYY if possible
                 date_str = raw_date
                 if raw_date:
                     try:
@@ -3092,15 +3110,51 @@ class CompanyFrame(ResponsiveFrame):
                 desc = t.get('description', 'Unknown')
                 amount = t.get('amount', 0)
                 try:
-                    amount_str = f"₹ {float(amount):,.2f}"
+                    amount_str = f"{currency} {float(amount):,.2f}"
                 except (ValueError, TypeError):
                     amount_str = str(amount)
 
-                tree.insert("", "end", values=(tid, date_str, ttype, desc, amount_str))
+                review_tree.insert("", "end", iid=str(tid), values=(tid, date_str, ttype, desc, amount_str))
 
-            # Close button
+            # Button frame
             btn_frame = ttk.Frame(dialog)
             btn_frame.pack(fill="x", padx=15, pady=(0, 12))
+
+            def remove_selected():
+                """Remove selected transactions from this category (reset to uncategorized)"""
+                selected = review_tree.selection()
+                if not selected:
+                    return
+                try:
+                    import sqlite3
+                    conn = sqlite3.connect(self.transaction_manager.db_path)
+                    cursor = conn.cursor()
+                    removed_count = 0
+                    for item_id in selected:
+                        tid = int(item_id)
+                        cursor.execute("UPDATE transactions SET category_id = 1 WHERE id = ?", (tid,))
+                        review_tree.delete(item_id)
+                        removed_count += 1
+                    conn.commit()
+                    conn.close()
+
+                    # Update header count
+                    remaining = len(review_tree.get_children())
+                    new_text = f"{remaining} transaction(s) categorized as '{category_name}'" if category_name else f"{remaining} transaction(s) categorized"
+                    self._review_header_var.set(new_text)
+
+                    self.show_toast(
+                        message=f"{removed_count} transaction(s) removed from '{category_name}'",
+                        style="info"
+                    )
+                    self.after(500, self.load_transactions)
+
+                except Exception as e:
+                    print(f"Error removing transactions: {e}")
+
+            remove_btn = ttk.Button(btn_frame, text="Remove Selected", command=remove_selected, bootstyle="danger-outline", width=16)
+            remove_btn.pack(side="left")
+
             close_btn = ttk.Button(btn_frame, text="Close", command=dialog.destroy, width=10)
             close_btn.pack(side="right")
 

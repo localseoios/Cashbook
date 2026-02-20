@@ -49,13 +49,6 @@ class AdminFrame(ResponsiveFrame):
 
         self.create_modern_interface()
 
-    def destroy(self):
-        """Cancel pending timers before destroying widget"""
-        if self._activity_refresh_id:
-            self.after_cancel(self._activity_refresh_id)
-            self._activity_refresh_id = None
-        super().destroy()
-
         # Initialize category system
         self.initialize_category_system()
 
@@ -63,6 +56,13 @@ class AdminFrame(ResponsiveFrame):
         self._loading_label = ttk.Label(self, text="Loading...", font=("TkDefaultFont", 10), foreground="#666666")
         self._loading_label.place(relx=0.5, rely=0.5, anchor="center")
         self.after_idle(self._load_and_show)
+
+    def destroy(self):
+        """Cancel pending timers before destroying widget"""
+        if self._activity_refresh_id:
+            self.after_cancel(self._activity_refresh_id)
+            self._activity_refresh_id = None
+        super().destroy()
 
     def _load_and_show(self):
         """Load initial data and remove loading indicator"""
