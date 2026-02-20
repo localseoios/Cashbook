@@ -40,7 +40,7 @@ class JournalEntryListFrame(ResponsiveFrame):
         title_label = ttk.Label(
             header_frame,
             text=self.title,
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(side="left")
 
@@ -378,7 +378,7 @@ class JournalEntryListFrame(ResponsiveFrame):
         header_frame = ttk.Labelframe(main_frame, text="Entry Information", padding=10)
         header_frame.pack(fill="x", pady=(0, 10))
 
-        ttk.Label(header_frame, text=f"Entry Number: {entry['entry_number']}", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(header_frame, text=f"Entry Number: {entry['entry_number']}", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
         ttk.Label(header_frame, text=f"Date: {entry['date']}").pack(anchor="w")
         ttk.Label(header_frame, text=f"Description: {entry['description']}").pack(anchor="w")
         ttk.Label(header_frame, text=f"Reference: {entry['reference'] or 'N/A'}").pack(anchor="w")
@@ -429,8 +429,8 @@ class JournalEntryListFrame(ResponsiveFrame):
         totals_frame = ttk.Frame(main_frame)
         totals_frame.pack(fill="x", pady=(0, 10))
 
-        ttk.Label(totals_frame, text=f"Total Debits: ${entry['total_debits']:.2f}", font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 20))
-        ttk.Label(totals_frame, text=f"Total Credits: ${entry['total_credits']:.2f}", font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(totals_frame, text=f"Total Debits: ${entry['total_debits']:.2f}", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 20))
+        ttk.Label(totals_frame, text=f"Total Credits: ${entry['total_credits']:.2f}", font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Close button
         close_button = ttk.Button(main_frame, text="Close", command=details_window.destroy, bootstyle=SECONDARY)

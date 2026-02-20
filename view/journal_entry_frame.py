@@ -137,7 +137,7 @@ class JournalEntryFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text=title_text,
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(side="left")
 
@@ -146,7 +146,7 @@ class JournalEntryFrame(ttk.Frame):
             self.status_badge = ttk.Label(
                 header_frame,
                 text="DRAFT",
-                font=("Segoe UI", 10, "bold"),
+                font=("TkDefaultFont", 10, "bold"),
                 foreground="orange"
             )
             self.status_badge.pack(side="left", padx=15)
@@ -177,7 +177,7 @@ class JournalEntryFrame(ttk.Frame):
         ttk.Label(
             template_frame,
             text="Quick Entry:",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         ).pack(side="left")
 
         self.template_var = tk.StringVar(value="-- Select Template --")
@@ -291,7 +291,7 @@ class JournalEntryFrame(ttk.Frame):
                 headers_frame,
                 text=text,
                 width=width,
-                font=("Segoe UI", 9, "bold")
+                font=("TkDefaultFont", 9, "bold")
             )
             lbl.pack(side="left", padx=2)
 
@@ -350,7 +350,7 @@ class JournalEntryFrame(ttk.Frame):
         ttk.Label(
             totals_frame,
             text="Totals:",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         ).pack(side="left", padx=5)
 
         # Debit total
@@ -359,7 +359,7 @@ class JournalEntryFrame(ttk.Frame):
             totals_frame,
             textvariable=self.debit_total_var,
             width=12,
-            font=("Segoe UI", 10, "bold"),
+            font=("TkDefaultFont", 10, "bold"),
             foreground="blue"
         ).pack(side="left", padx=5)
 
@@ -369,7 +369,7 @@ class JournalEntryFrame(ttk.Frame):
             totals_frame,
             textvariable=self.credit_total_var,
             width=12,
-            font=("Segoe UI", 10, "bold"),
+            font=("TkDefaultFont", 10, "bold"),
             foreground="blue"
         ).pack(side="left", padx=5)
 
@@ -380,7 +380,7 @@ class JournalEntryFrame(ttk.Frame):
         self.balance_indicator = ttk.Label(
             self.balance_frame,
             text="Not Balanced",
-            font=("Segoe UI", 10, "bold"),
+            font=("TkDefaultFont", 10, "bold"),
             foreground="red"
         )
         self.balance_indicator.pack()
@@ -389,7 +389,7 @@ class JournalEntryFrame(ttk.Frame):
         ttk.Label(
             self.balance_frame,
             textvariable=self.difference_var,
-            font=("Segoe UI", 9)
+            font=("TkDefaultFont", 9)
         ).pack()
 
     def _create_action_buttons(self, parent):
@@ -1012,7 +1012,7 @@ class JournalEntryFrame(ttk.Frame):
         ttk.Label(
             frame,
             text="Template Name:",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         ).pack(anchor="w")
 
         name_var = tk.StringVar()
@@ -1023,7 +1023,7 @@ class JournalEntryFrame(ttk.Frame):
         ttk.Label(
             frame,
             text="Description:",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         ).pack(anchor="w")
 
         desc_var = tk.StringVar()

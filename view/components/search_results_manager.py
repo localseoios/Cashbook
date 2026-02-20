@@ -38,7 +38,7 @@ class SearchResultsManager(ttk.Frame):
         info_label = ttk.Label(
             header_frame,
             textvariable=self.results_info_var,
-            font=("Segoe UI", 11, "bold")
+            font=("TkDefaultFont", 11, "bold")
         )
         info_label.pack(side="left")
         
@@ -152,7 +152,7 @@ class SearchResultsManager(ttk.Frame):
             basic_frame,
             height=4,
             wrap="word",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             state="disabled"
         )
         self.basic_info_text.pack(fill="both", expand=True, padx=5, pady=5)
@@ -310,7 +310,7 @@ class SearchResultsManager(ttk.Frame):
         summary_label = ttk.Label(
             self.summary_frame,
             text=summary_text,
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             wraplength=600
         )
         summary_label.pack(anchor="w")

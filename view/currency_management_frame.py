@@ -43,7 +43,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
         title_label = ttk.Label(
             header_frame,
             text=self.title,
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(side="left")
 
@@ -75,7 +75,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
         left_frame = ttk.Frame(currencies_frame)
         left_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
 
-        ttk.Label(left_frame, text="Available Currencies", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 10))
+        ttk.Label(left_frame, text="Available Currencies", font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(0, 10))
 
         # Currency treeview
         columns = ("Code", "Name", "Symbol", "Decimals", "Base", "Active")
@@ -184,7 +184,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
         bottom_frame = ttk.Frame(rates_frame)
         bottom_frame.pack(fill="both", expand=True)
 
-        ttk.Label(bottom_frame, text="Current Exchange Rates", font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(0, 10))
+        ttk.Label(bottom_frame, text="Current Exchange Rates", font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(0, 10))
 
         # Exchange rates treeview
         rate_columns = ("From", "To", "Rate", "Date", "Source")
@@ -243,8 +243,8 @@ class CurrencyManagementFrame(ResponsiveFrame):
         result_frame = ttk.Frame(calc_frame)
         result_frame.grid(row=1, column=0, columnspan=7, pady=(20, 0))
 
-        ttk.Label(result_frame, text="Result:", font=("Segoe UI", 12, "bold")).pack(side="left")
-        result_label = ttk.Label(result_frame, textvariable=self.conv_result_var, font=("Segoe UI", 14, "bold"), foreground="blue")
+        ttk.Label(result_frame, text="Result:", font=("TkDefaultFont", 12, "bold")).pack(side="left")
+        result_label = ttk.Label(result_frame, textvariable=self.conv_result_var, font=("TkDefaultFont", 14, "bold"), foreground="blue")
         result_label.pack(side="left", padx=(10, 0))
 
         # Store combo references

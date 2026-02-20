@@ -112,14 +112,14 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             title_frame,
             text="Bank Reconciliation",
-            font=("Segoe UI", 18, "bold")
+            font=("TkDefaultFont", 18, "bold")
         ).pack(side="left")
 
         if self.company_name:
             ttk.Label(
                 title_frame,
                 text=f" - {self.company_name}",
-                font=("Segoe UI", 12),
+                font=("TkDefaultFont", 12),
                 foreground=self.COLORS['muted']
             ).pack(side="left", padx=(10, 0))
 
@@ -241,7 +241,7 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             details_frame,
             text="Bank Account:",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         ).grid(row=0, column=0, sticky="w", pady=5)
 
         self.account_var = tk.StringVar()
@@ -258,7 +258,7 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             details_frame,
             text="Statement Date:",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         ).grid(row=1, column=0, sticky="w", pady=5)
 
         self.date_entry = ttk.DateEntry(
@@ -272,19 +272,19 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             details_frame,
             text="Statement Ending Balance:",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         ).grid(row=2, column=0, sticky="w", pady=5)
 
         balance_frame = ttk.Frame(details_frame)
         balance_frame.grid(row=2, column=1, sticky="w", pady=5, padx=(10, 0))
 
-        ttk.Label(balance_frame, text="$", font=("Segoe UI", 11)).pack(side="left")
+        ttk.Label(balance_frame, text="$", font=("TkDefaultFont", 11)).pack(side="left")
         self.balance_var = tk.StringVar()
         self.balance_entry = ttk.Entry(
             balance_frame,
             textvariable=self.balance_var,
             width=15,
-            font=("Segoe UI", 11)
+            font=("TkDefaultFont", 11)
         )
         self.balance_entry.pack(side="left", padx=(2, 0))
 
@@ -301,7 +301,7 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             upload_frame,
             text="Bank Format:",
-            font=("Segoe UI", 10)
+            font=("TkDefaultFont", 10)
         ).grid(row=0, column=0, sticky="w", pady=5)
 
         self.template_var = tk.StringVar(value="Auto-detect / Generic CSV")
@@ -317,7 +317,7 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             upload_frame,
             text="Statement File:",
-            font=("Segoe UI", 10)
+            font=("TkDefaultFont", 10)
         ).grid(row=1, column=0, sticky="w", pady=5)
 
         file_frame = ttk.Frame(upload_frame)
@@ -391,13 +391,13 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             card1,
             text="Statement Balance",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground=self.COLORS['muted']
         ).pack(anchor="w")
         self.stmt_balance_label = ttk.Label(
             card1,
             text="$0.00",
-            font=("Segoe UI", 16, "bold"),
+            font=("TkDefaultFont", 16, "bold"),
             foreground=self.COLORS['info']
         )
         self.stmt_balance_label.pack(anchor="w")
@@ -409,13 +409,13 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             card2,
             text="Book Balance",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground=self.COLORS['muted']
         ).pack(anchor="w")
         self.book_balance_label = ttk.Label(
             card2,
             text="$0.00",
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         self.book_balance_label.pack(anchor="w")
 
@@ -426,13 +426,13 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             card3,
             text="Adjusted Balance",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground=self.COLORS['muted']
         ).pack(anchor="w")
         self.adjusted_balance_label = ttk.Label(
             card3,
             text="$0.00",
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         self.adjusted_balance_label.pack(anchor="w")
 
@@ -443,13 +443,13 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             card4,
             text="Difference",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground=self.COLORS['muted']
         ).pack(anchor="w")
         self.difference_label = ttk.Label(
             card4,
             text="$0.00",
-            font=("Segoe UI", 16, "bold"),
+            font=("TkDefaultFont", 16, "bold"),
             foreground=self.COLORS['exception']
         )
         self.difference_label.pack(anchor="w")
@@ -463,7 +463,7 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             progress_frame,
             text="Progress:",
-            font=("Segoe UI", 9)
+            font=("TkDefaultFont", 9)
         ).grid(row=0, column=0, sticky="w")
 
         self.progress_var = tk.DoubleVar(value=0)
@@ -478,7 +478,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.progress_label = ttk.Label(
             progress_frame,
             text="0% complete",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground=self.COLORS['muted']
         )
         self.progress_label.grid(row=0, column=2, sticky="e")
@@ -551,7 +551,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.bank_summary = ttk.Label(
             bank_panel,
             text="0 transactions | 0 matched | 0 unmatched",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground=self.COLORS['muted']
         )
         self.bank_summary.grid(row=2, column=0, sticky="w", pady=(5, 0))
@@ -619,7 +619,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.book_summary = ttk.Label(
             book_panel,
             text="0 transactions | 0 cleared | 0 outstanding",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground=self.COLORS['muted']
         )
         self.book_summary.grid(row=2, column=0, sticky="w", pady=(5, 0))
@@ -836,7 +836,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.adj_total_label = ttk.Label(
             adj_footer,
             text="Total Adjustments: $0.00",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         )
         self.adj_total_label.pack(side="left")
 
@@ -946,7 +946,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.outstanding_summary = ttk.Label(
             summary_frame,
             text="",
-            font=("Segoe UI", 9)
+            font=("TkDefaultFont", 9)
         )
         self.outstanding_summary.pack(side="left")
 
@@ -1061,7 +1061,7 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             status_frame,
             textvariable=self.status_var,
-            font=("Segoe UI", 9)
+            font=("TkDefaultFont", 9)
         ).pack(side="left")
 
         # Session info
@@ -1069,7 +1069,7 @@ class BankReconciliationFrame(ttk.Frame):
         ttk.Label(
             status_frame,
             textvariable=self.session_info_var,
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground=self.COLORS['info']
         ).pack(side="right")
 
@@ -1593,7 +1593,7 @@ class BankReconciliationFrame(ttk.Frame):
             ttk.Label(
                 dialog,
                 text="Select a book transaction to match:",
-                font=("Segoe UI", 11, "bold"),
+                font=("TkDefaultFont", 11, "bold"),
                 padding=10
             ).pack(anchor="w")
 

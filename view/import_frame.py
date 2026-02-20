@@ -107,9 +107,9 @@ class GradientProgressBar(tk.Canvas):
             shadow_color = "#666666"
             text_color = "#000000"
         self.create_text(text_x + 1, text_y + 1, text=display_text,
-                         font=("Segoe UI", 10, "bold"), fill=shadow_color)
+                         font=("TkDefaultFont", 10, "bold"), fill=shadow_color)
         self.create_text(text_x, text_y, text=display_text,
-                         font=("Segoe UI", 10, "bold"), fill=text_color)
+                         font=("TkDefaultFont", 10, "bold"), fill=text_color)
 
     def set_progress(self, value, maximum=None, status_text=None):
         """Set progress value and optionally maximum and status text"""
@@ -243,11 +243,11 @@ class ImportFrame(ResponsiveFrame):
 
         # Title and company info
         title_label = ttk.Label(header_frame, text="Import Transactions",
-                                font=("Segoe UI", 16, "bold"))
+                                font=("TkDefaultFont", 16, "bold"))
         title_label.grid(row=0, column=0, sticky="w")
 
         company_label = ttk.Label(header_frame, text=f"Company: {self.company_name}",
-                                  font=("Segoe UI", 10), bootstyle="secondary")
+                                  font=("TkDefaultFont", 10), bootstyle="secondary")
         company_label.grid(row=1, column=0, sticky="w", pady=(5, 0))
 
         # Close button
@@ -313,7 +313,7 @@ class ImportFrame(ResponsiveFrame):
                                  text="Select your bank statement file to import transactions.\n" +
                                  "Supported formats: CSV, QIF, Excel (XLSX)\n" +
                                  "We'll automatically detect the format and map your data.",
-                                 font=("Segoe UI", 11), justify="center")
+                                 font=("TkDefaultFont", 11), justify="center")
         instructions.pack(pady=(0, 30))
 
         # Large drag & drop area
@@ -322,15 +322,15 @@ class ImportFrame(ResponsiveFrame):
         self.drop_frame.pack(fill="both", expand=True, pady=(0, 30))
 
         # Drop area content
-        drop_icon = ttk.Label(self.drop_frame, text="[FILE]", font=("Segoe UI", 24, "bold"))
+        drop_icon = ttk.Label(self.drop_frame, text="[FILE]", font=("TkDefaultFont", 24, "bold"))
         drop_icon.pack(pady=(0, 20))
 
         drop_title = ttk.Label(self.drop_frame, text="Drag & Drop Your File Here",
-                               font=("Segoe UI", 14, "bold"))
+                               font=("TkDefaultFont", 14, "bold"))
         drop_title.pack(pady=(0, 10))
 
         drop_subtitle = ttk.Label(self.drop_frame, text="or click the button below to browse",
-                                  font=("Segoe UI", 10), bootstyle="secondary")
+                                  font=("TkDefaultFont", 10), bootstyle="secondary")
         drop_subtitle.pack(pady=(0, 30))
 
         # Browse button
@@ -352,11 +352,11 @@ class ImportFrame(ResponsiveFrame):
 
         self.file_path_var = tk.StringVar()
         self.file_name_label = ttk.Label(self.selected_file_frame, text="",
-                                         font=("Segoe UI", 11, "bold"))
+                                         font=("TkDefaultFont", 11, "bold"))
         self.file_name_label.pack(anchor="w")
 
         self.file_details_label = ttk.Label(self.selected_file_frame, text="",
-                                            font=("Segoe UI", 9), bootstyle="secondary")
+                                            font=("TkDefaultFont", 9), bootstyle="secondary")
         self.file_details_label.pack(anchor="w", pady=(5, 0))
 
     def create_preview_tab(self):
@@ -375,11 +375,11 @@ class ImportFrame(ResponsiveFrame):
         info_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
 
         info_label = ttk.Label(info_frame, text="Preview: How transactions will appear in your table",
-                               font=("Segoe UI", 12, "bold"))
+                               font=("TkDefaultFont", 12, "bold"))
         info_label.pack(anchor="w")
 
         self.preview_info_label = ttk.Label(info_frame, text="",
-                                            font=("Segoe UI", 10), bootstyle="secondary")
+                                            font=("TkDefaultFont", 10), bootstyle="secondary")
         self.preview_info_label.pack(anchor="w", pady=(5, 0))
 
         # Preview table with same styling as company frame
@@ -402,7 +402,7 @@ class ImportFrame(ResponsiveFrame):
 
         # Configure the heading style
         style.configure("Preview.Treeview.Heading",
-                        font=("Segoe UI", 10, "bold"),
+                        font=("TkDefaultFont", 10, "bold"),
                         borderwidth=1,
                         relief="solid",
                         background="#f0f0f0",
@@ -473,12 +473,12 @@ class ImportFrame(ResponsiveFrame):
 
         instructions_label = ttk.Label(instructions_frame,
                                        text="Map your file columns to transaction fields:",
-                                       font=("Segoe UI", 12, "bold"))
+                                       font=("TkDefaultFont", 12, "bold"))
         instructions_label.pack(anchor="w")
 
         help_label = ttk.Label(instructions_frame,
                                text="We've automatically detected most mappings. Adjust if needed.",
-                               font=("Segoe UI", 10), bootstyle="secondary")
+                               font=("TkDefaultFont", 10), bootstyle="secondary")
         help_label.pack(anchor="w", pady=(5, 0))
 
         # Mapping frame
@@ -667,7 +667,7 @@ class ImportFrame(ResponsiveFrame):
         # Add instruction
         paste_label = ttk.Label(paste_frame,
                                 text="Copy file path and click 'Paste File Path'",
-                                font=("Segoe UI", 8), bootstyle="secondary")
+                                font=("TkDefaultFont", 8), bootstyle="secondary")
         paste_label.pack(pady=(5, 0))
 
     def paste_file_path(self):
@@ -1509,9 +1509,9 @@ class ImportFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 15))
 
         ttk.Label(header_frame, text="Transaction Field",
-                  font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w")
+                  font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, sticky="w")
         ttk.Label(header_frame, text="Your File Column",
-                  font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=(150, 0))
+                  font=("TkDefaultFont", 10, "bold")).grid(row=0, column=1, sticky="w", padx=(150, 0))
 
         # Required fields
         req_frame = ttk.Labelframe(self.mapping_frame, text="Required Fields", padding=15)
@@ -1534,11 +1534,11 @@ class ImportFrame(ResponsiveFrame):
         field_frame.grid(row=row, column=0, sticky="ew", pady=5, padx=(0, 20))
 
         field_label = ttk.Label(field_frame, text=field_name,
-                                font=("Segoe UI", 10, "bold" if required else "normal"))
+                                font=("TkDefaultFont", 10, "bold" if required else "normal"))
         field_label.pack(anchor="w")
 
         desc_label = ttk.Label(field_frame, text=description,
-                               font=("Segoe UI", 9), bootstyle="secondary")
+                               font=("TkDefaultFont", 9), bootstyle="secondary")
         desc_label.pack(anchor="w")
 
         # Column selection
@@ -2175,12 +2175,12 @@ class ImportFrame(ResponsiveFrame):
 
         # Header
         header_label = ttk.Label(main_frame, text="Select Account for Import",
-                                 font=("Segoe UI", 14, "bold"))
+                                 font=("TkDefaultFont", 14, "bold"))
         header_label.pack(pady=(0, 10))
 
         info_label = ttk.Label(main_frame,
                                text="Double-click an account to import transactions:",
-                               font=("Segoe UI", 10))
+                               font=("TkDefaultFont", 10))
         info_label.pack(pady=(0, 15))
 
         # Account list frame
@@ -2260,7 +2260,7 @@ class ImportFrame(ResponsiveFrame):
         # Instruction label at bottom
         instruction_label = ttk.Label(main_frame,
                                       text="Tip: Double-click to select or press Enter. Press Escape to cancel.",
-                                      font=("Segoe UI", 9),
+                                      font=("TkDefaultFont", 9),
                                       foreground="gray")
         instruction_label.pack(pady=(10, 0))
 
@@ -2346,7 +2346,7 @@ class DuplicateReviewDialog:
 
         title_label = ttk.Label(header_frame,
                                 text="Duplicate Transactions Detected",
-                                font=("Segoe UI", 14, "bold"))
+                                font=("TkDefaultFont", 14, "bold"))
         title_label.pack(side="left")
 
         # Stats label
@@ -2354,14 +2354,14 @@ class DuplicateReviewDialog:
         session_count = len(self.duplicate_report.get('session_duplicates', []))
         stats_text = f"Exact duplicates: {exact_count} | File duplicates: {session_count}"
         stats_label = ttk.Label(header_frame, text=stats_text,
-                                font=("Segoe UI", 10), foreground="gray")
+                                font=("TkDefaultFont", 10), foreground="gray")
         stats_label.pack(side="right")
 
         # Instructions
         instructions = ttk.Label(main_frame,
                                  text="Select transactions you want to import anyway, then click 'Import Selected'. "
                                  "Unselected duplicates will be skipped.",
-                                 font=("Segoe UI", 10), foreground="#666666")
+                                 font=("TkDefaultFont", 10), foreground="#666666")
         instructions.grid(row=1, column=0, sticky="w", pady=(0, 10))
 
         # Create treeview for duplicates
@@ -2442,7 +2442,7 @@ class DuplicateReviewDialog:
 
         # Selection count label
         self.selection_label = ttk.Label(left_buttons, text="0 selected for import",
-                                         font=("Segoe UI", 10))
+                                         font=("TkDefaultFont", 10))
         self.selection_label.pack(side="left", padx=(15, 0))
 
         # Right side - action buttons

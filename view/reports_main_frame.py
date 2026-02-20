@@ -91,7 +91,7 @@ class ReportsMainFrame(ttk.Frame):
         title_frame.pack(side="left", fill="x")
 
         ttk.Label(title_frame, text="Financial Reports",
-                  font=("Segoe UI", 16, "bold"),
+                  font=("TkDefaultFont", 16, "bold"),
                   foreground=self.colors['dark']).pack(side="left")
 
         ttk.Button(header_frame, text="Close", command=self._go_back,
@@ -113,7 +113,7 @@ class ReportsMainFrame(ttk.Frame):
         header_frame.pack(fill="x", pady=(0, 12))
 
         ttk.Label(header_frame, text="Reports",
-                  font=("Segoe UI", 12, "bold"),
+                  font=("TkDefaultFont", 12, "bold"),
                   foreground=self.colors['dark']).pack(anchor="w")
 
         # Report type buttons with better visual hierarchy
@@ -150,12 +150,12 @@ class ReportsMainFrame(ttk.Frame):
             range_frame.pack(fill="x")
 
             ttk.Label(range_frame, text="Data Available:",
-                      font=("Segoe UI", 8, "bold"),
+                      font=("TkDefaultFont", 8, "bold"),
                       foreground=self.colors['secondary']).pack(anchor="w")
 
             date_range_text = f"{self._format_date(min_date)} - {self._format_date(max_date)}"
             ttk.Label(range_frame, text=date_range_text,
-                      font=("Segoe UI", 9),
+                      font=("TkDefaultFont", 9),
                       foreground=self.colors['info']).pack(anchor="w")
 
     def _create_report_button(self, parent, report, description=""):
@@ -209,7 +209,7 @@ class ReportsMainFrame(ttk.Frame):
         title_row.pack(fill="x")
 
         self.title_label = ttk.Label(title_row, text="Profit & Loss Report",
-                                     font=("Segoe UI", 14, "bold"),
+                                     font=("TkDefaultFont", 14, "bold"),
                                      foreground=self.colors['dark'])
         self.title_label.pack(side="left")
 
@@ -257,11 +257,11 @@ class ReportsMainFrame(ttk.Frame):
         # Custom date fields (initially hidden)
         self.custom_date_frame = ttk.Frame(period_inner)
 
-        ttk.Label(self.custom_date_frame, text="From:", font=("Segoe UI", 9)).pack(side="left", padx=(10, 3))
+        ttk.Label(self.custom_date_frame, text="From:", font=("TkDefaultFont", 9)).pack(side="left", padx=(10, 3))
 
         self.date_from_var = tk.StringVar()
         self.date_from_entry = ttk.Entry(self.custom_date_frame, textvariable=self.date_from_var,
-                                         width=12, font=("Segoe UI", 9))
+                                         width=12, font=("TkDefaultFont", 9))
         self.date_from_entry.pack(side="left")
         self.date_from_entry.bind("<FocusOut>", self._on_custom_date_changed)
         self.date_from_entry.bind("<Return>", self._on_custom_date_changed)
@@ -272,11 +272,11 @@ class ReportsMainFrame(ttk.Frame):
                                           command=lambda: self._show_date_picker('from'))
         self.from_picker_btn.pack(side="left", padx=(2, 0))
 
-        ttk.Label(self.custom_date_frame, text="To:", font=("Segoe UI", 9)).pack(side="left", padx=(10, 3))
+        ttk.Label(self.custom_date_frame, text="To:", font=("TkDefaultFont", 9)).pack(side="left", padx=(10, 3))
 
         self.date_to_var = tk.StringVar()
         self.date_to_entry = ttk.Entry(self.custom_date_frame, textvariable=self.date_to_var,
-                                       width=12, font=("Segoe UI", 9))
+                                       width=12, font=("TkDefaultFont", 9))
         self.date_to_entry.pack(side="left")
         self.date_to_entry.bind("<FocusOut>", self._on_custom_date_changed)
         self.date_to_entry.bind("<Return>", self._on_custom_date_changed)
@@ -302,7 +302,7 @@ class ReportsMainFrame(ttk.Frame):
 
         # Date range indicator label
         self.date_range_label = ttk.Label(controls_frame, text="",
-                                          font=("Segoe UI", 9),
+                                          font=("TkDefaultFont", 9),
                                           foreground=self.colors['secondary'])
         self.date_range_label.pack(side="right", padx=(15, 0))
 
@@ -315,7 +315,7 @@ class ReportsMainFrame(ttk.Frame):
         self.info_frame.grid(row=1, column=0, sticky="ew", pady=(0, 10))
 
         # This will be populated dynamically based on data validation
-        self.info_label = ttk.Label(self.info_frame, text="", font=("Segoe UI", 9),
+        self.info_label = ttk.Label(self.info_frame, text="", font=("TkDefaultFont", 9),
                                     foreground=self.colors['secondary'], wraplength=700)
         self.info_label.pack(anchor="w")
 
@@ -349,9 +349,9 @@ class ReportsMainFrame(ttk.Frame):
 
     def _configure_text_tags(self):
         """Configure text styling tags"""
-        self.report_text.tag_configure("title", font=("Segoe UI", 13, "bold"),
+        self.report_text.tag_configure("title", font=("TkDefaultFont", 13, "bold"),
                                        foreground=self.colors['dark'], spacing3=5)
-        self.report_text.tag_configure("header", font=("Segoe UI", 10),
+        self.report_text.tag_configure("header", font=("TkDefaultFont", 10),
                                        foreground=self.colors['text_muted'], spacing3=3)
         self.report_text.tag_configure("section", font=("Consolas", 11, "bold"),
                                        foreground=self.colors['dark'],
@@ -376,9 +376,9 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.tag_configure("loss", font=("Consolas", 11, "bold"),
                                        foreground=self.colors['danger'], spacing1=5)
         self.report_text.tag_configure("separator", foreground=self.colors['border'])
-        self.report_text.tag_configure("footer", font=("Segoe UI", 9),
+        self.report_text.tag_configure("footer", font=("TkDefaultFont", 9),
                                        foreground=self.colors['text_muted'], spacing1=15)
-        self.report_text.tag_configure("note", font=("Segoe UI", 9, "italic"),
+        self.report_text.tag_configure("note", font=("TkDefaultFont", 9, "italic"),
                                        foreground=self.colors['warning'], spacing1=10)
 
     def _on_report_selected(self, report_id: str):

@@ -65,19 +65,19 @@ class MainApplication(tk.Tk):
             widget.destroy()
 
         if page_name == "Dashboard":
-            label = ttk.Label(self.main_content, text="Dashboard Page", font=("Segoe UI", 16))
+            label = ttk.Label(self.main_content, text="Dashboard Page", font=("TkDefaultFont", 16))
             label.pack(pady=20)
         elif page_name == "Transactions":
-            label = ttk.Label(self.main_content, text="Transactions Page", font=("Segoe UI", 16))
+            label = ttk.Label(self.main_content, text="Transactions Page", font=("TkDefaultFont", 16))
             label.pack(pady=20)
         elif page_name == "Accounts":
-            label = ttk.Label(self.main_content, text="Accounts Page", font=("Segoe UI", 16))
+            label = ttk.Label(self.main_content, text="Accounts Page", font=("TkDefaultFont", 16))
             label.pack(pady=20)
         elif page_name == "Reports":
-            label = ttk.Label(self.main_content, text="Reports Page", font=("Segoe UI", 16))
+            label = ttk.Label(self.main_content, text="Reports Page", font=("TkDefaultFont", 16))
             label.pack(pady=20)
         elif page_name == "Settings":
-            label = ttk.Label(self.main_content, text="Settings Page", font=("Segoe UI", 16))
+            label = ttk.Label(self.main_content, text="Settings Page", font=("TkDefaultFont", 16))
             label.pack(pady=20)
 
     def new_file(self):

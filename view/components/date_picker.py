@@ -143,7 +143,7 @@ class DatePicker(ttk.Frame):
         self.month_year_label = ttk.Label(
             header_frame,
             text=f"{calendar.month_name[month]} {year}",
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         )
         self.month_year_label.pack(side="left", expand=True)
 
@@ -188,7 +188,7 @@ class DatePicker(ttk.Frame):
             ttk.Label(
                 self.calendar_frame,
                 text=day,
-                font=("Segoe UI", 9, "bold"),
+                font=("TkDefaultFont", 9, "bold"),
                 anchor="center"
             ).grid(row=0, column=i, sticky="nsew", padx=1, pady=1)
 

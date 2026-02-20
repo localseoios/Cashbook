@@ -43,7 +43,7 @@ class AccountManagementFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Banking Accounts", font=("Segoe UI", 18, "bold"))
+        title_label = ttk.Label(header_frame, text="Banking Accounts", font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left")
 
         # Get company currency first
@@ -51,7 +51,7 @@ class AccountManagementFrame(ttk.Frame):
 
         # Currency info
         currency_info = ttk.Label(header_frame, text=f"Currency: {self.company_currency}",
-                                 font=("Segoe UI", 10), foreground="#666666")
+                                 font=("TkDefaultFont", 10), foreground="#666666")
         currency_info.pack(side="left", padx=(20, 0))
 
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER, width=10)
@@ -101,7 +101,7 @@ class AccountManagementFrame(ttk.Frame):
 
         # Configure the heading style with bold font and modern colors
         style.configure("Accounts.Treeview.Heading",
-                       font=("Segoe UI", 10, "bold"),
+                       font=("TkDefaultFont", 10, "bold"),
                        borderwidth=1,
                        relief="solid",
                        background="#f8f9fa",
@@ -168,54 +168,54 @@ class AccountManagementFrame(ttk.Frame):
         form_frame.pack(fill="both", expand=True)
 
         # Account name
-        ttk.Label(form_frame, text="Account Name:", font=("Segoe UI", 10, "bold")).grid(row=0, column=0, sticky="w", pady=8)
+        ttk.Label(form_frame, text="Account Name:", font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, sticky="w", pady=8)
         self.name_var = tk.StringVar()
-        name_entry = ttk.Entry(form_frame, textvariable=self.name_var, font=("Segoe UI", 10))
+        name_entry = ttk.Entry(form_frame, textvariable=self.name_var, font=("TkDefaultFont", 10))
         name_entry.grid(row=0, column=1, sticky="ew", pady=5)
 
         # Account Classification
-        ttk.Label(form_frame, text="Classification:", font=("Segoe UI", 11, "bold")).grid(row=1, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Classification:", font=("TkDefaultFont", 11, "bold")).grid(row=1, column=0, sticky="w", pady=5)
         self.classification_var = tk.StringVar()
         from model.account import Account
         classifications = Account.get_all_classifications()
         classification_combo = ttk.Combobox(form_frame, textvariable=self.classification_var, values=classifications,
-                                          state="readonly", font=("Segoe UI", 10))
+                                          state="readonly", font=("TkDefaultFont", 10))
         classification_combo.grid(row=1, column=1, sticky="ew", pady=5)
         classification_combo.bind("<<ComboboxSelected>>", self.on_classification_changed)
 
         # Account type
-        ttk.Label(form_frame, text="Account Type:", font=("Segoe UI", 11, "bold")).grid(row=2, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Account Type:", font=("TkDefaultFont", 11, "bold")).grid(row=2, column=0, sticky="w", pady=5)
         self.type_var = tk.StringVar()
-        self.type_combo = ttk.Combobox(form_frame, textvariable=self.type_var, state="readonly", font=("Segoe UI", 10))
+        self.type_combo = ttk.Combobox(form_frame, textvariable=self.type_var, state="readonly", font=("TkDefaultFont", 10))
         self.type_combo.grid(row=2, column=1, sticky="ew", pady=5)
 
         # Account Number
-        ttk.Label(form_frame, text="Account Number:", font=("Segoe UI", 11, "bold")).grid(row=3, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Account Number:", font=("TkDefaultFont", 11, "bold")).grid(row=3, column=0, sticky="w", pady=5)
         self.account_number_var = tk.StringVar()
-        account_number_entry = ttk.Entry(form_frame, textvariable=self.account_number_var, font=("Segoe UI", 10))
+        account_number_entry = ttk.Entry(form_frame, textvariable=self.account_number_var, font=("TkDefaultFont", 10))
         account_number_entry.grid(row=3, column=1, sticky="ew", pady=5)
 
         # Currency (display only - uses company currency)
-        ttk.Label(form_frame, text="Currency:", font=("Segoe UI", 11, "bold")).grid(row=4, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Currency:", font=("TkDefaultFont", 11, "bold")).grid(row=4, column=0, sticky="w", pady=5)
         currency_label = ttk.Label(form_frame, text=f"{self.company_currency} (Company Currency)",
-                                  font=("Segoe UI", 10), foreground="#28a745")
+                                  font=("TkDefaultFont", 10), foreground="#28a745")
         currency_label.grid(row=4, column=1, sticky="w", pady=5)
 
         # Opening balance
-        ttk.Label(form_frame, text="Opening Balance:", font=("Segoe UI", 11, "bold")).grid(row=5, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Opening Balance:", font=("TkDefaultFont", 11, "bold")).grid(row=5, column=0, sticky="w", pady=5)
         self.balance_var = tk.DoubleVar(value=0.0)
         balance_entry = ttk.Entry(form_frame, textvariable=self.balance_var)
         balance_entry.grid(row=5, column=1, sticky="ew", pady=5)
 
         # Description
-        ttk.Label(form_frame, text="Description:", font=("Segoe UI", 11, "bold")).grid(row=6, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Description:", font=("TkDefaultFont", 11, "bold")).grid(row=6, column=0, sticky="w", pady=5)
         self.description_var = tk.StringVar()
-        description_entry = ttk.Entry(form_frame, textvariable=self.description_var, font=("Segoe UI", 10))
+        description_entry = ttk.Entry(form_frame, textvariable=self.description_var, font=("TkDefaultFont", 10))
         description_entry.grid(row=6, column=1, sticky="ew", pady=5)
 
         # Error message with better styling
         self.error_var = tk.StringVar()
-        error_label = ttk.Label(form_frame, textvariable=self.error_var, foreground="red", font=("Segoe UI", 10))
+        error_label = ttk.Label(form_frame, textvariable=self.error_var, foreground="red", font=("TkDefaultFont", 10))
         error_label.grid(row=7, column=0, columnspan=2, sticky="ew", pady=5)
 
         # Form buttons with better styling
@@ -282,7 +282,7 @@ class AccountManagementFrame(ttk.Frame):
         self.account_tree.tag_configure("odd_row", background="#f8f9fa")
         self.account_tree.tag_configure("even_row", background="white")
         # Default account with gold star - using light yellow background and dark text for contrast
-        self.account_tree.tag_configure("default_account", background="#fffbea", foreground="#333333", font=("Segoe UI", 9, "bold"))
+        self.account_tree.tag_configure("default_account", background="#fffbea", foreground="#333333", font=("TkDefaultFont", 9, "bold"))
 
         try:
             # Get all accounts

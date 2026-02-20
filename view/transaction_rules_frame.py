@@ -47,7 +47,7 @@ class TransactionRulesFrame(ttk.Frame):
         header_frame.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 0))
         
         ttk.Label(header_frame, text="Transaction Rules Management",
-                 font=("Segoe UI", 16, "bold")).pack(side="left")
+                 font=("TkDefaultFont", 16, "bold")).pack(side="left")
 
         close_btn = ttk.Button(header_frame, text="Close", command=self.close_frame,
                               bootstyle=DANGER, width=10)
@@ -140,14 +140,14 @@ class TransactionRulesFrame(ttk.Frame):
     def create_rule_form(self, parent):
         """Create the rule editing form"""
         # Rule name
-        ttk.Label(parent, text="Rule Name:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(parent, text="Rule Name:", font=("TkDefaultFont", 10, "bold")).grid(
             row=0, column=0, sticky="w", pady=5)
         self.name_var = tk.StringVar()
         name_entry = ttk.Entry(parent, textvariable=self.name_var, width=30)
         name_entry.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=5)
         
         # Pattern
-        ttk.Label(parent, text="Reference Pattern:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(parent, text="Reference Pattern:", font=("TkDefaultFont", 10, "bold")).grid(
             row=1, column=0, sticky="w", pady=5)
         self.pattern_var = tk.StringVar()
         pattern_entry = ttk.Entry(parent, textvariable=self.pattern_var, width=30)
@@ -155,11 +155,11 @@ class TransactionRulesFrame(ttk.Frame):
         
         # Pattern help
         help_text = "Use * for wildcards (e.g., 'PAYPAL*' matches 'PAYPAL123', 'PAYPAL-STORE')"
-        ttk.Label(parent, text=help_text, font=("Segoe UI", 8), foreground="gray").grid(
+        ttk.Label(parent, text=help_text, font=("TkDefaultFont", 8), foreground="gray").grid(
             row=2, column=1, sticky="w", padx=(10, 0))
         
         # Category
-        ttk.Label(parent, text="Category:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(parent, text="Category:", font=("TkDefaultFont", 10, "bold")).grid(
             row=3, column=0, sticky="w", pady=5)
         self.category_var = tk.StringVar()
         self.category_combo = ttk.Combobox(parent, textvariable=self.category_var, 
@@ -167,7 +167,7 @@ class TransactionRulesFrame(ttk.Frame):
         self.category_combo.grid(row=3, column=1, sticky="ew", padx=(10, 0), pady=5)
         
         # Priority
-        ttk.Label(parent, text="Priority:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(parent, text="Priority:", font=("TkDefaultFont", 10, "bold")).grid(
             row=4, column=0, sticky="w", pady=5)
         self.priority_var = tk.IntVar(value=0)
         priority_spin = ttk.Spinbox(parent, from_=0, to=100, textvariable=self.priority_var, 
@@ -209,7 +209,7 @@ class TransactionRulesFrame(ttk.Frame):
         test_frame = ttk.Frame(parent)
         test_frame.pack(fill="x", pady=(0, 10))
         
-        ttk.Label(test_frame, text="Test Reference:", font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(test_frame, text="Test Reference:", font=("TkDefaultFont", 10, "bold")).pack(side="left")
         self.test_ref_var = tk.StringVar()
         test_entry = ttk.Entry(test_frame, textvariable=self.test_ref_var, width=30)
         test_entry.pack(side="left", padx=(10, 10))
@@ -230,7 +230,7 @@ class TransactionRulesFrame(ttk.Frame):
         # Results
         self.result_var = tk.StringVar()
         result_label = ttk.Label(apply_frame, textvariable=self.result_var, 
-                                font=("Segoe UI", 10), foreground="blue")
+                                font=("TkDefaultFont", 10), foreground="blue")
         result_label.pack(side="right")
     
     def load_rules(self):
@@ -729,7 +729,7 @@ class TransactionRulesFrame(ttk.Frame):
 
         # Title
         title_label = ttk.Label(main_frame, text=f"Statistics for: {rule_name}",
-                               font=("Segoe UI", 12, "bold"))
+                               font=("TkDefaultFont", 12, "bold"))
         title_label.pack(pady=(0, 20))
 
         # Statistics
@@ -750,7 +750,7 @@ class TransactionRulesFrame(ttk.Frame):
 
             for match in stats['recent_matches']:
                 match_text = f"{match['date']} - {match['description']} - ${match['amount']:.2f}"
-                ttk.Label(matches_frame, text=match_text, font=("Segoe UI", 9)).pack(anchor="w")
+                ttk.Label(matches_frame, text=match_text, font=("TkDefaultFont", 9)).pack(anchor="w")
 
         # Close button
         ttk.Button(main_frame, text="Close", command=dialog.destroy).pack(pady=(20, 0))

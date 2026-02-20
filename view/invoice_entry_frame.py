@@ -66,7 +66,7 @@ class InvoiceEntryFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 20))
         
         title_text = "Edit Invoice" if self.invoice_id else "Create New Invoice"
-        title_label = ttk.Label(header_frame, text=title_text, font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text=title_text, font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
         
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -119,9 +119,9 @@ class InvoiceEntryFrame(ResponsiveFrame):
         total_frame = ttk.Frame(totals_frame)
         total_frame.pack(fill="x", pady=2)
         
-        ttk.Label(total_frame, text="Total:", width=15, font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(total_frame, text="Total:", width=15, font=("TkDefaultFont", 10, "bold")).pack(side="left")
         ttk.Label(total_frame, textvariable=self.total_amount_var, width=15, anchor="e", 
-                 font=("Segoe UI", 10, "bold")).pack(side="right")
+                 font=("TkDefaultFont", 10, "bold")).pack(side="right")
         
         # Buttons
         button_frame = ttk.Frame(main_frame)

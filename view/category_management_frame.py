@@ -39,7 +39,7 @@ class CategoryManagementFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 15))
 
         # Left side - Title
-        title_label = ttk.Label(header_frame, text="Cashbook Categories", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Cashbook Categories", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
 
         # Right side - Buttons
@@ -93,11 +93,11 @@ class CategoryManagementFrame(ResponsiveFrame):
                        rowheight=28,
                        fieldbackground="white",
                        borderwidth=1,
-                       font=("Segoe UI", 10))
+                       font=("TkDefaultFont", 10))
 
         # Heading style - make headers very clear and recognizable
         style.configure("Category.Treeview.Heading",
-                       font=("Segoe UI", 11, "bold"),
+                       font=("TkDefaultFont", 11, "bold"),
                        background="#34495e",
                        foreground="white",
                        borderwidth=1,
@@ -312,16 +312,16 @@ class CategoryDialog(tk.Toplevel):
         main_frame.columnconfigure(1, weight=1)
 
         # Category Name
-        ttk.Label(main_frame, text="Category Name:", font=("Segoe UI", 11, "bold")).grid(
+        ttk.Label(main_frame, text="Category Name:", font=("TkDefaultFont", 11, "bold")).grid(
             row=0, column=0, sticky="w", pady=12, padx=(0, 15)
         )
         self.name_var = tk.StringVar()
-        self.name_entry = ttk.Entry(main_frame, textvariable=self.name_var, font=("Segoe UI", 11))
+        self.name_entry = ttk.Entry(main_frame, textvariable=self.name_var, font=("TkDefaultFont", 11))
         self.name_entry.grid(row=0, column=1, sticky="ew", pady=12)
         self.name_entry.focus()
 
         # Category Type
-        ttk.Label(main_frame, text="Category Type:", font=("Segoe UI", 11, "bold")).grid(
+        ttk.Label(main_frame, text="Category Type:", font=("TkDefaultFont", 11, "bold")).grid(
             row=1, column=0, sticky="w", pady=12, padx=(0, 15)
         )
         self.type_var = tk.StringVar()
@@ -331,28 +331,28 @@ class CategoryDialog(tk.Toplevel):
         ]
         self.type_combo = ttk.Combobox(
             main_frame, textvariable=self.type_var, values=category_types,
-            state="readonly", font=("Segoe UI", 11)
+            state="readonly", font=("TkDefaultFont", 11)
         )
         self.type_combo.grid(row=1, column=1, sticky="ew", pady=12)
         self.type_combo.set("Expense")
 
         # GST Percentage
-        ttk.Label(main_frame, text="GST %:", font=("Segoe UI", 11, "bold")).grid(
+        ttk.Label(main_frame, text="GST %:", font=("TkDefaultFont", 11, "bold")).grid(
             row=2, column=0, sticky="w", pady=12, padx=(0, 15)
         )
         self.gst_var = tk.StringVar(value="0")
-        self.gst_entry = ttk.Entry(main_frame, textvariable=self.gst_var, font=("Segoe UI", 11))
+        self.gst_entry = ttk.Entry(main_frame, textvariable=self.gst_var, font=("TkDefaultFont", 11))
         self.gst_entry.grid(row=2, column=1, sticky="ew", pady=12)
 
         # Help text for GST
         help_text = ttk.Label(main_frame, text="Enter GST percentage (0-100%)",
-                             font=("Segoe UI", 9), foreground="gray")
+                             font=("TkDefaultFont", 9), foreground="gray")
         help_text.grid(row=3, column=1, sticky="w", pady=(0, 10))
 
         # Error message
         self.error_var = tk.StringVar()
         error_label = ttk.Label(main_frame, textvariable=self.error_var, foreground="red",
-                               font=("Segoe UI", 10, "bold"))
+                               font=("TkDefaultFont", 10, "bold"))
         error_label.grid(row=4, column=0, columnspan=2, sticky="ew", pady=10)
 
         # Buttons with professional styling

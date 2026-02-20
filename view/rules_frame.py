@@ -44,7 +44,7 @@ class RulesFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Import Rules Management", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Import Rules Management", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
 
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -59,7 +59,7 @@ class RulesFrame(ttk.Frame):
         paned_window.add(rules_list_frame, weight=1)
 
         # Rules list label
-        ttk.Label(rules_list_frame, text="Rules", font=("Segoe UI", 12, "bold")).pack(fill="x", pady=5)
+        ttk.Label(rules_list_frame, text="Rules", font=("TkDefaultFont", 12, "bold")).pack(fill="x", pady=5)
 
         # Rules list with scrollbar
         rules_tree_frame = ttk.Frame(rules_list_frame)

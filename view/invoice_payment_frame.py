@@ -64,7 +64,7 @@ class InvoicePaymentFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Record Invoice Payment", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Record Invoice Payment", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
 
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -79,7 +79,7 @@ class InvoicePaymentFrame(ttk.Frame):
         invoice_info_frame.pack(fill="x", pady=5)
 
         ttk.Label(invoice_info_frame, text="Invoice Number:").grid(row=0, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(invoice_info_frame, text=self.invoice_data['invoice_number'], font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
+        ttk.Label(invoice_info_frame, text=self.invoice_data['invoice_number'], font=("TkDefaultFont", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
 
         ttk.Label(invoice_info_frame, text="Client:").grid(row=1, column=0, sticky="w", padx=5, pady=2)
         client_name = self.client_data['name']
@@ -92,14 +92,14 @@ class InvoicePaymentFrame(ttk.Frame):
         amount_frame.pack(fill="x", pady=5)
 
         ttk.Label(amount_frame, text="Invoice Total:").grid(row=0, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(amount_frame, text=f"${self.invoice_data['total_amount']:.2f}", font=("Segoe UI", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
+        ttk.Label(amount_frame, text=f"${self.invoice_data['total_amount']:.2f}", font=("TkDefaultFont", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
 
         ttk.Label(amount_frame, text="Amount Paid:").grid(row=1, column=0, sticky="w", padx=5, pady=2)
         amount_paid = self.invoice_data['total_amount'] - self.remaining_balance
         ttk.Label(amount_frame, text=f"${amount_paid:.2f}").grid(row=1, column=1, sticky="w", padx=5, pady=2)
 
         ttk.Label(amount_frame, text="Remaining Balance:").grid(row=2, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(amount_frame, text=f"${self.remaining_balance:.2f}", font=("Segoe UI", 10, "bold"), foreground="red").grid(row=2, column=1, sticky="w", padx=5, pady=2)
+        ttk.Label(amount_frame, text=f"${self.remaining_balance:.2f}", font=("TkDefaultFont", 10, "bold"), foreground="red").grid(row=2, column=1, sticky="w", padx=5, pady=2)
 
         # Payment form
         payment_frame = ttk.Labelframe(main_frame, text="Payment Details", padding=10)

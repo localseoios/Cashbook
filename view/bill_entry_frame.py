@@ -44,7 +44,7 @@ class BillEntryFrame(ttk.Frame):
         header_frame.pack(fill="x", pady=(0, 20))
         
         title_text = "Edit Bill" if self.bill_id else "Add New Bill"
-        title_label = ttk.Label(header_frame, text=title_text, font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text=title_text, font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
         
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)

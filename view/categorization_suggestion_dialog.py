@@ -67,41 +67,41 @@ class NewCategoryDialog(tk.Toplevel):
         main_frame.columnconfigure(1, weight=1)
 
         # Category Name
-        ttk.Label(main_frame, text="Category Name:", font=("Segoe UI", 11, "bold")).grid(
+        ttk.Label(main_frame, text="Category Name:", font=("TkDefaultFont", 11, "bold")).grid(
             row=0, column=0, sticky="w", pady=12, padx=(0, 15))
         self.name_var = tk.StringVar()
-        self.name_entry = ttk.Entry(main_frame, textvariable=self.name_var, font=("Segoe UI", 11))
+        self.name_entry = ttk.Entry(main_frame, textvariable=self.name_var, font=("TkDefaultFont", 11))
         self.name_entry.grid(row=0, column=1, sticky="ew", pady=12)
         self.name_entry.focus()
 
         # Category Type
-        ttk.Label(main_frame, text="Category Type:", font=("Segoe UI", 11, "bold")).grid(
+        ttk.Label(main_frame, text="Category Type:", font=("TkDefaultFont", 11, "bold")).grid(
             row=1, column=0, sticky="w", pady=12, padx=(0, 15))
         self.type_var = tk.StringVar()
         category_types = ["Expense", "Revenue", "Current Asset", "Non-Current Asset",
                           "Current Liability", "Current/Non-Current Liability", "Equity"]
         self.type_combo = ttk.Combobox(main_frame, textvariable=self.type_var,
                                        values=category_types, state="readonly",
-                                       font=("Segoe UI", 11))
+                                       font=("TkDefaultFont", 11))
         self.type_combo.grid(row=1, column=1, sticky="ew", pady=12)
         self.type_combo.set("Expense")
 
         # GST Percentage
-        ttk.Label(main_frame, text="GST %:", font=("Segoe UI", 11, "bold")).grid(
+        ttk.Label(main_frame, text="GST %:", font=("TkDefaultFont", 11, "bold")).grid(
             row=2, column=0, sticky="w", pady=12, padx=(0, 15))
         self.gst_var = tk.StringVar(value="0")
-        self.gst_entry = ttk.Entry(main_frame, textvariable=self.gst_var, font=("Segoe UI", 11))
+        self.gst_entry = ttk.Entry(main_frame, textvariable=self.gst_var, font=("TkDefaultFont", 11))
         self.gst_entry.grid(row=2, column=1, sticky="ew", pady=12)
 
         # Help text
         help_text = ttk.Label(main_frame, text="Enter GST percentage (0-100%)",
-                              font=("Segoe UI", 9), foreground="gray")
+                              font=("TkDefaultFont", 9), foreground="gray")
         help_text.grid(row=3, column=1, sticky="w", pady=(0, 10))
 
         # Error message
         self.error_var = tk.StringVar()
         error_label = ttk.Label(main_frame, textvariable=self.error_var, foreground="red",
-                                font=("Segoe UI", 10, "bold"))
+                                font=("TkDefaultFont", 10, "bold"))
         error_label.grid(row=4, column=0, columnspan=2, sticky="ew", pady=10)
 
         # Buttons
@@ -390,7 +390,7 @@ class CategorizationSuggestionDialog:
 
             # Title - use fallback font if Segoe UI not available
             try:
-                title_font = ("Segoe UI", 14, "bold")
+                title_font = ("TkDefaultFont", 14, "bold")
                 title_label = ttk.Label(
                     header_frame,
                     text="Smart Categorization",
@@ -409,7 +409,7 @@ class CategorizationSuggestionDialog:
             count = len(self.similar_transactions)
             info_text = f"Found {count} similar transaction{'s' if count != 1 else ''} to categorize together"
             try:
-                info_font = ("Segoe UI", 10)
+                info_font = ("TkDefaultFont", 10)
                 info_label = ttk.Label(
                     header_frame,
                     text=info_text,
@@ -441,29 +441,29 @@ class CategorizationSuggestionDialog:
         details_frame.pack(fill="both", expand=True)
 
         # Date
-        ttk.Label(details_frame, text="Date:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(details_frame, text="Date:", font=("TkDefaultFont", 10, "bold")).grid(
             row=0, column=0, sticky="w", pady=4)
         ttk.Label(details_frame, text=self.target_transaction.get('date', 'N/A'),
-                  font=("Segoe UI", 10)).grid(row=0, column=1, sticky="w", padx=(10, 0), pady=4)
+                  font=("TkDefaultFont", 10)).grid(row=0, column=1, sticky="w", padx=(10, 0), pady=4)
 
         # Amount
-        ttk.Label(details_frame, text="Amount:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(details_frame, text="Amount:", font=("TkDefaultFont", 10, "bold")).grid(
             row=1, column=0, sticky="w", pady=4)
         amount = self.target_transaction.get('amount', 0)
         amount_label = ttk.Label(details_frame, text=f"${amount:,.2f}",
-                                 font=("Segoe UI", 10, "bold"), foreground="#2e7d32")
+                                 font=("TkDefaultFont", 10, "bold"), foreground="#2e7d32")
         amount_label.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=4)
 
         # Type
-        ttk.Label(details_frame, text="Type:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(details_frame, text="Type:", font=("TkDefaultFont", 10, "bold")).grid(
             row=2, column=0, sticky="w", pady=4)
         trans_type = self.target_transaction.get('type', 'N/A')
         type_color = "#1565c0" if trans_type == 'income' else "#c62828"
-        ttk.Label(details_frame, text=trans_type.title(), font=("Segoe UI", 10),
+        ttk.Label(details_frame, text=trans_type.title(), font=("TkDefaultFont", 10),
                   foreground=type_color).grid(row=2, column=1, sticky="w", padx=(10, 0), pady=4)
 
         # Description label
-        ttk.Label(details_frame, text="Description:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(details_frame, text="Description:", font=("TkDefaultFont", 10, "bold")).grid(
             row=3, column=0, sticky="nw", pady=4)
 
         # Description text (read-only)
@@ -471,7 +471,7 @@ class CategorizationSuggestionDialog:
         desc_frame.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=(5, 0))
 
         desc_text = tk.Text(desc_frame, height=4, width=35, wrap="word",
-                            font=("Segoe UI", 9), relief="solid", borderwidth=1)
+                            font=("TkDefaultFont", 9), relief="solid", borderwidth=1)
         desc_text.insert("1.0", self.target_transaction.get('description', 'N/A'))
         desc_text.config(state="disabled", bg="#f5f5f5")
         desc_text.pack(fill="both", expand=True)
@@ -491,7 +491,7 @@ class CategorizationSuggestionDialog:
         if len(desc) > 40:
             desc = desc[:37] + "..."
         info_text = f"Select transactions to categorize with '{desc}'"
-        info_label = ttk.Label(right_panel, text=info_text, font=("Segoe UI", 9),
+        info_label = ttk.Label(right_panel, text=info_text, font=("TkDefaultFont", 9),
                                foreground="#666666", wraplength=450)
         info_label.grid(row=0, column=0, sticky="w", pady=(0, 8))
 
@@ -552,7 +552,7 @@ class CategorizationSuggestionDialog:
                    bootstyle="secondary-outline", width=10).pack(side="left", padx=(8, 0))
 
         # Selection count label
-        self.selection_label = ttk.Label(btn_frame, text="", font=("Segoe UI", 9),
+        self.selection_label = ttk.Label(btn_frame, text="", font=("TkDefaultFont", 9),
                                          foreground="#666666")
         self.selection_label.pack(side="left", padx=(15, 0))
         self._update_selection_count()
@@ -650,7 +650,7 @@ class CategorizationSuggestionDialog:
         row_frame.pack(fill="x")
 
         # Category label
-        ttk.Label(row_frame, text="Category:", font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(row_frame, text="Category:", font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Category combobox with grouped categories
         self.category_combo = ttk.Combobox(
@@ -658,7 +658,7 @@ class CategorizationSuggestionDialog:
             textvariable=self.selected_category,
             values=self._cached_categories_flat,
             width=40,
-            font=("Segoe UI", 10)
+            font=("TkDefaultFont", 10)
         )
         self.category_combo.pack(side="left", padx=(10, 0))
 
@@ -690,7 +690,7 @@ class CategorizationSuggestionDialog:
         hint_label = ttk.Label(
             cat_frame,
             text="Type to search categories (grouped by: Income, Expense, Balance Sheet)",
-            font=("Segoe UI", 8),
+            font=("TkDefaultFont", 8),
             foreground="#999999"
         )
         hint_label.pack(anchor="w", pady=(5, 0))
@@ -702,15 +702,8 @@ class CategorizationSuggestionDialog:
                             'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
             return
 
-        # Capture typed text NOW before dropdown can overwrite it
-        try:
-            typed = self.category_combo.get()
-            cursor_pos = self.category_combo.index(tk.INSERT)
-        except Exception:
-            typed = self.category_combo.get()
-            cursor_pos = len(typed)
-
-        # For BackSpace/Delete, capture after keystroke processes
+        # For BackSpace/Delete, the widget text is updated only after the key is fully
+        # processed, so defer capture to ensure we read the post-deletion text.
         if event.keysym in ('BackSpace', 'Delete'):
             def _capture_and_filter():
                 try:
@@ -725,6 +718,16 @@ class CategorizationSuggestionDialog:
             self.dialog.after(10, _capture_and_filter)
             return
 
+        # For all other printable keys, capture the widget text immediately
+        # BEFORE the after() delay so the dropdown cannot overwrite _last_typed_category_text.
+        # At KeyRelease time the new character is already present in the widget.
+        try:
+            typed = self.category_combo.get()
+            cursor_pos = self.category_combo.index(tk.INSERT)
+        except Exception:
+            typed = self.selected_category.get()
+            cursor_pos = len(typed)
+
         self._last_typed_category_text = typed
         self._last_typed_cursor_pos = cursor_pos
         self.dialog.after(10, self._filter_categories_by_text)
@@ -732,14 +735,21 @@ class CategorizationSuggestionDialog:
     def _filter_categories_by_text(self):
         """Filter categories based on typed text using fuzzy matching"""
         try:
-            # Use tracked typed text instead of get() which may return dropdown-highlighted item
-            typed_text = getattr(self, '_last_typed_category_text', '').strip().lower()
-            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
+            # Always use the tracked typed text — never call widget.get() here because
+            # the dropdown may have replaced the entry field with a highlighted item name.
             raw_typed = getattr(self, '_last_typed_category_text', '')
+            typed_text = raw_typed.strip().lower()
+            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
 
             if not typed_text:
                 # Reset to full grouped list
                 self.category_combo['values'] = self._cached_categories_flat
+                # Restore empty typed text so the entry stays blank
+                try:
+                    if self.category_combo.winfo_exists():
+                        self.category_combo.set(raw_typed)
+                except Exception:
+                    pass
                 return
 
             # Use fuzzy matching with scoring
@@ -761,7 +771,8 @@ class CategorizationSuggestionDialog:
                 # No matches, show all
                 self.category_combo['values'] = self._cached_categories_flat
 
-            # Restore typed text and cursor position
+            # Always restore the user's actual typed text and cursor position
+            # after updating values, because setting ['values'] can reset the entry.
             try:
                 if self.category_combo.winfo_exists():
                     self.category_combo.set(raw_typed)

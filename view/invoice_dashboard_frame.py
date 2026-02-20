@@ -60,7 +60,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Invoice Management", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Invoice Management", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
 
         if self.close_callback:
@@ -991,7 +991,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 20))
 
         title_label = ttk.Label(header_frame, text=f"Payment History - Invoice {invoice['invoice_number']}",
-                                font=("Segoe UI", 14, "bold"))
+                                font=("TkDefaultFont", 14, "bold"))
         title_label.pack(side="left")
 
         # Invoice details
@@ -1004,7 +1004,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
             details_frame,
             text=invoice['invoice_number'],
             font=(
-                "Segoe UI",
+                "TkDefaultFont",
                 10,
                 "bold")).grid(
             row=0,
@@ -1018,7 +1018,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
             details_frame,
             text=f"${invoice['total_amount']:.2f}",
             font=(
-                "Segoe UI",
+                "TkDefaultFont",
                 10,
                 "bold")).grid(
             row=0,

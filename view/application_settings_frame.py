@@ -38,7 +38,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text=self.title,
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(side="left")
 
@@ -137,7 +137,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         font_combo = ttk.Combobox(
             font_frame,
             textvariable=self.setting_vars['font_family'],
-            values=['Segoe UI', 'Arial', 'Helvetica', 'Times New Roman', 'Courier New'],
+            values=['TkDefaultFont', 'Arial', 'Helvetica', 'Times New Roman', 'Courier New'],
             width=20
         )
         font_combo.grid(row=0, column=1, sticky="w")
@@ -188,7 +188,7 @@ class ApplicationSettingsFrame(ttk.Frame):
         desc_label = ttk.Label(
             toolbar_frame,
             text="Icons: Minimalist icon-only buttons with text below\nText: Traditional text buttons with background",
-            font=("Segoe UI", 8),
+            font=("TkDefaultFont", 8),
             foreground="gray"
         )
         desc_label.grid(row=1, column=0, columnspan=2, sticky="w", pady=(5, 0))

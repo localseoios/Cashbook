@@ -52,7 +52,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Account Dashboard", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Account Dashboard", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
 
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -126,7 +126,7 @@ class AccountDashboardFrame(ResponsiveFrame):
                 no_accounts_label = ttk.Label(
                     self.accounts_frame,
                     text="No accounts found. Please create an account first.",
-                    font=("Segoe UI", 12)
+                    font=("TkDefaultFont", 12)
                 )
                 no_accounts_label.pack(pady=20)
                 self.status_var.set("No accounts found")
@@ -175,7 +175,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         name_label = ttk.Label(
             header_frame,
             text=account["name"],
-            font=("Segoe UI", 12, "bold"),
+            font=("TkDefaultFont", 12, "bold"),
             foreground=card_color
         )
         name_label.pack(side="left")
@@ -183,7 +183,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         type_label = ttk.Label(
             header_frame,
             text=account["type"],
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             foreground=self.colors["dark"]
         )
         type_label.pack(side="right")
@@ -195,7 +195,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         balance_label = ttk.Label(
             balance_frame,
             text=f"{account['currency']} {account['current_balance']:.2f}",
-            font=("Segoe UI", 14, "bold"),
+            font=("TkDefaultFont", 14, "bold"),
             foreground="green" if account["current_balance"] >= 0 else "red"
         )
         balance_label.pack(side="left")
@@ -216,7 +216,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         indicator_label = ttk.Label(
             balance_frame,
             text=indicator,
-            font=("Segoe UI", 14, "bold"),
+            font=("TkDefaultFont", 14, "bold"),
             foreground=indicator_color
         )
         indicator_label.pack(side="right")

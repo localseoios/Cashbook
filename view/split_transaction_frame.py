@@ -393,7 +393,7 @@ class SplitTransactionFrame(ttk.Frame):
             header_frame.pack(fill="x", pady=(0, 15))
 
             ttk.Label(header_frame, text=f"Split Transaction Details - ID {split_id}",
-                      font=("Segoe UI", 14, "bold")).pack(side="left")
+                      font=("TkDefaultFont", 14, "bold")).pack(side="left")
 
             close_btn = ttk.Button(header_frame, text="Close",
                                    command=details_dialog.destroy, bootstyle=DANGER)
@@ -410,14 +410,14 @@ class SplitTransactionFrame(ttk.Frame):
             # Row 1
             ttk.Label(
                 details_grid, text="ID:", font=(
-                    "Segoe UI", 10, "bold")).grid(
+                    "TkDefaultFont", 10, "bold")).grid(
                 row=0, column=0, sticky="w", padx=(
                     0, 10), pady=2)
             ttk.Label(details_grid, text=str(split_data['id'])).grid(row=0, column=1, sticky="w", padx=(0, 30), pady=2)
 
             ttk.Label(
                 details_grid, text="Date:", font=(
-                    "Segoe UI", 10, "bold")).grid(
+                    "TkDefaultFont", 10, "bold")).grid(
                 row=0, column=2, sticky="w", padx=(
                     0, 10), pady=2)
             ttk.Label(details_grid, text=split_data['date']).grid(row=0, column=3, sticky="w", pady=2)
@@ -427,7 +427,7 @@ class SplitTransactionFrame(ttk.Frame):
                 details_grid,
                 text="Total Amount:",
                 font=(
-                    "Segoe UI",
+                    "TkDefaultFont",
                     10,
                     "bold")).grid(
                 row=1,
@@ -438,11 +438,11 @@ class SplitTransactionFrame(ttk.Frame):
                     10),
                 pady=2)
             ttk.Label(details_grid, text=f"${split_data['total_amount']:.2f}",
-                      font=("Segoe UI", 10, "bold"), foreground="green").grid(row=1, column=1, sticky="w", padx=(0, 30), pady=2)
+                      font=("TkDefaultFont", 10, "bold"), foreground="green").grid(row=1, column=1, sticky="w", padx=(0, 30), pady=2)
 
             ttk.Label(
                 details_grid, text="Type:", font=(
-                    "Segoe UI", 10, "bold")).grid(
+                    "TkDefaultFont", 10, "bold")).grid(
                 row=1, column=2, sticky="w", padx=(
                     0, 10), pady=2)
             ttk.Label(details_grid, text=split_data['type'].title()).grid(row=1, column=3, sticky="w", pady=2)
@@ -452,7 +452,7 @@ class SplitTransactionFrame(ttk.Frame):
                 details_grid,
                 text="Account:",
                 font=(
-                    "Segoe UI",
+                    "TkDefaultFont",
                     10,
                     "bold")).grid(
                 row=2,
@@ -469,7 +469,7 @@ class SplitTransactionFrame(ttk.Frame):
                 details_grid,
                 text="Created:",
                 font=(
-                    "Segoe UI",
+                    "TkDefaultFont",
                     10,
                     "bold")).grid(
                 row=2,
@@ -485,7 +485,7 @@ class SplitTransactionFrame(ttk.Frame):
             # Description (full width)
             ttk.Label(
                 details_grid, text="Description:", font=(
-                    "Segoe UI", 10, "bold")).grid(
+                    "TkDefaultFont", 10, "bold")).grid(
                 row=3, column=0, sticky="w", padx=(
                     0, 10), pady=(
                     10, 2))
@@ -556,9 +556,9 @@ class SplitTransactionFrame(ttk.Frame):
             summary_frame.pack(fill="x", pady=(0, 15))
 
             ttk.Label(summary_frame, text=f"Total Split Lines: {len(split_data.get('lines', []))}",
-                      font=("Segoe UI", 10, "bold")).pack(side="left")
+                      font=("TkDefaultFont", 10, "bold")).pack(side="left")
             ttk.Label(summary_frame, text=f"Total Amount: ${split_data['total_amount']:.2f}",
-                      font=("Segoe UI", 10, "bold"), foreground="green").pack(side="right")
+                      font=("TkDefaultFont", 10, "bold"), foreground="green").pack(side="right")
 
             # Action buttons
             button_frame = ttk.Frame(main_frame)
@@ -612,7 +612,7 @@ class SplitTransactionFrame(ttk.Frame):
             header_frame.pack(fill="x", pady=(0, 10))
 
             ttk.Label(header_frame, text="Split Transactions - Detailed View",
-                      font=("Segoe UI", 14, "bold")).pack(side="left")
+                      font=("TkDefaultFont", 14, "bold")).pack(side="left")
 
             close_btn = ttk.Button(header_frame, text="Close",
                                    command=split_dialog.destroy, bootstyle=DANGER)

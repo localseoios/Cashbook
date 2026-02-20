@@ -45,7 +45,7 @@ class BillsDashboardFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Bills Dashboard", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Bills Dashboard", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
 
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -176,19 +176,19 @@ class BillsDashboardFrame(ttk.Frame):
     def display_bills(self, parent_frame, bills, empty_message):
         """Display bills in the specified frame"""
         if not bills:
-            ttk.Label(parent_frame, text=empty_message, font=("Segoe UI", 12), foreground="gray").pack(pady=20)
+            ttk.Label(parent_frame, text=empty_message, font=("TkDefaultFont", 12), foreground="gray").pack(pady=20)
             return
 
         # Create header
         header_frame = ttk.Frame(parent_frame)
         header_frame.pack(fill="x", padx=10, pady=(10, 5))
 
-        ttk.Label(header_frame, text="Due Date", width=12, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 10))
-        ttk.Label(header_frame, text="Payee", width=20, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 10))
-        ttk.Label(header_frame, text="Amount", width=10, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 10))
-        ttk.Label(header_frame, text="Status", width=10, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 10))
-        ttk.Label(header_frame, text="Account", width=15, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 10))
-        ttk.Label(header_frame, text="Actions", width=20, font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(header_frame, text="Due Date", width=12, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 10))
+        ttk.Label(header_frame, text="Payee", width=20, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 10))
+        ttk.Label(header_frame, text="Amount", width=10, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 10))
+        ttk.Label(header_frame, text="Status", width=10, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 10))
+        ttk.Label(header_frame, text="Account", width=15, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 10))
+        ttk.Label(header_frame, text="Actions", width=20, font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Add separator
         ttk.Separator(parent_frame, orient="horizontal").pack(fill="x", padx=10, pady=5)

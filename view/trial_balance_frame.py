@@ -38,7 +38,7 @@ class TrialBalanceFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text=self.title,
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(side="left")
 
@@ -130,9 +130,9 @@ class TrialBalanceFrame(ttk.Frame):
         self.difference_var = tk.StringVar(value="Difference: $0.00")
         self.status_var = tk.StringVar(value="Ready")
 
-        ttk.Label(summary_frame, textvariable=self.total_debits_var, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 20))
-        ttk.Label(summary_frame, textvariable=self.total_credits_var, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 20))
-        ttk.Label(summary_frame, textvariable=self.difference_var, font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 20))
+        ttk.Label(summary_frame, textvariable=self.total_debits_var, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 20))
+        ttk.Label(summary_frame, textvariable=self.total_credits_var, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 20))
+        ttk.Label(summary_frame, textvariable=self.difference_var, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 20))
 
         # Status bar
         status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
@@ -187,7 +187,7 @@ class TrialBalanceFrame(ttk.Frame):
                     )
 
             # Configure totals row styling
-            self.trial_tree.tag_configure("totals", background="#e6f3ff", font=("Segoe UI", 10, "bold"))
+            self.trial_tree.tag_configure("totals", background="#e6f3ff", font=("TkDefaultFont", 10, "bold"))
 
             # Update summary
             self.total_debits_var.set(f"Total Debits: ${trial_balance['total_debits']:.2f}")

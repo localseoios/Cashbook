@@ -78,7 +78,7 @@ class SimpleSplitManagementFrame(ttk.Frame):
                        borderwidth=1,
                        relief="solid")
         style.configure("Grid.Treeview.Heading",
-                       font=("Segoe UI", 10, "bold"),
+                       font=("TkDefaultFont", 10, "bold"),
                        background="#e0e0e0",
                        foreground="#000000")
 

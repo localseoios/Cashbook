@@ -43,12 +43,12 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         back_btn.pack(side="left")
 
         title_label = ttk.Label(title_frame, text="🏷️ Manage Categories",
-                               font=("Segoe UI", 18, "bold"))
+                               font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left", padx=(20, 0))
 
         # Subtitle
         subtitle_label = ttk.Label(header_frame, text="Organize your companies by creating and managing categories",
-                                  font=("Segoe UI", 10), foreground="#666666")
+                                  font=("TkDefaultFont", 10), foreground="#666666")
         subtitle_label.pack(anchor="w", pady=(5, 0))
 
         # Main content frame
@@ -123,29 +123,29 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         name_frame = ttk.Frame(form_frame)
         name_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(name_frame, text="📝 Category Name:", font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(name_frame, text="📝 Category Name:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
         self.name_var = tk.StringVar()
-        self.name_entry = ttk.Entry(name_frame, textvariable=self.name_var, font=("Segoe UI", 11))
+        self.name_entry = ttk.Entry(name_frame, textvariable=self.name_var, font=("TkDefaultFont", 11))
         self.name_entry.pack(fill="x", pady=(0, 5))
         ttk.Label(name_frame, text="Enter a clear, descriptive name for this category",
-                 font=("Segoe UI", 9), foreground="#666666").pack(anchor="w")
+                 font=("TkDefaultFont", 9), foreground="#666666").pack(anchor="w")
 
         # Description with icon
         desc_frame = ttk.Frame(form_frame)
         desc_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(desc_frame, text="📄 Description:", font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(desc_frame, text="📄 Description:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
         self.description_var = tk.StringVar()
-        self.description_entry = ttk.Entry(desc_frame, textvariable=self.description_var, font=("Segoe UI", 11))
+        self.description_entry = ttk.Entry(desc_frame, textvariable=self.description_var, font=("TkDefaultFont", 11))
         self.description_entry.pack(fill="x", pady=(0, 5))
         ttk.Label(desc_frame, text="Optional: Brief description of what companies belong in this category",
-                 font=("Segoe UI", 9), foreground="#666666").pack(anchor="w")
+                 font=("TkDefaultFont", 9), foreground="#666666").pack(anchor="w")
 
         # Color selection with preview
         color_frame = ttk.Frame(form_frame)
         color_frame.pack(fill="x", pady=(0, 20))
 
-        ttk.Label(color_frame, text="🎨 Color:", font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(color_frame, text="🎨 Color:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
 
         color_select_frame = ttk.Frame(color_frame)
         color_select_frame.pack(fill="x")
@@ -153,7 +153,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         self.color_var = tk.StringVar(value="#3498db")
 
         # Color preview (larger and more prominent)
-        self.color_preview = tk.Label(color_select_frame, text="●", font=("Segoe UI", 20),
+        self.color_preview = tk.Label(color_select_frame, text="●", font=("TkDefaultFont", 20),
                                      fg="#3498db", bg="white")
         self.color_preview.pack(side="left", padx=(0, 10))
 
@@ -193,12 +193,12 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
 
         self.error_var = tk.StringVar()
         self.error_label = ttk.Label(status_frame, textvariable=self.error_var,
-                                    foreground="red", font=("Segoe UI", 10))
+                                    foreground="red", font=("TkDefaultFont", 10))
         self.error_label.pack(anchor="w")
 
         self.status_var = tk.StringVar()
         self.status_label = ttk.Label(status_frame, textvariable=self.status_var,
-                                     foreground="green", font=("Segoe UI", 10))
+                                     foreground="green", font=("TkDefaultFont", 10))
         self.status_label.pack(anchor="w")
 
         # Initially hide form

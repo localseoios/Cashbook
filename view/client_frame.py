@@ -36,11 +36,11 @@ class ClientFrame(ttk.Frame):
         welcome_frame.pack(side="left")
 
         welcome_label = ttk.Label(welcome_frame, text=f"Welcome back, {self.username}!",
-                                font=("Segoe UI", 20, "bold"))
+                                font=("TkDefaultFont", 20, "bold"))
         welcome_label.pack(anchor="w")
 
         subtitle_label = ttk.Label(welcome_frame, text="Manage your companies and access your financial data",
-                                 font=("Segoe UI", 11), foreground="gray")
+                                 font=("TkDefaultFont", 11), foreground="gray")
         subtitle_label.pack(anchor="w", pady=(5, 0))
 
         # Right side - logout button
@@ -73,7 +73,7 @@ class ClientFrame(ttk.Frame):
         sort_frame = ttk.Frame(action_frame)
         sort_frame.pack(side="right")
 
-        ttk.Label(sort_frame, text="Sort by:", font=("Segoe UI", 10)).pack(side="left", padx=(0, 5))
+        ttk.Label(sort_frame, text="Sort by:", font=("TkDefaultFont", 10)).pack(side="left", padx=(0, 5))
 
         self.sort_var = tk.StringVar(value="Last Used")
         sort_combo = ttk.Combobox(sort_frame, textvariable=self.sort_var,
@@ -234,16 +234,16 @@ class ClientFrame(ttk.Frame):
         empty_frame.pack(fill="x", pady=50)
 
         # Empty state icon (using text as icon)
-        icon_label = ttk.Label(empty_frame, text="🏢", font=("Segoe UI", 48))
+        icon_label = ttk.Label(empty_frame, text="🏢", font=("TkDefaultFont", 48))
         icon_label.pack()
 
         # Empty state message
         message_label = ttk.Label(empty_frame, text="No companies found",
-                                font=("Segoe UI", 16, "bold"))
+                                font=("TkDefaultFont", 16, "bold"))
         message_label.pack(pady=(10, 5))
 
         subtitle_label = ttk.Label(empty_frame, text="Create your first company to get started",
-                                 font=("Segoe UI", 11), foreground="gray")
+                                 font=("TkDefaultFont", 11), foreground="gray")
         subtitle_label.pack()
 
         # Create button
@@ -274,7 +274,7 @@ class ClientFrame(ttk.Frame):
 
             # Company name header
             name_label = ttk.Label(card_frame, text=company['name'],
-                                 font=("Segoe UI", 14, "bold"))
+                                 font=("TkDefaultFont", 14, "bold"))
             name_label.pack(anchor="w")
 
             # Last accessed info with color coding
@@ -287,7 +287,7 @@ class ClientFrame(ttk.Frame):
                 access_text = f"🕒 Last used: {last_accessed}"
 
             access_label = ttk.Label(card_frame, text=access_text,
-                                   font=("Segoe UI", 9), foreground=access_color)
+                                   font=("TkDefaultFont", 9), foreground=access_color)
             access_label.pack(anchor="w", pady=(5, 10))
 
             # Stats frame
@@ -299,21 +299,21 @@ class ClientFrame(ttk.Frame):
             balance_color = "green" if balance >= 0 else "red"
             balance_text = f"${balance:,.2f}"
 
-            ttk.Label(stats_frame, text="💰 Balance:", font=("Segoe UI", 9, "bold")).pack(anchor="w")
-            ttk.Label(stats_frame, text=balance_text, font=("Segoe UI", 12, "bold"),
+            ttk.Label(stats_frame, text="💰 Balance:", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
+            ttk.Label(stats_frame, text=balance_text, font=("TkDefaultFont", 12, "bold"),
                      foreground=balance_color).pack(anchor="w")
 
             # Transaction count
             ttk.Label(stats_frame, text=f"📊 Transactions: {company['transaction_count']}",
-                     font=("Segoe UI", 9)).pack(anchor="w", pady=(5, 0))
+                     font=("TkDefaultFont", 9)).pack(anchor="w", pady=(5, 0))
 
             # Currency
             ttk.Label(stats_frame, text=f"💰 Currency: {company['currency']}",
-                     font=("Segoe UI", 9)).pack(anchor="w")
+                     font=("TkDefaultFont", 9)).pack(anchor="w")
 
             # Created date
             ttk.Label(stats_frame, text=f"📅 Created: {company['created_date']}",
-                     font=("Segoe UI", 9)).pack(anchor="w")
+                     font=("TkDefaultFont", 9)).pack(anchor="w")
 
             # Action buttons
             button_frame = ttk.Frame(card_frame)
@@ -515,7 +515,7 @@ class ClientFrame(ttk.Frame):
                 self.winfo_rooty() + 50
             ))
 
-            progress_label = ttk.Label(progress_window, text="Importing company data...", font=("Segoe UI", 10))
+            progress_label = ttk.Label(progress_window, text="Importing company data...", font=("TkDefaultFont", 10))
             progress_label.pack(pady=20)
 
             progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')

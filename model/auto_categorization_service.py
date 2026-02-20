@@ -245,10 +245,10 @@ class AutoCategorizationService:
                 # This should never happen - log as warning
                 similarity = self.similarity_engine._calculate_similarity(
                     target_transaction.get('description', ''),
-                    target_transaction.get('type', ''),
+                    "",
                     target_transaction.get('amount', 0),
                     transaction.get('description', ''),
-                    transaction.get('type', ''),
+                    "",
                     transaction.get('amount', 0)
                 )
                 transaction['similarity_score'] = similarity

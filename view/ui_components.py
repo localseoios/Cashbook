@@ -51,11 +51,11 @@ class ModernUI:
         style.configure("SidebarItemActive.TFrame", background=self.colors['secondary'])
         style.configure("SidebarItemText.TLabel",
                         background=self.colors['background_subtle'],
-                        font=("Segoe UI", 11))
+                        font=("TkDefaultFont", 11))
         style.configure("SidebarItemTextActive.TLabel",
                         background=self.colors['secondary'],
                         foreground=self.colors['primary'],
-                        font=("Segoe UI", 11, "bold"))
+                        font=("TkDefaultFont", 11, "bold"))
 
         # Set sidebar background
         sidebar_frame.configure(style="Sidebar.TFrame")
@@ -71,7 +71,7 @@ class ModernUI:
 
             # Create horizontal layout for icon and text
             icon_label = ttk.Label(item_frame, text=item.get('icon', '•'),
-                                   font=("Segoe UI", 14),
+                                   font=("TkDefaultFont", 14),
                                    style="SidebarItemText.TLabel",
                                    width=2)
             icon_label.pack(side="left", padx=(15, 10), pady=10)
@@ -162,7 +162,7 @@ class ModernUI:
             card_frame.configure(height=height)
 
         # Create card title
-        title_label = ttk.Label(card_frame, text=title, font=("Segoe UI", 14, "bold"))
+        title_label = ttk.Label(card_frame, text=title, font=("TkDefaultFont", 14, "bold"))
         title_label.pack(anchor="w", pady=(0, 10))
 
         # Add separator
@@ -184,7 +184,7 @@ class ModernUI:
 
             if isinstance(footer, str):
                 footer_label = ttk.Label(card_frame, text=footer,
-                                         font=("Segoe UI", 9),
+                                         font=("TkDefaultFont", 9),
                                          foreground=self.colors['text_secondary'])
                 footer_label.pack(anchor="e")
             else:
@@ -228,7 +228,7 @@ class ModernUI:
 
             icon_color = color if color else self.colors['primary']
             icon_label = ttk.Label(icon_frame, text=icon,
-                                   font=("Segoe UI", 16, "bold"),
+                                   font=("TkDefaultFont", 16, "bold"),
                                    foreground="white",
                                    background=icon_color,
                                    anchor="center")
@@ -243,21 +243,21 @@ class ModernUI:
 
         # Create title
         title_label = ttk.Label(content_frame, text=title,
-                                font=("Segoe UI", 11),
+                                font=("TkDefaultFont", 11),
                                 foreground=self.colors['text_secondary'])
         title_label.pack(anchor="w")
 
         # Create value
         value_color = color if color else self.colors['text_primary']
         value_label = ttk.Label(content_frame, text=value,
-                                font=("Segoe UI", 18, "bold"),
+                                font=("TkDefaultFont", 18, "bold"),
                                 foreground=value_color)
         value_label.pack(anchor="w")
 
         # Create subtitle if provided
         if subtitle:
             subtitle_label = ttk.Label(content_frame, text=subtitle,
-                                       font=("Segoe UI", 9),
+                                       font=("TkDefaultFont", 9),
                                        foreground=self.colors['text_secondary'])
             subtitle_label.pack(anchor="w", pady=(5, 0))
 
@@ -325,7 +325,7 @@ class ModernUI:
         frame = ttk.Frame(parent)
 
         # Create search icon
-        search_icon = ttk.Label(frame, text="🔍", font=("Segoe UI", 11))
+        search_icon = ttk.Label(frame, text="🔍", font=("TkDefaultFont", 11))
         search_icon.pack(side="left", padx=(0, 5))
 
         # Create search entry

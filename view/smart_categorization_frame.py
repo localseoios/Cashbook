@@ -447,15 +447,8 @@ class SmartCategorizationFrame(ResponsiveFrame):
                                 'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
                 return
 
-            # Capture typed text NOW before dropdown can overwrite it
-            try:
-                typed = self.category_combo.get()
-                cursor_pos = self.category_combo.index(tk.INSERT)
-            except Exception:
-                typed = self.category_var.get()
-                cursor_pos = len(typed)
-
-            # For BackSpace/Delete, capture after keystroke processes
+            # For BackSpace/Delete, the widget text is updated only after the key is fully
+            # processed, so defer capture to ensure we read the post-deletion text.
             if event.keysym in ('BackSpace', 'Delete'):
                 def _capture_and_filter():
                     try:
@@ -470,6 +463,16 @@ class SmartCategorizationFrame(ResponsiveFrame):
                 self.after(10, _capture_and_filter)
                 return
 
+            # For all other printable keys, capture the widget text immediately
+            # BEFORE the after() delay so the dropdown cannot overwrite _last_typed_category_text.
+            # At KeyRelease time the new character is already in the widget.
+            try:
+                typed = self.category_combo.get()
+                cursor_pos = self.category_combo.index(tk.INSERT)
+            except Exception:
+                typed = self.category_var.get()
+                cursor_pos = len(typed)
+
             self._last_typed_category_text = typed
             self._last_typed_cursor_pos = cursor_pos
             self.after(10, self._filter_categories_by_text)
@@ -480,14 +483,21 @@ class SmartCategorizationFrame(ResponsiveFrame):
     def _filter_categories_by_text(self):
         """Filter categories based on current text in combobox using fuzzy matching"""
         try:
-            # Use tracked typed text instead of get() which may return dropdown-highlighted item
-            typed_text = getattr(self, '_last_typed_category_text', '').strip().lower()
-            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
+            # Always use the tracked typed text — never call widget.get() here because
+            # the dropdown may have replaced the entry field with a highlighted item name.
             raw_typed = getattr(self, '_last_typed_category_text', '')
+            typed_text = raw_typed.strip().lower()
+            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
 
             if not typed_text:
                 # Reset to full list with headers
                 self.category_combo['values'] = self._cached_categories_flat
+                # Restore empty typed text so the entry stays blank
+                try:
+                    if self.category_combo.winfo_exists():
+                        self.category_combo.set(raw_typed)
+                except Exception:
+                    pass
                 return
 
             # Use fuzzy matching with scoring
@@ -507,7 +517,8 @@ class SmartCategorizationFrame(ResponsiveFrame):
             # Update combobox values (no headers when filtering)
             self.category_combo['values'] = filtered if filtered else ["No matches"]
 
-            # Restore typed text and cursor position
+            # Always restore the user's actual typed text and cursor position
+            # after updating values, because setting ['values'] can reset the entry.
             try:
                 if self.category_combo.winfo_exists():
                     self.category_combo.set(raw_typed)

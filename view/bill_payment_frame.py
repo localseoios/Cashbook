@@ -48,7 +48,7 @@ class BillPaymentFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Pay Bill", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Pay Bill", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
 
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -63,7 +63,7 @@ class BillPaymentFrame(ttk.Frame):
         payee_frame.pack(fill="x", pady=5)
 
         ttk.Label(payee_frame, text="Payee:", width=15).pack(side="left")
-        ttk.Label(payee_frame, text=self.bill_data.get("payee", ""), font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(payee_frame, text=self.bill_data.get("payee", ""), font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Amount
         amount_frame = ttk.Frame(details_frame)
@@ -71,7 +71,7 @@ class BillPaymentFrame(ttk.Frame):
 
         ttk.Label(amount_frame, text="Amount Due:", width=15).pack(side="left")
         ttk.Label(amount_frame, text=f"${self.bill_data.get('amount', 0.0):.2f}",
-                 font=("Segoe UI", 10, "bold")).pack(side="left")
+                 font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Due date
         due_date_frame = ttk.Frame(details_frame)
@@ -87,12 +87,12 @@ class BillPaymentFrame(ttk.Frame):
             # Check if overdue
             today = datetime.now().date()
             if due_date_obj < today and self.bill_data.get("status") == "unpaid":
-                ttk.Label(due_date_frame, text=formatted_date, font=("Segoe UI", 10, "bold"),
+                ttk.Label(due_date_frame, text=formatted_date, font=("TkDefaultFont", 10, "bold"),
                          foreground="red").pack(side="left")
             else:
-                ttk.Label(due_date_frame, text=formatted_date, font=("Segoe UI", 10, "bold")).pack(side="left")
+                ttk.Label(due_date_frame, text=formatted_date, font=("TkDefaultFont", 10, "bold")).pack(side="left")
         except ValueError:
-            ttk.Label(due_date_frame, text=due_date, font=("Segoe UI", 10, "bold")).pack(side="left")
+            ttk.Label(due_date_frame, text=due_date, font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Status
         status_frame = ttk.Frame(details_frame)
@@ -107,7 +107,7 @@ class BillPaymentFrame(ttk.Frame):
             "partial": "orange",
             "cancelled": "gray"
         }
-        ttk.Label(status_frame, text=status.capitalize(), font=("Segoe UI", 10, "bold"),
+        ttk.Label(status_frame, text=status.capitalize(), font=("TkDefaultFont", 10, "bold"),
                  foreground=status_colors.get(status, "black")).pack(side="left")
 
         # Payment form

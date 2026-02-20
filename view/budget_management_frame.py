@@ -43,7 +43,7 @@ class BudgetManagementFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text=self.title,
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(side="left")
 

@@ -69,7 +69,7 @@ class ChartsFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text="Financial Charts",
-            font=("Segoe UI", 18, "bold")
+            font=("TkDefaultFont", 18, "bold")
         )
         title_label.pack(side="left")
 
@@ -122,7 +122,7 @@ class ChartsFrame(ttk.Frame):
         date_frame = ttk.Frame(self.params_frame)
         date_frame.pack(fill="x", pady=5)
 
-        ttk.Label(date_frame, text="Date Range:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(date_frame, text="Date Range:", font=("TkDefaultFont", 10, "bold")).grid(
             row=0, column=0, sticky="w", pady=5
         )
 
@@ -173,7 +173,7 @@ class ChartsFrame(ttk.Frame):
         account_frame = ttk.Frame(self.params_frame)
         account_frame.pack(fill="x", pady=5)
 
-        ttk.Label(account_frame, text="Account:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(account_frame, text="Account:", font=("TkDefaultFont", 10, "bold")).grid(
             row=0, column=0, sticky="w"
         )
 
@@ -198,7 +198,7 @@ class ChartsFrame(ttk.Frame):
         # Category type selection (for pie chart)
         self.category_type_frame = ttk.Frame(self.params_frame)
 
-        ttk.Label(self.category_type_frame, text="Show:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(self.category_type_frame, text="Show:", font=("TkDefaultFont", 10, "bold")).grid(
             row=0, column=0, sticky="w"
         )
 
@@ -261,7 +261,7 @@ class ChartsFrame(ttk.Frame):
             self.description_frame,
             textvariable=self.description_var,
             wraplength=200,
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground="#555555"
         )
         description_label.pack(fill="x")
@@ -274,7 +274,7 @@ class ChartsFrame(ttk.Frame):
             relief="sunken",
             anchor="w",
             padding=(5, 3),
-            font=("Segoe UI", 9)
+            font=("TkDefaultFont", 9)
         )
         status_bar.pack(fill="x", side="bottom", pady=(10, 0))
 
@@ -298,7 +298,7 @@ class ChartsFrame(ttk.Frame):
                  "- Cash Flow Analysis\n"
                  "- GST Summary\n"
                  "- Profit Margin Analysis",
-            font=("Segoe UI", 11),
+            font=("TkDefaultFont", 11),
             foreground="#777777",
             justify="center"
         )
@@ -605,7 +605,7 @@ class ChartsFrame(ttk.Frame):
                 period_label = ttk.Label(
                     stats_container,
                     text=f"Period: {date_from} to {date_to}",
-                    font=("Segoe UI", 9),
+                    font=("TkDefaultFont", 9),
                     foreground="#666666"
                 )
                 period_label.pack(side="left", padx=(0, 20))
@@ -614,7 +614,7 @@ class ChartsFrame(ttk.Frame):
                 count_label = ttk.Label(
                     stats_container,
                     text=f"Transactions: {count:,}",
-                    font=("Segoe UI", 9, "bold")
+                    font=("TkDefaultFont", 9, "bold")
                 )
                 count_label.pack(side="left", padx=(0, 20))
 
@@ -622,7 +622,7 @@ class ChartsFrame(ttk.Frame):
                 income_label = ttk.Label(
                     stats_container,
                     text=f"Income: ${income:,.2f}",
-                    font=("Segoe UI", 9, "bold"),
+                    font=("TkDefaultFont", 9, "bold"),
                     foreground="#27ae60"
                 )
                 income_label.pack(side="left", padx=(0, 20))
@@ -631,7 +631,7 @@ class ChartsFrame(ttk.Frame):
                 expense_label = ttk.Label(
                     stats_container,
                     text=f"Expenses: ${expense:,.2f}",
-                    font=("Segoe UI", 9, "bold"),
+                    font=("TkDefaultFont", 9, "bold"),
                     foreground="#e74c3c"
                 )
                 expense_label.pack(side="left", padx=(0, 20))
@@ -641,7 +641,7 @@ class ChartsFrame(ttk.Frame):
                 net_label = ttk.Label(
                     stats_container,
                     text=f"Net: ${net:,.2f}",
-                    font=("Segoe UI", 10, "bold"),
+                    font=("TkDefaultFont", 10, "bold"),
                     foreground=net_color
                 )
                 net_label.pack(side="left")

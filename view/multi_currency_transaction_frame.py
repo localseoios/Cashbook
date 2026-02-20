@@ -55,7 +55,7 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text=self.title,
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(side="left")
 
@@ -148,7 +148,7 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
         # Conversion info
         self.conversion_info_var = tk.StringVar()
         conversion_label = ttk.Label(currency_frame, textvariable=self.conversion_info_var, 
-                                   font=("Segoe UI", 10), foreground="blue")
+                                   font=("TkDefaultFont", 10), foreground="blue")
         conversion_label.grid(row=2, column=2, columnspan=2, sticky="w", pady=5, padx=(20, 0))
 
         # Configure grid weights

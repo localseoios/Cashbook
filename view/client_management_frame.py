@@ -38,7 +38,7 @@ class ClientManagementFrame(ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
         
-        title_label = ttk.Label(header_frame, text="Client Management", font=("Segoe UI", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Client Management", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(side="left")
         
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -52,7 +52,7 @@ class ClientManagementFrame(ttk.Frame):
         search_frame = ttk.Frame(action_frame)
         search_frame.pack(side="left", fill="x", expand=True)
         
-        search_icon = ttk.Label(search_frame, text="🔍", font=("Segoe UI", 11))
+        search_icon = ttk.Label(search_frame, text="🔍", font=("TkDefaultFont", 11))
         search_icon.pack(side="left", padx=(0, 5))
         
         self.search_var = tk.StringVar()

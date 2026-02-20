@@ -74,7 +74,7 @@ class SimpleRulesFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame, 
             text="🤖 Smart Rules Manager", 
-            font=("Segoe UI", 18, "bold")
+            font=("TkDefaultFont", 18, "bold")
         )
         title_label.pack(side="left")
         
@@ -102,7 +102,7 @@ class SimpleRulesFrame(ttk.Frame):
             info_frame, 
             text=info_text, 
             wraplength=800,
-            font=("Segoe UI", 10)
+            font=("TkDefaultFont", 10)
         )
         info_label.pack()
     
@@ -200,7 +200,7 @@ class SimpleRulesFrame(ttk.Frame):
         self.stats_label = ttk.Label(
             stats_frame, 
             text="Loading statistics...", 
-            font=("Segoe UI", 10)
+            font=("TkDefaultFont", 10)
         )
         self.stats_label.pack(side="left")
         
@@ -502,10 +502,9 @@ class SimpleRulesFrame(ttk.Frame):
 
             updated_count = 0
             for transaction in uncategorized:
-                transaction_type = transaction.get('type', '')
                 description = transaction.get('description', '')
 
-                category_id = self.rules_engine.apply_rules(transaction_type, description)
+                category_id = self.rules_engine.apply_rules(description)
                 if category_id:
                     self.transaction_manager.update_transaction_category(transaction['id'], category_id)
                     updated_count += 1
@@ -611,7 +610,7 @@ class SimpleRuleDialog:
         main_frame.pack(fill="both", expand=True)
 
         # Title
-        title_label = ttk.Label(main_frame, text=self.title, font=("Segoe UI", 14, "bold"))
+        title_label = ttk.Label(main_frame, text=self.title, font=("TkDefaultFont", 14, "bold"))
         title_label.pack(pady=(0, 20))
 
         # Form
@@ -619,19 +618,19 @@ class SimpleRuleDialog:
         form_frame.pack(fill="x", pady=(0, 20))
 
         # Rule name
-        ttk.Label(form_frame, text="Rule Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(form_frame, text="Rule Name:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
         self.name_var = tk.StringVar()
         name_entry = ttk.Entry(form_frame, textvariable=self.name_var, width=50)
         name_entry.pack(fill="x", pady=(5, 15))
 
         # Pattern
-        ttk.Label(form_frame, text="Look for this text in transactions:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(form_frame, text="Look for this text in transactions:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
         self.pattern_var = tk.StringVar()
         pattern_entry = ttk.Entry(form_frame, textvariable=self.pattern_var, width=50)
         pattern_entry.pack(fill="x", pady=(5, 15))
 
         # Category
-        ttk.Label(form_frame, text="Assign to this category:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(form_frame, text="Assign to this category:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
         self.category_var = tk.StringVar()
         category_combo = ttk.Combobox(form_frame, textvariable=self.category_var,
                                      values=list(self.categories.keys()), state="readonly")
@@ -645,7 +644,7 @@ class SimpleRuleDialog:
                        "all transactions containing 'VILLA FONTAINE KOBE', 'VILLA FONTAINE TOKYO', etc. "
                        "will be automatically categorized.")
 
-        ttk.Label(example_frame, text=example_text, wraplength=450, font=("Segoe UI", 9)).pack()
+        ttk.Label(example_frame, text=example_text, wraplength=450, font=("TkDefaultFont", 9)).pack()
 
         # Fill existing data if editing
         if self.existing_rule:

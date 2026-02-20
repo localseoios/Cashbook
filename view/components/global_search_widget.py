@@ -57,7 +57,7 @@ class GlobalSearchWidget(ttk.Frame):
         input_frame.pack(fill="x")
 
         # Search icon
-        search_icon = ttk.Label(input_frame, text="🔍", font=("Segoe UI", 12))
+        search_icon = ttk.Label(input_frame, text="🔍", font=("TkDefaultFont", 12))
         search_icon.pack(side="left", padx=(0, 5))
 
         # Search entry
@@ -67,7 +67,7 @@ class GlobalSearchWidget(ttk.Frame):
         self.search_entry = ttk.Entry(
             input_frame,
             textvariable=self.search_var,
-            font=("Segoe UI", 11),
+            font=("TkDefaultFont", 11),
             width=40
         )
         self.search_entry.pack(side="left", fill="x", expand=True, padx=(0, 5))
@@ -90,7 +90,7 @@ class GlobalSearchWidget(ttk.Frame):
         self.suggestions_listbox = tk.Listbox(
             self.suggestions_frame,
             height=8,
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             relief="solid",
             borderwidth=1
         )
@@ -106,7 +106,7 @@ class GlobalSearchWidget(ttk.Frame):
         types_frame = ttk.Frame(options_frame)
         types_frame.pack(fill="x")
 
-        ttk.Label(types_frame, text="Search in:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 10))
+        ttk.Label(types_frame, text="Search in:", font=("TkDefaultFont", 9, "bold")).pack(side="left", padx=(0, 10))
 
         self.search_types = {
             'transactions': tk.BooleanVar(value=True),
@@ -176,7 +176,7 @@ class GlobalSearchWidget(ttk.Frame):
         results_label = ttk.Label(
             header_frame,
             textvariable=self.results_count_var,
-            font=("Segoe UI", 9)
+            font=("TkDefaultFont", 9)
         )
         results_label.pack(side="left")
 
@@ -184,7 +184,7 @@ class GlobalSearchWidget(ttk.Frame):
         sort_frame = ttk.Frame(header_frame)
         sort_frame.pack(side="right")
 
-        ttk.Label(sort_frame, text="Sort by:", font=("Segoe UI", 9)).pack(side="left", padx=(0, 5))
+        ttk.Label(sort_frame, text="Sort by:", font=("TkDefaultFont", 9)).pack(side="left", padx=(0, 5))
 
         self.sort_var = tk.StringVar(value="relevance")
         sort_combo = ttk.Combobox(
@@ -258,7 +258,7 @@ class GlobalSearchWidget(ttk.Frame):
         status_label = ttk.Label(
             status_frame,
             textvariable=self.status_var,
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground="gray"
         )
         status_label.pack(side="left")
@@ -489,7 +489,7 @@ class GlobalSearchWidget(ttk.Frame):
         history_dialog.grab_set()
 
         # History listbox
-        listbox = tk.Listbox(history_dialog, font=("Segoe UI", 10))
+        listbox = tk.Listbox(history_dialog, font=("TkDefaultFont", 10))
         listbox.pack(fill="both", expand=True, padx=10, pady=10)
 
         for item in history:

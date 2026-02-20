@@ -101,7 +101,7 @@ class ShareFrame(ttk.Frame):
         title_label = ttk.Label(
             title_row,
             text=f"Share Company Data - {self.company_name}",
-            font=("Segoe UI", 18, "bold")
+            font=("TkDefaultFont", 18, "bold")
         )
         title_label.pack(side="left")
 
@@ -129,7 +129,7 @@ class ShareFrame(ttk.Frame):
         subtitle_label = ttk.Label(
             header_frame,
             text="Share your company data securely with collaborators using cloud storage or direct export",
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             foreground="gray"
         )
         subtitle_label.pack(anchor="w", pady=(8, 0))
@@ -196,7 +196,7 @@ class ShareFrame(ttk.Frame):
         self.connection_status_label = ttk.Label(
             status_row,
             text="Not connected",
-            font=("Segoe UI", 10, "bold"),
+            font=("TkDefaultFont", 10, "bold"),
             foreground="red"
         )
         self.connection_status_label.pack(side="left")
@@ -216,7 +216,7 @@ class ShareFrame(ttk.Frame):
         options_frame.grid_columnconfigure(1, weight=1)
 
         # Expiry setting
-        ttk.Label(options_frame, text="Link expires in:", font=("Segoe UI", 10)).grid(
+        ttk.Label(options_frame, text="Link expires in:", font=("TkDefaultFont", 10)).grid(
             row=0, column=0, sticky="w", pady=5
         )
         expiry_frame = ttk.Frame(options_frame)
@@ -278,7 +278,7 @@ class ShareFrame(ttk.Frame):
         self.upload_progress_label = ttk.Label(
             button_container,
             text="",
-            font=("Segoe UI", 9)
+            font=("TkDefaultFont", 9)
         )
 
     def create_direct_export_tab(self):
@@ -298,7 +298,7 @@ class ShareFrame(ttk.Frame):
             text="Export company data to a file that you can share manually via email, USB drive, or other methods.",
             wraplength=550,
             justify="left",
-            font=("Segoe UI", 10)
+            font=("TkDefaultFont", 10)
         )
         desc_label.pack(anchor="w", pady=(0, 15))
 
@@ -306,7 +306,7 @@ class ShareFrame(ttk.Frame):
         format_frame = ttk.Frame(options_frame)
         format_frame.pack(fill="x", pady=5)
 
-        ttk.Label(format_frame, text="Export Format:", font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(format_frame, text="Export Format:", font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         cbx_radio = ttk.Radiobutton(
             format_frame,
@@ -343,7 +343,7 @@ class ShareFrame(ttk.Frame):
         self.recent_exports_label = ttk.Label(
             recent_frame,
             text="No recent exports",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground="gray"
         )
         self.recent_exports_label.pack(anchor="w")
@@ -364,7 +364,7 @@ class ShareFrame(ttk.Frame):
         ttk.Label(
             header_frame,
             text="All Shares and Cloud Uploads",
-            font=("Segoe UI", 12, "bold")
+            font=("TkDefaultFont", 12, "bold")
         ).pack(side="left")
 
         # Filter controls
@@ -487,7 +487,7 @@ class ShareFrame(ttk.Frame):
         backup_check.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 15))
 
         # Backup frequency
-        ttk.Label(settings_frame, text="Backup frequency:", font=("Segoe UI", 10)).grid(
+        ttk.Label(settings_frame, text="Backup frequency:", font=("TkDefaultFont", 10)).grid(
             row=1, column=0, sticky="w", pady=5
         )
 
@@ -504,7 +504,7 @@ class ShareFrame(ttk.Frame):
         self.last_backup_label = ttk.Label(
             settings_frame,
             text="Last backup: Never",
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             foreground="gray"
         )
         self.last_backup_label.grid(row=2, column=0, columnspan=2, sticky="w", pady=(15, 5))
@@ -513,7 +513,7 @@ class ShareFrame(ttk.Frame):
         self.next_backup_label = ttk.Label(
             settings_frame,
             text="Next scheduled backup: Not configured",
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             foreground="gray"
         )
         self.next_backup_label.grid(row=3, column=0, columnspan=2, sticky="w", pady=5)
@@ -535,7 +535,7 @@ class ShareFrame(ttk.Frame):
         ttk.Label(
             manual_frame,
             text="Create an immediate backup of your company data to the cloud.",
-            font=("Segoe UI", 10)
+            font=("TkDefaultFont", 10)
         ).pack(anchor="w", pady=(0, 15))
 
         self.manual_backup_button = ttk.Button(
@@ -557,7 +557,7 @@ class ShareFrame(ttk.Frame):
         self.backup_progress_label = ttk.Label(
             manual_frame,
             text="",
-            font=("Segoe UI", 9)
+            font=("TkDefaultFont", 9)
         )
 
         # Backup history
@@ -567,7 +567,7 @@ class ShareFrame(ttk.Frame):
         self.backup_history_text = ttk.Label(
             history_frame,
             text="No backup history available",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground="gray"
         )
         self.backup_history_text.pack(anchor="w")
@@ -598,11 +598,11 @@ class ShareFrame(ttk.Frame):
             row = i // 2
             col = (i % 2) * 2
 
-            ttk.Label(summary_frame, text=label, font=("Segoe UI", 10, "bold")).grid(
+            ttk.Label(summary_frame, text=label, font=("TkDefaultFont", 10, "bold")).grid(
                 row=row, column=col, sticky="w", padx=(0, 10), pady=5
             )
             self.stats_labels[key] = ttk.Label(
-                summary_frame, text="0", font=("Segoe UI", 10)
+                summary_frame, text="0", font=("TkDefaultFont", 10)
             )
             self.stats_labels[key].grid(row=row, column=col + 1, sticky="w", padx=(0, 30), pady=5)
 
@@ -613,7 +613,7 @@ class ShareFrame(ttk.Frame):
         self.method_stats_text = ttk.Label(
             method_frame,
             text="Loading...",
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             justify="left"
         )
         self.method_stats_text.pack(anchor="w")
@@ -625,7 +625,7 @@ class ShareFrame(ttk.Frame):
         self.provider_stats_text = ttk.Label(
             provider_frame,
             text="Loading...",
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             justify="left"
         )
         self.provider_stats_text.pack(anchor="w")
@@ -650,7 +650,7 @@ class ShareFrame(ttk.Frame):
         status_label = ttk.Label(
             status_frame,
             textvariable=self.status_var,
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground="gray"
         )
         status_label.pack(side="left")
@@ -662,7 +662,7 @@ class ShareFrame(ttk.Frame):
         availability_label = ttk.Label(
             status_frame,
             text=f"Cloud providers available: {available_count}/4",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground="gray"
         )
         availability_label.pack(side="right")
@@ -933,7 +933,7 @@ class ShareFrame(ttk.Frame):
         ttk.Label(
             main_frame,
             text="Upload Successful!",
-            font=("Segoe UI", 16, "bold"),
+            font=("TkDefaultFont", 16, "bold"),
             foreground="green"
         ).pack(pady=(0, 20))
 
@@ -953,8 +953,8 @@ class ShareFrame(ttk.Frame):
         for label, value in details:
             row = ttk.Frame(details_frame)
             row.pack(fill="x", pady=3)
-            ttk.Label(row, text=label, font=("Segoe UI", 10, "bold"), width=12).pack(side="left")
-            ttk.Label(row, text=value, font=("Segoe UI", 10)).pack(side="left")
+            ttk.Label(row, text=label, font=("TkDefaultFont", 10, "bold"), width=12).pack(side="left")
+            ttk.Label(row, text=value, font=("TkDefaultFont", 10)).pack(side="left")
 
         # Share link section
         share_link = upload_result.get('share_link', '')
@@ -962,7 +962,7 @@ class ShareFrame(ttk.Frame):
             link_frame = ttk.Labelframe(main_frame, text="Share Link", padding=10)
             link_frame.pack(fill="x", pady=(0, 20))
 
-            link_entry = ttk.Entry(link_frame, font=("Segoe UI", 9))
+            link_entry = ttk.Entry(link_frame, font=("TkDefaultFont", 9))
             link_entry.pack(fill="x", pady=(0, 10))
             link_entry.insert(0, share_link)
             link_entry.configure(state="readonly")
@@ -1196,7 +1196,7 @@ class ShareFrame(ttk.Frame):
             ttk.Label(
                 main_frame,
                 text=f"Share Record #{share_id}",
-                font=("Segoe UI", 14, "bold")
+                font=("TkDefaultFont", 14, "bold")
             ).pack(pady=(0, 20))
 
             # Details in a scrollable frame
@@ -1222,8 +1222,8 @@ class ShareFrame(ttk.Frame):
             for label, value in details:
                 row = ttk.Frame(details_frame)
                 row.pack(fill="x", pady=3)
-                ttk.Label(row, text=label, font=("Segoe UI", 10, "bold"), width=18, anchor="w").pack(side="left")
-                ttk.Label(row, text=str(value), font=("Segoe UI", 10), wraplength=300, anchor="w").pack(side="left", fill="x")
+                ttk.Label(row, text=label, font=("TkDefaultFont", 10, "bold"), width=18, anchor="w").pack(side="left")
+                ttk.Label(row, text=str(value), font=("TkDefaultFont", 10), wraplength=300, anchor="w").pack(side="left", fill="x")
 
             # Share link if available
             share_link = record.get('share_link', '')
@@ -1232,8 +1232,8 @@ class ShareFrame(ttk.Frame):
                 link_frame = ttk.Frame(main_frame)
                 link_frame.pack(fill="x")
 
-                ttk.Label(link_frame, text="Share Link:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-                link_entry = ttk.Entry(link_frame, font=("Segoe UI", 9))
+                ttk.Label(link_frame, text="Share Link:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
+                link_entry = ttk.Entry(link_frame, font=("TkDefaultFont", 9))
                 link_entry.pack(fill="x", pady=5)
                 link_entry.insert(0, share_link)
                 link_entry.configure(state="readonly")
@@ -1637,7 +1637,7 @@ For support, contact your system administrator."""
         text_widget = tk.Text(
             main_frame,
             wrap="word",
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             padx=10,
             pady=10
         )

@@ -210,7 +210,7 @@ class CompanyFrame(ResponsiveFrame):
                 button.pack()
 
                 # Create colored label to match button
-                label = ttk.Label(button_frame, text=text, font=("Segoe UI", 8), foreground="#0078D4")
+                label = ttk.Label(button_frame, text=text, font=("TkDefaultFont", 8), foreground="#0078D4")
                 label.pack()
 
                 # Add enhanced help tooltip with context
@@ -638,7 +638,7 @@ class CompanyFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 20))
 
         # Left side - company name
-        company_label = ttk.Label(header_frame, text=self.company_name, font=("Segoe UI", 16, "bold"))
+        company_label = ttk.Label(header_frame, text=self.company_name, font=("TkDefaultFont", 16, "bold"))
         company_label.pack(side="left")
 
         # Right side - search, filter, and close buttons
@@ -748,7 +748,7 @@ class CompanyFrame(ResponsiveFrame):
 
         self.income_label = ttk.Label(
             self.income_frame, text=self.format_currency(0), font=(
-                "Segoe UI", 14, "bold"), foreground="#006400")
+                "TkDefaultFont", 14, "bold"), foreground="#006400")
         self.income_label.pack(pady=10)
 
         # Expenses
@@ -757,14 +757,14 @@ class CompanyFrame(ResponsiveFrame):
 
         self.expenses_label = ttk.Label(
             self.expenses_frame, text=self.format_currency(0), font=(
-                "Segoe UI", 14, "bold"), foreground="#8b0000")
+                "TkDefaultFont", 14, "bold"), foreground="#8b0000")
         self.expenses_label.pack(pady=10)
 
         # Balance
         self.balance_frame = ttk.Labelframe(self.summary_frame, text="Balance", bootstyle=DEFAULT)
         self.balance_frame.grid(row=0, column=2, sticky="ew", padx=(5, 0), pady=2)
 
-        self.balance_label = ttk.Label(self.balance_frame, text=self.format_currency(0), font=("Segoe UI", 14, "bold"))
+        self.balance_label = ttk.Label(self.balance_frame, text=self.format_currency(0), font=("TkDefaultFont", 14, "bold"))
         self.balance_label.pack(pady=10)
 
         # Store summary components for responsive behavior
@@ -969,7 +969,7 @@ class CompanyFrame(ResponsiveFrame):
 
         # Left side - title
         ttk.Label(transaction_header, text="Transactions",
-                  font=("Segoe UI", 12, "bold")).pack(side="left")
+                  font=("TkDefaultFont", 12, "bold")).pack(side="left")
 
         # Right side - transaction controls
         transaction_controls = ttk.Frame(transaction_header)
@@ -1045,7 +1045,7 @@ class CompanyFrame(ResponsiveFrame):
 
         # Configure the heading style
         style.configure("Modern.Treeview.Heading",
-                        font=("Segoe UI", 10, "bold"),
+                        font=("TkDefaultFont", 10, "bold"),
                         borderwidth=1,
                         relief="solid",
                         background="#f0f0f0",
@@ -1178,6 +1178,18 @@ class CompanyFrame(ResponsiveFrame):
                 self.sort_column_name = column
                 self.sort_reverse = False
 
+            # Capture the transaction ID of the currently selected item so we can
+            # restore the selection after the rows are re-inserted in sorted order.
+            selected_transaction_id = None
+            selected_items = self.tree.selection()
+            if selected_items:
+                try:
+                    sel_values = self.tree.item(selected_items[0], "values")
+                    if sel_values:
+                        selected_transaction_id = sel_values[0]  # column 0 = transaction id
+                except Exception:
+                    selected_transaction_id = None
+
             # Get all current data from treeview
             data = []
             for item in self.tree.get_children():
@@ -1213,9 +1225,21 @@ class CompanyFrame(ResponsiveFrame):
             for item in self.tree.get_children():
                 self.tree.delete(item)
 
+            restored_item = None
             for row_index, (_, values) in enumerate(data):
                 tag = self._compute_row_tag(values, row_index)
-                self.tree.insert("", "end", values=values, tags=(tag,))
+                new_item = self.tree.insert("", "end", values=values, tags=(tag,))
+                # Track the new iid for the previously selected transaction
+                if selected_transaction_id is not None and values and str(values[0]) == str(selected_transaction_id):
+                    restored_item = new_item
+
+            # Restore previous selection so the user does not lose their place
+            if restored_item is not None:
+                try:
+                    self.tree.selection_set(restored_item)
+                    self.tree.see(restored_item)
+                except Exception:
+                    pass
 
             # Update column headers with sort indicators
             self._update_sort_indicators()
@@ -1230,14 +1254,25 @@ class CompanyFrame(ResponsiveFrame):
 
     def _compute_row_tag(self, values, row_index):
         """Compute the proper compound tag for a treeview row to maintain styling"""
-        # Base type from column 2 (type)
-        transaction_type = str(values[2]).lower() if len(values) > 2 else ""
-        if "income" in transaction_type:
+        # Infer transaction type from which amount column is populated rather than
+        # column 2 (display_type), because display_type can be a bank reference code
+        # like "POS", "DD", "EFTPOS", etc., which does not contain "income"/"expense".
+        # Column 5 = income_amount, column 6 = expense_amount.
+        income_val = str(values[5]).strip() if len(values) > 5 else ""
+        expense_val = str(values[6]).strip() if len(values) > 6 else ""
+        if income_val and income_val not in ("", "-", "0.00"):
             base_tag = "income"
-        elif "expense" in transaction_type:
+        elif expense_val and expense_val not in ("", "-", "0.00"):
             base_tag = "expense"
         else:
-            base_tag = "neutral"
+            # Fallback: check display_type text as a secondary heuristic
+            transaction_type = str(values[2]).lower() if len(values) > 2 else ""
+            if "income" in transaction_type:
+                base_tag = "income"
+            elif "expense" in transaction_type:
+                base_tag = "expense"
+            else:
+                base_tag = "expense"  # default to expense styling rather than unstyled neutral
 
         # Alternating row banding
         if row_index % 2 == 1:
@@ -1661,9 +1696,9 @@ class CompanyFrame(ResponsiveFrame):
         self.tree.tag_configure("expense", background="#fff5f5", foreground="#8b0000")
         self.tree.tag_configure("expense_alt", background="#f0e8e8", foreground="#8b0000")
 
-        # Category status styling
-        self.tree.tag_configure("categorized", foreground="#000000")
-        self.tree.tag_configure("uncategorized", foreground="#666666", font=("Segoe UI", 9, "italic"))
+        # Category status styling — no foreground override so income/expense colors are preserved
+        self.tree.tag_configure("categorized")
+        self.tree.tag_configure("uncategorized", font=("TkDefaultFont", 9, "italic"))
 
         # Split transaction styling - use background highlight for visibility
         # Create specific split tags that combine with income/expense styling
@@ -1837,7 +1872,7 @@ class CompanyFrame(ResponsiveFrame):
             frame,
             text="Transaction Type:",
             font=(
-                "Segoe UI",
+                "TkDefaultFont",
                 11)).grid(
             row=0,
             column=0,
@@ -1859,12 +1894,12 @@ class CompanyFrame(ResponsiveFrame):
         type_combobox.grid(row=0, column=1, sticky="ew", pady=(0, 10))
 
         # Date field with date picker
-        ttk.Label(frame, text="Date:", font=("Segoe UI", 11)).grid(row=1, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text="Date:", font=("TkDefaultFont", 11)).grid(row=1, column=0, sticky="w", pady=(0, 10))
         date_picker = DatePicker(frame, initial_date=datetime.date.today())
         date_picker.grid(row=1, column=1, sticky="ew", pady=(0, 10))
 
         # Description field
-        ttk.Label(frame, text="Description:", font=("Segoe UI", 11)).grid(row=2, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text="Description:", font=("TkDefaultFont", 11)).grid(row=2, column=0, sticky="w", pady=(0, 10))
         desc_var = tk.StringVar()
         desc_entry = ttk.Entry(frame, textvariable=desc_var)
         desc_entry.grid(row=2, column=1, sticky="ew", pady=(0, 10))
@@ -1874,7 +1909,7 @@ class CompanyFrame(ResponsiveFrame):
             frame,
             text=f"Amount ({self.currency_symbol}):",
             font=(
-                "Segoe UI",
+                "TkDefaultFont",
                 11)).grid(
             row=3,
             column=0,
@@ -1887,7 +1922,7 @@ class CompanyFrame(ResponsiveFrame):
         amount_entry.grid(row=3, column=1, sticky="ew", pady=(0, 10))
 
         # Category dropdown
-        ttk.Label(frame, text="Category:", font=("Segoe UI", 11)).grid(row=4, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text="Category:", font=("TkDefaultFont", 11)).grid(row=4, column=0, sticky="w", pady=(0, 10))
 
         # Get categories from database
         category_model = Category(self.transaction_manager.db_path)
@@ -1905,7 +1940,7 @@ class CompanyFrame(ResponsiveFrame):
         category_dropdown.grid(row=4, column=1, sticky="ew", pady=(0, 10))
 
         # Account dropdown
-        ttk.Label(frame, text="Account:", font=("Segoe UI", 11)).grid(row=5, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text="Account:", font=("TkDefaultFont", 11)).grid(row=5, column=0, sticky="w", pady=(0, 10))
 
         # Get accounts from database
         account_model = Account(self.transaction_manager.db_path)
@@ -1923,7 +1958,7 @@ class CompanyFrame(ResponsiveFrame):
         account_dropdown.grid(row=5, column=1, sticky="ew", pady=(0, 10))
 
         # Notes field
-        ttk.Label(frame, text="Notes:", font=("Segoe UI", 11)).grid(row=6, column=0, sticky="nw", pady=(0, 10))
+        ttk.Label(frame, text="Notes:", font=("TkDefaultFont", 11)).grid(row=6, column=0, sticky="nw", pady=(0, 10))
         notes_var = tk.StringVar()
         notes_entry = ttk.Entry(frame, textvariable=notes_var)
         notes_entry.grid(row=6, column=1, sticky="ew", pady=(0, 10))
@@ -2554,6 +2589,11 @@ class CompanyFrame(ResponsiveFrame):
 
     def finish_inline_edit(self):
         """Finish inline editing and save changes - enhanced with robust error handling"""
+        # Initialise these before the try block so the finally clause can always
+        # reference them safely, regardless of which early-return path is taken.
+        should_advance = False
+        current_item = None
+
         try:
             if not self.edit_widget or not self.editing_item:
                 return
@@ -2601,7 +2641,9 @@ class CompanyFrame(ResponsiveFrame):
                 self.cancel_inline_edit()
                 return
 
-            # Capture state for continuous categorization before cleanup
+            # Capture state for continuous categorization before cleanup.
+            # Assigned here so the finally block can use them even if an exception
+            # is raised inside the inner try below.
             was_category_edit = self.editing_column == "category"
             current_item = self.editing_item
             should_advance = self._continuous_categorization_mode and was_category_edit
@@ -2626,7 +2668,7 @@ class CompanyFrame(ResponsiveFrame):
             should_advance = False
             current_item = None
         finally:
-            # Always clean up
+            # Always destroy the edit widget and reset editing state
             self.cancel_inline_edit()
             # Schedule advance to next uncategorized after cleanup
             if should_advance and current_item:
@@ -2668,8 +2710,13 @@ class CompanyFrame(ResponsiveFrame):
             # Clean up edit widget
             if self.edit_widget is not None:
                 try:
-                    # Unbind all events first to prevent callbacks
-                    self.edit_widget.unbind_all()
+                    # Unbind specific events to prevent callbacks
+                    for seq in ("<Return>", "<Escape>", "<FocusOut>", "<KeyRelease>",
+                                "<<ComboboxSelected>>", "<Button-1>", "<Down>", "<Up>"):
+                        try:
+                            self.edit_widget.unbind(seq)
+                        except Exception:
+                            pass
                 except Exception:
                     pass
 
@@ -3126,17 +3173,12 @@ class CompanyFrame(ResponsiveFrame):
                 if not selected:
                     return
                 try:
-                    import sqlite3
-                    conn = sqlite3.connect(self.transaction_manager.db_path)
-                    cursor = conn.cursor()
                     removed_count = 0
                     for item_id in selected:
                         tid = int(item_id)
-                        cursor.execute("UPDATE transactions SET category_id = 1 WHERE id = ?", (tid,))
+                        self.transaction_manager.update_transaction_category(tid, 1)
                         review_tree.delete(item_id)
                         removed_count += 1
-                    conn.commit()
-                    conn.close()
 
                     # Update header count
                     remaining = len(review_tree.get_children())
@@ -3261,26 +3303,26 @@ class CompanyFrame(ResponsiveFrame):
 
         # Header
         ttk.Label(main_frame, text="Create Categorization Rule",
-                  font=("Segoe UI", 14, "bold")).pack(pady=(0, 20))
+                  font=("TkDefaultFont", 14, "bold")).pack(pady=(0, 20))
 
         # Rule name
-        ttk.Label(main_frame, text="Rule Name:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(main_frame, text="Rule Name:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
         name_var = tk.StringVar(value=f"Rule for {pattern}")
         name_entry = ttk.Entry(main_frame, textvariable=name_var, width=50)
         name_entry.pack(fill="x", pady=(5, 15))
 
         # Pattern
-        ttk.Label(main_frame, text="Notes Pattern:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(main_frame, text="Notes Pattern:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
         pattern_var = tk.StringVar(value=pattern)
         pattern_entry = ttk.Entry(main_frame, textvariable=pattern_var, width=50)
         pattern_entry.pack(fill="x", pady=(5, 5))
 
         # Pattern help
         help_text = "Use * for wildcards. Example: 'Bank*' matches any notes starting with Bank"
-        ttk.Label(main_frame, text=help_text, font=("Segoe UI", 8), foreground="gray").pack(anchor="w", pady=(0, 15))
+        ttk.Label(main_frame, text=help_text, font=("TkDefaultFont", 8), foreground="gray").pack(anchor="w", pady=(0, 15))
 
         # Category
-        ttk.Label(main_frame, text="Category:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(main_frame, text="Category:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
         category_var = tk.StringVar(value=category)
 
         # Load categories
@@ -3389,23 +3431,14 @@ class CompanyFrame(ResponsiveFrame):
 
             updated_count = 0
             for transaction in transactions:
-                transaction_type = transaction.get('type', '')
                 description = transaction.get('description', '')
 
-                # Test if this rule matches (type first, then description)
-                is_match = (
-                    rules_engine.test_rule(
-                        pattern=rule['pattern'],
-                        description=transaction_type,
-                        is_regex=rule['is_regex'],
-                        is_case_sensitive=rule['is_case_sensitive']
-                    ) or
-                    rules_engine.test_rule(
-                        pattern=rule['pattern'],
-                        description=description,
-                        is_regex=rule['is_regex'],
-                        is_case_sensitive=rule['is_case_sensitive']
-                    )
+                # Test if this rule matches description
+                is_match = rules_engine.test_rule(
+                    pattern=rule['pattern'],
+                    description=description,
+                    is_regex=rule['is_regex'],
+                    is_case_sensitive=rule['is_case_sensitive']
                 )
 
                 if is_match:
@@ -3562,7 +3595,7 @@ class CompanyFrame(ResponsiveFrame):
             frame,
             text="Transaction Type:",
             font=(
-                "Segoe UI",
+                "TkDefaultFont",
                 11)).grid(
             row=0,
             column=0,
@@ -3579,7 +3612,7 @@ class CompanyFrame(ResponsiveFrame):
         ttk.Radiobutton(type_frame, text="Income", variable=type_var, value="income").pack(side="left")
 
         # Date field with date picker
-        ttk.Label(frame, text="Date:", font=("Segoe UI", 11)).grid(row=1, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text="Date:", font=("TkDefaultFont", 11)).grid(row=1, column=0, sticky="w", pady=(0, 10))
 
         # Parse the date
         try:
@@ -3591,19 +3624,20 @@ class CompanyFrame(ResponsiveFrame):
         date_picker.grid(row=1, column=1, sticky="ew", pady=(0, 10))
 
         # Description field
-        ttk.Label(frame, text="Description:", font=("Segoe UI", 11)).grid(row=2, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text="Description:", font=("TkDefaultFont", 11)).grid(row=2, column=0, sticky="w", pady=(0, 10))
         desc_var = tk.StringVar(value=transaction.get('description', ''))
         desc_entry = ttk.Entry(frame, textvariable=desc_var)
         desc_entry.grid(row=2, column=1, sticky="ew", pady=(0, 10))
 
         # Amount field
-        ttk.Label(frame, text="Amount ($):", font=("Segoe UI", 11)).grid(row=3, column=0, sticky="w", pady=(0, 10))
+        currency_sym = getattr(self, 'currency_symbol', '$')
+        ttk.Label(frame, text=f"Amount ({currency_sym}):", font=("TkDefaultFont", 11)).grid(row=3, column=0, sticky="w", pady=(0, 10))
         amount_var = tk.DoubleVar(value=transaction.get('amount', 0.0))
         amount_entry = ttk.Entry(frame, textvariable=amount_var)
         amount_entry.grid(row=3, column=1, sticky="ew", pady=(0, 10))
 
         # Category dropdown
-        ttk.Label(frame, text="Category:", font=("Segoe UI", 11)).grid(row=4, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text="Category:", font=("TkDefaultFont", 11)).grid(row=4, column=0, sticky="w", pady=(0, 10))
 
         # Get categories from database
         category_model = Category(self.transaction_manager.db_path)
@@ -3627,7 +3661,7 @@ class CompanyFrame(ResponsiveFrame):
         category_dropdown.grid(row=4, column=1, sticky="ew", pady=(0, 10))
 
         # Account dropdown
-        ttk.Label(frame, text="Account:", font=("Segoe UI", 11)).grid(row=5, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(frame, text="Account:", font=("TkDefaultFont", 11)).grid(row=5, column=0, sticky="w", pady=(0, 10))
 
         # Get accounts from database
         account_model = Account(self.transaction_manager.db_path)
@@ -3651,7 +3685,7 @@ class CompanyFrame(ResponsiveFrame):
         account_dropdown.grid(row=5, column=1, sticky="ew", pady=(0, 10))
 
         # Notes field
-        ttk.Label(frame, text="Notes:", font=("Segoe UI", 11)).grid(row=6, column=0, sticky="nw", pady=(0, 10))
+        ttk.Label(frame, text="Notes:", font=("TkDefaultFont", 11)).grid(row=6, column=0, sticky="nw", pady=(0, 10))
         notes_var = tk.StringVar(value=transaction.get('notes', ''))
         notes_entry = ttk.Entry(frame, textvariable=notes_var)
         notes_entry.grid(row=6, column=1, sticky="ew", pady=(0, 10))
@@ -3941,7 +3975,7 @@ class CompanyFrame(ResponsiveFrame):
                 self.winfo_rooty() + 50
             ))
 
-            progress_label = ttk.Label(progress_window, text="Exporting company data...", font=("Segoe UI", 10))
+            progress_label = ttk.Label(progress_window, text="Exporting company data...", font=("TkDefaultFont", 10))
             progress_label.pack(pady=20)
 
             progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')
@@ -4422,11 +4456,11 @@ class CompanyFrame(ResponsiveFrame):
                         fieldbackground="white",
                         borderwidth=1,
                         relief="solid",
-                        font=("Segoe UI", 9))
+                        font=("TkDefaultFont", 9))
 
         # Configure the heading style with modern borders and colors
         style.configure("Modern.Treeview.Heading",
-                        font=("Segoe UI", 10, "bold"),
+                        font=("TkDefaultFont", 10, "bold"),
                         borderwidth=1,
                         relief="solid",
                         background="#f8f9fa",

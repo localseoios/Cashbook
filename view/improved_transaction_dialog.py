@@ -92,7 +92,7 @@ class ImprovedTransactionDialog:
         title_label = ttk.Label(
             header_frame,
             text=title_text,
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(side="left")
         
@@ -101,7 +101,7 @@ class ImprovedTransactionDialog:
         info_label = ttk.Label(
             header_frame, 
             text=info_text, 
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             foreground="gray"
         )
         info_label.pack(side="left", padx=(15, 0))
@@ -117,33 +117,33 @@ class ImprovedTransactionDialog:
         row = 0
         
         # Date field
-        ttk.Label(form_frame, text="📅 Date:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="📅 Date:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
         date_entry = ttk.Entry(form_frame, textvariable=self.date_var, width=20)
         date_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
 
         # Add date format hint
-        ttk.Label(form_frame, text="(YYYY-MM-DD)", font=("Segoe UI", 8), foreground="gray").grid(
+        ttk.Label(form_frame, text="(YYYY-MM-DD)", font=("TkDefaultFont", 8), foreground="gray").grid(
             row=row, column=2, sticky="w", pady=(0, 10), padx=(10, 0)
         )
         row += 1
 
         # Amount field
-        ttk.Label(form_frame, text="💰 Amount:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="💰 Amount:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
         amount_entry = ttk.Entry(form_frame, textvariable=self.amount_var, width=20)
         amount_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
 
         # Add amount hint
-        ttk.Label(form_frame, text="(Enter positive amount)", font=("Segoe UI", 8), foreground="gray").grid(
+        ttk.Label(form_frame, text="(Enter positive amount)", font=("TkDefaultFont", 8), foreground="gray").grid(
             row=row, column=2, sticky="w", pady=(0, 10), padx=(10, 0)
         )
         row += 1
         
         # Transaction type
-        ttk.Label(form_frame, text="Type:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Type:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
         type_combo = ttk.Combobox(
@@ -158,7 +158,7 @@ class ImprovedTransactionDialog:
         row += 1
 
         # Account selection
-        ttk.Label(form_frame, text="Account:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Account:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
         self.account_combo = ttk.Combobox(
@@ -171,7 +171,7 @@ class ImprovedTransactionDialog:
         row += 1
 
         # Category selection with search capability
-        ttk.Label(form_frame, text="Category:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Category:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
 
@@ -184,7 +184,7 @@ class ImprovedTransactionDialog:
             textvariable=self.category_var,
             state="normal",
             width=30,
-            font=("Segoe UI", 10)
+            font=("TkDefaultFont", 10)
         )
         self.category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
 
@@ -193,13 +193,13 @@ class ImprovedTransactionDialog:
         self.category_combo.bind('<Button-1>', lambda e: self._on_category_dropdown_click())
 
         # Add category hint
-        ttk.Label(form_frame, text="(Optional - can be auto-assigned)", font=("Segoe UI", 8), foreground="gray").grid(
+        ttk.Label(form_frame, text="(Optional - can be auto-assigned)", font=("TkDefaultFont", 8), foreground="gray").grid(
             row=row, column=2, sticky="w", pady=(0, 10), padx=(10, 0)
         )
         row += 1
 
         # Description field
-        ttk.Label(form_frame, text="Description:", font=("Segoe UI", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Description:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="nw", pady=(0, 10), padx=(0, 15)
         )
 
@@ -207,7 +207,7 @@ class ImprovedTransactionDialog:
         desc_frame.grid(row=row, column=1, columnspan=2, sticky="ew", pady=(0, 10))
         desc_frame.grid_columnconfigure(0, weight=1)
 
-        self.description_text = tk.Text(desc_frame, height=2, width=40, wrap="word", font=("Segoe UI", 9))
+        self.description_text = tk.Text(desc_frame, height=2, width=40, wrap="word", font=("TkDefaultFont", 9))
         desc_scrollbar = ttk.Scrollbar(desc_frame, orient="vertical", command=self.description_text.yview)
         self.description_text.configure(yscrollcommand=desc_scrollbar.set)
 
@@ -237,7 +237,7 @@ class ImprovedTransactionDialog:
             info_label = ttk.Label(
                 info_frame,
                 text=info_text,
-                font=("Segoe UI", 9),
+                font=("TkDefaultFont", 9),
                 foreground="blue",
                 wraplength=600
             )
@@ -469,25 +469,48 @@ class ImprovedTransactionDialog:
                                 'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
                 return
 
-            # Capture typed text NOW before dropdown can overwrite it
+            # For BackSpace/Delete, the widget text is updated only after the key is fully
+            # processed, so defer capture to ensure we read the post-deletion text.
+            if event.keysym in ('BackSpace', 'Delete'):
+                def _capture_and_search():
+                    try:
+                        t = self.category_combo.get()
+                        cp = self.category_combo.index(tk.INSERT)
+                    except Exception:
+                        t = ""
+                        cp = 0
+                    self._last_typed_category_text = t
+                    self._last_typed_cursor_pos = cp
+                    self._on_category_search()
+                self.dialog.after(10, _capture_and_search)
+                return
+
+            # For all other printable keys, capture the widget text immediately
+            # BEFORE the after() delay so the dropdown cannot overwrite _last_typed_category_text.
+            # At KeyRelease time the new character is already present in the widget.
             try:
                 typed = self.category_combo.get()
                 cursor_pos = self.category_combo.index(tk.INSERT)
             except Exception:
-                typed = self.category_combo.get()
+                typed = self.category_var.get()
                 cursor_pos = len(typed)
 
             self._last_typed_category_text = typed
             self._last_typed_cursor_pos = cursor_pos
-            self._on_category_search()
+            self.dialog.after(10, self._on_category_search)
         except Exception as e:
             print(f"Error in category keyrelease: {e}")
 
     def _on_category_search(self):
         """Handle category search with case-insensitive matching"""
         try:
-            # Use tracked typed text instead of get() which may return dropdown-highlighted item
-            search_text = getattr(self, '_last_typed_category_text', self.category_combo.get()).strip()
+            # Always use the tracked typed text — never call widget.get() here because
+            # the dropdown may have replaced the entry field with a highlighted item name.
+            raw_typed = getattr(self, '_last_typed_category_text', None)
+            if raw_typed is None:
+                # _last_typed_category_text not yet set; fall back to widget value
+                raw_typed = self.category_combo.get()
+            search_text = raw_typed.strip()
             cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
             transaction_type = self.type_var.get()
 
@@ -505,6 +528,12 @@ class ImprovedTransactionDialog:
 
             if not search_text:
                 self.category_combo['values'] = sorted(available_categories)
+                # Restore empty typed text so the entry stays blank
+                try:
+                    if self.category_combo.winfo_exists():
+                        self.category_combo.set(raw_typed)
+                except Exception:
+                    pass
             else:
                 # Case-insensitive search with three levels
                 search_lower = search_text.lower()
@@ -532,13 +561,14 @@ class ImprovedTransactionDialog:
                     self.category_combo.set(filtered[0])
                     return  # Don't restore typed text on auto-select
 
-            # Restore typed text and cursor position
-            try:
-                if search_text and self.category_combo.winfo_exists():
-                    self.category_combo.set(search_text)
-                    self.category_combo.icursor(cursor_pos if cursor_pos is not None else len(search_text))
-            except Exception:
-                pass
+                # Always restore the user's actual typed text and cursor position
+                # after updating values, because setting ['values'] can reset the entry.
+                try:
+                    if self.category_combo.winfo_exists():
+                        self.category_combo.set(raw_typed)
+                        self.category_combo.icursor(cursor_pos if cursor_pos is not None else len(raw_typed))
+                except Exception:
+                    pass
         except Exception as e:
             print(f"Error in category search: {e}")
 

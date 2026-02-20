@@ -84,14 +84,13 @@ class SimilarityDetectionEngine:
             # Calculate similarity scores
             similar_transactions = []
             target_desc = str(target_transaction.get('description', '')).strip()
-            target_type = str(target_transaction.get('type', '')).strip()
             target_amount = float(target_transaction.get('amount', 0))
-            
+
             for transaction in all_transactions:
                 similarity_score = self._calculate_similarity(
-                    target_desc, target_type, target_amount,
+                    target_desc, "", target_amount,
                     str(transaction.get('description', '')).strip(),
-                    str(transaction.get('type', '')).strip(),
+                    "",
                     float(transaction.get('amount', 0))
                 )
                 

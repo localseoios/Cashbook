@@ -536,7 +536,7 @@ class ChartWidget(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text="📊 Interactive Charts & Analytics",
-            font=("Segoe UI", 14, "bold")
+            font=("TkDefaultFont", 14, "bold")
         )
         title_label.pack(side="left")
 

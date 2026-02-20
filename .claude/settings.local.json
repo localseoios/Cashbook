@@ -14,13 +14,13 @@
       "Bash(pip install:*)",
       "Bash(find:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)",
       "Bash(/Users/akash/Documents/Cashbook/setup_files/dist/Cashbook:*)",
       "Bash(git pull:*)",
       "Bash(gh issue:*)",
       "Bash(gh repo view:*)",
       "Bash(gh label create:*)",
-      "Bash(gh label:*)"
+      "Bash(gh label:*)",
+      "Bash(xargs:*)"
     ],
     "deny": []
   }

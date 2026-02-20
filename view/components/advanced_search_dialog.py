@@ -53,7 +53,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         title_label = ttk.Label(
             main_frame,
             text="🔍 Advanced Search",
-            font=("Segoe UI", 16, "bold")
+            font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(pady=(0, 20))
 
@@ -238,7 +238,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         quick_frame = ttk.Frame(range_frame)
         quick_frame.pack(fill="x", pady=(0, 10))
 
-        ttk.Label(quick_frame, text="Quick Ranges:", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Label(quick_frame, text="Quick Ranges:", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
 
         quick_buttons_frame = ttk.Frame(quick_frame)
         quick_buttons_frame.pack(fill="x", pady=5)
@@ -265,7 +265,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         custom_frame = ttk.Frame(range_frame)
         custom_frame.pack(fill="x", pady=10)
 
-        ttk.Label(custom_frame, text="Custom Range:", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Label(custom_frame, text="Custom Range:", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
 
         dates_frame = ttk.Frame(custom_frame)
         dates_frame.pack(fill="x", pady=5)
@@ -350,7 +350,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         fields_frame = ttk.Labelframe(advanced_frame, text="Field-Specific Search", padding=10)
         fields_frame.pack(fill="both", expand=True)
 
-        ttk.Label(fields_frame, text="Search specific fields:", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        ttk.Label(fields_frame, text="Search specific fields:", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
 
         # Create field search entries
         self.field_searches = {}

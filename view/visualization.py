@@ -30,7 +30,7 @@ class VisualizationManager:
         }
         
         # Set Matplotlib style to match application
-        plt.rcParams['font.family'] = 'Segoe UI'
+        plt.rcParams['font.family'] = 'sans-serif'
         plt.rcParams['font.size'] = 10
         plt.rcParams['axes.labelsize'] = 11
         plt.rcParams['axes.titlesize'] = 14

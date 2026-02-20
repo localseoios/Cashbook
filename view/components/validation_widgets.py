@@ -45,7 +45,7 @@ class ValidatedEntry(ttk.Frame):
         self.error_label = ttk.Label(
             self,
             textvariable=self.error_var,
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground="red",
             wraplength=400
         )
@@ -55,7 +55,7 @@ class ValidatedEntry(ttk.Frame):
         self.success_label = ttk.Label(
             self,
             text="✓",
-            font=("Segoe UI", 10),
+            font=("TkDefaultFont", 10),
             foreground="green"
         )
         # Don't pack initially
@@ -183,7 +183,7 @@ class ValidatedCombobox(ttk.Frame):
         self.error_label = ttk.Label(
             self,
             textvariable=self.error_var,
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             foreground="red",
             wraplength=400
         )
@@ -253,7 +253,7 @@ class ValidatedForm(ttk.Frame):
             self.form_errors_frame,
             height=3,
             wrap="word",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             state="disabled"
         )
         self.form_errors_text.pack(fill="both", expand=True)
@@ -396,7 +396,7 @@ class ValidationSummaryWidget(ttk.Frame):
         status_label = ttk.Label(
             header_frame,
             textvariable=self.status_var,
-            font=("Segoe UI", 10, "bold")
+            font=("TkDefaultFont", 10, "bold")
         )
         status_label.pack(side="left")
 
@@ -405,7 +405,7 @@ class ValidationSummaryWidget(ttk.Frame):
         status_icon = ttk.Label(
             header_frame,
             textvariable=self.status_icon_var,
-            font=("Segoe UI", 12)
+            font=("TkDefaultFont", 12)
         )
         status_icon.pack(side="right")
 
@@ -415,7 +415,7 @@ class ValidationSummaryWidget(ttk.Frame):
             self.details_frame,
             height=5,
             wrap="word",
-            font=("Segoe UI", 9),
+            font=("TkDefaultFont", 9),
             state="disabled"
         )
         self.details_text.pack(fill="both", expand=True)
