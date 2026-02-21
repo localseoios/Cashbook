@@ -167,7 +167,10 @@ class NewCategoryDialog(tk.Toplevel):
         self.destroy()
 
 
-class CategorizationSuggestionDialog:
+from utils.autocomplete_mixin import CategoryAutocompleteMixin
+
+
+class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
     """
     User-friendly dialog for transaction categorization suggestions.
     Redesigned with improved UX: table-based layout, better category selection,
@@ -652,23 +655,19 @@ class CategorizationSuggestionDialog:
         # Category label
         ttk.Label(row_frame, text="Category:", font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
-        # Category combobox with grouped categories
-        self.category_combo = ttk.Combobox(
+        # Category entry with autocomplete popup
+        self.category_combo = ttk.Entry(
             row_frame,
             textvariable=self.selected_category,
-            values=self._cached_categories_flat,
             width=40,
             font=("TkDefaultFont", 10)
         )
         self.category_combo.pack(side="left", padx=(10, 0))
 
-        # Store search state
-        self._category_search_text = ""
-
         # Bind events for type-ahead search
         self.category_combo.bind('<KeyRelease>', self._on_category_keypress)
-        self.category_combo.bind('<FocusIn>', self._on_category_focus)
-        self.category_combo.bind('<<ComboboxSelected>>', self._on_category_selected)
+        self.category_combo.bind('<Up>', self._on_category_arrow)
+        self.category_combo.bind('<Down>', self._on_category_arrow)
         self.category_combo.bind('<Return>', self._on_category_enter)
 
         # New category button
@@ -697,155 +696,31 @@ class CategorizationSuggestionDialog:
 
     def _on_category_keypress(self, event):
         """Handle keyboard input for category search with fuzzy matching"""
-        # Ignore special keys
-        if event.keysym in ('Up', 'Down', 'Left', 'Right', 'Return', 'Tab', 'Escape',
-                            'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
-            return
-
-        # For BackSpace/Delete, the widget text is updated only after the key is fully
-        # processed, so defer capture to ensure we read the post-deletion text.
-        if event.keysym in ('BackSpace', 'Delete'):
-            def _capture_and_filter():
-                try:
-                    t = self.category_combo.get()
-                    cp = self.category_combo.index(tk.INSERT)
-                except Exception:
-                    t = ""
-                    cp = 0
-                self._last_typed_category_text = t
-                self._last_typed_cursor_pos = cp
-                self._filter_categories_by_text()
-            self.dialog.after(10, _capture_and_filter)
-            return
-
-        # For all other printable keys, capture the widget text immediately
-        # BEFORE the after() delay so the dropdown cannot overwrite _last_typed_category_text.
-        # At KeyRelease time the new character is already present in the widget.
-        try:
-            typed = self.category_combo.get()
-            cursor_pos = self.category_combo.index(tk.INSERT)
-        except Exception:
-            typed = self.selected_category.get()
-            cursor_pos = len(typed)
-
-        self._last_typed_category_text = typed
-        self._last_typed_cursor_pos = cursor_pos
-        self.dialog.after(10, self._filter_categories_by_text)
+        self.autocomplete_keypress(event, self.category_combo, self._filter_categories_by_text)
 
     def _filter_categories_by_text(self):
         """Filter categories based on typed text using fuzzy matching"""
         try:
-            # Always use the tracked typed text — never call widget.get() here because
-            # the dropdown may have replaced the entry field with a highlighted item name.
-            raw_typed = getattr(self, '_last_typed_category_text', '')
-            typed_text = raw_typed.strip().lower()
-            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
+            typed_text = self.category_combo.get()
+        except Exception:
+            typed_text = self.selected_category.get()
+        self.filter_and_show(typed_text, self._cached_categories_selectable,
+                             self.category_combo, self.selected_category)
 
-            if not typed_text:
-                # Reset to full grouped list
-                self.category_combo['values'] = self._cached_categories_flat
-                # Restore empty typed text so the entry stays blank
-                try:
-                    if self.category_combo.winfo_exists():
-                        self.category_combo.set(raw_typed)
-                except Exception:
-                    pass
-                return
-
-            # Use fuzzy matching with scoring
-            scored_matches = []
-            for cat in self._cached_categories_selectable:
-                score = self._fuzzy_match_score(typed_text, cat.lower())
-                if score > 0:
-                    scored_matches.append((cat, score))
-
-            # Sort by score (highest first)
-            scored_matches.sort(key=lambda x: x[1], reverse=True)
-
-            # Extract category names
-            matching = [cat for cat, score in scored_matches]
-
-            if matching:
-                self.category_combo['values'] = matching
-            else:
-                # No matches, show all
-                self.category_combo['values'] = self._cached_categories_flat
-
-            # Always restore the user's actual typed text and cursor position
-            # after updating values, because setting ['values'] can reset the entry.
-            try:
-                if self.category_combo.winfo_exists():
-                    self.category_combo.set(raw_typed)
-                    self.category_combo.icursor(cursor_pos if cursor_pos is not None else len(raw_typed))
-            except Exception:
-                pass
-
-        except Exception as e:
-            print(f"Error filtering categories: {e}")
-
-    def _fuzzy_match_score(self, query: str, target: str) -> int:
-        """
-        Calculate fuzzy match score between query and target string.
-        Higher score = better match.
-        """
-        # Exact match
-        if query == target:
-            return 1000
-
-        # Starts with query
-        if target.startswith(query):
-            return 500 + len(query) * 10
-
-        # Contains query as substring
-        if query in target:
-            # Earlier position is better
-            pos = target.find(query)
-            return 300 - pos + len(query) * 5
-
-        # Word boundary match (query matches start of a word)
-        words = target.split()
-        for i, word in enumerate(words):
-            if word.startswith(query):
-                return 200 - i * 10 + len(query) * 3
-
-        # Character sequence match (all chars appear in order)
-        query_idx = 0
-        for char in target:
-            if query_idx < len(query) and char == query[query_idx]:
-                query_idx += 1
-        if query_idx == len(query):
-            return 100 + len(query) * 2
-
-        return 0
-
-    def _on_category_focus(self, event):
-        """Reset category list when focused"""
-        self.category_combo['values'] = self._cached_categories_flat
-
-    def _on_category_selected(self, event=None):
-        """Handle category selection from dropdown"""
-        selected = self.category_combo.get()
-        # Ignore header selections
-        if selected.startswith("-- ") and selected.endswith(" --"):
-            self.category_combo.set("")
-            return
+    def _on_category_arrow(self, event):
+        """Handle arrow key navigation in category autocomplete popup"""
+        return self.autocomplete_arrow(event, self.category_combo, self.selected_category)
 
     def _on_category_enter(self, event=None):
         """Handle Enter key in category field"""
-        selected = self.category_combo.get().strip()
-        if selected and selected in self._cached_categories_selectable:
-            # Valid category selected, apply categorization
-            self.apply_categorization()
-        elif not selected:
-            # Empty, show dropdown
-            self.category_combo.event_generate('<Button-1>')
-        else:
-            # Check if partial match exists
-            values = self.category_combo['values']
-            if values and len(values) > 0:
-                first_match = values[0]
-                if first_match and not first_match.startswith("-- "):
-                    self.category_combo.set(first_match)
+        def _on_select(value):
+            if value and value.strip() and value.strip() in self._cached_categories_selectable:
+                self.apply_categorization()
+
+        return self.autocomplete_enter(
+            event, self._cached_categories_selectable,
+            self.category_combo, self.selected_category, on_select=_on_select,
+        )
 
     def _add_new_category(self):
         """Add a new category using proper dialog with name, type, and GST"""
@@ -869,9 +744,6 @@ class CategorizationSuggestionDialog:
 
                 # Rebuild grouped cache with new category
                 self._build_grouped_category_cache()
-
-                # Update combobox
-                self.category_combo['values'] = self._cached_categories_flat
 
                 # Select the new category
                 self.selected_category.set(category_name)

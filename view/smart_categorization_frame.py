@@ -8,11 +8,12 @@ from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from utils.responsive_utils import ResponsiveFrame
+from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from model.category import Category
 from model.transaction import TransactionManager
 
 
-class SmartCategorizationFrame(ResponsiveFrame):
+class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
     """Frame for categorizing all similarity groups"""
 
     def __init__(self, parent, groups, db_path, company_name, close_callback, refresh_callback=None):
@@ -135,38 +136,13 @@ class SmartCategorizationFrame(ResponsiveFrame):
                 0,
                 5))
 
-        # Use tkinter Combobox for white background (ttkbootstrap doesn't support bg color)
-        from tkinter import ttk as tk_ttk
-
         self.category_var = tk.StringVar()
-        self.category_combo = tk_ttk.Combobox(
+        self.category_combo = ttk.Entry(
             right_frame,
             textvariable=self.category_var,
-            state="normal",  # Allow typing for search
             width=28
         )
         self.category_combo.pack(fill="x", pady=(0, 20))
-
-        # Force white background on combobox entry and dropdown
-        try:
-            # Configure the combobox style for white background
-            combo_style = ttk.Style()
-            combo_style.map('TCombobox',
-                            fieldbackground=[('readonly', 'white'), ('!readonly', 'white')],
-                            background=[('readonly', 'white'), ('!readonly', 'white')],
-                            foreground=[('readonly', 'black'), ('!readonly', 'black')]
-                            )
-
-            # Access the dropdown listbox and set white background
-            self.category_combo.option_add('*TCombobox*Listbox.background', 'white')
-            self.category_combo.option_add('*TCombobox*Listbox.foreground', 'black')
-            self.category_combo.option_add('*TCombobox*Listbox.selectBackground', '#0078d7')
-            self.category_combo.option_add('*TCombobox*Listbox.selectForeground', 'white')
-
-            # Force update
-            self.update_idletasks()
-        except Exception as e:
-            print(f"Warning: Could not set combobox colors: {e}")
 
         # Bind events for category search and filtering
         self.category_combo.bind("<KeyRelease>", self._on_category_keypress)
@@ -176,9 +152,6 @@ class SmartCategorizationFrame(ResponsiveFrame):
 
         # Load grouped categories
         self.load_categories()
-
-        # Apply white background to dropdown after loading (must be done after pack)
-        self.after(100, self._configure_combobox_colors)
 
         # Create rule checkbox
         self.create_rule_var = tk.BooleanVar(value=True)
@@ -229,40 +202,8 @@ class SmartCategorizationFrame(ResponsiveFrame):
         self.stats_label.pack()
 
     def load_categories(self):
-        """Load categories into combobox with grouping"""
+        """Load categories into cache for autocomplete"""
         self._build_grouped_category_cache()
-
-        # Set values to flat list with headers
-        self.category_combo['values'] = self._cached_categories_flat
-
-    def _configure_combobox_colors(self):
-        """Configure combobox dropdown listbox to have white background"""
-        try:
-            # Get the popdown listbox widget
-            # The combobox creates a toplevel with a listbox inside
-            popdown = self.category_combo.tk.eval(f'ttk::combobox::PopdownWindow {self.category_combo}')
-            if popdown:
-                # Configure the listbox inside the popdown
-                listbox = f'{popdown}.f.l'
-                self.category_combo.tk.call(listbox, 'configure',
-                                            '-background', 'white',
-                                            '-foreground', 'black',
-                                            '-selectbackground', '#0078d7',
-                                            '-selectforeground', 'white'
-                                            )
-        except Exception as e:
-            # Fallback: try to access children directly
-            try:
-                for child in self.category_combo.winfo_children():
-                    if 'Listbox' in str(child):
-                        child.configure(
-                            background='white',
-                            foreground='black',
-                            selectbackground='#0078d7',
-                            selectforeground='white'
-                        )
-            except Exception as e2:
-                print(f"Could not configure combobox colors: {e}, {e2}")
 
     def _build_grouped_category_cache(self):
         """Build category cache grouped by type (Income, Expense, Balance Sheet)"""
@@ -354,7 +295,7 @@ class SmartCategorizationFrame(ResponsiveFrame):
 
         # Reset category selection for new group
         self.category_var.set("")
-        self.category_combo['values'] = self._cached_categories_flat
+        self.hide_autocomplete()
 
         # Focus the combobox for immediate typing
         self.after(100, lambda: self.category_combo.focus_set())
@@ -441,222 +382,25 @@ class SmartCategorizationFrame(ResponsiveFrame):
 
     def _on_category_keypress(self, event):
         """Handle keyboard input for category search/filter"""
-        try:
-            # Ignore special keys
-            if event.keysym in ('Return', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Tab',
-                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
-                return
-
-            # For BackSpace/Delete, the widget text is updated only after the key is fully
-            # processed, so defer capture to ensure we read the post-deletion text.
-            if event.keysym in ('BackSpace', 'Delete'):
-                def _capture_and_filter():
-                    try:
-                        t = self.category_combo.get()
-                        cp = self.category_combo.index(tk.INSERT)
-                    except Exception:
-                        t = self.category_var.get()
-                        cp = len(t)
-                    self._last_typed_category_text = t
-                    self._last_typed_cursor_pos = cp
-                    self._filter_categories_by_text()
-                self.after(10, _capture_and_filter)
-                return
-
-            # For all other printable keys, capture the widget text immediately
-            # BEFORE the after() delay so the dropdown cannot overwrite _last_typed_category_text.
-            # At KeyRelease time the new character is already in the widget.
-            try:
-                typed = self.category_combo.get()
-                cursor_pos = self.category_combo.index(tk.INSERT)
-            except Exception:
-                typed = self.category_var.get()
-                cursor_pos = len(typed)
-
-            self._last_typed_category_text = typed
-            self._last_typed_cursor_pos = cursor_pos
-            self.after(10, self._filter_categories_by_text)
-
-        except Exception as e:
-            print(f"Error in category keypress: {e}")
+        self.autocomplete_keypress(event, self.category_combo, self._filter_categories_by_text)
 
     def _filter_categories_by_text(self):
-        """Filter categories based on current text in combobox using fuzzy matching"""
+        """Filter categories based on current text using fuzzy matching"""
         try:
-            # Always use the tracked typed text — never call widget.get() here because
-            # the dropdown may have replaced the entry field with a highlighted item name.
-            raw_typed = getattr(self, '_last_typed_category_text', '')
-            typed_text = raw_typed.strip().lower()
-            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
-
-            if not typed_text:
-                # Reset to full list with headers
-                self.category_combo['values'] = self._cached_categories_flat
-                # Restore empty typed text so the entry stays blank
-                try:
-                    if self.category_combo.winfo_exists():
-                        self.category_combo.set(raw_typed)
-                except Exception:
-                    pass
-                return
-
-            # Use fuzzy matching with scoring
-            scored_matches = []
-
-            for cat in self._cached_categories_selectable:
-                score = self._fuzzy_match_score(typed_text, cat.lower())
-                if score > 0:
-                    scored_matches.append((cat, score))
-
-            # Sort by score (highest first)
-            scored_matches.sort(key=lambda x: x[1], reverse=True)
-
-            # Extract just the category names
-            filtered = [cat for cat, score in scored_matches]
-
-            # Update combobox values (no headers when filtering)
-            self.category_combo['values'] = filtered if filtered else ["No matches"]
-
-            # Always restore the user's actual typed text and cursor position
-            # after updating values, because setting ['values'] can reset the entry.
-            try:
-                if self.category_combo.winfo_exists():
-                    self.category_combo.set(raw_typed)
-                    self.category_combo.icursor(cursor_pos if cursor_pos is not None else len(raw_typed))
-            except Exception:
-                pass
-
-        except Exception as e:
-            print(f"Error filtering categories: {e}")
-
-    def _fuzzy_match_score(self, query: str, target: str) -> int:
-        """
-        Calculate fuzzy match score between query and target string.
-        Higher score = better match.
-        """
-        if not query or not target:
-            return 0
-
-        # Exact match
-        if query == target:
-            return 1000
-
-        # Starts with query (prefix match)
-        if target.startswith(query):
-            return 500 + len(query) * 10
-
-        # Contains query as substring
-        if query in target:
-            pos = target.index(query)
-            # Earlier position = higher score
-            return 300 + (100 - min(pos, 100))
-
-        # Fuzzy matching: check if all characters appear in order
-        query_idx = 0
-        target_idx = 0
-        consecutive_bonus = 0
-        last_match_idx = -2
-        word_boundary_bonus = 0
-
-        while query_idx < len(query) and target_idx < len(target):
-            if query[query_idx] == target[target_idx]:
-                # Check for word boundary (start of word)
-                if target_idx == 0 or target[target_idx - 1] in ' -_':
-                    word_boundary_bonus += 20
-
-                # Consecutive character bonus
-                if target_idx == last_match_idx + 1:
-                    consecutive_bonus += 15
-
-                last_match_idx = target_idx
-                query_idx += 1
-            target_idx += 1
-
-        # All query characters found in order
-        if query_idx == len(query):
-            base_score = 100
-            length_bonus = max(0, 50 - (len(target) - len(query)))
-            return base_score + consecutive_bonus + word_boundary_bonus + length_bonus
-
-        return 0
+            typed_text = self.category_combo.get()
+        except Exception:
+            typed_text = self.category_var.get()
+        self.filter_and_show(typed_text, self._cached_categories_selectable,
+                             self.category_combo, self.category_var)
 
     def _on_category_arrow(self, event):
-        """Handle arrow key navigation in category dropdown"""
-        try:
-            current = self.category_var.get()
-            values = list(self.category_combo['values'])
-
-            if not values:
-                return
-
-            # Find current index
-            try:
-                current_idx = values.index(current)
-            except ValueError:
-                current_idx = -1
-
-            # Calculate new index
-            if event.keysym == 'Down':
-                new_idx = current_idx + 1
-                # Skip header lines
-                while new_idx < len(values) and values[new_idx].startswith("──"):
-                    new_idx += 1
-                if new_idx >= len(values):
-                    new_idx = 0
-                    while new_idx < len(values) and values[new_idx].startswith("──"):
-                        new_idx += 1
-            else:  # Up
-                new_idx = current_idx - 1
-                # Skip header lines
-                while new_idx >= 0 and values[new_idx].startswith("──"):
-                    new_idx -= 1
-                if new_idx < 0:
-                    new_idx = len(values) - 1
-                    while new_idx >= 0 and values[new_idx].startswith("──"):
-                        new_idx -= 1
-
-            if 0 <= new_idx < len(values) and not values[new_idx].startswith("──"):
-                self.category_var.set(values[new_idx])
-
-            return "break"  # Prevent default behavior
-
-        except Exception as e:
-            print(f"Error in category arrow navigation: {e}")
+        """Handle arrow key navigation in category autocomplete popup"""
+        return self.autocomplete_arrow(event, self.category_combo, self.category_var)
 
     def _on_category_enter(self, event):
-        """Handle Enter key in category dropdown"""
-        try:
-            selected = self.category_var.get().strip()
-
-            # Don't allow selecting header lines
-            if selected.startswith("──"):
-                return "break"
-
-            # If text was typed, try to find the best matching category
-            if selected and selected not in self._cached_categories_selectable:
-                typed_lower = selected.lower()
-
-                # First try prefix match (starts with)
-                best_match = None
-                for cat in self._cached_categories_selectable:
-                    if cat.lower().startswith(typed_lower):
-                        best_match = cat
-                        break
-
-                # If no prefix match, try contains match
-                if not best_match:
-                    for cat in self._cached_categories_selectable:
-                        if typed_lower in cat.lower():
-                            best_match = cat
-                            break
-
-                if best_match:
-                    self.category_var.set(best_match)
-
-            return "break"
-
-        except Exception as e:
-            print(f"Error in category enter: {e}")
+        """Handle Enter key in category editor"""
+        return self.autocomplete_enter(event, self._cached_categories_selectable,
+                                       self.category_combo, self.category_var)
 
     def _show_transaction_context_menu(self, event):
         """Show context menu for removing transactions from group"""

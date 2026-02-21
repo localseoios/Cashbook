@@ -14,9 +14,10 @@ from view.components.date_picker import DatePicker
 from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedTour
 from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
 from model.application_settings import SettingsManager
+from utils.autocomplete_mixin import CategoryAutocompleteMixin
 
 
-class CompanyFrame(ResponsiveFrame):
+class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
     """Company window as a frame instead of a standalone window"""
 
     def __init__(self, parent, company_name, transaction_manager, close_callback):
@@ -2173,19 +2174,14 @@ class CompanyFrame(ResponsiveFrame):
             self.cancel_inline_edit()
 
     def _create_category_editor(self, current_value, x, y, width, height):
-        """Create and setup category dropdown editor with grouped categories and keyboard search"""
+        """Create and setup category editor with autocomplete popup"""
         try:
             # Get categories from database grouped by type
             if not hasattr(self, '_cached_categories_grouped') or not self._cached_categories_grouped:
                 self._build_grouped_category_cache()
 
-            # Create the combobox widget with improved styling
-            self.edit_widget = ttk.Combobox(
-                self.tree,
-                values=self._cached_categories_flat,
-                state="normal",  # Allow typing for search
-                width=max(20, width // 8)
-            )
+            # Create Entry widget instead of Combobox
+            self.edit_widget = ttk.Entry(self.tree)
 
             # Store full category list for search filtering
             self._category_search_list = self._cached_categories_flat.copy()
@@ -2193,15 +2189,12 @@ class CompanyFrame(ResponsiveFrame):
 
             # Set current value
             if current_value and current_value in self._cached_categories_flat:
-                self.edit_widget.set(current_value)
-            elif self._cached_categories_flat:
-                self.edit_widget.set("")
+                self.edit_widget.insert(0, current_value)
 
             # Position the widget
             self.edit_widget.place(x=x, y=y, width=width, height=height)
 
-            # Event binding for dropdown selection
-            self.edit_widget.bind("<<ComboboxSelected>>", self._on_category_selected)
+            # Event bindings
             self.edit_widget.bind("<Return>", self._on_category_enter)
             self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
             self.edit_widget.bind("<KeyRelease>", self._on_category_keypress)
@@ -2213,7 +2206,7 @@ class CompanyFrame(ResponsiveFrame):
             self.tree.bind("<Button-4>", self._on_tree_scroll_cancel_edit)  # Linux scroll up
             self.tree.bind("<Button-5>", self._on_tree_scroll_cancel_edit)  # Linux scroll down
 
-            # Focus the combobox entry for typing (no auto-open dropdown)
+            # Focus the entry for typing
             self.edit_widget.focus_set()
             self.winfo_toplevel().update_idletasks()
 
@@ -2301,244 +2294,45 @@ class CompanyFrame(ResponsiveFrame):
 
     def _on_category_keypress(self, event):
         """Handle keyboard input for category search/filter"""
-        try:
-            if not self.edit_widget:
-                return
-
-            # Ignore special keys
-            if event.keysym in ('Return', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Tab',
-                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
-                return
-
-            # Capture typed text NOW before dropdown can overwrite it
-            try:
-                typed = self.edit_widget.get()
-                cursor_pos = self.edit_widget.index(tk.INSERT)
-            except Exception:
-                return
-
-            # For BackSpace/Delete, recalculate from widget after keystroke processes
-            if event.keysym in ('BackSpace', 'Delete'):
-                self.after(10, self._capture_and_filter_categories)
-                return
-
-            # Store typed text and schedule filter
-            self._last_typed_category_text = typed
-            self._last_typed_cursor_pos = cursor_pos
-            self.after(10, self._capture_and_filter_categories)
-
-        except Exception as e:
-            print(f"Error in category keypress: {e}")
+        if not self.edit_widget:
+            return
+        self.autocomplete_keypress(event, self.edit_widget, self._capture_and_filter_categories)
 
     def _capture_and_filter_categories(self):
         """Capture current typed text then filter"""
         try:
             if not self.edit_widget:
                 return
-            # Read text directly — for backspace/delete this is the updated value
-            self._last_typed_category_text = self.edit_widget.get()
-            try:
-                self._last_typed_cursor_pos = self.edit_widget.index(tk.INSERT)
-            except Exception:
-                self._last_typed_cursor_pos = len(self._last_typed_category_text)
-            self._filter_categories_by_text()
+            typed_text = self.edit_widget.get()
+            self.filter_and_show(
+                typed_text, self._cached_categories_selectable,
+                self.edit_widget, on_select=lambda v: self.finish_inline_edit(),
+            )
         except Exception as e:
             print(f"Error in capture and filter: {e}")
 
-    def _filter_categories_by_text(self):
-        """Filter categories based on current text in combobox using fuzzy matching"""
-        try:
-            if not self.edit_widget:
-                return
-
-            # Use tracked typed text instead of get() which may return dropdown-highlighted item
-            typed_text = getattr(self, '_last_typed_category_text', '').strip().lower()
-            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
-
-            if not typed_text:
-                # Reset to full list with headers
-                self.edit_widget['values'] = self._cached_categories_flat
-                return
-
-            # Use fuzzy matching with scoring
-            scored_matches = []
-
-            for cat in self._cached_categories_selectable:
-                score = self._fuzzy_match_score(typed_text, cat.lower())
-                if score > 0:
-                    scored_matches.append((cat, score))
-
-            # Sort by score (highest first)
-            scored_matches.sort(key=lambda x: x[1], reverse=True)
-
-            # Extract just the category names
-            matching = [cat for cat, score in scored_matches]
-
-            if matching:
-                # Update dropdown values silently (user opens dropdown when they want)
-                self.edit_widget['values'] = matching
-            else:
-                # No matches, show all categories
-                self.edit_widget['values'] = self._cached_categories_flat
-
-            # Restore the typed text and cursor position (dropdown may have overwritten it)
-            try:
-                if self.edit_widget and self.edit_widget.winfo_exists():
-                    raw_typed = getattr(self, '_last_typed_category_text', '')
-                    self.edit_widget.set(raw_typed)
-                    self.edit_widget.icursor(cursor_pos if cursor_pos is not None else len(raw_typed))
-            except Exception:
-                pass
-
-        except Exception as e:
-            print(f"Error filtering categories: {e}")
-
-    def _fuzzy_match_score(self, query: str, target: str) -> int:
-        """
-        Calculate fuzzy match score between query and target string.
-        Higher score = better match.
-
-        Scoring:
-        - Exact match: 1000
-        - Starts with query: 500 + length bonus
-        - Contains query as substring: 300 + position bonus
-        - All query chars found in order (fuzzy): 100 + consecutive bonus
-        - Word boundary matches get bonus
-        """
-        if not query or not target:
-            return 0
-
-        # Exact match
-        if query == target:
-            return 1000
-
-        # Starts with query (prefix match)
-        if target.startswith(query):
-            return 500 + len(query) * 10
-
-        # Contains query as substring
-        if query in target:
-            pos = target.index(query)
-            # Earlier position = higher score
-            return 300 + (100 - min(pos, 100))
-
-        # Fuzzy matching: check if all characters appear in order
-        query_idx = 0
-        target_idx = 0
-        consecutive_bonus = 0
-        last_match_idx = -2
-        word_boundary_bonus = 0
-
-        while query_idx < len(query) and target_idx < len(target):
-            if query[query_idx] == target[target_idx]:
-                # Check for word boundary (start of word)
-                if target_idx == 0 or target[target_idx - 1] in ' -_':
-                    word_boundary_bonus += 20
-
-                # Consecutive character bonus
-                if target_idx == last_match_idx + 1:
-                    consecutive_bonus += 15
-
-                last_match_idx = target_idx
-                query_idx += 1
-            target_idx += 1
-
-        # All query characters found in order
-        if query_idx == len(query):
-            # Base score for fuzzy match
-            base_score = 100
-            # Bonus for shorter targets (more precise match)
-            length_bonus = max(0, 50 - (len(target) - len(query)))
-            return base_score + consecutive_bonus + word_boundary_bonus + length_bonus
-
-        return 0
-
     def _on_category_arrow(self, event):
-        """Handle arrow key navigation in category dropdown"""
-        try:
-            if not self.edit_widget:
-                return
-
-            current = self.edit_widget.get()
-            values = list(self.edit_widget['values'])
-
-            if not values:
-                return
-
-            # Find current index
-            try:
-                current_idx = values.index(current)
-            except ValueError:
-                current_idx = -1
-
-            # Calculate new index
-            if event.keysym == 'Down':
-                new_idx = current_idx + 1
-                # Skip header lines
-                while new_idx < len(values) and values[new_idx].startswith("──"):
-                    new_idx += 1
-                if new_idx >= len(values):
-                    new_idx = 0
-                    while new_idx < len(values) and values[new_idx].startswith("──"):
-                        new_idx += 1
-            else:  # Up
-                new_idx = current_idx - 1
-                # Skip header lines
-                while new_idx >= 0 and values[new_idx].startswith("──"):
-                    new_idx -= 1
-                if new_idx < 0:
-                    new_idx = len(values) - 1
-                    while new_idx >= 0 and values[new_idx].startswith("──"):
-                        new_idx -= 1
-
-            if 0 <= new_idx < len(values) and not values[new_idx].startswith("──"):
-                self.edit_widget.set(values[new_idx])
-
-            return "break"  # Prevent default behavior
-
-        except Exception as e:
-            print(f"Error in category arrow navigation: {e}")
+        """Handle arrow key navigation in category autocomplete popup"""
+        if not self.edit_widget:
+            return
+        return self.autocomplete_arrow(event, self.edit_widget)
 
     def _on_category_enter(self, event):
-        """Handle Enter key in category dropdown"""
+        """Handle Enter key in category editor"""
         try:
             if not self.edit_widget:
                 return
 
-            selected = self.edit_widget.get().strip()
-
-            # Don't allow selecting header lines
-            if selected.startswith("──"):
-                return "break"
-
-            # If text was typed, try to find the best matching category
-            if selected and selected not in self._cached_categories_selectable:
-                typed_lower = selected.lower()
-
-                # First try prefix match (starts with)
-                best_match = None
-                for cat in self._cached_categories_selectable:
-                    if cat.lower().startswith(typed_lower):
-                        best_match = cat
-                        break
-
-                # If no prefix match, try contains match
-                if not best_match:
-                    for cat in self._cached_categories_selectable:
-                        if typed_lower in cat.lower():
-                            best_match = cat
-                            break
-
-                if best_match:
-                    self.edit_widget.set(best_match)
+            def _on_enter_select(value):
+                if value and value.strip():
+                    self.finish_inline_edit()
                 else:
-                    # No match found, cancel
                     self.cancel_inline_edit()
-                    return "break"
 
-            self.finish_inline_edit()
-            return "break"
-
+            return self.autocomplete_enter(
+                event, self._cached_categories_selectable,
+                self.edit_widget, on_select=_on_enter_select,
+            )
         except Exception as e:
             print(f"Error in category enter: {e}")
             self.cancel_inline_edit()
@@ -2577,23 +2371,8 @@ class CompanyFrame(ResponsiveFrame):
             self.cancel_inline_edit()
 
     def _on_category_selected(self, event=None):
-        """Handle category selection from dropdown"""
-        try:
-            if not self.edit_widget:
-                return
-
-            selected = self.edit_widget.get().strip()
-
-            # Don't allow selecting header lines
-            if selected.startswith("──"):
-                # Reset to previous value or empty
-                self.edit_widget.set("")
-                return
-
-            self.finish_inline_edit()
-        except Exception as e:
-            print(f"Error handling category selection: {e}")
-            self.cancel_inline_edit()
+        """Legacy handler — no longer used with Entry-based editor"""
+        pass
 
     def finish_inline_edit(self):
         """Finish inline editing and save changes - enhanced with robust error handling"""
@@ -2703,6 +2482,12 @@ class CompanyFrame(ResponsiveFrame):
     def cancel_inline_edit(self):
         """Cancel inline editing with robust cleanup to prevent recursion and errors"""
         try:
+            # Close autocomplete popup first
+            self.hide_autocomplete()
+
+            # Clear arrow navigation state
+            self._ac_arrow_original = None
+
             # Reset continuous categorization mode on cancel
             self._continuous_categorization_mode = False
 
@@ -2860,7 +2645,7 @@ class CompanyFrame(ResponsiveFrame):
             print(f"Error triggering category edit: {e}")
 
     def _create_category_editor_no_dropdown(self, current_value, x, y, width, height):
-        """Create category editor focused for typing, without auto-opening dropdown"""
+        """Create category editor focused for typing, with autocomplete popup"""
         try:
             # Cancel any existing edit
             if self.edit_widget is not None:
@@ -2870,26 +2655,20 @@ class CompanyFrame(ResponsiveFrame):
             if not hasattr(self, '_cached_categories_grouped') or not self._cached_categories_grouped:
                 self._build_grouped_category_cache()
 
-            # Create the combobox widget
-            self.edit_widget = ttk.Combobox(
-                self.tree,
-                values=self._cached_categories_flat,
-                state="normal",
-                width=max(20, width // 8)
-            )
+            # Create Entry widget instead of Combobox
+            self.edit_widget = ttk.Entry(self.tree)
 
             # Store full category list for search filtering
             self._category_search_list = self._cached_categories_flat.copy()
             self._category_search_text = ""
 
             # Start empty for typing
-            self.edit_widget.set("")
+            self.edit_widget.insert(0, "")
 
             # Position the widget
             self.edit_widget.place(x=x, y=y, width=width, height=height)
 
-            # Event binding
-            self.edit_widget.bind("<<ComboboxSelected>>", self._on_category_selected)
+            # Event bindings
             self.edit_widget.bind("<Return>", self._on_category_enter)
             self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
             self.edit_widget.bind("<KeyRelease>", self._on_category_keypress)
@@ -2901,7 +2680,7 @@ class CompanyFrame(ResponsiveFrame):
             self.tree.bind("<Button-4>", self._on_tree_scroll_cancel_edit)
             self.tree.bind("<Button-5>", self._on_tree_scroll_cancel_edit)
 
-            # Focus the combobox entry (NO dropdown auto-open)
+            # Focus the entry for typing
             self.edit_widget.focus_set()
 
         except Exception as e:

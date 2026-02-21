@@ -6,9 +6,10 @@ from datetime import datetime
 
 from model.category import Category
 from model.account import Account
+from utils.autocomplete_mixin import CategoryAutocompleteMixin
 
 
-class ImprovedTransactionDialog:
+class ImprovedTransactionDialog(CategoryAutocompleteMixin):
     """
     Improved transaction dialog that matches the system perfectly.
     Supports both Add and Edit modes with auto-categorization integration.
@@ -185,10 +186,9 @@ class ImprovedTransactionDialog:
         category_frame.grid(row=row, column=1, columnspan=2, sticky="ew", pady=(0, 10))
         category_frame.columnconfigure(0, weight=1)
 
-        self.category_combo = ttk.Combobox(
+        self.category_combo = ttk.Entry(
             category_frame,
             textvariable=self.category_var,
-            state="normal",
             width=30,
             font=("TkDefaultFont", 10)
         )
@@ -196,7 +196,9 @@ class ImprovedTransactionDialog:
 
         # Bind events for case-insensitive search
         self.category_combo.bind('<KeyRelease>', self._on_category_keyrelease)
-        self.category_combo.bind('<Button-1>', lambda e: self._on_category_dropdown_click())
+        self.category_combo.bind('<Up>', self._on_category_arrow)
+        self.category_combo.bind('<Down>', self._on_category_arrow)
+        self.category_combo.bind('<Return>', self._on_category_enter)
 
         # Add category hint
         ttk.Label(form_frame, text="(Optional - can be auto-assigned)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -452,7 +454,7 @@ class ImprovedTransactionDialog:
             print(f"Error on type change: {e}")
 
     def _update_category_list_by_type(self, transaction_type):
-        """Update category list based on transaction type"""
+        """Update available categories cache based on transaction type"""
         try:
             categories = self.category_model.get_all_categories()
 
@@ -463,139 +465,53 @@ class ImprovedTransactionDialog:
                     filtered_categories.append(cat['name'])
 
             filtered_categories.sort()
-            self.category_combo['values'] = filtered_categories
+            self._available_categories = filtered_categories
+            self.hide_autocomplete()
         except Exception as e:
             print(f"Error updating category list: {e}")
 
     def _on_category_keyrelease(self, event):
-        """Handle keyboard input for category search — tracks typed text"""
-        try:
-            # Ignore special keys
-            if event.keysym in ('Up', 'Down', 'Left', 'Right', 'Return', 'Tab', 'Escape',
-                                'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
-                return
-
-            # For BackSpace/Delete, the widget text is updated only after the key is fully
-            # processed, so defer capture to ensure we read the post-deletion text.
-            if event.keysym in ('BackSpace', 'Delete'):
-                def _capture_and_search():
-                    try:
-                        t = self.category_combo.get()
-                        cp = self.category_combo.index(tk.INSERT)
-                    except Exception:
-                        t = ""
-                        cp = 0
-                    self._last_typed_category_text = t
-                    self._last_typed_cursor_pos = cp
-                    self._on_category_search()
-                self.dialog.after(10, _capture_and_search)
-                return
-
-            # For all other printable keys, capture the widget text immediately
-            # BEFORE the after() delay so the dropdown cannot overwrite _last_typed_category_text.
-            # At KeyRelease time the new character is already present in the widget.
-            try:
-                typed = self.category_combo.get()
-                cursor_pos = self.category_combo.index(tk.INSERT)
-            except Exception:
-                typed = self.category_var.get()
-                cursor_pos = len(typed)
-
-            self._last_typed_category_text = typed
-            self._last_typed_cursor_pos = cursor_pos
-            self.dialog.after(10, self._on_category_search)
-        except Exception as e:
-            print(f"Error in category keyrelease: {e}")
+        """Handle keyboard input for category search"""
+        self.autocomplete_keypress(event, self.category_combo, self._on_category_search)
 
     def _on_category_search(self):
-        """Handle category search with case-insensitive matching"""
+        """Handle category search with fuzzy matching"""
         try:
-            # Always use the tracked typed text — never call widget.get() here because
-            # the dropdown may have replaced the entry field with a highlighted item name.
-            raw_typed = getattr(self, '_last_typed_category_text', None)
-            if raw_typed is None:
-                # _last_typed_category_text not yet set; fall back to widget value
-                raw_typed = self.category_combo.get()
-            search_text = raw_typed.strip()
-            cursor_pos = getattr(self, '_last_typed_cursor_pos', None)
-            transaction_type = self.type_var.get()
+            try:
+                search_text = self.category_combo.get()
+            except Exception:
+                search_text = self.category_var.get()
 
-            # Get all categories
-            categories = self.category_model.get_all_categories()
+            available_categories = getattr(self, '_available_categories', None)
+            if available_categories is None:
+                transaction_type = self.type_var.get()
+                categories = self.category_model.get_all_categories()
+                if transaction_type:
+                    available_categories = [cat['name'] for cat in categories
+                                            if cat['type'].lower() == transaction_type.lower()]
+                else:
+                    available_categories = [cat['name'] for cat in categories]
+                available_categories.sort()
 
-            # Filter by type if type is selected
-            available_categories = []
-            if transaction_type:
-                for cat in categories:
-                    if cat['type'].lower() == transaction_type.lower():
-                        available_categories.append(cat['name'])
-            else:
-                available_categories = [cat['name'] for cat in categories]
-
-            if not search_text:
-                self.category_combo['values'] = sorted(available_categories)
-                # Restore empty typed text so the entry stays blank
-                try:
-                    if self.category_combo.winfo_exists():
-                        self.category_combo.set(raw_typed)
-                except Exception:
-                    pass
-            else:
-                # Case-insensitive search with three levels
-                search_lower = search_text.lower()
-                filtered = []
-
-                # First: Exact matches (case-insensitive)
-                for cat in available_categories:
-                    if cat.lower() == search_lower:
-                        filtered.append(cat)
-
-                # Second: Starts with matches
-                for cat in available_categories:
-                    if cat.lower().startswith(search_lower) and cat not in filtered:
-                        filtered.append(cat)
-
-                # Third: Contains matches
-                for cat in available_categories:
-                    if search_lower in cat.lower() and cat not in filtered:
-                        filtered.append(cat)
-
-                self.category_combo['values'] = filtered
-
-                # Auto-select if only one match
-                if len(filtered) == 1:
-                    self.category_combo.set(filtered[0])
-                    return  # Don't restore typed text on auto-select
-
-                # Always restore the user's actual typed text and cursor position
-                # after updating values, because setting ['values'] can reset the entry.
-                try:
-                    if self.category_combo.winfo_exists():
-                        self.category_combo.set(raw_typed)
-                        self.category_combo.icursor(cursor_pos if cursor_pos is not None else len(raw_typed))
-                except Exception:
-                    pass
+            self.filter_and_show(search_text, available_categories,
+                                 self.category_combo, self.category_var)
         except Exception as e:
             print(f"Error in category search: {e}")
 
-    def _on_category_dropdown_click(self):
-        """Handle category dropdown click to show filtered categories"""
-        try:
-            transaction_type = self.type_var.get()
-            categories = self.category_model.get_all_categories()
+    def _on_category_arrow(self, event):
+        """Handle arrow key navigation in category autocomplete popup"""
+        return self.autocomplete_arrow(event, self.category_combo, self.category_var)
 
-            # Filter by type if type is selected
-            if transaction_type:
-                filtered_categories = []
-                for cat in categories:
-                    if cat['type'].lower() == transaction_type.lower():
-                        filtered_categories.append(cat['name'])
-                self.category_combo['values'] = sorted(filtered_categories)
-            else:
-                all_categories = sorted([cat['name'] for cat in categories])
-                self.category_combo['values'] = all_categories
-        except Exception as e:
-            print(f"Error in category dropdown click: {e}")
+    def _on_category_enter(self, event):
+        """Handle Enter key in category field"""
+        # No selectable_list needed — just accept popup selection or hide
+        available = getattr(self, '_available_categories', [])
+        return self.autocomplete_enter(event, available,
+                                       self.category_combo, self.category_var)
+
+    def _on_category_dropdown_click(self):
+        """Legacy handler — no longer used with Entry-based editor"""
+        pass
 
     def cancel(self):
         """Cancel the dialog"""

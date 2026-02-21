@@ -7,9 +7,10 @@ from datetime import datetime, date
 from model.split_transaction import SplitTransaction
 from model.account import Account
 from model.category import Category
+from utils.autocomplete_mixin import CategoryAutocompleteMixin
 
 
-class SimpleSplitDialog:
+class SimpleSplitDialog(CategoryAutocompleteMixin):
     """
     Simple split transaction dialog matching the reference image
     Uses the same table format as the company frame transaction table
@@ -382,125 +383,38 @@ class SimpleSplitDialog:
             self._cached_categories_selectable = ["Uncategorized"]
             self._cached_categories_grouped = {}
 
-    def _fuzzy_match_score(self, query: str, target: str) -> int:
-        """
-        Calculate fuzzy match score between query and target string.
-        Higher score = better match.
-        """
-        # Exact match
-        if query == target:
-            return 1000
-
-        # Starts with query
-        if target.startswith(query):
-            return 500 + len(query) * 10
-
-        # Contains query as substring
-        if query in target:
-            # Earlier position is better
-            pos = target.find(query)
-            return 300 - pos + len(query) * 5
-
-        # Word boundary match (query matches start of a word)
-        words = target.split()
-        for i, word in enumerate(words):
-            if word.startswith(query):
-                return 200 - i * 10 + len(query) * 3
-
-        # Character sequence match (all chars appear in order)
-        query_idx = 0
-        for char in target:
-            if query_idx < len(query) and char == query[query_idx]:
-                query_idx += 1
-        if query_idx == len(query):
-            return 100 + len(query) * 2
-
-        return 0
-
-    def _filter_categories_by_text(self, combo_widget, typed_text, cursor_pos=None):
+    def _filter_categories_by_text(self, combo_widget, typed_text):
         """Filter categories based on typed text using fuzzy matching"""
+        # Resolve the StringVar from the entry's textvariable
+        var = None
         try:
-            if not typed_text:
-                # Reset to full grouped list
-                combo_widget['values'] = self._cached_categories_flat
-                return
-
-            typed_lower = typed_text.lower()
-
-            # Use fuzzy matching with scoring
-            scored_matches = []
-            for cat in self._cached_categories_selectable:
-                score = self._fuzzy_match_score(typed_lower, cat.lower())
-                if score > 0:
-                    scored_matches.append((cat, score))
-
-            # Sort by score (highest first)
-            scored_matches.sort(key=lambda x: x[1], reverse=True)
-
-            # Extract category names
-            matching = [cat for cat, score in scored_matches]
-
-            if matching:
-                combo_widget['values'] = matching
-            else:
-                # No matches, show all
-                combo_widget['values'] = self._cached_categories_flat
-
-            # Restore typed text and cursor position (dropdown may have overwritten it)
-            try:
-                if combo_widget.winfo_exists():
-                    combo_widget.set(typed_text)
-                    combo_widget.icursor(cursor_pos if cursor_pos is not None else len(typed_text))
-            except Exception:
-                pass
-
-        except Exception as e:
-            print(f"Error filtering categories: {e}")
+            var_name = combo_widget.cget('textvariable')
+            if var_name:
+                var = combo_widget.tk.globalgetvar(var_name)
+                # We need the actual StringVar object, not the value
+                var = None  # fall back — mixin will use direct entry manipulation
+        except Exception:
+            pass
+        self.filter_and_show(typed_text, self._cached_categories_selectable, combo_widget)
 
     def _on_grouped_category_keypress(self, event, combo_widget):
         """Handle keyboard input for grouped category search with fuzzy matching"""
-        # Ignore special keys
-        if event.keysym in ('Up', 'Down', 'Left', 'Right', 'Return', 'Tab', 'Escape',
-                            'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
-            return
-
-        # Capture typed text NOW before dropdown can overwrite it
-        try:
-            typed = combo_widget.get()
-            cursor_pos = combo_widget.index(tk.INSERT)
-        except Exception:
-            typed = combo_widget.get()
-            cursor_pos = len(typed)
-
-        # For BackSpace/Delete, capture after keystroke processes
-        if event.keysym in ('BackSpace', 'Delete'):
-            def _capture_and_filter():
-                try:
-                    t = combo_widget.get()
-                    cp = combo_widget.index(tk.INSERT) if combo_widget.winfo_exists() else len(t)
-                except Exception:
-                    t = ""
-                    cp = 0
-                self._filter_categories_by_text(combo_widget, t.strip(), cp)
-            self.dialog.after(10, _capture_and_filter)
-            return
-
-        # Store and schedule filter with typed text
         def _do_filter():
-            self._filter_categories_by_text(combo_widget, typed.strip(), cursor_pos)
-        self.dialog.after(10, _do_filter)
+            try:
+                typed = combo_widget.get()
+            except Exception:
+                typed = ""
+            self._filter_categories_by_text(combo_widget, typed.strip())
+        self.autocomplete_keypress(event, combo_widget, _do_filter)
 
-    def _on_grouped_category_selected(self, event, combo_widget, category_var):
-        """Handle category selection from dropdown - ignore headers"""
-        selected = combo_widget.get()
-        # Ignore header selections
-        if selected.startswith("-- ") and selected.endswith(" --"):
-            category_var.set("")
-            return
+    def _on_grouped_category_arrow(self, event, combo_widget, category_var):
+        """Handle arrow key navigation in category autocomplete popup"""
+        return self.autocomplete_arrow(event, combo_widget, category_var)
 
-    def _on_grouped_category_focus(self, combo_widget):
-        """Reset category list when focused"""
-        combo_widget['values'] = self._cached_categories_flat
+    def _on_grouped_category_enter(self, event, combo_widget, category_var):
+        """Handle Enter key in category field"""
+        return self.autocomplete_enter(event, self._cached_categories_selectable,
+                                       combo_widget, category_var)
 
     def load_from_transaction(self):
         """Load data from the original transaction with enhanced validation setup"""
@@ -657,21 +571,16 @@ class SimpleSplitDialog:
         category_frame.grid(row=2, column=1, sticky="ew", pady=(0, 10))
         category_frame.columnconfigure(0, weight=1)
 
-        # Category combobox with grouped categories (Income, Expense, Balance Sheet)
-        category_combo = ttk.Combobox(category_frame, textvariable=category_var,
-                                      values=self._cached_categories_flat, font=("TkDefaultFont", 10),
-                                      width=30, state="normal")
+        # Category entry with autocomplete popup
+        category_combo = ttk.Entry(category_frame, textvariable=category_var,
+                                   font=("TkDefaultFont", 10), width=30)
         category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
 
-        # Bind events for fuzzy search and header ignoring
+        # Bind events for fuzzy search
         category_combo.bind('<KeyRelease>', lambda e: self._on_grouped_category_keypress(e, category_combo))
-        category_combo.bind('<FocusIn>', lambda e: self._on_grouped_category_focus(category_combo))
-        category_combo.bind(
-            '<<ComboboxSelected>>',
-            lambda e: self._on_grouped_category_selected(
-                e,
-                category_combo,
-                category_var))
+        category_combo.bind('<Up>', lambda e: self._on_grouped_category_arrow(e, category_combo, category_var))
+        category_combo.bind('<Down>', lambda e: self._on_grouped_category_arrow(e, category_combo, category_var))
+        category_combo.bind('<Return>', lambda e: self._on_grouped_category_enter(e, category_combo, category_var))
 
         # Category hint
         cat_hint = ttk.Label(category_frame, text="Type to search (grouped by type)",
@@ -869,19 +778,14 @@ class SimpleSplitDialog:
         cat_frame.grid(row=0, column=1, sticky="ew", pady=5, padx=(10, 0))
         cat_frame.columnconfigure(0, weight=1)
 
-        category_combo = ttk.Combobox(cat_frame, textvariable=category_var,
-                                      values=self._cached_categories_flat, width=30)
+        category_combo = ttk.Entry(cat_frame, textvariable=category_var, width=30)
         category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 8))
 
         # Bind events for fuzzy search
         category_combo.bind('<KeyRelease>', lambda e: self._on_grouped_category_keypress(e, category_combo))
-        category_combo.bind('<FocusIn>', lambda e: self._on_grouped_category_focus(category_combo))
-        category_combo.bind(
-            '<<ComboboxSelected>>',
-            lambda e: self._on_grouped_category_selected(
-                e,
-                category_combo,
-                category_var))
+        category_combo.bind('<Up>', lambda e: self._on_grouped_category_arrow(e, category_combo, category_var))
+        category_combo.bind('<Down>', lambda e: self._on_grouped_category_arrow(e, category_combo, category_var))
+        category_combo.bind('<Return>', lambda e: self._on_grouped_category_enter(e, category_combo, category_var))
 
         # New category button
         ttk.Button(cat_frame, text="+ New", width=6,
@@ -1084,80 +988,19 @@ class SimpleSplitDialog:
         self.tree.item(totals_item, tags=('totals',))
 
     def _on_category_search(self, combo_widget, type_var):
-        """Handle category search with case-insensitive matching and type filtering"""
-        try:
-            search_text = combo_widget.get().strip()
-            transaction_type = type_var.get()
-
-            # Get categories based on transaction type
-            if transaction_type == "income":
-                available_categories = self.income_categories
-            elif transaction_type == "expense":
-                available_categories = self.expense_categories
-            else:
-                available_categories = self.all_categories
-
-            if not search_text:
-                # Show all categories of the selected type if search is empty
-                combo_widget['values'] = available_categories
-            else:
-                # Case-insensitive search
-                search_lower = search_text.lower()
-                filtered = []
-
-                # First: Exact matches (case-insensitive)
-                for cat in available_categories:
-                    if cat.lower() == search_lower:
-                        filtered.append(cat)
-
-                # Second: Starts with matches (case-insensitive)
-                for cat in available_categories:
-                    if cat.lower().startswith(search_lower) and cat not in filtered:
-                        filtered.append(cat)
-
-                # Third: Contains matches (case-insensitive)
-                for cat in available_categories:
-                    if search_lower in cat.lower() and cat not in filtered:
-                        filtered.append(cat)
-
-                combo_widget['values'] = filtered
-
-                # Auto-select if only one match
-                if len(filtered) == 1:
-                    combo_widget.set(filtered[0])
-        except Exception as e:
-            print(f"Error in category search: {e}")
+        """Legacy handler — no longer used with Entry-based editor"""
+        pass
 
     def _on_category_dropdown_click(self, combo_widget, type_var):
-        """Handle category dropdown click to show filtered categories"""
-        try:
-            transaction_type = type_var.get()
-
-            # Show categories based on transaction type
-            if transaction_type == "income":
-                combo_widget['values'] = self.income_categories
-            elif transaction_type == "expense":
-                combo_widget['values'] = self.expense_categories
-            else:
-                combo_widget['values'] = self.all_categories
-        except Exception as e:
-            print(f"Error in category dropdown click: {e}")
+        """Legacy handler — no longer used with Entry-based editor"""
+        pass
 
     def _update_category_filter_on_type_change(self, combo_widget, type_var):
         """Update category filter when transaction type is changed"""
         try:
-            transaction_type = type_var.get()
-
             # Clear current selection
-            combo_widget.set("")
-
-            # Update available categories based on type
-            if transaction_type == "income":
-                combo_widget['values'] = self.income_categories
-            elif transaction_type == "expense":
-                combo_widget['values'] = self.expense_categories
-            else:
-                combo_widget['values'] = self.all_categories
+            combo_widget.delete(0, tk.END)
+            self.hide_autocomplete()
 
             # Focus on category field for user convenience
             combo_widget.focus()
