@@ -104,7 +104,7 @@ Cashbook v3.37.0 is a major update focusing on UI/UX professional refinements, c
 
 - `Cashbook.exe` - Main application (single executable)
 - `resources/` - Icons, images, and admin panel assets
-- `*.db` - Database files (users, settings, admin_settings, qif_patterns)
+- `*.db` - Database files (users, settings, qif_patterns)
 - `RELEASE_NOTES_v3.37.0.md` - This file
 - `README.txt` - Quick start guide
 

@@ -103,7 +103,6 @@ jobs:
         REM Copy database files
         copy users.db release\
         if exist settings.db copy settings.db release\
-        if exist admin_settings.db copy admin_settings.db release\
         if exist qif_patterns.db copy qif_patterns.db release\
 
         REM Copy resources folder (icons, images, etc.)

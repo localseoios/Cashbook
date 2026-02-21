@@ -5609,7 +5609,7 @@ class AdminFrame(ResponsiveFrame):
                     print(f"Failed to backup {db_file}: {e}")
 
             # Copy settings files
-            settings_files = ['admin_settings.json', 'app_settings.json', 'user_preferences.json']
+            settings_files = ['app_settings.json', 'user_preferences.json']
             for settings_file in settings_files:
                 if os.path.exists(settings_file):
                     try:
@@ -5657,7 +5657,7 @@ class AdminFrame(ResponsiveFrame):
                     restored += 1
 
             # Restore settings files
-            for settings_file in ['admin_settings.json', 'app_settings.json', 'user_preferences.json']:
+            for settings_file in ['app_settings.json', 'user_preferences.json']:
                 src = os.path.join(backup_path, settings_file)
                 if os.path.exists(src):
                     shutil.copy2(src, settings_file)
@@ -7300,14 +7300,11 @@ class AdminFrame(ResponsiveFrame):
             if hasattr(self, 'backup_location_var') and self.backup_location_var.get():
                 return self.backup_location_var.get()
 
-            # Try to load from admin_settings.json
-            import json
+            # Try to load from settings.db
             try:
-                with open('admin_settings.json', 'r') as f:
-                    settings = json.load(f)
-                    backup_dir = settings.get('backup_location', '')
-                    if backup_dir and os.path.exists(backup_dir):
-                        return backup_dir
+                backup_dir = SettingsManager().get('backup_location', '')
+                if backup_dir and os.path.exists(backup_dir):
+                    return backup_dir
             except Exception:
                 pass
 
@@ -7382,9 +7379,7 @@ class AdminFrame(ResponsiveFrame):
                     if os.path.exists(source_file):
                         zipf.write(source_file, archive_name)
 
-                # Also backup admin settings
-                if os.path.exists("admin_settings.json"):
-                    zipf.write("admin_settings.json", "admin_settings.json")
+                # settings.db is already included in db_files above
 
             print(f"Backup created: {combined_backup_path}")
             return combined_backup_path

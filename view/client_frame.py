@@ -120,8 +120,8 @@ class ClientFrame(ttk.Frame):
 
         # Get all company databases with metadata
         companies_data = []
-        # Exclude system databases: users.db, settings.db, qif_patterns.db, and test files
-        excluded_files = ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']
+        # Exclude system databases and test files
+        excluded_files = ['users.db', 'settings.db', 'qif_patterns.db']
         db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
 
         for db_file in db_files:
