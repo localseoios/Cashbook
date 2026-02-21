@@ -2,10 +2,9 @@ import logging
 import sqlite3
 import json
 from datetime import datetime
-from difflib import SequenceMatcher
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
-from utils.error_handling import DatabaseError, ValidationError, BusinessLogicError
+from utils.error_handling import DatabaseError
 
 logger = logging.getLogger(__name__)
 
@@ -386,233 +385,6 @@ class BankReconciliationSession(BaseModel):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error deleting reconciliation session: {str(e)}")
 
-    def get_reconciliation_summary(self, session_id):
-        """Get a summary of the reconciliation session"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                # Get session details
-                session = self.get_reconciliation_session(session_id)
-                if not session:
-                    return None
-
-                # Get bank statement transaction counts
-                cursor.execute('''
-                    SELECT
-                        COUNT(*) as total_bank_transactions,
-                        COUNT(CASE WHEN match_status = 'matched' THEN 1 END) as matched_bank_transactions,
-                        COUNT(CASE WHEN match_status = 'unmatched' THEN 1 END) as unmatched_bank_transactions
-                    FROM bank_statement_transactions
-                    WHERE reconciliation_session_id = ?
-                ''', (session_id,))
-
-                bank_stats = cursor.fetchone()
-
-                # Get book transaction counts for the period
-                cursor.execute('''
-                    SELECT COUNT(*) as total_book_transactions
-                    FROM transactions
-                    WHERE account_id = ? AND date <= ? AND reconciled = 0
-                ''', (session['account_id'], session['statement_date']))
-
-                book_stats = cursor.fetchone()
-
-                # Get match statistics
-                cursor.execute('''
-                    SELECT
-                        COUNT(*) as total_matches,
-                        AVG(match_confidence) as avg_confidence
-                    FROM reconciliation_matches
-                    WHERE reconciliation_session_id = ?
-                ''', (session_id,))
-
-                match_stats = cursor.fetchone()
-
-                summary = {
-                    'session': session,
-                    'bank_transactions': {
-                        'total': bank_stats[0] if bank_stats else 0,
-                        'matched': bank_stats[1] if bank_stats else 0,
-                        'unmatched': bank_stats[2] if bank_stats else 0
-                    },
-                    'book_transactions': {
-                        'total': book_stats[0] if book_stats else 0
-                    },
-                    'matches': {
-                        'total': match_stats[0] if match_stats else 0,
-                        'avg_confidence': match_stats[1] if match_stats else 0.0
-                    }
-                }
-
-                return summary
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error getting reconciliation summary: {str(e)}")
-
-    # ==================== ADJUSTMENT MANAGEMENT ====================
-
-    def add_adjustment(self, session_id, adjustment_type, description, amount,
-                       date=None, reference=None, create_journal=False, created_by=None):
-        """
-        Add a reconciliation adjustment (bank fee, interest, NSF, etc.)
-
-        Args:
-            session_id: Reconciliation session ID
-            adjustment_type: Type from ADJ_* constants
-            description: Description of the adjustment
-            amount: Adjustment amount (positive for income, negative for expense)
-            date: Adjustment date (defaults to statement date)
-            reference: Optional reference number
-            create_journal: Whether to create a journal entry
-            created_by: User who created the adjustment
-
-        Returns:
-            int: Adjustment ID
-        """
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                # Verify session exists and is not locked
-                session = self.get_reconciliation_session(session_id)
-                if not session:
-                    raise ValueError(f"Session {session_id} not found")
-                if session.get('is_locked'):
-                    raise ValueError("Cannot add adjustments to a locked reconciliation")
-
-                if date is None:
-                    date = session['statement_date']
-
-                cursor.execute('''
-                    INSERT INTO reconciliation_adjustments
-                    (reconciliation_session_id, adjustment_type, description, amount,
-                     date, reference, create_journal_entry, created_by, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (session_id, adjustment_type, description, amount,
-                      date, reference, create_journal, created_by, datetime.now()))
-
-                adjustment_id = cursor.lastrowid
-
-                # Update adjusted book balance
-                self._recalculate_adjusted_balance(cursor, session_id)
-
-                # Log the action
-                self._log_audit(cursor, session_id, 'ADD_ADJUSTMENT',
-                               f"Added {adjustment_type} adjustment: {description} = ${amount:.2f}",
-                               performed_by=created_by)
-
-                conn.commit()
-
-                # Create journal entry if requested
-                if create_journal:
-                    self._create_adjustment_journal_entry(
-                        session_id, adjustment_id, adjustment_type,
-                        description, amount, date, created_by
-                    )
-
-                return adjustment_id
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error adding adjustment: {str(e)}")
-
-    def get_adjustments(self, session_id):
-        """Get all adjustments for a reconciliation session"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                cursor.execute('''
-                    SELECT id, adjustment_type, description, amount, date,
-                           reference, create_journal_entry, journal_entry_id,
-                           created_by, created_at
-                    FROM reconciliation_adjustments
-                    WHERE reconciliation_session_id = ?
-                    ORDER BY date, created_at
-                ''', (session_id,))
-
-                adjustments = []
-                for row in cursor.fetchall():
-                    adjustments.append({
-                        'id': row[0],
-                        'type': row[1],
-                        'description': row[2],
-                        'amount': row[3],
-                        'date': row[4],
-                        'reference': row[5],
-                        'create_journal_entry': row[6],
-                        'journal_entry_id': row[7],
-                        'created_by': row[8],
-                        'created_at': row[9]
-                    })
-
-                return adjustments
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error getting adjustments: {str(e)}")
-
-    def delete_adjustment(self, adjustment_id, deleted_by=None):
-        """Delete an adjustment"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                # Get adjustment info for logging
-                cursor.execute('''
-                    SELECT reconciliation_session_id, description, amount
-                    FROM reconciliation_adjustments WHERE id = ?
-                ''', (adjustment_id,))
-                adj = cursor.fetchone()
-
-                if not adj:
-                    raise ValueError(f"Adjustment {adjustment_id} not found")
-
-                session_id = adj[0]
-
-                # Verify session is not locked
-                session = self.get_reconciliation_session(session_id)
-                if session.get('is_locked'):
-                    raise ValueError("Cannot delete adjustments from a locked reconciliation")
-
-                cursor.execute("DELETE FROM reconciliation_adjustments WHERE id = ?",
-                              (adjustment_id,))
-
-                # Recalculate adjusted balance
-                self._recalculate_adjusted_balance(cursor, session_id)
-
-                # Log the action
-                self._log_audit(cursor, session_id, 'DELETE_ADJUSTMENT',
-                               f"Deleted adjustment: {adj[1]} = ${adj[2]:.2f}",
-                               performed_by=deleted_by)
-
-                conn.commit()
-                return True
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error deleting adjustment: {str(e)}")
-
-    def _recalculate_adjusted_balance(self, cursor, session_id):
-        """Recalculate the adjusted book balance after adjustments"""
-        # Get original book balance
-        cursor.execute(
-            "SELECT book_balance FROM bank_reconciliation_sessions WHERE id = ?",
-            (session_id,)
-        )
-        result = cursor.fetchone()
-        book_balance = result[0] if result else 0.0
-
-        # Sum adjustments
-        cursor.execute('''
-            SELECT COALESCE(SUM(amount), 0)
-            FROM reconciliation_adjustments
-            WHERE reconciliation_session_id = ?
-        ''', (session_id,))
-        adjustments_total = cursor.fetchone()[0]
-
-        adjusted_balance = book_balance + adjustments_total
-
-        cursor.execute('''
-            UPDATE bank_reconciliation_sessions
-            SET adjusted_book_balance = ?
-            WHERE id = ?
-        ''', (adjusted_balance, session_id))
-
     # ==================== CLEARANCE TRACKING ====================
 
     def mark_transaction_cleared(self, transaction_id, session_id, cleared_date=None,
@@ -826,140 +598,6 @@ class BankReconciliationSession(BaseModel):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error unlocking reconciliation: {str(e)}")
 
-    # ==================== REPORTING ====================
-
-    def generate_reconciliation_report(self, session_id):
-        """
-        Generate a formal bank reconciliation report
-
-        Returns a comprehensive report structure for display/printing
-        """
-        try:
-            session = self.get_reconciliation_session(session_id)
-            if not session:
-                raise ValueError(f"Session {session_id} not found")
-
-            adjustments = self.get_adjustments(session_id)
-            cleared = self.get_cleared_items(session_id)
-            outstanding = self.get_outstanding_items(
-                account_id=session['account_id'],
-                as_of_date=session['statement_date']
-            )
-
-            # Separate outstanding by type
-            outstanding_checks = [i for i in outstanding if i['type'] == 'expense']
-            deposits_in_transit = [i for i in outstanding if i['type'] == 'income']
-
-            # Calculate totals
-            total_outstanding_checks = sum(i['amount'] for i in outstanding_checks)
-            total_deposits_in_transit = sum(i['amount'] for i in deposits_in_transit)
-            total_adjustments = sum(a['amount'] for a in adjustments)
-
-            # Build reconciliation calculation
-            bank_balance = session['statement_balance']
-            add_deposits_in_transit = total_deposits_in_transit
-            less_outstanding_checks = total_outstanding_checks
-            adjusted_bank_balance = (
-                bank_balance + add_deposits_in_transit - less_outstanding_checks
-            )
-
-            book_balance = session['book_balance']
-            adjusted_book_balance = book_balance + total_adjustments
-
-            difference = adjusted_bank_balance - adjusted_book_balance
-
-            report = {
-                'session': session,
-                'report_date': datetime.now().strftime("%Y-%m-%d %H:%M"),
-                'reconciliation': {
-                    'bank_balance': bank_balance,
-                    'deposits_in_transit': {
-                        'items': deposits_in_transit,
-                        'total': total_deposits_in_transit
-                    },
-                    'outstanding_checks': {
-                        'items': outstanding_checks,
-                        'total': total_outstanding_checks
-                    },
-                    'adjusted_bank_balance': adjusted_bank_balance,
-                    'book_balance': book_balance,
-                    'adjustments': {
-                        'items': adjustments,
-                        'total': total_adjustments
-                    },
-                    'adjusted_book_balance': adjusted_book_balance,
-                    'difference': difference,
-                    'is_reconciled': abs(difference) < 0.01
-                },
-                'cleared_items': cleared,
-                'summary': {
-                    'total_cleared': len(cleared),
-                    'total_outstanding': len(outstanding),
-                    'total_adjustments': len(adjustments)
-                }
-            }
-
-            return report
-
-        except Exception as e:
-            raise BusinessLogicError(f"Error generating report: {str(e)}")
-
-    def get_outstanding_items_report(self, account_id, as_of_date=None):
-        """Generate an outstanding items aging report"""
-        outstanding = self.get_outstanding_items(
-            account_id=account_id,
-            as_of_date=as_of_date
-        )
-
-        # Group by age buckets
-        buckets = {
-            '0-30 days': [],
-            '31-60 days': [],
-            '61-90 days': [],
-            'Over 90 days': []
-        }
-
-        for item in outstanding:
-            days = item['days_outstanding']
-            if days <= 30:
-                buckets['0-30 days'].append(item)
-            elif days <= 60:
-                buckets['31-60 days'].append(item)
-            elif days <= 90:
-                buckets['61-90 days'].append(item)
-            else:
-                buckets['Over 90 days'].append(item)
-
-        report = {
-            'as_of_date': as_of_date or datetime.now().strftime("%Y-%m-%d"),
-            'account_id': account_id,
-            'buckets': {},
-            'totals': {
-                'outstanding_checks': 0,
-                'deposits_in_transit': 0,
-                'total_items': len(outstanding)
-            }
-        }
-
-        for bucket_name, items in buckets.items():
-            checks = [i for i in items if i['type'] == 'expense']
-            deposits = [i for i in items if i['type'] == 'income']
-
-            check_total = sum(i['amount'] for i in checks)
-            deposit_total = sum(i['amount'] for i in deposits)
-
-            report['buckets'][bucket_name] = {
-                'items': items,
-                'outstanding_checks': check_total,
-                'deposits_in_transit': deposit_total,
-                'count': len(items)
-            }
-
-            report['totals']['outstanding_checks'] += check_total
-            report['totals']['deposits_in_transit'] += deposit_total
-
-        return report
-
     # ==================== AUDIT LOGGING ====================
 
     def _log_audit(self, cursor, session_id, action, details,
@@ -974,36 +612,6 @@ class BankReconciliationSession(BaseModel):
               json.dumps(old_values) if old_values else None,
               json.dumps(new_values) if new_values else None,
               performed_by, datetime.now()))
-
-    def get_audit_log(self, session_id):
-        """Get audit log for a reconciliation session"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                cursor.execute('''
-                    SELECT id, action, details, old_values, new_values,
-                           performed_by, performed_at
-                    FROM reconciliation_audit_log
-                    WHERE reconciliation_session_id = ?
-                    ORDER BY performed_at DESC
-                ''', (session_id,))
-
-                logs = []
-                for row in cursor.fetchall():
-                    logs.append({
-                        'id': row[0],
-                        'action': row[1],
-                        'details': row[2],
-                        'old_values': json.loads(row[3]) if row[3] else None,
-                        'new_values': json.loads(row[4]) if row[4] else None,
-                        'performed_by': row[5],
-                        'performed_at': row[6]
-                    })
-
-                return logs
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error getting audit log: {str(e)}")
 
     # ==================== ENHANCED SESSION MANAGEMENT ====================
 
@@ -1067,60 +675,47 @@ class BankReconciliationSession(BaseModel):
                           f"last reconciled balance (${last_recon['balance']:.2f})"
             }
 
-    def _create_adjustment_journal_entry(self, session_id, adjustment_id,
-                                         adj_type, description, amount, date, created_by):
-        """Create a journal entry for a reconciliation adjustment"""
-        try:
-            from model.journal_entry import JournalEntry
+    # ==================== DELEGATED METHODS ====================
+    # These methods delegate to the extracted classes for backward compatibility.
 
-            session = self.get_reconciliation_session(session_id)
-            if not session:
-                return None
+    def add_adjustment(self, session_id, adjustment_type, description, amount,
+                       date=None, reference=None, create_journal=False, created_by=None):
+        """Delegate to ReconciliationAdjustment"""
+        adj = ReconciliationAdjustment(self.db_path)
+        return adj.add_adjustment(session_id, adjustment_type, description, amount,
+                                  date, reference, create_journal, created_by)
 
-            je = JournalEntry(self.db_path)
+    def get_adjustments(self, session_id):
+        """Delegate to ReconciliationAdjustment"""
+        adj = ReconciliationAdjustment(self.db_path)
+        return adj.get_adjustments(session_id)
 
-            # Determine accounts based on adjustment type
-            # This would need to be configured per-company
-            # For now, use generic approach
-            lines = []
+    def delete_adjustment(self, adjustment_id, deleted_by=None):
+        """Delegate to ReconciliationAdjustment"""
+        adj = ReconciliationAdjustment(self.db_path)
+        return adj.delete_adjustment(adjustment_id, deleted_by)
 
-            # The implementation would depend on chart of accounts
-            # Simplified example:
-            if adj_type == self.ADJ_BANK_FEE:
-                lines = [
-                    {'account_id': session['account_id'], 'debit_amount': 0,
-                     'credit_amount': abs(amount), 'description': description},
-                    # Bank fee expense account would go here
-                ]
-            elif adj_type == self.ADJ_INTEREST_EARNED:
-                lines = [
-                    {'account_id': session['account_id'], 'debit_amount': amount,
-                     'credit_amount': 0, 'description': description},
-                    # Interest income account would go here
-                ]
+    def get_reconciliation_summary(self, session_id):
+        """Delegate to ReconciliationReport"""
+        rpt = ReconciliationReport(self.db_path)
+        return rpt.get_reconciliation_summary(session_id)
 
-            if lines and len(lines) >= 2:
-                entry_id = je.create_journal_entry(
-                    date=date,
-                    description=f"Bank Reconciliation Adjustment: {description}",
-                    lines=lines,
-                    reference=f"RECON-ADJ-{adjustment_id}",
-                    created_by=created_by
-                )
+    def generate_reconciliation_report(self, session_id):
+        """Delegate to ReconciliationReport"""
+        rpt = ReconciliationReport(self.db_path)
+        return rpt.generate_reconciliation_report(session_id)
 
-                # Link journal entry to adjustment
-                with get_db_connection(self.db_path) as (conn, cursor):
-                    cursor.execute('''
-                        UPDATE reconciliation_adjustments
-                        SET journal_entry_id = ?
-                        WHERE id = ?
-                    ''', (entry_id, adjustment_id))
-                    conn.commit()
+    def get_outstanding_items_report(self, account_id, as_of_date=None):
+        """Delegate to ReconciliationReport"""
+        rpt = ReconciliationReport(self.db_path)
+        return rpt.get_outstanding_items_report(account_id, as_of_date)
 
-                return entry_id
+    def get_audit_log(self, session_id):
+        """Delegate to ReconciliationReport"""
+        rpt = ReconciliationReport(self.db_path)
+        return rpt.get_audit_log(session_id)
 
-            return None
 
-        except Exception as e:
-            logger.warning(f"Could not create journal entry: {e}")
-            return None
+# Backward-compatible re-exports
+from model.bank_reconciliation_adjustments import ReconciliationAdjustment  # noqa: E402
+from model.bank_reconciliation_reports import ReconciliationReport  # noqa: E402
