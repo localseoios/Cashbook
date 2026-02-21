@@ -1,7 +1,10 @@
+import logging
 import sqlite3
 from datetime import datetime
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class BudgetManagement(BaseModel):
@@ -89,7 +92,7 @@ class BudgetManagement(BaseModel):
                 return budget_id
 
         except sqlite3.Error as e:
-            print(f"Error creating budget: {e}")
+            logger.error(f"Error creating budget: {e}")
             return None
 
     def get_budget_by_period(self, budget_year, budget_period):
@@ -128,7 +131,7 @@ class BudgetManagement(BaseModel):
                 return budgets
 
         except sqlite3.Error as e:
-            print(f"Error getting budget: {e}")
+            logger.error(f"Error getting budget: {e}")
             return []
 
     def update_budget(self, budget_id, budgeted_amount, description=""):
@@ -145,7 +148,7 @@ class BudgetManagement(BaseModel):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            print(f"Error updating budget: {e}")
+            logger.error(f"Error updating budget: {e}")
             return False
 
     def delete_budget(self, budget_id):
@@ -162,7 +165,7 @@ class BudgetManagement(BaseModel):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            print(f"Error deleting budget: {e}")
+            logger.error(f"Error deleting budget: {e}")
             return False
 
     def create_budget_from_template(self, template_id, budget_year, budget_period, budget_name):
@@ -195,7 +198,7 @@ class BudgetManagement(BaseModel):
                 return True
 
         except (sqlite3.Error, json.JSONDecodeError) as e:
-            print(f"Error creating budget from template: {e}")
+            logger.error(f"Error creating budget from template: {e}")
             return False
 
     def get_budget_summary_by_category(self, budget_year, budget_period):
@@ -221,7 +224,7 @@ class BudgetManagement(BaseModel):
                 return summary
 
         except sqlite3.Error as e:
-            print(f"Error getting budget summary: {e}")
+            logger.error(f"Error getting budget summary: {e}")
             return []
 
     def copy_budget_to_new_period(self, source_year, source_period, target_year, target_period,
@@ -257,7 +260,7 @@ class BudgetManagement(BaseModel):
                 return len(source_budgets)
 
         except sqlite3.Error as e:
-            print(f"Error copying budget: {e}")
+            logger.error(f"Error copying budget: {e}")
             return 0
 
     def get_budget_vs_actual_data(self, budget_year, budget_period, start_date, end_date):
@@ -320,7 +323,7 @@ class BudgetManagement(BaseModel):
                 return comparison_data
 
         except sqlite3.Error as e:
-            print(f"Error getting budget vs actual data: {e}")
+            logger.error(f"Error getting budget vs actual data: {e}")
             return []
 
     def save_budget_template(self, template_name, budget_data, description="", created_by=""):
@@ -341,7 +344,7 @@ class BudgetManagement(BaseModel):
                 return template_id
 
         except (sqlite3.Error, json.JSONEncodeError) as e:
-            print(f"Error saving budget template: {e}")
+            logger.error(f"Error saving budget template: {e}")
             return None
 
     def get_budget_templates(self):
@@ -368,5 +371,5 @@ class BudgetManagement(BaseModel):
                 return templates
 
         except sqlite3.Error as e:
-            print(f"Error getting budget templates: {e}")
+            logger.error(f"Error getting budget templates: {e}")
             return []

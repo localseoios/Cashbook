@@ -2,9 +2,12 @@
 Lightweight processing dialog for showing progress during long operations.
 Used for smart categorization and other background tasks.
 """
+import logging
 import tkinter as tk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+
+logger = logging.getLogger(__name__)
 
 
 class ProcessingDialog:
@@ -114,4 +117,4 @@ class ProcessingDialog:
                 self.dialog.grab_release()
                 self.dialog.destroy()
         except Exception as e:
-            print(f"Error closing processing dialog: {e}")
+            logger.error(f"Error closing processing dialog: {e}")

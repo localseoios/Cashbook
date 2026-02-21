@@ -1,9 +1,12 @@
 import json
+import logging
 import sqlite3
 from datetime import datetime
 
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class BankFormatTemplate(BaseModel):
@@ -229,7 +232,7 @@ class BankFormatTemplate(BaseModel):
                         self.create_template(**template_data)
 
             except Exception as e:
-                print(f"Error creating default template {template_data['name']}: {str(e)}")
+                logger.error(f"Error creating default template {template_data['name']}: {str(e)}")
                 continue
 
     def update_template(self, template_id, **kwargs):

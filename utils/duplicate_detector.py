@@ -128,7 +128,7 @@ class DuplicateDetector:
                 duplicate_report['clean_count'] += 1
 
             except Exception as e:
-                print(f"Error checking transaction {i}: {e}")
+                logger.import_logger.error(f"Error checking transaction {i}: {e}")
                 # Add to clean transactions if error occurs
                 clean_transactions.append(transaction)
                 duplicate_report['clean_count'] += 1

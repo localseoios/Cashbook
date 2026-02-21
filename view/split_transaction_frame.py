@@ -1,9 +1,12 @@
+import logging
 import tkinter as tk
 from datetime import date, datetime
 from tkinter import messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+
+logger = logging.getLogger(__name__)
 
 from model.account import Account
 from model.split_transaction import SplitTransaction
@@ -714,7 +717,7 @@ class SplitTransactionFrame(ttk.Frame):
                 ))
 
         except Exception as e:
-            print(f"Error loading split transactions: {e}")
+            logger.error(f"Error loading split transactions: {e}")
             # Add error row if loading fails
             tree.insert("", "end", values=(
                 "N/A", "N/A", "Error loading split transactions", "", "", "", "", "", "", ""

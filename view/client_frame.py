@@ -2,6 +2,8 @@ import os
 import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox
+import logging
+logger = logging.getLogger(__name__)
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import DANGER, INFO, PRIMARY, SECONDARY, SUCCESS
@@ -207,7 +209,7 @@ class ClientFrame(ttk.Frame):
                     companies_data.append(company_info)
 
             except Exception as e:
-                print(f"Error loading company {db_file}: {e}")
+                logger.error(f"Error loading company {db_file}: {e}")
 
         # Sort companies based on selected criteria
         sort_by = self.sort_var.get()
@@ -385,7 +387,7 @@ class ClientFrame(ttk.Frame):
 
                     conn.commit()
         except Exception as e:
-            print(f"Error updating last accessed time: {e}")
+            logger.error(f"Error updating last accessed time: {e}")
 
     def show_quick_stats(self, company_name):
         """Show quick statistics for a company"""

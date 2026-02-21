@@ -3,8 +3,11 @@ Audit Trial Report (Transaction Report)
 Chronological transaction listing with running bank balance
 Matches reference PDF format with all columns
 """
+import logging
 from typing import Dict, List
 from model.reports.base_report import StandardReport
+
+logger = logging.getLogger(__name__)
 
 
 class AuditTrailReport(StandardReport):
@@ -109,7 +112,7 @@ class AuditTrailReport(StandardReport):
             return 0.0
 
         except Exception as e:
-            print(f"Error getting opening balance: {e}")
+            logger.error(f"Error getting opening balance: {e}")
             return 0.0
 
     def _query_transactions_chronological(self) -> List[Dict]:

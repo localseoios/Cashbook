@@ -1,3 +1,4 @@
+import logging
 import os
 import matplotlib
 matplotlib.use('Agg')  # Use non-interactive backend
@@ -8,6 +9,8 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
 import numpy as np
 import pandas as pd
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 
 class ChartGenerator:
@@ -54,7 +57,7 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating pie chart: {str(e)}")
+            logger.error(f"Error generating pie chart: {str(e)}")
             return None
     
     def generate_bar_chart(self, data, labels, title, filename, xlabel=None, ylabel=None, color=None):
@@ -96,7 +99,7 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating bar chart: {str(e)}")
+            logger.error(f"Error generating bar chart: {str(e)}")
             return None
     
     def generate_line_chart(self, data, labels, title, filename, xlabel=None, ylabel=None, color=None):
@@ -132,7 +135,7 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating line chart: {str(e)}")
+            logger.error(f"Error generating line chart: {str(e)}")
             return None
     
     def generate_stacked_bar_chart(self, data_sets, labels, title, filename, xlabel=None, ylabel=None, colors=None, legend_labels=None):
@@ -176,7 +179,7 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating stacked bar chart: {str(e)}")
+            logger.error(f"Error generating stacked bar chart: {str(e)}")
             return None
     
     def generate_time_series_chart(self, dates, data, title, filename, xlabel=None, ylabel=None, color=None):
@@ -219,7 +222,7 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating time series chart: {str(e)}")
+            logger.error(f"Error generating time series chart: {str(e)}")
             return None
     
     def generate_multi_line_chart(self, data_sets, labels, title, filename, xlabel=None, ylabel=None, colors=None, legend_labels=None):
@@ -261,7 +264,7 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating multi-line chart: {str(e)}")
+            logger.error(f"Error generating multi-line chart: {str(e)}")
             return None
     
     def generate_scatter_plot(self, x_data, y_data, title, filename, xlabel=None, ylabel=None, color=None, marker=None):
@@ -293,7 +296,7 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating scatter plot: {str(e)}")
+            logger.error(f"Error generating scatter plot: {str(e)}")
             return None
     
     def generate_heatmap(self, data, row_labels, col_labels, title, filename, cmap=None):
@@ -336,7 +339,7 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating heatmap: {str(e)}")
+            logger.error(f"Error generating heatmap: {str(e)}")
             return None
     
     def generate_dashboard(self, charts, title, filename, layout=None):
@@ -387,5 +390,5 @@ class ChartGenerator:
             return file_path
             
         except Exception as e:
-            print(f"Error generating dashboard: {str(e)}")
+            logger.error(f"Error generating dashboard: {str(e)}")
             return None

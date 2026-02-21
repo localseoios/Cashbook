@@ -1,6 +1,9 @@
+import logging
 import sqlite3
 from datetime import datetime, timedelta
 from model.base_model import BaseModel
+
+logger = logging.getLogger(__name__)
 
 
 class Bill(BaseModel):
@@ -143,7 +146,7 @@ class Bill(BaseModel):
             return result
             
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             return []
 
     def get_upcoming_bills(self, days=30, account_id=None):
@@ -239,7 +242,7 @@ class Bill(BaseModel):
             return True
             
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             return False
 
     def mark_as_partial(self, bill_id, amount_paid, transaction_id=None):
@@ -312,7 +315,7 @@ class Bill(BaseModel):
             return True
             
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             return False
 
     def generate_next_occurrence(self, bill=None):
@@ -402,5 +405,5 @@ class Bill(BaseModel):
             return None
             
         except Exception as e:
-            print(f"Error generating next occurrence: {e}")
+            logger.error(f"Error generating next occurrence: {e}")
             return None

@@ -1,9 +1,12 @@
+import logging
 import sqlite3
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
 
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class JournalEntry(BaseModel):
@@ -211,7 +214,7 @@ class JournalEntry(BaseModel):
                     cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
                     conn.commit()
         except Exception as e:
-            print(f"Warning: Could not add column {column} to {table}: {e}")
+            logger.warning(f"Could not add column {column} to {table}: {e}")
 
     def generate_entry_number(self):
         """Generate a unique journal entry number"""
@@ -241,7 +244,7 @@ class JournalEntry(BaseModel):
                 return f"JE{current_year}-{sequence:04d}"
 
         except sqlite3.Error as e:
-            print(f"Error generating entry number: {e}")
+            logger.error(f"Error generating entry number: {e}")
             # Fallback to timestamp-based number
             return f"JE{datetime.now().strftime('%Y%m%d%H%M%S')}"
 
@@ -323,7 +326,7 @@ class JournalEntry(BaseModel):
                         tags=tags
                     )
                 except Exception as e:
-                    print(f"Warning: Failed to log audit trail: {e}")
+                    logger.warning(f"Failed to log audit trail: {e}")
 
                 return journal_entry_id
 
@@ -420,7 +423,7 @@ class JournalEntry(BaseModel):
                 return entry
 
         except sqlite3.Error as e:
-            print(f"Error getting journal entry: {e}")
+            logger.error(f"Error getting journal entry: {e}")
             return None
 
     def get_all_journal_entries(self, start_date=None, end_date=None, tags=None):
@@ -473,7 +476,7 @@ class JournalEntry(BaseModel):
                 return entries
 
         except sqlite3.Error as e:
-            print(f"Error getting journal entries: {e}")
+            logger.error(f"Error getting journal entries: {e}")
             return []
 
     def validate_journal_entry(self, entry_id):
@@ -530,12 +533,12 @@ class JournalEntry(BaseModel):
                         description=f"Deleted journal entry {entry['entry_number']}"
                     )
                 except Exception as e:
-                    print(f"Warning: Failed to log audit trail: {e}")
+                    logger.warning(f"Failed to log audit trail: {e}")
 
                 return True
 
         except sqlite3.Error as e:
-            print(f"Error deleting journal entry: {e}")
+            logger.error(f"Error deleting journal entry: {e}")
             return False
 
     def _reverse_account_balance_for_line(self, cursor, line):
@@ -596,7 +599,7 @@ class JournalEntry(BaseModel):
                 # Check if entry is posted - warn but allow edit
                 if current_entry.get('status') == self.STATUS_POSTED:
                     # Log that a posted entry is being edited
-                    print(f"Warning: Editing posted journal entry {current_entry['entry_number']}")
+                    logger.warning(f"Editing posted journal entry {current_entry['entry_number']}")
 
                 # If lines are being updated, validate and process
                 if lines is not None:
@@ -687,7 +690,7 @@ class JournalEntry(BaseModel):
                         description=f"Updated journal entry {current_entry['entry_number']}"
                     )
                 except Exception as e:
-                    print(f"Warning: Failed to log audit trail: {e}")
+                    logger.warning(f"Failed to log audit trail: {e}")
 
                 return True
 
@@ -833,7 +836,7 @@ class JournalEntry(BaseModel):
                         description=f"Created reversal entry {entry_number} for {original['entry_number']}"
                     )
                 except Exception as e:
-                    print(f"Warning: Failed to log audit trail: {e}")
+                    logger.warning(f"Failed to log audit trail: {e}")
 
                 return reversal_id
 
@@ -999,7 +1002,7 @@ class JournalEntry(BaseModel):
                 return template
 
         except sqlite3.Error as e:
-            print(f"Error getting template: {e}")
+            logger.error(f"Error getting template: {e}")
             return None
 
     def get_all_templates(self, active_only=True):
@@ -1030,7 +1033,7 @@ class JournalEntry(BaseModel):
                 return templates
 
         except sqlite3.Error as e:
-            print(f"Error getting templates: {e}")
+            logger.error(f"Error getting templates: {e}")
             return []
 
     def create_entry_from_template(self, template_id, date, variable_amounts=None,
@@ -1214,7 +1217,7 @@ class JournalEntry(BaseModel):
                        for r in cursor.fetchall()]
 
         except sqlite3.Error as e:
-            print(f"Error getting due recurring entries: {e}")
+            logger.error(f"Error getting due recurring entries: {e}")
             return []
 
     def process_recurring_entry(self, recurring_id):

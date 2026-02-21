@@ -1,8 +1,11 @@
+import logging
 import sqlite3
 import csv
 import tempfile
 from datetime import datetime
 from model.bank_reconciliation import BankReconciliationSession
+
+logger = logging.getLogger(__name__)
 from model.bank_statement_transaction import BankStatementTransaction
 from utils.transaction_matcher import TransactionMatcher
 from utils.bank_statement_importer import BankStatementImporter
@@ -129,7 +132,7 @@ class BankReconciliationManager:
                             transactions.append(transaction)
                             
                     except Exception as e:
-                        print(f"Error parsing row {row_num}: {str(e)}")
+                        logger.error(f"Error parsing row {row_num}: {str(e)}")
                         continue
         
         except Exception as e:

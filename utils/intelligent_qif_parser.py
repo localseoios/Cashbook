@@ -2,9 +2,12 @@
 Intelligent QIF Parser that analyzes file structure and learns patterns
 """
 
+import logging
 import re
 import json
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 from typing import Dict, List, Tuple, Optional, Any
 from collections import defaultdict, Counter
 from utils.db_utils import get_db_connection
@@ -314,10 +317,10 @@ class IntelligentQIFParser:
         # Step 3: Determine field mapping
         if learned_pattern:
             field_mapping = learned_pattern['field_mapping']
-            print(f"Using learned pattern for QIF parsing")
+            logger.info(f"Using learned pattern for QIF parsing")
         else:
             field_mapping = self._create_field_mapping(analysis)
-            print(f"Creating new field mapping for QIF parsing")
+            logger.info(f"Creating new field mapping for QIF parsing")
         
         # Step 4: Parse transactions using field mapping
         transactions = self._parse_with_mapping(file_path, field_mapping)

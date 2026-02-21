@@ -11,6 +11,8 @@ from utils.responsive_utils import ResponsiveFrame
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from model.category import Category
 from model.transaction import TransactionManager
+import logging
+logger = logging.getLogger(__name__)
 
 
 class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
@@ -215,7 +217,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 categories, skip_uncategorized=True)
             self.category_map = {cat['name']: cat['id'] for cat in categories}
         except Exception as e:
-            print(f"Error building category cache: {e}")
+            logger.error(f"Error building category cache: {e}")
             self._cached_categories_flat = []
             self._cached_categories_selectable = []
             self._cached_categories_grouped = {}
@@ -377,7 +379,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             context_menu.post(event.x_root, event.y_root)
 
         except Exception as e:
-            print(f"Error showing context menu: {e}")
+            logger.error(f"Error showing context menu: {e}")
 
     def _remove_transaction_from_group(self, item_id):
         """Remove a transaction from the current group"""
@@ -398,7 +400,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             )
 
         except Exception as e:
-            print(f"Error removing transaction: {e}")
+            logger.error(f"Error removing transaction: {e}")
             messagebox.showerror("Error", f"Failed to remove transaction: {str(e)}")
 
     def apply_and_next(self):
@@ -488,11 +490,11 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
             # Create rule using transaction manager
             # Note: You may need to add this method to TransactionManager or use a RuleManager
-            print(f"Creating rule: '{pattern}' -> Category {category_id}")
+            logger.info(f"Creating rule: '{pattern}' -> Category {category_id}")
             # TODO: Implement rule creation
 
         except Exception as e:
-            print(f"Error creating rule: {e}")
+            logger.error(f"Error creating rule: {e}")
 
     def show_completion_summary(self):
         """Show summary when all groups are processed"""

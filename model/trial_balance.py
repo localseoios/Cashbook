@@ -1,9 +1,12 @@
+import logging
 import sqlite3
 from datetime import datetime
 
 from model.account import Account
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class TrialBalance(BaseModel):
@@ -111,7 +114,7 @@ class TrialBalance(BaseModel):
                 }
 
         except sqlite3.Error as e:
-            print(f"Error generating trial balance: {e}")
+            logger.error(f"Error generating trial balance: {e}")
             raise
 
     def generate_trial_balance_by_classification(self, as_of_date=None):
@@ -220,7 +223,7 @@ class TrialBalance(BaseModel):
                     }
 
         except sqlite3.Error as e:
-            print(f"Error getting account activity: {e}")
+            logger.error(f"Error getting account activity: {e}")
             raise
 
     def generate_aged_trial_balance(self, as_of_date=None, aging_periods=None):

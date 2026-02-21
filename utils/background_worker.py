@@ -128,8 +128,7 @@ class BackgroundWorker:
                 self._schedule_callback(error_callback, e, is_error=True)
             else:
                 # Log error if no error callback
-                print(f"ERROR in background task '{task_name}': {str(e)}")
-                traceback.print_exc()
+                perf_logger.import_logger.error(f"ERROR in background task '{task_name}': {str(e)}", exc_info=True)
 
     def _schedule_callback(self, callback: Callable, arg: Any, is_error: bool):
         """

@@ -1,3 +1,4 @@
+import logging
 import sqlite3
 import json
 import requests
@@ -5,6 +6,8 @@ from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class Currency(BaseModel):
@@ -93,7 +96,7 @@ class Currency(BaseModel):
                 conn.commit()
 
         except sqlite3.Error as e:
-            print(f"Error creating currency tables: {e}")
+            logger.error(f"Error creating currency tables: {e}")
 
     def _initialize_default_currencies(self):
         """Initialize default currencies if none exist"""
@@ -121,7 +124,7 @@ class Currency(BaseModel):
                     self.add_currency(code, name, symbol, decimal_places, is_base)
 
         except Exception as e:
-            print(f"Error initializing default currencies: {e}")
+            logger.error(f"Error initializing default currencies: {e}")
 
     def add_currency(self, code, name, symbol, decimal_places=2, is_base_currency=False):
         """Add a new currency"""
@@ -141,7 +144,7 @@ class Currency(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            print(f"Error adding currency: {e}")
+            logger.error(f"Error adding currency: {e}")
             return False
 
     def get_all_currencies(self, active_only=True):
@@ -164,7 +167,7 @@ class Currency(BaseModel):
                 return currencies
 
         except sqlite3.Error as e:
-            print(f"Error getting currencies: {e}")
+            logger.error(f"Error getting currencies: {e}")
             return []
 
     def get_base_currency(self):
@@ -182,7 +185,7 @@ class Currency(BaseModel):
                     return {'code': 'USD', 'name': 'US Dollar', 'symbol': '$', 'decimal_places': 2}
 
         except sqlite3.Error as e:
-            print(f"Error getting base currency: {e}")
+            logger.error(f"Error getting base currency: {e}")
             return {'code': 'USD', 'name': 'US Dollar', 'symbol': '$', 'decimal_places': 2}
 
     def set_base_currency(self, currency_code):
@@ -202,7 +205,7 @@ class Currency(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            print(f"Error setting base currency: {e}")
+            logger.error(f"Error setting base currency: {e}")
             return False
 
     def add_exchange_rate(self, from_currency, to_currency, rate, rate_date=None, source='manual'):
@@ -232,7 +235,7 @@ class Currency(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            print(f"Error adding exchange rate: {e}")
+            logger.error(f"Error adding exchange rate: {e}")
             return False
 
     def get_exchange_rate(self, from_currency, to_currency, rate_date=None):
@@ -273,7 +276,7 @@ class Currency(BaseModel):
                 return 1.0
 
         except sqlite3.Error as e:
-            print(f"Error getting exchange rate: {e}")
+            logger.error(f"Error getting exchange rate: {e}")
             return 1.0
 
     def convert_amount(self, amount, from_currency, to_currency, rate_date=None):
@@ -292,7 +295,7 @@ class Currency(BaseModel):
             return round(converted_amount, decimal_places)
 
         except Exception as e:
-            print(f"Error converting amount: {e}")
+            logger.error(f"Error converting amount: {e}")
             return float(amount)
 
     def get_currency_by_code(self, currency_code):
@@ -309,7 +312,7 @@ class Currency(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            print(f"Error getting currency by code: {e}")
+            logger.error(f"Error getting currency by code: {e}")
             return None
 
     def format_currency_amount(self, amount, currency_code):
@@ -334,7 +337,7 @@ class Currency(BaseModel):
             return f"{symbol}{formatted_amount}"
 
         except Exception as e:
-            print(f"Error formatting currency amount: {e}")
+            logger.error(f"Error formatting currency amount: {e}")
             return f"{amount:.2f}"
 
     def update_exchange_rates_from_api(self):
@@ -344,7 +347,7 @@ class Currency(BaseModel):
         # - fixer.io
         # - currencylayer.com
         # For now, return True as placeholder
-        print("Exchange rate API update not implemented yet")
+        logger.info("Exchange rate API update not implemented yet")
         return True
 
     def calculate_unrealized_gains_losses(self, account_id=None):
@@ -401,5 +404,5 @@ class Currency(BaseModel):
                 return total_unrealized_gain_loss
 
         except sqlite3.Error as e:
-            print(f"Error calculating unrealized gains/losses: {e}")
+            logger.error(f"Error calculating unrealized gains/losses: {e}")
             return 0

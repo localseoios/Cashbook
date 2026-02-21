@@ -6,6 +6,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+import logging
+logger = logging.getLogger(__name__)
 
 
 class NewCategoryDialog(tk.Toplevel):
@@ -189,7 +191,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
         # If an instance already exists and its dialog is still open, return None
         if cls._instance is not None:
             if cls._dialog is not None and cls._dialog.winfo_exists():
-                print("Warning: Dialog already open, preventing duplicate")
+                logger.warning("Warning: Dialog already open, preventing duplicate")
                 # Raise the existing dialog to top and notify user
                 try:
                     cls._dialog.lift()
@@ -239,7 +241,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
     def _create_dialog(self):
         """Create the suggestion dialog with improved positioning"""
         try:
-            print("DEBUG: Creating Smart Categorization dialog...")
+            logger.debug("DEBUG: Creating Smart Categorization dialog...")
 
             self.dialog = tk.Toplevel(self.parent)
             self.dialog.title("Smart Categorization")
@@ -265,18 +267,18 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             self.dialog.grid_rowconfigure(0, weight=1)
             self.dialog.grid_columnconfigure(0, weight=1)
 
-            print("DEBUG: Creating main container...")
+            logger.debug("DEBUG: Creating main container...")
             # Main container
             main_frame = ttk.Frame(self.dialog, padding=15)
             main_frame.grid(row=0, column=0, sticky="nsew")
             main_frame.grid_rowconfigure(1, weight=1)
             main_frame.grid_columnconfigure(0, weight=1)
 
-            print("DEBUG: Creating header...")
+            logger.debug("DEBUG: Creating header...")
             # Header
             self._create_header(main_frame)
 
-            print("DEBUG: Creating content area...")
+            logger.debug("DEBUG: Creating content area...")
             # Content area with two panels
             content_frame = ttk.Frame(main_frame)
             content_frame.grid(row=1, column=0, sticky="nsew", pady=(15, 0))
@@ -284,34 +286,34 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             content_frame.grid_columnconfigure(0, weight=2)
             content_frame.grid_columnconfigure(1, weight=3)
 
-            print("DEBUG: Creating transaction panel...")
+            logger.debug("DEBUG: Creating transaction panel...")
             # Left panel - Target transaction details
             self._create_transaction_panel(content_frame)
 
-            print("DEBUG: Creating similar transactions panel...")
+            logger.debug("DEBUG: Creating similar transactions panel...")
             # Right panel - Similar transactions table
             self._create_similar_transactions_panel(content_frame)
 
-            print("DEBUG: Creating categorization panel...")
+            logger.debug("DEBUG: Creating categorization panel...")
             # Bottom panel - Categorization options
             self._create_categorization_panel(main_frame)
 
-            print("DEBUG: Creating buttons...")
+            logger.debug("DEBUG: Creating buttons...")
             # Action buttons
             self._create_buttons(main_frame)
 
-            print("DEBUG: Initializing selection...")
+            logger.debug("DEBUG: Initializing selection...")
             # Initialize default category selection
             self._initialize_selection()
 
             # Force update to ensure all widgets are rendered
-            print("DEBUG: Forcing widget update...")
+            logger.debug("DEBUG: Forcing widget update...")
             self.dialog.update_idletasks()
             main_frame.update_idletasks()
 
             # IMPORTANT: Center dialog AFTER all widgets are created
             # This ensures proper size calculations and consistent positioning
-            print("DEBUG: Centering dialog...")
+            logger.debug("DEBUG: Centering dialog...")
             self._center_on_parent(width, height)
 
             # Bind keyboard shortcuts
@@ -320,16 +322,16 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
 
             # CRITICAL: Set grab AFTER all widgets are created and positioned
             # This prevents grab from blocking widget creation in exe
-            print("DEBUG: Setting modal grab...")
+            logger.debug("DEBUG: Setting modal grab...")
             self.dialog.grab_set()
 
             # Force focus to dialog
             self.dialog.focus_force()
 
-            print("DEBUG: Dialog creation completed successfully!")
+            logger.debug("DEBUG: Dialog creation completed successfully!")
 
         except Exception as e:
-            print(f"CRITICAL ERROR during dialog creation: {e}")
+            logger.error(f"CRITICAL ERROR during dialog creation: {e}")
             import traceback
             traceback.print_exc()
             # Cleanup and re-raise
@@ -368,7 +370,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
                 self.dialog.geometry(f"{width}x{height}+{x}+{y}")
                 return
         except Exception as e:
-            print(f"Warning: Could not center on parent: {e}")
+            logger.warning(f"Warning: Could not center on parent: {e}")
 
         # Fallback to screen center (always reliable)
         try:
@@ -381,7 +383,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             y = max(0, y)
             self.dialog.geometry(f"{width}x{height}+{x}+{y}")
         except Exception as e:
-            print(f"Warning: Could not center on screen: {e}")
+            logger.warning(f"Warning: Could not center on screen: {e}")
             # Last resort: use default positioning
             self.dialog.geometry(f"{width}x{height}")
 
@@ -429,9 +431,9 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
                 )
             info_label.pack(side="left", padx=(20, 0))
 
-            print(f"DEBUG: Header created - {info_text}")
+            logger.debug(f"DEBUG: Header created - {info_text}")
         except Exception as e:
-            print(f"ERROR creating header: {e}")
+            logger.error(f"ERROR creating header: {e}")
             raise
 
     def _create_transaction_panel(self, parent):
@@ -797,7 +799,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
              self._cached_categories_grouped) = self.build_grouped_category_cache(
                 self.available_categories)
         except Exception as e:
-            print(f"Error building category cache: {e}")
+            logger.error(f"Error building category cache: {e}")
             self._cached_categories_flat = ["Uncategorized"]
             self._cached_categories_selectable = ["Uncategorized"]
             self._cached_categories_grouped = {}
@@ -907,7 +909,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             if self.dialog and self.dialog.winfo_exists():
                 self.dialog.destroy()
         except Exception as e:
-            print(f"Error during dialog cleanup: {e}")
+            logger.error(f"Error during dialog cleanup: {e}")
 
     def show(self):
         """Show the dialog and return the result"""
@@ -915,7 +917,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             # Block until dialog closes (modal behavior)
             self.dialog.wait_window()
         except Exception as e:
-            print(f"Error during wait_window: {e}")
+            logger.error(f"Error during wait_window: {e}")
             # Ensure cleanup even if wait_window fails
             self._cleanup_and_close()
 

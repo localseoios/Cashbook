@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 from typing import Dict, List, Optional, Callable
@@ -5,6 +6,8 @@ from model.similarity_engine_optimized import OptimizedSimilarityEngine
 from model.rules_engine import RulesEngine
 from model.category import Category
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class AutoCategorizationService:
@@ -80,13 +83,13 @@ class AutoCategorizationService:
             # Only proceed if we have enough high-quality matches (at least 2)
             if len(high_quality_similar) >= 2:  # Explicitly require at least 2 matches
                 scores = [f"{t.get('similarity_score', 0):.2f}" for t in high_quality_similar[:3]]
-                print(f"Found {len(high_quality_similar)} high-quality similar transactions (scores: {scores})")
+                logger.debug(f"Found {len(high_quality_similar)} high-quality similar transactions (scores: {scores})")
                 self._handle_similar_transactions(transaction_data, high_quality_similar)
             else:
-                print(f"Not enough high-quality similar transactions found. Found {len(similar_transactions)} total, {len(high_quality_similar)} high-quality (need at least 2)")
+                logger.debug(f"Not enough high-quality similar transactions found. Found {len(similar_transactions)} total, {len(high_quality_similar)} high-quality (need at least 2)")
                 
         except Exception as e:
-            print(f"Error in auto-categorization: {str(e)}")
+            logger.error(f"Error in auto-categorization: {str(e)}")
     
     def process_imported_transactions(self, transaction_ids: List[int], progress_callback: Optional[Callable] = None):
         """
@@ -135,14 +138,14 @@ class AutoCategorizationService:
             valid_groups = 0
             skipped_groups = 0
 
-            print(f"\n=== SMART CATEGORIZATION ANALYSIS ===")
-            print(f"Total groups found: {total_groups}")
-            print(f"Minimum group size required: {min_group_size} (1 target + {self.min_similar_transactions} similar)")
-            print(f"Similarity threshold: {self.min_similarity_for_suggestion}")
+            logger.info(f"=== SMART CATEGORIZATION ANALYSIS ===")
+            logger.info(f"Total groups found: {total_groups}")
+            logger.info(f"Minimum group size required: {min_group_size} (1 target + {self.min_similar_transactions} similar)")
+            logger.info(f"Similarity threshold: {self.min_similarity_for_suggestion}")
 
             for group_key, group_transactions in groups.items():
                 group_size = len(group_transactions)
-                print(f"\nGroup '{group_key}': {group_size} transactions")
+                logger.debug(f"Group '{group_key}': {group_size} transactions")
 
                 if group_size >= min_group_size:  # 1 target + at least min_similar_transactions
                     # Use the first transaction as representative (target)
@@ -151,27 +154,27 @@ class AutoCategorizationService:
 
                     # Double-check we have at least min_similar_transactions
                     if len(similar_in_group) >= self.min_similar_transactions:
-                        print(f"  ✅ Valid group - triggering suggestion dialog")
+                        logger.debug(f"  Valid group - triggering suggestion dialog")
                         valid_groups += 1
                         self._handle_similar_transactions(representative, similar_in_group)
                     else:
-                        print(f"  ⚠️ Skipped: only {len(similar_in_group)} similar transaction(s), need {self.min_similar_transactions}")
+                        logger.debug(f"  Skipped: only {len(similar_in_group)} similar transaction(s), need {self.min_similar_transactions}")
                         skipped_groups += 1
                 else:
-                    print(f"  ⚠️ Skipped: only {group_size} total transactions (need {min_group_size}+)")
+                    logger.debug(f"  Skipped: only {group_size} total transactions (need {min_group_size}+)")
                     skipped_groups += 1
 
-            print(f"\n=== RESULTS ===")
-            print(f"Valid groups (showing dialogs): {valid_groups}")
-            print(f"Skipped groups: {skipped_groups}")
-            print(f"================\n")
+            logger.info(f"=== RESULTS ===")
+            logger.info(f"Valid groups (showing dialogs): {valid_groups}")
+            logger.info(f"Skipped groups: {skipped_groups}")
+            logger.info(f"================")
 
             # Report completion
             if progress_callback:
                 progress_callback(len(transaction_ids) * 5, len(transaction_ids) * 5)
 
         except Exception as e:
-            print(f"Error in batch auto-categorization: {str(e)}")
+            logger.error(f"Error in batch auto-categorization: {str(e)}")
     
     def _apply_existing_rules(self, transaction_data: Dict) -> Optional[int]:
         """Apply existing rules to a transaction"""
@@ -191,14 +194,14 @@ class AutoCategorizationService:
         # CRITICAL VALIDATION: Ensure we have at least min_similar_transactions
         # (not counting the target transaction itself)
         if len(similar_transactions) < self.min_similar_transactions:
-            print(f"⚠️ VALIDATION FAILED: Only {len(similar_transactions)} similar transaction(s), need at least {self.min_similar_transactions}")
+            logger.debug(f"VALIDATION FAILED: Only {len(similar_transactions)} similar transaction(s), need at least {self.min_similar_transactions}")
             return
 
-        print(f"✅ VALIDATION PASSED: {len(similar_transactions)} similar transactions found")
-        print(f"   Target: {target_transaction.get('description', 'Unknown')}")
+        logger.debug(f"VALIDATION PASSED: {len(similar_transactions)} similar transactions found")
+        logger.debug(f"   Target: {target_transaction.get('description', 'Unknown')}")
         for i, trans in enumerate(similar_transactions[:3], 1):  # Show first 3
             score = trans.get('similarity_score', 0)
-            print(f"   Similar {i}: {trans.get('description', 'Unknown')} (similarity: {score:.2f})")
+            logger.debug(f"   Similar {i}: {trans.get('description', 'Unknown')} (similarity: {score:.2f})")
 
         # Check if we should auto-apply based on high similarity
         high_similarity_transactions = [
@@ -252,10 +255,10 @@ class AutoCategorizationService:
                     transaction.get('amount', 0)
                 )
                 transaction['similarity_score'] = similarity
-                print(f"WARNING: Had to recalculate similarity for {transaction.get('description', 'Unknown')}: {similarity:.3f}")
+                logger.warning(f"Had to recalculate similarity for {transaction.get('description', 'Unknown')}: {similarity:.3f}")
 
         if missing_count > 0:
-            print(f"WARNING: {missing_count} transactions were missing similarity scores - this indicates a bug in similarity detection")
+            logger.warning(f"{missing_count} transactions were missing similarity scores - this indicates a bug in similarity detection")
 
         suggestion_data = {
             'target_transaction': target_transaction,
@@ -271,7 +274,7 @@ class AutoCategorizationService:
             try:
                 callback(suggestion_data)
             except Exception as e:
-                print(f"Error in suggestion callback: {str(e)}")
+                logger.error(f"Error in suggestion callback: {str(e)}")
     
     def apply_categorization_choice(self, target_transaction_id: int, category_id: int, 
                                   similar_transaction_ids: List[int], create_rule: bool = True,
@@ -304,11 +307,11 @@ class AutoCategorizationService:
                         rule_id = self._create_enhanced_auto_rule(target_transaction, category_id)
 
                     if rule_id:
-                        print(f"Successfully created automatic rule ID {rule_id} for future similar transactions")
+                        logger.info(f"Successfully created automatic rule ID {rule_id} for future similar transactions")
                     else:
-                        print("Warning: Failed to create automatic rule - future imports may require manual categorization")
+                        logger.warning("Failed to create automatic rule - future imports may require manual categorization")
 
-            print(f"Applied categorization: {len(similar_transaction_ids) + 1} transactions updated, rule created: {create_rule}")
+            logger.info(f"Applied categorization: {len(similar_transaction_ids) + 1} transactions updated, rule created: {create_rule}")
 
         except Exception as e:
             raise Exception(f"Error applying categorization choice: {str(e)}")
@@ -323,7 +326,7 @@ class AutoCategorizationService:
             transaction_type = str(transaction_data.get('type', '')).strip()
 
             if not description:
-                print("Warning: No description available for rule creation")
+                logger.warning("No description available for rule creation")
                 return None
 
             # Create rules based on description only
@@ -348,15 +351,15 @@ class AutoCategorizationService:
                         )
                         if rule_id:
                             rules_created.append(rule_id)
-                            print(f"Created description-based rule: '{main_keyword}' -> category {category_id}")
+                            logger.info(f"Created description-based rule: '{main_keyword}' -> category {category_id}")
                 except Exception as e:
-                    print(f"Failed to create description-based rule: {e}")
+                    logger.error(f"Failed to create description-based rule: {e}")
 
             # Return the first successful rule ID
             return rules_created[0] if rules_created else None
 
         except Exception as e:
-            print(f"Error creating enhanced auto rule: {e}")
+            logger.error(f"Error creating enhanced auto rule: {e}")
             return None
 
     def _extract_keywords(self, description: str) -> List[str]:
@@ -417,7 +420,7 @@ class AutoCategorizationService:
                     )
 
         except Exception as e:
-            print(f"Error creating auto rule: {str(e)}")
+            logger.error(f"Error creating auto rule: {str(e)}")
 
     def _generate_intelligent_patterns(self, transactions: List[Dict]) -> List[Dict]:
         """Generate intelligent patterns from multiple transactions"""
@@ -634,7 +637,7 @@ class AutoCategorizationService:
             )
             
         except Exception as e:
-            print(f"Error creating custom rule: {str(e)}")
+            logger.error(f"Error creating custom rule: {str(e)}")
     
     def _get_transaction_by_id(self, transaction_id: int) -> Optional[Dict]:
         """Get transaction data by ID"""
@@ -665,7 +668,7 @@ class AutoCategorizationService:
                 conn.commit()
 
         except Exception as e:
-            print(f"Error updating transaction category: {str(e)}")
+            logger.error(f"Error updating transaction category: {str(e)}")
     
     def _get_available_categories(self) -> List[Dict]:
         """Get all available categories"""

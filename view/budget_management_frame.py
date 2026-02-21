@@ -1,8 +1,11 @@
+import logging
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 from datetime import datetime
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+
+logger = logging.getLogger(__name__)
 
 from model.budget_management import BudgetManagement
 from model.account import Account
@@ -408,7 +411,7 @@ Category Breakdown:
             self.summary_text.insert(1.0, summary_text)
             
         except Exception as e:
-            print(f"Error updating summary: {e}")
+            logger.error(f"Error updating summary: {e}")
 
 
 class BudgetEntryDialog:

@@ -23,6 +23,8 @@ import os
 import tkinter as tk
 from datetime import datetime, date
 from tkinter import filedialog, messagebox
+import logging
+logger = logging.getLogger(__name__)
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
@@ -1120,7 +1122,7 @@ class BankReconciliationFrame(ttk.Frame):
             self.template_combo['values'] = template_names
 
         except Exception as e:
-            print(f"Warning: Could not load templates: {e}")
+            logger.warning(f"Warning: Could not load templates: {e}")
 
     def _on_account_selected(self, event):
         """Handle account selection - show last reconciliation info"""
@@ -1765,7 +1767,7 @@ class BankReconciliationFrame(ttk.Frame):
             )
 
         except Exception as e:
-            print(f"Error loading adjustments: {e}")
+            logger.error(f"Error loading adjustments: {e}")
 
     def _delete_adjustment(self):
         """Delete selected adjustment"""
@@ -1854,7 +1856,7 @@ class BankReconciliationFrame(ttk.Frame):
             )
 
         except Exception as e:
-            print(f"Error loading outstanding items: {e}")
+            logger.error(f"Error loading outstanding items: {e}")
 
     def _print_outstanding_report(self):
         """Generate and print outstanding items report"""
@@ -2013,7 +2015,7 @@ AGING ANALYSIS
                 )
 
         except Exception as e:
-            print(f"Error loading history: {e}")
+            logger.error(f"Error loading history: {e}")
 
     def _on_history_double_click(self, event):
         """Handle double-click on history item"""

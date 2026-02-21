@@ -1,6 +1,8 @@
 import os
 import sys
 import tkinter as tk
+import logging
+logger = logging.getLogger(__name__)
 
 # --- Import Pillow for image resizing ---
 try:
@@ -8,8 +10,8 @@ try:
     PIL_AVAILABLE = True
 except ImportError:
     PIL_AVAILABLE = False
-    print("Warning: Pillow library not found. Logo resizing disabled.")
-    print("Install using: pip install Pillow")
+    logger.warning("Warning: Pillow library not found. Logo resizing disabled.")
+    logger.info("Install using: pip install Pillow")
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
@@ -159,9 +161,9 @@ class LoginFrame(ttk.Frame):
                 logo_label.pack(pady=(0, 20))
 
             except Exception as e:
-                print(f"Error loading/processing logo: {e}")
+                logger.error(f"Error loading/processing logo: {e}")
         else:
-            print(f"Logo file not found at {logo_path}")
+            logger.info(f"Logo file not found at {logo_path}")
             # Try alternative paths
             alt_paths = [
                 os.path.join("resources", "logo.png"),
@@ -170,7 +172,7 @@ class LoginFrame(ttk.Frame):
             ]
             for alt_path in alt_paths:
                 if os.path.exists(alt_path):
-                    print(f"Found logo at alternative path: {alt_path}")
+                    logger.info(f"Found logo at alternative path: {alt_path}")
                     try:
                         if PIL_AVAILABLE:
                             original = Image.open(alt_path)
@@ -184,7 +186,7 @@ class LoginFrame(ttk.Frame):
                         logo_label.pack(pady=(0, 20))
                         return
                     except Exception as e:
-                        print(f"Error loading logo from {alt_path}: {e}")
+                        logger.error(f"Error loading logo from {alt_path}: {e}")
                         continue
 
     def handle_login(self):

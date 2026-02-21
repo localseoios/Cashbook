@@ -4,6 +4,7 @@ Company Export/Import System
 Enables complete company data transfer between users for collaboration
 """
 
+import logging
 import os
 import json
 import sqlite3
@@ -15,6 +16,8 @@ from typing import Dict, List, Any, Optional
 from version_info import VersionInfo
 
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class CompanyExportImport:
@@ -167,7 +170,7 @@ class CompanyExportImport:
             return [dict(row) for row in rows]
             
         except sqlite3.Error as e:
-            print(f"Error exporting table {table_name}: {e}")
+            logger.error(f"Error exporting table {table_name}: {e}")
             return None
     
     def _generate_export_readme(self, metadata: Dict) -> str:

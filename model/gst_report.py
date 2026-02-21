@@ -3,11 +3,14 @@ GST Return Report - New Zealand IR372 format
 Generates GST Return summary and detailed transaction listing
 Matches official IR372 GST Return format exactly
 """
+import logging
 from datetime import datetime
 from typing import Dict, List
 from model.report_framework import Report
 from model.gst_manager import GSTManager
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class GSTReturnReport(Report):
@@ -196,7 +199,7 @@ class GSTReturnReport(Report):
             return self.results
 
         except Exception as e:
-            print(f"Error generating GST report: {e}")
+            logger.error(f"Error generating GST report: {e}")
             return {}
 
     def get_summary_boxes(self) -> Dict:

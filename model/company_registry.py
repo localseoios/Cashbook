@@ -1,8 +1,11 @@
+import logging
 import sqlite3
 import os
 from datetime import datetime
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class CompanyRegistry(BaseModel):
@@ -55,7 +58,7 @@ class CompanyRegistry(BaseModel):
             else:
                 raise
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def update_company(self, company_id, name=None, address=None, phone=None, email=None,
@@ -114,7 +117,7 @@ class CompanyRegistry(BaseModel):
             else:
                 raise
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def delete_company(self, company_id):
@@ -135,7 +138,7 @@ class CompanyRegistry(BaseModel):
                 return company_info
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_all_companies(self):
@@ -174,7 +177,7 @@ class CompanyRegistry(BaseModel):
                 return companies
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_company_by_id(self, company_id):
@@ -212,7 +215,7 @@ class CompanyRegistry(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_company_by_name(self, name):
@@ -250,7 +253,7 @@ class CompanyRegistry(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_companies_by_category(self, category_id):
@@ -290,5 +293,5 @@ class CompanyRegistry(BaseModel):
                 return companies
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise

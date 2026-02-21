@@ -1,3 +1,4 @@
+import logging
 import os
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox
@@ -5,6 +6,8 @@ from tkinter import colorchooser, filedialog, messagebox
 import ttkbootstrap as ttk
 from PIL import Image, ImageTk
 from ttkbootstrap.constants import *
+
+logger = logging.getLogger(__name__)
 from ttkbootstrap.scrolled import ScrolledFrame
 
 from model.invoice_template import InvoiceTemplate
@@ -523,7 +526,7 @@ class InvoiceTemplateFrame(ResponsiveFrame):
                 # Update the preview label
                 self.logo_preview_label.configure(image=self.logo_image)
             except Exception as e:
-                print(f"Error loading logo: {e}")
+                logger.error(f"Error loading logo: {e}")
                 self.logo_preview_label.configure(image='')
         else:
             self.logo_preview_label.configure(image='')

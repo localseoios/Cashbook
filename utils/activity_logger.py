@@ -5,11 +5,14 @@ This module provides centralized activity logging for the admin dashboard
 and integrates with the existing audit trail system.
 """
 
+import logging
 import os
 import sqlite3
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 from model.audit_trail import AuditTrail
+
+_logger = logging.getLogger(__name__)
 
 class ActivityLogger:
     """Centralized activity logging for the Cashbook application."""
@@ -48,7 +51,7 @@ class ActivityLogger:
             # Use provided db_path or default
             target_db = db_path or self.db_path
             if not target_db:
-                print("Warning: No database path provided for activity logging")
+                _logger.warning("Warning: No database path provided for activity logging")
                 return
             
             # Initialize audit trail for this database
@@ -65,7 +68,7 @@ class ActivityLogger:
             )
             
         except Exception as e:
-            print(f"Error logging user activity: {e}")
+            _logger.error(f"Error logging user activity: {e}")
     
     def log_system_activity(self, activity_type: str, description: str, 
                            details: Dict = None, db_path: str = None):
@@ -140,7 +143,7 @@ class ActivityLogger:
             return formatted_activities
             
         except Exception as e:
-            print(f"Error getting recent activities: {e}")
+            _logger.error(f"Error getting recent activities: {e}")
             return []
     
     def _format_activity_for_display(self, activity: Dict) -> Dict:
@@ -183,7 +186,7 @@ class ActivityLogger:
             }
             
         except Exception as e:
-            print(f"Error formatting activity: {e}")
+            _logger.error(f"Error formatting activity: {e}")
             return None
     
     def _get_activity_icon(self, action: str, table_name: str) -> str:

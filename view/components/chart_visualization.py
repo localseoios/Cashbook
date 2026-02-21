@@ -13,6 +13,8 @@ import tempfile
 from typing import Dict, List, Any, Optional
 from datetime import datetime
 from utils.db_utils import get_db_connection
+import logging
+logger = logging.getLogger(__name__)
 
 
 class ChartVisualization:
@@ -366,7 +368,7 @@ class ChartVisualization:
                 return results
 
         except Exception as e:
-            print(f"Error getting income/expense data: {e}")
+            logger.error(f"Error getting income/expense data: {e}")
             return []
 
     def _get_category_breakdown_data(self, transaction_type: str) -> List[Dict]:
@@ -397,7 +399,7 @@ class ChartVisualization:
                 return results
 
         except Exception as e:
-            print(f"Error getting category breakdown data: {e}")
+            logger.error(f"Error getting category breakdown data: {e}")
             return []
 
     def _get_cash_flow_trend_data(self) -> List[Dict]:
@@ -426,7 +428,7 @@ class ChartVisualization:
                 return results
 
         except Exception as e:
-            print(f"Error getting cash flow trend data: {e}")
+            logger.error(f"Error getting cash flow trend data: {e}")
             return []
 
     def _get_kpi_data(self) -> Dict[str, Dict]:
@@ -476,7 +478,7 @@ class ChartVisualization:
                 }
 
         except Exception as e:
-            print(f"Error getting KPI data: {e}")
+            logger.error(f"Error getting KPI data: {e}")
             return {}
 
     def _generate_colors(self, count: int) -> List[str]:
@@ -681,9 +683,9 @@ class FinancialDashboard:
             from analytics.advanced_analytics import AdvancedAnalytics
             self.analytics = AdvancedAnalytics(db_path)
             self.use_advanced_analytics = True
-            print("✅ Advanced Analytics enabled for dashboard")
+            logger.info("✅ Advanced Analytics enabled for dashboard")
         except ImportError as e:
-            print(f"⚠️  Advanced Analytics not available: {e}")
+            logger.warning(f"⚠️  Advanced Analytics not available: {e}")
             self.analytics = None
             self.use_advanced_analytics = False
     
@@ -1048,7 +1050,7 @@ class FinancialDashboard:
             ]
 
         except Exception as e:
-            print(f"Error getting income/expense data: {e}")
+            logger.error(f"Error getting income/expense data: {e}")
             return []
 
     def _get_category_breakdown_data(self, transaction_type: str = "expense"):
@@ -1107,7 +1109,7 @@ class FinancialDashboard:
             ]
 
         except Exception as e:
-            print(f"Error getting category breakdown data: {e}")
+            logger.error(f"Error getting category breakdown data: {e}")
             return []
 
     def _get_cash_flow_data(self):
@@ -1141,7 +1143,7 @@ class FinancialDashboard:
             ]
 
         except Exception as e:
-            print(f"Error getting cash flow data: {e}")
+            logger.error(f"Error getting cash flow data: {e}")
             return []
 
     def _get_kpi_data(self):
@@ -1259,5 +1261,5 @@ class FinancialDashboard:
             }
 
         except Exception as e:
-            print(f"Error getting KPI data: {e}")
+            logger.error(f"Error getting KPI data: {e}")
             return {}

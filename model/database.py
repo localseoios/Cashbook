@@ -1,10 +1,13 @@
 import hashlib
+import logging
 import os
 import secrets
 import sqlite3
 import time
 
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class Database:
@@ -107,7 +110,7 @@ class Database:
 
                 conn.commit()
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     @staticmethod
@@ -525,18 +528,18 @@ class Database:
 
                 conn.commit()
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
         # Run migration to ensure all latest features are added
         try:
             from utils.database_migration import DatabaseMigration
-            print(f"Running migration for new company: {company_name}")
+            logger.info(f"Running migration for new company: {company_name}")
             DatabaseMigration.migrate_company_database(db_path)
         except ImportError:
-            print("Warning: Database migration not available")
+            logger.warning("Database migration not available")
         except Exception as e:
-            print(f"Warning: Migration failed for new company: {e}")
+            logger.warning(f"Migration failed for new company: {e}")
 
         return db_path
 
@@ -569,7 +572,7 @@ class Database:
                 return None
 
         except sqlite3.Error as e:
-            print(f"Authentication error: {e}")
+            logger.error(f"Authentication error: {e}")
             return None
 
     def get_all_users(self):
@@ -585,7 +588,7 @@ class Database:
                 return users
 
         except sqlite3.Error as e:
-            print(f"Error getting users: {e}")
+            logger.error(f"Error getting users: {e}")
             return []
 
     def add_user(self, username, password, role):
@@ -619,7 +622,7 @@ class Database:
 
         except sqlite3.Error as e:
             conn.rollback()
-            print(f"Error adding user: {e}")
+            logger.error(f"Error adding user: {e}")
             raise
 
     def update_user(self, user_id, username, password=None, role=None):
@@ -685,7 +688,7 @@ class Database:
 
         except sqlite3.Error as e:
             conn.rollback()
-            print(f"Error updating user: {e}")
+            logger.error(f"Error updating user: {e}")
             raise
 
     def get_user_count(self):
@@ -718,7 +721,7 @@ class Database:
                 conn.commit()
                 return cursor.rowcount > 0
         except sqlite3.Error as e:
-            print(f"Error resetting password: {e}")
+            logger.error(f"Error resetting password: {e}")
             raise
 
     def get_company_db_path(self, company_name):
@@ -763,7 +766,7 @@ class Database:
 
         except sqlite3.Error as e:
             conn.rollback()
-            print(f"Error deleting user: {e}")
+            logger.error(f"Error deleting user: {e}")
             raise
 
 

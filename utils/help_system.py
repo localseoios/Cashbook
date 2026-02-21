@@ -4,9 +4,12 @@ Comprehensive Help System for Cashbook Application
 Provides context-sensitive help, tooltips, guided tours, and keyboard shortcuts
 """
 
+import logging
 import tkinter as tk
 from tkinter import messagebox
 import ttkbootstrap as ttk
+
+logger = logging.getLogger(__name__)
 from ttkbootstrap.constants import *
 from ttkbootstrap.tooltip import ToolTip
 import json
@@ -425,7 +428,7 @@ class HelpTooltipManager:
                 widget._help_context_bound = True
 
         except Exception as e:
-            print(f"Error adding tooltip: {e}")
+            logger.error(f"Error adding tooltip: {e}")
     
     def add_button_help(self, button, help_text: str, context: str = None):
         """Add help tooltip specifically for buttons"""
@@ -956,7 +959,7 @@ class GuidedTour:
                 pass
 
         except Exception as e:
-            print(f"Error creating highlight overlay: {e}")
+            logger.error(f"Error creating highlight overlay: {e}")
 
     def start_highlight_animation(self):
         """Add a subtle pulsing animation to the highlight"""

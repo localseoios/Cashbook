@@ -1,5 +1,7 @@
 import os
 import sys
+import logging
+logger = logging.getLogger(__name__)
 
 # === CRITICAL: Fix locale issue BEFORE any imports ===
 import locale
@@ -154,7 +156,7 @@ class CashbookApp:
                     f.write("Tour offered on: " + str(datetime.datetime.now()))
 
         except Exception as e:
-            print(f"Error checking first-time user: {e}")
+            logger.error(f"Error checking first-time user: {e}")
 
     def _setup_session_timeout(self):
         """Set up inactivity-based session timeout using admin settings"""
@@ -343,7 +345,7 @@ class CashbookApp:
             category_combo['values'] = category_choices
             category_var.set("")
         except Exception as e:
-            print(f"Error loading categories: {e}")
+            logger.error(f"Error loading categories: {e}")
             category_combo['values'] = ["", "General", "Retail", "Manufacturing", "Services"]
             category_var.set("")
 
@@ -380,7 +382,7 @@ class CashbookApp:
                         continue
                     break
         except Exception as e:
-            print(f"Error loading currencies: {e}")
+            logger.error(f"Error loading currencies: {e}")
             currency_combo['values'] = ["NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)", "LKR - Sri Lankan Rupee (Rs)"]
             currency_var.set("NZD - New Zealand Dollar ($)")
 
@@ -513,7 +515,7 @@ class CashbookApp:
                         currency_service = CurrencyService()
                         currency_service.set_company_currency(company_db_path, currency_code)
                     except Exception as e:
-                        print(f"Warning: Failed to set company currency: {e}")
+                        logger.warning(f"Warning: Failed to set company currency: {e}")
 
                     conn.commit()
 
@@ -550,7 +552,7 @@ class CashbookApp:
                         currency_code=currency_code
                     )
                 except Exception as e:
-                    print(f"Warning: Failed to register company in admin database: {e}")
+                    logger.warning(f"Warning: Failed to register company in admin database: {e}")
                     # Continue even if registration fails
 
                 # Close progress dialog
@@ -601,17 +603,17 @@ class CashbookApp:
             try:
                 issues = DatabaseMigration.check_database_health(db_name)
                 if issues:
-                    print(f"Database issues found for {company_name}: {issues}")
-                    print(f"Attempting to migrate {db_name}...")
+                    logger.info(f"Database issues found for {company_name}: {issues}")
+                    logger.info(f"Attempting to migrate {db_name}...")
                     if DatabaseMigration.migrate_company_database(db_name):
-                        print(f"Successfully migrated {db_name}")
+                        logger.info(f"Successfully migrated {db_name}")
                     else:
-                        print(f"Failed to migrate {db_name}")
+                        logger.error(f"Failed to migrate {db_name}")
                         messagebox.showerror(title="Database Error",
                                            message=f"Database migration failed for '{company_name}'. Please check the database.")
                         return
             except Exception as e:
-                print(f"Migration error for {db_name}: {e}")
+                logger.error(f"Migration error for {db_name}: {e}")
 
         # Set current company and create transaction manager
         self.current_company = company_name

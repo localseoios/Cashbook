@@ -3,12 +3,15 @@ Currency Management System for Cashbook Application
 Handles currency operations, formatting, and database management
 """
 
+import logging
 import os
 import sqlite3
 import json
 from typing import Dict, List, Optional, Tuple
 from decimal import Decimal
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class CurrencyManager:
@@ -70,10 +73,10 @@ class CurrencyManager:
                         except sqlite3.Error:
                             pass
                     conn.commit()
-                    print(f"Migrated {len(rows)} currencies from admin_settings.db to settings.db")
+                    logger.info(f"Migrated {len(rows)} currencies from admin_settings.db to settings.db")
 
         except Exception as e:
-            print(f"Currency migration note: {e}")
+            logger.info(f"Currency migration note: {e}")
     
     def init_currency_database(self):
         """Initialize currency management tables"""
@@ -172,9 +175,9 @@ class CurrencyManager:
         except sqlite3.IntegrityError:
             return False  # Currency already exists
         except Exception as e:
-            print(f"Error adding currency: {e}")
+            logger.error(f"Error adding currency: {e}")
             return False
-    
+
     def update_currency(self, currency_id: int, code: str, name: str, symbol: str, decimal_places: int) -> bool:
         """Update an existing currency"""
         try:
@@ -188,7 +191,7 @@ class CurrencyManager:
                 conn.commit()
                 return cursor.rowcount > 0
         except Exception as e:
-            print(f"Error updating currency: {e}")
+            logger.error(f"Error updating currency: {e}")
             return False
     
     def delete_currency(self, currency_id: int) -> bool:
@@ -204,7 +207,7 @@ class CurrencyManager:
                 conn.commit()
                 return cursor.rowcount > 0
         except Exception as e:
-            print(f"Error deleting currency: {e}")
+            logger.error(f"Error deleting currency: {e}")
             return False
     
     def get_all_currencies(self, active_only: bool = True) -> List[Dict]:
@@ -238,7 +241,7 @@ class CurrencyManager:
                     for row in rows
                 ]
         except Exception as e:
-            print(f"Error getting currencies: {e}")
+            logger.error(f"Error getting currencies: {e}")
             return []
     
     def get_currency_by_code(self, code: str) -> Optional[Dict]:
@@ -266,7 +269,7 @@ class CurrencyManager:
                     }
                 return None
         except Exception as e:
-            print(f"Error getting currency by code: {e}")
+            logger.error(f"Error getting currency by code: {e}")
             return None
     
     def get_currency_by_id(self, currency_id: int) -> Optional[Dict]:
@@ -294,7 +297,7 @@ class CurrencyManager:
                     }
                 return None
         except Exception as e:
-            print(f"Error getting currency by ID: {e}")
+            logger.error(f"Error getting currency by ID: {e}")
             return None
     
     def format_amount(self, amount: float, currency_code: str = 'USD', show_symbol: bool = True) -> str:
@@ -319,7 +322,7 @@ class CurrencyManager:
                 return formatted_amount
                 
         except Exception as e:
-            print(f"Error formatting amount: {e}")
+            logger.error(f"Error formatting amount: {e}")
             return f"${amount:,.2f}"  # Fallback formatting
     
     def get_currency_choices(self) -> List[Tuple[str, str]]:
@@ -358,7 +361,7 @@ class CurrencyService:
                 return currency_code
 
         except Exception as e:
-            print(f"Error getting company currency: {e}")
+            logger.error(f"Error getting company currency: {e}")
             return 'NZD'  # Default fallback
     
     def set_company_currency(self, company_db_path: str, currency_code: str) -> bool:
@@ -387,14 +390,14 @@ class CurrencyService:
 
         except sqlite3.OperationalError as e:
             if "locked" in str(e).lower():
-                print(f"Database locked while setting currency, will retry on next access: {e}")
+                logger.warning(f"Database locked while setting currency, will retry on next access: {e}")
                 # Still update cache so it's used for display
                 self._company_currencies[company_db_path] = currency_code
                 return False
-            print(f"Error setting company currency: {e}")
+            logger.error(f"Error setting company currency: {e}")
             return False
         except Exception as e:
-            print(f"Error setting company currency: {e}")
+            logger.error(f"Error setting company currency: {e}")
             return False
     
     def format_company_amount(self, amount: float, company_db_path: str, show_symbol: bool = True) -> str:

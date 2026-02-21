@@ -14,6 +14,8 @@ from utils.tooltip_utils import add_tooltip
 from utils.theme_manager import is_dark_theme, get_theme_colors
 from utils.dialog_utils import create_modal_dialog
 from view.processing_dialog import ProcessingDialog
+import logging
+logger = logging.getLogger(__name__)
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -85,7 +87,7 @@ class AdminFrame(ResponsiveFrame):
             # This will create the table if it doesn't exist
             category_model.get_all_categories()
         except Exception as e:
-            print(f"Error initializing category system: {e}")
+            logger.error(f"Error initializing category system: {e}")
 
     def initialize_settings_variables(self):
         """Initialize all settings variables to prevent attribute errors"""
@@ -204,7 +206,7 @@ class AdminFrame(ResponsiveFrame):
                     self.create_dashboard_overview()
                 return self._is_widget_valid(widget_name)
             except Exception as e:
-                print(f"Error reinitializing {section_name} section: {e}")
+                logger.error(f"Error reinitializing {section_name} section: {e}")
                 return False
 
         return False
@@ -276,7 +278,7 @@ class AdminFrame(ResponsiveFrame):
                 logo_label.pack(pady=(0, 10))
 
             except Exception as e:
-                print(f"Error loading/processing admin logo: {e}")
+                logger.error(f"Error loading/processing admin logo: {e}")
         else:
             # Try alternative paths
             alt_paths = [
@@ -299,7 +301,7 @@ class AdminFrame(ResponsiveFrame):
                         logo_label.pack(pady=(0, 10))
                         return
                     except Exception as e:
-                        print(f"Error loading admin logo from {alt_path}: {e}")
+                        logger.error(f"Error loading admin logo from {alt_path}: {e}")
                         continue
 
     def get_company_currency(self, company_name):
@@ -326,7 +328,7 @@ class AdminFrame(ResponsiveFrame):
                 return currency_code
 
         except Exception as e:
-            print(f"Error getting currency for {company_name}: {e}")
+            logger.error(f"Error getting currency for {company_name}: {e}")
             return "NZD"
 
     def _is_dark_theme(self):
@@ -880,7 +882,7 @@ class AdminFrame(ResponsiveFrame):
                 widget.destroy()
             self.create_dashboard_overview()
         except Exception as e:
-            print(f"Error refreshing overview stats: {e}")
+            logger.error(f"Error refreshing overview stats: {e}")
 
     def create_status_cards(self):
         """Create status cards showing key metrics"""
@@ -1395,7 +1397,7 @@ class AdminFrame(ResponsiveFrame):
                 return "error"
 
         except Exception as e:
-            print(f"Error checking backup status: {e}")
+            logger.error(f"Error checking backup status: {e}")
             return "warning"
 
     def check_performance(self):
@@ -1429,7 +1431,7 @@ class AdminFrame(ResponsiveFrame):
                 else:
                     return "error"
         except Exception as e:
-            print(f"Error checking performance: {e}")
+            logger.error(f"Error checking performance: {e}")
             return "warning"
 
     def get_active_user_count(self):
@@ -1456,7 +1458,7 @@ class AdminFrame(ResponsiveFrame):
                 return result[0] if result and result[0] > 0 else 1
 
         except Exception as e:
-            print(f"Error getting active user count: {e}")
+            logger.error(f"Error getting active user count: {e}")
             return 1  # At least current user
 
     def load_recent_activity(self):
@@ -1490,7 +1492,7 @@ class AdminFrame(ResponsiveFrame):
 
         except Exception as e:
             # Fallback to sample data if there's an error
-            print(f"Error loading recent activities: {e}")
+            logger.error(f"Error loading recent activities: {e}")
             success_icon = self.icon_manager.get_text_icon('success')
             user_icon = self.icon_manager.get_text_icon('users')
             chart_icon = self.icon_manager.get_text_icon('chart')
@@ -1521,7 +1523,7 @@ class AdminFrame(ResponsiveFrame):
                 if self._is_widget_valid('activity_text'):
                     self.load_recent_activity()
         except Exception as e:
-            print(f"Error refreshing activity: {e}")
+            logger.error(f"Error refreshing activity: {e}")
         finally:
             # Only reschedule if we are still on the overview section and the
             # widget still exists, to avoid running the timer indefinitely when
@@ -2916,7 +2918,7 @@ class AdminFrame(ResponsiveFrame):
             self.hide_loading_indicator()
 
         except Exception as e:
-            print(f"Error in load_companies_optimized: {str(e)}")
+            logger.error(f"Error in load_companies_optimized: {str(e)}")
             import traceback
             traceback.print_exc()
             self.hide_loading_indicator()
@@ -2925,7 +2927,7 @@ class AdminFrame(ResponsiveFrame):
                 try:
                     self.display_current_page()
                 except Exception as e2:
-                    print(f"Error in display_current_page during exception handling: {e2}")
+                    logger.error(f"Error in display_current_page during exception handling: {e2}")
                     self.show_error_message(f"Error loading companies: {str(e)}")
             else:
                 self.show_error_message(f"Error loading companies: {str(e)}")
@@ -2957,13 +2959,13 @@ class AdminFrame(ResponsiveFrame):
                         pass
 
                 except Exception as e:
-                    print(f"Error processing company {company.get('name', 'Unknown')}: {e}")
+                    logger.error(f"Error processing company {company.get('name', 'Unknown')}: {e}")
                     continue
 
             return companies
 
         except Exception as e:
-            print(f"Error getting companies with metadata: {e}")
+            logger.error(f"Error getting companies with metadata: {e}")
             import traceback
             traceback.print_exc()
             return []
@@ -3023,7 +3025,7 @@ class AdminFrame(ResponsiveFrame):
             return metadata
 
         except Exception as e:
-            print(f"Error getting enhanced metadata for {company.get('name', 'Unknown')}: {e}")
+            logger.error(f"Error getting enhanced metadata for {company.get('name', 'Unknown')}: {e}")
             return None
 
     def calculate_activity_score(self, metadata):
@@ -3113,7 +3115,7 @@ class AdminFrame(ResponsiveFrame):
             return companies
 
         except Exception as e:
-            print(f"Error sorting companies: {e}")
+            logger.error(f"Error sorting companies: {e}")
             # Return unsorted companies if sorting fails
             return companies
 
@@ -3791,7 +3793,7 @@ class AdminFrame(ResponsiveFrame):
                     self.create_simple_company_item(company)
 
         except Exception as e:
-            print(f"Error loading companies: {e}")
+            logger.error(f"Error loading companies: {e}")
             self.show_company_list_error(str(e))
 
     def refresh_company_list(self):
@@ -3836,7 +3838,7 @@ class AdminFrame(ResponsiveFrame):
             return company_data
 
         except Exception as e:
-            print(f"Error getting metadata for {company['name']}: {e}")
+            logger.error(f"Error getting metadata for {company['name']}: {e}")
             return None
 
     def create_company_list_header(self, count):
@@ -3937,7 +3939,7 @@ class AdminFrame(ResponsiveFrame):
                 conn.commit()
 
         except Exception as e:
-            print(f"Error updating last accessed time: {e}")
+            logger.error(f"Error updating last accessed time: {e}")
 
     def show_empty_company_list(self):
         """Show empty state for company list"""
@@ -4195,7 +4197,7 @@ class AdminFrame(ResponsiveFrame):
                     active_count += 1
             return active_count
         except Exception as e:
-            print(f"Error getting active company count: {e}")
+            logger.error(f"Error getting active company count: {e}")
             return 0
 
     def load_companies(self):
@@ -4555,7 +4557,7 @@ class AdminFrame(ResponsiveFrame):
                 }
             return None
         except Exception as e:
-            print(f"Error getting company category: {e}")
+            logger.error(f"Error getting company category: {e}")
             return None
 
     def get_subtle_category_color(self, category_info):
@@ -4607,7 +4609,7 @@ class AdminFrame(ResponsiveFrame):
             self.category_filter_var.set("All Categories")
 
         except Exception as e:
-            print(f"Error loading filter options: {e}")
+            logger.error(f"Error loading filter options: {e}")
 
     def apply_company_filters(self):
         """Apply filter criteria to company list"""
@@ -4622,7 +4624,7 @@ class AdminFrame(ResponsiveFrame):
             self._load_companies_with_filters()
 
         except Exception as e:
-            print(f"Error applying filters: {e}")
+            logger.error(f"Error applying filters: {e}")
             messagebox.showerror("Error", f"Failed to apply filters: {str(e)}")
 
     def _load_companies_with_filters(self):
@@ -4647,7 +4649,7 @@ class AdminFrame(ResponsiveFrame):
             self._display_companies_from_registry(filtered_companies, len(companies))
 
         except Exception as e:
-            print(f"Error loading companies with filters: {e}")
+            logger.error(f"Error loading companies with filters: {e}")
             # Fallback to original method
             self._load_companies_fallback()
 
@@ -4698,12 +4700,12 @@ class AdminFrame(ResponsiveFrame):
         # Update status and show message if some companies were skipped
         if cards_created < len(companies):
             skipped_count = len(companies) - cards_created
-            print(f"Displaying {cards_created} companies, skipped {skipped_count} (missing database files)")
+            logger.info(f"Displaying {cards_created} companies, skipped {skipped_count} (missing database files)")
             # Optionally show a message to user about cleanup
             if skipped_count > 0:
                 self.cleanup_orphaned_registry_entries()
         else:
-            print(f"Displaying {cards_created} of {total_count} companies")
+            logger.info(f"Displaying {cards_created} of {total_count} companies")
 
     def create_company_card_from_registry(self, company, row, col):
         """Create company card from registry data - only if database file exists"""
@@ -4714,7 +4716,7 @@ class AdminFrame(ResponsiveFrame):
 
             # Only create card if database file exists
             if not os.path.exists(db_file):
-                print(f"Warning: Database file {db_file} not found for company {company_name}")
+                logger.warning(f"Warning: Database file {db_file} not found for company {company_name}")
                 return False  # Don't create card for non-existent database
 
             # Get company stats
@@ -4730,7 +4732,7 @@ class AdminFrame(ResponsiveFrame):
                     cursor.execute("SELECT COUNT(*) FROM transactions")
                     tx_count = cursor.fetchone()[0]
             except Exception as e:
-                print(f"Error getting stats for {company_name}: {e}")
+                logger.error(f"Error getting stats for {company_name}: {e}")
                 # Still create card but with default values
 
             # Create the card using existing method
@@ -4764,7 +4766,7 @@ class AdminFrame(ResponsiveFrame):
             return True  # Card created successfully
 
         except Exception as e:
-            print(f"Error creating company card from registry: {e}")
+            logger.error(f"Error creating company card from registry: {e}")
             return False  # Card creation failed
 
     def cleanup_orphaned_registry_entries(self):
@@ -4783,19 +4785,19 @@ class AdminFrame(ResponsiveFrame):
                     orphaned_companies.append(company)
 
             if orphaned_companies:
-                print(f"Found {len(orphaned_companies)} orphaned registry entries")
+                logger.info(f"Found {len(orphaned_companies)} orphaned registry entries")
                 for company in orphaned_companies:
                     try:
                         company_registry.delete_company(company['id'])
-                        print(f"Removed orphaned registry entry for: {company['name']}")
+                        logger.info(f"Removed orphaned registry entry for: {company['name']}")
                     except Exception as e:
-                        print(f"Error removing orphaned entry for {company['name']}: {e}")
+                        logger.error(f"Error removing orphaned entry for {company['name']}: {e}")
 
                 # Update sidebar stats after cleanup
                 self.update_sidebar_stats()
 
         except Exception as e:
-            print(f"Error during registry cleanup: {e}")
+            logger.error(f"Error during registry cleanup: {e}")
 
     def open_company_dashboard_by_name(self, company_name):
         """Open company dashboard by name using main app system"""
@@ -4877,20 +4879,20 @@ class AdminFrame(ResponsiveFrame):
 
                     if company_id:
                         company_registry.delete_company(company_id)
-                        print(f"Removed company '{company_name}' from registry")
+                        logger.info(f"Removed company '{company_name}' from registry")
                     else:
-                        print(f"Company '{company_name}' not found in registry")
+                        logger.info(f"Company '{company_name}' not found in registry")
 
                 except Exception as e:
-                    print(f"Error removing from registry: {e}")
+                    logger.error(f"Error removing from registry: {e}")
                     # Continue with file deletion even if registry removal fails
 
                 # Delete the database file
                 if os.path.exists(company_db_filename):
                     os.remove(company_db_filename)
-                    print(f"Deleted database file: {company_db_filename}")
+                    logger.info(f"Deleted database file: {company_db_filename}")
                 else:
-                    print(f"Database file not found: {company_db_filename}")
+                    logger.info(f"Database file not found: {company_db_filename}")
 
                 messagebox.showinfo("Success", f"Company '{company_name}' deleted successfully!")
                 self.load_companies()
@@ -5117,7 +5119,7 @@ class AdminFrame(ResponsiveFrame):
                     shutil.move(company_file, archive_path)
                     archived_count += 1
                 except Exception as e:
-                    print(f"Failed to archive {company_file}: {e}")
+                    logger.error(f"Failed to archive {company_file}: {e}")
 
             messagebox.showinfo("Archive Complete",
                                 f"Successfully archived {archived_count} companies to '{archive_dir}' folder.")
@@ -5338,7 +5340,7 @@ class AdminFrame(ResponsiveFrame):
         """Create system settings interface with sub-sections"""
         # Guard: content_frame must exist before building the notebook.
         if not hasattr(self, 'content_frame') or not self.content_frame.winfo_exists():
-            print("create_system_settings: content_frame not available, skipping")
+            logger.info("create_system_settings: content_frame not available, skipping")
             return
 
         # Reset dirty flag when entering settings (treat current state as "saved baseline")
@@ -5390,7 +5392,7 @@ class AdminFrame(ResponsiveFrame):
             try:
                 creator()
             except Exception as e:
-                print(f"Error creating settings tab ({creator.__name__}): {e}")
+                logger.error(f"Error creating settings tab ({creator.__name__}): {e}")
 
         # Save settings button at the bottom
         self.create_save_settings_button()
@@ -5443,7 +5445,7 @@ class AdminFrame(ResponsiveFrame):
             self.current_section = None  # Reset so show_section doesn't skip it
             self.show_section(current or "overview")
         except Exception as e:
-            print(f"Error rebuilding admin UI: {e}")
+            logger.error(f"Error rebuilding admin UI: {e}")
 
     def backup_now(self):
         """Perform immediate backup"""
@@ -5483,7 +5485,7 @@ class AdminFrame(ResponsiveFrame):
                     dest_file = os.path.join(full_backup_path, os.path.basename(db_file))
                     shutil.copy2(db_file, dest_file)
                 except Exception as e:
-                    print(f"Failed to backup {db_file}: {e}")
+                    logger.error(f"Failed to backup {db_file}: {e}")
 
             # Copy settings files
             settings_files = ['app_settings.json', 'user_preferences.json']
@@ -5492,7 +5494,7 @@ class AdminFrame(ResponsiveFrame):
                     try:
                         shutil.copy2(settings_file, full_backup_path)
                     except Exception as e:
-                        print(f"Failed to backup {settings_file}: {e}")
+                        logger.error(f"Failed to backup {settings_file}: {e}")
 
             messagebox.showinfo("Backup Complete",
                                 f"Backup completed successfully!\n\nLocation: {full_backup_path}\n"
@@ -5607,7 +5609,7 @@ class AdminFrame(ResponsiveFrame):
                             conn.commit()
                             optimized_count += 1
                     except Exception as e:
-                        print(f"Failed to optimize {db_file}: {e}")
+                        logger.error(f"Failed to optimize {db_file}: {e}")
 
                 def _schedule_optimize_complete(count=optimized_count, total=len(db_files)):
                     try:
@@ -5676,7 +5678,7 @@ class AdminFrame(ResponsiveFrame):
                         vacuumed_count += 1
 
                     except Exception as e:
-                        print(f"Failed to vacuum {db_file}: {e}")
+                        logger.error(f"Failed to vacuum {db_file}: {e}")
 
                 def _schedule_vacuum_complete(count=vacuumed_count, total=len(db_files), saved=total_space_saved):
                     try:
@@ -5761,7 +5763,7 @@ class AdminFrame(ResponsiveFrame):
                             conn.commit()
 
                     except Exception as e:
-                        print(f"Failed to repair {db_file}: {e}")
+                        logger.error(f"Failed to repair {db_file}: {e}")
 
                 def _schedule_repair_complete(repaired=repaired_count, issues=issues_found, total=len(db_files)):
                     try:
@@ -5836,7 +5838,7 @@ class AdminFrame(ResponsiveFrame):
                                     pass  # Skip if table access fails
 
                 except Exception as e:
-                    print(f"Failed to analyze {db_file}: {e}")
+                    logger.error(f"Failed to analyze {db_file}: {e}")
 
             # Format size
             if total_size > 1024 * 1024:
@@ -5861,7 +5863,7 @@ class AdminFrame(ResponsiveFrame):
                 self.db_size_label.config(text="Database size: Error calculating")
             if hasattr(self, 'last_optimize_label'):
                 self.last_optimize_label.config(text="Last optimization: Error")
-            print(f"Failed to update database info: {e}")
+            logger.error(f"Failed to update database info: {e}")
 
     def create_save_settings_button(self):
         """Create save settings button"""
@@ -6127,7 +6129,7 @@ class AdminFrame(ResponsiveFrame):
             self.aws_region_var.set(settings_manager.get('aws_region', 'us-east-1'))
 
         except Exception as e:
-            print(f"Error loading settings from database: {e}")
+            logger.error(f"Error loading settings from database: {e}")
             # Use default values if database loading fails
 
     def create_general_settings_tab(self):
@@ -7136,11 +7138,11 @@ class AdminFrame(ResponsiveFrame):
                     backup_history.append((date_str, size_str, backup_type, "Completed"))
 
                 except Exception as e:
-                    print(f"Error processing backup file {file_path}: {e}")
+                    logger.error(f"Error processing backup file {file_path}: {e}")
                     continue
 
         except Exception as e:
-            print(f"Error loading backup history: {e}")
+            logger.error(f"Error loading backup history: {e}")
 
         return backup_history
 
@@ -7166,7 +7168,7 @@ class AdminFrame(ResponsiveFrame):
             return default_backup_dir
 
         except Exception as e:
-            print(f"Error getting backup directory: {e}")
+            logger.error(f"Error getting backup directory: {e}")
             return os.path.join(os.getcwd(), "backups")
 
     def create_backup_now(self):
@@ -7218,7 +7220,7 @@ class AdminFrame(ResponsiveFrame):
                     db_files.append((db_file, f"company_{db_file}"))
 
             if not db_files:
-                print("No database files found to backup")
+                logger.info("No database files found to backup")
                 return None
 
             # Create a combined backup
@@ -7232,11 +7234,11 @@ class AdminFrame(ResponsiveFrame):
 
                 # settings.db is already included in db_files above
 
-            print(f"Backup created: {combined_backup_path}")
+            logger.info(f"Backup created: {combined_backup_path}")
             return combined_backup_path
 
         except Exception as e:
-            print(f"Error creating backup: {e}")
+            logger.error(f"Error creating backup: {e}")
             return None
 
     def schedule_backup(self):
@@ -8447,7 +8449,7 @@ class CompanyWizardDialog:
                         self.currency_var.set(currency_choices[0])
 
         except Exception as e:
-            print(f"Error loading currencies: {e}")
+            logger.error(f"Error loading currencies: {e}")
             self.currency_combo['values'] = [
                 "NZD - New Zealand Dollar ($)",
                 "USD - US Dollar ($)",
@@ -8472,7 +8474,7 @@ class CompanyWizardDialog:
             self.category_var.set("")
 
         except Exception as e:
-            print(f"Error loading categories: {e}")
+            logger.error(f"Error loading categories: {e}")
             # Only show empty option if no categories exist
             self.category_combo['values'] = [""]
             self.category_var.set("")
@@ -8527,7 +8529,7 @@ class CompanyWizardDialog:
                     messagebox.showerror("Error", f"Company '{company_name}' already exists in registry")
                     return
             except Exception as e:
-                print(f"Registry check warning: {e}")
+                logger.warning(f"Registry check warning: {e}")
                 # Continue with file check if registry check fails
 
             # Check 2: Check if company database file already exists
@@ -8594,7 +8596,7 @@ class CompanyWizardDialog:
                 currency_service = CurrencyService()
                 currency_service._company_currencies[company_db_path] = currency_code
             except Exception as e:
-                print(f"Warning: Failed to update currency cache: {e}")
+                logger.warning(f"Warning: Failed to update currency cache: {e}")
 
             # Update progress
             progress_dialog.update_status("Registering company...")
@@ -8628,7 +8630,7 @@ class CompanyWizardDialog:
                     currency_code=currency_code
                 )
             except Exception as e:
-                print(f"Warning: Failed to register company in admin database: {e}")
+                logger.warning(f"Warning: Failed to register company in admin database: {e}")
                 # Continue even if registration fails
 
             # Close progress dialog
@@ -9135,7 +9137,7 @@ class CompanyEditDialog:
                 self.current_category_name = ''
 
         except Exception as e:
-            print(f"Error loading company data: {e}")
+            logger.error(f"Error loading company data: {e}")
             self.current_phone = ''
             self.current_email = ''
             self.current_trd_no = ''
@@ -9279,7 +9281,7 @@ class CompanyEditDialog:
                 self.category_var.set("")
 
         except Exception as e:
-            print(f"Error loading categories: {e}")
+            logger.error(f"Error loading categories: {e}")
             # Only show empty option if no categories exist
             self.category_combo['values'] = [""]
             if self.current_category_name:
@@ -9314,7 +9316,7 @@ class CompanyEditDialog:
                     self.currency_var.set(currency_choices[0])
 
         except Exception as e:
-            print(f"Error loading currencies: {e}")
+            logger.error(f"Error loading currencies: {e}")
             # Fallback uses current company currency with full display format
             fallback_choices = ["NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)", "LKR - Sri Lankan Rupee (Rs)"]
             self.currency_combo['values'] = fallback_choices
@@ -9374,7 +9376,7 @@ class CompanyEditDialog:
                 currency_service = CurrencyService()
                 currency_service.set_company_currency(company_db_filename, currency_code)
             except Exception as e:
-                print(f"Warning: Failed to update company currency: {e}")
+                logger.warning(f"Warning: Failed to update company currency: {e}")
                 # Continue with save even if currency update fails
 
             # Update company registry with category
@@ -9407,7 +9409,7 @@ class CompanyEditDialog:
                         currency_code=currency_code
                     )
             except Exception as e:
-                print(f"Warning: Failed to update company in admin database: {e}")
+                logger.warning(f"Warning: Failed to update company in admin database: {e}")
                 # Continue even if registry update fails
 
             self.result = True
@@ -9684,9 +9686,9 @@ class BackupDeletionDialog:
                         try:
                             os.remove(file_path)
                             deleted_count += 1
-                            print(f"Deleted backup: {file_path}")
+                            logger.info(f"Deleted backup: {file_path}")
                         except Exception as e:
-                            print(f"Error deleting {file_path}: {e}")
+                            logger.error(f"Error deleting {file_path}: {e}")
 
             # Show result
             if deleted_count > 0:
@@ -9738,7 +9740,7 @@ class BackupDeletionDialog:
             return matching_files
 
         except Exception as e:
-            print(f"Error finding backup files: {e}")
+            logger.error(f"Error finding backup files: {e}")
             return []
 
     def cancel(self):

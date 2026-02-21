@@ -102,7 +102,7 @@ class Report(ABC):
                 }, f, indent=2)
             return True
         except Exception as e:
-            print(f"Error saving report to cache: {str(e)}")
+            logger.log_error(e, context="save_to_cache")
             return False
     
     def load_from_cache(self):
@@ -120,7 +120,7 @@ class Report(ABC):
                 self.created_at = data.get('created_at')
             return True
         except Exception as e:
-            print(f"Error loading report from cache: {str(e)}")
+            logger.log_error(e, context="load_from_cache")
             return False
     
     def clear_cache(self):
@@ -133,7 +133,7 @@ class Report(ABC):
                 os.remove(cache_file)
                 return True
             except Exception as e:
-                print(f"Error clearing report cache: {str(e)}")
+                logger.log_error(e, context="clear_cache")
                 return False
         return True
     
@@ -158,7 +158,7 @@ class Report(ABC):
             
             return False
         except Exception as e:
-            print(f"Error exporting report to CSV: {str(e)}")
+            logger.log_error(e, context="export_to_csv")
             return False
     
     def export_to_excel(self, file_path):
@@ -177,7 +177,7 @@ class Report(ABC):
             
             return False
         except Exception as e:
-            print(f"Error exporting report to Excel: {str(e)}")
+            logger.log_error(e, context="export_to_excel")
             return False
     
     def export_to_pdf(self, file_path):
@@ -249,7 +249,7 @@ class Report(ABC):
             return True
             
         except Exception as e:
-            print(f"Error exporting report to PDF: {str(e)}")
+            logger.log_error(e, context="export_to_pdf")
             return False
 
 
@@ -336,5 +336,5 @@ class ReportManager:
                     os.remove(os.path.join(self.cache_dir, file))
             return True
         except Exception as e:
-            print(f"Error clearing report cache: {str(e)}")
+            logger.log_error(e, context="clear_all_cache")
             return False

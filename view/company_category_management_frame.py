@@ -1,8 +1,11 @@
+import logging
 import tkinter as tk
 from tkinter import messagebox, colorchooser
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+
+logger = logging.getLogger(__name__)
 
 from model.company_category import CompanyCategory
 from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
@@ -295,7 +298,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
                         # Show form for editing
                         self.show_form("edit")
             except Exception as e:
-                print(f"Error selecting category: {e}")
+                logger.error(f"Error selecting category: {e}")
                 self.error_var.set(f"Error loading category: {str(e)}")
     
     def add_category(self):

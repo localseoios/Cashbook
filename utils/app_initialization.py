@@ -1,12 +1,15 @@
 """
 Application initialization utilities for ensuring proper setup of databases and resources
 """
+import logging
 import os
 import sys
 import sqlite3
 from datetime import datetime
 
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 def get_resource_path(relative_path):
     """Get absolute path to bundled resource, works for dev and for PyInstaller.
@@ -144,7 +147,7 @@ def ensure_database_tables(db_path):
             return True
 
     except sqlite3.Error as e:
-        print(f"Error ensuring database tables: {e}")
+        logger.error(f"Error ensuring database tables: {e}")
         return False
 
 def initialize_default_bank_templates(db_path):
@@ -215,29 +218,29 @@ def initialize_default_bank_templates(db_path):
             return True
 
     except sqlite3.Error as e:
-        print(f"Error initializing default bank templates: {e}")
+        logger.error(f"Error initializing default bank templates: {e}")
         return False
 
 def initialize_application():
     """Initialize the application with all required setup"""
-    print("Initializing Cashbook application...")
-    
+    logger.info("Initializing Cashbook application...")
+
     # Ensure users database exists and has required tables
     users_db = "users.db"
     if ensure_database_tables(users_db):
-        print("Users database initialized successfully")
+        logger.info("Users database initialized successfully")
     else:
-        print("Warning: Failed to initialize users database")
-    
+        logger.warning("Warning: Failed to initialize users database")
+
     # Ensure settings database exists
     settings_db = "settings.db"
     if ensure_database_tables(settings_db):
-        print("Settings database initialized successfully")
+        logger.info("Settings database initialized successfully")
         # Initialize default bank templates in settings database
         if initialize_default_bank_templates(settings_db):
-            print("Default bank templates initialized successfully")
+            logger.info("Default bank templates initialized successfully")
     else:
-        print("Warning: Failed to initialize settings database")
-    
-    print("Application initialization complete")
+        logger.warning("Warning: Failed to initialize settings database")
+
+    logger.info("Application initialization complete")
     return True

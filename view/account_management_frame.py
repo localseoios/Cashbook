@@ -1,5 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox
+import logging
+logger = logging.getLogger(__name__)
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
@@ -31,7 +33,7 @@ class AccountManagementFrame(ttk.Frame):
             currency_service = CurrencyService()
             return currency_service.get_company_currency(self.db_path)
         except Exception as e:
-            print(f"Error getting company currency: {e}")
+            logger.error(f"Error getting company currency: {e}")
             return "NZD"  # Default fallback
 
     def create_widgets(self):
@@ -588,7 +590,7 @@ class AccountManagementFrame(ttk.Frame):
                 if hasattr(company_frame, 'refresh_account_switcher'):
                     company_frame.refresh_account_switcher()
         except Exception as e:
-            print(f"Error refreshing parent account switcher: {e}")
+            logger.error(f"Error refreshing parent account switcher: {e}")
 
     def set_as_default_account(self):
         """Set the selected account as the default account"""

@@ -1,7 +1,10 @@
+import logging
 import sqlite3
 from datetime import datetime
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class CompanyCategory(BaseModel):
@@ -49,7 +52,7 @@ class CompanyCategory(BaseModel):
             else:
                 raise
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def update_category(self, category_id, name=None, description=None, color=None):
@@ -92,7 +95,7 @@ class CompanyCategory(BaseModel):
             else:
                 raise
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def delete_category(self, category_id):
@@ -119,7 +122,7 @@ class CompanyCategory(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_all_categories(self):
@@ -146,7 +149,7 @@ class CompanyCategory(BaseModel):
                 return categories
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_category_by_id(self, category_id):
@@ -172,7 +175,7 @@ class CompanyCategory(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_category_usage_count(self, category_id):
@@ -183,5 +186,5 @@ class CompanyCategory(BaseModel):
                 return cursor.fetchone()[0]
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise

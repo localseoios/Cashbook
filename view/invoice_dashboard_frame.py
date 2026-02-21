@@ -1,9 +1,12 @@
+import logging
 import tkinter as tk
 from datetime import datetime, timedelta
 from tkinter import filedialog, messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+
+logger = logging.getLogger(__name__)
 from ttkbootstrap.scrolled import ScrolledFrame
 
 from model.client import Client
@@ -709,7 +712,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
                 messagebox.showinfo("Overdue Invoices",
                                     f"{count} invoice(s) have been marked as overdue.")
         except Exception as e:
-            print(f"Error checking overdue invoices: {str(e)}")
+            logger.error(f"Error checking overdue invoices: {str(e)}")
 
     def manage_templates(self):
         """Open the template management screen"""

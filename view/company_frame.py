@@ -1,6 +1,8 @@
 import datetime
 import tkinter as tk
 from tkinter import messagebox, simpledialog
+import logging
+logger = logging.getLogger(__name__)
 
 import ttkbootstrap as ttk
 from PIL import Image, ImageTk
@@ -123,7 +125,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             # Update summary after transactions are loaded
             self.after(100, self.update_summary)
         except Exception as e:
-            print(f"Error loading initial data: {e}")
+            logger.error(f"Error loading initial data: {e}")
             # Fallback to regular loading
             self.load_transactions()
             self.update_summary()
@@ -148,7 +150,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 # Default account not found or switcher not ready, load all
                 self.load_transactions_optimized()
         except Exception as e:
-            print(f"Error loading default account: {e}")
+            logger.error(f"Error loading default account: {e}")
             # Fallback to loading all transactions
             self.load_transactions_optimized()
 
@@ -160,7 +162,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 img = img.resize(size, Image.LANCZOS)
             return ImageTk.PhotoImage(img)
         except Exception as e:
-            print(f"Error loading icon {path}: {e}")
+            logger.error(f"Error loading icon {path}: {e}")
             return None
 
     def load_toolbar_icons(self):
@@ -239,7 +241,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     add_tooltip(button, tooltip)
                 return button, None
         except Exception as e:
-            print(f"Error creating toolbar button {text}: {e}")
+            logger.error(f"Error creating toolbar button {text}: {e}")
             # Fallback to simple text button
             button = ttk.Button(parent, text=text, command=command)
             button.pack(side="left", padx=2)
@@ -487,7 +489,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             else:
                 self.quick_search_frame.pack(side="left", padx=10)
         except Exception as e:
-            print(f"Error checking search layout: {e}")
+            logger.error(f"Error checking search layout: {e}")
 
     def check_summary_layout(self):
         """Check and apply responsive layout for summary section"""
@@ -501,7 +503,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             else:
                 self.apply_horizontal_summary_layout()
         except Exception as e:
-            print(f"Error checking summary layout: {e}")
+            logger.error(f"Error checking summary layout: {e}")
 
     def apply_horizontal_summary_layout(self):
         """Apply horizontal layout for summary components"""
@@ -551,7 +553,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.after(100, self.update_notification_badge)
 
         except Exception as e:
-            print(f"Error toggling notification panel: {e}")
+            logger.error(f"Error toggling notification panel: {e}")
 
     def show_toast(self, message: str, action_text: str = None,
                    action_callback=None, style: str = "info",
@@ -590,7 +592,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.update_notification_badge()
 
         except Exception as e:
-            print(f"Error showing toast: {e}")
+            logger.error(f"Error showing toast: {e}")
 
     def update_notification_badge(self, scanning=False):
         """
@@ -626,7 +628,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self.notification_badge.place_forget()
 
         except Exception as e:
-            print(f"Error updating notification badge: {e}")
+            logger.error(f"Error updating notification badge: {e}")
 
     def create_widgets(self):
         # Main frame
@@ -693,7 +695,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.settings_manager = SettingsManager()
             self.toolbar_style = self.settings_manager.get_toolbar_style()
         except Exception as e:
-            print(f"Error loading toolbar style: {e}")
+            logger.error(f"Error loading toolbar style: {e}")
             self.toolbar_style = 'icons'  # Default to icons if settings fail
 
         # === NOTIFICATION BUTTON (Phase 2) ===
@@ -1244,7 +1246,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.status_var.set(f"Sorted by {column.title()} {direction}")
 
         except Exception as e:
-            print(f"Error sorting column {column}: {e}")
+            logger.error(f"Error sorting column {column}: {e}")
             self.status_var.set(f"Error sorting by {column}")
 
     def _compute_row_tag(self, values, row_index):
@@ -1333,7 +1335,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             return -amount_value if is_negative else amount_value
 
         except (ValueError, TypeError) as e:
-            print(f"Error parsing amount '{amount_str}': {e}")
+            logger.error(f"Error parsing amount '{amount_str}': {e}")
             return 0.0
 
     def _update_sort_indicators(self):
@@ -1375,7 +1377,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self.status_var.set(f"{count} transactions selected")
 
         except Exception as e:
-            print(f"Error in selection change: {e}")
+            logger.error(f"Error in selection change: {e}")
 
     def load_transactions_optimized(self):
         """Load all transactions into the tree"""
@@ -1394,7 +1396,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.status_var.set(f"Showing {len(all_transactions)} transactions")
 
         except Exception as e:
-            print(f"Error in optimized loading: {e}")
+            logger.error(f"Error in optimized loading: {e}")
             self.load_transactions()  # Fallback
 
     def load_transactions(self):
@@ -1461,7 +1463,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                         if splits:
                             split_details_cache[tid] = splits
                 except Exception as e:
-                    print(f"Error pre-loading split details: {e}")
+                    logger.error(f"Error pre-loading split details: {e}")
 
             # Hoist date format lookup outside the loop (avoid per-row DB query)
             _display_date_fmt = SettingsManager().get_date_format()
@@ -1556,7 +1558,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                         else:
                             category = "(No Details)"
                     except Exception as e:
-                        print(f"Error loading split details for transaction {transaction['id']}: {e}")
+                        logger.error(f"Error loading split details for transaction {transaction['id']}: {e}")
                         category = ""
 
                     categorized_count += 1
@@ -1733,7 +1735,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             )
 
         except Exception as e:
-            print(f"Error updating summary: {e}")
+            logger.error(f"Error updating summary: {e}")
             # Set default values on error
             self.income_label.config(text=self.format_currency(0))
             self.expenses_label.config(text=self.format_currency(0))
@@ -2164,7 +2166,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self._create_type_editor(current_value, x, y, width, height)
 
         except Exception as e:
-            print(f"Error starting inline edit: {e}")
+            logger.error(f"Error starting inline edit: {e}")
             self.cancel_inline_edit()
 
     def _create_category_editor(self, current_value, x, y, width, height):
@@ -2209,7 +2211,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.edit_widget.icursor(tk.END)
 
         except Exception as e:
-            print(f"Error creating category editor: {e}")
+            logger.error(f"Error creating category editor: {e}")
             messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
             self.cancel_inline_edit()
 
@@ -2223,7 +2225,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
              self._cached_categories_selectable,
              self._cached_categories_grouped) = self.build_grouped_category_cache(categories)
         except Exception as e:
-            print(f"Error building category cache: {e}")
+            logger.error(f"Error building category cache: {e}")
             self._cached_categories_flat = ["Uncategorized"]
             self._cached_categories_selectable = ["Uncategorized"]
             self._cached_categories_grouped = {}
@@ -2245,7 +2247,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self.edit_widget, on_select=lambda v: self.finish_inline_edit(),
             )
         except Exception as e:
-            print(f"Error in capture and filter: {e}")
+            logger.error(f"Error in capture and filter: {e}")
 
     def _on_category_arrow(self, event):
         """Handle arrow key navigation in category autocomplete popup"""
@@ -2270,7 +2272,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self.edit_widget, on_select=_on_enter_select,
             )
         except Exception as e:
-            print(f"Error in category enter: {e}")
+            logger.error(f"Error in category enter: {e}")
             self.cancel_inline_edit()
 
     def _on_tree_scroll_cancel_edit(self, event):
@@ -2281,7 +2283,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             # Allow the scroll event to propagate
             return None
         except Exception as e:
-            print(f"Error canceling edit on scroll: {e}")
+            logger.error(f"Error canceling edit on scroll: {e}")
 
     def _create_type_editor(self, current_value, x, y, width, height):
         """Create and setup type editor with validation"""
@@ -2303,7 +2305,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.edit_widget.select_range(0, tk.END)  # Select all text for easy replacement
 
         except Exception as e:
-            print(f"Error creating type editor: {e}")
+            logger.error(f"Error creating type editor: {e}")
             self.cancel_inline_edit()
 
     def _on_category_selected(self, event=None):
@@ -2382,12 +2384,12 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self._update_summary_if_needed()
 
             except Exception as e:
-                print(f"Error updating transaction: {e}")
+                logger.error(f"Error updating transaction: {e}")
                 messagebox.showerror("Error", f"Failed to update transaction: {str(e)}")
                 should_advance = False
 
         except Exception as e:
-            print(f"Unexpected error in finish_inline_edit: {e}")
+            logger.error(f"Unexpected error in finish_inline_edit: {e}")
             should_advance = False
             current_item = None
         finally:
@@ -2413,7 +2415,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self._cached_categories_selectable = None
         except Exception as e:
             # Log the error but don't raise it since this is a cleanup operation
-            print(f"Warning: Error clearing category cache: {str(e)}")
+            logger.warning(f"Warning: Error clearing category cache: {str(e)}")
 
     def cancel_inline_edit(self):
         """Cancel inline editing with robust cleanup to prevent recursion and errors"""
@@ -2475,7 +2477,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     pass
 
         except Exception as e:
-            print(f"Error during inline edit cleanup: {e}")
+            logger.error(f"Error during inline edit cleanup: {e}")
             # Ensure state is cleared even if cleanup fails
             self.edit_widget = None
             self.editing_item = None
@@ -2508,7 +2510,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
             return None
         except Exception as e:
-            print(f"Error finding next uncategorized: {e}")
+            logger.error(f"Error finding next uncategorized: {e}")
             return None
 
     def _on_tree_down_arrow(self, event):
@@ -2539,7 +2541,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
             return "break"
         except Exception as e:
-            print(f"Error in tree down arrow: {e}")
+            logger.error(f"Error in tree down arrow: {e}")
 
     def _trigger_category_edit(self, item):
         """Programmatically open the inline category editor on a specific item"""
@@ -2578,7 +2580,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self._create_category_editor_no_dropdown(current_value, x, y, width, height)
 
         except Exception as e:
-            print(f"Error triggering category edit: {e}")
+            logger.error(f"Error triggering category edit: {e}")
 
     def _create_category_editor_no_dropdown(self, current_value, x, y, width, height):
         """Create category editor focused for typing, with autocomplete popup"""
@@ -2620,7 +2622,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.edit_widget.focus_set()
 
         except Exception as e:
-            print(f"Error creating category editor (no dropdown): {e}")
+            logger.error(f"Error creating category editor (no dropdown): {e}")
             self.cancel_inline_edit()
 
     def _advance_to_next_uncategorized(self, from_item):
@@ -2638,7 +2640,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self._continuous_categorization_mode = False
                 self.status_var.set("All transactions categorized!")
         except Exception as e:
-            print(f"Error advancing to next uncategorized: {e}")
+            logger.error(f"Error advancing to next uncategorized: {e}")
             self._continuous_categorization_mode = False
 
     def _update_category_efficiently(self, transaction_id, new_value, values):
@@ -2663,7 +2665,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                         raise ValueError("Failed to build category cache")
 
                 except Exception as cache_error:
-                    print(f"Error building category cache: {cache_error}")
+                    logger.error(f"Error building category cache: {cache_error}")
                     raise ValueError(f"Failed to load categories: {str(cache_error)}")
 
             # Look up and update category
@@ -2685,7 +2687,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     self.after(100, lambda: self._check_and_apply_to_similar(transaction_id, category_id, new_value))
 
                 except Exception as update_error:
-                    print(f"Error updating category in database: {update_error}")
+                    logger.error(f"Error updating category in database: {update_error}")
                     raise ValueError(f"Failed to update category: {str(update_error)}")
             else:
                 # Category not found - provide helpful error message
@@ -2792,7 +2794,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     self.after(500, self.load_transactions)
 
         except Exception as e:
-            print(f"Error in _check_and_apply_to_similar: {e}")
+            logger.error(f"Error in _check_and_apply_to_similar: {e}")
             import traceback
             traceback.print_exc()
 
@@ -2916,7 +2918,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     self.after(500, self.load_transactions)
 
                 except Exception as e:
-                    print(f"Error removing transactions: {e}")
+                    logger.error(f"Error removing transactions: {e}")
 
             remove_btn = ttk.Button(btn_frame, text="Remove Selected", command=remove_selected, bootstyle="danger-outline", width=16)
             remove_btn.pack(side="left")
@@ -2925,7 +2927,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             close_btn.pack(side="right")
 
         except Exception as e:
-            print(f"Error showing applied transactions: {e}")
+            logger.error(f"Error showing applied transactions: {e}")
             import traceback
             traceback.print_exc()
 
@@ -2954,7 +2956,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 self.after(500, self.load_transactions)
 
         except Exception as e:
-            print(f"Error undoing category application: {e}")
+            logger.error(f"Error undoing category application: {e}")
 
     def _update_type_efficiently(self, transaction_id, new_value, values):
         """Efficiently update type with robust error handling"""
@@ -2971,7 +2973,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.status_var.set(f"✓ Type updated to '{new_value}'")
 
         except Exception as e:
-            print(f"Error updating transaction type: {e}")
+            logger.error(f"Error updating transaction type: {e}")
             raise ValueError(f"Failed to update type: {str(e)}")
 
     def _update_summary_if_needed(self):
@@ -2981,7 +2983,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             if not hasattr(self, '_bulk_update_mode') or not self._bulk_update_mode:
                 self.update_summary()
         except Exception as e:
-            print(f"Warning: Error updating summary: {str(e)}")
+            logger.warning(f"Warning: Error updating summary: {str(e)}")
 
     def create_rule_from_transaction(self):
         """Create a categorization rule from selected transaction"""
@@ -3589,7 +3591,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     self.transaction_manager.delete_transaction(transaction_id)
                     deleted_count += 1
                 except Exception as e:
-                    print(f"Failed to delete transaction {transaction_id}: {e}")
+                    logger.error(f"Failed to delete transaction {transaction_id}: {e}")
                     failed_count += 1
 
             # Refresh transaction list
@@ -3967,7 +3969,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             if current_selection not in account_names:
                 self.quick_account_var.set("All Accounts")
         except Exception as e:
-            print(f"Error refreshing account switcher: {e}")
+            logger.error(f"Error refreshing account switcher: {e}")
 
     def return_to_company(self):
         """Return to company view"""
@@ -4235,7 +4237,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
     def refresh_transactions_after_import(self):
         """Refresh transactions view after import completion - Enhanced"""
         try:
-            print("Refreshing transactions after import...")  # Debug
+            logger.info("Refreshing transactions after import...")
 
             # Reset quick account switcher to "All Accounts"
             if hasattr(self, 'quick_account_var'):
@@ -4264,10 +4266,10 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             # Update status to indicate refresh
             self.status_var.set("Transactions refreshed after import")
 
-            print("Transactions refresh completed")  # Debug
+            logger.info("Transactions refresh completed")
 
         except Exception as e:
-            print(f"Error refreshing transactions after import: {str(e)}")
+            logger.error(f"Error refreshing transactions after import: {str(e)}")
             import traceback
             traceback.print_exc()
             self.status_var.set("Error refreshing transactions")
@@ -4297,7 +4299,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
 
         except Exception as e:
-            print(f"Error reconfiguring tree columns: {e}")
+            logger.error(f"Error reconfiguring tree columns: {e}")
 
     def open_import(self):
         """Open the import screen"""

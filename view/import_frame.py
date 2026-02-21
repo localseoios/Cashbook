@@ -5,6 +5,8 @@ import os
 import re
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
+import logging
+log = logging.getLogger(__name__)
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
@@ -748,7 +750,7 @@ class ImportFrame(ResponsiveFrame):
 
             # Detect format
             ext = os.path.splitext(self.file_path)[1].lower()
-            print(f"File extension detected: {ext}")  # Debug
+            log.info(f"File extension detected: {ext}")
 
             if ext == '.csv':
                 self.detected_format = 'CSV'
@@ -774,19 +776,19 @@ class ImportFrame(ResponsiveFrame):
                 self.current_step = 1
                 self.back_button.config(state="normal")
 
-                print("Preview tab enabled and selected")  # Debug
+                log.info("Preview tab enabled and selected")
             else:
                 self.status_label.config(text="Failed to load file preview")
 
         except Exception as e:
-            print(f"Error in auto_detect_and_preview: {e}")  # Debug print
+            log.error(f"Error in auto_detect_and_preview: {e}")
             self.status_label.config(text="Error loading file")
             messagebox.showerror("Error", f"Error reading file: {str(e)}")
 
     def load_csv_preview(self):
         """Load CSV file preview - Enhanced with better error handling"""
         try:
-            print(f"Loading CSV file: {self.file_path}")  # Debug
+            log.info(f"Loading CSV file: {self.file_path}")
 
             # Try different encodings
             encodings = ['utf-8', 'utf-8-sig', 'latin-1', 'cp1252']
@@ -796,7 +798,7 @@ class ImportFrame(ResponsiveFrame):
                 try:
                     with open(self.file_path, 'r', newline='', encoding=encoding) as file:
                         file_content = file.read()
-                        print(f"Successfully read file with encoding: {encoding}")  # Debug
+                        log.info(f"Successfully read file with encoding: {encoding}")
                         break
                 except UnicodeDecodeError:
                     continue
@@ -816,7 +818,7 @@ class ImportFrame(ResponsiveFrame):
                     delimiter = test_delimiter
 
             self.detected_delimiter = delimiter
-            print(f"Detected delimiter: '{delimiter}' (count: {max_count})")  # Debug
+            log.info(f"Detected delimiter: '{delimiter}' (count: {max_count})")
 
             # Parse CSV content
             import io
@@ -827,7 +829,7 @@ class ImportFrame(ResponsiveFrame):
             if not rows:
                 raise ValueError("File appears to be empty")
 
-            print(f"Total rows read: {len(rows)}")  # Debug
+            log.info(f"Total rows read: {len(rows)}")
 
             # Filter out empty rows
             rows = [row for row in rows if any(cell.strip() for cell in row)]
@@ -839,24 +841,24 @@ class ImportFrame(ResponsiveFrame):
             self.headers = rows[0]
             self.csv_data = rows[1:] if len(rows) > 1 else []
 
-            print(f"Headers: {self.headers}")  # Debug
-            print(f"Data rows: {len(self.csv_data)}")  # Debug
+            log.info(f"Headers: {self.headers}")
+            log.info(f"Data rows: {len(self.csv_data)}")
             if self.csv_data:
-                print(f"First data row: {self.csv_data[0]}")  # Debug
+                log.info(f"First data row: {self.csv_data[0]}")
 
             # Update preview display
             success = self.update_preview_display()
             return success
 
         except Exception as e:
-            print(f"Error in load_csv_preview: {e}")  # Debug
+            log.error(f"Error in load_csv_preview: {e}")
             messagebox.showerror("Error", f"Error reading CSV file: {str(e)}")
             return False
 
     def load_qif_preview(self):
         """Load QIF file preview - Enhanced"""
         try:
-            print(f"Loading QIF file: {self.file_path}")  # Debug
+            log.info(f"Loading QIF file: {self.file_path}")
 
             with open(self.file_path, 'r', encoding='utf-8') as file:
                 content = file.read()
@@ -977,18 +979,18 @@ class ImportFrame(ResponsiveFrame):
                 ]
                 self.csv_data.append(row)
 
-            print(f"Parsed {len(self.csv_data)} QIF transactions")  # Debug
+            log.info(f"Parsed {len(self.csv_data)} QIF transactions")
             return self.update_preview_display()
 
         except Exception as e:
-            print(f"Error in load_qif_preview: {e}")  # Debug
+            log.error(f"Error in load_qif_preview: {e}")
             messagebox.showerror("Error", f"Error reading QIF file: {str(e)}")
             return False
 
     def load_excel_preview(self):
         """Load Excel file preview - Enhanced"""
         try:
-            print(f"Loading Excel file: {self.file_path}")  # Debug
+            log.info(f"Loading Excel file: {self.file_path}")
 
             import pandas as pd
 
@@ -1001,15 +1003,15 @@ class ImportFrame(ResponsiveFrame):
             self.headers = [str(col) for col in df.columns]
             self.csv_data = df.astype(str).values.tolist()
 
-            print(f"Excel file loaded: {len(self.headers)} columns, {len(self.csv_data)} rows")  # Debug
+            log.info(f"Excel file loaded: {len(self.headers)} columns, {len(self.csv_data)} rows")
             return self.update_preview_display()
 
         except ImportError:
-            print("Pandas not available for Excel support")  # Debug
+            log.info("Pandas not available for Excel support")
             messagebox.showerror("Error", "Excel support requires pandas. Please install pandas or use CSV format.")
             return False
         except Exception as e:
-            print(f"Error in load_excel_preview: {e}")  # Debug
+            log.error(f"Error in load_excel_preview: {e}")
             messagebox.showerror("Error", f"Error reading Excel file: {str(e)}")
             return False
 
@@ -1023,10 +1025,10 @@ class ImportFrame(ResponsiveFrame):
             # Check if we have data to display
             if not hasattr(self, 'csv_data') or not self.csv_data:
                 self.preview_info_label.config(text="No data to preview")
-                print("No CSV data available for preview")  # Debug
+                log.info("No CSV data available for preview")
                 return False
 
-            print(f"Updating preview with {len(self.csv_data)} rows")  # Debug
+            log.info(f"Updating preview with {len(self.csv_data)} rows")
 
             # Process data to match transaction table format
             running_balance = 0.0
@@ -1056,9 +1058,9 @@ class ImportFrame(ResponsiveFrame):
                         # Update balance in the row
                         transaction_row[8] = f"{running_balance:,.2f}"
                     except (ValueError, IndexError) as e:
-                        print(f"Error updating balance for row {i+1}: {e}")
+                        log.error(f"Error updating balance for row {i+1}: {e}")
 
-            print(f"Successfully processed {successful_rows} out of {preview_limit} rows")  # Debug
+            log.info(f"Successfully processed {successful_rows} out of {preview_limit} rows")
 
             # Insert formatted data into tree
             for i, row_data in enumerate(preview_rows):
@@ -1071,7 +1073,7 @@ class ImportFrame(ResponsiveFrame):
 
                     item_id = self.preview_tree.insert("", "end", values=row_data, tags=tags)
                 except Exception as e:
-                    print(f"Error inserting row {i}: {e}")
+                    log.error(f"Error inserting row {i}: {e}")
 
             # Configure row styling to match company frame
             self.preview_tree.tag_configure("income_row", background="#f0fff0", foreground="#006400")
@@ -1083,11 +1085,11 @@ class ImportFrame(ResponsiveFrame):
                 text=f"Format: {getattr(self, 'detected_format', 'Unknown')} | Preview: {len(preview_rows)} transactions | Total in file: {total_rows} rows"
             )
 
-            print(f"Preview updated: {len(preview_rows)} transactions displayed")  # Debug
+            log.info(f"Preview updated: {len(preview_rows)} transactions displayed")
             return len(preview_rows) > 0
 
         except Exception as e:
-            print(f"Error in update_preview_display: {e}")
+            log.error(f"Error in update_preview_display: {e}")
             self.preview_info_label.config(text="Error displaying preview")
             return False
 
@@ -1104,7 +1106,7 @@ class ImportFrame(ResponsiveFrame):
             desc_val = self.detect_description_field(row)
             type_val = self.detect_type_field(row)  # Get QIF L field value
 
-            print(f"Row {transaction_id}: date='{date_val}', amount='{amount_val}', desc='{desc_val}'")  # Debug
+            log.info(f"Row {transaction_id}: date='{date_val}', amount='{amount_val}', desc='{desc_val}'")
 
             # Provide better defaults for missing fields
             if not date_val:
@@ -1160,7 +1162,7 @@ class ImportFrame(ResponsiveFrame):
             ]
 
         except Exception as e:
-            print(f"Error formatting row {transaction_id}: {e}")  # Debug
+            log.error(f"Error formatting row {transaction_id}: {e}")
             # Return a basic transaction even if there are errors
             return [
                 "☐", str(transaction_id), datetime.datetime.now().strftime("%Y-%m-%d"),
@@ -1321,7 +1323,7 @@ class ImportFrame(ResponsiveFrame):
             return {'success': False, 'amount': 0, 'confidence': 0}
 
         except (ValueError, TypeError) as e:
-            print(f"Amount parsing error for '{amount_str}': {e}")
+            log.error(f"Amount parsing error for '{amount_str}': {e}")
             return {'success': False, 'amount': 0, 'confidence': 0}
 
     def detect_description_field(self, row):
@@ -1643,7 +1645,7 @@ class ImportFrame(ResponsiveFrame):
                                 'original_amount': amount
                             })
                 except Exception as e:
-                    print(f"Error preparing transaction {i} for duplicate check: {e}")
+                    log.error(f"Error preparing transaction {i} for duplicate check: {e}")
                     continue
 
             self.after(0, lambda: self.progress_bar.set_progress(total_rows, status_text="Checking duplicates"))
@@ -1810,12 +1812,12 @@ class ImportFrame(ResponsiveFrame):
                         try:
                             self.transaction_manager.update_transaction_reference(transaction_id, qif_ref_type)
                         except Exception as e:
-                            print(f"Error updating bank_reference: {e}")
+                            log.error(f"Error updating bank_reference: {e}")
 
                     imported_count += 1
 
                 except Exception as e:
-                    print(f"Error processing transaction {i}: {e}")
+                    log.error(f"Error processing transaction {i}: {e}")
                     error_count += 1
 
             # Complete progress and show results
@@ -1856,12 +1858,12 @@ class ImportFrame(ResponsiveFrame):
                 uncategorized_ids = [t['id'] for t in transactions
                                      if not t.get('category_id') or t.get('category_id') == 1]
 
-                print(f"DEBUG: Found {len(uncategorized_ids)} uncategorized transactions after import")
+                log.debug(f"DEBUG: Found {len(uncategorized_ids)} uncategorized transactions after import")
 
                 if uncategorized_ids and hasattr(self, 'parent'):
                     # === SIMPLIFIED: Trigger background scan immediately ===
-                    print(f"🔍 Starting similarity scan for {len(uncategorized_ids)} transactions...")
-                    print("DEBUG: Triggering background categorization")
+                    log.debug(f"🔍 Starting similarity scan for {len(uncategorized_ids)} transactions...")
+                    log.debug("DEBUG: Triggering background categorization")
                     self._trigger_background_categorization(uncategorized_ids)
 
         except Exception as e:
@@ -1899,18 +1901,18 @@ class ImportFrame(ResponsiveFrame):
         Trigger background similarity scan and show toast when complete
         """
         try:
-            print(f"DEBUG: _trigger_background_categorization called with {len(transaction_ids)} transaction IDs")
-            print(f"DEBUG: self.parent exists: {hasattr(self, 'parent')}")
-            print(f"DEBUG: self.parent type: {type(self.parent) if hasattr(self, 'parent') else 'N/A'}")
+            log.debug(f"DEBUG: _trigger_background_categorization called with {len(transaction_ids)} transaction IDs")
+            log.debug(f"DEBUG: self.parent exists: {hasattr(self, 'parent')}")
+            log.debug(f"DEBUG: self.parent type: {type(self.parent) if hasattr(self, 'parent') else 'N/A'}")
 
             from utils.background_worker import run_in_background
             from model.smart_categorization_manager import get_smart_categorization_manager
 
-            print(f"🔍 Starting background categorization scan for {len(transaction_ids)} transactions...")
+            log.debug(f"🔍 Starting background categorization scan for {len(transaction_ids)} transactions...")
 
             # Get smart categorization manager
             manager = get_smart_categorization_manager(self.db_path)
-            print(f"DEBUG: SmartCategorizationManager created successfully")
+            log.debug(f"DEBUG: SmartCategorizationManager created successfully")
 
             # Define background task
             def scan_task():
@@ -1927,7 +1929,7 @@ class ImportFrame(ResponsiveFrame):
                     total_similar = stats.get('total_transactions_in_groups', 0)
                     group_count = stats.get('groups_found', 0)
 
-                    print(f"✓ Background scan complete: {group_count} groups, {total_similar} transactions")
+                    log.info(f"✓ Background scan complete: {group_count} groups, {total_similar} transactions")
 
                     if group_count > 0 and total_similar > 0:
                         # === ADDED: Ask user for confirmation ===
@@ -1939,12 +1941,12 @@ class ImportFrame(ResponsiveFrame):
                         )
 
                         if response:
-                            print(f"Opening smart categorization dialog for {group_count} groups...")
+                            log.info(f"Opening smart categorization dialog for {group_count} groups...")
                             self._open_categorization_for_groups(groups)
                         else:
-                            print("User declined smart categorization")
+                            log.info("User declined smart categorization")
                     else:
-                        print("No similar transaction groups found")
+                        log.info("No similar transaction groups found")
                         # Show simple messagebox
                         messagebox.showinfo(
                             "Smart Categorization",
@@ -1952,14 +1954,14 @@ class ImportFrame(ResponsiveFrame):
                         )
 
                 except Exception as e:
-                    print(f"Error in scan complete callback: {e}")
+                    log.error(f"Error in scan complete callback: {e}")
                     import traceback
                     traceback.print_exc()
 
             # Define error callback
             def on_scan_error(error):
                 """Handle scan errors"""
-                print(f"Error during background categorization scan: {error}")
+                log.error(f"Error during background categorization scan: {error}")
                 import traceback
                 traceback.print_exc()
 
@@ -1978,7 +1980,7 @@ class ImportFrame(ResponsiveFrame):
             )
 
         except Exception as e:
-            print(f"Error triggering background categorization: {e}")
+            log.error(f"Error triggering background categorization: {e}")
             import traceback
             traceback.print_exc()
 
@@ -1990,7 +1992,7 @@ class ImportFrame(ResponsiveFrame):
     def _open_categorization_for_groups(self, groups):
         """Open smart categorization frame (like Import, Dashboard, etc.)"""
         try:
-            print(f"Opening smart categorization frame for {len(groups)} groups...")
+            log.info(f"Opening smart categorization frame for {len(groups)} groups...")
 
             # Get the main application container (same pattern as import_transactions)
             main_app = self.parent
@@ -2017,10 +2019,10 @@ class ImportFrame(ResponsiveFrame):
             # Show smart categorization frame
             main_app.show_screen(categorization_key)
 
-            print(f"Smart categorization frame opened with {len(groups)} groups")
+            log.info(f"Smart categorization frame opened with {len(groups)} groups")
 
         except Exception as e:
-            print(f"Error opening categorization frame: {e}")
+            log.error(f"Error opening categorization frame: {e}")
             import traceback
             traceback.print_exc()
 
@@ -2066,7 +2068,7 @@ class ImportFrame(ResponsiveFrame):
             self.template_combo.config(values=template_names)
             self.template_var.set("Auto-detect")
         except Exception as e:
-            print(f"Error loading bank templates: {e}")
+            log.error(f"Error loading bank templates: {e}")
             # Initialize empty templates dict to prevent further errors
             self.bank_templates = {}
 
@@ -2110,7 +2112,7 @@ class ImportFrame(ResponsiveFrame):
                         opening_balance=0.0,
                         description="Default account for imported transactions"
                     )
-                    print(f"Created default account with ID: {account_id}")
+                    log.info(f"Created default account with ID: {account_id}")
                     return account_id
                 else:
                     return None
@@ -2134,7 +2136,7 @@ class ImportFrame(ResponsiveFrame):
             return self.show_account_selection_dialog(accounts)
 
         except Exception as e:
-            print(f"Error getting account for import: {e}")
+            log.error(f"Error getting account for import: {e}")
             messagebox.showerror("Error", f"Failed to get account information: {str(e)}")
             return None
 
@@ -2144,7 +2146,7 @@ class ImportFrame(ResponsiveFrame):
             from model.currency_manager import currency_service
             return currency_service.get_company_currency(self.db_path)
         except Exception as e:
-            print(f"Error getting company currency: {e}")
+            log.error(f"Error getting company currency: {e}")
             return 'NZD'  # Default fallback
 
     def show_account_selection_dialog(self, accounts):

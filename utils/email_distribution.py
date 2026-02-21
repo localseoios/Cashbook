@@ -2,10 +2,13 @@
 Email Distribution System for Cashbook Application
 Provides email functionality for report distribution and notifications
 """
+import logging
 import smtplib
 import ssl
 import os
 import json
+
+logger = logging.getLogger(__name__)
 from datetime import datetime
 from typing import List, Dict, Any, Optional
 from email.mime.multipart import MIMEMultipart
@@ -109,7 +112,7 @@ class EmailDistributionManager:
                     data = json.load(f)
                 return EmailConfig.from_dict(data)
             except Exception as e:
-                print(f"Error loading email config: {e}")
+                logger.error(f"Error loading email config: {e}")
         
         return None
     
@@ -120,7 +123,7 @@ class EmailDistributionManager:
                 with open(self.config_file, 'w') as f:
                     json.dump(self.email_config.to_dict(), f, indent=2)
             except Exception as e:
-                print(f"Error saving email config: {e}")
+                logger.error(f"Error saving email config: {e}")
     
     def _load_email_templates(self) -> Dict[str, EmailTemplate]:
         """Load email templates from file"""
@@ -139,7 +142,7 @@ class EmailDistributionManager:
                         template_data.get('body_text')
                     )
             except Exception as e:
-                print(f"Error loading email templates: {e}")
+                logger.error(f"Error loading email templates: {e}")
         
         return templates
     
@@ -157,7 +160,7 @@ class EmailDistributionManager:
             with open(self.templates_file, 'w') as f:
                 json.dump(data, f, indent=2)
         except Exception as e:
-            print(f"Error saving email templates: {e}")
+            logger.error(f"Error saving email templates: {e}")
     
     def _create_default_templates(self):
         """Create default email templates"""

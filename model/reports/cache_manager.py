@@ -2,6 +2,7 @@
 Report Cache Manager
 Handles caching with smart invalidation based on data changes
 """
+import logging
 import os
 import json
 import hashlib
@@ -10,6 +11,8 @@ from typing import Optional, Dict, Any
 import threading
 
 from model.reports.formatters import REPORT_VERSION
+
+logger = logging.getLogger(__name__)
 
 
 class ReportCacheManager:
@@ -116,7 +119,7 @@ class ReportCacheManager:
                     json.dump(cache_data, f, indent=2, default=str)
             return True
         except Exception as e:
-            print(f"Error saving cache: {e}")
+            logger.error(f"Error saving cache: {e}")
             return False
 
     def load(self, cache_key: str, current_data_hash: str = None) -> Optional[Dict]:
@@ -165,7 +168,7 @@ class ReportCacheManager:
             return cache_data
 
         except Exception as e:
-            print(f"Error loading cache: {e}")
+            logger.error(f"Error loading cache: {e}")
             return None
 
     def get_results(self, cache_key: str, current_data_hash: str = None) -> Optional[Any]:
@@ -202,7 +205,7 @@ class ReportCacheManager:
                     os.remove(cache_path)
             return True
         except Exception as e:
-            print(f"Error deleting cache: {e}")
+            logger.error(f"Error deleting cache: {e}")
             return False
 
     def clear_all(self) -> bool:
@@ -219,7 +222,7 @@ class ReportCacheManager:
                         os.remove(os.path.join(self.cache_dir, filename))
             return True
         except Exception as e:
-            print(f"Error clearing cache: {e}")
+            logger.error(f"Error clearing cache: {e}")
             return False
 
     def clear_expired(self) -> int:
@@ -257,7 +260,7 @@ class ReportCacheManager:
 
             return cleared
         except Exception as e:
-            print(f"Error clearing expired cache: {e}")
+            logger.error(f"Error clearing expired cache: {e}")
             return cleared
 
     def get_cache_stats(self) -> Dict:

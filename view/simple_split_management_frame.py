@@ -3,6 +3,8 @@ from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from datetime import datetime
+import logging
+logger = logging.getLogger(__name__)
 
 from model.split_transaction import SplitTransaction
 from model.account import Account
@@ -165,7 +167,7 @@ class SimpleSplitManagementFrame(ttk.Frame):
             accounts = self.account_model.get_all_accounts()
             self.accounts = {acc['name']: acc['id'] for acc in accounts}
         except Exception as e:
-            print(f"Error loading accounts: {e}")
+            logger.error(f"Error loading accounts: {e}")
     
     def load_split_transactions(self):
         """Load split transactions and display them in the table"""
@@ -197,7 +199,7 @@ class SimpleSplitManagementFrame(ttk.Frame):
             self.status_var.set(f"Loaded {len(splits)} split transactions")
             
         except Exception as e:
-            print(f"Error loading split transactions: {e}")
+            logger.error(f"Error loading split transactions: {e}")
             messagebox.showerror("Error", f"Failed to load split transactions: {str(e)}")
     
     def add_split_to_tree(self, split):

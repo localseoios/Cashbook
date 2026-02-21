@@ -1,8 +1,11 @@
+import logging
 import os
 import sqlite3
 from datetime import datetime
 
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class DatabaseMigration:
@@ -12,7 +15,7 @@ class DatabaseMigration:
     def migrate_company_database(db_path):
         """Migrate a company database to the latest schema"""
         if not os.path.exists(db_path):
-            print(f"Database {db_path} does not exist")
+            logger.error(f"Database {db_path} does not exist")
             return False
 
         try:
@@ -27,10 +30,10 @@ class DatabaseMigration:
                 """)
 
                 if not cursor.fetchone():
-                    print(f"Creating accounts table in {db_path}")
+                    logger.info(f"Creating accounts table in {db_path}")
                     DatabaseMigration._create_accounts_table(cursor)
                 else:
-                    print(f"Updating accounts table structure in {db_path}")
+                    logger.info(f"Updating accounts table structure in {db_path}")
                     DatabaseMigration._update_accounts_table(cursor)
 
                 # Check and create other required tables
@@ -43,11 +46,11 @@ class DatabaseMigration:
                 DatabaseMigration._update_metadata(cursor, db_path)
 
                 conn.commit()
-                print(f"Successfully migrated {db_path}")
+                logger.info(f"Successfully migrated {db_path}")
                 return True
 
         except sqlite3.Error as e:
-            print(f"Error migrating {db_path}: {e}")
+            logger.error(f"Error migrating {db_path}: {e}")
             return False
 
     @staticmethod
@@ -90,9 +93,9 @@ class DatabaseMigration:
             if column_name not in columns:
                 try:
                     cursor.execute(f"ALTER TABLE accounts ADD COLUMN {column_name} {column_type}")
-                    print(f"Added column {column_name} to accounts table")
+                    logger.info(f"Added column {column_name} to accounts table")
                 except sqlite3.Error as e:
-                    print(f"Error adding column {column_name}: {e}")
+                    logger.error(f"Error adding column {column_name}: {e}")
 
         # Update classification for existing accounts
         DatabaseMigration._update_account_classifications(cursor)
@@ -173,9 +176,9 @@ class DatabaseMigration:
         if 'gst_percentage' not in columns:
             try:
                 cursor.execute("ALTER TABLE categories ADD COLUMN gst_percentage REAL DEFAULT 0.0")
-                print("Added gst_percentage column to categories table")
+                logger.info("Added gst_percentage column to categories table")
             except sqlite3.Error as e:
-                print(f"Error adding gst_percentage column: {e}")
+                logger.error(f"Error adding gst_percentage column: {e}")
 
         # Transactions table
         cursor.execute('''
@@ -278,7 +281,7 @@ class DatabaseMigration:
             ''')
 
         except sqlite3.Error as e:
-            print(f"Error adding currency columns to transactions: {e}")
+            logger.error(f"Error adding currency columns to transactions: {e}")
 
     @staticmethod
     def _migrate_import_hashes(cursor, db_path):
@@ -290,7 +293,7 @@ class DatabaseMigration:
 
             # Add import_hash column if it doesn't exist
             if 'import_hash' not in columns:
-                print(f"Adding import_hash column to transactions table in {db_path}")
+                logger.info(f"Adding import_hash column to transactions table in {db_path}")
                 cursor.execute("ALTER TABLE transactions ADD COLUMN import_hash TEXT")
 
             # Count transactions without import_hash
@@ -301,7 +304,7 @@ class DatabaseMigration:
             count_without_hash = cursor.fetchone()[0]
 
             if count_without_hash > 0:
-                print(f"Populating import_hash for {count_without_hash} transactions in {db_path}")
+                logger.info(f"Populating import_hash for {count_without_hash} transactions in {db_path}")
 
                 # Get all transactions without import_hash
                 cursor.execute('''
@@ -340,15 +343,15 @@ class DatabaseMigration:
                             cursor.connection.commit()
 
                     except Exception as e:
-                        print(f"Error updating import_hash for transaction {trans_id}: {e}")
+                        logger.error(f"Error updating import_hash for transaction {trans_id}: {e}")
                         continue
 
-                print(f"Successfully populated import_hash for {updated_count} transactions")
+                logger.info(f"Successfully populated import_hash for {updated_count} transactions")
             else:
-                print(f"All transactions in {db_path} already have import_hash")
+                logger.info(f"All transactions in {db_path} already have import_hash")
 
         except sqlite3.Error as e:
-            print(f"Error migrating import_hashes: {e}")
+            logger.error(f"Error migrating import_hashes: {e}")
 
     @staticmethod
     def _update_metadata(cursor, db_path):
@@ -379,17 +382,17 @@ class DatabaseMigration:
         excluded_files = ['users.db', 'settings.db']
         db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
 
-        print(f"Found {len(db_files)} company databases to migrate")
+        logger.info(f"Found {len(db_files)} company databases to migrate")
 
         success_count = 0
         for db_file in db_files:
-            print(f"\nMigrating {db_file}...")
+            logger.info(f"Migrating {db_file}...")
             if DatabaseMigration.migrate_company_database(db_file):
                 success_count += 1
             else:
-                print(f"Failed to migrate {db_file}")
+                logger.error(f"Failed to migrate {db_file}")
 
-        print(f"\nMigration complete: {success_count}/{len(db_files)} databases migrated successfully")
+        logger.info(f"Migration complete: {success_count}/{len(db_files)} databases migrated successfully")
         return success_count == len(db_files)
 
     @staticmethod
@@ -496,7 +499,7 @@ class DatabaseMigration:
                 )
             ''')
         except sqlite3.Error as e:
-            print(f"Error adding bank import tables: {e}")
+            logger.error(f"Error adding bank import tables: {e}")
 
     @staticmethod
     def _add_bank_import_fields_to_transactions(cursor):
@@ -574,7 +577,7 @@ class DatabaseMigration:
                 )
             ''')
         except sqlite3.Error as e:
-            print(f"Error adding bank reconciliation tables: {e}")
+            logger.error(f"Error adding bank reconciliation tables: {e}")
 
     @staticmethod
     def _add_split_transaction_tables(cursor):
@@ -637,23 +640,23 @@ class DatabaseMigration:
             ''')
 
         except sqlite3.Error as e:
-            print(f"Error adding split transaction tables: {e}")
+            logger.error(f"Error adding split transaction tables: {e}")
 
     @staticmethod
     def migrate_gst_system(db_path):
         """Migrate database to support GST calculation and reporting system"""
         try:
             with get_db_connection(db_path) as (conn, cursor):
-                print(f"Migrating GST system for {db_path}...")
+                logger.info(f"Migrating GST system for {db_path}...")
 
                 # 1. Verify categories.gst_percentage exists
                 cursor.execute("PRAGMA table_info(categories)")
                 columns = [column[1] for column in cursor.fetchall()]
                 if 'gst_percentage' not in columns:
                     cursor.execute("ALTER TABLE categories ADD COLUMN gst_percentage REAL DEFAULT 0.0")
-                    print("  [OK] Added gst_percentage to categories")
+                    logger.info("  [OK] Added gst_percentage to categories")
                 else:
-                    print("  [OK] gst_percentage column already exists in categories")
+                    logger.info("  [OK] gst_percentage column already exists in categories")
 
                 # 2. Create gst_report_cache table
                 cursor.execute("""
@@ -671,7 +674,7 @@ class DatabaseMigration:
                         FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
                     )
                 """)
-                print("  [OK] Created gst_report_cache table")
+                logger.info("  [OK] Created gst_report_cache table")
 
                 # 3. Create indexes
                 cursor.execute(
@@ -686,7 +689,7 @@ class DatabaseMigration:
                     "CREATE INDEX IF NOT EXISTS idx_gst_cache_category "
                     "ON gst_report_cache(category_id)"
                 )
-                print("  [OK] Created indexes")
+                logger.info("  [OK] Created indexes")
 
                 # 4. Create gst_rate_history table
                 cursor.execute("""
@@ -701,7 +704,7 @@ class DatabaseMigration:
                         FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
                     )
                 """)
-                print("  [OK] Created gst_rate_history table")
+                logger.info("  [OK] Created gst_rate_history table")
 
                 # 5. Create view
                 cursor.execute("""
@@ -730,7 +733,7 @@ class DatabaseMigration:
                     FROM transactions t
                     LEFT JOIN categories c ON t.category_id = c.id
                 """)
-                print("  [OK] Created v_transaction_gst view")
+                logger.info("  [OK] Created v_transaction_gst view")
 
                 # 6. Create triggers
                 cursor.execute("""
@@ -764,14 +767,14 @@ class DatabaseMigration:
                         DELETE FROM gst_report_cache WHERE category_id = NEW.id;
                     END
                 """)
-                print("  [OK] Created triggers")
+                logger.info("  [OK] Created triggers")
 
                 conn.commit()
-                print(f"[SUCCESS] GST system migration completed successfully")
+                logger.info(f"[SUCCESS] GST system migration completed successfully")
                 return True
 
         except Exception as e:
-            print(f"[ERROR] Error migrating GST system: {e}")
+            logger.error(f"[ERROR] Error migrating GST system: {e}")
             return False
 
 

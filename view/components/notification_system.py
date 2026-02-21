@@ -9,6 +9,8 @@ from ttkbootstrap.constants import *
 from datetime import datetime
 from typing import Callable, Optional, List, Dict
 import threading
+import logging
+logger = logging.getLogger(__name__)
 
 
 class ToastNotification:
@@ -147,7 +149,7 @@ class ToastNotification:
             try:
                 self.action_callback()
             except Exception as e:
-                print(f"Error in toast action callback: {e}")
+                logger.error(f"Error in toast action callback: {e}")
         self.dismiss()
 
     def _auto_dismiss(self):
@@ -383,7 +385,7 @@ class NotificationPanel:
             self.panel_window.geometry(f"+{x}+{y}")
 
         except Exception as e:
-            print(f"Error positioning notification panel: {e}")
+            logger.error(f"Error positioning notification panel: {e}")
 
     def _on_notification_action(self, notification: NotificationItem):
         try:
@@ -391,7 +393,7 @@ class NotificationPanel:
                 notification.action_callback()
             self._on_dismiss_notification(notification)
         except Exception as e:
-            print(f"Error in notification action: {e}")
+            logger.error(f"Error in notification action: {e}")
 
     def _on_dismiss_notification(self, notification: NotificationItem):
         notification.dismissed = True

@@ -4,10 +4,13 @@ Advanced Analytics Engine for Cashbook
 Provides real-time dashboards, predictive analytics, and business intelligence
 """
 
+import logging
 import os
 import sys
 import json
 import numpy as np
+
+logger = logging.getLogger(__name__)
 import pandas as pd
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any, Tuple
@@ -118,7 +121,7 @@ class AdvancedAnalytics:
             }
             
         except Exception as e:
-            print(f"Error generating dashboard: {e}")
+            logger.error(f"Error generating dashboard: {e}")
             return self._empty_dashboard()
     
     def _empty_dashboard(self) -> Dict[str, Any]:
@@ -316,7 +319,7 @@ class AdvancedAnalytics:
             return balances
             
         except Exception as e:
-            print(f"Error getting account balances: {e}")
+            logger.error(f"Error getting account balances: {e}")
             return []
     
     def _calculate_trends(self, df: pd.DataFrame) -> Dict[str, Any]:

@@ -2,6 +2,7 @@
 Global Search System for Cashbook Application
 Provides comprehensive search across all data types with intelligent ranking and filtering
 """
+import logging
 import sqlite3
 import re
 from datetime import datetime, timedelta
@@ -9,6 +10,8 @@ from typing import List, Dict, Any, Optional, Tuple
 import json
 
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class SearchResult:
@@ -184,7 +187,7 @@ class GlobalSearchManager:
                     results.append(result)
 
         except sqlite3.Error as e:
-            print(f"Database error in search: {e}")
+            logger.error(f"Database error in search: {e}")
         
         return results
     
@@ -501,7 +504,7 @@ class GlobalSearchManager:
                     results.append(result)
 
         except sqlite3.Error as e:
-            print(f"Database error in advanced search: {e}")
+            logger.error(f"Database error in advanced search: {e}")
 
         return results
 
@@ -530,7 +533,7 @@ class SearchHistoryManager:
 
                 conn.commit()
         except sqlite3.Error as e:
-            print(f"Error creating search history table: {e}")
+            logger.error(f"Error creating search history table: {e}")
     
     def save_search(self, query: str, search_type: str = None,
                    result_count: int = 0, user_id: str = None):
@@ -544,7 +547,7 @@ class SearchHistoryManager:
 
                 conn.commit()
         except sqlite3.Error as e:
-            print(f"Error saving search history: {e}")
+            logger.error(f"Error saving search history: {e}")
     
     def get_recent_searches(self, limit: int = 20, user_id: str = None) -> List[Dict]:
         """Get recent searches"""
@@ -567,5 +570,5 @@ class SearchHistoryManager:
                 return [dict(row) for row in cursor.fetchall()]
 
         except sqlite3.Error as e:
-            print(f"Error getting search history: {e}")
+            logger.error(f"Error getting search history: {e}")
             return []

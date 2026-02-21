@@ -8,8 +8,11 @@ Provides CSV/PDF export (ExportHandler), Excel export with formatting
 import csv
 import datetime
 import json
+import logging
 import os
 import smtplib
+
+logger = logging.getLogger(__name__)
 import tempfile
 import threading
 import time
@@ -398,7 +401,7 @@ class ScheduledReportManager:
                 with open(self.schedules_file, 'r') as f:
                     return json.load(f)
             except Exception as e:
-                print(f"Error loading schedules: {e}")
+                logger.error(f"Error loading schedules: {e}")
 
         return []
 
@@ -408,7 +411,7 @@ class ScheduledReportManager:
             with open(self.schedules_file, 'w') as f:
                 json.dump(self.scheduled_reports, f, indent=2)
         except Exception as e:
-            print(f"Error saving schedules: {e}")
+            logger.error(f"Error saving schedules: {e}")
 
     def add_scheduled_report(self, report_config: Dict[str, Any]) -> str:
         """Add a new scheduled report"""
@@ -524,7 +527,7 @@ class ScheduledReportManager:
                 self._check_and_run_reports()
                 time.sleep(60)
             except Exception as e:
-                print(f"Scheduler error: {e}")
+                logger.error(f"Scheduler error: {e}")
                 time.sleep(60)
 
     def _check_and_run_reports(self):
@@ -550,7 +553,7 @@ class ScheduledReportManager:
                     self._save_schedules()
 
             except Exception as e:
-                print(f"Error processing scheduled report {report['name']}: {e}")
+                logger.error(f"Error processing scheduled report {report['name']}: {e}")
 
     def _execute_scheduled_report(self, report_config: Dict):
         """Execute a scheduled report"""
@@ -562,7 +565,7 @@ class ScheduledReportManager:
             template = template_manager.get_template_by_name(report_config['report_template'])
 
             if not template:
-                print(f"Template not found: {report_config['report_template']}")
+                logger.error(f"Template not found: {report_config['report_template']}")
                 return
 
             custom_report = CustomReport(self.db_path, template.config)
@@ -573,7 +576,7 @@ class ScheduledReportManager:
             report_data = custom_report.generate()
 
             if not report_data:
-                print(f"No data generated for report: {report_config['name']}")
+                logger.warning(f"No data generated for report: {report_config['name']}")
                 return
 
             output_format = report_config.get('output_format', 'excel')
@@ -606,10 +609,10 @@ class ScheduledReportManager:
             if report_config.get('email_recipients'):
                 self._send_report_email(report_config, full_path)
 
-            print(f"Scheduled report '{report_config['name']}' executed successfully")
+            logger.info(f"Scheduled report '{report_config['name']}' executed successfully")
 
         except Exception as e:
-            print(f"Error executing scheduled report '{report_config['name']}': {e}")
+            logger.error(f"Error executing scheduled report '{report_config['name']}': {e}")
 
     def _send_report_email(self, report_config: Dict, attachment_path: str):
         """Send report via email"""
@@ -617,7 +620,7 @@ class ScheduledReportManager:
             recipients = report_config.get('email_recipients', [])
             subject = report_config.get('email_subject', f"Scheduled Report: {report_config['name']}")
 
-            print(f"Would send email to {recipients} with subject '{subject}' and attachment {attachment_path}")
+            logger.info(f"Would send email to {recipients} with subject '{subject}' and attachment {attachment_path}")
 
         except Exception as e:
-            print(f"Error sending email for report '{report_config['name']}': {e}")
+            logger.error(f"Error sending email for report '{report_config['name']}': {e}")

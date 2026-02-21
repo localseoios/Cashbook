@@ -1,7 +1,10 @@
+import logging
 import sqlite3
 from datetime import datetime
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class AuditTrail(BaseModel):
@@ -106,7 +109,7 @@ class AuditTrail(BaseModel):
                 return cursor.lastrowid
 
         except sqlite3.Error as e:
-            print(f"Error logging audit action: {e}")
+            logger.error(f"Error logging audit action: {e}")
             return None
 
     def add_transaction_tag(self, transaction_id=None, journal_entry_id=None, 
@@ -152,7 +155,7 @@ class AuditTrail(BaseModel):
                 return cursor.lastrowid
 
         except sqlite3.Error as e:
-            print(f"Error adding transaction tag: {e}")
+            logger.error(f"Error adding transaction tag: {e}")
             return None
 
     def get_transaction_tags(self, transaction_id=None, journal_entry_id=None):
@@ -190,7 +193,7 @@ class AuditTrail(BaseModel):
                 return tags
 
         except sqlite3.Error as e:
-            print(f"Error getting transaction tags: {e}")
+            logger.error(f"Error getting transaction tags: {e}")
             return []
 
     def remove_transaction_tag(self, tag_id, user_id=None):
@@ -221,7 +224,7 @@ class AuditTrail(BaseModel):
                 return False
 
         except sqlite3.Error as e:
-            print(f"Error removing transaction tag: {e}")
+            logger.error(f"Error removing transaction tag: {e}")
             return False
 
     def get_audit_trail(self, table_name=None, record_id=None, start_date=None, end_date=None, 
@@ -295,7 +298,7 @@ class AuditTrail(BaseModel):
                 return audit_records
 
         except sqlite3.Error as e:
-            print(f"Error getting audit trail: {e}")
+            logger.error(f"Error getting audit trail: {e}")
             return []
 
     def search_by_tags(self, tag_name=None, tag_value=None):
@@ -342,7 +345,7 @@ class AuditTrail(BaseModel):
                 return results
 
         except sqlite3.Error as e:
-            print(f"Error searching by tags: {e}")
+            logger.error(f"Error searching by tags: {e}")
             return []
 
     def get_popular_tags(self, limit=20):
@@ -367,7 +370,7 @@ class AuditTrail(BaseModel):
                 return tags
 
         except sqlite3.Error as e:
-            print(f"Error getting popular tags: {e}")
+            logger.error(f"Error getting popular tags: {e}")
             return []
 
     def cleanup_old_audit_records(self, days_to_keep=365):
@@ -387,5 +390,5 @@ class AuditTrail(BaseModel):
                 return deleted_count
 
         except sqlite3.Error as e:
-            print(f"Error cleaning up audit records: {e}")
+            logger.error(f"Error cleaning up audit records: {e}")
             return 0

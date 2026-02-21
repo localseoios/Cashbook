@@ -1,7 +1,10 @@
 import csv
 import json
+import logging
 import sqlite3
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 from model.bank_format_template import BankFormatTemplate
 from model.rules_engine import RulesEngine
@@ -53,7 +56,7 @@ class BankStatementImporter:
                             transaction['row_number'] = row_num
                             transactions.append(transaction)
                     except Exception as e:
-                        print(f"Error parsing row {row_num}: {str(e)}")
+                        logger.error(f"Error parsing row {row_num}: {str(e)}")
                         continue
         
         except Exception as e:
@@ -173,7 +176,7 @@ class BankStatementImporter:
             # Use intelligent parser to analyze and parse the file
             transactions, field_mapping = self.intelligent_parser.parse_qif_file(file_path)
 
-            print(f"Intelligent QIF parser detected field mapping: {field_mapping}")
+            logger.info(f"Intelligent QIF parser detected field mapping: {field_mapping}")
 
             # Post-process transactions for compatibility with existing system
             for transaction in transactions:
@@ -191,7 +194,7 @@ class BankStatementImporter:
             return transactions
 
         except Exception as e:
-            print(f"Intelligent parser failed, falling back to legacy parser: {e}")
+            logger.warning(f"Intelligent parser failed, falling back to legacy parser: {e}")
             # Fallback to legacy parser if intelligent parser fails
             return self._legacy_parse_qif_file(file_path)
 
@@ -358,11 +361,11 @@ class BankStatementImporter:
                     # Store transaction IDs in result for caller to process in background
                     import_result['imported_transaction_ids'] = transaction_ids
 
-                    print(f"✓ Import complete: {import_result['imported_count']} transactions imported")
-                    print(f"  → {len(transaction_ids)} uncategorized transactions ready for background scan")
+                    logger.info(f"Import complete: {import_result['imported_count']} transactions imported")
+                    logger.info(f"  {len(transaction_ids)} uncategorized transactions ready for background scan")
 
                 except Exception as e:
-                    print(f"Warning: Could not get transaction IDs for background scan: {str(e)}")
+                    logger.warning(f"Warning: Could not get transaction IDs for background scan: {str(e)}")
                     import_result['imported_transaction_ids'] = []
 
         except Exception as e:
@@ -399,9 +402,9 @@ class BankStatementImporter:
                 try:
                     from model.currency_manager import currency_service
                     currency_code = currency_service.get_company_currency(self.db_path)
-                    print(f"Using company currency: {currency_code}")
+                    logger.debug(f"Using company currency: {currency_code}")
                 except Exception as e:
-                    print(f"Error determining company currency, using {currency_code}: {e}")
+                    logger.error(f"Error determining company currency, using {currency_code}: {e}")
 
                 # Prepare transaction data
                 reconciled = transaction.get('reconciled', 0)
@@ -507,4 +510,4 @@ class BankStatementImporter:
                 conn.commit()
 
         except sqlite3.Error as e:
-            print(f"Error recording import statistics: {str(e)}")
+            logger.error(f"Error recording import statistics: {str(e)}")

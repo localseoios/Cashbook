@@ -14,6 +14,8 @@ from model.account import Account
 from utils.performance_logger import logger
 from utils.chart_performance_optimizer import get_chart_optimizer
 from utils.db_utils import get_db_connection
+import logging
+log = logging.getLogger(__name__)
 
 
 class ReportsMainFrame(ttk.Frame):
@@ -524,7 +526,7 @@ class ReportsMainFrame(ttk.Frame):
                 self._transaction_date_range = None
 
         except Exception as e:
-            print(f"Error detecting transaction date range: {e}")
+            log.error(f"Error detecting transaction date range: {e}")
             self._transaction_date_range = None
 
     def _load_accounts(self):
@@ -557,7 +559,7 @@ class ReportsMainFrame(ttk.Frame):
             self._selected_account_id = None
 
         except Exception as e:
-            print(f"Error loading accounts: {e}")
+            log.error(f"Error loading accounts: {e}")
             # Keep default "All Accounts" only
             self.account_combo['values'] = ["All Accounts"]
 
@@ -2138,7 +2140,7 @@ class ReportsMainFrame(ttk.Frame):
             messagebox.showerror("Error", "ReportLab library not installed. Install with: pip install reportlab")
             return False
         except Exception as e:
-            print(f"PDF export error: {e}")
+            log.error(f"PDF export error: {e}")
             return False
 
     def _build_pdf_profit_loss(self, results, elements, title_style, header_style, styles):

@@ -3,8 +3,11 @@ Admin Panel Icon Manager
 Provides consistent, cross-platform icons for the admin dashboard
 Uses PNG icons where available, with text-based fallbacks
 """
+import logging
 import os
 from typing import Dict, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 try:
     from PIL import Image, ImageTk
@@ -179,7 +182,7 @@ class AdminIconManager:
             self._icon_cache[cache_key] = photo
             return photo
         except Exception as e:
-            print(f"Error loading icon {icon_name}: {e}")
+            logger.error(f"Error loading icon {icon_name}: {e}")
             return None
 
     def get_text_icon(self, icon_name: str) -> str:

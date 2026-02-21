@@ -5,8 +5,11 @@ Shows cash inflows and outflows organized by activity type:
 - Investing Activities (asset purchases, investments)
 - Financing Activities (loans, capital contributions)
 """
+import logging
 from typing import Dict, List
 from model.reports.base_report import StandardReport
+
+logger = logging.getLogger(__name__)
 
 
 class CashFlowReport(StandardReport):
@@ -148,7 +151,7 @@ class CashFlowReport(StandardReport):
             return 0.0
 
         except Exception as e:
-            print(f"Error getting opening balance: {e}")
+            logger.error(f"Error getting opening balance: {e}")
             return 0.0
 
     def _query_all_transactions(self) -> List[Dict]:

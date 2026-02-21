@@ -1,10 +1,13 @@
 import json
+import logging
 import os
 import sqlite3
 from datetime import datetime
 
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class ApplicationSettings(BaseModel):
@@ -146,7 +149,7 @@ class ApplicationSettings(BaseModel):
 
                 conn.commit()
         except sqlite3.Error as e:
-            print(f"Error initializing default settings: {e}")
+            logger.error(f"Error initializing default settings: {e}")
 
     def get_setting(self, setting_key, default_value=None):
         """Get a specific setting value"""
@@ -166,7 +169,7 @@ class ApplicationSettings(BaseModel):
             return default_value
 
         except sqlite3.Error as e:
-            print(f"Error getting setting {setting_key}: {e}")
+            logger.error(f"Error getting setting {setting_key}: {e}")
             return default_value
 
     def set_setting(self, setting_key, setting_value, setting_type='string'):
@@ -186,7 +189,7 @@ class ApplicationSettings(BaseModel):
             return True
 
         except sqlite3.Error as e:
-            print(f"Error setting {setting_key}: {e}")
+            logger.error(f"Error setting {setting_key}: {e}")
             return False
 
     def get_settings_by_category(self, category):
@@ -213,7 +216,7 @@ class ApplicationSettings(BaseModel):
             return settings
 
         except sqlite3.Error as e:
-            print(f"Error getting settings for category {category}: {e}")
+            logger.error(f"Error getting settings for category {category}: {e}")
             return {}
 
     def get_all_settings(self):
@@ -243,7 +246,7 @@ class ApplicationSettings(BaseModel):
             return settings
 
         except sqlite3.Error as e:
-            print(f"Error getting all settings: {e}")
+            logger.error(f"Error getting all settings: {e}")
             return {}
 
     def reset_to_defaults(self, category=None):
@@ -266,7 +269,7 @@ class ApplicationSettings(BaseModel):
             return True
 
         except sqlite3.Error as e:
-            print(f"Error resetting settings: {e}")
+            logger.error(f"Error resetting settings: {e}")
             return False
 
     def export_settings(self, file_path):
@@ -286,7 +289,7 @@ class ApplicationSettings(BaseModel):
             return True
 
         except Exception as e:
-            print(f"Error exporting settings: {e}")
+            logger.error(f"Error exporting settings: {e}")
             return False
 
     def import_settings(self, file_path):
@@ -304,7 +307,7 @@ class ApplicationSettings(BaseModel):
             return True
 
         except Exception as e:
-            print(f"Error importing settings: {e}")
+            logger.error(f"Error importing settings: {e}")
             return False
 
     def _convert_setting_value(self, value, setting_type):

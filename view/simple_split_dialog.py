@@ -3,6 +3,8 @@ from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from datetime import datetime, date
+import logging
+logger = logging.getLogger(__name__)
 
 from model.split_transaction import SplitTransaction
 from model.account import Account
@@ -302,7 +304,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             self._build_grouped_category_cache()
 
         except Exception as e:
-            print(f"Error loading data: {e}")
+            logger.error(f"Error loading data: {e}")
             # Fallback data
             self.categories = {"Uncategorized": 1}
             self.all_categories = ["Uncategorized"]
@@ -321,7 +323,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
              self._cached_categories_selectable,
              self._cached_categories_grouped) = self.build_grouped_category_cache(categories)
         except Exception as e:
-            print(f"Error building category cache: {e}")
+            logger.error(f"Error building category cache: {e}")
             self._cached_categories_flat = ["Uncategorized"]
             self._cached_categories_selectable = ["Uncategorized"]
             self._cached_categories_grouped = {}
@@ -948,7 +950,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             # Focus on category field for user convenience
             combo_widget.focus()
         except Exception as e:
-            print(f"Error updating category filter: {e}")
+            logger.error(f"Error updating category filter: {e}")
 
     def add_new_category(self, category_var):
         """Add a new category on the fly with GST support and proper validation"""
@@ -1095,7 +1097,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
             except Exception as e:
                 error_var.set(f"Error creating category: {str(e)}")
-                print(f"Category creation error: {e}")
+                logger.error(f"Category creation error: {e}")
 
         def cancel_dialog():
             """Cancel without saving"""
@@ -1264,7 +1266,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             for widget in self.dialog.winfo_children():
                 self._add_tooltips_recursive(widget)
         except Exception as e:
-            print(f"Error setting up tooltips: {e}")
+            logger.error(f"Error setting up tooltips: {e}")
 
     def _add_tooltips_recursive(self, widget):
         """Recursively add tooltips to widgets"""

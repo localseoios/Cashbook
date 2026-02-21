@@ -3,6 +3,8 @@ from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from datetime import datetime
+import logging
+logger = logging.getLogger(__name__)
 
 from model.category import Category
 from model.account import Account
@@ -451,7 +453,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             self._update_category_list_by_type(transaction_type)
             self.category_combo.focus()
         except Exception as e:
-            print(f"Error on type change: {e}")
+            logger.error(f"Error on type change: {e}")
 
     def _update_category_list_by_type(self, transaction_type):
         """Update available categories cache based on transaction type"""
@@ -468,7 +470,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             self._available_categories = filtered_categories
             self.hide_autocomplete()
         except Exception as e:
-            print(f"Error updating category list: {e}")
+            logger.error(f"Error updating category list: {e}")
 
     def _on_category_keyrelease(self, event):
         """Handle keyboard input for category search"""
@@ -496,7 +498,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             self.filter_and_show(search_text, available_categories,
                                  self.category_combo, self.category_var)
         except Exception as e:
-            print(f"Error in category search: {e}")
+            logger.error(f"Error in category search: {e}")
 
     def _on_category_arrow(self, event):
         """Handle arrow key navigation in category autocomplete popup"""

@@ -2,10 +2,13 @@
 Advanced Search Dialog for Cashbook Application
 Provides comprehensive search with multiple criteria, filters, and advanced options
 """
+import logging
 import tkinter as tk
 from tkinter import ttk, messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+
+logger = logging.getLogger(__name__)
 from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional
 from view.components.date_picker import DatePicker
@@ -441,7 +444,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
                 self.category_combo.set("All Categories")
 
         except Exception as e:
-            print(f"Error loading filter options: {e}")
+            logger.error(f"Error loading filter options: {e}")
 
     def set_quick_date_range(self, days_back: int):
         """Set quick date range"""

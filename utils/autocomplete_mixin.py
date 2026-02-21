@@ -5,9 +5,12 @@ Usage: Add CategoryAutocompleteMixin to your class's inheritance list.
 For plain classes (not tk widgets), the mixin auto-detects and uses
 the appropriate `after()` scheduler.
 """
+import logging
 import tkinter as tk
 from tkinter import ttk
 from utils.theme_manager import get_theme_colors
+
+logger = logging.getLogger(__name__)
 
 
 class CategoryAutocompleteMixin:
@@ -132,7 +135,7 @@ class CategoryAutocompleteMixin:
                             if on_select:
                                 on_select(value)
                     except Exception as e:
-                        print(f"Error in autocomplete click: {e}")
+                        logger.error(f"Error in autocomplete click: {e}")
 
                 self._ac_listbox.bind("<ButtonRelease-1>", _on_click)
 
@@ -154,7 +157,7 @@ class CategoryAutocompleteMixin:
 
             self._ac_entry = entry_widget
         except Exception as e:
-            print(f"Error showing autocomplete popup: {e}")
+            logger.error(f"Error showing autocomplete popup: {e}")
 
     def hide_autocomplete(self):
         """Destroy the popup if it exists. Safe to call any time."""
@@ -206,7 +209,7 @@ class CategoryAutocompleteMixin:
 
             return "break"
         except Exception as e:
-            print(f"Error in autocomplete arrow navigation: {e}")
+            logger.error(f"Error in autocomplete arrow navigation: {e}")
 
     def autocomplete_enter(self, event, selectable_list, entry_widget=None,
                            string_var=None, on_select=None):
@@ -255,7 +258,7 @@ class CategoryAutocompleteMixin:
                 on_select(self._ac_get_value(entry_widget, string_var))
             return "break"
         except Exception as e:
-            print(f"Error in autocomplete enter: {e}")
+            logger.error(f"Error in autocomplete enter: {e}")
 
     def autocomplete_keypress(self, event, entry_widget, filter_callback):
         """Handle KeyRelease: ignore specials, defer BackSpace/Delete, call *filter_callback*.
@@ -275,7 +278,7 @@ class CategoryAutocompleteMixin:
             self._ac_arrow_original = None
             self._ac_after(10, filter_callback)
         except Exception as e:
-            print(f"Error in autocomplete keypress: {e}")
+            logger.error(f"Error in autocomplete keypress: {e}")
 
     # ── fuzzy matching ───────────────────────────────────────────────
 
@@ -407,4 +410,4 @@ class CategoryAutocompleteMixin:
             else:
                 self.hide_autocomplete()
         except Exception as e:
-            print(f"Error in filter_and_show: {e}")
+            logger.error(f"Error in filter_and_show: {e}")

@@ -1,7 +1,10 @@
+import logging
 import sqlite3
 
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class Category(BaseModel):
@@ -49,7 +52,7 @@ class Category(BaseModel):
                 return category_id
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_category(self, category_id):
@@ -72,7 +75,7 @@ class Category(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_all_categories(self, category_type=None):
@@ -108,10 +111,10 @@ class Category(BaseModel):
                 return categories
 
         except sqlite3.Error as e:
-            print(f"Database error in get_all_categories: {e}")
+            logger.error(f"Database error in get_all_categories: {e}")
             return []
         except Exception as e:
-            print(f"Unexpected error in get_all_categories: {e}")
+            logger.error(f"Unexpected error in get_all_categories: {e}")
             return []
 
     def update_category(self, category_id, name=None, category_type=None, gst_percentage=None):
@@ -139,7 +142,7 @@ class Category(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def update_gst_percentage(self, category_id, new_gst_percentage, changed_by=None, reason=None):
@@ -208,16 +211,16 @@ class Category(BaseModel):
                 conn.commit()
 
                 # Log the change for informational purposes
-                print(f"[GST Update] Category '{current[0]}' GST changed from {old_gst}% to {new_gst_percentage}%")
+                logger.info(f"[GST Update] Category '{current[0]}' GST changed from {old_gst}% to {new_gst_percentage}%")
                 if changed_by:
-                    print(f"  Changed by: {changed_by}")
+                    logger.info(f"  Changed by: {changed_by}")
                 if reason:
-                    print(f"  Reason: {reason}")
+                    logger.info(f"  Reason: {reason}")
 
                 return True
 
         except sqlite3.Error as e:
-            print(f"Database error updating GST percentage: {e}")
+            logger.error(f"Database error updating GST percentage: {e}")
             raise
 
     def delete_category(self, category_id):
@@ -238,7 +241,7 @@ class Category(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def get_category_usage(self, category_id):
@@ -253,7 +256,7 @@ class Category(BaseModel):
                 return count
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise
 
     def clear_all_categories(self):
@@ -277,5 +280,5 @@ class Category(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             raise

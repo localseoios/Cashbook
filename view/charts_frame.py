@@ -1,6 +1,8 @@
 import datetime
 import tkinter as tk
 from tkinter import messagebox
+import logging
+log = logging.getLogger(__name__)
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
@@ -482,9 +484,9 @@ class ChartsFrame(ttk.Frame):
             date_from, date_to = self.get_date_range()
 
             # Debug output
-            print(f"[DEBUG] ChartsFrame db_path: {self.db_path}")
-            print(f"[DEBUG] Date range selected: {self.date_range_var.get()}")
-            print(f"[DEBUG] date_from={date_from}, date_to={date_to}")
+            log.debug(f"[DEBUG] ChartsFrame db_path: {self.db_path}")
+            log.debug(f"[DEBUG] Date range selected: {self.date_range_var.get()}")
+            log.debug(f"[DEBUG] date_from={date_from}, date_to={date_to}")
 
             # Quick database check
             try:
@@ -493,9 +495,9 @@ class ChartsFrame(ttk.Frame):
                     count = cursor.fetchone()[0]
                     cursor.execute("SELECT MIN(date), MAX(date) FROM transactions")
                     db_dates = cursor.fetchone()
-                    print(f"[DEBUG] DB has {count} transactions, dates: {db_dates}")
+                    log.debug(f"[DEBUG] DB has {count} transactions, dates: {db_dates}")
             except Exception as db_err:
-                print(f"[DEBUG] DB check error: {db_err}")
+                log.debug(f"[DEBUG] DB check error: {db_err}")
 
             # Get account ID
             account_name = self.account_var.get()

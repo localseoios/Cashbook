@@ -1,7 +1,10 @@
+import logging
 import sqlite3
 import json
 from datetime import datetime, timedelta
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class BillReminder:
@@ -43,7 +46,7 @@ class BillReminder:
 
                 conn.commit()
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
     
     def get_settings(self, user_id=None):
         """
@@ -97,7 +100,7 @@ class BillReminder:
                 return settings_dict
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             return {}
     
     def update_settings(self, settings, user_id=None):
@@ -152,7 +155,7 @@ class BillReminder:
                 return True
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             return False
     
     def check_due_bills(self):
@@ -216,7 +219,7 @@ class BillReminder:
                 return result
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             return []
     
     def get_active_reminders(self):
@@ -249,7 +252,7 @@ class BillReminder:
                 return result
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             return []
     
     def dismiss_reminder(self, reminder_id):
@@ -269,7 +272,7 @@ class BillReminder:
                 return True
 
         except sqlite3.Error as e:
-            print(f"Database error: {e}")
+            logger.error(f"Database error: {e}")
             return False
     
     def export_to_calendar(self, file_path):
@@ -337,5 +340,5 @@ class BillReminder:
             return True
             
         except Exception as e:
-            print(f"Error exporting to calendar: {e}")
+            logger.error(f"Error exporting to calendar: {e}")
             return False

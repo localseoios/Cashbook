@@ -1,9 +1,12 @@
+import logging
 import sqlite3
 from datetime import datetime
 
 from model.account import Account
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class ChartOfAccounts(BaseModel):
@@ -72,7 +75,7 @@ class ChartOfAccounts(BaseModel):
 
                 conn.commit()
         except sqlite3.Error as e:
-            print(f"Error updating accounts table: {e}")
+            logger.error(f"Error updating accounts table: {e}")
 
     def create_standard_chart_of_accounts(self):
         """Create a standard chart of accounts for small business"""
@@ -178,7 +181,7 @@ class ChartOfAccounts(BaseModel):
                 return chart_id
 
         except sqlite3.Error as e:
-            print(f"Error adding account: {e}")
+            logger.error(f"Error adding account: {e}")
             raise
 
     def get_account_id_by_number(self, account_number):

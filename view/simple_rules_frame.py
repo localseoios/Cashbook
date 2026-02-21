@@ -1,7 +1,10 @@
+import logging
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+
+logger = logging.getLogger(__name__)
 
 from model.category import Category
 from model.rules_engine import RulesEngine
@@ -321,7 +324,7 @@ class SimpleRulesFrame(ttk.Frame):
             categories = self.category_model.get_all_categories()
             self.categories = {cat['name']: cat['id'] for cat in categories}
         except Exception as e:
-            print(f"Error loading categories: {e}")
+            logger.error(f"Error loading categories: {e}")
             self.categories = {}
 
     def on_rule_select(self, event=None):
