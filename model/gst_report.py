@@ -255,11 +255,13 @@ class GSTReturnReport(Report):
         gst_num = company.get('gst_number')
         if gst_num:
             output.append(f"GST Registration Number: {gst_num}")
-        # Format period dates as dd/mm/yyyy
+        # Format period dates using admin date format setting
         try:
             from datetime import datetime
-            period_from = datetime.strptime(self.date_from, '%Y-%m-%d').strftime('%d/%m/%Y')
-            period_to = datetime.strptime(self.date_to, '%Y-%m-%d').strftime('%d/%m/%Y')
+            from model.application_settings import SettingsManager
+            _date_fmt = SettingsManager().get_date_format()
+            period_from = datetime.strptime(self.date_from, '%Y-%m-%d').strftime(_date_fmt)
+            period_to = datetime.strptime(self.date_to, '%Y-%m-%d').strftime(_date_fmt)
         except Exception:
             period_from = self.date_from
             period_to = self.date_to

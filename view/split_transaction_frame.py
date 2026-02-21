@@ -347,7 +347,8 @@ class SplitTransactionFrame(ttk.Frame):
         split_id = self.splits_tree.item(selection[0], "values")[0]
         description = self.splits_tree.item(selection[0], "values")[2]
 
-        if not messagebox.askyesno("Confirm Delete",
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Delete",
                                    f"Are you sure you want to delete the split transaction '{description}'?\n\n"
                                    f"This action cannot be undone."):
             return

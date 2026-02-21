@@ -91,6 +91,10 @@ class CashbookApp:
         # Set up error handling for tkinter callbacks
         self.root.report_callback_exception = self.show_error
 
+        # Session timeout tracking
+        self._session_timeout_id = None
+        self._setup_session_timeout()
+
         # Create the main application container
         self.main_app = MainApplication(root, self)
 
@@ -150,6 +154,41 @@ class CashbookApp:
 
         except Exception as e:
             print(f"Error checking first-time user: {e}")
+
+    def _setup_session_timeout(self):
+        """Set up inactivity-based session timeout using admin settings"""
+        from model.application_settings import SettingsManager
+        timeout_minutes = SettingsManager().get_session_timeout()
+        self._timeout_ms = timeout_minutes * 60 * 1000
+        self._last_activity = None
+
+        # Bind user activity events to reset timer
+        for event in ('<Motion>', '<Key>', '<Button>'):
+            self.root.bind_all(event, self._reset_activity_timer, add='+')
+
+    def _reset_activity_timer(self, event=None):
+        """Reset the inactivity timer on user activity"""
+        import time
+        self._last_activity = time.time()
+
+        # Cancel existing timeout check
+        if self._session_timeout_id:
+            self.root.after_cancel(self._session_timeout_id)
+            self._session_timeout_id = None
+
+        # Only schedule timeout check if user is logged in
+        if self.current_user:
+            self._session_timeout_id = self.root.after(self._timeout_ms, self._check_session_timeout)
+
+    def _check_session_timeout(self):
+        """Check if session has timed out due to inactivity"""
+        import time
+        if self.current_user and self._last_activity:
+            elapsed_ms = (time.time() - self._last_activity) * 1000
+            if elapsed_ms >= self._timeout_ms:
+                messagebox.showwarning("Session Timeout",
+                                       "Your session has expired due to inactivity.\nYou will be logged out.")
+                self.logout()
 
     def show_login(self):
         # Show login screen
@@ -291,9 +330,12 @@ class CashbookApp:
             category_combo['values'] = ["", "General", "Retail", "Manufacturing", "Services"]
             category_var.set("")
 
-        # Default Currency
+        # Default Currency — pre-select from admin settings
+        from model.application_settings import SettingsManager
+        _default_currency_code = SettingsManager().get_default_currency()
+
         ttk.Label(form_frame, text="Default Currency:", font=("Segoe UI", 11)).grid(row=6, column=0, sticky="w", pady=(0, 15))
-        currency_var = tk.StringVar(value="NZD - New Zealand Dollar ($)")
+        currency_var = tk.StringVar(value=f"{_default_currency_code}")
         currency_combo = ttk.Combobox(form_frame, textvariable=currency_var, state="readonly", width=37, font=("Segoe UI", 11))
         currency_combo.grid(row=6, column=1, sticky="ew", pady=(0, 15), padx=(10, 0))
 
@@ -305,17 +347,21 @@ class CashbookApp:
             currency_choices = [f"{curr['code']} - {curr['name']} ({curr['symbol']})" for curr in currencies]
             currency_combo['values'] = currency_choices
 
-            # Set default to NZD if available, otherwise USD
+            # Set default to admin-configured currency
             for choice in currency_choices:
-                if choice.startswith('NZD'):
+                if choice.startswith(_default_currency_code):
                     currency_var.set(choice)
                     break
             else:
-                # If NZD not found, try USD
-                for choice in currency_choices:
-                    if choice.startswith('USD'):
-                        currency_var.set(choice)
-                        break
+                # Fallback: try NZD, then USD
+                for fallback in ('NZD', 'USD'):
+                    for choice in currency_choices:
+                        if choice.startswith(fallback):
+                            currency_var.set(choice)
+                            break
+                    else:
+                        continue
+                    break
         except Exception as e:
             print(f"Error loading currencies: {e}")
             currency_combo['values'] = ["NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)", "LKR - Sri Lankan Rupee (Rs)"]
@@ -688,10 +734,17 @@ def create_splash_screen(parent):
 
 
 if __name__ == "__main__":
-    # Create the main ttkbootstrap window first (hidden)
-    root = ttk.Window(themename="litera")
+    # Load admin settings
+    from model.application_settings import SettingsManager
+    _settings = SettingsManager()
+
+    # Create the main ttkbootstrap window with admin theme setting
+    root = ttk.Window(themename=_settings.get_theme() or "litera")
     root.title(VersionInfo.get_window_title())
-    root.geometry("1000x700")
+
+    # Apply admin window size settings
+    _win_w, _win_h = _settings.get_window_size()
+    root.geometry(f"{_win_w}x{_win_h}")
     root.minsize(800, 600)  # Set minimum window size
 
     # Keep root hidden while initializing
@@ -734,6 +787,19 @@ if __name__ == "__main__":
         print(f"Could not set application icon: {e}")
 
     app = CashbookApp(root)
+
+    # Apply admin font settings globally
+    try:
+        import tkinter.font as tkfont
+        _font_family = _settings.get_font_family()
+        _font_size = int(_settings.get_font_size())
+        for font_name in ("TkDefaultFont", "TkTextFont", "TkMenuFont"):
+            try:
+                tkfont.nametofont(font_name).configure(family=_font_family, size=_font_size)
+            except Exception:
+                pass
+    except Exception as e:
+        print(f"Warning: Could not apply font settings: {e}")
 
     # Log system startup
     log_system_startup(app.db.users_db)

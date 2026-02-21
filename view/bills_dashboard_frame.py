@@ -427,7 +427,8 @@ class BillsDashboardFrame(ttk.Frame):
     def delete_bill(self, bill_id):
         """Delete a bill"""
         # Confirm deletion
-        if not messagebox.askyesno("Confirm", "Are you sure you want to delete this bill?"):
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm", "Are you sure you want to delete this bill?"):
             return
 
         try:

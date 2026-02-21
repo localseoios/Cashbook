@@ -93,7 +93,7 @@ class AdminFrame(ResponsiveFrame):
         # General settings
         self.autosave_var = tk.StringVar(value="5 minutes")
         self.retention_var = tk.StringVar(value="30 days")
-        self.currency_var = tk.StringVar(value="USD")
+        self.currency_var = tk.StringVar(value="NZD")
         self.date_format_var = tk.StringVar(value="DD/MM/YYYY")
         self.auto_save_var = tk.BooleanVar(value=True)
         self.confirm_delete_var = tk.BooleanVar(value=True)
@@ -323,7 +323,7 @@ class AdminFrame(ResponsiveFrame):
 
         except Exception as e:
             print(f"Error getting currency for {company_name}: {e}")
-            return "USD"
+            return "NZD"
 
     def configure_styles(self):
         """Configure professional styles for the admin interface"""
@@ -550,7 +550,9 @@ class AdminFrame(ResponsiveFrame):
         btn.pack(fill="x", pady=1)
 
         # Add tooltip
-        ToolTip(btn, text=tooltip)
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_show_tooltips():
+            ToolTip(btn, text=tooltip)
 
         # Store button reference
         self.nav_buttons[section_id] = btn
@@ -983,7 +985,8 @@ class AdminFrame(ResponsiveFrame):
         desc_label.pack(pady=(0, 10))
 
         # Add hover effect
-        ToolTip(action_btn, text=description)
+        if SettingsManager().should_show_tooltips():
+            ToolTip(action_btn, text=description)
 
     def create_recent_activity_section(self):
         """Create recent activity monitoring"""
@@ -1730,7 +1733,8 @@ class AdminFrame(ResponsiveFrame):
 
     def delete_user_by_name(self, username):
         """Delete user by username"""
-        if messagebox.askyesno("Confirm Deletion",
+        from model.application_settings import SettingsManager
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
             try:
                 # Find user ID by username
@@ -2991,7 +2995,7 @@ class AdminFrame(ResponsiveFrame):
                 'transaction_count': 0,
                 'account_count': 0,
                 'total_balance': 0.0,
-                'currency': 'USD'
+                'currency': 'NZD'
             }
 
             # Connect to company database for metadata
@@ -3009,7 +3013,7 @@ class AdminFrame(ResponsiveFrame):
             # Update metadata
             metadata['last_accessed'] = db_metadata.get('last_accessed', metadata['last_accessed'])
             metadata['created_date'] = db_metadata.get('created_date', metadata['created_date'])
-            metadata['currency'] = db_metadata.get('currency_code', 'USD')
+            metadata['currency'] = db_metadata.get('currency_code', 'NZD')
 
             # Get transaction count
             cursor.execute("SELECT COUNT(*) FROM transactions")
@@ -4894,7 +4898,8 @@ class AdminFrame(ResponsiveFrame):
 
     def delete_company_by_name(self, company_name):
         """Delete company by name - removes both database file and registry entry"""
-        if messagebox.askyesno("Confirm Deletion",
+        from model.application_settings import SettingsManager
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete company '{company_name}'?\n\n" +
                                "This will permanently delete all company data including:\n" +
                                "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
@@ -5354,7 +5359,8 @@ class AdminFrame(ResponsiveFrame):
         company_name = item['values'][0]
 
         # Confirm deletion
-        if messagebox.askyesno("Confirm Deletion",
+        from model.application_settings import SettingsManager
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete company '{company_name}'?\n\n" +
                                "This will permanently delete all company data including:\n" +
                                "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
@@ -5941,7 +5947,6 @@ class AdminFrame(ResponsiveFrame):
                 if not (8 <= font_size_val <= 24):
                     raise ValueError("out of range")
             except (ValueError, TypeError):
-                from tkinter import messagebox
                 messagebox.showerror(
                     "Invalid Setting",
                     "Font size must be a number between 8 and 24."
@@ -5950,7 +5955,6 @@ class AdminFrame(ResponsiveFrame):
 
             session_timeout_str = self.session_timeout_var.get().strip()
             if not session_timeout_str:
-                from tkinter import messagebox
                 messagebox.showerror(
                     "Invalid Setting",
                     "Session timeout cannot be empty."
@@ -5960,7 +5964,6 @@ class AdminFrame(ResponsiveFrame):
             backup_location_str = self.backup_location_var.get().strip()
             invalid_chars = set('<>"|?*')
             if any(ch in invalid_chars for ch in backup_location_str):
-                from tkinter import messagebox
                 messagebox.showerror(
                     "Invalid Setting",
                     "Backup location contains invalid path characters: < > \" | ? *"
@@ -5972,7 +5975,7 @@ class AdminFrame(ResponsiveFrame):
                 # Application settings
                 'autosave_interval': self.autosave_var.get(),
                 'backup_retention': self.retention_var.get(),
-                'default_currency': self.currency_var.get(),
+                'default_currency': self.currency_var.get().split(' - ')[0].strip() or 'NZD',
                 'date_format': self.date_format_var.get(),
                 'auto_save': self.auto_save_var.get(),
                 'confirm_delete': self.confirm_delete_var.get(),
@@ -6018,6 +6021,21 @@ class AdminFrame(ResponsiveFrame):
                 # Additional settings
                 'show_tips': self.show_tips.get(),
                 'require_strong_passwords': self.require_strong_passwords.get(),
+
+                # Cloud settings
+                'cloud_provider': self.cloud_provider_var.get(),
+                'dropbox_key': self.dropbox_key_var.get(),
+                'dropbox_secret': self.dropbox_secret_var.get(),
+                'dropbox_token': self.dropbox_token_var.get(),
+                'google_client_id': self.google_client_id_var.get(),
+                'google_client_secret': self.google_client_secret_var.get(),
+                'google_creds': self.google_creds_var.get(),
+                'onedrive_client_id': self.onedrive_client_id_var.get(),
+                'onedrive_client_secret': self.onedrive_client_secret_var.get(),
+                'aws_access_key': self.aws_access_key_var.get(),
+                'aws_secret_key': self.aws_secret_key_var.get(),
+                'aws_bucket': self.aws_bucket_var.get(),
+                'aws_region': self.aws_region_var.get(),
             }
 
             # Save to settings.db database instead of JSON
@@ -6046,7 +6064,7 @@ class AdminFrame(ResponsiveFrame):
                 # Reset all variables to default values
                 self.autosave_var.set("5 minutes")
                 self.retention_var.set("30 days")
-                self.currency_var.set("USD")
+                self.currency_var.set("NZD")
                 self.date_format_var.set("DD/MM/YYYY")
                 self.auto_save_var.set(True)
                 self.confirm_delete_var.set(True)
@@ -6088,6 +6106,22 @@ class AdminFrame(ResponsiveFrame):
                 self.performance_monitoring.set(True)
                 self.auto_updates.set(True)
                 self.deleted_account_recovery.set(True)
+                self.show_tips.set(True)
+
+                # Cloud settings
+                self.cloud_provider_var.set("none")
+                self.dropbox_key_var.set("")
+                self.dropbox_secret_var.set("")
+                self.dropbox_token_var.set("")
+                self.google_client_id_var.set("")
+                self.google_client_secret_var.set("")
+                self.google_creds_var.set("")
+                self.onedrive_client_id_var.set("")
+                self.onedrive_client_secret_var.set("")
+                self.aws_access_key_var.set("")
+                self.aws_secret_key_var.set("")
+                self.aws_bucket_var.set("")
+                self.aws_region_var.set("us-east-1")
 
                 # Persist the reset to database
                 self.save_all_settings()
@@ -6106,7 +6140,7 @@ class AdminFrame(ResponsiveFrame):
             # Apply loaded settings to variables using settings manager
             self.autosave_var.set(settings_manager.get('autosave_interval', '5 minutes'))
             self.retention_var.set(settings_manager.get('backup_retention', '30 days'))
-            self.currency_var.set(settings_manager.get('default_currency', 'USD'))
+            self.currency_var.set(settings_manager.get('default_currency', 'NZD'))
             self.date_format_var.set(settings_manager.get('date_format', 'DD/MM/YYYY'))
             self.theme_var.set(settings_manager.get('theme', 'litera'))
             self.font_size_var.set(settings_manager.get('font_size', '10'))
@@ -6138,6 +6172,21 @@ class AdminFrame(ResponsiveFrame):
             self.deleted_account_recovery.set(settings_manager.get('deleted_account_recovery', 'true') == 'true')
             self.show_tips.set(settings_manager.get('show_tips', 'true') == 'true')
             self.require_strong_passwords.set(settings_manager.get('require_strong_passwords', 'true') == 'true')
+
+            # Cloud settings
+            self.cloud_provider_var.set(settings_manager.get('cloud_provider', 'none'))
+            self.dropbox_key_var.set(settings_manager.get('dropbox_key', ''))
+            self.dropbox_secret_var.set(settings_manager.get('dropbox_secret', ''))
+            self.dropbox_token_var.set(settings_manager.get('dropbox_token', ''))
+            self.google_client_id_var.set(settings_manager.get('google_client_id', ''))
+            self.google_client_secret_var.set(settings_manager.get('google_client_secret', ''))
+            self.google_creds_var.set(settings_manager.get('google_creds', ''))
+            self.onedrive_client_id_var.set(settings_manager.get('onedrive_client_id', ''))
+            self.onedrive_client_secret_var.set(settings_manager.get('onedrive_client_secret', ''))
+            self.aws_access_key_var.set(settings_manager.get('aws_access_key', ''))
+            self.aws_secret_key_var.set(settings_manager.get('aws_secret_key', ''))
+            self.aws_bucket_var.set(settings_manager.get('aws_bucket', ''))
+            self.aws_region_var.set(settings_manager.get('aws_region', 'us-east-1'))
 
         except Exception as e:
             print(f"Error loading settings from database: {e}")
@@ -6329,16 +6378,6 @@ class AdminFrame(ResponsiveFrame):
 
         # Load currencies
         self.refresh_currency_list()
-
-        # Currency setting
-        currency_frame = ttk.Frame(regional_frame)
-        currency_frame.pack(fill="x", pady=2)
-
-        ttk.Label(currency_frame, text="Default Currency:").pack(side="left")
-        currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
-                                      values=["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "INR", "LKR", "CNY"],
-                                      state="readonly", width=15)
-        currency_combo.pack(side="right")
 
         # Date format setting
         date_frame = ttk.Frame(regional_frame)
@@ -6765,6 +6804,114 @@ class AdminFrame(ResponsiveFrame):
         # Show/hide configuration sections based on current provider
         self.update_cloud_config_visibility()
 
+    def create_dropbox_config(self, parent):
+        """Create Dropbox configuration section"""
+        self.dropbox_frame = ttk.Labelframe(parent, text="Dropbox Configuration", padding=10)
+        self.dropbox_frame.pack(fill="x", pady=(5, 0))
+
+        for label_text, var in [("App Key:", self.dropbox_key_var),
+                                ("App Secret:", self.dropbox_secret_var),
+                                ("Access Token:", self.dropbox_token_var)]:
+            row = ttk.Frame(self.dropbox_frame)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label_text, width=15).pack(side="left")
+            ttk.Entry(row, textvariable=var, show="*", width=40).pack(side="right", expand=True, fill="x")
+
+    def create_google_drive_config(self, parent):
+        """Create Google Drive configuration section"""
+        self.google_frame = ttk.Labelframe(parent, text="Google Drive Configuration", padding=10)
+        self.google_frame.pack(fill="x", pady=(5, 0))
+
+        for label_text, var in [("Client ID:", self.google_client_id_var),
+                                ("Client Secret:", self.google_client_secret_var),
+                                ("Credentials File:", self.google_creds_var)]:
+            row = ttk.Frame(self.google_frame)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label_text, width=15).pack(side="left")
+            ttk.Entry(row, textvariable=var, show="*" if "Secret" in label_text else "", width=40).pack(side="right", expand=True, fill="x")
+
+    def create_onedrive_config(self, parent):
+        """Create OneDrive configuration section"""
+        self.onedrive_frame = ttk.Labelframe(parent, text="OneDrive Configuration", padding=10)
+        self.onedrive_frame.pack(fill="x", pady=(5, 0))
+
+        for label_text, var in [("Client ID:", self.onedrive_client_id_var),
+                                ("Client Secret:", self.onedrive_client_secret_var)]:
+            row = ttk.Frame(self.onedrive_frame)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label_text, width=15).pack(side="left")
+            ttk.Entry(row, textvariable=var, show="*" if "Secret" in label_text else "", width=40).pack(side="right", expand=True, fill="x")
+
+    def create_aws_s3_config(self, parent):
+        """Create AWS S3 configuration section"""
+        self.aws_frame = ttk.Labelframe(parent, text="AWS S3 Configuration", padding=10)
+        self.aws_frame.pack(fill="x", pady=(5, 0))
+
+        for label_text, var in [("Access Key:", self.aws_access_key_var),
+                                ("Secret Key:", self.aws_secret_key_var),
+                                ("Bucket Name:", self.aws_bucket_var),
+                                ("Region:", self.aws_region_var)]:
+            row = ttk.Frame(self.aws_frame)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label_text, width=15).pack(side="left")
+            show_char = "*" if "Secret" in label_text else ""
+            ttk.Entry(row, textvariable=var, show=show_char, width=40).pack(side="right", expand=True, fill="x")
+
+    def on_provider_changed(self, event=None):
+        """Handle cloud provider selection change"""
+        self.update_cloud_config_visibility()
+
+    def update_cloud_config_visibility(self):
+        """Show/hide cloud config sections based on selected provider"""
+        provider = self.cloud_provider_var.get().lower()
+
+        frames = {
+            'dropbox': getattr(self, 'dropbox_frame', None),
+            'google drive': getattr(self, 'google_frame', None),
+            'onedrive': getattr(self, 'onedrive_frame', None),
+            'aws s3': getattr(self, 'aws_frame', None),
+        }
+
+        for key, frame in frames.items():
+            if frame and frame.winfo_exists():
+                if key == provider:
+                    frame.pack(fill="x", pady=(5, 0))
+                else:
+                    frame.pack_forget()
+
+    def save_cloud_settings(self):
+        """Save cloud settings to database"""
+        try:
+            self.save_all_settings()
+            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
+                self.cloud_status_label.config(text="Settings saved.", foreground="green")
+        except Exception as e:
+            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
+                self.cloud_status_label.config(text=f"Save failed: {e}", foreground="red")
+
+    def load_cloud_settings(self):
+        """Load cloud settings from database (delegates to load_saved_settings)"""
+        # Cloud settings are already loaded in load_saved_settings()
+        pass
+
+    def test_cloud_connection(self):
+        """Test cloud provider connection"""
+        provider = self.cloud_provider_var.get()
+        if not provider or provider.lower() == "none":
+            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
+                self.cloud_status_label.config(text="No provider selected.", foreground="orange")
+            return
+
+        if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
+            self.cloud_status_label.config(text=f"Testing {provider} connection...", foreground="blue")
+            # In a real implementation, this would test the actual connection
+            self.cloud_status_label.after(
+                1000,
+                lambda: self.cloud_status_label.config(
+                    text=f"{provider} connection test: not yet implemented.", foreground="orange"
+                ) if self.cloud_status_label.winfo_exists() else None
+            )
+
     def create_advanced_settings_content(self, parent):
         """Create advanced settings content"""
         advanced_frame = ttk.Labelframe(parent, text="Advanced Settings", padding=15)
@@ -6789,6 +6936,10 @@ class AdminFrame(ResponsiveFrame):
         # Deleted account recovery
         ttk.Checkbutton(advanced_grid, text="Enable deleted account recovery (30 days)",
                         variable=self.deleted_account_recovery).pack(anchor="w", pady=2)
+
+        # Show helpful tips
+        ttk.Checkbutton(advanced_grid, text="Show helpful tips",
+                        variable=self.show_tips).pack(anchor="w", pady=2)
 
     def reset_settings(self):
         """Reset all settings to defaults — delegates to reset_to_defaults()"""
@@ -6878,21 +7029,24 @@ class AdminFrame(ResponsiveFrame):
                                 command=self.create_backup_now,
                                 bootstyle="success", width=20)
         backup_btn.grid(row=0, column=0, padx=5, pady=5, sticky="ew")
-        ToolTip(backup_btn, text="Create an immediate backup of all data")
 
         # Schedule backup button
         schedule_btn = ttk.Button(btn_grid, text="Schedule Backup",
                                   command=self.schedule_backup,
                                   bootstyle="info-outline", width=20)
         schedule_btn.grid(row=0, column=1, padx=5, pady=5, sticky="ew")
-        ToolTip(schedule_btn, text="Set up automatic backup schedule")
 
         # Export backup button
         export_btn = ttk.Button(btn_grid, text="Export Backup",
                                 command=self.export_backup,
                                 bootstyle="secondary-outline", width=20)
         export_btn.grid(row=0, column=2, padx=5, pady=5, sticky="ew")
-        ToolTip(export_btn, text="Export backup to external location")
+
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(backup_btn, text="Create an immediate backup of all data")
+            ToolTip(schedule_btn, text="Set up automatic backup schedule")
+            ToolTip(export_btn, text="Export backup to external location")
 
     def create_backup_history(self):
         """Create backup history section"""
@@ -6951,21 +7105,24 @@ class AdminFrame(ResponsiveFrame):
                                  command=self.restore_backup,
                                  bootstyle="warning", width=20)
         restore_btn.pack(side="left", padx=(0, 10))
-        ToolTip(restore_btn, text="Restore the selected backup (WARNING: replaces current data)")
 
         # Import backup from file
         import_backup_btn = ttk.Button(restore_btn_frame, text="Import Backup File",
                                        command=self.import_backup_file,
                                        bootstyle="info-outline", width=20)
         import_backup_btn.pack(side="left", padx=(0, 10))
-        ToolTip(import_backup_btn, text="Import a backup file from external source")
 
         # Delete old backups button
         delete_backup_btn = ttk.Button(restore_btn_frame, text="Delete Old Backups",
                                        command=self.delete_old_backups,
                                        bootstyle="danger-outline", width=20)
         delete_backup_btn.pack(side="left")
-        ToolTip(delete_backup_btn, text="Delete old backup files to free up space")
+
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(restore_btn, text="Restore the selected backup (WARNING: replaces current data)")
+            ToolTip(import_backup_btn, text="Import a backup file from external source")
+            ToolTip(delete_backup_btn, text="Delete old backup files to free up space")
 
     def load_backup_history(self):
         """Load backup history into treeview"""
@@ -7325,7 +7482,8 @@ class AdminFrame(ResponsiveFrame):
                                wraplength=150)
         desc_label.pack(pady=(0, 10))
 
-        ToolTip(help_btn, text=description)
+        if SettingsManager().should_show_tooltips():
+            ToolTip(help_btn, text=description)
 
     def create_documentation(self):
         """Create documentation section"""
@@ -7342,21 +7500,24 @@ class AdminFrame(ResponsiveFrame):
                                     command=self.open_user_guide,
                                     bootstyle="primary-outline", width=15)
         user_guide_btn.pack(side="left", padx=(0, 10))
-        ToolTip(user_guide_btn, text="Complete user guide and manual")
 
         # Admin guide button
         admin_guide_btn = ttk.Button(docs_grid, text="Admin Guide",
                                      command=self.open_admin_guide,
                                      bootstyle="secondary-outline", width=15)
         admin_guide_btn.pack(side="left", padx=(0, 10))
-        ToolTip(admin_guide_btn, text="Administrator's guide and best practices")
 
         # FAQ button
         faq_btn = ttk.Button(docs_grid, text="FAQ",
                              command=self.open_faq,
                              bootstyle="info-outline", width=15)
         faq_btn.pack(side="left")
-        ToolTip(faq_btn, text="Frequently asked questions")
+
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(user_guide_btn, text="Complete user guide and manual")
+            ToolTip(admin_guide_btn, text="Administrator's guide and best practices")
+            ToolTip(faq_btn, text="Frequently asked questions")
 
     def create_support_resources(self):
         """Create support resources section"""
@@ -7373,21 +7534,24 @@ class AdminFrame(ResponsiveFrame):
                                  command=self.contact_support,
                                  bootstyle="success-outline", width=18)
         contact_btn.pack(side="left", padx=(0, 10))
-        ToolTip(contact_btn, text="Get help from our support team")
 
         # Report bug button
         bug_btn = ttk.Button(support_grid, text="Report Bug",
                              command=self.report_bug,
                              bootstyle="warning-outline", width=15)
         bug_btn.pack(side="left", padx=(0, 10))
-        ToolTip(bug_btn, text="Report a bug or issue")
 
         # Feature request button
         feature_btn = ttk.Button(support_grid, text="Request Feature",
                                  command=self.request_feature,
                                  bootstyle="info-outline", width=18)
         feature_btn.pack(side="left")
-        ToolTip(feature_btn, text="Suggest a new feature")
+
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(contact_btn, text="Get help from our support team")
+            ToolTip(bug_btn, text="Report a bug or issue")
+            ToolTip(feature_btn, text="Suggest a new feature")
 
     def create_system_info(self):
         """Create system information section"""
@@ -7438,7 +7602,8 @@ class AdminFrame(ResponsiveFrame):
                                      command=self.export_system_logs,
                                      bootstyle="secondary-outline", width=20)
         export_logs_btn.pack()
-        ToolTip(export_logs_btn, text="Export system logs for troubleshooting")
+        if SettingsManager().should_show_tooltips():
+            ToolTip(export_logs_btn, text="Export system logs for troubleshooting")
 
     def show_help_topic(self, topic):
         """Show help for specific topic"""
@@ -7697,6 +7862,15 @@ class AdminFrame(ResponsiveFrame):
             # Update combobox values
             self.currency_combo['values'] = currency_choices
 
+            # Match current currency_var value to a formatted choice
+            current = self.currency_var.get()
+            # Extract code if already formatted (e.g. "NZD - ...")
+            current_code = current.split(' - ')[0].strip() if current else 'NZD'
+            for choice in currency_choices:
+                if choice.startswith(current_code):
+                    self.currency_var.set(choice)
+                    break
+
             # Update status
             self.currency_status_label.config(text=f"{len(currencies)} currencies available")
 
@@ -7888,7 +8062,8 @@ class CurrencyManagementDialog:
         currency_name = item['values'][1]
 
         # Confirm deletion
-        if messagebox.askyesno("Confirm Delete",
+        from model.application_settings import SettingsManager
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete",
                                f"Are you sure you want to delete the currency '{currency_code} - {currency_name}'?\n\n"
                                "This will deactivate the currency but preserve historical data."):
 
@@ -8334,7 +8509,10 @@ class CompanyWizardDialog:
         company_entry.focus()
 
     def load_currencies(self):
-        """Load available currencies into the combobox"""
+        """Load available currencies into the combobox, using admin default"""
+        from model.application_settings import SettingsManager
+        default_code = SettingsManager().get_default_currency()
+
         try:
             from model.currency_manager import CurrencyManager
             currency_manager = CurrencyManager()
@@ -8346,25 +8524,27 @@ class CompanyWizardDialog:
             # Update combobox values
             self.currency_combo['values'] = currency_choices
 
-            # Set default to NZD if available, otherwise USD
+            # Set default to admin-configured currency
             for choice in currency_choices:
-                if choice.startswith('NZD'):
+                if choice.startswith(default_code):
                     self.currency_var.set(choice)
                     break
             else:
-                # If NZD not found, try USD
-                for choice in currency_choices:
-                    if choice.startswith('USD'):
-                        self.currency_var.set(choice)
-                        break
+                # Fallback: try NZD, then USD, then first available
+                for fallback in ('NZD', 'USD'):
+                    for choice in currency_choices:
+                        if choice.startswith(fallback):
+                            self.currency_var.set(choice)
+                            break
+                    else:
+                        continue
+                    break
                 else:
-                    # If neither found, set first currency
                     if currency_choices:
                         self.currency_var.set(currency_choices[0])
 
         except Exception as e:
             print(f"Error loading currencies: {e}")
-            # Fallback to basic currencies with NZD first
             self.currency_combo['values'] = [
                 "NZD - New Zealand Dollar ($)",
                 "USD - US Dollar ($)",
@@ -9193,7 +9373,7 @@ class CompanyEditDialog:
                 currency_service = CurrencyService()
                 self.current_currency = currency_service.get_company_currency(company_db_filename)
             except Exception:
-                self.current_currency = 'USD'
+                self.current_currency = 'NZD'
 
             # Get current category from admin database
             try:
@@ -9212,7 +9392,7 @@ class CompanyEditDialog:
             self.current_email = ''
             self.current_trd_no = ''
             self.current_description = ''
-            self.current_currency = 'USD'
+            self.current_currency = 'NZD'
             self.current_category_id = None
             self.current_category_name = ''
         finally:
@@ -9363,7 +9543,10 @@ class CompanyEditDialog:
                 self.category_var.set("")
 
     def load_currencies_for_edit(self):
-        """Load available currencies for editing"""
+        """Load available currencies for editing — keeps company's own currency selected"""
+        from model.application_settings import SettingsManager
+        default_code = SettingsManager().get_default_currency()
+
         try:
             from model.currency_manager import CurrencyManager
             currency_manager = CurrencyManager()
@@ -9375,7 +9558,7 @@ class CompanyEditDialog:
             # Update combobox values
             self.currency_combo['values'] = currency_choices
 
-            # Set current currency
+            # Set current company's currency (NOT admin default)
             for choice in currency_choices:
                 if choice.startswith(self.current_currency):
                     self.currency_var.set(choice)
@@ -9387,9 +9570,9 @@ class CompanyEditDialog:
 
         except Exception as e:
             print(f"Error loading currencies: {e}")
-            # Fallback to basic currencies
-            self.currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
-            self.currency_var.set("USD - US Dollar ($)")
+            # Fallback uses admin default
+            self.currency_combo['values'] = [f"{default_code}", "NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
+            self.currency_var.set(f"{default_code}")
 
     def save_changes(self):
         """Save company changes"""
@@ -9401,7 +9584,7 @@ class CompanyEditDialog:
 
         # Extract currency code from selection
         currency_selection = self.currency_var.get()
-        currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
+        currency_code = currency_selection.split(' - ')[0] if currency_selection else 'NZD'
 
         conn = None
         try:
@@ -9769,7 +9952,8 @@ class BackupDeletionDialog:
             return
 
         # Confirm deletion
-        if not messagebox.askyesno("Confirm Deletion",
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion",
                                    f"Are you sure you want to delete {selected_count} backup file(s)?\n\n"
                                    "This action cannot be undone."):
             return

@@ -4,6 +4,7 @@ Single source of truth for all report formatting functions
 """
 from datetime import datetime
 from typing import Union, Optional
+from model.application_settings import SettingsManager
 
 
 # Report version for cache invalidation
@@ -154,8 +155,8 @@ class ReportFormatter:
         """
         return {
             'page_text': f"Page {page_num} of {total_pages}",
-            'printed_text': f"Printed: {datetime.now().strftime('%d/%m/%Y')}",
-            'printed_datetime': datetime.now().strftime('%d/%m/%Y %H:%M')
+            'printed_text': f"Printed: {SettingsManager().format_date(datetime.now())}",
+            'printed_datetime': f"{SettingsManager().format_date(datetime.now())} {datetime.now().strftime('%H:%M')}"
         }
 
     @staticmethod

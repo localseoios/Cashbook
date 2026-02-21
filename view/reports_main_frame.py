@@ -8,6 +8,7 @@ from tkinter import ttk, filedialog, messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from datetime import datetime, timedelta
+from model.application_settings import SettingsManager
 from model.reports import get_report_registry, create_report, get_report_categories
 from model.account import Account
 from utils.performance_logger import logger
@@ -422,8 +423,8 @@ class ReportsMainFrame(ttk.Frame):
             else:
                 today = datetime.now()
                 first_of_month = today.replace(day=1)
-                self.date_from_var.set(first_of_month.strftime('%d/%m/%Y'))
-                self.date_to_var.set(today.strftime('%d/%m/%Y'))
+                self.date_from_var.set(SettingsManager().format_date(first_of_month))
+                self.date_to_var.set(SettingsManager().format_date(today))
         else:
             # Hide custom date fields
             self.custom_date_frame.pack_forget()
@@ -491,7 +492,7 @@ class ReportsMainFrame(ttk.Frame):
             selected_date = dialog.date_selected
 
             if selected_date:
-                formatted = selected_date.strftime('%d/%m/%Y')
+                formatted = SettingsManager().format_date(selected_date)
                 if field == 'from':
                     self.date_from_var.set(formatted)
                 else:
@@ -740,10 +741,10 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.configure(state="disabled")
 
     def _format_date(self, date_str: str) -> str:
-        """Format date from YYYY-MM-DD to DD/MM/YYYY"""
+        """Format date from YYYY-MM-DD to admin-configured display format"""
         try:
             dt = datetime.strptime(date_str, '%Y-%m-%d')
-            return dt.strftime('%d/%m/%Y')
+            return SettingsManager().format_date(dt)
         except Exception:
             return date_str
 
@@ -894,7 +895,7 @@ class ReportsMainFrame(ttk.Frame):
         # === FOOTER ===
         self.report_text.insert("end", "\n\n")
         self.report_text.insert("end", "-" * 80 + "\n", "separator")
-        printed = datetime.now().strftime('%d/%m/%Y')
+        printed = SettingsManager().format_date(datetime.now())
         line_count = len(income_items) + len(expense_items) + 15
         pages = self._estimate_page_count(line_count)
         self.report_text.insert("end", f"Page 1 of {pages}\t\t\t\tPrinted: {printed}\n", "footer")
@@ -1185,7 +1186,7 @@ class ReportsMainFrame(ttk.Frame):
         # === FOOTER ===
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "-" * 75 + "\n", "separator")
-        printed = datetime.now().strftime('%d/%m/%Y')
+        printed = SettingsManager().format_date(datetime.now())
         self.report_text.insert(
             "end", f"Page 1 of 2\t\t\t\tPrinted: {printed}\n", "footer"
         )
@@ -1316,7 +1317,7 @@ class ReportsMainFrame(ttk.Frame):
         # === FOOTER ===
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "─" * 70 + "\n", "separator")
-        printed = datetime.now().strftime('%d/%m/%Y')
+        printed = SettingsManager().format_date(datetime.now())
         total_items = len(results.get('income', [])) + len(results.get('expense', [])) + len(balance_sheet) + 15
         pages = self._estimate_page_count(total_items)
         self.report_text.insert("end", f"Page 1 of {pages}\t\tPrinted: {printed}\n", "footer")
@@ -1407,7 +1408,7 @@ class ReportsMainFrame(ttk.Frame):
         # === FOOTER ===
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "-" * 75 + "\n", "separator")
-        printed = datetime.now().strftime('%d/%m/%Y')
+        printed = SettingsManager().format_date(datetime.now())
         total_lines = sum(len(txns) for cats in grouped.values() for txns in cats.values()) + 20
         pages = self._estimate_page_count(total_lines)
         self.report_text.insert("end", f"Page 1 of {pages}\t\tPrinted: {printed}\n", "footer")
@@ -1534,7 +1535,7 @@ class ReportsMainFrame(ttk.Frame):
 
         # === FOOTER ===
         self.report_text.insert("end", "\n")
-        printed = datetime.now().strftime('%d/%m/%Y')
+        printed = SettingsManager().format_date(datetime.now())
         pages = self._estimate_page_count(len(transactions) + 15)
         self.report_text.insert(
             "end", f"Page 1 of {pages}\t\t\t\t\t\t\t\tPrinted: {printed}\n", "footer"
@@ -1711,7 +1712,7 @@ class ReportsMainFrame(ttk.Frame):
         # === FOOTER ===
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "─" * 75 + "\n", "separator")
-        printed = datetime.now().strftime('%d/%m/%Y')
+        printed = SettingsManager().format_date(datetime.now())
         total_cats = len(income_cats) + len(expense_cats) + len(bs_cats)
         pages = self._estimate_page_count(total_cats + 20)
         self.report_text.insert(
@@ -1898,7 +1899,7 @@ class ReportsMainFrame(ttk.Frame):
 
         # === FOOTER ===
         self.report_text.insert("end", "\n")
-        printed = datetime.now().strftime('%d/%m/%Y')
+        printed = SettingsManager().format_date(datetime.now())
         total_items = len(income_by_cat) + len(expense_by_cat) + len(inflow_by_cat) + len(outflow_by_cat) + len(fin_inflow) + len(fin_outflow) + 25
         pages = self._estimate_page_count(total_items)
         self.report_text.insert(
@@ -2050,7 +2051,7 @@ class ReportsMainFrame(ttk.Frame):
                 left_margin = 15 * 2.83465  # 15mm in points
 
                 page_num = self._pageNumber
-                print_date = datetime.now().strftime('%d/%m/%Y')
+                print_date = SettingsManager().format_date(datetime.now())
 
                 # Left side: Page X of Y
                 self.drawString(left_margin, bottom_margin,
@@ -2871,7 +2872,7 @@ class ReportsMainFrame(ttk.Frame):
         elements.append(Spacer(1, 10))
 
         # Footer
-        printed = datetime.now().strftime('%d/%m/%Y')
+        printed = SettingsManager().format_date(datetime.now())
         footer_style = ParagraphStyle(
             'Footer', parent=styles['Normal'], fontSize=8, textColor=colors.grey
         )

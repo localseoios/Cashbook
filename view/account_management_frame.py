@@ -437,7 +437,8 @@ class AccountManagementFrame(ttk.Frame):
         else:
             message = f"Are you sure you want to delete account '{account_name}'?\n\nThis action cannot be undone!"
 
-        if not messagebox.askyesno("Confirm Deletion", message, icon='warning'):
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion", message, icon='warning'):
             return
 
         try:

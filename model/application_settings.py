@@ -97,7 +97,7 @@ class ApplicationSettings(BaseModel):
             ('thousands_separator', ',', 'string', 'regional', 'Thousands separator', ','),
             ('decimal_separator', '.', 'string', 'regional', 'Decimal separator', '.'),
             ('language', 'en', 'string', 'regional', 'Application language', 'en'),
-            ('base_currency', 'USD', 'string', 'regional', 'Base currency for reporting', 'USD'),
+            ('base_currency', 'NZD', 'string', 'regional', 'Base currency for reporting', 'NZD'),
             ('auto_update_rates', 'true', 'boolean', 'regional', 'Auto-update exchange rates', 'true'),
 
             # Behavior Settings
@@ -467,6 +467,14 @@ class SettingsManager:
     def get_toolbar_style(self):
         """Get toolbar button style (icons or text)"""
         return self.get('toolbar_style', 'icons')
+
+    def get_default_currency(self):
+        """Get default currency code for new companies"""
+        return self.get('base_currency', 'NZD')
+
+    def get_session_timeout(self):
+        """Get session timeout in minutes"""
+        return self.get('session_timeout', 30)
 
     def get_backup_settings(self):
         """Get backup settings"""

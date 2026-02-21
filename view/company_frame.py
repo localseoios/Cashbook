@@ -220,7 +220,9 @@ class CompanyFrame(ResponsiveFrame):
                 except Exception:
                     # Fallback to basic tooltip if help system fails
                     from ttkbootstrap.tooltip import ToolTip
-                    ToolTip(button, text=tooltip)
+                    from model.application_settings import SettingsManager
+                    if SettingsManager().should_show_tooltips():
+                        ToolTip(button, text=tooltip)
                 return button, button_frame
             else:
                 # Create text-style button (old style) - remove fixed width
@@ -236,7 +238,9 @@ class CompanyFrame(ResponsiveFrame):
                 except Exception:
                     # Fallback to basic tooltip if help system fails
                     from ttkbootstrap.tooltip import ToolTip
-                    ToolTip(button, text=tooltip)
+                    from model.application_settings import SettingsManager
+                    if SettingsManager().should_show_tooltips():
+                        ToolTip(button, text=tooltip)
                 return button, None
         except Exception as e:
             print(f"Error creating toolbar button {text}: {e}")
@@ -715,7 +719,9 @@ class CompanyFrame(ResponsiveFrame):
                                    command=self.toggle_search_panel)
         search_button.image = search_icon  # Keep a reference to prevent garbage collection
         search_button.pack(side="left")
-        ToolTip(search_button, text="Search transactions")
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_show_tooltips():
+            ToolTip(search_button, text="Search transactions")
 
         # Create a frame for the filter button
         filter_frame = ttk.Frame(controls_frame, style="TFrame")
@@ -726,7 +732,8 @@ class CompanyFrame(ResponsiveFrame):
                                    command=self.toggle_filter_panel)
         filter_button.image = filter_icon  # Keep a reference to prevent garbage collection
         filter_button.pack(side="left")
-        ToolTip(filter_button, text="Filter transactions")
+        if SettingsManager().should_show_tooltips():
+            ToolTip(filter_button, text="Filter transactions")
 
         # Close company button
         close_button = ttk.Button(controls_frame, text="Close Company",
@@ -1614,11 +1621,12 @@ class CompanyFrame(ResponsiveFrame):
                 else:
                     row_tag = f"{base_tag} {category_status}"
 
-                # Convert date for display (YYYY-MM-DD → DD/MM/YYYY)
+                # Convert date for display using admin date format setting
                 raw_date = transaction['date']
                 try:
                     from datetime import datetime
-                    display_date = datetime.strptime(raw_date, '%Y-%m-%d').strftime('%d/%m/%Y')
+                    from model.application_settings import SettingsManager
+                    display_date = datetime.strptime(raw_date, '%Y-%m-%d').strftime(SettingsManager().get_date_format())
                 except Exception:
                     display_date = raw_date
 
@@ -3152,7 +3160,8 @@ class CompanyFrame(ResponsiveFrame):
                             try:
                                 parsed = dt.strptime(
                                     str(raw_date).split(' ')[0] if ' ' in str(raw_date) else str(raw_date), fmt)
-                                date_str = parsed.strftime("%d/%m/%Y")
+                                from model.application_settings import SettingsManager
+                                date_str = parsed.strftime(SettingsManager().get_date_format())
                                 break
                             except ValueError:
                                 continue
@@ -3858,7 +3867,8 @@ class CompanyFrame(ResponsiveFrame):
 
             message += "\n\nThis action cannot be undone."
 
-            if not messagebox.askyesno("Confirm Bulk Deletion", message):
+            from model.application_settings import SettingsManager
+            if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Bulk Deletion", message):
                 return
 
             # Delete transactions
