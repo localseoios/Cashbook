@@ -6,7 +6,6 @@ import tkinter as tk
 from tkinter import ttk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
-from ttkbootstrap.tooltip import ToolTip
 from typing import Any, Dict, List, Optional, Callable
 from utils.validation_framework import (
     ValidationResult, FieldValidator, FormValidator,

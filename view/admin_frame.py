@@ -9,8 +9,8 @@ from tkinter import messagebox, scrolledtext, simpledialog
 import shutil
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
-from ttkbootstrap.tooltip import ToolTip
 from model.application_settings import SettingsManager
+from utils.tooltip_utils import add_tooltip
 from utils.theme_manager import is_dark_theme, get_theme_colors
 from utils.dialog_utils import create_modal_dialog
 from view.processing_dialog import ProcessingDialog
@@ -556,8 +556,7 @@ class AdminFrame(ResponsiveFrame):
         btn.pack(fill="x", pady=1)
 
         # Add tooltip
-        if SettingsManager().should_show_tooltips():
-            ToolTip(btn, text=tooltip)
+        add_tooltip(btn, tooltip)
 
         # Store button reference
         self.nav_buttons[section_id] = btn
@@ -990,9 +989,7 @@ class AdminFrame(ResponsiveFrame):
                                font=("TkDefaultFont", 9), bootstyle="secondary")
         desc_label.pack(pady=(0, 10))
 
-        # Add hover effect
-        if SettingsManager().should_show_tooltips():
-            ToolTip(action_btn, text=description)
+        add_tooltip(action_btn, description)
 
     def create_recent_activity_section(self):
         """Create recent activity monitoring"""
@@ -4528,7 +4525,7 @@ class AdminFrame(ResponsiveFrame):
         if edit_icon:
             edit_btn.image = edit_icon
         edit_btn.pack(side="left", padx=(0, 5))
-        self.create_tooltip(edit_btn, "Edit Company")
+        add_tooltip(edit_btn, "Edit Company")
 
         # Backup button with icon
         backup_btn = ttk.Button(icon_btn_frame, image=backup_icon if backup_icon else None,
@@ -4538,7 +4535,7 @@ class AdminFrame(ResponsiveFrame):
         if backup_icon:
             backup_btn.image = backup_icon
         backup_btn.pack(side="left", padx=(0, 5))
-        self.create_tooltip(backup_btn, "Backup Company")
+        add_tooltip(backup_btn, "Backup Company")
 
         # Export button with icon
         export_btn = ttk.Button(icon_btn_frame, image=export_icon if export_icon else None,
@@ -4548,7 +4545,7 @@ class AdminFrame(ResponsiveFrame):
         if export_icon:
             export_btn.image = export_icon
         export_btn.pack(side="left", padx=(0, 5))
-        self.create_tooltip(export_btn, "Export Database")
+        add_tooltip(export_btn, "Export Database")
 
         # Delete button with icon
         delete_btn = ttk.Button(icon_btn_frame, image=delete_icon if delete_icon else None,
@@ -4558,43 +4555,13 @@ class AdminFrame(ResponsiveFrame):
         if delete_icon:
             delete_btn.image = delete_icon
         delete_btn.pack(side="left")
-        self.create_tooltip(delete_btn, "Delete Company")
+        add_tooltip(delete_btn, "Delete Company")
 
         # Bind double-click to open dashboard
         card_frame.bind("<Double-Button-1>", lambda e: self.open_company_dashboard_by_name(company_name))
 
         # Bind right-click to context menu
         card_frame.bind("<Button-3>", lambda e: self.show_company_context_menu_by_name(e, company_name))
-
-    def create_tooltip(self, widget, text):
-        """Create a tooltip that appears on hover"""
-        tooltip = None
-
-        def show_tooltip(event):
-            nonlocal tooltip
-            if tooltip:
-                return
-            x, y, _, _ = widget.bbox("insert") if hasattr(widget, 'bbox') else (0, 0, 0, 0)
-            x += widget.winfo_rootx() + 25
-            y += widget.winfo_rooty() + 25
-
-            tooltip = tk.Toplevel(widget)
-            tooltip.wm_overrideredirect(True)
-            tooltip.wm_geometry(f"+{x}+{y}")
-
-            label = ttk.Label(tooltip, text=text, background="#333333", foreground="white",
-                              relief="solid", borderwidth=1, padding=(8, 4),
-                              font=("TkDefaultFont", 9))
-            label.pack()
-
-        def hide_tooltip(event):
-            nonlocal tooltip
-            if tooltip:
-                tooltip.destroy()
-                tooltip = None
-
-        widget.bind("<Enter>", show_tooltip)
-        widget.bind("<Leave>", hide_tooltip)
 
     def get_company_category(self, company_name):
         """Get company category information"""
@@ -7065,11 +7032,9 @@ class AdminFrame(ResponsiveFrame):
                                 bootstyle="secondary-outline", width=20)
         export_btn.grid(row=0, column=2, padx=5, pady=5, sticky="ew")
 
-        _show_tips = SettingsManager().should_show_tooltips()
-        if _show_tips:
-            ToolTip(backup_btn, text="Create an immediate backup of all data")
-            ToolTip(schedule_btn, text="Set up automatic backup schedule")
-            ToolTip(export_btn, text="Export backup to external location")
+        add_tooltip(backup_btn, "Create an immediate backup of all data")
+        add_tooltip(schedule_btn, "Set up automatic backup schedule")
+        add_tooltip(export_btn, "Export backup to external location")
 
     def create_backup_history(self):
         """Create backup history section"""
@@ -7141,11 +7106,9 @@ class AdminFrame(ResponsiveFrame):
                                        bootstyle="danger-outline", width=20)
         delete_backup_btn.pack(side="left")
 
-        _show_tips = SettingsManager().should_show_tooltips()
-        if _show_tips:
-            ToolTip(restore_btn, text="Restore the selected backup (WARNING: replaces current data)")
-            ToolTip(import_backup_btn, text="Import a backup file from external source")
-            ToolTip(delete_backup_btn, text="Delete old backup files to free up space")
+        add_tooltip(restore_btn, "Restore the selected backup (WARNING: replaces current data)")
+        add_tooltip(import_backup_btn, "Import a backup file from external source")
+        add_tooltip(delete_backup_btn, "Delete old backup files to free up space")
 
     def load_backup_history(self):
         """Load backup history into treeview"""
@@ -7500,8 +7463,7 @@ class AdminFrame(ResponsiveFrame):
                                wraplength=150)
         desc_label.pack(pady=(0, 10))
 
-        if SettingsManager().should_show_tooltips():
-            ToolTip(help_btn, text=description)
+        add_tooltip(help_btn, description)
 
     def create_documentation(self):
         """Create documentation section"""
@@ -7531,11 +7493,9 @@ class AdminFrame(ResponsiveFrame):
                              bootstyle="info-outline", width=15)
         faq_btn.pack(side="left")
 
-        _show_tips = SettingsManager().should_show_tooltips()
-        if _show_tips:
-            ToolTip(user_guide_btn, text="Complete user guide and manual")
-            ToolTip(admin_guide_btn, text="Administrator's guide and best practices")
-            ToolTip(faq_btn, text="Frequently asked questions")
+        add_tooltip(user_guide_btn, "Complete user guide and manual")
+        add_tooltip(admin_guide_btn, "Administrator's guide and best practices")
+        add_tooltip(faq_btn, "Frequently asked questions")
 
     def create_support_resources(self):
         """Create support resources section"""
@@ -7565,11 +7525,9 @@ class AdminFrame(ResponsiveFrame):
                                  bootstyle="info-outline", width=18)
         feature_btn.pack(side="left")
 
-        _show_tips = SettingsManager().should_show_tooltips()
-        if _show_tips:
-            ToolTip(contact_btn, text="Get help from our support team")
-            ToolTip(bug_btn, text="Report a bug or issue")
-            ToolTip(feature_btn, text="Suggest a new feature")
+        add_tooltip(contact_btn, "Get help from our support team")
+        add_tooltip(bug_btn, "Report a bug or issue")
+        add_tooltip(feature_btn, "Suggest a new feature")
 
     def create_system_info(self):
         """Create system information section"""
@@ -7620,8 +7578,7 @@ class AdminFrame(ResponsiveFrame):
                                      command=self.export_system_logs,
                                      bootstyle="secondary-outline", width=20)
         export_logs_btn.pack()
-        if SettingsManager().should_show_tooltips():
-            ToolTip(export_logs_btn, text="Export system logs for troubleshooting")
+        add_tooltip(export_logs_btn, "Export system logs for troubleshooting")
 
     def show_help_topic(self, topic):
         """Show help for specific topic"""

@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
-from ttkbootstrap.tooltip import ToolTip
+from utils.tooltip_utils import add_tooltip
 import re
 from typing import List, Dict, Any, Callable, Optional
 from utils.global_search import SearchResult
@@ -64,10 +64,8 @@ class SearchResultsManager(ttk.Frame):
         )
         self.clear_btn.pack(side="left", padx=2)
 
-        from model.application_settings import SettingsManager
-        if SettingsManager().should_show_tooltips():
-            ToolTip(self.export_btn, "Export search results to CSV")
-            ToolTip(self.clear_btn, "Clear search results")
+        add_tooltip(self.export_btn, "Export search results to CSV")
+        add_tooltip(self.clear_btn, "Clear search results")
         
         # Search summary frame
         self.summary_frame = ttk.Labelframe(self, text="Search Summary", padding=5)
@@ -220,12 +218,10 @@ class SearchResultsManager(ttk.Frame):
         )
         self.bookmark_btn.pack(side="left", padx=2)
 
-        from model.application_settings import SettingsManager
-        if SettingsManager().should_show_tooltips():
-            ToolTip(self.view_btn, "View the selected item in its original context")
-            ToolTip(self.edit_btn, "Edit the selected item")
-            ToolTip(self.copy_btn, "Copy result details to clipboard")
-            ToolTip(self.bookmark_btn, "Bookmark this result for quick access")
+        add_tooltip(self.view_btn, "View the selected item in its original context")
+        add_tooltip(self.edit_btn, "Edit the selected item")
+        add_tooltip(self.copy_btn, "Copy result details to clipboard")
+        add_tooltip(self.bookmark_btn, "Bookmark this result for quick access")
     
     def display_results(self, results: List[SearchResult], search_query: str = "", criteria: Dict[str, Any] = None):
         """Display search results with highlighting"""

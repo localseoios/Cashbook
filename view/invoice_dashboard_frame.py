@@ -5,7 +5,6 @@ from tkinter import filedialog, messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from ttkbootstrap.scrolled import ScrolledFrame
-from ttkbootstrap.tooltip import ToolTip
 
 from model.client import Client
 from model.invoice import Invoice

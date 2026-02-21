@@ -5,8 +5,6 @@ from tkinter import messagebox, simpledialog
 import ttkbootstrap as ttk
 from PIL import Image, ImageTk
 from ttkbootstrap.constants import *
-from ttkbootstrap.tooltip import ToolTip
-
 from model.account import Account
 from model.category import Category
 from model.service_manager import setup_auto_categorization
@@ -15,6 +13,7 @@ from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedT
 from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
 from model.application_settings import SettingsManager
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
+from utils.tooltip_utils import add_tooltip
 from view.processing_dialog import ProcessingDialog
 
 
@@ -222,9 +221,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     help_manager.add_help_tooltip(button, tooltip, context)
                 except Exception:
                     # Fallback to basic tooltip if help system fails
-                    from ttkbootstrap.tooltip import ToolTip
-                    if SettingsManager().should_show_tooltips():
-                        ToolTip(button, text=tooltip)
+                    add_tooltip(button, tooltip)
                 return button, button_frame
             else:
                 # Create text-style button (old style) - remove fixed width
@@ -239,9 +236,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     help_manager.add_help_tooltip(button, tooltip, context)
                 except Exception:
                     # Fallback to basic tooltip if help system fails
-                    from ttkbootstrap.tooltip import ToolTip
-                    if SettingsManager().should_show_tooltips():
-                        ToolTip(button, text=tooltip)
+                    add_tooltip(button, tooltip)
                 return button, None
         except Exception as e:
             print(f"Error creating toolbar button {text}: {e}")
@@ -715,8 +710,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                                    command=self.toggle_search_panel)
         search_button.image = search_icon  # Keep a reference to prevent garbage collection
         search_button.pack(side="left")
-        if SettingsManager().should_show_tooltips():
-            ToolTip(search_button, text="Search transactions")
+        add_tooltip(search_button, "Search transactions")
 
         # Create a frame for the filter button
         filter_frame = ttk.Frame(controls_frame, style="TFrame")
@@ -727,8 +721,7 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                                    command=self.toggle_filter_panel)
         filter_button.image = filter_icon  # Keep a reference to prevent garbage collection
         filter_button.pack(side="left")
-        if SettingsManager().should_show_tooltips():
-            ToolTip(filter_button, text="Filter transactions")
+        add_tooltip(filter_button, "Filter transactions")
 
         # Close company button
         close_button = ttk.Button(controls_frame, text="Close Company",

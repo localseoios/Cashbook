@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
-from ttkbootstrap.tooltip import ToolTip
+from utils.tooltip_utils import add_tooltip
 import datetime
 import os
 import hashlib
@@ -179,7 +179,6 @@ class ShareFrame(ttk.Frame):
         provider_selection_frame = ttk.Frame(provider_frame)
         provider_selection_frame.grid(row=0, column=0, columnspan=3, sticky="w")
 
-        _show_provider_tips = SettingsManager().should_show_tooltips()
         for i, (text, value, desc) in enumerate(providers):
             radio = ttk.Radiobutton(
                 provider_selection_frame,
@@ -189,8 +188,7 @@ class ShareFrame(ttk.Frame):
                 command=self.on_provider_changed
             )
             radio.grid(row=0, column=i, sticky="w", padx=(0, 25))
-            if _show_provider_tips:
-                ToolTip(radio, text=desc)
+            add_tooltip(radio, desc)
 
         # Connection status row
         status_row = ttk.Frame(provider_frame)
@@ -318,9 +316,7 @@ class ShareFrame(ttk.Frame):
             value="cbx"
         )
         cbx_radio.pack(side="left", padx=(20, 0))
-        _show_tips = SettingsManager().should_show_tooltips()
-        if _show_tips:
-            ToolTip(cbx_radio, text="Native Cashbook format with full data integrity")
+        add_tooltip(cbx_radio, "Native Cashbook format with full data integrity")
 
         zip_radio = ttk.Radiobutton(
             format_frame,
@@ -329,8 +325,7 @@ class ShareFrame(ttk.Frame):
             value="zip"
         )
         zip_radio.pack(side="left", padx=(20, 0))
-        if _show_tips:
-            ToolTip(zip_radio, text="Compressed archive format")
+        add_tooltip(zip_radio, "Compressed archive format")
 
         # Export button
         export_button = ttk.Button(

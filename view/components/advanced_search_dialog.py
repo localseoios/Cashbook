@@ -6,7 +6,6 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
-from ttkbootstrap.tooltip import ToolTip
 from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional
 from view.components.date_picker import DatePicker

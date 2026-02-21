@@ -8,6 +8,7 @@ from model.split_transaction import SplitTransaction
 from model.account import Account
 from model.category import Category
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
+from utils.tooltip_utils import add_tooltip
 
 
 class SimpleSplitDialog(CategoryAutocompleteMixin):
@@ -1260,34 +1261,12 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
     def _setup_tooltips(self):
         """Setup tooltips for better user guidance"""
         try:
-            # Create tooltip helper function
-            def create_tooltip(widget, text):
-                def on_enter(event):
-                    tooltip = tk.Toplevel()
-                    tooltip.wm_overrideredirect(True)
-                    tooltip.wm_geometry(f"+{event.x_root+10}+{event.y_root+10}")
-                    label = ttk.Label(tooltip, text=text, background="#ffffe0",
-                                      relief="solid", borderwidth=1, font=("TkDefaultFont", 9))
-                    label.pack()
-                    widget.tooltip = tooltip
-
-                def on_leave(event):
-                    if hasattr(widget, 'tooltip'):
-                        widget.tooltip.destroy()
-                        del widget.tooltip
-
-                widget.bind("<Enter>", on_enter)
-                widget.bind("<Leave>", on_leave)
-
-            # Add tooltips to key elements
-            # Find and add tooltips to buttons and important elements
             for widget in self.dialog.winfo_children():
-                self._add_tooltips_recursive(widget, create_tooltip)
-
+                self._add_tooltips_recursive(widget)
         except Exception as e:
             print(f"Error setting up tooltips: {e}")
 
-    def _add_tooltips_recursive(self, widget, create_tooltip):
+    def _add_tooltips_recursive(self, widget):
         """Recursively add tooltips to widgets"""
         try:
             widget_text = ""
@@ -1297,28 +1276,26 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                 except Exception:
                     pass
 
-            # Add tooltips based on widget text
             if "Add Line" in widget_text:
-                create_tooltip(widget, "Add a new split line (Ctrl+N)")
+                add_tooltip(widget, "Add a new split line (Ctrl+N)")
             elif "Remove Line" in widget_text:
-                create_tooltip(widget, "Remove selected split line (Delete)")
+                add_tooltip(widget, "Remove selected split line (Delete)")
             elif "Edit Line" in widget_text:
-                create_tooltip(widget, "Edit selected split line (F2)")
+                add_tooltip(widget, "Edit selected split line (F2)")
             elif "Duplicate" in widget_text:
-                create_tooltip(widget, "Duplicate selected split line (Ctrl+D)")
+                add_tooltip(widget, "Duplicate selected split line (Ctrl+D)")
             elif "Save Split" in widget_text:
-                create_tooltip(widget, "Save split transaction (Ctrl+S)")
+                add_tooltip(widget, "Save split transaction (Ctrl+S)")
             elif "Help" in widget_text:
-                create_tooltip(widget, "Show help information (F1)")
+                add_tooltip(widget, "Show help information (F1)")
             elif "Close" in widget_text or "Cancel" in widget_text:
-                create_tooltip(widget, "Close dialog (Escape)")
+                add_tooltip(widget, "Close dialog (Escape)")
 
-            # Recursively process children
             for child in widget.winfo_children():
-                self._add_tooltips_recursive(child, create_tooltip)
+                self._add_tooltips_recursive(child)
 
-        except Exception as e:
-            pass  # Ignore errors in tooltip setup
+        except Exception:
+            pass
 
     def show_help(self):
         """Show help dialog with user guidance"""
