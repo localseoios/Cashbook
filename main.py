@@ -618,7 +618,13 @@ class CashbookApp:
         self.transaction_manager = TransactionManager(db_name)
 
         # Initialize services for this company
-        initialize_services(db_name, self.main_app)
+        sm = initialize_services(db_name, self.main_app)
+
+        # Register view-layer dialog factories so model never imports view
+        from view.processing_dialog import ProcessingDialog
+        from view.categorization_suggestion_dialog import CategorizationSuggestionDialog
+        sm.register_dialog_factory("processing", ProcessingDialog)
+        sm.register_dialog_factory("categorization_suggestion", CategorizationSuggestionDialog)
 
         # Log company selection activity
         if self.current_user:

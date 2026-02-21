@@ -9,7 +9,6 @@ import threading
 logger = logging.getLogger(__name__)
 
 from model.auto_categorization_service import AutoCategorizationService
-# NOTE: CategorizationSuggestionDialog is lazy-imported to avoid PyInstaller issues
 
 # Use existing performance logger
 from utils.performance_logger import logger as perf_logger
@@ -18,16 +17,20 @@ from utils.performance_logger import logger as perf_logger
 class ServiceManager:
     """
     Singleton service manager for managing application-wide services.
+
+    Dialog factories are registered by the view layer via
+    ``register_dialog_factory()`` so the model layer never imports
+    view modules directly.
     """
-    
+
     _instance = None
     _services = {}
-    
+
     def __new__(cls):
         if cls._instance is None:
             cls._instance = super(ServiceManager, cls).__new__(cls)
         return cls._instance
-    
+
     def __init__(self):
         if not hasattr(self, 'initialized'):
             self.initialized = True
@@ -37,7 +40,20 @@ class ServiceManager:
             self._dialog_open = False  # Prevent multiple dialogs
             self._dialog_lock = threading.Lock()
             self._suggestion_queue = []  # Queue for pending suggestions
-    
+            self._dialog_factories = {}  # View-registered dialog factories
+
+    def register_dialog_factory(self, name, factory):
+        """Register a dialog factory from the view layer.
+
+        Parameters
+        ----------
+        name : str
+            Key such as ``"processing"`` or ``"categorization_suggestion"``.
+        factory : callable
+            A callable that creates and returns a dialog instance.
+        """
+        self._dialog_factories[name] = factory
+
     def initialize(self, db_path, main_window=None):
         """Initialize the service manager with database path and main window"""
         self._db_path = db_path
@@ -73,24 +89,27 @@ class ServiceManager:
 
         # PERFORMANCE OPTIMIZATION: Show progress dialog first, then prepare data
         # This gives user immediate feedback instead of frozen UI
-        try:
-            from view.processing_dialog import ProcessingDialog
+        processing_factory = self._dialog_factories.get("processing")
+        if processing_factory:
+            try:
+                # Show lightweight progress dialog via registered factory
+                progress_dialog = processing_factory(
+                    self._main_window,
+                    title="Smart Categorization",
+                    message="Finding similar transactions..."
+                )
 
-            # Show lightweight progress dialog
-            progress_dialog = ProcessingDialog(
-                self._main_window,
-                title="Smart Categorization",
-                message="Finding similar transactions..."
-            )
+                # Schedule dialog creation after a short delay to let UI update
+                self._main_window.after(50, lambda: self._create_categorization_dialog_async(
+                    suggestion_data, progress_dialog
+                ))
 
-            # Schedule dialog creation after a short delay to let UI update
-            self._main_window.after(50, lambda: self._create_categorization_dialog_async(
-                suggestion_data, progress_dialog
-            ))
-
-        except Exception as e:
-            perf_logger.log_error(e, context="ServiceManager._handle_categorization_suggestion")
-            # Fallback to synchronous dialog
+            except Exception as e:
+                perf_logger.log_error(e, context="ServiceManager._handle_categorization_suggestion")
+                # Fallback to synchronous dialog
+                self._create_categorization_dialog_sync(suggestion_data)
+        else:
+            # No processing dialog factory registered — use sync fallback
             self._create_categorization_dialog_sync(suggestion_data)
 
     def _create_categorization_dialog_async(self, suggestion_data, progress_dialog):
@@ -100,21 +119,23 @@ class ServiceManager:
         try:
             progress_dialog.update_status("Preparing categorization dialog...")
 
-            # Lazy import to avoid PyInstaller issues
-            from view.categorization_suggestion_dialog import CategorizationSuggestionDialog
+            suggestion_factory = self._dialog_factories.get("categorization_suggestion")
+            if not suggestion_factory:
+                logger.warning("No categorization_suggestion dialog factory registered")
+                return
 
             # Close progress dialog BEFORE creating heavy dialog
             progress_dialog.close()
             progress_closed = True  # Mark as closed
 
-            # Show the categorization suggestion dialog
-            dialog = CategorizationSuggestionDialog(
+            # Show the categorization suggestion dialog via registered factory
+            dialog = suggestion_factory(
                 parent=self._main_window,
                 suggestion_data=suggestion_data,
                 auto_categorization_service=self.get_auto_categorization_service()
             )
 
-            # If dialog is None, it means singleton blocked it (shouldn't happen with our flag check)
+            # If dialog is None, it means singleton blocked it
             if dialog is None:
                 self._dialog_open = False
                 return
@@ -145,13 +166,15 @@ class ServiceManager:
     def _create_categorization_dialog_sync(self, suggestion_data):
         """Fallback: Create dialog synchronously (old behavior)"""
         try:
-            # Lazy import to avoid PyInstaller issues
-            from view.categorization_suggestion_dialog import CategorizationSuggestionDialog
+            suggestion_factory = self._dialog_factories.get("categorization_suggestion")
+            if not suggestion_factory:
+                logger.warning("No categorization_suggestion dialog factory registered")
+                return
 
             logger.debug("Creating dialog for suggestion (sync mode)...")
 
-            # Show the categorization suggestion dialog
-            dialog = CategorizationSuggestionDialog(
+            # Show the categorization suggestion dialog via registered factory
+            dialog = suggestion_factory(
                 parent=self._main_window,
                 suggestion_data=suggestion_data,
                 auto_categorization_service=self.get_auto_categorization_service()
