@@ -12,6 +12,7 @@ from ttkbootstrap.constants import *
 from ttkbootstrap.tooltip import ToolTip
 from model.application_settings import SettingsManager
 from utils.theme_manager import is_dark_theme, get_theme_colors
+from utils.dialog_utils import create_modal_dialog
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5106,19 +5107,7 @@ class AdminFrame(ResponsiveFrame):
             import shutil
             from datetime import datetime, timedelta
 
-            # Create custom dialog for better visibility
-            dialog = tk.Toplevel(self)
-            dialog.title("Archive Companies")
-            dialog.geometry("400x200")
-            dialog.resizable(False, False)
-            dialog.transient(self)
-            dialog.grab_set()
-
-            # Center dialog
-            dialog.update_idletasks()
-            x = (dialog.winfo_screenwidth() // 2) - (dialog.winfo_width() // 2)
-            y = (dialog.winfo_screenheight() // 2) - (dialog.winfo_height() // 2)
-            dialog.geometry(f"+{x}+{y}")
+            dialog = create_modal_dialog(self, "Archive Companies", 400, 200)
 
             # Content frame
             content = ttk.Frame(dialog, padding=20)
@@ -7994,18 +7983,7 @@ class CurrencyManagementDialog:
             from model.currency_manager import CurrencyManager
             self.currency_manager = CurrencyManager()
 
-            # Create dialog window
-            self.dialog = tk.Toplevel(self.parent)
-            self.dialog.title("Currency Management")
-            self.dialog.geometry("800x600")
-            self.dialog.transient(self.parent)
-            self.dialog.grab_set()
-
-            # Center the dialog
-            self.dialog.geometry("+%d+%d" % (
-                self.parent.winfo_rootx() + 50,
-                self.parent.winfo_rooty() + 50
-            ))
+            self.dialog = create_modal_dialog(self.parent, "Currency Management", 800, 600)
 
             self.create_widgets()
             self.load_currencies()
@@ -8196,18 +8174,8 @@ class CurrencyEditDialog:
     def show(self):
         """Show the currency edit dialog"""
         # Create dialog
-        self.dialog = tk.Toplevel(self.parent)
         title = "Edit Currency" if self.currency else "Add Currency"
-        self.dialog.title(title)
-        self.dialog.geometry("400x300")
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center the dialog
-        self.dialog.geometry("+%d+%d" % (
-            self.parent.winfo_rootx() + 100,
-            self.parent.winfo_rooty() + 100
-        ))
+        self.dialog = create_modal_dialog(self.parent, title, 400, 300)
 
         self.create_widgets()
 
@@ -8316,26 +8284,8 @@ class UserWizardDialog:
 
     def show(self):
         """Show the user creation dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Add New User")
-        self.dialog.geometry("550x520")
-        self.dialog.resizable(False, False)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Create form
+        self.dialog = create_modal_dialog(self.parent, "Add New User", 550, 520)
         self.create_form()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def create_form(self):
@@ -8453,27 +8403,9 @@ class CompanyWizardDialog:
 
     def show(self):
         """Show the company creation dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Create New Company")
-        self.dialog.geometry("650x850")
-        self.dialog.resizable(True, True)
+        self.dialog = create_modal_dialog(self.parent, "Create New Company", 650, 850, resizable=True)
         self.dialog.minsize(600, 800)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Create form
         self.create_form()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def create_form(self):
@@ -8690,18 +8622,7 @@ class CompanyWizardDialog:
 
     def create_progress_dialog(self):
         """Create a progress dialog"""
-        progress_dialog = tk.Toplevel(self.dialog)
-        progress_dialog.title("Creating Company")
-        progress_dialog.geometry("400x150")
-        progress_dialog.resizable(False, False)
-        progress_dialog.transient(self.dialog)
-        progress_dialog.grab_set()
-
-        # Center the dialog
-        progress_dialog.update_idletasks()
-        x = (progress_dialog.winfo_screenwidth() // 2) - (progress_dialog.winfo_width() // 2)
-        y = (progress_dialog.winfo_screenheight() // 2) - (progress_dialog.winfo_height() // 2)
-        progress_dialog.geometry(f"+{x}+{y}")
+        progress_dialog = create_modal_dialog(self.dialog, "Creating Company", 400, 150)
 
         # Progress content
         main_frame = ttk.Frame(progress_dialog, padding=20)
@@ -8883,29 +8804,9 @@ class BackupProgressDialog:
 
     def show(self):
         """Show the backup progress dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Creating Backup")
-        self.dialog.geometry("400x200")
-        self.dialog.resizable(False, False)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Create progress interface
+        self.dialog = create_modal_dialog(self.parent, "Creating Backup", 400, 200)
         self.create_progress_interface()
-
-        # Start backup simulation
         self.start_backup()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def create_progress_interface(self):
@@ -8988,26 +8889,8 @@ class BackupScheduleDialog:
 
     def show(self):
         """Show the backup schedule dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Schedule Automatic Backups")
-        self.dialog.geometry("400x300")
-        self.dialog.resizable(False, False)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Create schedule interface
+        self.dialog = create_modal_dialog(self.parent, "Schedule Automatic Backups", 400, 300)
         self.create_schedule_interface()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def create_schedule_interface(self):
@@ -9089,29 +8972,9 @@ class UserEditDialog:
 
     def show(self):
         """Show the user edit dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Edit User")
-        self.dialog.geometry("550x520")
-        self.dialog.resizable(False, False)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Load current user data
+        self.dialog = create_modal_dialog(self.parent, "Edit User", 550, 520)
         self.load_user_data()
-
-        # Create form
         self.create_form()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def load_user_data(self):
@@ -9250,26 +9113,8 @@ class UserRoleDialog:
 
     def show(self):
         """Show the role change dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Change User Role")
-        self.dialog.geometry("500x400")
-        self.dialog.resizable(False, False)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Create form
+        self.dialog = create_modal_dialog(self.parent, "Change User Role", 500, 400)
         self.create_form()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def create_form(self):
@@ -9414,30 +9259,10 @@ class CompanyEditDialog:
 
     def show(self):
         """Show the company edit dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Edit Company")
-        self.dialog.geometry("650x850")
-        self.dialog.resizable(True, True)
+        self.dialog = create_modal_dialog(self.parent, "Edit Company", 650, 850, resizable=True)
         self.dialog.minsize(600, 800)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Load current company data
         self.load_company_data()
-
-        # Create form
         self.create_form()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def load_company_data(self):
@@ -9788,26 +9613,8 @@ class CompanyBackupDialog:
 
     def show(self):
         """Show the backup dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Backup Company")
-        self.dialog.geometry("450x300")
-        self.dialog.resizable(False, False)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Create form
+        self.dialog = create_modal_dialog(self.parent, "Backup Company", 450, 300)
         self.create_form()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def create_form(self):
@@ -9900,26 +9707,8 @@ class BackupDeletionDialog:
 
     def show(self):
         """Show the backup deletion dialog"""
-        # Create dialog window
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Delete Old Backups")
-        self.dialog.geometry("600x500")
-        self.dialog.resizable(False, False)
-
-        # Center the dialog
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Center dialog on screen
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-
-        # Create interface
+        self.dialog = create_modal_dialog(self.parent, "Delete Old Backups", 600, 500)
         self.create_interface()
-
-        # Wait for dialog to close
         self.dialog.wait_window()
 
     def create_interface(self):
