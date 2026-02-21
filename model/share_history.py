@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError
 
 
 class ShareHistory(BaseModel):
@@ -193,7 +194,7 @@ class ShareHistory(BaseModel):
                 return share_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating share record: {str(e)}")
+            raise DatabaseError(f"Error creating share record: {str(e)}")
 
     def get_share_history(self, company_name: str = None,
                          limit: int = 100, offset: int = 0,
@@ -289,7 +290,7 @@ class ShareHistory(BaseModel):
                 return records
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting share history: {str(e)}")
+            raise DatabaseError(f"Error getting share history: {str(e)}")
 
     def _update_status(self, share_id: int, status: str):
         """Update share status (internal method)"""
@@ -329,7 +330,7 @@ class ShareHistory(BaseModel):
                 return success
 
         except sqlite3.Error as e:
-            raise Exception(f"Error revoking share: {str(e)}")
+            raise DatabaseError(f"Error revoking share: {str(e)}")
 
     def log_access(self, share_id: int, access_type: str = 'view',
                    ip_address: str = None, user_agent: str = None,
@@ -359,7 +360,7 @@ class ShareHistory(BaseModel):
                 return log_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error logging access: {str(e)}")
+            raise DatabaseError(f"Error logging access: {str(e)}")
 
     def get_access_log(self, share_id: int) -> List[Dict[str, Any]]:
         """Get access log for a specific share"""
@@ -388,7 +389,7 @@ class ShareHistory(BaseModel):
                 return logs
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting access log: {str(e)}")
+            raise DatabaseError(f"Error getting access log: {str(e)}")
 
     # Backup Schedule Methods
 
@@ -433,7 +434,7 @@ class ShareHistory(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting backup schedule: {str(e)}")
+            raise DatabaseError(f"Error getting backup schedule: {str(e)}")
 
     def set_backup_schedule(self, company_name: str, provider: str,
                            frequency: str = 'daily', enabled: bool = True,
@@ -468,7 +469,7 @@ class ShareHistory(BaseModel):
                 return schedule_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error setting backup schedule: {str(e)}")
+            raise DatabaseError(f"Error setting backup schedule: {str(e)}")
 
     def update_backup_completed(self, company_name: str, provider: str):
         """Mark backup as completed and set next backup time"""
@@ -495,7 +496,7 @@ class ShareHistory(BaseModel):
                     conn.commit()
 
         except sqlite3.Error as e:
-            raise Exception(f"Error updating backup: {str(e)}")
+            raise DatabaseError(f"Error updating backup: {str(e)}")
 
     def _calculate_next_backup(self, frequency: str) -> str:
         """Calculate next backup time based on frequency"""
@@ -578,4 +579,4 @@ class ShareHistory(BaseModel):
                 }
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting statistics: {str(e)}")
+            raise DatabaseError(f"Error getting statistics: {str(e)}")

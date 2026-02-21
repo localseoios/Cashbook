@@ -6,6 +6,7 @@ from model.similarity_engine_optimized import OptimizedSimilarityEngine
 from model.rules_engine import RulesEngine
 from model.category import Category
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError, BusinessLogicError
 
 logger = logging.getLogger(__name__)
 
@@ -314,7 +315,7 @@ class AutoCategorizationService:
             logger.info(f"Applied categorization: {len(similar_transaction_ids) + 1} transactions updated, rule created: {create_rule}")
 
         except Exception as e:
-            raise Exception(f"Error applying categorization choice: {str(e)}")
+            raise BusinessLogicError(f"Error applying categorization choice: {str(e)}")
 
     def _create_enhanced_auto_rule(self, transaction_data: Dict, category_id: int):
         """

@@ -5,6 +5,7 @@ from datetime import datetime
 from difflib import SequenceMatcher
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError, ValidationError, BusinessLogicError
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +237,7 @@ class BankReconciliationSession(BaseModel):
                 return session_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating reconciliation session: {str(e)}")
+            raise DatabaseError(f"Error creating reconciliation session: {str(e)}")
 
     def _calculate_book_balance(self, cursor, account_id, statement_date):
         """Calculate the book balance up to the statement date"""
@@ -286,7 +287,7 @@ class BankReconciliationSession(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            raise Exception(f"Error retrieving reconciliation session: {str(e)}")
+            raise DatabaseError(f"Error retrieving reconciliation session: {str(e)}")
 
     def get_all_reconciliation_sessions(self, account_id=None, status=None):
         """Get all reconciliation sessions with optional filtering"""
@@ -334,7 +335,7 @@ class BankReconciliationSession(BaseModel):
                 return sessions
 
         except sqlite3.Error as e:
-            raise Exception(f"Error retrieving reconciliation sessions: {str(e)}")
+            raise DatabaseError(f"Error retrieving reconciliation sessions: {str(e)}")
 
     def update_reconciliation_status(self, session_id, status, notes=None):
         """Update the status of a reconciliation session"""
@@ -364,7 +365,7 @@ class BankReconciliationSession(BaseModel):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error updating reconciliation status: {str(e)}")
+            raise DatabaseError(f"Error updating reconciliation status: {str(e)}")
 
     def delete_reconciliation_session(self, session_id):
         """Delete a reconciliation session and all related data"""
@@ -383,7 +384,7 @@ class BankReconciliationSession(BaseModel):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error deleting reconciliation session: {str(e)}")
+            raise DatabaseError(f"Error deleting reconciliation session: {str(e)}")
 
     def get_reconciliation_summary(self, session_id):
         """Get a summary of the reconciliation session"""
@@ -446,7 +447,7 @@ class BankReconciliationSession(BaseModel):
                 return summary
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting reconciliation summary: {str(e)}")
+            raise DatabaseError(f"Error getting reconciliation summary: {str(e)}")
 
     # ==================== ADJUSTMENT MANAGEMENT ====================
 
@@ -511,7 +512,7 @@ class BankReconciliationSession(BaseModel):
                 return adjustment_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error adding adjustment: {str(e)}")
+            raise DatabaseError(f"Error adding adjustment: {str(e)}")
 
     def get_adjustments(self, session_id):
         """Get all adjustments for a reconciliation session"""
@@ -545,7 +546,7 @@ class BankReconciliationSession(BaseModel):
                 return adjustments
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting adjustments: {str(e)}")
+            raise DatabaseError(f"Error getting adjustments: {str(e)}")
 
     def delete_adjustment(self, adjustment_id, deleted_by=None):
         """Delete an adjustment"""
@@ -584,7 +585,7 @@ class BankReconciliationSession(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error deleting adjustment: {str(e)}")
+            raise DatabaseError(f"Error deleting adjustment: {str(e)}")
 
     def _recalculate_adjusted_balance(self, cursor, session_id):
         """Recalculate the adjusted book balance after adjustments"""
@@ -651,7 +652,7 @@ class BankReconciliationSession(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error marking transaction cleared: {str(e)}")
+            raise DatabaseError(f"Error marking transaction cleared: {str(e)}")
 
     def mark_transaction_outstanding(self, transaction_id, session_id, notes=None):
         """Mark a transaction as outstanding (not yet cleared)"""
@@ -681,7 +682,7 @@ class BankReconciliationSession(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error marking transaction outstanding: {str(e)}")
+            raise DatabaseError(f"Error marking transaction outstanding: {str(e)}")
 
     def get_outstanding_items(self, session_id=None, account_id=None, as_of_date=None):
         """
@@ -736,7 +737,7 @@ class BankReconciliationSession(BaseModel):
                 return outstanding
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting outstanding items: {str(e)}")
+            raise DatabaseError(f"Error getting outstanding items: {str(e)}")
 
     def get_cleared_items(self, session_id):
         """Get all cleared transactions for a session"""
@@ -769,7 +770,7 @@ class BankReconciliationSession(BaseModel):
                 return items
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting cleared items: {str(e)}")
+            raise DatabaseError(f"Error getting cleared items: {str(e)}")
 
     # ==================== LOCKING & COMPLIANCE ====================
 
@@ -799,7 +800,7 @@ class BankReconciliationSession(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error locking reconciliation: {str(e)}")
+            raise DatabaseError(f"Error locking reconciliation: {str(e)}")
 
     def unlock_reconciliation(self, session_id, unlocked_by=None, reason=None):
         """Unlock a reconciliation (requires audit reason)"""
@@ -823,7 +824,7 @@ class BankReconciliationSession(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error unlocking reconciliation: {str(e)}")
+            raise DatabaseError(f"Error unlocking reconciliation: {str(e)}")
 
     # ==================== REPORTING ====================
 
@@ -901,7 +902,7 @@ class BankReconciliationSession(BaseModel):
             return report
 
         except Exception as e:
-            raise Exception(f"Error generating report: {str(e)}")
+            raise BusinessLogicError(f"Error generating report: {str(e)}")
 
     def get_outstanding_items_report(self, account_id, as_of_date=None):
         """Generate an outstanding items aging report"""
@@ -1002,7 +1003,7 @@ class BankReconciliationSession(BaseModel):
                 return logs
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting audit log: {str(e)}")
+            raise DatabaseError(f"Error getting audit log: {str(e)}")
 
     # ==================== ENHANCED SESSION MANAGEMENT ====================
 
@@ -1028,7 +1029,7 @@ class BankReconciliationSession(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting last reconciled balance: {str(e)}")
+            raise DatabaseError(f"Error getting last reconciled balance: {str(e)}")
 
     def verify_opening_balance(self, account_id, expected_opening_balance):
         """

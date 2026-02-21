@@ -2,6 +2,7 @@ import re
 import sqlite3
 
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError
 
 
 class RulesEngine:
@@ -62,7 +63,7 @@ class RulesEngine:
 
             except sqlite3.Error as e:
                 conn.rollback()
-                raise Exception(f"Error adding rule: {str(e)}")
+                raise DatabaseError(f"Error adding rule: {str(e)}")
 
     def update_rule(self, rule_id, name, pattern, category_id, is_regex=False,
                     is_case_sensitive=False, priority=0, match_field='description'):
@@ -83,7 +84,7 @@ class RulesEngine:
 
             except sqlite3.Error as e:
                 conn.rollback()
-                raise Exception(f"Error updating rule: {str(e)}")
+                raise DatabaseError(f"Error updating rule: {str(e)}")
 
     def delete_rule(self, rule_id):
         """Delete a rule"""
@@ -95,7 +96,7 @@ class RulesEngine:
 
             except sqlite3.Error as e:
                 conn.rollback()
-                raise Exception(f"Error deleting rule: {str(e)}")
+                raise DatabaseError(f"Error deleting rule: {str(e)}")
 
     def get_rule(self, rule_id):
         """Get a rule by ID"""
@@ -110,7 +111,7 @@ class RulesEngine:
                     return None
 
             except sqlite3.Error as e:
-                raise Exception(f"Error getting rule: {str(e)}")
+                raise DatabaseError(f"Error getting rule: {str(e)}")
 
     def get_all_rules(self):
         """Get all rules"""
@@ -127,7 +128,7 @@ class RulesEngine:
                 return rules
 
             except sqlite3.Error as e:
-                raise Exception(f"Error getting rules: {str(e)}")
+                raise DatabaseError(f"Error getting rules: {str(e)}")
 
     def apply_rules(self, transaction_type, description="", amount=None):
         """Apply rules to a transaction — matches on description only"""
@@ -145,7 +146,7 @@ class RulesEngine:
             return None
 
         except (sqlite3.Error, re.error) as e:
-            raise Exception(f"Error applying rules: {str(e)}")
+            raise DatabaseError(f"Error applying rules: {str(e)}")
 
     def _test_pattern_match(self, pattern, text, is_regex, is_case_sensitive):
         """Helper method to test pattern matching with wildcard support"""
@@ -168,7 +169,7 @@ class RulesEngine:
         try:
             return self._test_pattern_match(pattern, description, is_regex, is_case_sensitive)
         except (re.error, TypeError) as e:
-            raise Exception(f"Error testing rule: {str(e)}")
+            raise DatabaseError(f"Error testing rule: {str(e)}")
 
     def apply_all_rules(self):
         """Apply all rules to uncategorized transactions. Returns stats dict."""
@@ -212,4 +213,4 @@ class RulesEngine:
 
             except (sqlite3.Error, re.error) as e:
                 conn.rollback()
-                raise Exception(f"Error applying all rules: {str(e)}")
+                raise DatabaseError(f"Error applying all rules: {str(e)}")

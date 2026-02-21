@@ -2,6 +2,7 @@ import sqlite3
 from datetime import datetime
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError
 
 
 class BankStatementTransaction(BaseModel):
@@ -59,7 +60,7 @@ class BankStatementTransaction(BaseModel):
                 return transaction_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error adding bank statement transaction: {str(e)}")
+            raise DatabaseError(f"Error adding bank statement transaction: {str(e)}")
 
     def bulk_add_bank_statement_transactions(self, reconciliation_session_id, transactions):
         """Add multiple bank statement transactions in bulk"""
@@ -94,7 +95,7 @@ class BankStatementTransaction(BaseModel):
                 return cursor.rowcount
 
         except sqlite3.Error as e:
-            raise Exception(f"Error bulk adding bank statement transactions: {str(e)}")
+            raise DatabaseError(f"Error bulk adding bank statement transactions: {str(e)}")
 
     def get_bank_statement_transactions(self, reconciliation_session_id, match_status=None):
         """Get bank statement transactions for a reconciliation session"""
@@ -137,7 +138,7 @@ class BankStatementTransaction(BaseModel):
                 return transactions
 
         except sqlite3.Error as e:
-            raise Exception(f"Error retrieving bank statement transactions: {str(e)}")
+            raise DatabaseError(f"Error retrieving bank statement transactions: {str(e)}")
 
     def update_match_status(self, transaction_id, match_status, matched_transaction_id=None,
                            match_confidence=0.0):
@@ -154,7 +155,7 @@ class BankStatementTransaction(BaseModel):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error updating match status: {str(e)}")
+            raise DatabaseError(f"Error updating match status: {str(e)}")
 
     def get_unmatched_transactions(self, reconciliation_session_id):
         """Get all unmatched bank statement transactions"""
@@ -174,7 +175,7 @@ class BankStatementTransaction(BaseModel):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error deleting bank statement transaction: {str(e)}")
+            raise DatabaseError(f"Error deleting bank statement transaction: {str(e)}")
 
     def get_transaction_by_id(self, transaction_id):
         """Get a specific bank statement transaction by ID"""
@@ -206,7 +207,7 @@ class BankStatementTransaction(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            raise Exception(f"Error retrieving bank statement transaction: {str(e)}")
+            raise DatabaseError(f"Error retrieving bank statement transaction: {str(e)}")
 
     def get_transactions_by_amount_range(self, reconciliation_session_id, min_amount, max_amount):
         """Get bank statement transactions within an amount range"""
@@ -242,7 +243,7 @@ class BankStatementTransaction(BaseModel):
                 return transactions
 
         except sqlite3.Error as e:
-            raise Exception(f"Error retrieving transactions by amount range: {str(e)}")
+            raise DatabaseError(f"Error retrieving transactions by amount range: {str(e)}")
 
     def get_transactions_by_date_range(self, reconciliation_session_id, start_date, end_date):
         """Get bank statement transactions within a date range"""
@@ -278,4 +279,4 @@ class BankStatementTransaction(BaseModel):
                 return transactions
 
         except sqlite3.Error as e:
-            raise Exception(f"Error retrieving transactions by date range: {str(e)}")
+            raise DatabaseError(f"Error retrieving transactions by date range: {str(e)}")

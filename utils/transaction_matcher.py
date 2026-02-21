@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError
 
 
 class TransactionMatcher:
@@ -69,7 +70,7 @@ class TransactionMatcher:
                 return matches
 
         except sqlite3.Error as e:
-            raise Exception(f"Error finding matches: {str(e)}")
+            raise DatabaseError(f"Error finding matches: {str(e)}")
 
     def _get_candidate_transactions(self, cursor, account_id, bank_transaction, statement_date):
         """Get candidate book transactions for matching"""
@@ -346,7 +347,7 @@ class TransactionMatcher:
                 return matches_made
 
         except sqlite3.Error as e:
-            raise Exception(f"Error auto-matching transactions: {str(e)}")
+            raise DatabaseError(f"Error auto-matching transactions: {str(e)}")
 
     def create_match(self, reconciliation_session_id, bank_transaction_id, 
                     book_transaction_id, match_type, confidence, matched_by='manual'):
@@ -385,7 +386,7 @@ class TransactionMatcher:
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating match: {str(e)}")
+            raise DatabaseError(f"Error creating match: {str(e)}")
 
     def remove_match(self, reconciliation_session_id, bank_transaction_id):
         """Remove a match between transactions"""
@@ -429,7 +430,7 @@ class TransactionMatcher:
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error removing match: {str(e)}")
+            raise DatabaseError(f"Error removing match: {str(e)}")
 
     def get_match_statistics(self, reconciliation_session_id):
         """Get matching statistics for a reconciliation session"""
@@ -477,4 +478,4 @@ class TransactionMatcher:
                 }
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting match statistics: {str(e)}")
+            raise DatabaseError(f"Error getting match statistics: {str(e)}")

@@ -1,6 +1,7 @@
 import sqlite3
 from abc import ABC, abstractmethod
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError
 
 
 class BaseModel(ABC):
@@ -102,7 +103,7 @@ class BaseModel(ABC):
                 return new_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating record: {str(e)}")
+            raise DatabaseError(f"Error creating record: {str(e)}")
 
     def read(self, record_id):
         """
@@ -126,7 +127,7 @@ class BaseModel(ABC):
                 return dict(result) if result else None
 
         except sqlite3.Error as e:
-            raise Exception(f"Error reading record: {str(e)}")
+            raise DatabaseError(f"Error reading record: {str(e)}")
 
     def update(self, record_id, data):
         """
@@ -161,7 +162,7 @@ class BaseModel(ABC):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error updating record: {str(e)}")
+            raise DatabaseError(f"Error updating record: {str(e)}")
 
     def delete(self, record_id):
         """
@@ -185,7 +186,7 @@ class BaseModel(ABC):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error deleting record: {str(e)}")
+            raise DatabaseError(f"Error deleting record: {str(e)}")
 
     def find_all(self, conditions=None, order_by=None, limit=None):
         """
@@ -236,7 +237,7 @@ class BaseModel(ABC):
                 return [dict(row) for row in results]
 
         except sqlite3.Error as e:
-            raise Exception(f"Error finding records: {str(e)}")
+            raise DatabaseError(f"Error finding records: {str(e)}")
 
     def count(self, conditions=None):
         """
@@ -269,7 +270,7 @@ class BaseModel(ABC):
                 return result[0] if result else 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error counting records: {str(e)}")
+            raise DatabaseError(f"Error counting records: {str(e)}")
 
     def execute_query(self, sql, params=None):
         """
@@ -302,4 +303,4 @@ class BaseModel(ABC):
         except sqlite3.Error as e:
             if not sql.strip().upper().startswith(('SELECT', 'PRAGMA')):
                 pass  # rollback handled by context manager closing connection
-            raise Exception(f"Error executing query: {str(e)}")
+            raise DatabaseError(f"Error executing query: {str(e)}")

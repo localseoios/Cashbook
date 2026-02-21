@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from utils.db_utils import get_db_connection
 from utils.performance_logger import logger, log_performance
+from utils.error_handling import DatabaseError
 
 
 class DuplicateDetector:
@@ -51,7 +52,7 @@ class DuplicateDetector:
                 return len(duplicates) > 0, duplicates
 
         except sqlite3.Error as e:
-            raise Exception(f"Error checking for exact duplicates: {str(e)}")
+            raise DatabaseError(f"Error checking for exact duplicates: {str(e)}")
 
     def check_import_session_duplicate(self, date, amount, description, account_id):
         """
@@ -191,7 +192,7 @@ class DuplicateDetector:
                 return len(potential_duplicates) > 0, potential_duplicates
 
         except sqlite3.Error as e:
-            raise Exception(f"Error checking for fuzzy duplicates: {str(e)}")
+            raise DatabaseError(f"Error checking for fuzzy duplicates: {str(e)}")
     
     def check_all_duplicates(self, date, amount, description, account_id):
         """
@@ -507,7 +508,7 @@ class DuplicateDetector:
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error updating transaction hash: {str(e)}")
+            raise DatabaseError(f"Error updating transaction hash: {str(e)}")
     
     def bulk_update_transaction_hashes(self, account_id=None):
         """
@@ -549,4 +550,4 @@ class DuplicateDetector:
                 return updated_count
 
         except sqlite3.Error as e:
-            raise Exception(f"Error bulk updating transaction hashes: {str(e)}")
+            raise DatabaseError(f"Error bulk updating transaction hashes: {str(e)}")

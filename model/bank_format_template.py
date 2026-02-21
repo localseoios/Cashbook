@@ -5,6 +5,7 @@ from datetime import datetime
 
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,7 @@ class BankFormatTemplate(BaseModel):
                 return template_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating bank format template: {str(e)}")
+            raise DatabaseError(f"Error creating bank format template: {str(e)}")
 
     def get_all_templates(self):
         """Get all active bank format templates"""
@@ -101,7 +102,7 @@ class BankFormatTemplate(BaseModel):
                 return templates
 
         except sqlite3.Error as e:
-            raise Exception(f"Error retrieving bank format templates: {str(e)}")
+            raise DatabaseError(f"Error retrieving bank format templates: {str(e)}")
 
     def get_template_by_id(self, template_id):
         """Get a specific bank format template by ID"""
@@ -132,7 +133,7 @@ class BankFormatTemplate(BaseModel):
                 return None
 
         except sqlite3.Error as e:
-            raise Exception(f"Error retrieving bank format template: {str(e)}")
+            raise DatabaseError(f"Error retrieving bank format template: {str(e)}")
 
     def initialize_default_templates(self):
         """Initialize default bank format templates for common banks"""
@@ -262,7 +263,7 @@ class BankFormatTemplate(BaseModel):
                 return False
 
         except sqlite3.Error as e:
-            raise Exception(f"Error updating bank format template: {str(e)}")
+            raise DatabaseError(f"Error updating bank format template: {str(e)}")
 
     def delete_template(self, template_id):
         """Soft delete a bank format template"""
@@ -278,4 +279,4 @@ class BankFormatTemplate(BaseModel):
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            raise Exception(f"Error deleting bank format template: {str(e)}")
+            raise DatabaseError(f"Error deleting bank format template: {str(e)}")

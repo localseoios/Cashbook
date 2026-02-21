@@ -7,6 +7,7 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 from model.bank_format_template import BankFormatTemplate
+from utils.error_handling import DatabaseError, CashbookError
 from model.rules_engine import RulesEngine
 from model.service_manager import get_service_manager
 from utils.db_utils import get_db_connection
@@ -60,7 +61,7 @@ class BankStatementImporter:
                         continue
         
         except Exception as e:
-            raise Exception(f"Error reading CSV file: {str(e)}")
+            raise CashbookError(f"Error reading CSV file: {str(e)}")
         
         return transactions
     
@@ -163,7 +164,7 @@ class BankStatementImporter:
                 return transaction
             
         except Exception as e:
-            raise Exception(f"Error parsing transaction data: {str(e)}")
+            raise CashbookError(f"Error parsing transaction data: {str(e)}")
         
         return None
     
@@ -266,7 +267,7 @@ class BankStatementImporter:
                         current_transaction = {}
 
         except Exception as e:
-            raise Exception(f"Error parsing QIF file: {str(e)}")
+            raise CashbookError(f"Error parsing QIF file: {str(e)}")
 
         return transactions
     
@@ -369,7 +370,7 @@ class BankStatementImporter:
                     import_result['imported_transaction_ids'] = []
 
         except Exception as e:
-            raise Exception(f"Error during import: {str(e)}")
+            raise CashbookError(f"Error during import: {str(e)}")
 
         return import_result
     
@@ -482,7 +483,7 @@ class BankStatementImporter:
                 return cursor.lastrowid
 
         except sqlite3.Error as e:
-            raise Exception(f"Error importing transaction: {str(e)}")
+            raise DatabaseError(f"Error importing transaction: {str(e)}")
     
     def _record_import_statistics(self, filename, account_id, template_id, import_result):
         """

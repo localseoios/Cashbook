@@ -19,6 +19,7 @@ from utils.responsive_utils import ResponsiveFrame, responsive_pack
 from utils.intelligent_qif_parser import IntelligentQIFParser
 from utils.optimized_import_manager import get_import_manager
 from utils.performance_logger import logger
+from utils.error_handling import CashbookError
 
 
 class GradientProgressBar(tk.Canvas):
@@ -578,7 +579,7 @@ class ImportFrame(ResponsiveFrame):
                 self.drop_frame.dnd_bind('<<Drop>>', on_drop)
                 self.drag_drop_enabled = True
             else:
-                raise Exception("tkdnd not available")
+                raise CashbookError("tkdnd not available")
 
         except ImportError:
             # tkinterdnd2 not installed - use click-to-browse instead (normal behavior)

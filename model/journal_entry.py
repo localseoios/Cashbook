@@ -5,6 +5,7 @@ from dateutil.relativedelta import relativedelta
 
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError, ValidationError, BusinessLogicError
 
 logger = logging.getLogger(__name__)
 
@@ -331,7 +332,7 @@ class JournalEntry(BaseModel):
                 return journal_entry_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating journal entry: {str(e)}")
+            raise DatabaseError(f"Error creating journal entry: {str(e)}")
 
     def _update_account_balance_for_line(self, cursor, line):
         """Update account balance based on journal line"""
@@ -695,7 +696,7 @@ class JournalEntry(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error updating journal entry: {str(e)}")
+            raise DatabaseError(f"Error updating journal entry: {str(e)}")
 
     # ==================== DUPLICATE/COPY FUNCTIONALITY ====================
 
@@ -841,7 +842,7 @@ class JournalEntry(BaseModel):
                 return reversal_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating reversal entry: {str(e)}")
+            raise DatabaseError(f"Error creating reversal entry: {str(e)}")
 
     # ==================== STATUS MANAGEMENT ====================
 
@@ -870,7 +871,7 @@ class JournalEntry(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error posting journal entry: {str(e)}")
+            raise DatabaseError(f"Error posting journal entry: {str(e)}")
 
     def unpost_entry(self, entry_id):
         """Unpost an entry (change status from posted to draft)"""
@@ -897,7 +898,7 @@ class JournalEntry(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error unposting journal entry: {str(e)}")
+            raise DatabaseError(f"Error unposting journal entry: {str(e)}")
 
     # ==================== TEMPLATE MANAGEMENT ====================
 
@@ -944,7 +945,7 @@ class JournalEntry(BaseModel):
         except sqlite3.IntegrityError:
             raise ValueError(f"Template with name '{name}' already exists")
         except sqlite3.Error as e:
-            raise Exception(f"Error creating template: {str(e)}")
+            raise DatabaseError(f"Error creating template: {str(e)}")
 
     def get_template(self, template_id):
         """Get a template with all its lines"""
@@ -1194,7 +1195,7 @@ class JournalEntry(BaseModel):
                 return recurring_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating recurring entry: {str(e)}")
+            raise DatabaseError(f"Error creating recurring entry: {str(e)}")
 
     def get_due_recurring_entries(self, as_of_date=None):
         """Get all recurring entries that are due to run"""
@@ -1281,7 +1282,7 @@ class JournalEntry(BaseModel):
             return entry_id
 
         except Exception as e:
-            raise Exception(f"Error processing recurring entry: {str(e)}")
+            raise DatabaseError(f"Error processing recurring entry: {str(e)}")
 
     def process_all_due_recurring_entries(self):
         """Process all recurring entries that are due"""

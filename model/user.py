@@ -2,6 +2,7 @@ import hashlib
 import sqlite3
 
 from model.base_model import BaseModel
+from utils.error_handling import DatabaseError
 
 
 class User(BaseModel):
@@ -119,7 +120,7 @@ class User(BaseModel):
         except sqlite3.Error as e:
             if conn:
                 conn.rollback()
-            raise Exception(f"Error deleting user: {str(e)}")
+            raise DatabaseError(f"Error deleting user: {str(e)}")
         finally:
             if conn:
                 conn.close()
@@ -160,7 +161,7 @@ class User(BaseModel):
 
             return None
         except sqlite3.Error as e:
-            raise Exception(f"Authentication error: {str(e)}")
+            raise DatabaseError(f"Authentication error: {str(e)}")
         finally:
             if conn:
                 conn.close()
@@ -193,7 +194,7 @@ class User(BaseModel):
 
             return None
         except sqlite3.Error as e:
-            raise Exception(f"Error fetching user: {str(e)}")
+            raise DatabaseError(f"Error fetching user: {str(e)}")
         finally:
             if conn:
                 conn.close()

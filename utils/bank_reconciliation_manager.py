@@ -4,6 +4,7 @@ import csv
 import tempfile
 from datetime import datetime
 from model.bank_reconciliation import BankReconciliationSession
+from utils.error_handling import DatabaseError, ValidationError, BusinessLogicError, CashbookError
 
 logger = logging.getLogger(__name__)
 from model.bank_statement_transaction import BankStatementTransaction
@@ -34,7 +35,7 @@ class BankReconciliationManager:
             )
             
             if existing_sessions:
-                raise Exception(f"There is already a pending reconciliation for this account. "
+                raise BusinessLogicError(f"There is already a pending reconciliation for this account. "
                               f"Please complete or cancel the existing reconciliation first.")
             
             # Create new reconciliation session
@@ -44,8 +45,10 @@ class BankReconciliationManager:
             
             return session_id
             
+        except (BusinessLogicError, DatabaseError, ValidationError, CashbookError):
+            raise
         except Exception as e:
-            raise Exception(f"Error starting reconciliation: {str(e)}")
+            raise CashbookError(f"Error starting reconciliation: {str(e)}")
 
     def upload_bank_statement(self, session_id, file_path, template_id=None):
         """Upload and process bank statement for reconciliation"""
@@ -53,10 +56,10 @@ class BankReconciliationManager:
             # Get session details
             session = self.reconciliation_session.get_reconciliation_session(session_id)
             if not session:
-                raise Exception("Reconciliation session not found")
-            
+                raise ValidationError("Reconciliation session not found")
+
             if session['status'] != 'pending':
-                raise Exception("Cannot upload statement to a non-pending reconciliation")
+                raise BusinessLogicError("Cannot upload statement to a non-pending reconciliation")
             
             # Parse bank statement using the importer
             if template_id:
@@ -68,7 +71,7 @@ class BankReconciliationManager:
                 transactions = self._parse_generic_csv(file_path)
             
             if not transactions:
-                raise Exception("No transactions found in the bank statement file")
+                raise ValidationError("No transactions found in the bank statement file")
             
             # Add transactions to the reconciliation session
             added_count = self.bank_statement_transaction.bulk_add_bank_statement_transactions(
@@ -81,8 +84,10 @@ class BankReconciliationManager:
                 'session_id': session_id
             }
             
+        except (BusinessLogicError, DatabaseError, ValidationError, CashbookError):
+            raise
         except Exception as e:
-            raise Exception(f"Error uploading bank statement: {str(e)}")
+            raise CashbookError(f"Error uploading bank statement: {str(e)}")
 
     def _parse_generic_csv(self, file_path):
         """Parse a generic CSV file for bank statement transactions"""
@@ -136,7 +141,7 @@ class BankReconciliationManager:
                         continue
         
         except Exception as e:
-            raise Exception(f"Error parsing CSV file: {str(e)}")
+            raise CashbookError(f"Error parsing CSV file: {str(e)}")
         
         return transactions
 
@@ -193,7 +198,7 @@ class BankReconciliationManager:
             }
             
         except Exception as e:
-            raise Exception(f"Error auto-matching transactions: {str(e)}")
+            raise CashbookError(f"Error auto-matching transactions: {str(e)}")
 
     def get_reconciliation_dashboard(self, session_id):
         """Get comprehensive reconciliation dashboard data"""
@@ -201,7 +206,7 @@ class BankReconciliationManager:
             # Get session summary
             summary = self.reconciliation_session.get_reconciliation_summary(session_id)
             if not summary:
-                raise Exception("Reconciliation session not found")
+                raise ValidationError("Reconciliation session not found")
             
             # Get unmatched bank transactions
             unmatched_bank = self.bank_statement_transaction.get_unmatched_transactions(session_id)
@@ -234,8 +239,10 @@ class BankReconciliationManager:
             
             return dashboard
             
+        except (BusinessLogicError, DatabaseError, ValidationError, CashbookError):
+            raise
         except Exception as e:
-            raise Exception(f"Error getting reconciliation dashboard: {str(e)}")
+            raise CashbookError(f"Error getting reconciliation dashboard: {str(e)}")
 
     def _get_unreconciled_book_transactions(self, account_id, statement_date):
         """Get unreconciled book transactions for the account up to statement date"""
@@ -269,7 +276,7 @@ class BankReconciliationManager:
                 return transactions
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting unreconciled book transactions: {str(e)}")
+            raise DatabaseError(f"Error getting unreconciled book transactions: {str(e)}")
 
     def find_potential_matches(self, session_id, bank_transaction_id):
         """Find potential matches for a specific bank transaction"""
@@ -277,7 +284,7 @@ class BankReconciliationManager:
             # Get the bank transaction
             bank_transaction = self.bank_statement_transaction.get_transaction_by_id(bank_transaction_id)
             if not bank_transaction:
-                raise Exception("Bank transaction not found")
+                raise ValidationError("Bank transaction not found")
             
             # Find potential matches
             potential_matches = self.transaction_matcher.find_matches_for_bank_transaction(
@@ -286,8 +293,10 @@ class BankReconciliationManager:
             
             return potential_matches
             
+        except (ValidationError, DatabaseError, CashbookError):
+            raise
         except Exception as e:
-            raise Exception(f"Error finding potential matches: {str(e)}")
+            raise CashbookError(f"Error finding potential matches: {str(e)}")
 
     def create_manual_match(self, session_id, bank_transaction_id, book_transaction_id, notes=None):
         """Create a manual match between bank and book transactions"""
@@ -305,7 +314,7 @@ class BankReconciliationManager:
             return success
             
         except Exception as e:
-            raise Exception(f"Error creating manual match: {str(e)}")
+            raise CashbookError(f"Error creating manual match: {str(e)}")
 
     def _add_match_notes(self, session_id, bank_transaction_id, notes):
         """Add notes to a match record"""
@@ -321,7 +330,7 @@ class BankReconciliationManager:
                 conn.commit()
 
         except sqlite3.Error as e:
-            raise Exception(f"Error adding match notes: {str(e)}")
+            raise DatabaseError(f"Error adding match notes: {str(e)}")
 
     def remove_match(self, session_id, bank_transaction_id):
         """Remove a match between transactions"""
@@ -329,7 +338,7 @@ class BankReconciliationManager:
             return self.transaction_matcher.remove_match(session_id, bank_transaction_id)
             
         except Exception as e:
-            raise Exception(f"Error removing match: {str(e)}")
+            raise CashbookError(f"Error removing match: {str(e)}")
 
     def complete_reconciliation(self, session_id, notes=None):
         """Complete the reconciliation process"""
@@ -339,7 +348,7 @@ class BankReconciliationManager:
             
             unmatched_count = len(dashboard['unmatched_bank_transactions'])
             if unmatched_count > 0:
-                raise Exception(f"Cannot complete reconciliation. {unmatched_count} bank transactions remain unmatched.")
+                raise BusinessLogicError(f"Cannot complete reconciliation. {unmatched_count} bank transactions remain unmatched.")
             
             # Update reconciliation status
             success = self.reconciliation_session.update_reconciliation_status(
@@ -353,10 +362,12 @@ class BankReconciliationManager:
                     'completion_date': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 }
             else:
-                raise Exception("Failed to update reconciliation status")
-            
+                raise DatabaseError("Failed to update reconciliation status")
+
+        except (BusinessLogicError, DatabaseError, ValidationError, CashbookError):
+            raise
         except Exception as e:
-            raise Exception(f"Error completing reconciliation: {str(e)}")
+            raise CashbookError(f"Error completing reconciliation: {str(e)}")
 
     def cancel_reconciliation(self, session_id, notes=None):
         """Cancel the reconciliation process"""
@@ -372,7 +383,7 @@ class BankReconciliationManager:
             return success
             
         except Exception as e:
-            raise Exception(f"Error cancelling reconciliation: {str(e)}")
+            raise CashbookError(f"Error cancelling reconciliation: {str(e)}")
 
     def _unmark_reconciled_transactions(self, session_id):
         """Unmark all transactions that were reconciled in this session"""
@@ -398,7 +409,7 @@ class BankReconciliationManager:
                 conn.commit()
 
         except sqlite3.Error as e:
-            raise Exception(f"Error unmarking reconciled transactions: {str(e)}")
+            raise DatabaseError(f"Error unmarking reconciled transactions: {str(e)}")
 
     def get_reconciliation_report(self, session_id):
         """Generate a comprehensive reconciliation report"""
@@ -420,4 +431,4 @@ class BankReconciliationManager:
             return report
             
         except Exception as e:
-            raise Exception(f"Error generating reconciliation report: {str(e)}")
+            raise CashbookError(f"Error generating reconciliation report: {str(e)}")

@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 from typing import Dict, List, Tuple, Optional, Any
 from collections import defaultdict, Counter
 from utils.db_utils import get_db_connection
+from utils.error_handling import CashbookError
 
 
 class QIFPatternAnalyzer:
@@ -57,7 +58,7 @@ class QIFPatternAnalyzer:
                 with open(file_path, 'r', encoding='latin-1') as file:
                     content = file.read()
             except Exception as e:
-                raise Exception(f"Could not read QIF file: {e}")
+                raise CashbookError(f"Could not read QIF file: {e}")
         
         # Split into transactions
         transactions = content.split('^')

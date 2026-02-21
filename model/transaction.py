@@ -3,6 +3,7 @@ import sqlite3
 from datetime import datetime
 
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ class TransactionManager:
                 return transaction_ids
 
         except sqlite3.Error as e:
-            raise Exception(f"Error in batch insert: {str(e)}")
+            raise DatabaseError(f"Error in batch insert: {str(e)}")
 
     def _ensure_indexes(self):
         """Create indexes for common search columns if they don't exist"""
@@ -250,7 +251,7 @@ class TransactionManager:
 
                 return transaction_id
         except sqlite3.Error as e:
-            raise Exception(f"Error adding transaction: {str(e)}")
+            raise DatabaseError(f"Error adding transaction: {str(e)}")
 
     def edit_transaction_fields(self, transaction_id, date=None, amount=None, account_id=None,
                                description=None, category_id=None, type_name=None, reconciled=None):
@@ -309,7 +310,7 @@ class TransactionManager:
 
                 return cursor.rowcount > 0
         except sqlite3.Error as e:
-            raise Exception(f"Error deleting transaction: {str(e)}")
+            raise DatabaseError(f"Error deleting transaction: {str(e)}")
 
     def _update_account_balance(self, cursor, account_id):
         """Update account balance based on transactions"""
@@ -402,7 +403,7 @@ class TransactionManager:
                 conn.commit()
                 return (from_transaction_id, to_transaction_id)
         except sqlite3.Error as e:
-            raise Exception(f"Error adding transfer: {str(e)}")
+            raise DatabaseError(f"Error adding transfer: {str(e)}")
 
     def _get_account_name(self, cursor, account_id):
         """Get the name of an account"""
@@ -461,7 +462,7 @@ class TransactionManager:
 
                 return cursor.rowcount > 0
         except sqlite3.Error as e:
-            raise Exception(f"Error editing transaction: {str(e)}")
+            raise DatabaseError(f"Error editing transaction: {str(e)}")
 
     def update_transaction_category(self, transaction_id, category_id):
         """Update transaction category"""
@@ -498,7 +499,7 @@ class TransactionManager:
                 return dict(result) if result else None
 
         except sqlite3.Error as e:
-            raise Exception(f"Error fetching transaction: {str(e)}")
+            raise DatabaseError(f"Error fetching transaction: {str(e)}")
 
     def get_transactions(self, filters=None, date_from=None, date_to=None, account_id=None,
                          category_id=None, type_name=None, reconciled=None, sort_by="date",
@@ -597,7 +598,7 @@ class TransactionManager:
 
                 return results
         except sqlite3.Error as e:
-            raise Exception(f"Error fetching transactions: {str(e)}")
+            raise DatabaseError(f"Error fetching transactions: {str(e)}")
 
     def get_balance_summary(self, account_id=None, date_from=None, date_to=None):
         """Get summary of income, expenses, and balance"""
@@ -639,7 +640,7 @@ class TransactionManager:
                     "balance": total_income - total_expenses
                 }
         except sqlite3.Error as e:
-            raise Exception(f"Error calculating balance: {str(e)}")
+            raise DatabaseError(f"Error calculating balance: {str(e)}")
 
     def get_transactions_by_category(self, date_from=None, date_to=None, account_id=None):
         """Get transaction totals grouped by category"""
@@ -677,7 +678,7 @@ class TransactionManager:
 
                 return results
         except sqlite3.Error as e:
-            raise Exception(f"Error fetching category summary: {str(e)}")
+            raise DatabaseError(f"Error fetching category summary: {str(e)}")
 
     def mark_as_reconciled(self, transaction_id, reconciled=1):
         """Mark a transaction as reconciled or unreconciled"""
@@ -694,7 +695,7 @@ class TransactionManager:
                 conn.commit()
                 return cursor.rowcount > 0
         except sqlite3.Error as e:
-            raise Exception(f"Error updating reconciliation status: {str(e)}")
+            raise DatabaseError(f"Error updating reconciliation status: {str(e)}")
 
     def get_unreconciled_transactions(self, account_id):
         """Get all unreconciled transactions for an account"""
@@ -721,7 +722,7 @@ class TransactionManager:
                 return result['count'] > 0
 
         except Exception as e:
-            raise Exception(f"Error checking for duplicate transaction: {str(e)}")
+            raise DatabaseError(f"Error checking for duplicate transaction: {str(e)}")
 
     def delete_duplicate_transaction(self, date, amount, description, account_id):
         """Delete a transaction with the same date, amount, and description"""
@@ -755,7 +756,7 @@ class TransactionManager:
                 return True
 
         except Exception as e:
-            raise Exception(f"Error deleting duplicate transaction: {str(e)}")
+            raise DatabaseError(f"Error deleting duplicate transaction: {str(e)}")
 
     def get_category_by_name(self, name):
         """Get a category by name"""
@@ -772,7 +773,7 @@ class TransactionManager:
                     return None
 
         except Exception as e:
-            raise Exception(f"Error getting category by name: {str(e)}")
+            raise DatabaseError(f"Error getting category by name: {str(e)}")
 
     def get_accounts(self):
         """Get all accounts"""
@@ -786,4 +787,4 @@ class TransactionManager:
                 return accounts
 
         except Exception as e:
-            raise Exception(f"Error getting accounts: {str(e)}")
+            raise DatabaseError(f"Error getting accounts: {str(e)}")

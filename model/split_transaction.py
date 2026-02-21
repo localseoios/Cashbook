@@ -2,6 +2,7 @@ import sqlite3
 from datetime import datetime
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+from utils.error_handling import DatabaseError
 
 
 class SplitTransaction(BaseModel):
@@ -148,7 +149,7 @@ class SplitTransaction(BaseModel):
                 conn.commit()
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating split transaction tables: {str(e)}")
+            raise DatabaseError(f"Error creating split transaction tables: {str(e)}")
     
     def create_split_transaction(self, parent_transaction_id, date, description, total_amount,
                                 account_id, transaction_type, split_lines, created_by=None, notes=None):
@@ -248,7 +249,7 @@ class SplitTransaction(BaseModel):
                 return split_transaction_id
 
         except sqlite3.Error as e:
-            raise Exception(f"Error creating split transaction: {str(e)}")
+            raise DatabaseError(f"Error creating split transaction: {str(e)}")
     
     def get_split_transaction(self, split_transaction_id):
         """Get a split transaction with its lines"""
@@ -290,7 +291,7 @@ class SplitTransaction(BaseModel):
                 return split_data
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting split transaction: {str(e)}")
+            raise DatabaseError(f"Error getting split transaction: {str(e)}")
     
     def get_all_split_transactions(self, account_id=None, start_date=None, end_date=None):
         """Get all split transactions with optional filters"""
@@ -331,7 +332,7 @@ class SplitTransaction(BaseModel):
                 return split_transactions
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting split transactions: {str(e)}")
+            raise DatabaseError(f"Error getting split transactions: {str(e)}")
     
     def update_split_transaction(self, split_transaction_id, date=None, description=None,
                                 total_amount=None, split_lines=None, notes=None):
@@ -398,7 +399,7 @@ class SplitTransaction(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error updating split transaction: {str(e)}")
+            raise DatabaseError(f"Error updating split transaction: {str(e)}")
     
     def delete_split_transaction(self, split_transaction_id):
         """Delete a split transaction and its lines"""
@@ -425,7 +426,7 @@ class SplitTransaction(BaseModel):
                 return True
 
         except sqlite3.Error as e:
-            raise Exception(f"Error deleting split transaction: {str(e)}")
+            raise DatabaseError(f"Error deleting split transaction: {str(e)}")
     
     def get_transaction_splits(self, transaction_id):
         """Get all splits for a specific transaction"""
@@ -451,7 +452,7 @@ class SplitTransaction(BaseModel):
                 return splits
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting transaction splits: {str(e)}")
+            raise DatabaseError(f"Error getting transaction splits: {str(e)}")
     
     def _get_split_lines(self, split_transaction_id):
         """Helper method to get split lines"""
@@ -475,4 +476,4 @@ class SplitTransaction(BaseModel):
                 return lines
 
         except sqlite3.Error as e:
-            raise Exception(f"Error getting split lines: {str(e)}")
+            raise DatabaseError(f"Error getting split lines: {str(e)}")

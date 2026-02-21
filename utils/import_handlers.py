@@ -3,6 +3,7 @@ import json
 import os
 import xml.etree.ElementTree as ET
 from datetime import datetime
+from utils.error_handling import CashbookError, ValidationError
 
 # Make pandas import optional
 try:
@@ -143,7 +144,7 @@ class ImportHandler:
             return transactions
             
         except Exception as e:
-            raise Exception(f"Error importing .cb file: {str(e)}")
+            raise CashbookError(f"Error importing .cb file: {str(e)}")
     
     def import_qif_file(self, file_path):
         """Import transactions from a .qif file - DEPRECATED: Use BankStatementImporter instead"""
@@ -162,7 +163,7 @@ class ImportHandler:
         elif file_ext == '.qif':
             transactions = self.import_qif_file(file_path)
         else:
-            raise Exception(f"Unsupported file format: {file_ext}")
+            raise ValidationError(f"Unsupported file format: {file_ext}")
         
         # At this point, we would normally show a preview UI
         # For this example, we'll directly import the transactions

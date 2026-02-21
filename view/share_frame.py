@@ -17,6 +17,7 @@ from typing import Dict, Any, Optional
 from utils.cloud_storage import CloudStorageManager
 from model.share_history import ShareHistory
 from model.application_settings import SettingsManager
+from utils.error_handling import BusinessLogicError, CashbookError
 
 
 class ShareFrame(ttk.Frame):
@@ -1457,7 +1458,7 @@ class ShareFrame(ttk.Frame):
             export_result = exporter.export_company(temp_export_path)
 
             if not export_result['success']:
-                raise Exception(f"Export failed: {export_result['message']}")
+                raise BusinessLogicError(f"Export failed: {export_result['message']}")
 
             # Step 3: Upload
             self.backup_progress['value'] = 60
@@ -1528,7 +1529,7 @@ class ShareFrame(ttk.Frame):
                                     f"Records: {export_result['metadata'].get('total_records', 0):,}")
 
             else:
-                raise Exception(upload_result.get('error', 'Upload failed'))
+                raise CashbookError(upload_result.get('error', 'Upload failed'))
 
         except Exception as e:
             self.status_var.set("Backup failed")

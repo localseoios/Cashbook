@@ -12,6 +12,7 @@ from typing import List, Dict, Tuple, Optional
 
 from utils.db_utils import get_db_connection
 from utils.performance_logger import logger as perf_logger, log_performance
+from utils.error_handling import DatabaseError
 
 
 # Centralized similarity threshold — single source of truth
@@ -109,7 +110,7 @@ class SimilarityDetectionEngine:
             return similar_transactions[:limit]
 
         except Exception as e:
-            raise Exception(f"Error finding similar transactions: {str(e)}")
+            raise DatabaseError(f"Error finding similar transactions: {str(e)}")
 
     def _calculate_similarity(self, desc1: str, type1: str, amount1: float,
                             desc2: str, type2: str, amount2: float) -> float:
@@ -444,7 +445,7 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
 
         except Exception as e:
             perf_logger.log_error(e, context="find_similar_transactions_optimized")
-            raise Exception(f"Error finding similar transactions: {str(e)}")
+            raise DatabaseError(f"Error finding similar transactions: {str(e)}")
 
     def _get_cached_clean_text(self, text: str) -> str:
         """Get cleaned text from cache or compute and cache it (LRU eviction)"""
