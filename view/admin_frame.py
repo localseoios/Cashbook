@@ -10,6 +10,7 @@ import shutil
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from ttkbootstrap.tooltip import ToolTip
+from model.application_settings import SettingsManager
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -550,7 +551,6 @@ class AdminFrame(ResponsiveFrame):
         btn.pack(fill="x", pady=1)
 
         # Add tooltip
-        from model.application_settings import SettingsManager
         if SettingsManager().should_show_tooltips():
             ToolTip(btn, text=tooltip)
 
@@ -1733,7 +1733,7 @@ class AdminFrame(ResponsiveFrame):
 
     def delete_user_by_name(self, username):
         """Delete user by username"""
-        from model.application_settings import SettingsManager
+
         if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
             try:
@@ -1791,9 +1791,10 @@ class AdminFrame(ResponsiveFrame):
             return
 
         # Validate: minimum length
-        if len(new_password) < 8:
+        _min_pw_len = SettingsManager().get_password_min_length()
+        if len(new_password) < _min_pw_len:
             messagebox.showerror("Password Too Short",
-                                 f"Password must be at least 8 characters long.\n"
+                                 f"Password must be at least {_min_pw_len} characters long.\n"
                                  f"You entered {len(new_password)} character(s).")
             return
 
@@ -4898,7 +4899,7 @@ class AdminFrame(ResponsiveFrame):
 
     def delete_company_by_name(self, company_name):
         """Delete company by name - removes both database file and registry entry"""
-        from model.application_settings import SettingsManager
+
         if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete company '{company_name}'?\n\n" +
                                "This will permanently delete all company data including:\n" +
@@ -5359,7 +5360,7 @@ class AdminFrame(ResponsiveFrame):
         company_name = item['values'][0]
 
         # Confirm deletion
-        from model.application_settings import SettingsManager
+
         if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete company '{company_name}'?\n\n" +
                                "This will permanently delete all company data including:\n" +
@@ -5975,7 +5976,7 @@ class AdminFrame(ResponsiveFrame):
                 # Application settings
                 'autosave_interval': self.autosave_var.get(),
                 'backup_retention': self.retention_var.get(),
-                'default_currency': self.currency_var.get().split(' - ')[0].strip() or 'NZD',
+                'base_currency': self.currency_var.get().split(' - ')[0].strip() or 'NZD',
                 'date_format': self.date_format_var.get(),
                 'auto_save': self.auto_save_var.get(),
                 'confirm_delete': self.confirm_delete_var.get(),
@@ -5985,10 +5986,9 @@ class AdminFrame(ResponsiveFrame):
                 'theme': self.theme_var.get(),
                 'font_size': self.font_size_var.get(),
                 'font_family': self.font_family_var.get(),
-                'display_tooltips': self.display_tooltips_var.get(),
                 'show_status_bar': self.show_status_bar_var.get(),
                 'animated_transitions': self.animated_transitions_var.get(),
-                'button_style': self.button_style_var.get(),
+                'toolbar_style': self.button_style_var.get(),
 
                 # Security settings
                 'session_timeout': self.session_timeout_var.get(),
@@ -6019,7 +6019,7 @@ class AdminFrame(ResponsiveFrame):
                 'deleted_account_recovery': self.deleted_account_recovery.get(),
 
                 # Additional settings
-                'show_tips': self.show_tips.get(),
+                # show_tips mapped to show_tooltips (already saved above)
                 'require_strong_passwords': self.require_strong_passwords.get(),
 
                 # Cloud settings
@@ -6039,7 +6039,7 @@ class AdminFrame(ResponsiveFrame):
             }
 
             # Save to settings.db database instead of JSON
-            from model.application_settings import SettingsManager
+    
             settings_manager = SettingsManager()
 
             # Save all settings to the database (booleans as lowercase strings)
@@ -6132,7 +6132,7 @@ class AdminFrame(ResponsiveFrame):
     def load_saved_settings(self):
         """Load saved settings from settings.db database"""
         try:
-            from model.application_settings import SettingsManager
+    
             settings_manager = SettingsManager()
 
             # Load settings from database with fallback to defaults
@@ -6140,7 +6140,7 @@ class AdminFrame(ResponsiveFrame):
             # Apply loaded settings to variables using settings manager
             self.autosave_var.set(settings_manager.get('autosave_interval', '5 minutes'))
             self.retention_var.set(settings_manager.get('backup_retention', '30 days'))
-            self.currency_var.set(settings_manager.get('default_currency', 'NZD'))
+            self.currency_var.set(settings_manager.get('base_currency', 'NZD'))
             self.date_format_var.set(settings_manager.get('date_format', 'DD/MM/YYYY'))
             self.theme_var.set(settings_manager.get('theme', 'litera'))
             self.font_size_var.set(settings_manager.get('font_size', '10'))
@@ -6148,10 +6148,10 @@ class AdminFrame(ResponsiveFrame):
             self.auto_save_var.set(settings_manager.get('auto_save', 'true') == 'true')
             self.confirm_delete_var.set(settings_manager.get('confirm_delete', 'true') == 'true')
             self.show_tooltips_var.set(settings_manager.get('show_tooltips', 'true') == 'true')
-            self.display_tooltips_var.set(settings_manager.get('display_tooltips', 'true') == 'true')
+            self.display_tooltips_var.set(settings_manager.get('show_tooltips', 'true') == 'true')
             self.show_status_bar_var.set(settings_manager.get('show_status_bar', 'true') == 'true')
             self.animated_transitions_var.set(settings_manager.get('animated_transitions', 'true') == 'true')
-            self.button_style_var.set(settings_manager.get('button_style', 'icon_text'))
+            self.button_style_var.set(settings_manager.get('toolbar_style', 'icon_text'))
             self.session_timeout_var.set(settings_manager.get('session_timeout', '30 minutes'))
             self.password_complexity_var.set(settings_manager.get('password_complexity', 'Medium'))
             self.enable_2fa.set(settings_manager.get('enable_2fa', 'false') == 'true')
@@ -7677,30 +7677,43 @@ class AdminFrame(ResponsiveFrame):
 
     def open_user_guide(self):
         """Open user guide"""
-        messagebox.showinfo("User Guide", "User guide will open in your default browser")
+        guide_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'Docs', 'QUICK_START.txt')
+        if os.path.exists(guide_path):
+            import subprocess
+            try:
+                if sys.platform == 'darwin':
+                    subprocess.Popen(['open', guide_path])
+                elif sys.platform == 'win32':
+                    os.startfile(guide_path)
+                else:
+                    subprocess.Popen(['xdg-open', guide_path])
+            except Exception:
+                messagebox.showinfo("User Guide", f"Guide available at:\n{guide_path}")
+        else:
+            messagebox.showinfo("User Guide", "User guide is not yet available.\nCheck the Docs folder for documentation.")
 
     def open_admin_guide(self):
         """Open admin guide"""
-        messagebox.showinfo("Admin Guide", "Administrator guide will open in your default browser")
+        messagebox.showinfo("Admin Guide", "Administrator guide is not yet available.\nCheck the Docs folder for documentation.")
 
     def open_faq(self):
         """Open FAQ"""
-        messagebox.showinfo("FAQ", "FAQ will open in your default browser")
+        messagebox.showinfo("FAQ", "FAQ is not yet available.\nCheck the Docs folder for documentation.")
 
     def contact_support(self):
         """Contact support"""
-        messagebox.showinfo("Contact Support", "Support contact form will open")
+        messagebox.showinfo("Contact Support", "For support, please email the system administrator\nor check the project documentation.")
 
     def report_bug(self):
         """Report a bug"""
-        messagebox.showinfo("Report Bug", "Bug report form will open")
+        messagebox.showinfo("Report Bug", "To report a bug, please contact the system administrator\nwith steps to reproduce the issue.")
 
     def request_feature(self):
         """Request a feature"""
-        messagebox.showinfo("Feature Request", "Feature request form will open")
+        messagebox.showinfo("Feature Request", "To request a feature, please contact the system administrator\nwith your suggestion.")
 
     def export_system_logs(self):
-        """Export system logs"""
+        """Export system logs to a file"""
         from tkinter import filedialog
 
         filename = filedialog.asksaveasfilename(
@@ -7710,7 +7723,32 @@ class AdminFrame(ResponsiveFrame):
         )
 
         if filename:
-            messagebox.showinfo("Export Complete", f"System logs exported to {filename}")
+            try:
+                with open(filename, 'w', encoding='utf-8') as f:
+                    f.write(f"Cashbook System Log Export\n")
+                    f.write(f"Exported: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+                    f.write(f"{'=' * 60}\n\n")
+                    # Export recent activity from users.db
+                    if hasattr(self, 'db') and self.db:
+                        try:
+                            conn = sqlite3.connect(self.db.users_db, timeout=30)
+                            cursor = conn.cursor()
+                            cursor.execute("""
+                                SELECT timestamp, username, action, details
+                                FROM activity_log
+                                ORDER BY timestamp DESC
+                                LIMIT 500
+                            """)
+                            for row in cursor.fetchall():
+                                f.write(f"[{row[0]}] {row[1]} - {row[2]}: {row[3]}\n")
+                            conn.close()
+                        except Exception as e:
+                            f.write(f"Could not read activity log: {e}\n")
+                    else:
+                        f.write("No database connection available for log export.\n")
+                messagebox.showinfo("Export Complete", f"System logs exported to {filename}")
+            except Exception as e:
+                messagebox.showerror("Export Failed", f"Failed to export logs: {e}")
 
     # Utility methods
     def confirm_logout(self):
@@ -7767,10 +7805,11 @@ class AdminFrame(ResponsiveFrame):
                         skipped += 1
                         continue
 
-                    if not password or len(password) < 8:
+                    _min_pw_len = SettingsManager().get_password_min_length()
+                    if not password or len(password) < _min_pw_len:
                         errors.append(
                             f"Row {row_num}: password for '{username}' is empty or less "
-                            f"than 8 characters — skipped"
+                            f"than {_min_pw_len} characters — skipped"
                         )
                         skipped += 1
                         continue
@@ -8062,7 +8101,7 @@ class CurrencyManagementDialog:
         currency_name = item['values'][1]
 
         # Confirm deletion
-        from model.application_settings import SettingsManager
+
         if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete",
                                f"Are you sure you want to delete the currency '{currency_code} - {currency_name}'?\n\n"
                                "This will deactivate the currency but preserve historical data."):
@@ -8510,7 +8549,7 @@ class CompanyWizardDialog:
 
     def load_currencies(self):
         """Load available currencies into the combobox, using admin default"""
-        from model.application_settings import SettingsManager
+
         default_code = SettingsManager().get_default_currency()
 
         try:
@@ -8978,8 +9017,10 @@ class BackupScheduleDialog:
         save_btn.pack(side="right")
 
     def save_schedule(self):
-        """Save backup schedule"""
-        # Here you would save the schedule settings
+        """Save backup schedule to settings database"""
+        settings_mgr = SettingsManager()
+        settings_mgr.set('backup_enabled', str(self.enable_auto_backup.get()).lower())
+        settings_mgr.set('backup_frequency', self.frequency_var.get())
         messagebox.showinfo("Schedule Saved", "Backup schedule has been saved successfully!")
         self.dialog.destroy()
 
@@ -9544,7 +9585,7 @@ class CompanyEditDialog:
 
     def load_currencies_for_edit(self):
         """Load available currencies for editing — keeps company's own currency selected"""
-        from model.application_settings import SettingsManager
+
         default_code = SettingsManager().get_default_currency()
 
         try:
@@ -9570,9 +9611,16 @@ class CompanyEditDialog:
 
         except Exception as e:
             print(f"Error loading currencies: {e}")
-            # Fallback uses admin default
-            self.currency_combo['values'] = [f"{default_code}", "NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
-            self.currency_var.set(f"{default_code}")
+            # Fallback uses current company currency with full display format
+            fallback_choices = ["NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)", "LKR - Sri Lankan Rupee (Rs)"]
+            self.currency_combo['values'] = fallback_choices
+            # Try to match current company currency
+            for choice in fallback_choices:
+                if choice.startswith(self.current_currency):
+                    self.currency_var.set(choice)
+                    break
+            else:
+                self.currency_var.set(fallback_choices[0])
 
     def save_changes(self):
         """Save company changes"""
@@ -9952,7 +10000,7 @@ class BackupDeletionDialog:
             return
 
         # Confirm deletion
-        from model.application_settings import SettingsManager
+
         if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion",
                                    f"Are you sure you want to delete {selected_count} backup file(s)?\n\n"
                                    "This action cannot be undone."):

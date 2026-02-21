@@ -412,9 +412,19 @@ class SettingsManager:
         """Get current font size"""
         return self.get('font_size', 10)
 
+    # Map human-readable date format labels to strftime patterns
+    _DATE_FORMAT_MAP = {
+        'DD/MM/YYYY': '%d/%m/%Y',
+        'MM/DD/YYYY': '%m/%d/%Y',
+        'YYYY-MM-DD': '%Y-%m-%d',
+        'DD-MM-YYYY': '%d-%m-%Y',
+    }
+
     def get_date_format(self):
-        """Get current date format"""
-        return self.get('date_format', '%d/%m/%Y')
+        """Get current date format as a strftime pattern"""
+        raw = self.get('date_format', '%d/%m/%Y')
+        # If it's a human-readable label, convert to strftime
+        return self._DATE_FORMAT_MAP.get(raw, raw)
 
     def get_currency_symbol(self):
         """Get current currency symbol"""
@@ -473,8 +483,49 @@ class SettingsManager:
         return self.get('base_currency', 'NZD')
 
     def get_session_timeout(self):
-        """Get session timeout in minutes"""
-        return self.get('session_timeout', 30)
+        """Get session timeout in minutes (integer).
+        Handles both integer values and human-readable strings like '30 minutes', '1 hour'.
+        """
+        raw = self.get('session_timeout', 30)
+        if isinstance(raw, int):
+            return raw
+        # Parse human-readable strings
+        raw_str = str(raw).strip().lower()
+        try:
+            return int(raw_str)
+        except ValueError:
+            pass
+        if 'hour' in raw_str:
+            try:
+                return int(raw_str.split()[0]) * 60
+            except (ValueError, IndexError):
+                return 60
+        if 'minute' in raw_str:
+            try:
+                return int(raw_str.split()[0])
+            except (ValueError, IndexError):
+                return 30
+        return 30
+
+    def get_password_min_length(self):
+        """Get minimum password length"""
+        return self.get('password_min_length', 6)
+
+    def is_audit_log_enabled(self):
+        """Check if audit logging is enabled"""
+        return self.get('enable_audit_log', True)
+
+    def get_fiscal_year_start(self):
+        """Get fiscal year start as MM-DD string"""
+        return self.get('fiscal_year_start', '01-01')
+
+    def get_default_account_type(self):
+        """Get default account type for new accounts"""
+        return self.get('default_account_type', 'Checking Account')
+
+    def get_default_transaction_type(self):
+        """Get default transaction type"""
+        return self.get('default_transaction_type', 'Expense')
 
     def get_backup_settings(self):
         """Get backup settings"""

@@ -16,6 +16,7 @@ from typing import Dict, Any, Optional
 
 from utils.cloud_storage import CloudStorageManager
 from model.share_history import ShareHistory
+from model.application_settings import SettingsManager
 
 
 class ShareFrame(ttk.Frame):
@@ -187,7 +188,6 @@ class ShareFrame(ttk.Frame):
                 command=self.on_provider_changed
             )
             radio.grid(row=0, column=i, sticky="w", padx=(0, 25))
-            from model.application_settings import SettingsManager
             if SettingsManager().should_show_tooltips():
                 ToolTip(radio, text=desc)
 

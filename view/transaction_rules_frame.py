@@ -6,6 +6,7 @@ from ttkbootstrap.constants import *
 from model.category import Category
 from model.rules_engine import RulesEngine
 from model.transaction import TransactionManager
+from model.application_settings import SettingsManager
 
 
 class TransactionRulesFrame(ttk.Frame):

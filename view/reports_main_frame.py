@@ -439,11 +439,12 @@ class ReportsMainFrame(ttk.Frame):
         to_str = self.date_to_var.get().strip()
 
         try:
-            # Parse DD/MM/YYYY format
+            # Parse date using admin-configured display format
+            _display_fmt = SettingsManager().get_date_format()
             if from_str:
-                self._custom_date_from = datetime.strptime(from_str, '%d/%m/%Y').strftime('%Y-%m-%d')
+                self._custom_date_from = datetime.strptime(from_str, _display_fmt).strftime('%Y-%m-%d')
             if to_str:
-                self._custom_date_to = datetime.strptime(to_str, '%d/%m/%Y').strftime('%Y-%m-%d')
+                self._custom_date_to = datetime.strptime(to_str, _display_fmt).strftime('%Y-%m-%d')
 
             self._update_date_range_label()
             self._generate_report()

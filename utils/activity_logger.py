@@ -28,11 +28,11 @@ class ActivityLogger:
         if db_path:
             self.audit_trail = AuditTrail(db_path)
     
-    def log_user_activity(self, user_id: str, activity_type: str, description: str, 
+    def log_user_activity(self, user_id: str, activity_type: str, description: str,
                          details: Dict = None, db_path: str = None):
         """
         Log user activity to the audit trail.
-        
+
         Args:
             user_id: ID of the user performing the activity
             activity_type: Type of activity (LOGIN, LOGOUT, CREATE, UPDATE, DELETE, etc.)
@@ -41,6 +41,10 @@ class ActivityLogger:
             db_path: Database path (if different from default)
         """
         try:
+            # Check if audit logging is enabled
+            from model.application_settings import SettingsManager
+            if not SettingsManager().is_audit_log_enabled():
+                return
             # Use provided db_path or default
             target_db = db_path or self.db_path
             if not target_db:

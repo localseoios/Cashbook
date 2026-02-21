@@ -157,14 +157,26 @@ class CashbookApp:
 
     def _setup_session_timeout(self):
         """Set up inactivity-based session timeout using admin settings"""
+        import time
         from model.application_settings import SettingsManager
         timeout_minutes = SettingsManager().get_session_timeout()
         self._timeout_ms = timeout_minutes * 60 * 1000
-        self._last_activity = None
+        self._last_activity = time.time()
+        self._last_motion_reset = 0  # Throttle motion events
 
         # Bind user activity events to reset timer
-        for event in ('<Motion>', '<Key>', '<Button>'):
-            self.root.bind_all(event, self._reset_activity_timer, add='+')
+        self.root.bind_all('<Key>', self._reset_activity_timer, add='+')
+        self.root.bind_all('<Button>', self._reset_activity_timer, add='+')
+        self.root.bind_all('<Motion>', self._reset_activity_timer_throttled, add='+')
+
+    def _reset_activity_timer_throttled(self, event=None):
+        """Throttled version for mouse motion — at most once per second"""
+        import time
+        now = time.time()
+        if now - self._last_motion_reset < 1.0:
+            return
+        self._last_motion_reset = now
+        self._reset_activity_timer(event)
 
     def _reset_activity_timer(self, event=None):
         """Reset the inactivity timer on user activity"""
@@ -201,6 +213,10 @@ class CashbookApp:
         if role:
             self.current_user = username
             self.current_role = role
+
+            # Initialize activity timer on login
+            import time
+            self._last_activity = time.time()
 
             # Log successful login
             log_user_login(username, self.db.users_db)
@@ -746,6 +762,14 @@ if __name__ == "__main__":
     _win_w, _win_h = _settings.get_window_size()
     root.geometry(f"{_win_w}x{_win_h}")
     root.minsize(800, 600)  # Set minimum window size
+
+    # Maximize window on startup if configured
+    if _settings.should_maximize_on_startup():
+        try:
+            root.state('zoomed')
+        except tk.TclError:
+            # 'zoomed' not available on all platforms
+            root.attributes('-zoomed', True)
 
     # Keep root hidden while initializing
     root.withdraw()
