@@ -1,18 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Cashbook v3.43.3 - PyInstaller Spec File
-# Build Date: February 13, 2026
+# Cashbook v3.48.0 - PyInstaller Spec File
+# Directory-mode build for fast startup
 
 import os
 import sys
 
-block_cipher = None
-
 # Get the absolute path to the project root
-# Handle both local builds (from setup_files dir) and CI builds
 spec_dir = os.path.dirname(os.path.abspath(SPEC))
 project_root = os.path.dirname(spec_dir)
 
-# Ensure we're working with the correct paths
 print(f"Spec directory: {spec_dir}")
 print(f"Project root: {project_root}")
 
@@ -40,7 +36,7 @@ def add_data_file(source_file, dest_dir):
 # Build datas list with only existing files/directories
 datas_list = []
 
-# Add resources
+# Add resources (read-only assets bundled into EXE)
 for item in [
     add_data_dir('resources', 'resources'),
     add_data_dir('resources/icons', 'resources/icons'),
@@ -51,8 +47,10 @@ for item in [
     if item:
         datas_list.append(item)
 
-# Add database files
-for db_file in ['users.db', 'settings.db', 'admin_settings.db', 'qif_patterns.db']:
+# Add template databases (settings.db for default templates, qif_patterns.db)
+# NOTE: Do NOT ship users.db — it contains production credentials.
+# The app creates users.db automatically on first run.
+for db_file in ['settings.db', 'qif_patterns.db']:
     item = add_data_file(db_file, '.')
     if item:
         datas_list.append(item)
@@ -63,25 +61,19 @@ for module_dir in ['model', 'view', 'view/components', 'controller', 'utils', 'a
     if item:
         datas_list.append(item)
 
-# Add other files
-for other_file in ['version_info.py', 'requirements.txt']:
+# Add version info
+for other_file in ['version_info.py']:
     item = add_data_file(other_file, '.')
     if item:
         datas_list.append(item)
 
 a = Analysis(
-    [os.path.join(project_root, 'main.py')],  # main Python script
+    [os.path.join(project_root, 'main.py')],
     pathex=[project_root],
     binaries=[],
-    datas=datas_list,  # Use dynamically built list that only includes existing files/dirs
+    datas=datas_list,
     hiddenimports=[
-        # GUI libraries
-        'tkinter',
-        'tkinter.ttk',
-        'tkinter.messagebox',
-        'tkinter.filedialog',
-        'tkinter.font',
-        'tkinter.simpledialog',
+        # GUI libraries — tkinter is usually auto-detected but ttkbootstrap needs hints
         'ttkbootstrap',
         'ttkbootstrap.constants',
         'ttkbootstrap.dialogs',
@@ -117,31 +109,6 @@ a = Analysis(
         'PIL.Image',
         'PIL.ImageTk',
         'PIL.ImageDraw',
-        # Email functionality
-        'smtplib',
-        'email',
-        'email.mime',
-        'email.mime.text',
-        'email.mime.multipart',
-        'email.mime.base',
-        # Standard libraries that might be needed
-        'datetime',
-        'os',
-        'sys',
-        'json',
-        'csv',
-        're',
-        'time',
-        'calendar',
-        'math',
-        'decimal',
-        'uuid',
-        'hashlib',
-        'base64',
-        'urllib',
-        'urllib.parse',
-        'threading',
-        'logging',
         # Data processing and analytics
         'pandas',
         'pandas._libs',
@@ -150,7 +117,6 @@ a = Analysis(
         'openpyxl',
         'openpyxl.styles',
         'openpyxl.utils',
-        'scikit-learn',
         'sklearn',
         'sklearn.preprocessing',
         'sklearn.cluster',
@@ -171,9 +137,9 @@ a = Analysis(
         'keyring',
         'requests_oauthlib',
         'tqdm',
-        # System monitoring (optional)
+        # System monitoring
         'psutil',
-        # Application modules - all specific modules
+        # Application modules
         'analytics.advanced_analytics',
         'model.database',
         'model.bank_format_template',
@@ -330,49 +296,75 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        # Exclude only safe modules to reduce size
+        # Test frameworks
         'tkinter.test',
         'test',
         'unittest',
+        'pytest',
         'pdb',
+        'doctest',
+        # Graphics / UI not needed
         'turtle',
-        'turtledemo'
+        'turtledemo',
+        # Development tools
+        'setuptools',
+        'pip',
+        'distutils',
+        # Unused standard library
+        'xmlrpc',
+        'lib2to3',
+        'idlelib',
+        'ensurepip',
     ],
-    win_no_prefer_redirects=False,
-    win_private_assemblies=False,
-    cipher=block_cipher,
     noarchive=False,
 )
 
 pyz = PYZ(
     a.pure,
     a.zipped_data,
-    cipher=block_cipher
 )
 
+# EXE: Only scripts go here for directory mode
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
     [],
+    exclude_binaries=True,  # Required for directory mode — binaries go in COLLECT
     name='Cashbook',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=False,  # Set to False for a GUI application without console
+    upx=False,  # Disabled: UPX causes antivirus false positives on Windows
+    console=False,  # GUI application — no console window
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=os.path.join(project_root, 'resources', 'logo.ico'),  # Path to application icon
-    version=os.path.join(spec_dir, 'file_version_info.txt'),  # File version info with author details
-    onefile=False,  # PERFORMANCE: Directory mode for fast startup (3-5x faster than onefile)
-    uac_admin=False,  # Don't require admin privileges
-    uac_uiaccess=False
+    icon=os.path.join(project_root, 'resources', 'logo.ico'),
+    version=os.path.join(spec_dir, 'file_version_info.txt'),
+    uac_admin=False,
+    uac_uiaccess=False,
+    manifest="""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"
+          xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
+  <asmv3:application>
+    <asmv3:windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </asmv3:windowsSettings>
+  </asmv3:application>
+</assembly>""",
+)
+
+# COLLECT: Gathers EXE + all binaries/data into a directory
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name='Cashbook',
 )

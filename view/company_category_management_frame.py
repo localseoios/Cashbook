@@ -362,8 +362,9 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
             return
         
         # Confirm deletion
+        from model.application_settings import SettingsManager
         category_name = self.name_var.get()
-        if not messagebox.askyesno("Confirm Delete", 
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Delete",
                                   f"Are you sure you want to delete the category '{category_name}'?\n\n"
                                   "This action cannot be undone."):
             return

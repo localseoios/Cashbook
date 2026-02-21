@@ -319,7 +319,8 @@ class BudgetManagementFrame(ttk.Frame):
             messagebox.showwarning("Warning", "Please select a budget entry to delete")
             return
         
-        if messagebox.askyesno("Confirm Delete", "Are you sure you want to delete this budget entry?"):
+        from model.application_settings import SettingsManager
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete", "Are you sure you want to delete this budget entry?"):
             try:
                 item = selection[0]
                 budget_id = int(self.budget_tree.item(item)['tags'][0])

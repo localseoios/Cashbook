@@ -1180,12 +1180,21 @@ class CloudStorageManager:
             logger.error(f"Error saving cloud settings: {e}")
 
     def load_settings(self):
-        """Load cloud storage settings"""
+        """Load cloud storage settings from JSON file or settings.db"""
         try:
             if os.path.exists(self.settings_file):
                 with open(self.settings_file, 'r') as f:
                     settings = json.load(f)
                     self.active_provider = settings.get('active_provider')
+            else:
+                # Fall back to settings.db (admin panel saves here)
+                try:
+                    from model.application_settings import SettingsManager
+                    provider = SettingsManager().get('cloud_provider', 'none')
+                    if provider and provider != 'none':
+                        self.active_provider = provider
+                except Exception:
+                    pass
 
         except Exception as e:
             logger.error(f"Error loading cloud settings: {e}")

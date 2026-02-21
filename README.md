@@ -216,8 +216,7 @@ pyinstaller --clean --noconfirm cashbook.spec
 | File | Purpose |
 |------|---------|
 | `users.db` | User accounts and authentication |
-| `settings.db` | Application settings |
-| `admin_settings.db` | Admin configuration |
+| `settings.db` | Application settings, currencies, admin configuration |
 | `qif_patterns.db` | Import pattern matching |
 | `{company}.db` | Company-specific data |
 

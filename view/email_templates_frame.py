@@ -236,11 +236,12 @@ class EmailTemplatesFrame(ttk.Frame):
             return
         
         # Confirm deletion
-        if not messagebox.askyesno("Confirm Deletion", 
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion",
                                   "Are you sure you want to delete this template?\n\n"
                                   "This action cannot be undone."):
             return
-        
+
         # Get all templates
         templates = self.email_service.get_email_templates()
         

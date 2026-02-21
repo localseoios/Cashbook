@@ -205,7 +205,8 @@ class ClientManagementFrame(ttk.Frame):
         client_name = values[1]
         
         # Confirm deletion
-        if not messagebox.askyesno("Confirm Deletion", 
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion",
                                   f"Are you sure you want to delete client '{client_name}'?\n\n"
                                   "This action cannot be undone."):
             return

@@ -27,8 +27,7 @@
   Launch_Cashbook.bat ....... Quick Launcher
   resources/ ................ Icons and Images
   users.db .................. User Database
-  settings.db ............... Application Settings
-  admin_settings.db ......... Admin Configuration
+  settings.db ............... Application Settings & Currencies
   qif_patterns.db ........... Import Patterns
   RELEASE_NOTES_v3.32.0.md .. Full Release Notes
 

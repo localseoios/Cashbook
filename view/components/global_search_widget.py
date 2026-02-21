@@ -83,7 +83,9 @@ class GlobalSearchWidget(ttk.Frame):
             bootstyle="secondary-outline"
         )
         clear_btn.pack(side="right", padx=(5, 0))
-        ToolTip(clear_btn, "Clear search")
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_show_tooltips():
+            ToolTip(clear_btn, "Clear search")
 
         # Search suggestions dropdown (initially hidden)
         self.suggestions_frame = ttk.Frame(search_frame)

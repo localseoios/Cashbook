@@ -16,6 +16,7 @@ from typing import Dict, Any, Optional
 
 from utils.cloud_storage import CloudStorageManager
 from model.share_history import ShareHistory
+from model.application_settings import SettingsManager
 
 
 class ShareFrame(ttk.Frame):
@@ -178,6 +179,7 @@ class ShareFrame(ttk.Frame):
         provider_selection_frame = ttk.Frame(provider_frame)
         provider_selection_frame.grid(row=0, column=0, columnspan=3, sticky="w")
 
+        _show_provider_tips = SettingsManager().should_show_tooltips()
         for i, (text, value, desc) in enumerate(providers):
             radio = ttk.Radiobutton(
                 provider_selection_frame,
@@ -187,7 +189,8 @@ class ShareFrame(ttk.Frame):
                 command=self.on_provider_changed
             )
             radio.grid(row=0, column=i, sticky="w", padx=(0, 25))
-            ToolTip(radio, text=desc)
+            if _show_provider_tips:
+                ToolTip(radio, text=desc)
 
         # Connection status row
         status_row = ttk.Frame(provider_frame)
@@ -315,7 +318,9 @@ class ShareFrame(ttk.Frame):
             value="cbx"
         )
         cbx_radio.pack(side="left", padx=(20, 0))
-        ToolTip(cbx_radio, text="Native Cashbook format with full data integrity")
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(cbx_radio, text="Native Cashbook format with full data integrity")
 
         zip_radio = ttk.Radiobutton(
             format_frame,
@@ -324,7 +329,8 @@ class ShareFrame(ttk.Frame):
             value="zip"
         )
         zip_radio.pack(side="left", padx=(20, 0))
-        ToolTip(zip_radio, text="Compressed archive format")
+        if _show_tips:
+            ToolTip(zip_radio, text="Compressed archive format")
 
         # Export button
         export_button = ttk.Button(

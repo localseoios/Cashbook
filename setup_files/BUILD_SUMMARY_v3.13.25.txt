@@ -97,8 +97,7 @@ Data:
 
 Databases:
   - users.db (User accounts database)
-  - settings.db (Application settings)
-  - admin_settings.db (Admin settings)
+  - settings.db (Application settings and currencies)
   - qif_patterns.db (QIF parsing patterns)
 
 ================================================================================

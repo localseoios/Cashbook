@@ -484,7 +484,8 @@ class JournalEntryListFrame(ResponsiveFrame):
             entry_number = self.journal_tree.item(item)['values'][0]
             
             # Confirm deletion
-            if not messagebox.askyesno("Confirm Deletion", f"Are you sure you want to delete journal entry {entry_number}?\n\nThis action cannot be undone and will reverse all account balance changes."):
+            from model.application_settings import SettingsManager
+            if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion", f"Are you sure you want to delete journal entry {entry_number}?\n\nThis action cannot be undone and will reverse all account balance changes."):
                 return
             
             # Find the entry by entry number

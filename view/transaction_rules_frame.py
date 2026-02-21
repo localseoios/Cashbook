@@ -6,6 +6,7 @@ from ttkbootstrap.constants import *
 from model.category import Category
 from model.rules_engine import RulesEngine
 from model.transaction import TransactionManager
+from model.application_settings import SettingsManager
 
 
 class TransactionRulesFrame(ttk.Frame):
@@ -358,7 +359,8 @@ class TransactionRulesFrame(ttk.Frame):
             messagebox.showwarning("Warning", "Please select a rule to delete")
             return
 
-        if messagebox.askyesno("Confirm Delete", "Are you sure you want to delete this rule?"):
+        from model.application_settings import SettingsManager
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete", "Are you sure you want to delete this rule?"):
             try:
                 self.rules_engine.delete_rule(self.selected_rule_id)
                 self.load_rules()
@@ -803,7 +805,7 @@ class TransactionRulesFrame(ttk.Frame):
             rule_name = values[1]
 
             # Confirm deletion
-            if messagebox.askyesno("Confirm Delete", f"Are you sure you want to delete the rule '{rule_name}'?"):
+            if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete", f"Are you sure you want to delete the rule '{rule_name}'?"):
                 self.rules_engine.delete_rule(rule_id)
                 self.load_rules()
                 messagebox.showinfo("Success", "Rule deleted successfully")

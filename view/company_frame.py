@@ -13,6 +13,7 @@ from model.service_manager import setup_auto_categorization
 from view.components.date_picker import DatePicker
 from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedTour
 from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
+from model.application_settings import SettingsManager
 
 
 class CompanyFrame(ResponsiveFrame):
@@ -220,7 +221,8 @@ class CompanyFrame(ResponsiveFrame):
                 except Exception:
                     # Fallback to basic tooltip if help system fails
                     from ttkbootstrap.tooltip import ToolTip
-                    ToolTip(button, text=tooltip)
+                    if SettingsManager().should_show_tooltips():
+                        ToolTip(button, text=tooltip)
                 return button, button_frame
             else:
                 # Create text-style button (old style) - remove fixed width
@@ -236,7 +238,8 @@ class CompanyFrame(ResponsiveFrame):
                 except Exception:
                     # Fallback to basic tooltip if help system fails
                     from ttkbootstrap.tooltip import ToolTip
-                    ToolTip(button, text=tooltip)
+                    if SettingsManager().should_show_tooltips():
+                        ToolTip(button, text=tooltip)
                 return button, None
         except Exception as e:
             print(f"Error creating toolbar button {text}: {e}")
@@ -694,7 +697,6 @@ class CompanyFrame(ResponsiveFrame):
 
         # Get toolbar style setting
         try:
-            from model.application_settings import SettingsManager
             self.settings_manager = SettingsManager()
             self.toolbar_style = self.settings_manager.get_toolbar_style()
         except Exception as e:
@@ -715,7 +717,8 @@ class CompanyFrame(ResponsiveFrame):
                                    command=self.toggle_search_panel)
         search_button.image = search_icon  # Keep a reference to prevent garbage collection
         search_button.pack(side="left")
-        ToolTip(search_button, text="Search transactions")
+        if SettingsManager().should_show_tooltips():
+            ToolTip(search_button, text="Search transactions")
 
         # Create a frame for the filter button
         filter_frame = ttk.Frame(controls_frame, style="TFrame")
@@ -726,7 +729,8 @@ class CompanyFrame(ResponsiveFrame):
                                    command=self.toggle_filter_panel)
         filter_button.image = filter_icon  # Keep a reference to prevent garbage collection
         filter_button.pack(side="left")
-        ToolTip(filter_button, text="Filter transactions")
+        if SettingsManager().should_show_tooltips():
+            ToolTip(filter_button, text="Filter transactions")
 
         # Close company button
         close_button = ttk.Button(controls_frame, text="Close Company",
@@ -1468,6 +1472,9 @@ class CompanyFrame(ResponsiveFrame):
                 except Exception as e:
                     print(f"Error pre-loading split details: {e}")
 
+            # Hoist date format lookup outside the loop (avoid per-row DB query)
+            _display_date_fmt = SettingsManager().get_date_format()
+
             for i, transaction in enumerate(display_transactions):
                 # Determine transaction type
                 transaction_type = transaction.get('type', '')
@@ -1614,11 +1621,10 @@ class CompanyFrame(ResponsiveFrame):
                 else:
                     row_tag = f"{base_tag} {category_status}"
 
-                # Convert date for display (YYYY-MM-DD → DD/MM/YYYY)
+                # Convert date for display using admin date format setting
                 raw_date = transaction['date']
                 try:
-                    from datetime import datetime
-                    display_date = datetime.strptime(raw_date, '%Y-%m-%d').strftime('%d/%m/%Y')
+                    display_date = datetime.datetime.strptime(raw_date, '%Y-%m-%d').strftime(_display_date_fmt)
                 except Exception:
                     display_date = raw_date
 
@@ -1886,7 +1892,8 @@ class CompanyFrame(ResponsiveFrame):
                 0,
                 10))
 
-        type_var = tk.StringVar(value="expense")
+        _default_txn_type = SettingsManager().get_default_transaction_type().lower()
+        type_var = tk.StringVar(value=_default_txn_type if _default_txn_type else "expense")
         type_combobox = ttk.Combobox(frame, textvariable=type_var, width=20, state="readonly")
 
         # Common transaction types including QIF L field values
@@ -3140,7 +3147,8 @@ class CompanyFrame(ResponsiveFrame):
             review_tree.pack(side="left", fill="both", expand=True)
             scrollbar.pack(side="right", fill="y")
 
-            # Populate rows
+            # Populate rows — hoist format outside loop
+            _disp_fmt = SettingsManager().get_date_format()
             for t in transactions:
                 tid = t.get('id', '')
                 raw_date = t.get('date', '')
@@ -3152,7 +3160,7 @@ class CompanyFrame(ResponsiveFrame):
                             try:
                                 parsed = dt.strptime(
                                     str(raw_date).split(' ')[0] if ' ' in str(raw_date) else str(raw_date), fmt)
-                                date_str = parsed.strftime("%d/%m/%Y")
+                                date_str = parsed.strftime(_disp_fmt)
                                 break
                             except ValueError:
                                 continue
@@ -3858,7 +3866,7 @@ class CompanyFrame(ResponsiveFrame):
 
             message += "\n\nThis action cannot be undone."
 
-            if not messagebox.askyesno("Confirm Bulk Deletion", message):
+            if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Bulk Deletion", message):
                 return
 
             # Delete transactions

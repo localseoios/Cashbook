@@ -247,7 +247,8 @@ class CategoryManagementFrame(ResponsiveFrame):
                 return
 
             # Confirm deletion
-            if not messagebox.askyesno("Confirm", f"Are you sure you want to delete category '{category_name}'?"):
+            from model.application_settings import SettingsManager
+            if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm", f"Are you sure you want to delete category '{category_name}'?"):
                 return
 
             # Delete category

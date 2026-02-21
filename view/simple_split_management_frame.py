@@ -313,9 +313,10 @@ class SimpleSplitManagementFrame(ttk.Frame):
         if item_id.startswith("S"):
             split_id = item_id[1:].split(".")[0]
             
-            result = messagebox.askyesno("Confirm Delete", 
+            from model.application_settings import SettingsManager
+            result = not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete",
                                        f"Are you sure you want to delete Split Transaction {split_id}?\n\nThis action cannot be undone.")
-            
+
             if result:
                 try:
                     # Delete the split transaction

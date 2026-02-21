@@ -54,8 +54,7 @@ class SearchResultsManager(ttk.Frame):
             state="disabled"
         )
         self.export_btn.pack(side="left", padx=2)
-        ToolTip(self.export_btn, "Export search results to CSV")
-        
+
         self.clear_btn = ttk.Button(
             actions_frame,
             text="🗑️ Clear",
@@ -64,7 +63,11 @@ class SearchResultsManager(ttk.Frame):
             state="disabled"
         )
         self.clear_btn.pack(side="left", padx=2)
-        ToolTip(self.clear_btn, "Clear search results")
+
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_show_tooltips():
+            ToolTip(self.export_btn, "Export search results to CSV")
+            ToolTip(self.clear_btn, "Clear search results")
         
         # Search summary frame
         self.summary_frame = ttk.Labelframe(self, text="Search Summary", padding=5)
@@ -189,8 +192,7 @@ class SearchResultsManager(ttk.Frame):
             state="disabled"
         )
         self.view_btn.pack(side="left", padx=2)
-        ToolTip(self.view_btn, "View the selected item in its original context")
-        
+
         self.edit_btn = ttk.Button(
             buttons_frame,
             text="Edit",
@@ -199,8 +201,7 @@ class SearchResultsManager(ttk.Frame):
             state="disabled"
         )
         self.edit_btn.pack(side="left", padx=2)
-        ToolTip(self.edit_btn, "Edit the selected item")
-        
+
         self.copy_btn = ttk.Button(
             buttons_frame,
             text="Copy",
@@ -209,8 +210,7 @@ class SearchResultsManager(ttk.Frame):
             state="disabled"
         )
         self.copy_btn.pack(side="left", padx=2)
-        ToolTip(self.copy_btn, "Copy result details to clipboard")
-        
+
         self.bookmark_btn = ttk.Button(
             buttons_frame,
             text="Bookmark",
@@ -219,7 +219,13 @@ class SearchResultsManager(ttk.Frame):
             state="disabled"
         )
         self.bookmark_btn.pack(side="left", padx=2)
-        ToolTip(self.bookmark_btn, "Bookmark this result for quick access")
+
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_show_tooltips():
+            ToolTip(self.view_btn, "View the selected item in its original context")
+            ToolTip(self.edit_btn, "Edit the selected item")
+            ToolTip(self.copy_btn, "Copy result details to clipboard")
+            ToolTip(self.bookmark_btn, "Bookmark this result for quick access")
     
     def display_results(self, results: List[SearchResult], search_query: str = "", criteria: Dict[str, Any] = None):
         """Display search results with highlighting"""

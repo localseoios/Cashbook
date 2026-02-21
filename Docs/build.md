@@ -39,8 +39,6 @@ Copy-Item -Recurse archived_companies exe_dist\
 Copy-Item -Recurse data exe_dist\
 Copy-Item users.db exe_dist\
 Copy-Item settings.db exe_dist\
-Copy-Item admin_settings.db exe_dist\
-Copy-Item admin_settings.json exe_dist\
 Copy-Item app_settings.json exe_dist\
 Copy-Item cloud_settings.json exe_dist\
 Copy-Item display_settings.json exe_dist\

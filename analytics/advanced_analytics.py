@@ -60,7 +60,16 @@ class AdvancedAnalytics:
             today = datetime.now().date()
             this_month_start = today.replace(day=1)
             last_month_start = (this_month_start - timedelta(days=1)).replace(day=1)
-            this_year_start = today.replace(month=1, day=1)
+            # Use fiscal year start from admin settings
+            try:
+                from model.application_settings import SettingsManager
+                _fy = SettingsManager().get_fiscal_year_start()  # e.g. "04-01"
+                _fy_month, _fy_day = int(_fy.split('-')[0]), int(_fy.split('-')[1])
+                this_year_start = today.replace(month=_fy_month, day=_fy_day)
+                if this_year_start > today:
+                    this_year_start = this_year_start.replace(year=today.year - 1)
+            except Exception:
+                this_year_start = today.replace(month=1, day=1)
             
             # Get transaction data
             transactions = self.tm.get_all_transactions()

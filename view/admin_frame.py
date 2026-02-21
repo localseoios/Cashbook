@@ -10,6 +10,7 @@ import shutil
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from ttkbootstrap.tooltip import ToolTip
+from model.application_settings import SettingsManager
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -53,7 +54,7 @@ class AdminFrame(ResponsiveFrame):
         self.initialize_category_system()
 
         # Show loading state and load data
-        self._loading_label = ttk.Label(self, text="Loading...", font=("TkDefaultFont", 10), foreground="#666666")
+        self._loading_label = ttk.Label(self, text="Loading...", font=("TkDefaultFont", 10), bootstyle="secondary")
         self._loading_label.place(relx=0.5, rely=0.5, anchor="center")
         self.after_idle(self._load_and_show)
 
@@ -93,7 +94,7 @@ class AdminFrame(ResponsiveFrame):
         # General settings
         self.autosave_var = tk.StringVar(value="5 minutes")
         self.retention_var = tk.StringVar(value="30 days")
-        self.currency_var = tk.StringVar(value="USD")
+        self.currency_var = tk.StringVar(value="NZD")
         self.date_format_var = tk.StringVar(value="DD/MM/YYYY")
         self.auto_save_var = tk.BooleanVar(value=True)
         self.confirm_delete_var = tk.BooleanVar(value=True)
@@ -323,59 +324,91 @@ class AdminFrame(ResponsiveFrame):
 
         except Exception as e:
             print(f"Error getting currency for {company_name}: {e}")
-            return "USD"
+            return "NZD"
+
+    def _is_dark_theme(self):
+        """Check if the current ttkbootstrap theme is a dark theme"""
+        try:
+            style = ttk.Style()
+            theme_name = style.theme_use()
+            # ttkbootstrap dark themes
+            dark_themes = {'darkly', 'superhero', 'solar', 'cyborg', 'vapor'}
+            return theme_name.lower() in dark_themes
+        except Exception:
+            return False
+
+    def _get_theme_colors(self):
+        """Get theme-aware colors for the admin interface"""
+        if self._is_dark_theme():
+            return {
+                'primary': '#2E7D32',
+                'surface': '#2b3035',
+                'card': '#343a40',
+                'border': '#495057',
+                'text': '#e9ecef',
+                'text_secondary': '#adb5bd',
+                'text_muted': '#8a9199',
+                'canvas_bg': '#212529',
+                'text_bg': '#2b3035',
+            }
+        else:
+            return {
+                'primary': '#2E7D32',
+                'surface': '#FAFAFA',
+                'card': '#FFFFFF',
+                'border': '#E0E0E0',
+                'text': '#1A1A1A',
+                'text_secondary': '#424242',
+                'text_muted': '#666666',
+                'canvas_bg': '#FAFAFA',
+                'text_bg': '#f8f9fa',
+            }
 
     def configure_styles(self):
-        """Configure professional styles for the admin interface"""
+        """Configure professional styles for the admin interface (theme-aware)"""
         style = ttk.Style()
-
-        # Professional color scheme
-        primary_color = "#2E7D32"    # Green
-        secondary_color = "#1976D2"  # Blue
-        accent_color = "#F57C00"     # Orange
-        surface_color = "#FAFAFA"    # Light gray
-        card_color = "#FFFFFF"       # White
+        colors = self._get_theme_colors()
 
         # Modern sidebar style
         style.configure("Sidebar.TFrame",
-                        background="#F5F5F5",
+                        background=colors['surface'],
                         relief="flat",
                         borderwidth=0)
 
         # Modern card style
         style.configure("AdminCard.TFrame",
-                        background=card_color,
+                        background=colors['card'],
                         relief="solid",
                         borderwidth=1,
-                        bordercolor="#E0E0E0",
+                        bordercolor=colors['border'],
                         padding=10)
 
         # Card frame style for better visibility
         style.configure("Card.TFrame",
-                        background=card_color,
+                        background=colors['card'],
                         relief="solid",
                         borderwidth=1,
-                        bordercolor="#E0E0E0",
+                        bordercolor=colors['border'],
                         padding=10)
 
         # Navigation button styles
         style.configure("NavButton.TButton",
-                        background=surface_color,
-                        foreground="#424242",
+                        background=colors['surface'],
+                        foreground=colors['text_secondary'],
                         borderwidth=0,
                         focuscolor="none",
                         padding=(15, 12),
                         anchor="w")
 
         style.map("NavButton.TButton",
-                  background=[('active', primary_color),
-                              ('pressed', primary_color)],
+                  background=[('active', colors['primary']),
+                              ('pressed', colors['primary'])],
                   foreground=[('active', 'white'),
                               ('pressed', 'white')])
 
         # Active nav button style
         style.configure("ActiveNav.TButton",
-                        background=primary_color,
+                        background=colors['primary'],
                         foreground="white",
                         borderwidth=0,
                         focuscolor="none",
@@ -390,12 +423,12 @@ class AdminFrame(ResponsiveFrame):
         # Header label style
         style.configure("Header.TLabel",
                         font=("TkDefaultFont", 16, "bold"),
-                        foreground="#1A1A1A")
+                        foreground=colors['text'])
 
         # Subtitle label style
         style.configure("Subtitle.TLabel",
                         font=("TkDefaultFont", 10),
-                        foreground="#666666")
+                        foreground=colors['text_muted'])
 
     def create_modern_sidebar(self, parent):
         """Create modern sidebar with professional navigation"""
@@ -414,7 +447,7 @@ class AdminFrame(ResponsiveFrame):
         # App title with professional styling
         app_title = ttk.Label(brand_frame, text="Cashbook Admin",
                               font=("TkDefaultFont", 18, "bold"),
-                              foreground="#2E7D32")
+                              bootstyle="success")
         app_title.pack()
 
         # User welcome with better styling
@@ -435,7 +468,7 @@ class AdminFrame(ResponsiveFrame):
         # Navigation header
         nav_header = ttk.Label(nav_frame, text="NAVIGATION",
                                font=("TkDefaultFont", 9, "bold"),
-                               foreground="#666666")
+                               bootstyle="secondary")
         nav_header.pack(anchor="w", pady=(0, 15))
 
         # Main navigation sections with text-based icons (cross-platform)
@@ -490,7 +523,7 @@ class AdminFrame(ResponsiveFrame):
 
         stats_header = ttk.Label(stats_frame, text="SYSTEM STATUS",
                                  font=("TkDefaultFont", 9, "bold"),
-                                 foreground="#666666")
+                                 bootstyle="secondary")
         stats_header.pack(anchor="w", pady=(0, 10))
 
         # Stats with better formatting
@@ -550,7 +583,8 @@ class AdminFrame(ResponsiveFrame):
         btn.pack(fill="x", pady=1)
 
         # Add tooltip
-        ToolTip(btn, text=tooltip)
+        if SettingsManager().should_show_tooltips():
+            ToolTip(btn, text=tooltip)
 
         # Store button reference
         self.nav_buttons[section_id] = btn
@@ -592,7 +626,8 @@ class AdminFrame(ResponsiveFrame):
     def create_scrollable_content(self, parent):
         """Create responsive scrollable content area"""
         # Canvas for scrolling with professional styling
-        self.content_canvas = tk.Canvas(parent, highlightthickness=0, bg="#FAFAFA")
+        colors = self._get_theme_colors()
+        self.content_canvas = tk.Canvas(parent, highlightthickness=0, bg=colors['canvas_bg'])
         content_scrollbar = ttk.Scrollbar(parent, orient="vertical",
                                           command=self.content_canvas.yview)
         self.content_frame = ttk.Frame(self.content_canvas)
@@ -718,7 +753,7 @@ class AdminFrame(ResponsiveFrame):
                     self.content_frame,
                     text="Loading...",
                     font=("TkDefaultFont", 10),
-                    foreground="#666666",
+                    bootstyle="secondary",
                 )
                 loading_lbl.pack(pady=20)
                 self.content_frame.update_idletasks()
@@ -983,7 +1018,8 @@ class AdminFrame(ResponsiveFrame):
         desc_label.pack(pady=(0, 10))
 
         # Add hover effect
-        ToolTip(action_btn, text=description)
+        if SettingsManager().should_show_tooltips():
+            ToolTip(action_btn, text=description)
 
     def create_recent_activity_section(self):
         """Create recent activity monitoring"""
@@ -1015,9 +1051,11 @@ class AdminFrame(ResponsiveFrame):
         text_frame.pack(fill="both", expand=True)
 
         # Activity display
+        colors = self._get_theme_colors()
         self.activity_text = tk.Text(text_frame, height=8, wrap=tk.WORD,
                                      font=("TkDefaultFont", 10), state=tk.DISABLED,
-                                     bg="#f8f9fa", relief="flat")
+                                     bg=colors['text_bg'], fg=colors['text'],
+                                     relief="flat")
 
         # Scrollbar for activity
         activity_scroll = ttk.Scrollbar(text_frame, orient="vertical",
@@ -1201,7 +1239,7 @@ class AdminFrame(ResponsiveFrame):
         # Instructions for users
         instructions = ttk.Label(list_frame,
                                  text="Double-click on a user to edit - Right-click for more options",
-                                 font=("TkDefaultFont", 9), foreground="#666666",
+                                 font=("TkDefaultFont", 9), bootstyle="secondary",
                                  wraplength=800)
         instructions.pack(pady=(0, 10), anchor="w")
 
@@ -1630,7 +1668,7 @@ class AdminFrame(ResponsiveFrame):
 
         if not users:
             no_results = ttk.Label(self.user_frame, text="No users match the search.",
-                                   font=("TkDefaultFont", 10), foreground="#666666")
+                                   font=("TkDefaultFont", 10), bootstyle="secondary")
             no_results.grid(row=0, column=0, pady=20)
 
     def _get_user_status_label(self, user_data):
@@ -1730,7 +1768,8 @@ class AdminFrame(ResponsiveFrame):
 
     def delete_user_by_name(self, username):
         """Delete user by username"""
-        if messagebox.askyesno("Confirm Deletion",
+
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete user '{username}'?\n\nThis action cannot be undone."):
             try:
                 # Find user ID by username
@@ -1787,9 +1826,10 @@ class AdminFrame(ResponsiveFrame):
             return
 
         # Validate: minimum length
-        if len(new_password) < 8:
+        _min_pw_len = SettingsManager().get_password_min_length()
+        if len(new_password) < _min_pw_len:
             messagebox.showerror("Password Too Short",
-                                 f"Password must be at least 8 characters long.\n"
+                                 f"Password must be at least {_min_pw_len} characters long.\n"
                                  f"You entered {len(new_password)} character(s).")
             return
 
@@ -1921,7 +1961,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#374151").pack(
+            bootstyle="secondary").pack(
             side="left",
             padx=(
                 8,
@@ -1933,7 +1973,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#1f2937").pack(
+            bootstyle="info").pack(
             side="left",
             padx=(
                 5,
@@ -1950,7 +1990,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 8,
@@ -1962,7 +2002,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 5,
@@ -1979,7 +2019,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 8,
@@ -1991,7 +2031,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 5,
@@ -2021,7 +2061,7 @@ class AdminFrame(ResponsiveFrame):
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
-        search_entry.configure(foreground="#9ca3af")
+        search_entry.configure(foreground="gray")
 
         # Controls on the right
         controls_frame = ttk.Frame(search_frame)
@@ -2057,7 +2097,7 @@ class AdminFrame(ResponsiveFrame):
         list_container.pack(fill="both", expand=True, padx=5, pady=(0, 5))
 
         # Canvas setup - this will now have maximum possible height
-        self.company_canvas = tk.Canvas(list_container, highlightthickness=0, background="#ffffff")
+        self.company_canvas = tk.Canvas(list_container, highlightthickness=0, background=self._get_theme_colors()['card'])
         scrollbar = ttk.Scrollbar(list_container, orient="vertical", command=self.company_canvas.yview)
         self.company_canvas.configure(yscrollcommand=scrollbar.set)
 
@@ -2088,7 +2128,7 @@ class AdminFrame(ResponsiveFrame):
         if not hasattr(self, 'page_info_var'):
             self.page_info_var = tk.StringVar(value="Showing 0 companies")
 
-        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), foreground="#6b7280").pack()
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), bootstyle="secondary").pack()
 
         # Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
@@ -2154,7 +2194,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#374151").pack(
+            bootstyle="secondary").pack(
             side="left",
             padx=(
                 8,
@@ -2166,7 +2206,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#1f2937").pack(
+            bootstyle="info").pack(
             side="left",
             padx=(
                 5,
@@ -2183,7 +2223,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 8,
@@ -2195,7 +2235,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 5,
@@ -2212,7 +2252,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 8,
@@ -2224,7 +2264,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 5,
@@ -2256,7 +2296,7 @@ class AdminFrame(ResponsiveFrame):
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
-        search_entry.configure(foreground="#9ca3af")
+        search_entry.configure(foreground="gray")
 
         # Right side - Controls
         controls_frame = ttk.Frame(search_frame)
@@ -2289,7 +2329,7 @@ class AdminFrame(ResponsiveFrame):
     def setup_company_canvas(self, parent):
         """Setup the scrollable canvas for company list - this is the critical part"""
         # Create canvas that fills ALL the available space in the parent
-        self.company_canvas = tk.Canvas(parent, highlightthickness=0, background="#ffffff")
+        self.company_canvas = tk.Canvas(parent, highlightthickness=0, background=self._get_theme_colors()['card'])
 
         # Scrollbar
         scrollbar = ttk.Scrollbar(parent, orient="vertical", command=self.company_canvas.yview)
@@ -2323,7 +2363,7 @@ class AdminFrame(ResponsiveFrame):
         if not hasattr(self, 'page_info_var'):
             self.page_info_var = tk.StringVar(value="Showing 0 companies")
 
-        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), foreground="#6b7280").pack()
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), bootstyle="secondary").pack()
 
         # Right side - Navigation
         nav_frame = ttk.Frame(pagination_frame)
@@ -2412,7 +2452,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#374151").pack(
+            bootstyle="secondary").pack(
             side="left",
             padx=(
                 8,
@@ -2424,7 +2464,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#1f2937").pack(
+            bootstyle="info").pack(
             side="left",
             padx=(
                 5,
@@ -2442,7 +2482,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 8,
@@ -2454,7 +2494,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 5,
@@ -2472,7 +2512,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 8,
@@ -2484,7 +2524,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 5,
@@ -2519,7 +2559,7 @@ class AdminFrame(ResponsiveFrame):
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
-        search_entry.configure(foreground="#9ca3af")
+        search_entry.configure(foreground="gray")
 
         # Right side - Sort and view options
         controls_frame = ttk.Frame(search_frame)
@@ -2563,7 +2603,7 @@ class AdminFrame(ResponsiveFrame):
         info_frame.pack(side="left")
 
         self.page_info_var = tk.StringVar(value="Showing 0 companies")
-        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), foreground="#6b7280").pack()
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), bootstyle="secondary").pack()
 
         # Right side - Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
@@ -2639,7 +2679,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#374151").pack(
+            bootstyle="secondary").pack(
             side="left",
             padx=(
                 8,
@@ -2651,7 +2691,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#1f2937").pack(
+            bootstyle="info").pack(
             side="left",
             padx=(
                 5,
@@ -2669,7 +2709,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 8,
@@ -2681,7 +2721,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 5,
@@ -2699,7 +2739,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 8,
@@ -2711,7 +2751,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 5,
@@ -2746,7 +2786,7 @@ class AdminFrame(ResponsiveFrame):
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
-        search_entry.configure(foreground="#9ca3af")
+        search_entry.configure(foreground="gray")
 
         # Right side - Sort and view options
         controls_frame = ttk.Frame(search_frame)
@@ -2794,7 +2834,7 @@ class AdminFrame(ResponsiveFrame):
         self.company_canvas = tk.Canvas(
             container_frame,
             highlightthickness=0,
-            background="#ffffff"
+            background=self._get_theme_colors()['card']
         )
 
         # Scrollbar
@@ -2827,7 +2867,7 @@ class AdminFrame(ResponsiveFrame):
         info_frame.pack(side="left")
 
         self.page_info_var = tk.StringVar(value="Showing 0 companies")
-        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), foreground="#6b7280").pack()
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), bootstyle="secondary").pack()
 
         # Right side - Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
@@ -2991,7 +3031,7 @@ class AdminFrame(ResponsiveFrame):
                 'transaction_count': 0,
                 'account_count': 0,
                 'total_balance': 0.0,
-                'currency': 'USD'
+                'currency': 'NZD'
             }
 
             # Connect to company database for metadata
@@ -3009,7 +3049,7 @@ class AdminFrame(ResponsiveFrame):
             # Update metadata
             metadata['last_accessed'] = db_metadata.get('last_accessed', metadata['last_accessed'])
             metadata['created_date'] = db_metadata.get('created_date', metadata['created_date'])
-            metadata['currency'] = db_metadata.get('currency_code', 'USD')
+            metadata['currency'] = db_metadata.get('currency_code', 'NZD')
 
             # Get transaction count
             cursor.execute("SELECT COUNT(*) FROM transactions")
@@ -3190,14 +3230,14 @@ class AdminFrame(ResponsiveFrame):
         entry = event.widget
         if entry.get() == "Search companies by name, IRD, or description...":
             entry.delete(0, tk.END)
-            entry.configure(foreground="#000000")
+            entry.configure(foreground="")
 
     def restore_search_placeholder(self, event):
         """Restore search placeholder on focus out if empty"""
         entry = event.widget
         if not entry.get().strip():
             entry.insert(0, "Search companies by name, IRD, or description...")
-            entry.configure(foreground="#9ca3af")
+            entry.configure(foreground="gray")
 
     # Pagination methods
     def go_to_first_page(self):
@@ -3305,7 +3345,7 @@ class AdminFrame(ResponsiveFrame):
             left_frame,
             text=f"{company_number}.",
             font=("TkDefaultFont", 11, "bold"),
-            foreground="#6b7280",
+            bootstyle="secondary",
             width=4
         )
         number_label.pack(side="left", padx=(0, 8))
@@ -3315,7 +3355,7 @@ class AdminFrame(ResponsiveFrame):
             left_frame,
             text=company['name'],
             font=("TkDefaultFont", 11),
-            foreground="#1f2937"
+            bootstyle="info"
         )
         name_label.pack(side="left", anchor="w")
 
@@ -3369,7 +3409,7 @@ class AdminFrame(ResponsiveFrame):
             line_frame,
             text=text,
             font=("TkDefaultFont", 11),
-            foreground="#374151"
+            bootstyle="secondary"
         )
         name_label.pack(side="left", anchor="w")
 
@@ -3536,7 +3576,7 @@ class AdminFrame(ResponsiveFrame):
             loading_frame,
             text=message,
             font=("TkDefaultFont", 12),
-            foreground="#6b7280"
+            bootstyle="secondary"
         ).pack(pady=(10, 0))
 
     def hide_loading_indicator(self):
@@ -3596,7 +3636,7 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text=title,
             font=("TkDefaultFont", 16, "bold"),
-            foreground="#374151"
+            bootstyle="secondary"
         ).pack(pady=(10, 5))
 
         # Message
@@ -3604,7 +3644,7 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text=message,
             font=("TkDefaultFont", 11),
-            foreground="#6b7280",
+            bootstyle="secondary",
             wraplength=400,
             justify="center"
         ).pack()
@@ -3636,7 +3676,7 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text="Error Loading Companies",
             font=("TkDefaultFont", 16, "bold"),
-            foreground="#dc2626"
+            bootstyle="danger"
         ).pack(pady=(10, 5))
 
         # Error details
@@ -3644,7 +3684,7 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text=message,
             font=("TkDefaultFont", 11),
-            foreground="#6b7280",
+            bootstyle="secondary",
             wraplength=400
         ).pack()
 
@@ -3727,7 +3767,7 @@ class AdminFrame(ResponsiveFrame):
         list_container.pack(fill="both", expand=True, padx=20, pady=(0, 20))
 
         # Create scrollable area
-        canvas = tk.Canvas(list_container, highlightthickness=0, bg="#ffffff")
+        canvas = tk.Canvas(list_container, highlightthickness=0, bg=self._get_theme_colors()['card'])
         scrollbar = ttk.Scrollbar(list_container, orient="vertical", command=canvas.yview)
         self.company_list_frame = ttk.Frame(canvas)
 
@@ -3863,7 +3903,7 @@ class AdminFrame(ResponsiveFrame):
             header_frame,
             text=count_text,
             font=("TkDefaultFont", 12, "bold"),
-            foreground="#374151"
+            bootstyle="secondary"
         )
         count_label.pack(side="left")
 
@@ -3886,7 +3926,7 @@ class AdminFrame(ResponsiveFrame):
             content,
             text=company['name'],
             font=("TkDefaultFont", 13, "bold"),
-            foreground="#111827"
+            bootstyle="info"
         )
         name_label.pack(side="left")
 
@@ -3895,7 +3935,7 @@ class AdminFrame(ResponsiveFrame):
             content,
             text=f"IRD: {company['ird_no']}",
             font=("TkDefaultFont", 11),
-            foreground="#6b7280"
+            bootstyle="secondary"
         )
         ird_label.pack(side="right")
 
@@ -3972,14 +4012,14 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text="No companies found",
             font=("TkDefaultFont", 16, "bold"),
-            foreground="#374151"
+            bootstyle="secondary"
         ).pack()
 
         ttk.Label(
             center_frame,
             text="Create companies in Company Management to see them here",
             font=("TkDefaultFont", 10),
-            foreground="#6b7280"
+            bootstyle="secondary"
         ).pack(pady=(10, 0))
 
     def show_company_list_error(self, error_message):
@@ -4003,14 +4043,14 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text="Error loading companies",
             font=("TkDefaultFont", 16, "bold"),
-            foreground="#dc2626"
+            bootstyle="danger"
         ).pack()
 
         ttk.Label(
             center_frame,
             text=error_message,
             font=("TkDefaultFont", 10),
-            foreground="#6b7280"
+            bootstyle="secondary"
         ).pack(pady=(10, 0))
 
     def create_category_management_section(self):
@@ -4021,7 +4061,7 @@ class AdminFrame(ResponsiveFrame):
         # Category management description
         desc_label = ttk.Label(category_frame,
                                text="Manage company categories to organize your companies by type or industry.",
-                               font=("TkDefaultFont", 10), foreground="#666666")
+                               font=("TkDefaultFont", 10), bootstyle="secondary")
         desc_label.pack(anchor="w", pady=(0, 10))
 
         # Category management button
@@ -4146,7 +4186,7 @@ class AdminFrame(ResponsiveFrame):
         # Instructions for companies
         instructions = ttk.Label(list_frame,
                                  text="Double-click on a company to open dashboard - Right-click for more options",
-                                 font=("TkDefaultFont", 9), foreground="#666666",
+                                 font=("TkDefaultFont", 9), bootstyle="secondary",
                                  wraplength=800)
         instructions.pack(pady=(0, 10), anchor="w")
 
@@ -4341,7 +4381,7 @@ class AdminFrame(ResponsiveFrame):
 
             if not valid_companies:
                 no_results = ttk.Label(self.company_frame, text="No companies match the search.",
-                                       font=("TkDefaultFont", 10), foreground="#666666")
+                                       font=("TkDefaultFont", 10), bootstyle="secondary")
                 no_results.grid(row=0, column=0, pady=20)
 
         except Exception as e:
@@ -4438,7 +4478,7 @@ class AdminFrame(ResponsiveFrame):
 
         # Created date
         created_label = ttk.Label(info_frame, text=f"Created: {created_date}",
-                                  font=("TkDefaultFont", 9), foreground="#666666", style=label_style)
+                                  font=("TkDefaultFont", 9), style=label_style)
         created_label.pack(anchor="w")
 
         # Statistics
@@ -4601,9 +4641,12 @@ class AdminFrame(ResponsiveFrame):
             return None
 
     def get_subtle_category_color(self, category_info):
-        """Convert category color to a subtle background shade"""
+        """Convert category color to a subtle background shade (theme-aware)"""
+        is_dark = self._is_dark_theme()
+        default_color = self._get_theme_colors()['card']
+
         if not category_info:
-            return "#f8f9fa"  # Default light gray
+            return default_color
 
         try:
             # Get the category color
@@ -4617,16 +4660,21 @@ class AdminFrame(ResponsiveFrame):
             g = int(color[2:4], 16)
             b = int(color[4:6], 16)
 
-            # Create a very subtle tint by mixing with white (95% white, 5% color)
-            r = int(r * 0.05 + 255 * 0.95)
-            g = int(g * 0.05 + 255 * 0.95)
-            b = int(b * 0.05 + 255 * 0.95)
+            if is_dark:
+                # Dark theme: mix with dark background (90% dark, 10% color)
+                r = int(r * 0.10 + 52 * 0.90)
+                g = int(g * 0.10 + 58 * 0.90)
+                b = int(b * 0.10 + 64 * 0.90)
+            else:
+                # Light theme: mix with white (95% white, 5% color)
+                r = int(r * 0.05 + 255 * 0.95)
+                g = int(g * 0.05 + 255 * 0.95)
+                b = int(b * 0.05 + 255 * 0.95)
 
-            # Convert back to hex
             return f"#{r:02x}{g:02x}{b:02x}"
 
         except Exception:
-            return "#f8f9fa"  # Default light gray on error
+            return default_color
 
     def load_filter_options(self):
         """Load filter options for categories"""
@@ -4699,7 +4747,7 @@ class AdminFrame(ResponsiveFrame):
             # No results
             no_results_label = ttk.Label(self.company_frame,
                                          text="No companies match the current filters",
-                                         font=("TkDefaultFont", 12), foreground="#666666")
+                                         font=("TkDefaultFont", 12), bootstyle="secondary")
             no_results_label.pack(pady=50)
             return
 
@@ -4894,7 +4942,8 @@ class AdminFrame(ResponsiveFrame):
 
     def delete_company_by_name(self, company_name):
         """Delete company by name - removes both database file and registry entry"""
-        if messagebox.askyesno("Confirm Deletion",
+
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete company '{company_name}'?\n\n" +
                                "This will permanently delete all company data including:\n" +
                                "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
@@ -5107,7 +5156,7 @@ class AdminFrame(ResponsiveFrame):
             ttk.Label(content, text="Archive companies older than how many days?",
                       font=("TkDefaultFont", 11)).pack(pady=(0, 5))
             ttk.Label(content, text="(Companies not accessed for this period will be archived)",
-                      font=("TkDefaultFont", 9), foreground="#666666").pack(pady=(0, 15))
+                      font=("TkDefaultFont", 9), bootstyle="secondary").pack(pady=(0, 15))
 
             # Days input
             days_var = tk.StringVar(value="365")
@@ -5354,7 +5403,8 @@ class AdminFrame(ResponsiveFrame):
         company_name = item['values'][0]
 
         # Confirm deletion
-        if messagebox.askyesno("Confirm Deletion",
+
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Deletion",
                                f"Are you sure you want to delete company '{company_name}'?\n\n" +
                                "This will permanently delete all company data including:\n" +
                                "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
@@ -5469,14 +5519,54 @@ class AdminFrame(ResponsiveFrame):
         self.create_save_settings_button()
 
     def on_theme_changed(self, event=None):
-        """Handle theme change"""
+        """Handle theme change — reconfigure styles and refresh UI"""
         new_theme = self.theme_var.get()
         try:
-            # Apply the new theme
-            self.style.theme_use(new_theme)
-            messagebox.showinfo("Theme Changed", f"Theme changed to {new_theme}. Some changes may require restart.")
+            # Apply the new theme via the root window's style
+            self.winfo_toplevel().style.theme_use(new_theme)
+
+            # Reconfigure custom styles with theme-aware colors
+            self.configure_styles()
+
+            # Update canvas background
+            colors = self._get_theme_colors()
+            if hasattr(self, 'content_canvas') and self.content_canvas.winfo_exists():
+                self.content_canvas.configure(bg=colors['canvas_bg'])
+
+            # Rebuild the entire admin frame to apply new colors everywhere
+            self._rebuild_admin_ui()
+
+            messagebox.showinfo("Theme Changed", f"Theme changed to {new_theme}.")
         except Exception as e:
             messagebox.showerror("Theme Error", f"Failed to apply theme: {str(e)}")
+
+    def _rebuild_admin_ui(self):
+        """Rebuild the admin UI after a theme change to apply new colors"""
+        try:
+            # Destroy all children and rebuild
+            for widget in self.winfo_children():
+                widget.destroy()
+
+            # Reinitialize the layout
+            self.grid_rowconfigure(0, weight=1)
+            self.grid_columnconfigure(1, weight=1)
+
+            # Main layout
+            main_container = ttk.Frame(self)
+            main_container.grid(row=0, column=0, sticky="nsew", columnspan=2)
+            main_container.grid_rowconfigure(0, weight=1)
+            main_container.grid_columnconfigure(1, weight=1)
+
+            # Recreate sidebar and content area
+            self.create_modern_sidebar(main_container)
+            self.create_modern_content_area(main_container)
+
+            # Show the current section (or default to overview)
+            current = self.current_section
+            self.current_section = None  # Reset so show_section doesn't skip it
+            self.show_section(current or "overview")
+        except Exception as e:
+            print(f"Error rebuilding admin UI: {e}")
 
     def backup_now(self):
         """Perform immediate backup"""
@@ -5519,7 +5609,7 @@ class AdminFrame(ResponsiveFrame):
                     print(f"Failed to backup {db_file}: {e}")
 
             # Copy settings files
-            settings_files = ['admin_settings.json', 'app_settings.json', 'user_preferences.json']
+            settings_files = ['app_settings.json', 'user_preferences.json']
             for settings_file in settings_files:
                 if os.path.exists(settings_file):
                     try:
@@ -5567,7 +5657,7 @@ class AdminFrame(ResponsiveFrame):
                     restored += 1
 
             # Restore settings files
-            for settings_file in ['admin_settings.json', 'app_settings.json', 'user_preferences.json']:
+            for settings_file in ['app_settings.json', 'user_preferences.json']:
                 src = os.path.join(backup_path, settings_file)
                 if os.path.exists(src):
                     shutil.copy2(src, settings_file)
@@ -5941,7 +6031,6 @@ class AdminFrame(ResponsiveFrame):
                 if not (8 <= font_size_val <= 24):
                     raise ValueError("out of range")
             except (ValueError, TypeError):
-                from tkinter import messagebox
                 messagebox.showerror(
                     "Invalid Setting",
                     "Font size must be a number between 8 and 24."
@@ -5950,7 +6039,6 @@ class AdminFrame(ResponsiveFrame):
 
             session_timeout_str = self.session_timeout_var.get().strip()
             if not session_timeout_str:
-                from tkinter import messagebox
                 messagebox.showerror(
                     "Invalid Setting",
                     "Session timeout cannot be empty."
@@ -5960,7 +6048,6 @@ class AdminFrame(ResponsiveFrame):
             backup_location_str = self.backup_location_var.get().strip()
             invalid_chars = set('<>"|?*')
             if any(ch in invalid_chars for ch in backup_location_str):
-                from tkinter import messagebox
                 messagebox.showerror(
                     "Invalid Setting",
                     "Backup location contains invalid path characters: < > \" | ? *"
@@ -5972,7 +6059,7 @@ class AdminFrame(ResponsiveFrame):
                 # Application settings
                 'autosave_interval': self.autosave_var.get(),
                 'backup_retention': self.retention_var.get(),
-                'default_currency': self.currency_var.get(),
+                'base_currency': self.currency_var.get().split(' - ')[0].strip() or 'NZD',
                 'date_format': self.date_format_var.get(),
                 'auto_save': self.auto_save_var.get(),
                 'confirm_delete': self.confirm_delete_var.get(),
@@ -5982,10 +6069,9 @@ class AdminFrame(ResponsiveFrame):
                 'theme': self.theme_var.get(),
                 'font_size': self.font_size_var.get(),
                 'font_family': self.font_family_var.get(),
-                'display_tooltips': self.display_tooltips_var.get(),
                 'show_status_bar': self.show_status_bar_var.get(),
                 'animated_transitions': self.animated_transitions_var.get(),
-                'button_style': self.button_style_var.get(),
+                'toolbar_style': self.button_style_var.get(),
 
                 # Security settings
                 'session_timeout': self.session_timeout_var.get(),
@@ -6016,12 +6102,27 @@ class AdminFrame(ResponsiveFrame):
                 'deleted_account_recovery': self.deleted_account_recovery.get(),
 
                 # Additional settings
-                'show_tips': self.show_tips.get(),
+                # show_tips mapped to show_tooltips (already saved above)
                 'require_strong_passwords': self.require_strong_passwords.get(),
+
+                # Cloud settings
+                'cloud_provider': self.cloud_provider_var.get(),
+                'dropbox_key': self.dropbox_key_var.get(),
+                'dropbox_secret': self.dropbox_secret_var.get(),
+                'dropbox_token': self.dropbox_token_var.get(),
+                'google_client_id': self.google_client_id_var.get(),
+                'google_client_secret': self.google_client_secret_var.get(),
+                'google_creds': self.google_creds_var.get(),
+                'onedrive_client_id': self.onedrive_client_id_var.get(),
+                'onedrive_client_secret': self.onedrive_client_secret_var.get(),
+                'aws_access_key': self.aws_access_key_var.get(),
+                'aws_secret_key': self.aws_secret_key_var.get(),
+                'aws_bucket': self.aws_bucket_var.get(),
+                'aws_region': self.aws_region_var.get(),
             }
 
             # Save to settings.db database instead of JSON
-            from model.application_settings import SettingsManager
+    
             settings_manager = SettingsManager()
 
             # Save all settings to the database (booleans as lowercase strings)
@@ -6046,7 +6147,7 @@ class AdminFrame(ResponsiveFrame):
                 # Reset all variables to default values
                 self.autosave_var.set("5 minutes")
                 self.retention_var.set("30 days")
-                self.currency_var.set("USD")
+                self.currency_var.set("NZD")
                 self.date_format_var.set("DD/MM/YYYY")
                 self.auto_save_var.set(True)
                 self.confirm_delete_var.set(True)
@@ -6088,6 +6189,22 @@ class AdminFrame(ResponsiveFrame):
                 self.performance_monitoring.set(True)
                 self.auto_updates.set(True)
                 self.deleted_account_recovery.set(True)
+                self.show_tips.set(True)
+
+                # Cloud settings
+                self.cloud_provider_var.set("none")
+                self.dropbox_key_var.set("")
+                self.dropbox_secret_var.set("")
+                self.dropbox_token_var.set("")
+                self.google_client_id_var.set("")
+                self.google_client_secret_var.set("")
+                self.google_creds_var.set("")
+                self.onedrive_client_id_var.set("")
+                self.onedrive_client_secret_var.set("")
+                self.aws_access_key_var.set("")
+                self.aws_secret_key_var.set("")
+                self.aws_bucket_var.set("")
+                self.aws_region_var.set("us-east-1")
 
                 # Persist the reset to database
                 self.save_all_settings()
@@ -6098,7 +6215,7 @@ class AdminFrame(ResponsiveFrame):
     def load_saved_settings(self):
         """Load saved settings from settings.db database"""
         try:
-            from model.application_settings import SettingsManager
+    
             settings_manager = SettingsManager()
 
             # Load settings from database with fallback to defaults
@@ -6106,7 +6223,7 @@ class AdminFrame(ResponsiveFrame):
             # Apply loaded settings to variables using settings manager
             self.autosave_var.set(settings_manager.get('autosave_interval', '5 minutes'))
             self.retention_var.set(settings_manager.get('backup_retention', '30 days'))
-            self.currency_var.set(settings_manager.get('default_currency', 'USD'))
+            self.currency_var.set(settings_manager.get('base_currency', 'NZD'))
             self.date_format_var.set(settings_manager.get('date_format', 'DD/MM/YYYY'))
             self.theme_var.set(settings_manager.get('theme', 'litera'))
             self.font_size_var.set(settings_manager.get('font_size', '10'))
@@ -6114,10 +6231,10 @@ class AdminFrame(ResponsiveFrame):
             self.auto_save_var.set(settings_manager.get('auto_save', 'true') == 'true')
             self.confirm_delete_var.set(settings_manager.get('confirm_delete', 'true') == 'true')
             self.show_tooltips_var.set(settings_manager.get('show_tooltips', 'true') == 'true')
-            self.display_tooltips_var.set(settings_manager.get('display_tooltips', 'true') == 'true')
+            self.display_tooltips_var.set(settings_manager.get('show_tooltips', 'true') == 'true')
             self.show_status_bar_var.set(settings_manager.get('show_status_bar', 'true') == 'true')
             self.animated_transitions_var.set(settings_manager.get('animated_transitions', 'true') == 'true')
-            self.button_style_var.set(settings_manager.get('button_style', 'icon_text'))
+            self.button_style_var.set(settings_manager.get('toolbar_style', 'icon_text'))
             self.session_timeout_var.set(settings_manager.get('session_timeout', '30 minutes'))
             self.password_complexity_var.set(settings_manager.get('password_complexity', 'Medium'))
             self.enable_2fa.set(settings_manager.get('enable_2fa', 'false') == 'true')
@@ -6138,6 +6255,21 @@ class AdminFrame(ResponsiveFrame):
             self.deleted_account_recovery.set(settings_manager.get('deleted_account_recovery', 'true') == 'true')
             self.show_tips.set(settings_manager.get('show_tips', 'true') == 'true')
             self.require_strong_passwords.set(settings_manager.get('require_strong_passwords', 'true') == 'true')
+
+            # Cloud settings
+            self.cloud_provider_var.set(settings_manager.get('cloud_provider', 'none'))
+            self.dropbox_key_var.set(settings_manager.get('dropbox_key', ''))
+            self.dropbox_secret_var.set(settings_manager.get('dropbox_secret', ''))
+            self.dropbox_token_var.set(settings_manager.get('dropbox_token', ''))
+            self.google_client_id_var.set(settings_manager.get('google_client_id', ''))
+            self.google_client_secret_var.set(settings_manager.get('google_client_secret', ''))
+            self.google_creds_var.set(settings_manager.get('google_creds', ''))
+            self.onedrive_client_id_var.set(settings_manager.get('onedrive_client_id', ''))
+            self.onedrive_client_secret_var.set(settings_manager.get('onedrive_client_secret', ''))
+            self.aws_access_key_var.set(settings_manager.get('aws_access_key', ''))
+            self.aws_secret_key_var.set(settings_manager.get('aws_secret_key', ''))
+            self.aws_bucket_var.set(settings_manager.get('aws_bucket', ''))
+            self.aws_region_var.set(settings_manager.get('aws_region', 'us-east-1'))
 
         except Exception as e:
             print(f"Error loading settings from database: {e}")
@@ -6324,21 +6456,11 @@ class AdminFrame(ResponsiveFrame):
 
         # Currency status
         self.currency_status_label = ttk.Label(currency_section, text="Loading currency info...",
-                                               font=("TkDefaultFont", 9), foreground="#666666")
+                                               font=("TkDefaultFont", 9), bootstyle="secondary")
         self.currency_status_label.pack(anchor="w", pady=(5, 0))
 
         # Load currencies
         self.refresh_currency_list()
-
-        # Currency setting
-        currency_frame = ttk.Frame(regional_frame)
-        currency_frame.pack(fill="x", pady=2)
-
-        ttk.Label(currency_frame, text="Default Currency:").pack(side="left")
-        currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
-                                      values=["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "INR", "LKR", "CNY"],
-                                      state="readonly", width=15)
-        currency_combo.pack(side="right")
 
         # Date format setting
         date_frame = ttk.Frame(regional_frame)
@@ -6765,6 +6887,114 @@ class AdminFrame(ResponsiveFrame):
         # Show/hide configuration sections based on current provider
         self.update_cloud_config_visibility()
 
+    def create_dropbox_config(self, parent):
+        """Create Dropbox configuration section"""
+        self.dropbox_frame = ttk.Labelframe(parent, text="Dropbox Configuration", padding=10)
+        self.dropbox_frame.pack(fill="x", pady=(5, 0))
+
+        for label_text, var in [("App Key:", self.dropbox_key_var),
+                                ("App Secret:", self.dropbox_secret_var),
+                                ("Access Token:", self.dropbox_token_var)]:
+            row = ttk.Frame(self.dropbox_frame)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label_text, width=15).pack(side="left")
+            ttk.Entry(row, textvariable=var, show="*", width=40).pack(side="right", expand=True, fill="x")
+
+    def create_google_drive_config(self, parent):
+        """Create Google Drive configuration section"""
+        self.google_frame = ttk.Labelframe(parent, text="Google Drive Configuration", padding=10)
+        self.google_frame.pack(fill="x", pady=(5, 0))
+
+        for label_text, var in [("Client ID:", self.google_client_id_var),
+                                ("Client Secret:", self.google_client_secret_var),
+                                ("Credentials File:", self.google_creds_var)]:
+            row = ttk.Frame(self.google_frame)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label_text, width=15).pack(side="left")
+            ttk.Entry(row, textvariable=var, show="*" if "Secret" in label_text else "", width=40).pack(side="right", expand=True, fill="x")
+
+    def create_onedrive_config(self, parent):
+        """Create OneDrive configuration section"""
+        self.onedrive_frame = ttk.Labelframe(parent, text="OneDrive Configuration", padding=10)
+        self.onedrive_frame.pack(fill="x", pady=(5, 0))
+
+        for label_text, var in [("Client ID:", self.onedrive_client_id_var),
+                                ("Client Secret:", self.onedrive_client_secret_var)]:
+            row = ttk.Frame(self.onedrive_frame)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label_text, width=15).pack(side="left")
+            ttk.Entry(row, textvariable=var, show="*" if "Secret" in label_text else "", width=40).pack(side="right", expand=True, fill="x")
+
+    def create_aws_s3_config(self, parent):
+        """Create AWS S3 configuration section"""
+        self.aws_frame = ttk.Labelframe(parent, text="AWS S3 Configuration", padding=10)
+        self.aws_frame.pack(fill="x", pady=(5, 0))
+
+        for label_text, var in [("Access Key:", self.aws_access_key_var),
+                                ("Secret Key:", self.aws_secret_key_var),
+                                ("Bucket Name:", self.aws_bucket_var),
+                                ("Region:", self.aws_region_var)]:
+            row = ttk.Frame(self.aws_frame)
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label_text, width=15).pack(side="left")
+            show_char = "*" if "Secret" in label_text else ""
+            ttk.Entry(row, textvariable=var, show=show_char, width=40).pack(side="right", expand=True, fill="x")
+
+    def on_provider_changed(self, event=None):
+        """Handle cloud provider selection change"""
+        self.update_cloud_config_visibility()
+
+    def update_cloud_config_visibility(self):
+        """Show/hide cloud config sections based on selected provider"""
+        provider = self.cloud_provider_var.get().lower()
+
+        frames = {
+            'dropbox': getattr(self, 'dropbox_frame', None),
+            'google drive': getattr(self, 'google_frame', None),
+            'onedrive': getattr(self, 'onedrive_frame', None),
+            'aws s3': getattr(self, 'aws_frame', None),
+        }
+
+        for key, frame in frames.items():
+            if frame and frame.winfo_exists():
+                if key == provider:
+                    frame.pack(fill="x", pady=(5, 0))
+                else:
+                    frame.pack_forget()
+
+    def save_cloud_settings(self):
+        """Save cloud settings to database"""
+        try:
+            self.save_all_settings()
+            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
+                self.cloud_status_label.config(text="Settings saved.", foreground="green")
+        except Exception as e:
+            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
+                self.cloud_status_label.config(text=f"Save failed: {e}", foreground="red")
+
+    def load_cloud_settings(self):
+        """Load cloud settings from database (delegates to load_saved_settings)"""
+        # Cloud settings are already loaded in load_saved_settings()
+        pass
+
+    def test_cloud_connection(self):
+        """Test cloud provider connection"""
+        provider = self.cloud_provider_var.get()
+        if not provider or provider.lower() == "none":
+            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
+                self.cloud_status_label.config(text="No provider selected.", foreground="orange")
+            return
+
+        if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
+            self.cloud_status_label.config(text=f"Testing {provider} connection...", foreground="blue")
+            # In a real implementation, this would test the actual connection
+            self.cloud_status_label.after(
+                1000,
+                lambda: self.cloud_status_label.config(
+                    text=f"{provider} connection test: not yet implemented.", foreground="orange"
+                ) if self.cloud_status_label.winfo_exists() else None
+            )
+
     def create_advanced_settings_content(self, parent):
         """Create advanced settings content"""
         advanced_frame = ttk.Labelframe(parent, text="Advanced Settings", padding=15)
@@ -6789,6 +7019,10 @@ class AdminFrame(ResponsiveFrame):
         # Deleted account recovery
         ttk.Checkbutton(advanced_grid, text="Enable deleted account recovery (30 days)",
                         variable=self.deleted_account_recovery).pack(anchor="w", pady=2)
+
+        # Show helpful tips
+        ttk.Checkbutton(advanced_grid, text="Show helpful tips",
+                        variable=self.show_tips).pack(anchor="w", pady=2)
 
     def reset_settings(self):
         """Reset all settings to defaults — delegates to reset_to_defaults()"""
@@ -6878,21 +7112,24 @@ class AdminFrame(ResponsiveFrame):
                                 command=self.create_backup_now,
                                 bootstyle="success", width=20)
         backup_btn.grid(row=0, column=0, padx=5, pady=5, sticky="ew")
-        ToolTip(backup_btn, text="Create an immediate backup of all data")
 
         # Schedule backup button
         schedule_btn = ttk.Button(btn_grid, text="Schedule Backup",
                                   command=self.schedule_backup,
                                   bootstyle="info-outline", width=20)
         schedule_btn.grid(row=0, column=1, padx=5, pady=5, sticky="ew")
-        ToolTip(schedule_btn, text="Set up automatic backup schedule")
 
         # Export backup button
         export_btn = ttk.Button(btn_grid, text="Export Backup",
                                 command=self.export_backup,
                                 bootstyle="secondary-outline", width=20)
         export_btn.grid(row=0, column=2, padx=5, pady=5, sticky="ew")
-        ToolTip(export_btn, text="Export backup to external location")
+
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(backup_btn, text="Create an immediate backup of all data")
+            ToolTip(schedule_btn, text="Set up automatic backup schedule")
+            ToolTip(export_btn, text="Export backup to external location")
 
     def create_backup_history(self):
         """Create backup history section"""
@@ -6951,21 +7188,24 @@ class AdminFrame(ResponsiveFrame):
                                  command=self.restore_backup,
                                  bootstyle="warning", width=20)
         restore_btn.pack(side="left", padx=(0, 10))
-        ToolTip(restore_btn, text="Restore the selected backup (WARNING: replaces current data)")
 
         # Import backup from file
         import_backup_btn = ttk.Button(restore_btn_frame, text="Import Backup File",
                                        command=self.import_backup_file,
                                        bootstyle="info-outline", width=20)
         import_backup_btn.pack(side="left", padx=(0, 10))
-        ToolTip(import_backup_btn, text="Import a backup file from external source")
 
         # Delete old backups button
         delete_backup_btn = ttk.Button(restore_btn_frame, text="Delete Old Backups",
                                        command=self.delete_old_backups,
                                        bootstyle="danger-outline", width=20)
         delete_backup_btn.pack(side="left")
-        ToolTip(delete_backup_btn, text="Delete old backup files to free up space")
+
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(restore_btn, text="Restore the selected backup (WARNING: replaces current data)")
+            ToolTip(import_backup_btn, text="Import a backup file from external source")
+            ToolTip(delete_backup_btn, text="Delete old backup files to free up space")
 
     def load_backup_history(self):
         """Load backup history into treeview"""
@@ -7060,14 +7300,11 @@ class AdminFrame(ResponsiveFrame):
             if hasattr(self, 'backup_location_var') and self.backup_location_var.get():
                 return self.backup_location_var.get()
 
-            # Try to load from admin_settings.json
-            import json
+            # Try to load from settings.db
             try:
-                with open('admin_settings.json', 'r') as f:
-                    settings = json.load(f)
-                    backup_dir = settings.get('backup_location', '')
-                    if backup_dir and os.path.exists(backup_dir):
-                        return backup_dir
+                backup_dir = SettingsManager().get('backup_location', '')
+                if backup_dir and os.path.exists(backup_dir):
+                    return backup_dir
             except Exception:
                 pass
 
@@ -7142,9 +7379,7 @@ class AdminFrame(ResponsiveFrame):
                     if os.path.exists(source_file):
                         zipf.write(source_file, archive_name)
 
-                # Also backup admin settings
-                if os.path.exists("admin_settings.json"):
-                    zipf.write("admin_settings.json", "admin_settings.json")
+                # settings.db is already included in db_files above
 
             print(f"Backup created: {combined_backup_path}")
             return combined_backup_path
@@ -7325,7 +7560,8 @@ class AdminFrame(ResponsiveFrame):
                                wraplength=150)
         desc_label.pack(pady=(0, 10))
 
-        ToolTip(help_btn, text=description)
+        if SettingsManager().should_show_tooltips():
+            ToolTip(help_btn, text=description)
 
     def create_documentation(self):
         """Create documentation section"""
@@ -7342,21 +7578,24 @@ class AdminFrame(ResponsiveFrame):
                                     command=self.open_user_guide,
                                     bootstyle="primary-outline", width=15)
         user_guide_btn.pack(side="left", padx=(0, 10))
-        ToolTip(user_guide_btn, text="Complete user guide and manual")
 
         # Admin guide button
         admin_guide_btn = ttk.Button(docs_grid, text="Admin Guide",
                                      command=self.open_admin_guide,
                                      bootstyle="secondary-outline", width=15)
         admin_guide_btn.pack(side="left", padx=(0, 10))
-        ToolTip(admin_guide_btn, text="Administrator's guide and best practices")
 
         # FAQ button
         faq_btn = ttk.Button(docs_grid, text="FAQ",
                              command=self.open_faq,
                              bootstyle="info-outline", width=15)
         faq_btn.pack(side="left")
-        ToolTip(faq_btn, text="Frequently asked questions")
+
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(user_guide_btn, text="Complete user guide and manual")
+            ToolTip(admin_guide_btn, text="Administrator's guide and best practices")
+            ToolTip(faq_btn, text="Frequently asked questions")
 
     def create_support_resources(self):
         """Create support resources section"""
@@ -7373,21 +7612,24 @@ class AdminFrame(ResponsiveFrame):
                                  command=self.contact_support,
                                  bootstyle="success-outline", width=18)
         contact_btn.pack(side="left", padx=(0, 10))
-        ToolTip(contact_btn, text="Get help from our support team")
 
         # Report bug button
         bug_btn = ttk.Button(support_grid, text="Report Bug",
                              command=self.report_bug,
                              bootstyle="warning-outline", width=15)
         bug_btn.pack(side="left", padx=(0, 10))
-        ToolTip(bug_btn, text="Report a bug or issue")
 
         # Feature request button
         feature_btn = ttk.Button(support_grid, text="Request Feature",
                                  command=self.request_feature,
                                  bootstyle="info-outline", width=18)
         feature_btn.pack(side="left")
-        ToolTip(feature_btn, text="Suggest a new feature")
+
+        _show_tips = SettingsManager().should_show_tooltips()
+        if _show_tips:
+            ToolTip(contact_btn, text="Get help from our support team")
+            ToolTip(bug_btn, text="Report a bug or issue")
+            ToolTip(feature_btn, text="Suggest a new feature")
 
     def create_system_info(self):
         """Create system information section"""
@@ -7438,7 +7680,8 @@ class AdminFrame(ResponsiveFrame):
                                      command=self.export_system_logs,
                                      bootstyle="secondary-outline", width=20)
         export_logs_btn.pack()
-        ToolTip(export_logs_btn, text="Export system logs for troubleshooting")
+        if SettingsManager().should_show_tooltips():
+            ToolTip(export_logs_btn, text="Export system logs for troubleshooting")
 
     def show_help_topic(self, topic):
         """Show help for specific topic"""
@@ -7512,30 +7755,43 @@ class AdminFrame(ResponsiveFrame):
 
     def open_user_guide(self):
         """Open user guide"""
-        messagebox.showinfo("User Guide", "User guide will open in your default browser")
+        guide_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'Docs', 'QUICK_START.txt')
+        if os.path.exists(guide_path):
+            import subprocess
+            try:
+                if sys.platform == 'darwin':
+                    subprocess.Popen(['open', guide_path])
+                elif sys.platform == 'win32':
+                    os.startfile(guide_path)
+                else:
+                    subprocess.Popen(['xdg-open', guide_path])
+            except Exception:
+                messagebox.showinfo("User Guide", f"Guide available at:\n{guide_path}")
+        else:
+            messagebox.showinfo("User Guide", "User guide is not yet available.\nCheck the Docs folder for documentation.")
 
     def open_admin_guide(self):
         """Open admin guide"""
-        messagebox.showinfo("Admin Guide", "Administrator guide will open in your default browser")
+        messagebox.showinfo("Admin Guide", "Administrator guide is not yet available.\nCheck the Docs folder for documentation.")
 
     def open_faq(self):
         """Open FAQ"""
-        messagebox.showinfo("FAQ", "FAQ will open in your default browser")
+        messagebox.showinfo("FAQ", "FAQ is not yet available.\nCheck the Docs folder for documentation.")
 
     def contact_support(self):
         """Contact support"""
-        messagebox.showinfo("Contact Support", "Support contact form will open")
+        messagebox.showinfo("Contact Support", "For support, please email the system administrator\nor check the project documentation.")
 
     def report_bug(self):
         """Report a bug"""
-        messagebox.showinfo("Report Bug", "Bug report form will open")
+        messagebox.showinfo("Report Bug", "To report a bug, please contact the system administrator\nwith steps to reproduce the issue.")
 
     def request_feature(self):
         """Request a feature"""
-        messagebox.showinfo("Feature Request", "Feature request form will open")
+        messagebox.showinfo("Feature Request", "To request a feature, please contact the system administrator\nwith your suggestion.")
 
     def export_system_logs(self):
-        """Export system logs"""
+        """Export system logs to a file"""
         from tkinter import filedialog
 
         filename = filedialog.asksaveasfilename(
@@ -7545,7 +7801,32 @@ class AdminFrame(ResponsiveFrame):
         )
 
         if filename:
-            messagebox.showinfo("Export Complete", f"System logs exported to {filename}")
+            try:
+                with open(filename, 'w', encoding='utf-8') as f:
+                    f.write(f"Cashbook System Log Export\n")
+                    f.write(f"Exported: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+                    f.write(f"{'=' * 60}\n\n")
+                    # Export recent activity from users.db
+                    if hasattr(self, 'db') and self.db:
+                        try:
+                            conn = sqlite3.connect(self.db.users_db, timeout=30)
+                            cursor = conn.cursor()
+                            cursor.execute("""
+                                SELECT timestamp, username, action, details
+                                FROM activity_log
+                                ORDER BY timestamp DESC
+                                LIMIT 500
+                            """)
+                            for row in cursor.fetchall():
+                                f.write(f"[{row[0]}] {row[1]} - {row[2]}: {row[3]}\n")
+                            conn.close()
+                        except Exception as e:
+                            f.write(f"Could not read activity log: {e}\n")
+                    else:
+                        f.write("No database connection available for log export.\n")
+                messagebox.showinfo("Export Complete", f"System logs exported to {filename}")
+            except Exception as e:
+                messagebox.showerror("Export Failed", f"Failed to export logs: {e}")
 
     # Utility methods
     def confirm_logout(self):
@@ -7602,10 +7883,11 @@ class AdminFrame(ResponsiveFrame):
                         skipped += 1
                         continue
 
-                    if not password or len(password) < 8:
+                    _min_pw_len = SettingsManager().get_password_min_length()
+                    if not password or len(password) < _min_pw_len:
                         errors.append(
                             f"Row {row_num}: password for '{username}' is empty or less "
-                            f"than 8 characters — skipped"
+                            f"than {_min_pw_len} characters — skipped"
                         )
                         skipped += 1
                         continue
@@ -7696,6 +7978,15 @@ class AdminFrame(ResponsiveFrame):
 
             # Update combobox values
             self.currency_combo['values'] = currency_choices
+
+            # Match current currency_var value to a formatted choice
+            current = self.currency_var.get()
+            # Extract code if already formatted (e.g. "NZD - ...")
+            current_code = current.split(' - ')[0].strip() if current else 'NZD'
+            for choice in currency_choices:
+                if choice.startswith(current_code):
+                    self.currency_var.set(choice)
+                    break
 
             # Update status
             self.currency_status_label.config(text=f"{len(currencies)} currencies available")
@@ -7888,7 +8179,8 @@ class CurrencyManagementDialog:
         currency_name = item['values'][1]
 
         # Confirm deletion
-        if messagebox.askyesno("Confirm Delete",
+
+        if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete",
                                f"Are you sure you want to delete the currency '{currency_code} - {currency_name}'?\n\n"
                                "This will deactivate the currency but preserve historical data."):
 
@@ -8334,7 +8626,10 @@ class CompanyWizardDialog:
         company_entry.focus()
 
     def load_currencies(self):
-        """Load available currencies into the combobox"""
+        """Load available currencies into the combobox, using admin default"""
+
+        default_code = SettingsManager().get_default_currency()
+
         try:
             from model.currency_manager import CurrencyManager
             currency_manager = CurrencyManager()
@@ -8346,25 +8641,27 @@ class CompanyWizardDialog:
             # Update combobox values
             self.currency_combo['values'] = currency_choices
 
-            # Set default to NZD if available, otherwise USD
+            # Set default to admin-configured currency
             for choice in currency_choices:
-                if choice.startswith('NZD'):
+                if choice.startswith(default_code):
                     self.currency_var.set(choice)
                     break
             else:
-                # If NZD not found, try USD
-                for choice in currency_choices:
-                    if choice.startswith('USD'):
-                        self.currency_var.set(choice)
-                        break
+                # Fallback: try NZD, then USD, then first available
+                for fallback in ('NZD', 'USD'):
+                    for choice in currency_choices:
+                        if choice.startswith(fallback):
+                            self.currency_var.set(choice)
+                            break
+                    else:
+                        continue
+                    break
                 else:
-                    # If neither found, set first currency
                     if currency_choices:
                         self.currency_var.set(currency_choices[0])
 
         except Exception as e:
             print(f"Error loading currencies: {e}")
-            # Fallback to basic currencies with NZD first
             self.currency_combo['values'] = [
                 "NZD - New Zealand Dollar ($)",
                 "USD - US Dollar ($)",
@@ -8447,7 +8744,7 @@ class CompanyWizardDialog:
         progress_bar.start()
 
         status_label = ttk.Label(main_frame, text="Initializing...",
-                                 font=("TkDefaultFont", 10), foreground="#666666")
+                                 font=("TkDefaultFont", 10), bootstyle="secondary")
         status_label.pack()
 
         progress_dialog.progress_bar = progress_bar
@@ -8798,8 +9095,10 @@ class BackupScheduleDialog:
         save_btn.pack(side="right")
 
     def save_schedule(self):
-        """Save backup schedule"""
-        # Here you would save the schedule settings
+        """Save backup schedule to settings database"""
+        settings_mgr = SettingsManager()
+        settings_mgr.set('backup_enabled', str(self.enable_auto_backup.get()).lower())
+        settings_mgr.set('backup_frequency', self.frequency_var.get())
         messagebox.showinfo("Schedule Saved", "Backup schedule has been saved successfully!")
         self.dialog.destroy()
 
@@ -9193,7 +9492,7 @@ class CompanyEditDialog:
                 currency_service = CurrencyService()
                 self.current_currency = currency_service.get_company_currency(company_db_filename)
             except Exception:
-                self.current_currency = 'USD'
+                self.current_currency = 'NZD'
 
             # Get current category from admin database
             try:
@@ -9212,7 +9511,7 @@ class CompanyEditDialog:
             self.current_email = ''
             self.current_trd_no = ''
             self.current_description = ''
-            self.current_currency = 'USD'
+            self.current_currency = 'NZD'
             self.current_category_id = None
             self.current_category_name = ''
         finally:
@@ -9363,7 +9662,10 @@ class CompanyEditDialog:
                 self.category_var.set("")
 
     def load_currencies_for_edit(self):
-        """Load available currencies for editing"""
+        """Load available currencies for editing — keeps company's own currency selected"""
+
+        default_code = SettingsManager().get_default_currency()
+
         try:
             from model.currency_manager import CurrencyManager
             currency_manager = CurrencyManager()
@@ -9375,7 +9677,7 @@ class CompanyEditDialog:
             # Update combobox values
             self.currency_combo['values'] = currency_choices
 
-            # Set current currency
+            # Set current company's currency (NOT admin default)
             for choice in currency_choices:
                 if choice.startswith(self.current_currency):
                     self.currency_var.set(choice)
@@ -9387,9 +9689,16 @@ class CompanyEditDialog:
 
         except Exception as e:
             print(f"Error loading currencies: {e}")
-            # Fallback to basic currencies
-            self.currency_combo['values'] = ["USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)"]
-            self.currency_var.set("USD - US Dollar ($)")
+            # Fallback uses current company currency with full display format
+            fallback_choices = ["NZD - New Zealand Dollar ($)", "USD - US Dollar ($)", "EUR - Euro (€)", "GBP - British Pound (£)", "LKR - Sri Lankan Rupee (Rs)"]
+            self.currency_combo['values'] = fallback_choices
+            # Try to match current company currency
+            for choice in fallback_choices:
+                if choice.startswith(self.current_currency):
+                    self.currency_var.set(choice)
+                    break
+            else:
+                self.currency_var.set(fallback_choices[0])
 
     def save_changes(self):
         """Save company changes"""
@@ -9401,7 +9710,7 @@ class CompanyEditDialog:
 
         # Extract currency code from selection
         currency_selection = self.currency_var.get()
-        currency_code = currency_selection.split(' - ')[0] if currency_selection else 'USD'
+        currency_code = currency_selection.split(' - ')[0] if currency_selection else 'NZD'
 
         conn = None
         try:
@@ -9655,7 +9964,7 @@ class BackupDeletionDialog:
         # Instructions
         instructions = ttk.Label(main_frame,
                                  text="Select backup files to delete. This will permanently remove them from storage.",
-                                 font=("TkDefaultFont", 10), foreground="#666666",
+                                 font=("TkDefaultFont", 10), bootstyle="secondary",
                                  wraplength=550)
         instructions.pack(pady=(0, 15), anchor="w")
 
@@ -9674,7 +9983,7 @@ class BackupDeletionDialog:
             # No backups found message
             no_backups_label = ttk.Label(list_frame,
                                          text="No backup files found in the backup directory.",
-                                         font=("TkDefaultFont", 10), foreground="#666666")
+                                         font=("TkDefaultFont", 10), bootstyle="secondary")
             no_backups_label.pack(pady=20)
         else:
             for i, (date, size, backup_type, status) in enumerate(backup_history):
@@ -9769,7 +10078,8 @@ class BackupDeletionDialog:
             return
 
         # Confirm deletion
-        if not messagebox.askyesno("Confirm Deletion",
+
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion",
                                    f"Are you sure you want to delete {selected_count} backup file(s)?\n\n"
                                    "This action cannot be undone."):
             return

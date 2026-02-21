@@ -1774,7 +1774,8 @@ class BankReconciliationFrame(ttk.Frame):
             messagebox.showwarning("Warning", "Select an adjustment to delete")
             return
 
-        if not messagebox.askyesno("Confirm", "Delete selected adjustment?"):
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm", "Delete selected adjustment?"):
             return
 
         try:

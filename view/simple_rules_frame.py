@@ -454,7 +454,8 @@ class SimpleRulesFrame(ttk.Frame):
                 values = self.rules_tree.item(selection[0], "values")
                 rule_name = values[2]  # Rule name column
 
-                if messagebox.askyesno("Confirm Delete", f"Are you sure you want to delete the rule '{rule_name}'?"):
+                from model.application_settings import SettingsManager
+                if not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete", f"Are you sure you want to delete the rule '{rule_name}'?"):
                     self.rules_engine.delete_rule(self.selected_rule_id)
                     self.load_rules()
                     messagebox.showinfo("Success", "Rule deleted successfully!")

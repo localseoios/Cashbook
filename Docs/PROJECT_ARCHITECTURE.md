@@ -292,8 +292,7 @@ Cashbook/
 | Database | Purpose | Location |
 |----------|---------|----------|
 | `users.db` | User accounts, authentication, company registry, categories | Project root |
-| `settings.db` | Application-wide settings | Project root |
-| `admin_settings.db` | Admin-specific configuration | Project root |
+| `settings.db` | Application-wide settings, currencies, admin configuration | Project root |
 | `qif_patterns.db` | QIF import pattern matching | Project root |
 | `{company_name}.db` | Per-company financial data | Project root |
 

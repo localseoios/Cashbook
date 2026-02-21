@@ -328,7 +328,8 @@ class RulesFrame(ttk.Frame):
             return
 
         # Confirm deletion
-        if not messagebox.askyesno("Confirm", "Are you sure you want to delete this rule?"):
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm", "Are you sure you want to delete this rule?"):
             return
 
         try:

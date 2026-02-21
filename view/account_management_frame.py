@@ -268,7 +268,16 @@ class AccountManagementFrame(ttk.Frame):
             # Update the type combobox
             self.type_combo['values'] = all_types
             if all_types:
-                self.type_var.set(all_types[0])  # Set first type as default
+                # Use admin default account type if available
+                try:
+                    from model.application_settings import SettingsManager
+                    _default_type = SettingsManager().get_default_account_type()
+                    if _default_type in all_types:
+                        self.type_var.set(_default_type)
+                    else:
+                        self.type_var.set(all_types[0])
+                except Exception:
+                    self.type_var.set(all_types[0])
             else:
                 self.type_var.set("")
 
@@ -437,7 +446,8 @@ class AccountManagementFrame(ttk.Frame):
         else:
             message = f"Are you sure you want to delete account '{account_name}'?\n\nThis action cannot be undone!"
 
-        if not messagebox.askyesno("Confirm Deletion", message, icon='warning'):
+        from model.application_settings import SettingsManager
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion", message, icon='warning'):
             return
 
         try:
