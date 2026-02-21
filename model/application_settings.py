@@ -445,7 +445,7 @@ class SettingsManager:
         places = self.get_decimal_places()
         position = self.get('currency_position', 'before')
 
-        formatted_amount = f"{amount:.{places}f}"
+        formatted_amount = f"{amount:,.{places}f}"
 
         if position == 'before':
             return f"{symbol}{formatted_amount}"
