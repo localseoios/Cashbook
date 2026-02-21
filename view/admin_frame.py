@@ -54,7 +54,7 @@ class AdminFrame(ResponsiveFrame):
         self.initialize_category_system()
 
         # Show loading state and load data
-        self._loading_label = ttk.Label(self, text="Loading...", font=("TkDefaultFont", 10), foreground="#666666")
+        self._loading_label = ttk.Label(self, text="Loading...", font=("TkDefaultFont", 10), bootstyle="secondary")
         self._loading_label.place(relx=0.5, rely=0.5, anchor="center")
         self.after_idle(self._load_and_show)
 
@@ -326,57 +326,89 @@ class AdminFrame(ResponsiveFrame):
             print(f"Error getting currency for {company_name}: {e}")
             return "NZD"
 
-    def configure_styles(self):
-        """Configure professional styles for the admin interface"""
-        style = ttk.Style()
+    def _is_dark_theme(self):
+        """Check if the current ttkbootstrap theme is a dark theme"""
+        try:
+            style = ttk.Style()
+            theme_name = style.theme_use()
+            # ttkbootstrap dark themes
+            dark_themes = {'darkly', 'superhero', 'solar', 'cyborg', 'vapor'}
+            return theme_name.lower() in dark_themes
+        except Exception:
+            return False
 
-        # Professional color scheme
-        primary_color = "#2E7D32"    # Green
-        secondary_color = "#1976D2"  # Blue
-        accent_color = "#F57C00"     # Orange
-        surface_color = "#FAFAFA"    # Light gray
-        card_color = "#FFFFFF"       # White
+    def _get_theme_colors(self):
+        """Get theme-aware colors for the admin interface"""
+        if self._is_dark_theme():
+            return {
+                'primary': '#2E7D32',
+                'surface': '#2b3035',
+                'card': '#343a40',
+                'border': '#495057',
+                'text': '#e9ecef',
+                'text_secondary': '#adb5bd',
+                'text_muted': '#8a9199',
+                'canvas_bg': '#212529',
+                'text_bg': '#2b3035',
+            }
+        else:
+            return {
+                'primary': '#2E7D32',
+                'surface': '#FAFAFA',
+                'card': '#FFFFFF',
+                'border': '#E0E0E0',
+                'text': '#1A1A1A',
+                'text_secondary': '#424242',
+                'text_muted': '#666666',
+                'canvas_bg': '#FAFAFA',
+                'text_bg': '#f8f9fa',
+            }
+
+    def configure_styles(self):
+        """Configure professional styles for the admin interface (theme-aware)"""
+        style = ttk.Style()
+        colors = self._get_theme_colors()
 
         # Modern sidebar style
         style.configure("Sidebar.TFrame",
-                        background="#F5F5F5",
+                        background=colors['surface'],
                         relief="flat",
                         borderwidth=0)
 
         # Modern card style
         style.configure("AdminCard.TFrame",
-                        background=card_color,
+                        background=colors['card'],
                         relief="solid",
                         borderwidth=1,
-                        bordercolor="#E0E0E0",
+                        bordercolor=colors['border'],
                         padding=10)
 
         # Card frame style for better visibility
         style.configure("Card.TFrame",
-                        background=card_color,
+                        background=colors['card'],
                         relief="solid",
                         borderwidth=1,
-                        bordercolor="#E0E0E0",
+                        bordercolor=colors['border'],
                         padding=10)
 
         # Navigation button styles
         style.configure("NavButton.TButton",
-                        background=surface_color,
-                        foreground="#424242",
+                        background=colors['surface'],
+                        foreground=colors['text_secondary'],
                         borderwidth=0,
                         focuscolor="none",
                         padding=(15, 12),
                         anchor="w")
 
         style.map("NavButton.TButton",
-                  background=[('active', primary_color),
-                              ('pressed', primary_color)],
+                  background=[('active', colors['primary']),
+                              ('pressed', colors['primary'])],
                   foreground=[('active', 'white'),
                               ('pressed', 'white')])
 
         # Active nav button style
         style.configure("ActiveNav.TButton",
-                        background=primary_color,
+                        background=colors['primary'],
                         foreground="white",
                         borderwidth=0,
                         focuscolor="none",
@@ -391,12 +423,12 @@ class AdminFrame(ResponsiveFrame):
         # Header label style
         style.configure("Header.TLabel",
                         font=("TkDefaultFont", 16, "bold"),
-                        foreground="#1A1A1A")
+                        foreground=colors['text'])
 
         # Subtitle label style
         style.configure("Subtitle.TLabel",
                         font=("TkDefaultFont", 10),
-                        foreground="#666666")
+                        foreground=colors['text_muted'])
 
     def create_modern_sidebar(self, parent):
         """Create modern sidebar with professional navigation"""
@@ -415,7 +447,7 @@ class AdminFrame(ResponsiveFrame):
         # App title with professional styling
         app_title = ttk.Label(brand_frame, text="Cashbook Admin",
                               font=("TkDefaultFont", 18, "bold"),
-                              foreground="#2E7D32")
+                              bootstyle="success")
         app_title.pack()
 
         # User welcome with better styling
@@ -436,7 +468,7 @@ class AdminFrame(ResponsiveFrame):
         # Navigation header
         nav_header = ttk.Label(nav_frame, text="NAVIGATION",
                                font=("TkDefaultFont", 9, "bold"),
-                               foreground="#666666")
+                               bootstyle="secondary")
         nav_header.pack(anchor="w", pady=(0, 15))
 
         # Main navigation sections with text-based icons (cross-platform)
@@ -491,7 +523,7 @@ class AdminFrame(ResponsiveFrame):
 
         stats_header = ttk.Label(stats_frame, text="SYSTEM STATUS",
                                  font=("TkDefaultFont", 9, "bold"),
-                                 foreground="#666666")
+                                 bootstyle="secondary")
         stats_header.pack(anchor="w", pady=(0, 10))
 
         # Stats with better formatting
@@ -594,7 +626,8 @@ class AdminFrame(ResponsiveFrame):
     def create_scrollable_content(self, parent):
         """Create responsive scrollable content area"""
         # Canvas for scrolling with professional styling
-        self.content_canvas = tk.Canvas(parent, highlightthickness=0, bg="#FAFAFA")
+        colors = self._get_theme_colors()
+        self.content_canvas = tk.Canvas(parent, highlightthickness=0, bg=colors['canvas_bg'])
         content_scrollbar = ttk.Scrollbar(parent, orient="vertical",
                                           command=self.content_canvas.yview)
         self.content_frame = ttk.Frame(self.content_canvas)
@@ -720,7 +753,7 @@ class AdminFrame(ResponsiveFrame):
                     self.content_frame,
                     text="Loading...",
                     font=("TkDefaultFont", 10),
-                    foreground="#666666",
+                    bootstyle="secondary",
                 )
                 loading_lbl.pack(pady=20)
                 self.content_frame.update_idletasks()
@@ -1018,9 +1051,11 @@ class AdminFrame(ResponsiveFrame):
         text_frame.pack(fill="both", expand=True)
 
         # Activity display
+        colors = self._get_theme_colors()
         self.activity_text = tk.Text(text_frame, height=8, wrap=tk.WORD,
                                      font=("TkDefaultFont", 10), state=tk.DISABLED,
-                                     bg="#f8f9fa", relief="flat")
+                                     bg=colors['text_bg'], fg=colors['text'],
+                                     relief="flat")
 
         # Scrollbar for activity
         activity_scroll = ttk.Scrollbar(text_frame, orient="vertical",
@@ -1204,7 +1239,7 @@ class AdminFrame(ResponsiveFrame):
         # Instructions for users
         instructions = ttk.Label(list_frame,
                                  text="Double-click on a user to edit - Right-click for more options",
-                                 font=("TkDefaultFont", 9), foreground="#666666",
+                                 font=("TkDefaultFont", 9), bootstyle="secondary",
                                  wraplength=800)
         instructions.pack(pady=(0, 10), anchor="w")
 
@@ -1633,7 +1668,7 @@ class AdminFrame(ResponsiveFrame):
 
         if not users:
             no_results = ttk.Label(self.user_frame, text="No users match the search.",
-                                   font=("TkDefaultFont", 10), foreground="#666666")
+                                   font=("TkDefaultFont", 10), bootstyle="secondary")
             no_results.grid(row=0, column=0, pady=20)
 
     def _get_user_status_label(self, user_data):
@@ -1926,7 +1961,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#374151").pack(
+            bootstyle="secondary").pack(
             side="left",
             padx=(
                 8,
@@ -1938,7 +1973,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#1f2937").pack(
+            bootstyle="info").pack(
             side="left",
             padx=(
                 5,
@@ -1955,7 +1990,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 8,
@@ -1967,7 +2002,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 5,
@@ -1984,7 +2019,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 8,
@@ -1996,7 +2031,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 5,
@@ -2026,7 +2061,7 @@ class AdminFrame(ResponsiveFrame):
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
-        search_entry.configure(foreground="#9ca3af")
+        search_entry.configure(foreground="gray")
 
         # Controls on the right
         controls_frame = ttk.Frame(search_frame)
@@ -2062,7 +2097,7 @@ class AdminFrame(ResponsiveFrame):
         list_container.pack(fill="both", expand=True, padx=5, pady=(0, 5))
 
         # Canvas setup - this will now have maximum possible height
-        self.company_canvas = tk.Canvas(list_container, highlightthickness=0, background="#ffffff")
+        self.company_canvas = tk.Canvas(list_container, highlightthickness=0, background=self._get_theme_colors()['card'])
         scrollbar = ttk.Scrollbar(list_container, orient="vertical", command=self.company_canvas.yview)
         self.company_canvas.configure(yscrollcommand=scrollbar.set)
 
@@ -2093,7 +2128,7 @@ class AdminFrame(ResponsiveFrame):
         if not hasattr(self, 'page_info_var'):
             self.page_info_var = tk.StringVar(value="Showing 0 companies")
 
-        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), foreground="#6b7280").pack()
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), bootstyle="secondary").pack()
 
         # Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
@@ -2159,7 +2194,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#374151").pack(
+            bootstyle="secondary").pack(
             side="left",
             padx=(
                 8,
@@ -2171,7 +2206,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#1f2937").pack(
+            bootstyle="info").pack(
             side="left",
             padx=(
                 5,
@@ -2188,7 +2223,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 8,
@@ -2200,7 +2235,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 5,
@@ -2217,7 +2252,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 8,
@@ -2229,7 +2264,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 5,
@@ -2261,7 +2296,7 @@ class AdminFrame(ResponsiveFrame):
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
-        search_entry.configure(foreground="#9ca3af")
+        search_entry.configure(foreground="gray")
 
         # Right side - Controls
         controls_frame = ttk.Frame(search_frame)
@@ -2294,7 +2329,7 @@ class AdminFrame(ResponsiveFrame):
     def setup_company_canvas(self, parent):
         """Setup the scrollable canvas for company list - this is the critical part"""
         # Create canvas that fills ALL the available space in the parent
-        self.company_canvas = tk.Canvas(parent, highlightthickness=0, background="#ffffff")
+        self.company_canvas = tk.Canvas(parent, highlightthickness=0, background=self._get_theme_colors()['card'])
 
         # Scrollbar
         scrollbar = ttk.Scrollbar(parent, orient="vertical", command=self.company_canvas.yview)
@@ -2328,7 +2363,7 @@ class AdminFrame(ResponsiveFrame):
         if not hasattr(self, 'page_info_var'):
             self.page_info_var = tk.StringVar(value="Showing 0 companies")
 
-        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), foreground="#6b7280").pack()
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), bootstyle="secondary").pack()
 
         # Right side - Navigation
         nav_frame = ttk.Frame(pagination_frame)
@@ -2417,7 +2452,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#374151").pack(
+            bootstyle="secondary").pack(
             side="left",
             padx=(
                 8,
@@ -2429,7 +2464,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#1f2937").pack(
+            bootstyle="info").pack(
             side="left",
             padx=(
                 5,
@@ -2447,7 +2482,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 8,
@@ -2459,7 +2494,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 5,
@@ -2477,7 +2512,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 8,
@@ -2489,7 +2524,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 5,
@@ -2524,7 +2559,7 @@ class AdminFrame(ResponsiveFrame):
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
-        search_entry.configure(foreground="#9ca3af")
+        search_entry.configure(foreground="gray")
 
         # Right side - Sort and view options
         controls_frame = ttk.Frame(search_frame)
@@ -2568,7 +2603,7 @@ class AdminFrame(ResponsiveFrame):
         info_frame.pack(side="left")
 
         self.page_info_var = tk.StringVar(value="Showing 0 companies")
-        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), foreground="#6b7280").pack()
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), bootstyle="secondary").pack()
 
         # Right side - Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
@@ -2644,7 +2679,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#374151").pack(
+            bootstyle="secondary").pack(
             side="left",
             padx=(
                 8,
@@ -2656,7 +2691,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#1f2937").pack(
+            bootstyle="info").pack(
             side="left",
             padx=(
                 5,
@@ -2674,7 +2709,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 8,
@@ -2686,7 +2721,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#059669").pack(
+            bootstyle="success").pack(
             side="left",
             padx=(
                 5,
@@ -2704,7 +2739,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 9,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 8,
@@ -2716,7 +2751,7 @@ class AdminFrame(ResponsiveFrame):
                 "TkDefaultFont",
                 14,
                 "bold"),
-            foreground="#7c3aed").pack(
+            bootstyle="primary").pack(
             side="left",
             padx=(
                 5,
@@ -2751,7 +2786,7 @@ class AdminFrame(ResponsiveFrame):
         search_entry.insert(0, "Search companies by name, IRD, or description...")
         search_entry.bind('<FocusIn>', lambda e: self.clear_search_placeholder(e))
         search_entry.bind('<FocusOut>', lambda e: self.restore_search_placeholder(e))
-        search_entry.configure(foreground="#9ca3af")
+        search_entry.configure(foreground="gray")
 
         # Right side - Sort and view options
         controls_frame = ttk.Frame(search_frame)
@@ -2799,7 +2834,7 @@ class AdminFrame(ResponsiveFrame):
         self.company_canvas = tk.Canvas(
             container_frame,
             highlightthickness=0,
-            background="#ffffff"
+            background=self._get_theme_colors()['card']
         )
 
         # Scrollbar
@@ -2832,7 +2867,7 @@ class AdminFrame(ResponsiveFrame):
         info_frame.pack(side="left")
 
         self.page_info_var = tk.StringVar(value="Showing 0 companies")
-        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), foreground="#6b7280").pack()
+        ttk.Label(info_frame, textvariable=self.page_info_var, font=("TkDefaultFont", 10), bootstyle="secondary").pack()
 
         # Right side - Navigation controls
         nav_frame = ttk.Frame(pagination_frame)
@@ -3195,14 +3230,14 @@ class AdminFrame(ResponsiveFrame):
         entry = event.widget
         if entry.get() == "Search companies by name, IRD, or description...":
             entry.delete(0, tk.END)
-            entry.configure(foreground="#000000")
+            entry.configure(foreground="")
 
     def restore_search_placeholder(self, event):
         """Restore search placeholder on focus out if empty"""
         entry = event.widget
         if not entry.get().strip():
             entry.insert(0, "Search companies by name, IRD, or description...")
-            entry.configure(foreground="#9ca3af")
+            entry.configure(foreground="gray")
 
     # Pagination methods
     def go_to_first_page(self):
@@ -3310,7 +3345,7 @@ class AdminFrame(ResponsiveFrame):
             left_frame,
             text=f"{company_number}.",
             font=("TkDefaultFont", 11, "bold"),
-            foreground="#6b7280",
+            bootstyle="secondary",
             width=4
         )
         number_label.pack(side="left", padx=(0, 8))
@@ -3320,7 +3355,7 @@ class AdminFrame(ResponsiveFrame):
             left_frame,
             text=company['name'],
             font=("TkDefaultFont", 11),
-            foreground="#1f2937"
+            bootstyle="info"
         )
         name_label.pack(side="left", anchor="w")
 
@@ -3374,7 +3409,7 @@ class AdminFrame(ResponsiveFrame):
             line_frame,
             text=text,
             font=("TkDefaultFont", 11),
-            foreground="#374151"
+            bootstyle="secondary"
         )
         name_label.pack(side="left", anchor="w")
 
@@ -3541,7 +3576,7 @@ class AdminFrame(ResponsiveFrame):
             loading_frame,
             text=message,
             font=("TkDefaultFont", 12),
-            foreground="#6b7280"
+            bootstyle="secondary"
         ).pack(pady=(10, 0))
 
     def hide_loading_indicator(self):
@@ -3601,7 +3636,7 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text=title,
             font=("TkDefaultFont", 16, "bold"),
-            foreground="#374151"
+            bootstyle="secondary"
         ).pack(pady=(10, 5))
 
         # Message
@@ -3609,7 +3644,7 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text=message,
             font=("TkDefaultFont", 11),
-            foreground="#6b7280",
+            bootstyle="secondary",
             wraplength=400,
             justify="center"
         ).pack()
@@ -3641,7 +3676,7 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text="Error Loading Companies",
             font=("TkDefaultFont", 16, "bold"),
-            foreground="#dc2626"
+            bootstyle="danger"
         ).pack(pady=(10, 5))
 
         # Error details
@@ -3649,7 +3684,7 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text=message,
             font=("TkDefaultFont", 11),
-            foreground="#6b7280",
+            bootstyle="secondary",
             wraplength=400
         ).pack()
 
@@ -3732,7 +3767,7 @@ class AdminFrame(ResponsiveFrame):
         list_container.pack(fill="both", expand=True, padx=20, pady=(0, 20))
 
         # Create scrollable area
-        canvas = tk.Canvas(list_container, highlightthickness=0, bg="#ffffff")
+        canvas = tk.Canvas(list_container, highlightthickness=0, bg=self._get_theme_colors()['card'])
         scrollbar = ttk.Scrollbar(list_container, orient="vertical", command=canvas.yview)
         self.company_list_frame = ttk.Frame(canvas)
 
@@ -3868,7 +3903,7 @@ class AdminFrame(ResponsiveFrame):
             header_frame,
             text=count_text,
             font=("TkDefaultFont", 12, "bold"),
-            foreground="#374151"
+            bootstyle="secondary"
         )
         count_label.pack(side="left")
 
@@ -3891,7 +3926,7 @@ class AdminFrame(ResponsiveFrame):
             content,
             text=company['name'],
             font=("TkDefaultFont", 13, "bold"),
-            foreground="#111827"
+            bootstyle="info"
         )
         name_label.pack(side="left")
 
@@ -3900,7 +3935,7 @@ class AdminFrame(ResponsiveFrame):
             content,
             text=f"IRD: {company['ird_no']}",
             font=("TkDefaultFont", 11),
-            foreground="#6b7280"
+            bootstyle="secondary"
         )
         ird_label.pack(side="right")
 
@@ -3977,14 +4012,14 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text="No companies found",
             font=("TkDefaultFont", 16, "bold"),
-            foreground="#374151"
+            bootstyle="secondary"
         ).pack()
 
         ttk.Label(
             center_frame,
             text="Create companies in Company Management to see them here",
             font=("TkDefaultFont", 10),
-            foreground="#6b7280"
+            bootstyle="secondary"
         ).pack(pady=(10, 0))
 
     def show_company_list_error(self, error_message):
@@ -4008,14 +4043,14 @@ class AdminFrame(ResponsiveFrame):
             center_frame,
             text="Error loading companies",
             font=("TkDefaultFont", 16, "bold"),
-            foreground="#dc2626"
+            bootstyle="danger"
         ).pack()
 
         ttk.Label(
             center_frame,
             text=error_message,
             font=("TkDefaultFont", 10),
-            foreground="#6b7280"
+            bootstyle="secondary"
         ).pack(pady=(10, 0))
 
     def create_category_management_section(self):
@@ -4026,7 +4061,7 @@ class AdminFrame(ResponsiveFrame):
         # Category management description
         desc_label = ttk.Label(category_frame,
                                text="Manage company categories to organize your companies by type or industry.",
-                               font=("TkDefaultFont", 10), foreground="#666666")
+                               font=("TkDefaultFont", 10), bootstyle="secondary")
         desc_label.pack(anchor="w", pady=(0, 10))
 
         # Category management button
@@ -4151,7 +4186,7 @@ class AdminFrame(ResponsiveFrame):
         # Instructions for companies
         instructions = ttk.Label(list_frame,
                                  text="Double-click on a company to open dashboard - Right-click for more options",
-                                 font=("TkDefaultFont", 9), foreground="#666666",
+                                 font=("TkDefaultFont", 9), bootstyle="secondary",
                                  wraplength=800)
         instructions.pack(pady=(0, 10), anchor="w")
 
@@ -4346,7 +4381,7 @@ class AdminFrame(ResponsiveFrame):
 
             if not valid_companies:
                 no_results = ttk.Label(self.company_frame, text="No companies match the search.",
-                                       font=("TkDefaultFont", 10), foreground="#666666")
+                                       font=("TkDefaultFont", 10), bootstyle="secondary")
                 no_results.grid(row=0, column=0, pady=20)
 
         except Exception as e:
@@ -4443,7 +4478,7 @@ class AdminFrame(ResponsiveFrame):
 
         # Created date
         created_label = ttk.Label(info_frame, text=f"Created: {created_date}",
-                                  font=("TkDefaultFont", 9), foreground="#666666", style=label_style)
+                                  font=("TkDefaultFont", 9), style=label_style)
         created_label.pack(anchor="w")
 
         # Statistics
@@ -4606,9 +4641,12 @@ class AdminFrame(ResponsiveFrame):
             return None
 
     def get_subtle_category_color(self, category_info):
-        """Convert category color to a subtle background shade"""
+        """Convert category color to a subtle background shade (theme-aware)"""
+        is_dark = self._is_dark_theme()
+        default_color = self._get_theme_colors()['card']
+
         if not category_info:
-            return "#f8f9fa"  # Default light gray
+            return default_color
 
         try:
             # Get the category color
@@ -4622,16 +4660,21 @@ class AdminFrame(ResponsiveFrame):
             g = int(color[2:4], 16)
             b = int(color[4:6], 16)
 
-            # Create a very subtle tint by mixing with white (95% white, 5% color)
-            r = int(r * 0.05 + 255 * 0.95)
-            g = int(g * 0.05 + 255 * 0.95)
-            b = int(b * 0.05 + 255 * 0.95)
+            if is_dark:
+                # Dark theme: mix with dark background (90% dark, 10% color)
+                r = int(r * 0.10 + 52 * 0.90)
+                g = int(g * 0.10 + 58 * 0.90)
+                b = int(b * 0.10 + 64 * 0.90)
+            else:
+                # Light theme: mix with white (95% white, 5% color)
+                r = int(r * 0.05 + 255 * 0.95)
+                g = int(g * 0.05 + 255 * 0.95)
+                b = int(b * 0.05 + 255 * 0.95)
 
-            # Convert back to hex
             return f"#{r:02x}{g:02x}{b:02x}"
 
         except Exception:
-            return "#f8f9fa"  # Default light gray on error
+            return default_color
 
     def load_filter_options(self):
         """Load filter options for categories"""
@@ -4704,7 +4747,7 @@ class AdminFrame(ResponsiveFrame):
             # No results
             no_results_label = ttk.Label(self.company_frame,
                                          text="No companies match the current filters",
-                                         font=("TkDefaultFont", 12), foreground="#666666")
+                                         font=("TkDefaultFont", 12), bootstyle="secondary")
             no_results_label.pack(pady=50)
             return
 
@@ -5113,7 +5156,7 @@ class AdminFrame(ResponsiveFrame):
             ttk.Label(content, text="Archive companies older than how many days?",
                       font=("TkDefaultFont", 11)).pack(pady=(0, 5))
             ttk.Label(content, text="(Companies not accessed for this period will be archived)",
-                      font=("TkDefaultFont", 9), foreground="#666666").pack(pady=(0, 15))
+                      font=("TkDefaultFont", 9), bootstyle="secondary").pack(pady=(0, 15))
 
             # Days input
             days_var = tk.StringVar(value="365")
@@ -5476,14 +5519,54 @@ class AdminFrame(ResponsiveFrame):
         self.create_save_settings_button()
 
     def on_theme_changed(self, event=None):
-        """Handle theme change"""
+        """Handle theme change — reconfigure styles and refresh UI"""
         new_theme = self.theme_var.get()
         try:
             # Apply the new theme via the root window's style
             self.winfo_toplevel().style.theme_use(new_theme)
-            messagebox.showinfo("Theme Changed", f"Theme changed to {new_theme}. Some changes may require restart.")
+
+            # Reconfigure custom styles with theme-aware colors
+            self.configure_styles()
+
+            # Update canvas background
+            colors = self._get_theme_colors()
+            if hasattr(self, 'content_canvas') and self.content_canvas.winfo_exists():
+                self.content_canvas.configure(bg=colors['canvas_bg'])
+
+            # Rebuild the entire admin frame to apply new colors everywhere
+            self._rebuild_admin_ui()
+
+            messagebox.showinfo("Theme Changed", f"Theme changed to {new_theme}.")
         except Exception as e:
             messagebox.showerror("Theme Error", f"Failed to apply theme: {str(e)}")
+
+    def _rebuild_admin_ui(self):
+        """Rebuild the admin UI after a theme change to apply new colors"""
+        try:
+            # Destroy all children and rebuild
+            for widget in self.winfo_children():
+                widget.destroy()
+
+            # Reinitialize the layout
+            self.grid_rowconfigure(0, weight=1)
+            self.grid_columnconfigure(1, weight=1)
+
+            # Main layout
+            main_container = ttk.Frame(self)
+            main_container.grid(row=0, column=0, sticky="nsew", columnspan=2)
+            main_container.grid_rowconfigure(0, weight=1)
+            main_container.grid_columnconfigure(1, weight=1)
+
+            # Recreate sidebar and content area
+            self.create_modern_sidebar(main_container)
+            self.create_modern_content_area(main_container)
+
+            # Show the current section (or default to overview)
+            current = self.current_section
+            self.current_section = None  # Reset so show_section doesn't skip it
+            self.show_section(current or "overview")
+        except Exception as e:
+            print(f"Error rebuilding admin UI: {e}")
 
     def backup_now(self):
         """Perform immediate backup"""
@@ -6373,7 +6456,7 @@ class AdminFrame(ResponsiveFrame):
 
         # Currency status
         self.currency_status_label = ttk.Label(currency_section, text="Loading currency info...",
-                                               font=("TkDefaultFont", 9), foreground="#666666")
+                                               font=("TkDefaultFont", 9), bootstyle="secondary")
         self.currency_status_label.pack(anchor="w", pady=(5, 0))
 
         # Load currencies
@@ -8666,7 +8749,7 @@ class CompanyWizardDialog:
         progress_bar.start()
 
         status_label = ttk.Label(main_frame, text="Initializing...",
-                                 font=("TkDefaultFont", 10), foreground="#666666")
+                                 font=("TkDefaultFont", 10), bootstyle="secondary")
         status_label.pack()
 
         progress_dialog.progress_bar = progress_bar
@@ -9886,7 +9969,7 @@ class BackupDeletionDialog:
         # Instructions
         instructions = ttk.Label(main_frame,
                                  text="Select backup files to delete. This will permanently remove them from storage.",
-                                 font=("TkDefaultFont", 10), foreground="#666666",
+                                 font=("TkDefaultFont", 10), bootstyle="secondary",
                                  wraplength=550)
         instructions.pack(pady=(0, 15), anchor="w")
 
@@ -9905,7 +9988,7 @@ class BackupDeletionDialog:
             # No backups found message
             no_backups_label = ttk.Label(list_frame,
                                          text="No backup files found in the backup directory.",
-                                         font=("TkDefaultFont", 10), foreground="#666666")
+                                         font=("TkDefaultFont", 10), bootstyle="secondary")
             no_backups_label.pack(pady=20)
         else:
             for i, (date, size, backup_type, status) in enumerate(backup_history):
