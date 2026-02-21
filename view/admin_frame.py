@@ -651,55 +651,88 @@ class AdminFrame(ResponsiveFrame):
         """Handle frame resize to update scroll region"""
         self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
 
+    def _check_unsaved_settings(self):
+        """Prompt to save unsaved settings when leaving settings section.
+        Returns True to proceed, False to stay in settings."""
+        if self.current_section != "settings" or not getattr(self, '_settings_dirty', False):
+            return True
+        result = messagebox.askyesnocancel(
+            "Unsaved Settings",
+            "You have unsaved changes in Settings.\n\n"
+            "Do you want to save them before switching sections?\n\n"
+            "Yes = Save and continue\nNo = Discard and continue\nCancel = Stay in Settings"
+        )
+        if result is None:
+            return False
+        if result:
+            try:
+                self.save_all_settings()
+            except Exception as e:
+                messagebox.showerror("Save Error", f"Failed to save settings: {e}")
+                return False
+        return True
+
+    def _load_section_content(self, section_id):
+        """Load and display the requested section content with loading indicator."""
+        section_creators = {
+            "overview": self.create_dashboard_overview,
+            "users": self.create_user_management,
+            "companies": self.create_company_management,
+            "company_list": self.create_company_list_view,
+            "settings": self.create_system_settings,
+            "backup": self.create_backup_management,
+            "help": self.create_help_support,
+        }
+        creator = section_creators.get(section_id)
+        if not creator:
+            return
+
+        loading_lbl = ttk.Label(
+            self.content_frame, text="Loading...",
+            font=("TkDefaultFont", 10), bootstyle="secondary",
+        )
+        loading_lbl.pack(pady=20)
+        self.content_frame.update_idletasks()
+
+        def _build_section(_creator=creator, _lbl=loading_lbl):
+            try:
+                _lbl.destroy()
+            except Exception:
+                pass
+            try:
+                _creator()
+            except Exception as e:
+                error_label = ttk.Label(self.content_frame,
+                                        text=f"Error loading {section_id}: {str(e)}",
+                                        foreground="red", wraplength=500)
+                error_label.pack(pady=20, padx=20)
+
+        self.content_frame.after_idle(_build_section)
+
     def show_section(self, section_id):
         """Show the selected section with smooth transition"""
-        # If it's the same section, don't do anything
         if self.current_section == section_id:
             return
 
-        # Warn user about unsaved settings changes before leaving the settings section
-        if self.current_section == "settings" and getattr(self, '_settings_dirty', False):
-            result = messagebox.askyesnocancel(
-                "Unsaved Settings",
-                "You have unsaved changes in Settings.\n\n"
-                "Do you want to save them before switching sections?\n\n"
-                "Yes = Save and continue\nNo = Discard and continue\nCancel = Stay in Settings"
-            )
-            if result is None:
-                # Cancel: stay in settings
-                return
-            elif result:
-                # Yes: save settings first
-                try:
-                    self.save_all_settings()
-                except Exception as e:
-                    messagebox.showerror("Save Error", f"Failed to save settings: {e}")
-                    return
+        if not self._check_unsaved_settings():
+            return
 
-        # Prevent rapid section-switching — guard against re-entry
         if hasattr(self, '_switching_section') and self._switching_section:
             return
         self._switching_section = True
 
         try:
-            # Disable updates during transition to prevent flicker
             self.update_idletasks()
-
-            # Update navigation
             self.update_nav_buttons(section_id)
 
-            # CRITICAL: Clean up company list view if switching away from it
             if self.current_section == "company_list" and section_id != "company_list":
                 self.cleanup_company_list_view()
 
-            # Clear current content efficiently
             for widget in self.content_frame.winfo_children():
                 widget.destroy()
 
-            # Update header
             self.update_page_header(section_id)
 
-            # Adjust content container padding based on section
             content_container = self.content_header.master
             if section_id == "company_list":
                 content_container.configure(padding=(5, 5, 5, 5))
@@ -707,48 +740,9 @@ class AdminFrame(ResponsiveFrame):
             else:
                 content_container.configure(padding=(25, 15, 25, 25))
 
-            # Show the requested section
             self.current_section = section_id
+            self._load_section_content(section_id)
 
-            section_creators = {
-                "overview": self.create_dashboard_overview,
-                "users": self.create_user_management,
-                "companies": self.create_company_management,
-                "company_list": self.create_company_list_view,
-                "settings": self.create_system_settings,
-                "backup": self.create_backup_management,
-                "help": self.create_help_support,
-            }
-
-            creator = section_creators.get(section_id)
-            if creator:
-                # Show a brief "Loading..." indicator while the section is being built
-                loading_lbl = ttk.Label(
-                    self.content_frame,
-                    text="Loading...",
-                    font=("TkDefaultFont", 10),
-                    bootstyle="secondary",
-                )
-                loading_lbl.pack(pady=20)
-                self.content_frame.update_idletasks()
-
-                def _build_section(_creator=creator, _lbl=loading_lbl):
-                    try:
-                        _lbl.destroy()
-                    except Exception:
-                        pass
-                    try:
-                        _creator()
-                    except Exception as e:
-                        # Show error in content area instead of crashing
-                        error_label = ttk.Label(self.content_frame,
-                                                text=f"Error loading {section_id}: {str(e)}",
-                                                foreground="red", wraplength=500)
-                        error_label.pack(pady=20, padx=20)
-
-                self.content_frame.after_idle(_build_section)
-
-            # Update scroll region after content is loaded
             self.update_idletasks()
             if hasattr(self, 'content_canvas') and self.content_canvas.winfo_exists():
                 self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all"))
