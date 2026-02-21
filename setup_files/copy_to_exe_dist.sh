@@ -1,64 +1,28 @@
-#\!/bin/bash
+#!/bin/bash
+# Copy directory-mode build output to exe_dist for distribution
 
-# Create necessary directories
-mkdir -p exe_dist/resources
-mkdir -p exe_dist/reports
-mkdir -p exe_dist/sample_data
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+BUILD_DIR="$SCRIPT_DIR/dist/Cashbook"
+TARGET_DIR="$PROJECT_ROOT/exe_dist"
 
-# Copy resources
-cp -r resources/* exe_dist/resources/
+if [ ! -d "$BUILD_DIR" ]; then
+    echo "ERROR: Build output not found at $BUILD_DIR"
+    echo "Run the build first: python build_complete.py"
+    exit 1
+fi
 
-# Copy sample data files
-cp tests/test_bank_statement.csv exe_dist/sample_data/
-cp tests/test_bank_statement.qif exe_dist/sample_data/
+echo "Copying build output to $TARGET_DIR..."
 
-# Copy user database files (empty ones for distribution)
-cp users.db exe_dist/
-cp settings.db exe_dist/
-cp test.db exe_dist/
-cp company.db exe_dist/
+# Clean and recreate target
+rm -rf "$TARGET_DIR"
+mkdir -p "$TARGET_DIR"
 
-# Create documentation files
-cat > exe_dist/README.txt << 'EOFREADME'
-Cashbook - Financial Management Application
-==========================================
+# Copy entire directory-mode build
+cp -r "$BUILD_DIR/"* "$TARGET_DIR/"
 
-To run the application:
-- Double-click on Cashbook.exe
-- Or run Launch_Cashbook.bat
+# Create reports directory for runtime output
+mkdir -p "$TARGET_DIR/reports/cache"
 
-First time setup:
-1. Create a new user account
-2. Set up your company details
-3. Start managing your finances\!
-
-For support, please visit our documentation.
-EOFREADME
-
-cat > exe_dist/QUICK_START.txt << 'EOFQUICK'
-Cashbook Quick Start Guide
-=========================
-
-1. Launch the application by double-clicking Cashbook.exe
-2. Create your first user account
-3. Set up your company information
-4. Start by adding accounts and categories
-5. Begin recording transactions
-
-Features:
-- Transaction management
-- Invoice generation
-- Financial reports
-- Bank reconciliation
-- Multi-currency support
-- And much more\!
-EOFQUICK
-
-cat > exe_dist/Launch_Cashbook.bat << 'EOFBAT'
-@echo off
-echo Starting Cashbook...
-start Cashbook.exe
-EOFBAT
-
-chmod +x copy_to_exe_dist.sh
-EOF < /dev/null
+echo "Build copied to $TARGET_DIR successfully!"
+ls -lh "$TARGET_DIR/Cashbook"* 2>/dev/null || ls -lh "$TARGET_DIR/Cashbook.exe" 2>/dev/null

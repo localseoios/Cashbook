@@ -7,7 +7,13 @@ import time
 
 class Database:
     def __init__(self):
-        self.users_db = "users.db"
+        # Resolve database path relative to the application directory
+        # so it works correctly both in development and frozen EXE mode
+        try:
+            from utils.app_initialization import get_data_path
+            self.users_db = get_data_path("users.db")
+        except ImportError:
+            self.users_db = "users.db"
         self.init_users_db()
 
     def init_users_db(self):

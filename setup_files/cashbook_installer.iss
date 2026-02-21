@@ -1,5 +1,5 @@
 #define MyAppName "Cashbook"
-#define MyAppVersion "1.0"
+#define MyAppVersion "3.48.0"
 #define MyAppPublisher "LocalSEO.lk"
 #define MyAppURL "https://localseo.lk"
 #define MyAppExeName "Cashbook.exe"
@@ -16,10 +16,10 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-AppCopyright=Copyright © 2025 {#MyAppAuthor}
+AppCopyright=Copyright © 2026 {#MyAppAuthor}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} - Financial Management Application
-VersionInfoCopyright=Copyright © 2025 {#MyAppAuthor}
+VersionInfoCopyright=Copyright © 2026 {#MyAppAuthor}
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoProductTextVersion={#MyAppVersion}
@@ -40,6 +40,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
+; Directory-mode build output: dist/Cashbook/ contains EXE + all dependencies
 Source: "dist\Cashbook\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

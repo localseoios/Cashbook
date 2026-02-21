@@ -390,7 +390,12 @@ class SettingsManager:
 
     def __init__(self):
         if self._settings_model is None:
-            self._settings_model = ApplicationSettings("settings.db")
+            try:
+                from utils.app_initialization import get_data_path
+                db_path = get_data_path("settings.db")
+            except ImportError:
+                db_path = "settings.db"
+            self._settings_model = ApplicationSettings(db_path)
 
     def get(self, key, default=None):
         """Get a setting value"""

@@ -7,14 +7,35 @@ import sqlite3
 from datetime import datetime
 
 def get_resource_path(relative_path):
-    """Get absolute path to resource, works for dev and for PyInstaller"""
+    """Get absolute path to bundled resource, works for dev and for PyInstaller.
+    Use this for read-only assets bundled into the EXE (icons, templates, etc).
+    """
     try:
         # PyInstaller creates a temp folder and stores path in _MEIPASS
         base_path = sys._MEIPASS
-    except Exception:
+    except AttributeError:
         base_path = os.path.abspath(".")
-    
+
     return os.path.join(base_path, relative_path)
+
+
+def get_app_directory():
+    """Get the directory where the application lives (writable).
+    For frozen EXE: the directory containing the EXE.
+    For development: the current working directory.
+    Use this for databases, logs, user-created files.
+    """
+    if getattr(sys, 'frozen', False):
+        # Frozen EXE — use the directory containing the executable
+        return os.path.dirname(sys.executable)
+    return os.path.abspath(".")
+
+
+def get_data_path(relative_path):
+    """Get absolute path for a writable data file (databases, logs, etc).
+    Resolves relative to the EXE directory in frozen mode, or CWD in dev mode.
+    """
+    return os.path.join(get_app_directory(), relative_path)
 
 def ensure_database_tables(db_path):
     """Ensure all required tables exist in the database"""

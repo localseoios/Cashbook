@@ -1,7 +1,10 @@
 # PowerShell script to copy new build to exe_dist
 
-$projectRoot = "c:\Users\akash\Downloads\Cashbook"
-$sourceExe = "$projectRoot\exe_dist_new\Cashbook.exe"
+# Resolve project root relative to this script's location
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$projectRoot = Split-Path -Parent $scriptDir
+$sourceDir = "$scriptDir\dist\Cashbook"
+$sourceExe = "$sourceDir\Cashbook.exe"
 $targetDir = "$projectRoot\exe_dist"
 $targetExe = "$targetDir\Cashbook.exe"
 
@@ -35,42 +38,26 @@ if (Test-Path $targetExe) {
     exit 1
 }
 
-# Copy other necessary files from exe_dist_new if they exist
-Write-Host "`nCopying additional files..."
+# Copy entire directory-mode build output
+Write-Host "`nCopying directory-mode build contents..."
 
-$filesToCopy = @(
-    "resources",
-    "reports",
-    "report_templates",
-    "data",
-    "archived_companies"
-)
-
-foreach ($item in $filesToCopy) {
-    $sourcePath = "$projectRoot\exe_dist_new\$item"
-    $targetPath = "$targetDir\$item"
-    
-    if (Test-Path $sourcePath) {
-        if (Test-Path $targetPath) {
-            Write-Host "Removing existing $item..."
-            Remove-Item $targetPath -Recurse -Force
+if (Test-Path $sourceDir) {
+    # Copy all contents from dist/Cashbook/ to exe_dist/
+    Get-ChildItem -Path $sourceDir | ForEach-Object {
+        $targetPath = Join-Path $targetDir $_.Name
+        if ($_.PSIsContainer) {
+            if (Test-Path $targetPath) {
+                Remove-Item $targetPath -Recurse -Force
+            }
+            Copy-Item $_.FullName $targetPath -Recurse -Force
+            Write-Host "Copied directory: $($_.Name)"
+        } else {
+            Copy-Item $_.FullName $targetPath -Force
+            Write-Host "Copied file: $($_.Name)"
         }
-        Write-Host "Copying $item..."
-        Copy-Item $sourcePath $targetPath -Recurse -Force
     }
-}
-
-# Copy database files
-$dbFiles = @("users.db", "settings.db", "admin_settings.db", "qif_patterns.db")
-
-foreach ($dbFile in $dbFiles) {
-    $sourcePath = "$projectRoot\exe_dist_new\$dbFile"
-    $targetPath = "$targetDir\$dbFile"
-    
-    if (Test-Path $sourcePath) {
-        Write-Host "Copying $dbFile..."
-        Copy-Item $sourcePath $targetPath -Force
-    }
+} else {
+    Write-Host "WARNING: Build output directory not found at $sourceDir"
 }
 
 Write-Host "`nBuild copy completed successfully!"

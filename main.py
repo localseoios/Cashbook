@@ -750,6 +750,18 @@ def create_splash_screen(parent):
 
 
 if __name__ == "__main__":
+    # When running as frozen EXE with console=False, redirect stderr to a log file
+    # so startup crashes leave a diagnostic trail instead of vanishing silently
+    if getattr(sys, 'frozen', False):
+        try:
+            _app_dir = os.path.dirname(sys.executable)
+            _log_path = os.path.join(_app_dir, 'cashbook_error.log')
+            sys.stderr = open(_log_path, 'a', encoding='utf-8')
+            # Also set CWD to the EXE directory so relative paths resolve correctly
+            os.chdir(_app_dir)
+        except Exception:
+            pass
+
     # Load admin settings
     from model.application_settings import SettingsManager
     _settings = SettingsManager()
@@ -788,12 +800,11 @@ if __name__ == "__main__":
 
     # Set application icon (shows in taskbar and title bar)
     try:
-        import os
-        import sys
         from PIL import Image, ImageTk
+        from utils.app_initialization import get_resource_path
 
         # Use PNG for cross-platform compatibility (works on Mac, Linux, Windows)
-        png_path = os.path.join(os.path.dirname(__file__), 'resources', 'logo.png')
+        png_path = get_resource_path(os.path.join('resources', 'logo.png'))
         if os.path.exists(png_path):
             icon_image = Image.open(png_path)
             # Create multiple sizes for better display
@@ -804,7 +815,7 @@ if __name__ == "__main__":
 
         # Additionally set .ico for Windows taskbar (if on Windows)
         if sys.platform == 'win32':
-            ico_path = os.path.join(os.path.dirname(__file__), 'resources', 'logo.ico')
+            ico_path = get_resource_path(os.path.join('resources', 'logo.ico'))
             if os.path.exists(ico_path):
                 root.iconbitmap(ico_path)
     except Exception as e:

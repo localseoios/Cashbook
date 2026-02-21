@@ -112,98 +112,38 @@ def main():
         return False
     print()
     
-    # Copy additional files
-    print("Copying additional files to dist folder...")
-    
-    # Create necessary directories
-    dist_dir = "dist"
-    dirs_to_create = [
-        os.path.join(dist_dir, "resources"),
-        os.path.join(dist_dir, "resources", "icons"),
-        os.path.join(dist_dir, "reports"),
-        os.path.join(dist_dir, "reports", "cache")
-    ]
-    
-    for dir_path in dirs_to_create:
-        os.makedirs(dir_path, exist_ok=True)
-        print(f"Created directory: {dir_path}")
-    
-    # Copy resource files
-    resources_src = os.path.join(project_root, "resources")
-    resources_dst = os.path.join(dist_dir, "resources")
-    
-    if os.path.exists(resources_src):
-        for item in os.listdir(resources_src):
-            src_path = os.path.join(resources_src, item)
-            dst_path = os.path.join(resources_dst, item)
-            
-            if os.path.isfile(src_path):
-                shutil.copy2(src_path, dst_path)
-                print(f"Copied: {item}")
-            elif os.path.isdir(src_path):
-                if os.path.exists(dst_path):
-                    shutil.rmtree(dst_path)
-                shutil.copytree(src_path, dst_path)
-                print(f"Copied directory: {item}")
-    
-    # Copy database files if they exist
-    db_files = ["users.db", "settings.db"]
-    for db_file in db_files:
-        src_db = os.path.join(project_root, db_file)
-        if os.path.exists(src_db):
-            dst_db = os.path.join(dist_dir, db_file)
-            shutil.copy2(src_db, dst_db)
-            print(f"Copied database: {db_file}")
-    
-    # Create README file
-    readme_content = f"""Cashbook Software - Standalone Distribution
-==========================================
+    # Directory-mode build outputs to dist/Cashbook/
+    dist_dir = os.path.join("dist", "Cashbook")
 
-This folder contains the complete Cashbook software.
+    if not os.path.exists(dist_dir):
+        print("ERROR: Build output directory dist/Cashbook/ not found!")
+        print("The spec file uses directory mode (COLLECT). Check for build errors.")
+        return False
 
-To run the software:
-1. Double-click on Cashbook.exe (Windows) or run ./Cashbook (Linux/Mac)
-2. Use the default login: admin / admin
-
-Files included:
-- Cashbook.exe: Main application
-- resources/: Application resources (icons, logos)
-- reports/: Report output directory
-- *.db: Database files (created automatically if missing)
-
-For support, please refer to the documentation.
-
-Build date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-Platform: {sys.platform}
-Python version: {sys.version}
-"""
+    # Create reports directory for runtime output
+    reports_dir = os.path.join(dist_dir, "reports")
+    os.makedirs(os.path.join(reports_dir, "cache"), exist_ok=True)
+    print(f"Created reports directory: {reports_dir}")
     
-    with open(os.path.join(dist_dir, "README.txt"), "w") as f:
-        f.write(readme_content)
-    
-    print("Additional files copied successfully!")
+    print("Build post-processing completed!")
     print()
-    
+
     # List created files
     print("=" * 50)
     print("Build Complete!")
     print("=" * 50)
     print()
-    print("The executable and all required files are in the 'dist' folder.")
-    print("You can now distribute the entire 'dist' folder.")
+    print("The executable and all required files are in 'dist/Cashbook/'.")
+    print("You can distribute the entire 'dist/Cashbook/' folder.")
     print()
-    print("Files created:")
-    if os.path.exists(dist_dir):
-        for item in os.listdir(dist_dir):
-            print(f"  {item}")
-    print()
-    
+
     # Get executable name
     exe_name = "Cashbook.exe" if sys.platform == "win32" else "Cashbook"
     exe_path = os.path.join(dist_dir, exe_name)
-    
+
     if os.path.exists(exe_path):
-        print(f"To test the application, run: {exe_path}")
+        size_mb = os.path.getsize(exe_path) / (1024 * 1024)
+        print(f"Executable: {exe_path} ({size_mb:.1f} MB)")
     else:
         print("Warning: Executable not found in expected location")
     
