@@ -5479,8 +5479,8 @@ class AdminFrame(ResponsiveFrame):
         """Handle theme change"""
         new_theme = self.theme_var.get()
         try:
-            # Apply the new theme
-            self.style.theme_use(new_theme)
+            # Apply the new theme via the root window's style
+            self.winfo_toplevel().style.theme_use(new_theme)
             messagebox.showinfo("Theme Changed", f"Theme changed to {new_theme}. Some changes may require restart.")
         except Exception as e:
             messagebox.showerror("Theme Error", f"Failed to apply theme: {str(e)}")
