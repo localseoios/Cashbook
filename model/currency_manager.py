@@ -3,6 +3,7 @@ Currency Management System for Cashbook Application
 Handles currency operations, formatting, and database management
 """
 
+import os
 import sqlite3
 import json
 from typing import Dict, List, Optional, Tuple
@@ -12,10 +13,74 @@ from decimal import Decimal
 class CurrencyManager:
     """Manages currency operations and database interactions"""
     
-    def __init__(self, db_path: str = "admin_settings.db"):
+    def __init__(self, db_path: str = None):
+        if db_path is None:
+            try:
+                from utils.app_initialization import get_data_path
+                db_path = get_data_path("settings.db")
+            except ImportError:
+                db_path = "settings.db"
         self.db_path = db_path
+        self._migrate_from_admin_settings_db()
         self.init_currency_database()
         self.load_default_currencies()
+
+    def _migrate_from_admin_settings_db(self):
+        """One-time migration: copy currencies from admin_settings.db into settings.db"""
+        try:
+            from utils.app_initialization import get_data_path
+            old_db = get_data_path("admin_settings.db")
+        except ImportError:
+            old_db = "admin_settings.db"
+
+        if not os.path.exists(old_db):
+            return
+
+        try:
+            # Check if settings.db already has currencies
+            conn = sqlite3.connect(self.db_path, timeout=10)
+            cursor = conn.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='currencies'")
+            has_table = cursor.fetchone()
+            if has_table:
+                cursor.execute("SELECT COUNT(*) FROM currencies")
+                if cursor.fetchone()[0] > 0:
+                    conn.close()
+                    return  # Already migrated
+            conn.close()
+
+            # Copy currencies from old DB
+            old_conn = sqlite3.connect(old_db, timeout=10)
+            old_cursor = old_conn.cursor()
+            old_cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='currencies'")
+            if not old_cursor.fetchone():
+                old_conn.close()
+                return
+
+            old_cursor.execute("SELECT * FROM currencies")
+            rows = old_cursor.fetchall()
+            old_cursor.execute("PRAGMA table_info(currencies)")
+            columns = [col[1] for col in old_cursor.fetchall()]
+            old_conn.close()
+
+            if rows:
+                # Ensure table exists in settings.db
+                self.init_currency_database()
+                conn = sqlite3.connect(self.db_path, timeout=10)
+                cursor = conn.cursor()
+                placeholders = ','.join(['?'] * len(columns))
+                col_names = ','.join(columns)
+                for row in rows:
+                    try:
+                        cursor.execute(f"INSERT OR IGNORE INTO currencies ({col_names}) VALUES ({placeholders})", row)
+                    except sqlite3.Error:
+                        pass
+                conn.commit()
+                conn.close()
+                print(f"Migrated {len(rows)} currencies from admin_settings.db to settings.db")
+
+        except Exception as e:
+            print(f"Currency migration note: {e}")
     
     def init_currency_database(self):
         """Initialize currency management tables"""
