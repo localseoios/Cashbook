@@ -11,6 +11,7 @@ import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from ttkbootstrap.tooltip import ToolTip
 from model.application_settings import SettingsManager
+from utils.theme_manager import is_dark_theme, get_theme_colors
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -328,41 +329,11 @@ class AdminFrame(ResponsiveFrame):
 
     def _is_dark_theme(self):
         """Check if the current ttkbootstrap theme is a dark theme"""
-        try:
-            style = ttk.Style()
-            theme_name = style.theme_use()
-            # ttkbootstrap dark themes
-            dark_themes = {'darkly', 'superhero', 'solar', 'cyborg', 'vapor'}
-            return theme_name.lower() in dark_themes
-        except Exception:
-            return False
+        return is_dark_theme()
 
     def _get_theme_colors(self):
         """Get theme-aware colors for the admin interface"""
-        if self._is_dark_theme():
-            return {
-                'primary': '#2E7D32',
-                'surface': '#2b3035',
-                'card': '#343a40',
-                'border': '#495057',
-                'text': '#e9ecef',
-                'text_secondary': '#adb5bd',
-                'text_muted': '#8a9199',
-                'canvas_bg': '#212529',
-                'text_bg': '#2b3035',
-            }
-        else:
-            return {
-                'primary': '#2E7D32',
-                'surface': '#FAFAFA',
-                'card': '#FFFFFF',
-                'border': '#E0E0E0',
-                'text': '#1A1A1A',
-                'text_secondary': '#424242',
-                'text_muted': '#666666',
-                'canvas_bg': '#FAFAFA',
-                'text_bg': '#f8f9fa',
-            }
+        return get_theme_colors()
 
     def configure_styles(self):
         """Configure professional styles for the admin interface (theme-aware)"""

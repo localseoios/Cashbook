@@ -7,6 +7,7 @@ the appropriate `after()` scheduler.
 """
 import tkinter as tk
 from tkinter import ttk
+from utils.theme_manager import get_theme_colors
 
 
 class CategoryAutocompleteMixin:
@@ -48,13 +49,8 @@ class CategoryAutocompleteMixin:
 
     @staticmethod
     def _ac_theme_colors():
-        try:
-            theme = ttk.Style().theme_use()
-            if any(d in theme.lower() for d in ('dark', 'cyborg', 'solar', 'superhero', 'vapor', 'night')):
-                return "#2b2b2b", "#e0e0e0", "#0078d4", "#ffffff"
-        except Exception:
-            pass
-        return "#ffffff", "#1a1a1a", "#0078d4", "#ffffff"
+        colors = get_theme_colors()
+        return colors['popup_bg'], colors['popup_fg'], colors['sel_bg'], colors['sel_fg']
 
     # ── value get/set helpers ────────────────────────────────────────
 
