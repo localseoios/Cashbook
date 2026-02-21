@@ -315,68 +315,10 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
     def _build_grouped_category_cache(self):
         """Build category cache grouped by type (Income, Expense, Balance Sheet)"""
         try:
-            # Get all categories with type info
             categories = self.category_model.get_all_categories()
-
-            # Group categories into 3 main types
-            income_cats = []
-            expense_cats = []
-            balance_sheet_cats = []
-
-            for cat in categories:
-                if not cat or 'name' not in cat:
-                    continue
-                cat_type = cat.get('type', '').lower()
-                cat_name = cat['name']
-
-                # Map category types to 3 groups
-                if cat_type in ('income', 'revenue', 'sales', 'other income'):
-                    income_cats.append(cat_name)
-                elif cat_type == 'expense':
-                    expense_cats.append(cat_name)
-                else:
-                    # Everything else goes to Balance Sheet (Assets, Liabilities, Equity)
-                    balance_sheet_cats.append(cat_name)
-
-            # Sort each group alphabetically
-            income_cats.sort(key=str.lower)
-            expense_cats.sort(key=str.lower)
-            balance_sheet_cats.sort(key=str.lower)
-
-            # Store grouped structure
-            self._cached_categories_grouped = {
-                'income': income_cats,
-                'expense': expense_cats,
-                'balance_sheet': balance_sheet_cats
-            }
-
-            # Build flat list with group headers for display
-            self._cached_categories_flat = []
-            self._cached_categories_selectable = []
-
-            if income_cats:
-                self._cached_categories_flat.append("-- Income --")
-                for cat in income_cats:
-                    self._cached_categories_flat.append(cat)
-                    self._cached_categories_selectable.append(cat)
-
-            if expense_cats:
-                self._cached_categories_flat.append("-- Expense --")
-                for cat in expense_cats:
-                    self._cached_categories_flat.append(cat)
-                    self._cached_categories_selectable.append(cat)
-
-            if balance_sheet_cats:
-                self._cached_categories_flat.append("-- Balance Sheet --")
-                for cat in balance_sheet_cats:
-                    self._cached_categories_flat.append(cat)
-                    self._cached_categories_selectable.append(cat)
-
-            # Fallback if no categories
-            if not self._cached_categories_flat:
-                self._cached_categories_flat = ["Uncategorized"]
-                self._cached_categories_selectable = ["Uncategorized"]
-
+            (self._cached_categories_flat,
+             self._cached_categories_selectable,
+             self._cached_categories_grouped) = self.build_grouped_category_cache(categories)
         except Exception as e:
             print(f"Error building category cache: {e}")
             self._cached_categories_flat = ["Uncategorized"]

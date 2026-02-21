@@ -317,6 +317,72 @@ class CategoryAutocompleteMixin:
             return 100 + consecutive_bonus + word_boundary_bonus + length_bonus
         return 0
 
+    # ── category cache building ──────────────────────────────────────
+
+    @staticmethod
+    def build_grouped_category_cache(categories, skip_uncategorized=False):
+        """Build grouped category cache from a list of category dicts.
+
+        Parameters
+        ----------
+        categories : list[dict]
+            Each dict must have ``'name'`` and ``'type'`` keys.
+        skip_uncategorized : bool
+            If *True*, skip categories with ``id == 1``.
+
+        Returns
+        -------
+        tuple(flat, selectable, grouped)
+            - *flat*: list with ``"── Income ──"`` style headers
+            - *selectable*: list of category names only (no headers)
+            - *grouped*: dict ``{'income': [...], 'expense': [...], 'balance_sheet': [...]}``
+        """
+        income_cats = []
+        expense_cats = []
+        balance_sheet_cats = []
+
+        for cat in categories:
+            if not cat or 'name' not in cat:
+                continue
+            if skip_uncategorized and cat.get('id') == 1:
+                continue
+            cat_type = cat.get('type', '').lower()
+            cat_name = cat['name']
+
+            if cat_type in ('income', 'revenue', 'sales', 'other income'):
+                income_cats.append(cat_name)
+            elif cat_type == 'expense':
+                expense_cats.append(cat_name)
+            else:
+                balance_sheet_cats.append(cat_name)
+
+        income_cats.sort(key=str.lower)
+        expense_cats.sort(key=str.lower)
+        balance_sheet_cats.sort(key=str.lower)
+
+        grouped = {
+            'income': income_cats,
+            'expense': expense_cats,
+            'balance_sheet': balance_sheet_cats,
+        }
+
+        flat = []
+        selectable = []
+        for label, cats in (("── Income ──", income_cats),
+                            ("── Expense ──", expense_cats),
+                            ("── Balance Sheet ──", balance_sheet_cats)):
+            if cats:
+                flat.append(label)
+                for c in cats:
+                    flat.append(c)
+                    selectable.append(c)
+
+        if not flat:
+            flat = ["Uncategorized"]
+            selectable = ["Uncategorized"]
+
+        return flat, selectable, grouped
+
     # ── convenience ──────────────────────────────────────────────────
 
     def filter_and_show(self, typed_text, selectable_list, entry_widget,
