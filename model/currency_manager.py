@@ -8,6 +8,7 @@ import sqlite3
 import json
 from typing import Dict, List, Optional, Tuple
 from decimal import Decimal
+from utils.db_utils import get_db_connection
 
 
 class CurrencyManager:
@@ -38,86 +39,75 @@ class CurrencyManager:
 
         try:
             # Check if settings.db already has currencies
-            conn = sqlite3.connect(self.db_path, timeout=10)
-            cursor = conn.cursor()
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='currencies'")
-            has_table = cursor.fetchone()
-            if has_table:
-                cursor.execute("SELECT COUNT(*) FROM currencies")
-                if cursor.fetchone()[0] > 0:
-                    conn.close()
-                    return  # Already migrated
-            conn.close()
+            with get_db_connection(self.db_path, timeout=10) as (conn, cursor):
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='currencies'")
+                has_table = cursor.fetchone()
+                if has_table:
+                    cursor.execute("SELECT COUNT(*) FROM currencies")
+                    if cursor.fetchone()[0] > 0:
+                        return  # Already migrated
 
             # Copy currencies from old DB
-            old_conn = sqlite3.connect(old_db, timeout=10)
-            old_cursor = old_conn.cursor()
-            old_cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='currencies'")
-            if not old_cursor.fetchone():
-                old_conn.close()
-                return
+            with get_db_connection(old_db, timeout=10) as (old_conn, old_cursor):
+                old_cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='currencies'")
+                if not old_cursor.fetchone():
+                    return
 
-            old_cursor.execute("SELECT * FROM currencies")
-            rows = old_cursor.fetchall()
-            old_cursor.execute("PRAGMA table_info(currencies)")
-            columns = [col[1] for col in old_cursor.fetchall()]
-            old_conn.close()
+                old_cursor.execute("SELECT * FROM currencies")
+                rows = old_cursor.fetchall()
+                old_cursor.execute("PRAGMA table_info(currencies)")
+                columns = [col[1] for col in old_cursor.fetchall()]
 
             if rows:
                 # Ensure table exists in settings.db
                 self.init_currency_database()
-                conn = sqlite3.connect(self.db_path, timeout=10)
-                cursor = conn.cursor()
-                placeholders = ','.join(['?'] * len(columns))
-                col_names = ','.join(columns)
-                for row in rows:
-                    try:
-                        cursor.execute(f"INSERT OR IGNORE INTO currencies ({col_names}) VALUES ({placeholders})", row)
-                    except sqlite3.Error:
-                        pass
-                conn.commit()
-                conn.close()
-                print(f"Migrated {len(rows)} currencies from admin_settings.db to settings.db")
+                with get_db_connection(self.db_path, timeout=10) as (conn, cursor):
+                    placeholders = ','.join(['?'] * len(columns))
+                    col_names = ','.join(columns)
+                    for row in rows:
+                        try:
+                            cursor.execute(f"INSERT OR IGNORE INTO currencies ({col_names}) VALUES ({placeholders})", row)
+                        except sqlite3.Error:
+                            pass
+                    conn.commit()
+                    print(f"Migrated {len(rows)} currencies from admin_settings.db to settings.db")
 
         except Exception as e:
             print(f"Currency migration note: {e}")
     
     def init_currency_database(self):
         """Initialize currency management tables"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        # Create currencies table
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS currencies (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                code TEXT UNIQUE NOT NULL,
-                name TEXT NOT NULL,
-                symbol TEXT NOT NULL,
-                decimal_places INTEGER DEFAULT 2,
-                is_active BOOLEAN DEFAULT 1,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        
-        # Create currency exchange rates table (for future use)
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS currency_exchange_rates (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                from_currency_code TEXT NOT NULL,
-                to_currency_code TEXT NOT NULL,
-                rate DECIMAL(15,6) NOT NULL,
-                date DATE NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (from_currency_code) REFERENCES currencies(code),
-                FOREIGN KEY (to_currency_code) REFERENCES currencies(code),
-                UNIQUE(from_currency_code, to_currency_code, date)
-            )
-        ''')
-        
-        conn.commit()
-        conn.close()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Create currencies table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS currencies (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    code TEXT UNIQUE NOT NULL,
+                    name TEXT NOT NULL,
+                    symbol TEXT NOT NULL,
+                    decimal_places INTEGER DEFAULT 2,
+                    is_active BOOLEAN DEFAULT 1,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+
+            # Create currency exchange rates table (for future use)
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS currency_exchange_rates (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    from_currency_code TEXT NOT NULL,
+                    to_currency_code TEXT NOT NULL,
+                    rate DECIMAL(15,6) NOT NULL,
+                    date DATE NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (from_currency_code) REFERENCES currencies(code),
+                    FOREIGN KEY (to_currency_code) REFERENCES currencies(code),
+                    UNIQUE(from_currency_code, to_currency_code, date)
+                )
+            ''')
+
+            conn.commit()
     
     def load_default_currencies(self):
         """Load default currencies if none exist"""
@@ -171,17 +161,14 @@ class CurrencyManager:
     def add_currency(self, code: str, name: str, symbol: str, decimal_places: int = 2) -> bool:
         """Add a new currency"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                INSERT INTO currencies (code, name, symbol, decimal_places)
-                VALUES (?, ?, ?, ?)
-            ''', (code.upper(), name, symbol, decimal_places))
-            
-            conn.commit()
-            conn.close()
-            return True
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    INSERT INTO currencies (code, name, symbol, decimal_places)
+                    VALUES (?, ?, ?, ?)
+                ''', (code.upper(), name, symbol, decimal_places))
+
+                conn.commit()
+                return True
         except sqlite3.IntegrityError:
             return False  # Currency already exists
         except Exception as e:
@@ -191,18 +178,15 @@ class CurrencyManager:
     def update_currency(self, currency_id: int, code: str, name: str, symbol: str, decimal_places: int) -> bool:
         """Update an existing currency"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                UPDATE currencies 
-                SET code = ?, name = ?, symbol = ?, decimal_places = ?, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            ''', (code.upper(), name, symbol, decimal_places, currency_id))
-            
-            conn.commit()
-            conn.close()
-            return cursor.rowcount > 0
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    UPDATE currencies
+                    SET code = ?, name = ?, symbol = ?, decimal_places = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                ''', (code.upper(), name, symbol, decimal_places, currency_id))
+
+                conn.commit()
+                return cursor.rowcount > 0
         except Exception as e:
             print(f"Error updating currency: {e}")
             return False
@@ -210,18 +194,15 @@ class CurrencyManager:
     def delete_currency(self, currency_id: int) -> bool:
         """Delete a currency (soft delete by setting is_active = 0)"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                UPDATE currencies 
-                SET is_active = 0, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            ''', (currency_id,))
-            
-            conn.commit()
-            conn.close()
-            return cursor.rowcount > 0
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    UPDATE currencies
+                    SET is_active = 0, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                ''', (currency_id,))
+
+                conn.commit()
+                return cursor.rowcount > 0
         except Exception as e:
             print(f"Error deleting currency: {e}")
             return False
@@ -229,36 +210,33 @@ class CurrencyManager:
     def get_all_currencies(self, active_only: bool = True) -> List[Dict]:
         """Get all currencies"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            query = '''
-                SELECT id, code, name, symbol, decimal_places, is_active, created_at, updated_at
-                FROM currencies
-            '''
-            
-            if active_only:
-                query += ' WHERE is_active = 1'
-            
-            query += ' ORDER BY code'
-            
-            cursor.execute(query)
-            rows = cursor.fetchall()
-            conn.close()
-            
-            return [
-                {
-                    'id': row[0],
-                    'code': row[1],
-                    'name': row[2],
-                    'symbol': row[3],
-                    'decimal_places': row[4],
-                    'is_active': bool(row[5]),
-                    'created_at': row[6],
-                    'updated_at': row[7]
-                }
-                for row in rows
-            ]
+            with get_db_connection(self.db_path) as (conn, cursor):
+                query = '''
+                    SELECT id, code, name, symbol, decimal_places, is_active, created_at, updated_at
+                    FROM currencies
+                '''
+
+                if active_only:
+                    query += ' WHERE is_active = 1'
+
+                query += ' ORDER BY code'
+
+                cursor.execute(query)
+                rows = cursor.fetchall()
+
+                return [
+                    {
+                        'id': row[0],
+                        'code': row[1],
+                        'name': row[2],
+                        'symbol': row[3],
+                        'decimal_places': row[4],
+                        'is_active': bool(row[5]),
+                        'created_at': row[6],
+                        'updated_at': row[7]
+                    }
+                    for row in rows
+                ]
         except Exception as e:
             print(f"Error getting currencies: {e}")
             return []
@@ -266,30 +244,27 @@ class CurrencyManager:
     def get_currency_by_code(self, code: str) -> Optional[Dict]:
         """Get currency by code"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT id, code, name, symbol, decimal_places, is_active, created_at, updated_at
-                FROM currencies
-                WHERE code = ? AND is_active = 1
-            ''', (code.upper(),))
-            
-            row = cursor.fetchone()
-            conn.close()
-            
-            if row:
-                return {
-                    'id': row[0],
-                    'code': row[1],
-                    'name': row[2],
-                    'symbol': row[3],
-                    'decimal_places': row[4],
-                    'is_active': bool(row[5]),
-                    'created_at': row[6],
-                    'updated_at': row[7]
-                }
-            return None
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT id, code, name, symbol, decimal_places, is_active, created_at, updated_at
+                    FROM currencies
+                    WHERE code = ? AND is_active = 1
+                ''', (code.upper(),))
+
+                row = cursor.fetchone()
+
+                if row:
+                    return {
+                        'id': row[0],
+                        'code': row[1],
+                        'name': row[2],
+                        'symbol': row[3],
+                        'decimal_places': row[4],
+                        'is_active': bool(row[5]),
+                        'created_at': row[6],
+                        'updated_at': row[7]
+                    }
+                return None
         except Exception as e:
             print(f"Error getting currency by code: {e}")
             return None
@@ -297,30 +272,27 @@ class CurrencyManager:
     def get_currency_by_id(self, currency_id: int) -> Optional[Dict]:
         """Get currency by ID"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT id, code, name, symbol, decimal_places, is_active, created_at, updated_at
-                FROM currencies
-                WHERE id = ?
-            ''', (currency_id,))
-            
-            row = cursor.fetchone()
-            conn.close()
-            
-            if row:
-                return {
-                    'id': row[0],
-                    'code': row[1],
-                    'name': row[2],
-                    'symbol': row[3],
-                    'decimal_places': row[4],
-                    'is_active': bool(row[5]),
-                    'created_at': row[6],
-                    'updated_at': row[7]
-                }
-            return None
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT id, code, name, symbol, decimal_places, is_active, created_at, updated_at
+                    FROM currencies
+                    WHERE id = ?
+                ''', (currency_id,))
+
+                row = cursor.fetchone()
+
+                if row:
+                    return {
+                        'id': row[0],
+                        'code': row[1],
+                        'name': row[2],
+                        'symbol': row[3],
+                        'decimal_places': row[4],
+                        'is_active': bool(row[5]),
+                        'created_at': row[6],
+                        'updated_at': row[7]
+                    }
+                return None
         except Exception as e:
             print(f"Error getting currency by ID: {e}")
             return None
@@ -369,26 +341,22 @@ class CurrencyService:
             return self._company_currencies[company_db_path]
         
         try:
-            conn = sqlite3.connect(company_db_path)
-            cursor = conn.cursor()
-            
-            # Check if currency_code exists in metadata table
-            cursor.execute("SELECT value FROM metadata WHERE key = 'currency_code' LIMIT 1")
-            result = cursor.fetchone()
-            if result:
-                currency_code = result[0]
-            else:
-                # Set default currency if not found
-                currency_code = 'NZD'
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES ('currency_code', ?)", (currency_code,))
-                conn.commit()
-            
-            conn.close()
-            
-            # Cache the result
-            self._company_currencies[company_db_path] = currency_code
-            return currency_code
-            
+            with get_db_connection(company_db_path) as (conn, cursor):
+                # Check if currency_code exists in metadata table
+                cursor.execute("SELECT value FROM metadata WHERE key = 'currency_code' LIMIT 1")
+                result = cursor.fetchone()
+                if result:
+                    currency_code = result[0]
+                else:
+                    # Set default currency if not found
+                    currency_code = 'NZD'
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES ('currency_code', ?)", (currency_code,))
+                    conn.commit()
+
+                # Cache the result
+                self._company_currencies[company_db_path] = currency_code
+                return currency_code
+
         except Exception as e:
             print(f"Error getting company currency: {e}")
             return 'NZD'  # Default fallback
@@ -399,25 +367,23 @@ class CurrencyService:
         Uses proper connection handling with timeout and immediate transaction
         to avoid database lock issues in concurrent scenarios.
         """
-        conn = None
         try:
             # Use timeout to wait for locks and enable WAL mode for better concurrency
-            conn = sqlite3.connect(company_db_path, timeout=30.0)
-            conn.execute("PRAGMA journal_mode=WAL")
-            conn.execute("PRAGMA busy_timeout=30000")
-            cursor = conn.cursor()
+            with get_db_connection(company_db_path, timeout=30.0) as (conn, cursor):
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA busy_timeout=30000")
 
-            # Update or insert currency setting in metadata table
-            cursor.execute('''
-                INSERT OR REPLACE INTO metadata (key, value)
-                VALUES ('currency_code', ?)
-            ''', (currency_code,))
+                # Update or insert currency setting in metadata table
+                cursor.execute('''
+                    INSERT OR REPLACE INTO metadata (key, value)
+                    VALUES ('currency_code', ?)
+                ''', (currency_code,))
 
-            conn.commit()
+                conn.commit()
 
-            # Update cache
-            self._company_currencies[company_db_path] = currency_code
-            return True
+                # Update cache
+                self._company_currencies[company_db_path] = currency_code
+                return True
 
         except sqlite3.OperationalError as e:
             if "locked" in str(e).lower():
@@ -430,9 +396,6 @@ class CurrencyService:
         except Exception as e:
             print(f"Error setting company currency: {e}")
             return False
-        finally:
-            if conn:
-                conn.close()
     
     def format_company_amount(self, amount: float, company_db_path: str, show_symbol: bool = True) -> str:
         """Format amount using company's currency"""

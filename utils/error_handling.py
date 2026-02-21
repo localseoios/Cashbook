@@ -14,6 +14,8 @@ from enum import Enum
 import tkinter as tk
 from tkinter import messagebox
 
+from utils.db_utils import get_db_connection
+
 
 class ErrorSeverity(Enum):
     """Error severity levels"""
@@ -342,21 +344,18 @@ class ErrorHandler:
             shutil.copy2(db_path, backup_path)
             
             # Attempt SQLite integrity check and repair
-            conn = sqlite3.connect(db_path)
-            cursor = conn.cursor()
-            
-            # Check integrity
-            cursor.execute("PRAGMA integrity_check")
-            result = cursor.fetchone()
-            
-            if result[0] != "ok":
-                # Attempt to dump and restore
-                cursor.execute("PRAGMA writable_schema = 1")
-                cursor.execute("DELETE FROM sqlite_master WHERE type IN ('table', 'index', 'trigger')")
-                cursor.execute("PRAGMA writable_schema = 0")
-                cursor.execute("VACUUM")
-            
-            conn.close()
+            with get_db_connection(db_path) as (conn, cursor):
+                # Check integrity
+                cursor.execute("PRAGMA integrity_check")
+                result = cursor.fetchone()
+
+                if result[0] != "ok":
+                    # Attempt to dump and restore
+                    cursor.execute("PRAGMA writable_schema = 1")
+                    cursor.execute("DELETE FROM sqlite_master WHERE type IN ('table', 'index', 'trigger')")
+                    cursor.execute("PRAGMA writable_schema = 0")
+                    cursor.execute("VACUUM")
+
             return True
         
         except Exception:

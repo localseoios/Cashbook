@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
 
 from model.base_model import BaseModel
+from utils.db_utils import get_db_connection
 
 
 class JournalEntry(BaseModel):
@@ -203,55 +204,46 @@ class JournalEntry(BaseModel):
     def _add_column_if_not_exists(self, table, column, definition):
         """Add a column to a table if it doesn't exist"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            cursor.execute(f"PRAGMA table_info({table})")
-            columns = [row[1] for row in cursor.fetchall()]
-            if column not in columns:
-                cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
-                conn.commit()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute(f"PRAGMA table_info({table})")
+                columns = [row[1] for row in cursor.fetchall()]
+                if column not in columns:
+                    cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+                    conn.commit()
         except Exception as e:
             print(f"Warning: Could not add column {column} to {table}: {e}")
-        finally:
-            if conn:
-                conn.close()
 
     def generate_entry_number(self):
         """Generate a unique journal entry number"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get the current year
+                current_year = datetime.now().year
 
-            # Get the current year
-            current_year = datetime.now().year
+                # Find the highest entry number for this year
+                cursor.execute('''
+                    SELECT entry_number FROM journal_entries
+                    WHERE entry_number LIKE ?
+                    ORDER BY entry_number DESC
+                    LIMIT 1
+                ''', (f"JE{current_year}%",))
 
-            # Find the highest entry number for this year
-            cursor.execute('''
-                SELECT entry_number FROM journal_entries
-                WHERE entry_number LIKE ?
-                ORDER BY entry_number DESC
-                LIMIT 1
-            ''', (f"JE{current_year}%",))
+                result = cursor.fetchone()
 
-            result = cursor.fetchone()
+                if result:
+                    # Extract the sequence number and increment
+                    last_number = result[0]
+                    sequence = int(last_number.split('-')[1]) + 1
+                else:
+                    # First entry of the year
+                    sequence = 1
 
-            if result:
-                # Extract the sequence number and increment
-                last_number = result[0]
-                sequence = int(last_number.split('-')[1]) + 1
-            else:
-                # First entry of the year
-                sequence = 1
-
-            return f"JE{current_year}-{sequence:04d}"
+                return f"JE{current_year}-{sequence:04d}"
 
         except sqlite3.Error as e:
             print(f"Error generating entry number: {e}")
             # Fallback to timestamp-based number
             return f"JE{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        finally:
-            if conn:
-                conn.close()
 
     def create_journal_entry(self, date, description, lines, reference="", tags="", created_by=""):
         """
@@ -280,68 +272,63 @@ class JournalEntry(BaseModel):
             raise ValueError(f"Debits ({total_debits:.2f}) must equal credits ({total_credits:.2f})")
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Generate entry number
+                entry_number = self.generate_entry_number()
 
-            # Generate entry number
-            entry_number = self.generate_entry_number()
-
-            # Insert journal entry
-            cursor.execute('''
-                INSERT INTO journal_entries
-                (entry_number, date, description, reference, total_debits, total_credits,
-                 is_balanced, created_by, tags, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (entry_number, date, description, reference, total_debits, total_credits,
-                  True, created_by, tags, datetime.now(), datetime.now()))
-
-            journal_entry_id = cursor.lastrowid
-
-            # Insert journal lines
-            for i, line in enumerate(lines, 1):
+                # Insert journal entry
                 cursor.execute('''
-                    INSERT INTO journal_lines
-                    (journal_entry_id, line_number, account_id, description,
-                     debit_amount, credit_amount, category_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                ''', (journal_entry_id, i, line['account_id'], line.get('description', ''),
-                      line.get('debit_amount', 0.0), line.get('credit_amount', 0.0),
-                      line.get('category_id')))
+                    INSERT INTO journal_entries
+                    (entry_number, date, description, reference, total_debits, total_credits,
+                     is_balanced, created_by, tags, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (entry_number, date, description, reference, total_debits, total_credits,
+                      True, created_by, tags, datetime.now(), datetime.now()))
 
-                # Update account balance based on the line
-                self._update_account_balance_for_line(cursor, line)
+                journal_entry_id = cursor.lastrowid
 
-            conn.commit()
+                # Insert journal lines
+                for i, line in enumerate(lines, 1):
+                    cursor.execute('''
+                        INSERT INTO journal_lines
+                        (journal_entry_id, line_number, account_id, description,
+                         debit_amount, credit_amount, category_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''', (journal_entry_id, i, line['account_id'], line.get('description', ''),
+                          line.get('debit_amount', 0.0), line.get('credit_amount', 0.0),
+                          line.get('category_id')))
 
-            # Log the creation in audit trail
-            try:
-                from model.audit_trail import AuditTrail
-                audit = AuditTrail(self.db_path)
-                audit.log_action(
-                    table_name="journal_entries",
-                    record_id=journal_entry_id,
-                    action="INSERT",
-                    new_values={
-                        "entry_number": entry_number,
-                        "date": date,
-                        "description": description,
-                        "total_debits": total_debits,
-                        "total_credits": total_credits
-                    },
-                    user_id=created_by,
-                    description=f"Created journal entry {entry_number}",
-                    tags=tags
-                )
-            except Exception as e:
-                print(f"Warning: Failed to log audit trail: {e}")
+                    # Update account balance based on the line
+                    self._update_account_balance_for_line(cursor, line)
 
-            return journal_entry_id
+                conn.commit()
+
+                # Log the creation in audit trail
+                try:
+                    from model.audit_trail import AuditTrail
+                    audit = AuditTrail(self.db_path)
+                    audit.log_action(
+                        table_name="journal_entries",
+                        record_id=journal_entry_id,
+                        action="INSERT",
+                        new_values={
+                            "entry_number": entry_number,
+                            "date": date,
+                            "description": description,
+                            "total_debits": total_debits,
+                            "total_credits": total_credits
+                        },
+                        user_id=created_by,
+                        description=f"Created journal entry {entry_number}",
+                        tags=tags
+                    )
+                except Exception as e:
+                    print(f"Warning: Failed to log audit trail: {e}")
+
+                return journal_entry_id
 
         except sqlite3.Error as e:
-            conn.rollback()
             raise Exception(f"Error creating journal entry: {str(e)}")
-        finally:
-            conn.close()
 
     def _update_account_balance_for_line(self, cursor, line):
         """Update account balance based on journal line"""
@@ -374,128 +361,120 @@ class JournalEntry(BaseModel):
     def get_journal_entry(self, entry_id):
         """Get a journal entry with all its lines"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get journal entry
+                cursor.execute('''
+                    SELECT id, entry_number, date, description, reference,
+                           total_debits, total_credits, is_balanced, created_by,
+                           tags, created_at, updated_at
+                    FROM journal_entries
+                    WHERE id = ?
+                ''', (entry_id,))
 
-            # Get journal entry
-            cursor.execute('''
-                SELECT id, entry_number, date, description, reference,
-                       total_debits, total_credits, is_balanced, created_by,
-                       tags, created_at, updated_at
-                FROM journal_entries
-                WHERE id = ?
-            ''', (entry_id,))
+                entry_row = cursor.fetchone()
+                if not entry_row:
+                    return None
 
-            entry_row = cursor.fetchone()
-            if not entry_row:
-                return None
+                entry = {
+                    'id': entry_row[0],
+                    'entry_number': entry_row[1],
+                    'date': entry_row[2],
+                    'description': entry_row[3],
+                    'reference': entry_row[4],
+                    'total_debits': entry_row[5],
+                    'total_credits': entry_row[6],
+                    'is_balanced': entry_row[7],
+                    'created_by': entry_row[8],
+                    'tags': entry_row[9],
+                    'created_at': entry_row[10],
+                    'updated_at': entry_row[11]
+                }
 
-            entry = {
-                'id': entry_row[0],
-                'entry_number': entry_row[1],
-                'date': entry_row[2],
-                'description': entry_row[3],
-                'reference': entry_row[4],
-                'total_debits': entry_row[5],
-                'total_credits': entry_row[6],
-                'is_balanced': entry_row[7],
-                'created_by': entry_row[8],
-                'tags': entry_row[9],
-                'created_at': entry_row[10],
-                'updated_at': entry_row[11]
-            }
+                # Get journal lines
+                cursor.execute('''
+                    SELECT jl.id, jl.line_number, jl.account_id, a.name as account_name,
+                           jl.description, jl.debit_amount, jl.credit_amount,
+                           jl.category_id, c.name as category_name
+                    FROM journal_lines jl
+                    LEFT JOIN accounts a ON jl.account_id = a.id
+                    LEFT JOIN categories c ON jl.category_id = c.id
+                    WHERE jl.journal_entry_id = ?
+                    ORDER BY jl.line_number
+                ''', (entry_id,))
 
-            # Get journal lines
-            cursor.execute('''
-                SELECT jl.id, jl.line_number, jl.account_id, a.name as account_name,
-                       jl.description, jl.debit_amount, jl.credit_amount,
-                       jl.category_id, c.name as category_name
-                FROM journal_lines jl
-                LEFT JOIN accounts a ON jl.account_id = a.id
-                LEFT JOIN categories c ON jl.category_id = c.id
-                WHERE jl.journal_entry_id = ?
-                ORDER BY jl.line_number
-            ''', (entry_id,))
+                lines = []
+                for line_row in cursor.fetchall():
+                    lines.append({
+                        'id': line_row[0],
+                        'line_number': line_row[1],
+                        'account_id': line_row[2],
+                        'account_name': line_row[3],
+                        'description': line_row[4],
+                        'debit_amount': line_row[5],
+                        'credit_amount': line_row[6],
+                        'category_id': line_row[7],
+                        'category_name': line_row[8]
+                    })
 
-            lines = []
-            for line_row in cursor.fetchall():
-                lines.append({
-                    'id': line_row[0],
-                    'line_number': line_row[1],
-                    'account_id': line_row[2],
-                    'account_name': line_row[3],
-                    'description': line_row[4],
-                    'debit_amount': line_row[5],
-                    'credit_amount': line_row[6],
-                    'category_id': line_row[7],
-                    'category_name': line_row[8]
-                })
-
-            entry['lines'] = lines
-            return entry
+                entry['lines'] = lines
+                return entry
 
         except sqlite3.Error as e:
             print(f"Error getting journal entry: {e}")
             return None
-        finally:
-            conn.close()
 
     def get_all_journal_entries(self, start_date=None, end_date=None, tags=None):
         """Get all journal entries with optional filtering"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                query = '''
+                    SELECT id, entry_number, date, description, reference,
+                           total_debits, total_credits, is_balanced, created_by,
+                           tags, created_at, updated_at, status
+                    FROM journal_entries
+                    WHERE 1=1
+                '''
+                params = []
 
-            query = '''
-                SELECT id, entry_number, date, description, reference,
-                       total_debits, total_credits, is_balanced, created_by,
-                       tags, created_at, updated_at, status
-                FROM journal_entries
-                WHERE 1=1
-            '''
-            params = []
+                if start_date:
+                    query += " AND date >= ?"
+                    params.append(start_date)
 
-            if start_date:
-                query += " AND date >= ?"
-                params.append(start_date)
+                if end_date:
+                    query += " AND date <= ?"
+                    params.append(end_date)
 
-            if end_date:
-                query += " AND date <= ?"
-                params.append(end_date)
+                if tags:
+                    query += " AND tags LIKE ?"
+                    params.append(f"%{tags}%")
 
-            if tags:
-                query += " AND tags LIKE ?"
-                params.append(f"%{tags}%")
+                query += " ORDER BY date DESC, entry_number DESC"
 
-            query += " ORDER BY date DESC, entry_number DESC"
+                cursor.execute(query, params)
 
-            cursor.execute(query, params)
+                entries = []
+                for row in cursor.fetchall():
+                    entries.append({
+                        'id': row[0],
+                        'entry_number': row[1],
+                        'date': row[2],
+                        'description': row[3],
+                        'reference': row[4],
+                        'total_debits': row[5],
+                        'total_credits': row[6],
+                        'is_balanced': row[7],
+                        'created_by': row[8],
+                        'tags': row[9],
+                        'created_at': row[10],
+                        'updated_at': row[11],
+                        'status': row[12] if len(row) > 12 else 'posted'
+                    })
 
-            entries = []
-            for row in cursor.fetchall():
-                entries.append({
-                    'id': row[0],
-                    'entry_number': row[1],
-                    'date': row[2],
-                    'description': row[3],
-                    'reference': row[4],
-                    'total_debits': row[5],
-                    'total_credits': row[6],
-                    'is_balanced': row[7],
-                    'created_by': row[8],
-                    'tags': row[9],
-                    'created_at': row[10],
-                    'updated_at': row[11],
-                    'status': row[12] if len(row) > 12 else 'posted'
-                })
-
-            return entries
+                return entries
 
         except sqlite3.Error as e:
             print(f"Error getting journal entries: {e}")
             return []
-        finally:
-            conn.close()
 
     def validate_journal_entry(self, entry_id):
         """Validate that a journal entry is properly balanced"""
@@ -514,55 +493,50 @@ class JournalEntry(BaseModel):
     def delete_journal_entry(self, entry_id):
         """Delete a journal entry and reverse its effects on account balances"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get the journal entry to reverse its effects
+                entry = self.get_journal_entry(entry_id)
+                if not entry:
+                    return False
 
-            # Get the journal entry to reverse its effects
-            entry = self.get_journal_entry(entry_id)
-            if not entry:
-                return False
+                # Reverse the effects on account balances
+                for line in entry['lines']:
+                    # Reverse the balance change
+                    self._reverse_account_balance_for_line(cursor, line)
 
-            # Reverse the effects on account balances
-            for line in entry['lines']:
-                # Reverse the balance change
-                self._reverse_account_balance_for_line(cursor, line)
+                # Delete journal lines first (due to foreign key constraint)
+                cursor.execute("DELETE FROM journal_lines WHERE journal_entry_id = ?", (entry_id,))
 
-            # Delete journal lines first (due to foreign key constraint)
-            cursor.execute("DELETE FROM journal_lines WHERE journal_entry_id = ?", (entry_id,))
+                # Delete journal entry
+                cursor.execute("DELETE FROM journal_entries WHERE id = ?", (entry_id,))
 
-            # Delete journal entry
-            cursor.execute("DELETE FROM journal_entries WHERE id = ?", (entry_id,))
+                conn.commit()
 
-            conn.commit()
+                # Log the deletion in audit trail
+                try:
+                    from model.audit_trail import AuditTrail
+                    audit = AuditTrail(self.db_path)
+                    audit.log_action(
+                        table_name="journal_entries",
+                        record_id=entry_id,
+                        action="DELETE",
+                        old_values={
+                            "entry_number": entry['entry_number'],
+                            "date": entry['date'],
+                            "description": entry['description'],
+                            "total_debits": entry['total_debits'],
+                            "total_credits": entry['total_credits']
+                        },
+                        description=f"Deleted journal entry {entry['entry_number']}"
+                    )
+                except Exception as e:
+                    print(f"Warning: Failed to log audit trail: {e}")
 
-            # Log the deletion in audit trail
-            try:
-                from model.audit_trail import AuditTrail
-                audit = AuditTrail(self.db_path)
-                audit.log_action(
-                    table_name="journal_entries",
-                    record_id=entry_id,
-                    action="DELETE",
-                    old_values={
-                        "entry_number": entry['entry_number'],
-                        "date": entry['date'],
-                        "description": entry['description'],
-                        "total_debits": entry['total_debits'],
-                        "total_credits": entry['total_credits']
-                    },
-                    description=f"Deleted journal entry {entry['entry_number']}"
-                )
-            except Exception as e:
-                print(f"Warning: Failed to log audit trail: {e}")
-
-            return True
+                return True
 
         except sqlite3.Error as e:
-            conn.rollback()
             print(f"Error deleting journal entry: {e}")
             return False
-        finally:
-            conn.close()
 
     def _reverse_account_balance_for_line(self, cursor, line):
         """Reverse the account balance change for a journal line"""
@@ -613,117 +587,112 @@ class JournalEntry(BaseModel):
             bool: True if successful
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get current entry
+                current_entry = self.get_journal_entry(entry_id)
+                if not current_entry:
+                    raise ValueError(f"Journal entry {entry_id} not found")
 
-            # Get current entry
-            current_entry = self.get_journal_entry(entry_id)
-            if not current_entry:
-                raise ValueError(f"Journal entry {entry_id} not found")
+                # Check if entry is posted - warn but allow edit
+                if current_entry.get('status') == self.STATUS_POSTED:
+                    # Log that a posted entry is being edited
+                    print(f"Warning: Editing posted journal entry {current_entry['entry_number']}")
 
-            # Check if entry is posted - warn but allow edit
-            if current_entry.get('status') == self.STATUS_POSTED:
-                # Log that a posted entry is being edited
-                print(f"Warning: Editing posted journal entry {current_entry['entry_number']}")
+                # If lines are being updated, validate and process
+                if lines is not None:
+                    if not lines:
+                        raise ValueError("Journal entry must have at least one line")
 
-            # If lines are being updated, validate and process
-            if lines is not None:
-                if not lines:
-                    raise ValueError("Journal entry must have at least one line")
+                    # Calculate new totals
+                    total_debits = sum(line.get('debit_amount', 0.0) for line in lines)
+                    total_credits = sum(line.get('credit_amount', 0.0) for line in lines)
 
-                # Calculate new totals
-                total_debits = sum(line.get('debit_amount', 0.0) for line in lines)
-                total_credits = sum(line.get('credit_amount', 0.0) for line in lines)
+                    if abs(total_debits - total_credits) > 0.01:
+                        raise ValueError(f"Debits ({total_debits:.2f}) must equal credits ({total_credits:.2f})")
 
-                if abs(total_debits - total_credits) > 0.01:
-                    raise ValueError(f"Debits ({total_debits:.2f}) must equal credits ({total_credits:.2f})")
+                    # Reverse old line effects on account balances
+                    for old_line in current_entry['lines']:
+                        self._reverse_account_balance_for_line(cursor, old_line)
 
-                # Reverse old line effects on account balances
-                for old_line in current_entry['lines']:
-                    self._reverse_account_balance_for_line(cursor, old_line)
+                    # Delete old lines
+                    cursor.execute("DELETE FROM journal_lines WHERE journal_entry_id = ?", (entry_id,))
 
-                # Delete old lines
-                cursor.execute("DELETE FROM journal_lines WHERE journal_entry_id = ?", (entry_id,))
+                    # Insert new lines
+                    for i, line in enumerate(lines, 1):
+                        cursor.execute('''
+                            INSERT INTO journal_lines
+                            (journal_entry_id, line_number, account_id, description, memo,
+                             debit_amount, credit_amount, category_id)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ''', (entry_id, i, line['account_id'], line.get('description', ''),
+                              line.get('memo', ''), line.get('debit_amount', 0.0),
+                              line.get('credit_amount', 0.0), line.get('category_id')))
 
-                # Insert new lines
-                for i, line in enumerate(lines, 1):
+                        # Apply new line effects
+                        self._update_account_balance_for_line(cursor, line)
+
+                    # Update entry totals
                     cursor.execute('''
-                        INSERT INTO journal_lines
-                        (journal_entry_id, line_number, account_id, description, memo,
-                         debit_amount, credit_amount, category_id)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    ''', (entry_id, i, line['account_id'], line.get('description', ''),
-                          line.get('memo', ''), line.get('debit_amount', 0.0),
-                          line.get('credit_amount', 0.0), line.get('category_id')))
+                        UPDATE journal_entries
+                        SET total_debits = ?, total_credits = ?, is_balanced = 1, updated_at = ?
+                        WHERE id = ?
+                    ''', (total_debits, total_credits, datetime.now(), entry_id))
 
-                    # Apply new line effects
-                    self._update_account_balance_for_line(cursor, line)
+                # Update other fields if provided
+                updates = []
+                params = []
 
-                # Update entry totals
-                cursor.execute('''
-                    UPDATE journal_entries
-                    SET total_debits = ?, total_credits = ?, is_balanced = 1, updated_at = ?
-                    WHERE id = ?
-                ''', (total_debits, total_credits, datetime.now(), entry_id))
+                if date is not None:
+                    updates.append("date = ?")
+                    params.append(date)
+                if description is not None:
+                    updates.append("description = ?")
+                    params.append(description)
+                if reference is not None:
+                    updates.append("reference = ?")
+                    params.append(reference)
+                if tags is not None:
+                    updates.append("tags = ?")
+                    params.append(tags)
+                if memo is not None:
+                    updates.append("memo = ?")
+                    params.append(memo)
+                if status is not None:
+                    updates.append("status = ?")
+                    params.append(status)
 
-            # Update other fields if provided
-            updates = []
-            params = []
+                if updates:
+                    updates.append("updated_at = ?")
+                    params.append(datetime.now())
+                    params.append(entry_id)
 
-            if date is not None:
-                updates.append("date = ?")
-                params.append(date)
-            if description is not None:
-                updates.append("description = ?")
-                params.append(description)
-            if reference is not None:
-                updates.append("reference = ?")
-                params.append(reference)
-            if tags is not None:
-                updates.append("tags = ?")
-                params.append(tags)
-            if memo is not None:
-                updates.append("memo = ?")
-                params.append(memo)
-            if status is not None:
-                updates.append("status = ?")
-                params.append(status)
+                    cursor.execute(f'''
+                        UPDATE journal_entries
+                        SET {", ".join(updates)}
+                        WHERE id = ?
+                    ''', params)
 
-            if updates:
-                updates.append("updated_at = ?")
-                params.append(datetime.now())
-                params.append(entry_id)
+                conn.commit()
 
-                cursor.execute(f'''
-                    UPDATE journal_entries
-                    SET {", ".join(updates)}
-                    WHERE id = ?
-                ''', params)
+                # Log the update in audit trail
+                try:
+                    from model.audit_trail import AuditTrail
+                    audit = AuditTrail(self.db_path)
+                    audit.log_action(
+                        table_name="journal_entries",
+                        record_id=entry_id,
+                        action="UPDATE",
+                        old_values={"entry_number": current_entry['entry_number']},
+                        new_values={"date": date, "description": description},
+                        description=f"Updated journal entry {current_entry['entry_number']}"
+                    )
+                except Exception as e:
+                    print(f"Warning: Failed to log audit trail: {e}")
 
-            conn.commit()
-
-            # Log the update in audit trail
-            try:
-                from model.audit_trail import AuditTrail
-                audit = AuditTrail(self.db_path)
-                audit.log_action(
-                    table_name="journal_entries",
-                    record_id=entry_id,
-                    action="UPDATE",
-                    old_values={"entry_number": current_entry['entry_number']},
-                    new_values={"date": date, "description": description},
-                    description=f"Updated journal entry {current_entry['entry_number']}"
-                )
-            except Exception as e:
-                print(f"Warning: Failed to log audit trail: {e}")
-
-            return True
+                return True
 
         except sqlite3.Error as e:
-            conn.rollback()
             raise Exception(f"Error updating journal entry: {str(e)}")
-        finally:
-            conn.close()
 
     # ==================== DUPLICATE/COPY FUNCTIONALITY ====================
 
@@ -815,132 +784,117 @@ class JournalEntry(BaseModel):
             })
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Create the reversal entry
+                entry_number = self.generate_entry_number()
 
-            # Create the reversal entry
-            entry_number = self.generate_entry_number()
-
-            cursor.execute('''
-                INSERT INTO journal_entries
-                (entry_number, date, description, reference, total_debits, total_credits,
-                 is_balanced, status, is_reversing, reversed_entry_id, created_by, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (entry_number, reversal_date, description, f"REV-{original['entry_number']}",
-                  original['total_credits'], original['total_debits'],  # Swapped
-                  True, self.STATUS_POSTED, True, entry_id,
-                  original.get('created_by', ''), datetime.now(), datetime.now()))
-
-            reversal_id = cursor.lastrowid
-
-            # Insert reversal lines
-            for i, line in enumerate(reversal_lines, 1):
                 cursor.execute('''
-                    INSERT INTO journal_lines
-                    (journal_entry_id, line_number, account_id, description,
-                     debit_amount, credit_amount, category_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                ''', (reversal_id, i, line['account_id'], line.get('description', ''),
-                      line.get('debit_amount', 0.0), line.get('credit_amount', 0.0),
-                      line.get('category_id')))
+                    INSERT INTO journal_entries
+                    (entry_number, date, description, reference, total_debits, total_credits,
+                     is_balanced, status, is_reversing, reversed_entry_id, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (entry_number, reversal_date, description, f"REV-{original['entry_number']}",
+                      original['total_credits'], original['total_debits'],  # Swapped
+                      True, self.STATUS_POSTED, True, entry_id,
+                      original.get('created_by', ''), datetime.now(), datetime.now()))
 
-                # Update account balance
-                self._update_account_balance_for_line(cursor, line)
+                reversal_id = cursor.lastrowid
 
-            # Mark original entry as reversed
-            cursor.execute('''
-                UPDATE journal_entries SET status = ?, updated_at = ? WHERE id = ?
-            ''', (self.STATUS_REVERSED, datetime.now(), entry_id))
+                # Insert reversal lines
+                for i, line in enumerate(reversal_lines, 1):
+                    cursor.execute('''
+                        INSERT INTO journal_lines
+                        (journal_entry_id, line_number, account_id, description,
+                         debit_amount, credit_amount, category_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''', (reversal_id, i, line['account_id'], line.get('description', ''),
+                          line.get('debit_amount', 0.0), line.get('credit_amount', 0.0),
+                          line.get('category_id')))
 
-            conn.commit()
+                    # Update account balance
+                    self._update_account_balance_for_line(cursor, line)
 
-            # Log the reversal
-            try:
-                from model.audit_trail import AuditTrail
-                audit = AuditTrail(self.db_path)
-                audit.log_action(
-                    table_name="journal_entries",
-                    record_id=reversal_id,
-                    action="INSERT",
-                    new_values={"type": "reversal", "original_entry": original['entry_number']},
-                    description=f"Created reversal entry {entry_number} for {original['entry_number']}"
-                )
-            except Exception as e:
-                print(f"Warning: Failed to log audit trail: {e}")
+                # Mark original entry as reversed
+                cursor.execute('''
+                    UPDATE journal_entries SET status = ?, updated_at = ? WHERE id = ?
+                ''', (self.STATUS_REVERSED, datetime.now(), entry_id))
 
-            return reversal_id
+                conn.commit()
+
+                # Log the reversal
+                try:
+                    from model.audit_trail import AuditTrail
+                    audit = AuditTrail(self.db_path)
+                    audit.log_action(
+                        table_name="journal_entries",
+                        record_id=reversal_id,
+                        action="INSERT",
+                        new_values={"type": "reversal", "original_entry": original['entry_number']},
+                        description=f"Created reversal entry {entry_number} for {original['entry_number']}"
+                    )
+                except Exception as e:
+                    print(f"Warning: Failed to log audit trail: {e}")
+
+                return reversal_id
 
         except sqlite3.Error as e:
-            conn.rollback()
             raise Exception(f"Error creating reversal entry: {str(e)}")
-        finally:
-            conn.close()
 
     # ==================== STATUS MANAGEMENT ====================
 
     def post_entry(self, entry_id, approved_by=None):
         """Post a draft entry (change status from draft to posted)"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Verify entry exists and is a draft
+                cursor.execute("SELECT status, entry_number FROM journal_entries WHERE id = ?", (entry_id,))
+                result = cursor.fetchone()
 
-            # Verify entry exists and is a draft
-            cursor.execute("SELECT status, entry_number FROM journal_entries WHERE id = ?", (entry_id,))
-            result = cursor.fetchone()
+                if not result:
+                    raise ValueError(f"Journal entry {entry_id} not found")
 
-            if not result:
-                raise ValueError(f"Journal entry {entry_id} not found")
+                if result[0] != self.STATUS_DRAFT:
+                    raise ValueError(f"Entry {result[1]} is not a draft (status: {result[0]})")
 
-            if result[0] != self.STATUS_DRAFT:
-                raise ValueError(f"Entry {result[1]} is not a draft (status: {result[0]})")
+                # Update status
+                cursor.execute('''
+                    UPDATE journal_entries
+                    SET status = ?, approved_by = ?, approved_at = ?, updated_at = ?
+                    WHERE id = ?
+                ''', (self.STATUS_POSTED, approved_by, datetime.now(), datetime.now(), entry_id))
 
-            # Update status
-            cursor.execute('''
-                UPDATE journal_entries
-                SET status = ?, approved_by = ?, approved_at = ?, updated_at = ?
-                WHERE id = ?
-            ''', (self.STATUS_POSTED, approved_by, datetime.now(), datetime.now(), entry_id))
-
-            conn.commit()
-            return True
+                conn.commit()
+                return True
 
         except sqlite3.Error as e:
-            conn.rollback()
             raise Exception(f"Error posting journal entry: {str(e)}")
-        finally:
-            conn.close()
 
     def unpost_entry(self, entry_id):
         """Unpost an entry (change status from posted to draft)"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Verify entry exists and is posted
+                cursor.execute("SELECT status, entry_number FROM journal_entries WHERE id = ?", (entry_id,))
+                result = cursor.fetchone()
 
-            # Verify entry exists and is posted
-            cursor.execute("SELECT status, entry_number FROM journal_entries WHERE id = ?", (entry_id,))
-            result = cursor.fetchone()
+                if not result:
+                    raise ValueError(f"Journal entry {entry_id} not found")
 
-            if not result:
-                raise ValueError(f"Journal entry {entry_id} not found")
+                if result[0] != self.STATUS_POSTED:
+                    raise ValueError(f"Entry {result[1]} is not posted (status: {result[0]})")
 
-            if result[0] != self.STATUS_POSTED:
-                raise ValueError(f"Entry {result[1]} is not posted (status: {result[0]})")
+                # Update status
+                cursor.execute('''
+                    UPDATE journal_entries
+                    SET status = ?, approved_by = NULL, approved_at = NULL, updated_at = ?
+                    WHERE id = ?
+                ''', (self.STATUS_DRAFT, datetime.now(), entry_id))
 
-            # Update status
-            cursor.execute('''
-                UPDATE journal_entries
-                SET status = ?, approved_by = NULL, approved_at = NULL, updated_at = ?
-                WHERE id = ?
-            ''', (self.STATUS_DRAFT, datetime.now(), entry_id))
-
-            conn.commit()
-            return True
+                conn.commit()
+                return True
 
         except sqlite3.Error as e:
-            conn.rollback()
             raise Exception(f"Error unposting journal entry: {str(e)}")
-        finally:
-            conn.close()
 
     # ==================== TEMPLATE MANAGEMENT ====================
 
@@ -959,138 +913,125 @@ class JournalEntry(BaseModel):
             int: Template ID
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-
-            # Insert template
-            cursor.execute('''
-                INSERT INTO journal_entry_templates
-                (name, description, default_description, created_by, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-            ''', (name, description, default_description, created_by, datetime.now(), datetime.now()))
-
-            template_id = cursor.lastrowid
-
-            # Insert template lines
-            for i, line in enumerate(lines, 1):
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Insert template
                 cursor.execute('''
-                    INSERT INTO journal_template_lines
-                    (template_id, line_number, account_id, description,
-                     debit_amount, credit_amount, is_debit_variable, is_credit_variable, category_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (template_id, i, line['account_id'], line.get('description', ''),
-                      line.get('debit_amount', 0.0), line.get('credit_amount', 0.0),
-                      line.get('is_debit_variable', False), line.get('is_credit_variable', False),
-                      line.get('category_id')))
+                    INSERT INTO journal_entry_templates
+                    (name, description, default_description, created_by, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                ''', (name, description, default_description, created_by, datetime.now(), datetime.now()))
 
-            conn.commit()
-            return template_id
+                template_id = cursor.lastrowid
+
+                # Insert template lines
+                for i, line in enumerate(lines, 1):
+                    cursor.execute('''
+                        INSERT INTO journal_template_lines
+                        (template_id, line_number, account_id, description,
+                         debit_amount, credit_amount, is_debit_variable, is_credit_variable, category_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''', (template_id, i, line['account_id'], line.get('description', ''),
+                          line.get('debit_amount', 0.0), line.get('credit_amount', 0.0),
+                          line.get('is_debit_variable', False), line.get('is_credit_variable', False),
+                          line.get('category_id')))
+
+                conn.commit()
+                return template_id
 
         except sqlite3.IntegrityError:
             raise ValueError(f"Template with name '{name}' already exists")
         except sqlite3.Error as e:
-            conn.rollback()
             raise Exception(f"Error creating template: {str(e)}")
-        finally:
-            conn.close()
 
     def get_template(self, template_id):
         """Get a template with all its lines"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT id, name, description, default_description, is_active,
+                           usage_count, created_by, created_at
+                    FROM journal_entry_templates
+                    WHERE id = ?
+                ''', (template_id,))
 
-            cursor.execute('''
-                SELECT id, name, description, default_description, is_active,
-                       usage_count, created_by, created_at
-                FROM journal_entry_templates
-                WHERE id = ?
-            ''', (template_id,))
+                row = cursor.fetchone()
+                if not row:
+                    return None
 
-            row = cursor.fetchone()
-            if not row:
-                return None
-
-            template = {
-                'id': row[0],
-                'name': row[1],
-                'description': row[2],
-                'default_description': row[3],
-                'is_active': row[4],
-                'usage_count': row[5],
-                'created_by': row[6],
-                'created_at': row[7]
-            }
-
-            # Get template lines
-            cursor.execute('''
-                SELECT tl.id, tl.line_number, tl.account_id, a.name as account_name,
-                       a.account_number, tl.description, tl.debit_amount, tl.credit_amount,
-                       tl.is_debit_variable, tl.is_credit_variable, tl.category_id
-                FROM journal_template_lines tl
-                LEFT JOIN accounts a ON tl.account_id = a.id
-                WHERE tl.template_id = ?
-                ORDER BY tl.line_number
-            ''', (template_id,))
-
-            template['lines'] = []
-            for line_row in cursor.fetchall():
-                template['lines'].append({
-                    'id': line_row[0],
-                    'line_number': line_row[1],
-                    'account_id': line_row[2],
-                    'account_name': line_row[3],
-                    'account_number': line_row[4],
-                    'description': line_row[5],
-                    'debit_amount': line_row[6],
-                    'credit_amount': line_row[7],
-                    'is_debit_variable': line_row[8],
-                    'is_credit_variable': line_row[9],
-                    'category_id': line_row[10]
-                })
-
-            return template
-
-        except sqlite3.Error as e:
-            print(f"Error getting template: {e}")
-            return None
-        finally:
-            conn.close()
-
-    def get_all_templates(self, active_only=True):
-        """Get all templates"""
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-
-            query = '''
-                SELECT id, name, description, default_description, is_active, usage_count
-                FROM journal_entry_templates
-            '''
-            if active_only:
-                query += " WHERE is_active = 1"
-            query += " ORDER BY usage_count DESC, name"
-
-            cursor.execute(query)
-
-            templates = []
-            for row in cursor.fetchall():
-                templates.append({
+                template = {
                     'id': row[0],
                     'name': row[1],
                     'description': row[2],
                     'default_description': row[3],
                     'is_active': row[4],
-                    'usage_count': row[5]
-                })
+                    'usage_count': row[5],
+                    'created_by': row[6],
+                    'created_at': row[7]
+                }
 
-            return templates
+                # Get template lines
+                cursor.execute('''
+                    SELECT tl.id, tl.line_number, tl.account_id, a.name as account_name,
+                           a.account_number, tl.description, tl.debit_amount, tl.credit_amount,
+                           tl.is_debit_variable, tl.is_credit_variable, tl.category_id
+                    FROM journal_template_lines tl
+                    LEFT JOIN accounts a ON tl.account_id = a.id
+                    WHERE tl.template_id = ?
+                    ORDER BY tl.line_number
+                ''', (template_id,))
+
+                template['lines'] = []
+                for line_row in cursor.fetchall():
+                    template['lines'].append({
+                        'id': line_row[0],
+                        'line_number': line_row[1],
+                        'account_id': line_row[2],
+                        'account_name': line_row[3],
+                        'account_number': line_row[4],
+                        'description': line_row[5],
+                        'debit_amount': line_row[6],
+                        'credit_amount': line_row[7],
+                        'is_debit_variable': line_row[8],
+                        'is_credit_variable': line_row[9],
+                        'category_id': line_row[10]
+                    })
+
+                return template
+
+        except sqlite3.Error as e:
+            print(f"Error getting template: {e}")
+            return None
+
+    def get_all_templates(self, active_only=True):
+        """Get all templates"""
+        try:
+            with get_db_connection(self.db_path) as (conn, cursor):
+                query = '''
+                    SELECT id, name, description, default_description, is_active, usage_count
+                    FROM journal_entry_templates
+                '''
+                if active_only:
+                    query += " WHERE is_active = 1"
+                query += " ORDER BY usage_count DESC, name"
+
+                cursor.execute(query)
+
+                templates = []
+                for row in cursor.fetchall():
+                    templates.append({
+                        'id': row[0],
+                        'name': row[1],
+                        'description': row[2],
+                        'default_description': row[3],
+                        'is_active': row[4],
+                        'usage_count': row[5]
+                    })
+
+                return templates
 
         except sqlite3.Error as e:
             print(f"Error getting templates: {e}")
             return []
-        finally:
-            conn.close()
 
     def create_entry_from_template(self, template_id, date, variable_amounts=None,
                                    description=None, reference="", as_draft=False):
@@ -1153,24 +1094,21 @@ class JournalEntry(BaseModel):
 
         # Update template usage count
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            cursor.execute('''
-                UPDATE journal_entry_templates
-                SET usage_count = usage_count + 1, updated_at = ?
-                WHERE id = ?
-            ''', (datetime.now(), template_id))
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    UPDATE journal_entry_templates
+                    SET usage_count = usage_count + 1, updated_at = ?
+                    WHERE id = ?
+                ''', (datetime.now(), template_id))
 
-            # Also link the entry to the template
-            cursor.execute('''
-                UPDATE journal_entries SET source_template_id = ? WHERE id = ?
-            ''', (template_id, entry_id))
+                # Also link the entry to the template
+                cursor.execute('''
+                    UPDATE journal_entries SET source_template_id = ? WHERE id = ?
+                ''', (template_id, entry_id))
 
-            conn.commit()
+                conn.commit()
         except Exception:
             pass  # Non-critical update
-        finally:
-            conn.close()
 
         return entry_id
 
@@ -1226,39 +1164,34 @@ class JournalEntry(BaseModel):
             raise ValueError(f"Invalid frequency: {frequency}")
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-
-            # Insert recurring entry
-            cursor.execute('''
-                INSERT INTO recurring_journal_entries
-                (name, description, frequency, start_date, end_date, next_run_date,
-                 max_runs, is_active, auto_post, created_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (name, description, frequency, start_date, end_date, start_date,
-                  max_runs, True, auto_post, created_by, datetime.now()))
-
-            recurring_id = cursor.lastrowid
-
-            # Insert recurring lines
-            for i, line in enumerate(lines, 1):
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Insert recurring entry
                 cursor.execute('''
-                    INSERT INTO recurring_journal_lines
-                    (recurring_id, line_number, account_id, description,
-                     debit_amount, credit_amount, category_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                ''', (recurring_id, i, line['account_id'], line.get('description', ''),
-                      line.get('debit_amount', 0.0), line.get('credit_amount', 0.0),
-                      line.get('category_id')))
+                    INSERT INTO recurring_journal_entries
+                    (name, description, frequency, start_date, end_date, next_run_date,
+                     max_runs, is_active, auto_post, created_by, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (name, description, frequency, start_date, end_date, start_date,
+                      max_runs, True, auto_post, created_by, datetime.now()))
 
-            conn.commit()
-            return recurring_id
+                recurring_id = cursor.lastrowid
+
+                # Insert recurring lines
+                for i, line in enumerate(lines, 1):
+                    cursor.execute('''
+                        INSERT INTO recurring_journal_lines
+                        (recurring_id, line_number, account_id, description,
+                         debit_amount, credit_amount, category_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''', (recurring_id, i, line['account_id'], line.get('description', ''),
+                          line.get('debit_amount', 0.0), line.get('credit_amount', 0.0),
+                          line.get('category_id')))
+
+                conn.commit()
+                return recurring_id
 
         except sqlite3.Error as e:
-            conn.rollback()
             raise Exception(f"Error creating recurring entry: {str(e)}")
-        finally:
-            conn.close()
 
     def get_due_recurring_entries(self, as_of_date=None):
         """Get all recurring entries that are due to run"""
@@ -1266,57 +1199,50 @@ class JournalEntry(BaseModel):
             as_of_date = datetime.now().strftime("%Y-%m-%d")
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT id, name, description, frequency, next_run_date, auto_post
+                    FROM recurring_journal_entries
+                    WHERE is_active = 1
+                      AND next_run_date <= ?
+                      AND (end_date IS NULL OR end_date >= ?)
+                      AND (max_runs IS NULL OR total_runs < max_runs)
+                ''', (as_of_date, as_of_date))
 
-            cursor.execute('''
-                SELECT id, name, description, frequency, next_run_date, auto_post
-                FROM recurring_journal_entries
-                WHERE is_active = 1
-                  AND next_run_date <= ?
-                  AND (end_date IS NULL OR end_date >= ?)
-                  AND (max_runs IS NULL OR total_runs < max_runs)
-            ''', (as_of_date, as_of_date))
-
-            return [{'id': r[0], 'name': r[1], 'description': r[2],
-                    'frequency': r[3], 'next_run_date': r[4], 'auto_post': r[5]}
-                   for r in cursor.fetchall()]
+                return [{'id': r[0], 'name': r[1], 'description': r[2],
+                        'frequency': r[3], 'next_run_date': r[4], 'auto_post': r[5]}
+                       for r in cursor.fetchall()]
 
         except sqlite3.Error as e:
             print(f"Error getting due recurring entries: {e}")
             return []
-        finally:
-            conn.close()
 
     def process_recurring_entry(self, recurring_id):
         """Process a single recurring entry - create the journal entry and update schedule"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            # First connection: read recurring entry details
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get recurring entry details
+                cursor.execute('''
+                    SELECT name, description, frequency, next_run_date, auto_post
+                    FROM recurring_journal_entries WHERE id = ?
+                ''', (recurring_id,))
+                rec = cursor.fetchone()
 
-            # Get recurring entry details
-            cursor.execute('''
-                SELECT name, description, frequency, next_run_date, auto_post
-                FROM recurring_journal_entries WHERE id = ?
-            ''', (recurring_id,))
-            rec = cursor.fetchone()
+                if not rec:
+                    raise ValueError(f"Recurring entry {recurring_id} not found")
 
-            if not rec:
-                raise ValueError(f"Recurring entry {recurring_id} not found")
+                name, description, frequency, next_run_date, auto_post = rec
 
-            name, description, frequency, next_run_date, auto_post = rec
+                # Get lines
+                cursor.execute('''
+                    SELECT account_id, description, debit_amount, credit_amount, category_id
+                    FROM recurring_journal_lines WHERE recurring_id = ?
+                    ORDER BY line_number
+                ''', (recurring_id,))
 
-            # Get lines
-            cursor.execute('''
-                SELECT account_id, description, debit_amount, credit_amount, category_id
-                FROM recurring_journal_lines WHERE recurring_id = ?
-                ORDER BY line_number
-            ''', (recurring_id,))
-
-            lines = [{'account_id': r[0], 'description': r[1], 'debit_amount': r[2],
-                     'credit_amount': r[3], 'category_id': r[4]} for r in cursor.fetchall()]
-
-            conn.close()
+                lines = [{'account_id': r[0], 'description': r[1], 'debit_amount': r[2],
+                         'credit_amount': r[3], 'category_id': r[4]} for r in cursor.fetchall()]
 
             # Create the entry
             entry_id = self.create_journal_entry(
@@ -1340,16 +1266,14 @@ class JournalEntry(BaseModel):
             elif frequency == self.FREQ_YEARLY:
                 next_date += relativedelta(years=1)
 
-            # Update recurring entry
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            cursor.execute('''
-                UPDATE recurring_journal_entries
-                SET next_run_date = ?, last_run_date = ?, total_runs = total_runs + 1
-                WHERE id = ?
-            ''', (next_date.strftime("%Y-%m-%d"), next_run_date, recurring_id))
-            conn.commit()
-            conn.close()
+            # Second connection: update recurring entry
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    UPDATE recurring_journal_entries
+                    SET next_run_date = ?, last_run_date = ?, total_runs = total_runs + 1
+                    WHERE id = ?
+                ''', (next_date.strftime("%Y-%m-%d"), next_run_date, recurring_id))
+                conn.commit()
 
             return entry_id
 

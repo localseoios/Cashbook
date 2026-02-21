@@ -4,6 +4,7 @@ import sqlite3
 from datetime import datetime
 
 from model.base_model import BaseModel
+from utils.db_utils import get_db_connection
 
 
 class ApplicationSettings(BaseModel):
@@ -132,38 +133,31 @@ class ApplicationSettings(BaseModel):
         ]
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                for setting_key, default_value, setting_type, category, description, _ in default_settings:
+                    # Check if setting already exists
+                    cursor.execute('SELECT id FROM application_settings WHERE setting_key = ?', (setting_key,))
+                    if not cursor.fetchone():
+                        cursor.execute('''
+                            INSERT INTO application_settings
+                            (setting_key, setting_value, setting_type, category, description, default_value)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                        ''', (setting_key, default_value, setting_type, category, description, default_value))
 
-            for setting_key, default_value, setting_type, category, description, _ in default_settings:
-                # Check if setting already exists
-                cursor.execute('SELECT id FROM application_settings WHERE setting_key = ?', (setting_key,))
-                if not cursor.fetchone():
-                    cursor.execute('''
-                        INSERT INTO application_settings
-                        (setting_key, setting_value, setting_type, category, description, default_value)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                    ''', (setting_key, default_value, setting_type, category, description, default_value))
-
-            conn.commit()
+                conn.commit()
         except sqlite3.Error as e:
             print(f"Error initializing default settings: {e}")
-        finally:
-            conn.close()
 
     def get_setting(self, setting_key, default_value=None):
         """Get a specific setting value"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT setting_value, setting_type FROM application_settings
+                    WHERE setting_key = ?
+                ''', (setting_key,))
 
-            cursor.execute('''
-                SELECT setting_value, setting_type FROM application_settings
-                WHERE setting_key = ?
-            ''', (setting_key,))
-
-            result = cursor.fetchone()
-            conn.close()
+                result = cursor.fetchone()
 
             if result:
                 value, setting_type = result
@@ -178,20 +172,17 @@ class ApplicationSettings(BaseModel):
     def set_setting(self, setting_key, setting_value, setting_type='string'):
         """Set a specific setting value"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Convert value to string for storage
+                value_str = str(setting_value)
 
-            # Convert value to string for storage
-            value_str = str(setting_value)
+                cursor.execute('''
+                    INSERT OR REPLACE INTO application_settings
+                    (setting_key, setting_value, setting_type, updated_at)
+                    VALUES (?, ?, ?, ?)
+                ''', (setting_key, value_str, setting_type, datetime.now()))
 
-            cursor.execute('''
-                INSERT OR REPLACE INTO application_settings
-                (setting_key, setting_value, setting_type, updated_at)
-                VALUES (?, ?, ?, ?)
-            ''', (setting_key, value_str, setting_type, datetime.now()))
-
-            conn.commit()
-            conn.close()
+                conn.commit()
             return True
 
         except sqlite3.Error as e:
@@ -201,27 +192,24 @@ class ApplicationSettings(BaseModel):
     def get_settings_by_category(self, category):
         """Get all settings for a specific category"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT setting_key, setting_value, setting_type, description, default_value
+                    FROM application_settings
+                    WHERE category = ?
+                    ORDER BY setting_key
+                ''', (category,))
 
-            cursor.execute('''
-                SELECT setting_key, setting_value, setting_type, description, default_value
-                FROM application_settings
-                WHERE category = ?
-                ORDER BY setting_key
-            ''', (category,))
+                settings = {}
+                for row in cursor.fetchall():
+                    key, value, setting_type, description, default_value = row
+                    settings[key] = {
+                        'value': self._convert_setting_value(value, setting_type),
+                        'type': setting_type,
+                        'description': description,
+                        'default': self._convert_setting_value(default_value, setting_type)
+                    }
 
-            settings = {}
-            for row in cursor.fetchall():
-                key, value, setting_type, description, default_value = row
-                settings[key] = {
-                    'value': self._convert_setting_value(value, setting_type),
-                    'type': setting_type,
-                    'description': description,
-                    'default': self._convert_setting_value(default_value, setting_type)
-                }
-
-            conn.close()
             return settings
 
         except sqlite3.Error as e:
@@ -231,30 +219,27 @@ class ApplicationSettings(BaseModel):
     def get_all_settings(self):
         """Get all application settings grouped by category"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT category, setting_key, setting_value, setting_type, description, default_value
+                    FROM application_settings
+                    ORDER BY category, setting_key
+                ''')
 
-            cursor.execute('''
-                SELECT category, setting_key, setting_value, setting_type, description, default_value
-                FROM application_settings
-                ORDER BY category, setting_key
-            ''')
+                settings = {}
+                for row in cursor.fetchall():
+                    category, key, value, setting_type, description, default_value = row
 
-            settings = {}
-            for row in cursor.fetchall():
-                category, key, value, setting_type, description, default_value = row
+                    if category not in settings:
+                        settings[category] = {}
 
-                if category not in settings:
-                    settings[category] = {}
+                    settings[category][key] = {
+                        'value': self._convert_setting_value(value, setting_type),
+                        'type': setting_type,
+                        'description': description,
+                        'default': self._convert_setting_value(default_value, setting_type)
+                    }
 
-                settings[category][key] = {
-                    'value': self._convert_setting_value(value, setting_type),
-                    'type': setting_type,
-                    'description': description,
-                    'default': self._convert_setting_value(default_value, setting_type)
-                }
-
-            conn.close()
             return settings
 
         except sqlite3.Error as e:
@@ -264,23 +249,20 @@ class ApplicationSettings(BaseModel):
     def reset_to_defaults(self, category=None):
         """Reset settings to default values"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                if category:
+                    cursor.execute('''
+                        UPDATE application_settings
+                        SET setting_value = default_value, updated_at = ?
+                        WHERE category = ?
+                    ''', (datetime.now(), category))
+                else:
+                    cursor.execute('''
+                        UPDATE application_settings
+                        SET setting_value = default_value, updated_at = ?
+                    ''', (datetime.now(),))
 
-            if category:
-                cursor.execute('''
-                    UPDATE application_settings
-                    SET setting_value = default_value, updated_at = ?
-                    WHERE category = ?
-                ''', (datetime.now(), category))
-            else:
-                cursor.execute('''
-                    UPDATE application_settings
-                    SET setting_value = default_value, updated_at = ?
-                ''', (datetime.now(),))
-
-            conn.commit()
-            conn.close()
+                conn.commit()
             return True
 
         except sqlite3.Error as e:

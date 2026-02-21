@@ -1,10 +1,10 @@
-import sqlite3
 import threading
 import time
 from typing import Dict, List, Optional, Callable
 from model.similarity_engine_optimized import OptimizedSimilarityEngine
 from model.rules_engine import RulesEngine
 from model.category import Category
+from utils.db_utils import get_db_connection
 
 
 class AutoCategorizationService:
@@ -639,39 +639,31 @@ class AutoCategorizationService:
     def _get_transaction_by_id(self, transaction_id: int) -> Optional[Dict]:
         """Get transaction data by ID"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            
-            cursor.execute("""
-                SELECT t.*, c.name as category_name 
-                FROM transactions t
-                LEFT JOIN categories c ON t.category_id = c.id
-                WHERE t.id = ?
-            """, (transaction_id,))
-            
-            result = cursor.fetchone()
-            conn.close()
-            
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute("""
+                    SELECT t.*, c.name as category_name
+                    FROM transactions t
+                    LEFT JOIN categories c ON t.category_id = c.id
+                    WHERE t.id = ?
+                """, (transaction_id,))
+
+                result = cursor.fetchone()
+
             return dict(result) if result else None
-            
+
         except Exception:
             return None
     
     def _update_transaction_category(self, transaction_id: int, category_id: int):
         """Update transaction category"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute(
-                "UPDATE transactions SET category_id = ? WHERE id = ?",
-                (category_id, transaction_id)
-            )
-            
-            conn.commit()
-            conn.close()
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute(
+                    "UPDATE transactions SET category_id = ? WHERE id = ?",
+                    (category_id, transaction_id)
+                )
+                conn.commit()
+
         except Exception as e:
             print(f"Error updating transaction category: {str(e)}")
     
@@ -685,30 +677,26 @@ class AutoCategorizationService:
     def get_statistics(self) -> Dict:
         """Get auto-categorization statistics"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            # Count auto-generated rules
-            cursor.execute("SELECT COUNT(*) FROM import_rules WHERE name LIKE 'Auto:%'")
-            auto_rules_count = cursor.fetchone()[0]
-            
-            # Count categorized transactions
-            cursor.execute("SELECT COUNT(*) FROM transactions WHERE category_id IS NOT NULL")
-            categorized_count = cursor.fetchone()[0]
-            
-            # Count total transactions
-            cursor.execute("SELECT COUNT(*) FROM transactions")
-            total_count = cursor.fetchone()[0]
-            
-            conn.close()
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Count auto-generated rules
+                cursor.execute("SELECT COUNT(*) FROM import_rules WHERE name LIKE 'Auto:%'")
+                auto_rules_count = cursor.fetchone()[0]
+
+                # Count categorized transactions
+                cursor.execute("SELECT COUNT(*) FROM transactions WHERE category_id IS NOT NULL")
+                categorized_count = cursor.fetchone()[0]
+
+                # Count total transactions
+                cursor.execute("SELECT COUNT(*) FROM transactions")
+                total_count = cursor.fetchone()[0]
+
             return {
                 'auto_rules_count': auto_rules_count,
                 'categorized_transactions': categorized_count,
                 'total_transactions': total_count,
                 'categorization_rate': (categorized_count / total_count * 100) if total_count > 0 else 0
             }
-            
+
         except Exception:
             return {
                 'auto_rules_count': 0,

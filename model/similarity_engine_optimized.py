@@ -4,13 +4,13 @@ Performance-optimized version for handling large transaction batches
 """
 
 import re
-import sqlite3
 import time
 from collections import defaultdict
 from difflib import SequenceMatcher
 from typing import List, Dict, Tuple
 
 from model.similarity_engine import SimilarityDetectionEngine
+from utils.db_utils import get_db_connection
 from utils.performance_logger import logger, log_performance
 
 
@@ -45,9 +45,6 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
         """
         try:
             start_time = time.time()
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
 
             target_id = target_transaction.get('id')
             target_desc = str(target_transaction.get('description', '')).strip()
@@ -74,9 +71,9 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
                 f"Loading candidates: limit {max_candidates}"
             )
 
-            cursor.execute(query, params)
-            candidates = [dict(row) for row in cursor.fetchall()]
-            conn.close()
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute(query, params)
+                candidates = [dict(row) for row in cursor.fetchall()]
 
             logger.performance_logger.info(
                 f"Loaded {len(candidates)} candidate transactions in "
@@ -272,21 +269,17 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
         )
 
         # Load categorized examples once
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+            cursor.execute("""
+                SELECT t.*, c.name as category_name, c.id as category_id
+                FROM transactions t
+                JOIN categories c ON t.category_id = c.id
+                WHERE t.category_id IS NOT NULL
+                ORDER BY t.date DESC
+                LIMIT 1000
+            """)
 
-        cursor.execute("""
-            SELECT t.*, c.name as category_name, c.id as category_id
-            FROM transactions t
-            JOIN categories c ON t.category_id = c.id
-            WHERE t.category_id IS NOT NULL
-            ORDER BY t.date DESC
-            LIMIT 1000
-        """)
-
-        categorized_examples = [dict(row) for row in cursor.fetchall()]
-        conn.close()
+            categorized_examples = [dict(row) for row in cursor.fetchall()]
 
         logger.performance_logger.info(
             f"Loaded {len(categorized_examples)} categorized examples"

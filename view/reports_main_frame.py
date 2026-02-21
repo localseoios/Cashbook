@@ -13,6 +13,7 @@ from model.reports import get_report_registry, create_report, get_report_categor
 from model.account import Account
 from utils.performance_logger import logger
 from utils.chart_performance_optimizer import get_chart_optimizer
+from utils.db_utils import get_db_connection
 
 
 class ReportsMainFrame(ttk.Frame):
@@ -508,18 +509,14 @@ class ReportsMainFrame(ttk.Frame):
     def _detect_transaction_date_range(self):
         """Detect the date range of transactions in the database"""
         try:
-            import sqlite3
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute("""
+                    SELECT MIN(date), MAX(date)
+                    FROM transactions
+                    WHERE date IS NOT NULL AND date != ''
+                """)
 
-            cursor.execute("""
-                SELECT MIN(date), MAX(date)
-                FROM transactions
-                WHERE date IS NOT NULL AND date != ''
-            """)
-
-            result = cursor.fetchone()
-            conn.close()
+                result = cursor.fetchone()
 
             if result and result[0] and result[1]:
                 self._transaction_date_range = (result[0], result[1])

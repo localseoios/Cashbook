@@ -1,6 +1,7 @@
 import sqlite3
 from datetime import datetime
 from model.base_model import BaseModel
+from utils.db_utils import get_db_connection
 
 
 class AuditTrail(BaseModel):
@@ -88,29 +89,25 @@ class AuditTrail(BaseModel):
             tags (str): Comma-separated tags
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Convert dictionaries to JSON strings
-            old_values_json = str(old_values) if old_values else None
-            new_values_json = str(new_values) if new_values else None
-            
-            cursor.execute('''
-                INSERT INTO audit_trail 
-                (table_name, record_id, action, old_values, new_values, 
-                 user_id, timestamp, description, tags)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (table_name, record_id, action, old_values_json, new_values_json,
-                  user_id, datetime.now(), description, tags))
-            
-            conn.commit()
-            return cursor.lastrowid
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Convert dictionaries to JSON strings
+                old_values_json = str(old_values) if old_values else None
+                new_values_json = str(new_values) if new_values else None
+
+                cursor.execute('''
+                    INSERT INTO audit_trail
+                    (table_name, record_id, action, old_values, new_values,
+                     user_id, timestamp, description, tags)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (table_name, record_id, action, old_values_json, new_values_json,
+                      user_id, datetime.now(), description, tags))
+
+                conn.commit()
+                return cursor.lastrowid
+
         except sqlite3.Error as e:
             print(f"Error logging audit action: {e}")
             return None
-        finally:
-            conn.close()
 
     def add_transaction_tag(self, transaction_id=None, journal_entry_id=None, 
                            tag_name=None, tag_value=None, created_by=None):
@@ -131,36 +128,32 @@ class AuditTrail(BaseModel):
             raise ValueError("Tag name is required")
         
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                INSERT INTO transaction_tags 
-                (transaction_id, journal_entry_id, tag_name, tag_value, created_by)
-                VALUES (?, ?, ?, ?, ?)
-            ''', (transaction_id, journal_entry_id, tag_name, tag_value, created_by))
-            
-            conn.commit()
-            
-            # Log the tagging action
-            record_id = transaction_id or journal_entry_id
-            table_name = "transactions" if transaction_id else "journal_entries"
-            self.log_action(
-                table_name=table_name,
-                record_id=record_id,
-                action="TAG_ADDED",
-                new_values={"tag_name": tag_name, "tag_value": tag_value},
-                user_id=created_by,
-                description=f"Added tag '{tag_name}' with value '{tag_value}'"
-            )
-            
-            return cursor.lastrowid
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    INSERT INTO transaction_tags
+                    (transaction_id, journal_entry_id, tag_name, tag_value, created_by)
+                    VALUES (?, ?, ?, ?, ?)
+                ''', (transaction_id, journal_entry_id, tag_name, tag_value, created_by))
+
+                conn.commit()
+
+                # Log the tagging action
+                record_id = transaction_id or journal_entry_id
+                table_name = "transactions" if transaction_id else "journal_entries"
+                self.log_action(
+                    table_name=table_name,
+                    record_id=record_id,
+                    action="TAG_ADDED",
+                    new_values={"tag_name": tag_name, "tag_value": tag_value},
+                    user_id=created_by,
+                    description=f"Added tag '{tag_name}' with value '{tag_value}'"
+                )
+
+                return cursor.lastrowid
+
         except sqlite3.Error as e:
             print(f"Error adding transaction tag: {e}")
             return None
-        finally:
-            conn.close()
 
     def get_transaction_tags(self, transaction_id=None, journal_entry_id=None):
         """Get all tags for a transaction or journal entry"""
@@ -168,76 +161,68 @@ class AuditTrail(BaseModel):
             return []
         
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            if transaction_id:
-                cursor.execute('''
-                    SELECT id, tag_name, tag_value, created_by, created_at
-                    FROM transaction_tags 
-                    WHERE transaction_id = ?
-                    ORDER BY created_at DESC
-                ''', (transaction_id,))
-            else:
-                cursor.execute('''
-                    SELECT id, tag_name, tag_value, created_by, created_at
-                    FROM transaction_tags 
-                    WHERE journal_entry_id = ?
-                    ORDER BY created_at DESC
-                ''', (journal_entry_id,))
-            
-            tags = []
-            for row in cursor.fetchall():
-                tags.append({
-                    'id': row[0],
-                    'tag_name': row[1],
-                    'tag_value': row[2],
-                    'created_by': row[3],
-                    'created_at': row[4]
-                })
-            
-            return tags
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                if transaction_id:
+                    cursor.execute('''
+                        SELECT id, tag_name, tag_value, created_by, created_at
+                        FROM transaction_tags
+                        WHERE transaction_id = ?
+                        ORDER BY created_at DESC
+                    ''', (transaction_id,))
+                else:
+                    cursor.execute('''
+                        SELECT id, tag_name, tag_value, created_by, created_at
+                        FROM transaction_tags
+                        WHERE journal_entry_id = ?
+                        ORDER BY created_at DESC
+                    ''', (journal_entry_id,))
+
+                tags = []
+                for row in cursor.fetchall():
+                    tags.append({
+                        'id': row[0],
+                        'tag_name': row[1],
+                        'tag_value': row[2],
+                        'created_by': row[3],
+                        'created_at': row[4]
+                    })
+
+                return tags
+
         except sqlite3.Error as e:
             print(f"Error getting transaction tags: {e}")
             return []
-        finally:
-            conn.close()
 
     def remove_transaction_tag(self, tag_id, user_id=None):
         """Remove a transaction tag"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Get tag details before deletion for audit
-            cursor.execute('SELECT tag_name, tag_value FROM transaction_tags WHERE id = ?', (tag_id,))
-            tag_info = cursor.fetchone()
-            
-            if tag_info:
-                # Delete the tag
-                cursor.execute('DELETE FROM transaction_tags WHERE id = ?', (tag_id,))
-                
-                # Log the removal
-                self.log_action(
-                    table_name="transaction_tags",
-                    record_id=tag_id,
-                    action="DELETE",
-                    old_values={"tag_name": tag_info[0], "tag_value": tag_info[1]},
-                    user_id=user_id,
-                    description=f"Removed tag '{tag_info[0]}'"
-                )
-                
-                conn.commit()
-                return True
-            
-            return False
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get tag details before deletion for audit
+                cursor.execute('SELECT tag_name, tag_value FROM transaction_tags WHERE id = ?', (tag_id,))
+                tag_info = cursor.fetchone()
+
+                if tag_info:
+                    # Delete the tag
+                    cursor.execute('DELETE FROM transaction_tags WHERE id = ?', (tag_id,))
+
+                    # Log the removal
+                    self.log_action(
+                        table_name="transaction_tags",
+                        record_id=tag_id,
+                        action="DELETE",
+                        old_values={"tag_name": tag_info[0], "tag_value": tag_info[1]},
+                        user_id=user_id,
+                        description=f"Removed tag '{tag_info[0]}'"
+                    )
+
+                    conn.commit()
+                    return True
+
+                return False
+
         except sqlite3.Error as e:
             print(f"Error removing transaction tag: {e}")
             return False
-        finally:
-            conn.close()
 
     def get_audit_trail(self, table_name=None, record_id=None, start_date=None, end_date=None, 
                        user_id=None, action=None, limit=100):
@@ -254,169 +239,153 @@ class AuditTrail(BaseModel):
             limit (int): Maximum number of records to return
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            query = '''
-                SELECT id, table_name, record_id, action, old_values, new_values,
-                       user_id, timestamp, description, tags
-                FROM audit_trail 
-                WHERE 1=1
-            '''
-            params = []
-            
-            if table_name:
-                query += " AND table_name = ?"
-                params.append(table_name)
-            
-            if record_id:
-                query += " AND record_id = ?"
-                params.append(record_id)
-            
-            if start_date:
-                query += " AND DATE(timestamp) >= ?"
-                params.append(start_date)
-            
-            if end_date:
-                query += " AND DATE(timestamp) <= ?"
-                params.append(end_date)
-            
-            if user_id:
-                query += " AND user_id = ?"
-                params.append(user_id)
-            
-            if action:
-                query += " AND action = ?"
-                params.append(action)
-            
-            query += " ORDER BY timestamp DESC LIMIT ?"
-            params.append(limit)
-            
-            cursor.execute(query, params)
-            
-            audit_records = []
-            for row in cursor.fetchall():
-                audit_records.append({
-                    'id': row[0],
-                    'table_name': row[1],
-                    'record_id': row[2],
-                    'action': row[3],
-                    'old_values': row[4],
-                    'new_values': row[5],
-                    'user_id': row[6],
-                    'timestamp': row[7],
-                    'description': row[8],
-                    'tags': row[9]
-                })
-            
-            return audit_records
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                query = '''
+                    SELECT id, table_name, record_id, action, old_values, new_values,
+                           user_id, timestamp, description, tags
+                    FROM audit_trail
+                    WHERE 1=1
+                '''
+                params = []
+
+                if table_name:
+                    query += " AND table_name = ?"
+                    params.append(table_name)
+
+                if record_id:
+                    query += " AND record_id = ?"
+                    params.append(record_id)
+
+                if start_date:
+                    query += " AND DATE(timestamp) >= ?"
+                    params.append(start_date)
+
+                if end_date:
+                    query += " AND DATE(timestamp) <= ?"
+                    params.append(end_date)
+
+                if user_id:
+                    query += " AND user_id = ?"
+                    params.append(user_id)
+
+                if action:
+                    query += " AND action = ?"
+                    params.append(action)
+
+                query += " ORDER BY timestamp DESC LIMIT ?"
+                params.append(limit)
+
+                cursor.execute(query, params)
+
+                audit_records = []
+                for row in cursor.fetchall():
+                    audit_records.append({
+                        'id': row[0],
+                        'table_name': row[1],
+                        'record_id': row[2],
+                        'action': row[3],
+                        'old_values': row[4],
+                        'new_values': row[5],
+                        'user_id': row[6],
+                        'timestamp': row[7],
+                        'description': row[8],
+                        'tags': row[9]
+                    })
+
+                return audit_records
+
         except sqlite3.Error as e:
             print(f"Error getting audit trail: {e}")
             return []
-        finally:
-            conn.close()
 
     def search_by_tags(self, tag_name=None, tag_value=None):
         """Search transactions and journal entries by tags"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            query = '''
-                SELECT DISTINCT 
-                    tt.transaction_id,
-                    tt.journal_entry_id,
-                    tt.tag_name,
-                    tt.tag_value,
-                    CASE 
-                        WHEN tt.transaction_id IS NOT NULL THEN 'transaction'
-                        ELSE 'journal_entry'
-                    END as record_type
-                FROM transaction_tags tt
-                WHERE 1=1
-            '''
-            params = []
-            
-            if tag_name:
-                query += " AND tt.tag_name = ?"
-                params.append(tag_name)
-            
-            if tag_value:
-                query += " AND tt.tag_value LIKE ?"
-                params.append(f"%{tag_value}%")
-            
-            query += " ORDER BY tt.created_at DESC"
-            
-            cursor.execute(query, params)
-            
-            results = []
-            for row in cursor.fetchall():
-                results.append({
-                    'transaction_id': row[0],
-                    'journal_entry_id': row[1],
-                    'tag_name': row[2],
-                    'tag_value': row[3],
-                    'record_type': row[4]
-                })
-            
-            return results
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                query = '''
+                    SELECT DISTINCT
+                        tt.transaction_id,
+                        tt.journal_entry_id,
+                        tt.tag_name,
+                        tt.tag_value,
+                        CASE
+                            WHEN tt.transaction_id IS NOT NULL THEN 'transaction'
+                            ELSE 'journal_entry'
+                        END as record_type
+                    FROM transaction_tags tt
+                    WHERE 1=1
+                '''
+                params = []
+
+                if tag_name:
+                    query += " AND tt.tag_name = ?"
+                    params.append(tag_name)
+
+                if tag_value:
+                    query += " AND tt.tag_value LIKE ?"
+                    params.append(f"%{tag_value}%")
+
+                query += " ORDER BY tt.created_at DESC"
+
+                cursor.execute(query, params)
+
+                results = []
+                for row in cursor.fetchall():
+                    results.append({
+                        'transaction_id': row[0],
+                        'journal_entry_id': row[1],
+                        'tag_name': row[2],
+                        'tag_value': row[3],
+                        'record_type': row[4]
+                    })
+
+                return results
+
         except sqlite3.Error as e:
             print(f"Error searching by tags: {e}")
             return []
-        finally:
-            conn.close()
 
     def get_popular_tags(self, limit=20):
         """Get the most frequently used tags"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT tag_name, COUNT(*) as usage_count
-                FROM transaction_tags
-                GROUP BY tag_name
-                ORDER BY usage_count DESC
-                LIMIT ?
-            ''', (limit,))
-            
-            tags = []
-            for row in cursor.fetchall():
-                tags.append({
-                    'tag_name': row[0],
-                    'usage_count': row[1]
-                })
-            
-            return tags
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT tag_name, COUNT(*) as usage_count
+                    FROM transaction_tags
+                    GROUP BY tag_name
+                    ORDER BY usage_count DESC
+                    LIMIT ?
+                ''', (limit,))
+
+                tags = []
+                for row in cursor.fetchall():
+                    tags.append({
+                        'tag_name': row[0],
+                        'usage_count': row[1]
+                    })
+
+                return tags
+
         except sqlite3.Error as e:
             print(f"Error getting popular tags: {e}")
             return []
-        finally:
-            conn.close()
 
     def cleanup_old_audit_records(self, days_to_keep=365):
         """Clean up old audit trail records"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            cutoff_date = datetime.now() - timedelta(days=days_to_keep)
-            
-            cursor.execute('''
-                DELETE FROM audit_trail 
-                WHERE timestamp < ?
-            ''', (cutoff_date,))
-            
-            deleted_count = cursor.rowcount
-            conn.commit()
-            
-            return deleted_count
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cutoff_date = datetime.now() - timedelta(days=days_to_keep)
+
+                cursor.execute('''
+                    DELETE FROM audit_trail
+                    WHERE timestamp < ?
+                ''', (cutoff_date,))
+
+                deleted_count = cursor.rowcount
+                conn.commit()
+
+                return deleted_count
+
         except sqlite3.Error as e:
             print(f"Error cleaning up audit records: {e}")
             return 0
-        finally:
-            conn.close()

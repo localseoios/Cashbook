@@ -3,6 +3,7 @@ from datetime import datetime
 
 from model.account import Account
 from model.base_model import BaseModel
+from utils.db_utils import get_db_connection
 
 
 class ChartOfAccounts(BaseModel):
@@ -52,30 +53,26 @@ class ChartOfAccounts(BaseModel):
     def _update_accounts_table(self):
         """Update the accounts table to include new fields for proper accounting"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Check if new columns exist, if not add them
+                cursor.execute("PRAGMA table_info(accounts)")
+                columns = [column[1] for column in cursor.fetchall()]
 
-            # Check if new columns exist, if not add them
-            cursor.execute("PRAGMA table_info(accounts)")
-            columns = [column[1] for column in cursor.fetchall()]
+                if 'classification' not in columns:
+                    cursor.execute("ALTER TABLE accounts ADD COLUMN classification TEXT")
 
-            if 'classification' not in columns:
-                cursor.execute("ALTER TABLE accounts ADD COLUMN classification TEXT")
+                if 'account_number' not in columns:
+                    cursor.execute("ALTER TABLE accounts ADD COLUMN account_number TEXT")
 
-            if 'account_number' not in columns:
-                cursor.execute("ALTER TABLE accounts ADD COLUMN account_number TEXT")
+                if 'parent_id' not in columns:
+                    cursor.execute("ALTER TABLE accounts ADD COLUMN parent_id INTEGER")
 
-            if 'parent_id' not in columns:
-                cursor.execute("ALTER TABLE accounts ADD COLUMN parent_id INTEGER")
+                if 'is_active' not in columns:
+                    cursor.execute("ALTER TABLE accounts ADD COLUMN is_active BOOLEAN DEFAULT 1")
 
-            if 'is_active' not in columns:
-                cursor.execute("ALTER TABLE accounts ADD COLUMN is_active BOOLEAN DEFAULT 1")
-
-            conn.commit()
+                conn.commit()
         except sqlite3.Error as e:
             print(f"Error updating accounts table: {e}")
-        finally:
-            conn.close()
 
     def create_standard_chart_of_accounts(self):
         """Create a standard chart of accounts for small business"""
@@ -160,34 +157,29 @@ class ChartOfAccounts(BaseModel):
                    parent_id=None, level=0, description=""):
         """Add a new account to the chart of accounts"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Insert into chart_of_accounts
+                cursor.execute('''
+                    INSERT INTO chart_of_accounts
+                    (account_number, account_name, classification, account_type, parent_id, level, description)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                ''', (account_number, account_name, classification, account_type, parent_id, level, description))
 
-            # Insert into chart_of_accounts
-            cursor.execute('''
-                INSERT INTO chart_of_accounts
-                (account_number, account_name, classification, account_type, parent_id, level, description)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', (account_number, account_name, classification, account_type, parent_id, level, description))
+                chart_id = cursor.lastrowid
 
-            chart_id = cursor.lastrowid
+                # Also insert into accounts table for backward compatibility
+                cursor.execute('''
+                    INSERT INTO accounts
+                    (name, type, currency, opening_balance, current_balance, classification, account_number, parent_id, is_active, created_date)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (account_name, account_type, 'USD', 0.0, 0.0, classification, account_number, parent_id, True, datetime.now().strftime("%Y-%m-%d")))
 
-            # Also insert into accounts table for backward compatibility
-            cursor.execute('''
-                INSERT INTO accounts
-                (name, type, currency, opening_balance, current_balance, classification, account_number, parent_id, is_active, created_date)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (account_name, account_type, 'USD', 0.0, 0.0, classification, account_number, parent_id, True, datetime.now().strftime("%Y-%m-%d")))
-
-            conn.commit()
-            return chart_id
+                conn.commit()
+                return chart_id
 
         except sqlite3.Error as e:
-            conn.rollback()
             print(f"Error adding account: {e}")
             raise
-        finally:
-            conn.close()
 
     def get_account_id_by_number(self, account_number):
         """Get account ID by account number"""

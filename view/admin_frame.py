@@ -1,8 +1,8 @@
 from utils.admin_icons import get_icon_manager
 from utils.responsive_utils import ResponsiveFrame
+from utils.db_utils import get_db_connection
 import os
 import sys
-import sqlite3
 import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, scrolledtext, simpledialog
@@ -1336,17 +1336,12 @@ class AdminFrame(ResponsiveFrame):
     # Health check methods
     def check_database_health(self):
         """Check database connectivity and health"""
-        conn = None
         try:
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
-            cursor.execute("SELECT 1")
-            return "good"
+            with get_db_connection(self.db.users_db) as (conn, cursor):
+                cursor.execute("SELECT 1")
+                return "good"
         except Exception:
             return "error"
-        finally:
-            if conn:
-                conn.close()
 
     def check_disk_space(self):
         """Check available disk space"""
@@ -1405,74 +1400,64 @@ class AdminFrame(ResponsiveFrame):
 
     def check_performance(self):
         """Check system performance based on memory and response time"""
-        conn = None
         try:
             import time
 
             # Simple performance check - measure database response time
             start_time = time.time()
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM users")
-            cursor.fetchone()
-            response_time = time.time() - start_time
+            with get_db_connection(self.db.users_db) as (conn, cursor):
+                cursor.execute("SELECT COUNT(*) FROM users")
+                cursor.fetchone()
+                response_time = time.time() - start_time
 
-            # Check memory usage if psutil available
-            try:
-                import psutil
-                memory_percent = psutil.virtual_memory().percent
-                if memory_percent > 90:
-                    return "error"
-                elif memory_percent > 75:
+                # Check memory usage if psutil available
+                try:
+                    import psutil
+                    memory_percent = psutil.virtual_memory().percent
+                    if memory_percent > 90:
+                        return "error"
+                    elif memory_percent > 75:
+                        return "warning"
+                except ImportError:
+                    pass  # psutil not available
+
+                # Check database response time
+                if response_time < 0.1:
+                    return "good"
+                elif response_time < 0.5:
                     return "warning"
-            except ImportError:
-                pass  # psutil not available
-
-            # Check database response time
-            if response_time < 0.1:
-                return "good"
-            elif response_time < 0.5:
-                return "warning"
-            else:
-                return "error"
+                else:
+                    return "error"
         except Exception as e:
             print(f"Error checking performance: {e}")
             return "warning"
-        finally:
-            if conn:
-                conn.close()
 
     def get_active_user_count(self):
         """Get number of users active today from audit trail"""
-        conn = None
         try:
             today = datetime.now().strftime('%Y-%m-%d')
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
+            with get_db_connection(self.db.users_db) as (conn, cursor):
 
-            # Check if audit_trail table exists
-            cursor.execute("""
-                SELECT name FROM sqlite_master
-                WHERE type='table' AND name='audit_trail'
-            """)
-            if not cursor.fetchone():
-                return 1  # At least current user is active
+                # Check if audit_trail table exists
+                cursor.execute("""
+                    SELECT name FROM sqlite_master
+                    WHERE type='table' AND name='audit_trail'
+                """)
+                if not cursor.fetchone():
+                    return 1  # At least current user is active
 
-            # Count distinct users who logged in today
-            cursor.execute("""
-                SELECT COUNT(DISTINCT user_id) FROM audit_trail
-                WHERE action = 'LOGIN' AND date(timestamp) = ?
-            """, (today,))
-            result = cursor.fetchone()
+                # Count distinct users who logged in today
+                cursor.execute("""
+                    SELECT COUNT(DISTINCT user_id) FROM audit_trail
+                    WHERE action = 'LOGIN' AND date(timestamp) = ?
+                """, (today,))
+                result = cursor.fetchone()
 
-            return result[0] if result and result[0] > 0 else 1
+                return result[0] if result and result[0] > 0 else 1
 
         except Exception as e:
             print(f"Error getting active user count: {e}")
             return 1  # At least current user
-        finally:
-            if conn:
-                conn.close()
 
     def load_recent_activity(self):
         """Load recent system activity from audit trail"""
@@ -3005,35 +2990,32 @@ class AdminFrame(ResponsiveFrame):
             }
 
             # Connect to company database for metadata
-            conn = sqlite3.connect(db_file)
-            cursor = conn.cursor()
+            with get_db_connection(db_file) as (conn, cursor):
 
-            # Get metadata in a single query for efficiency
-            cursor.execute("""
-                SELECT key, value FROM metadata
-                WHERE key IN ('last_accessed', 'created_date', 'company_name', 'currency_code')
-            """)
+                # Get metadata in a single query for efficiency
+                cursor.execute("""
+                    SELECT key, value FROM metadata
+                    WHERE key IN ('last_accessed', 'created_date', 'company_name', 'currency_code')
+                """)
 
-            db_metadata = dict(cursor.fetchall())
+                db_metadata = dict(cursor.fetchall())
 
-            # Update metadata
-            metadata['last_accessed'] = db_metadata.get('last_accessed', metadata['last_accessed'])
-            metadata['created_date'] = db_metadata.get('created_date', metadata['created_date'])
-            metadata['currency'] = db_metadata.get('currency_code', 'NZD')
+                # Update metadata
+                metadata['last_accessed'] = db_metadata.get('last_accessed', metadata['last_accessed'])
+                metadata['created_date'] = db_metadata.get('created_date', metadata['created_date'])
+                metadata['currency'] = db_metadata.get('currency_code', 'NZD')
 
-            # Get transaction count
-            cursor.execute("SELECT COUNT(*) FROM transactions")
-            result = cursor.fetchone()
-            metadata['transaction_count'] = result[0] if result else 0
+                # Get transaction count
+                cursor.execute("SELECT COUNT(*) FROM transactions")
+                result = cursor.fetchone()
+                metadata['transaction_count'] = result[0] if result else 0
 
-            # Get account count and total balance
-            cursor.execute("SELECT COUNT(*), COALESCE(SUM(current_balance), 0) FROM accounts")
-            result = cursor.fetchone()
-            if result:
-                metadata['account_count'] = result[0]
-                metadata['total_balance'] = result[1]
-
-            conn.close()
+                # Get account count and total balance
+                cursor.execute("SELECT COUNT(*), COALESCE(SUM(current_balance), 0) FROM accounts")
+                result = cursor.fetchone()
+                if result:
+                    metadata['account_count'] = result[0]
+                    metadata['total_balance'] = result[1]
 
             # Calculate activity score for sorting
             metadata['activity_score'] = self.calculate_activity_score(metadata)
@@ -3835,18 +3817,16 @@ class AdminFrame(ResponsiveFrame):
 
             # Get last accessed time
             try:
-                conn = sqlite3.connect(db_file)
-                cursor = conn.cursor()
-                cursor.execute("SELECT value FROM metadata WHERE key = 'last_accessed'")
-                result = cursor.fetchone()
-                if result:
-                    company_data['last_accessed'] = result[0]
-                else:
-                    # Use file modification time as fallback
-                    file_stats = os.stat(db_file)
-                    last_modified = datetime.fromtimestamp(file_stats.st_mtime)
-                    company_data['last_accessed'] = last_modified.isoformat()
-                conn.close()
+                with get_db_connection(db_file) as (conn, cursor):
+                    cursor.execute("SELECT value FROM metadata WHERE key = 'last_accessed'")
+                    result = cursor.fetchone()
+                    if result:
+                        company_data['last_accessed'] = result[0]
+                    else:
+                        # Use file modification time as fallback
+                        file_stats = os.stat(db_file)
+                        last_modified = datetime.fromtimestamp(file_stats.st_mtime)
+                        company_data['last_accessed'] = last_modified.isoformat()
             except Exception:
                 # Fallback to file modification time
                 file_stats = os.stat(db_file)
@@ -3945,18 +3925,16 @@ class AdminFrame(ResponsiveFrame):
     def update_company_last_accessed(self, db_filename):
         """Update the last accessed time for a company"""
         try:
-            conn = sqlite3.connect(db_filename)
-            cursor = conn.cursor()
+            with get_db_connection(db_filename) as (conn, cursor):
 
-            # Update or insert last accessed time
-            current_time = datetime.now().isoformat()
-            cursor.execute("""
-                INSERT OR REPLACE INTO metadata (key, value)
-                VALUES ('last_accessed', ?)
-            """, (current_time,))
+                # Update or insert last accessed time
+                current_time = datetime.now().isoformat()
+                cursor.execute("""
+                    INSERT OR REPLACE INTO metadata (key, value)
+                    VALUES ('last_accessed', ?)
+                """, (current_time,))
 
-            conn.commit()
-            conn.close()
+                conn.commit()
 
         except Exception as e:
             print(f"Error updating last accessed time: {e}")
@@ -4744,22 +4722,16 @@ class AdminFrame(ResponsiveFrame):
             tx_count = 0
 
             # Try to get actual stats
-            conn = None
             try:
                 db_size = f"{os.path.getsize(db_file) / (1024*1024):.1f} MB"
 
                 # Get transaction count
-                import sqlite3
-                conn = sqlite3.connect(db_file)
-                cursor = conn.cursor()
-                cursor.execute("SELECT COUNT(*) FROM transactions")
-                tx_count = cursor.fetchone()[0]
+                with get_db_connection(db_file) as (conn, cursor):
+                    cursor.execute("SELECT COUNT(*) FROM transactions")
+                    tx_count = cursor.fetchone()[0]
             except Exception as e:
                 print(f"Error getting stats for {company_name}: {e}")
                 # Still create card but with default values
-            finally:
-                if conn:
-                    conn.close()
 
             # Create the card using existing method
             # Use created_at field from registry, format it properly
@@ -4779,10 +4751,8 @@ class AdminFrame(ResponsiveFrame):
             # try a quick connectivity check to determine "Active" vs "Error"
             _db_accessible = True
             try:
-                import sqlite3 as _sqlite3
-                _test_conn = _sqlite3.connect(db_file, timeout=3)
-                _test_conn.execute("SELECT 1")
-                _test_conn.close()
+                with get_db_connection(db_file, timeout=3) as (_test_conn, _test_cursor):
+                    _test_cursor.execute("SELECT 1")
             except Exception:
                 _db_accessible = False
 
@@ -5630,19 +5600,14 @@ class AdminFrame(ResponsiveFrame):
             def _optimize_worker():
                 optimized_count = 0
                 for db_file in db_files:
-                    conn = None
                     try:
-                        conn = sqlite3.connect(db_file)
-                        cursor = conn.cursor()
-                        cursor.execute("ANALYZE")
-                        cursor.execute("REINDEX")
-                        conn.commit()
-                        optimized_count += 1
+                        with get_db_connection(db_file) as (conn, cursor):
+                            cursor.execute("ANALYZE")
+                            cursor.execute("REINDEX")
+                            conn.commit()
+                            optimized_count += 1
                     except Exception as e:
                         print(f"Failed to optimize {db_file}: {e}")
-                    finally:
-                        if conn:
-                            conn.close()
 
                 def _schedule_optimize_complete(count=optimized_count, total=len(db_files)):
                     try:
@@ -5667,7 +5632,6 @@ class AdminFrame(ResponsiveFrame):
     def vacuum_database(self):
         """Vacuum database (runs in background thread)"""
         try:
-            import sqlite3
             import os
             import threading
 
@@ -5693,18 +5657,16 @@ class AdminFrame(ResponsiveFrame):
                 total_space_saved = 0
 
                 for db_file in db_files:
-                    conn = None
                     try:
                         # Get file size before vacuum
                         size_before = os.path.getsize(db_file)
 
-                        conn = sqlite3.connect(db_file)
-                        cursor = conn.cursor()
+                        with get_db_connection(db_file) as (conn, cursor):
 
-                        # Run vacuum command
-                        cursor.execute("VACUUM")
+                            # Run vacuum command
+                            cursor.execute("VACUUM")
 
-                        conn.commit()
+                            conn.commit()
 
                         # Get file size after vacuum
                         size_after = os.path.getsize(db_file)
@@ -5715,9 +5677,6 @@ class AdminFrame(ResponsiveFrame):
 
                     except Exception as e:
                         print(f"Failed to vacuum {db_file}: {e}")
-                    finally:
-                        if conn:
-                            conn.close()
 
                 def _schedule_vacuum_complete(count=vacuumed_count, total=len(db_files), saved=total_space_saved):
                     try:
@@ -5779,35 +5738,30 @@ class AdminFrame(ResponsiveFrame):
                 issues_found = 0
 
                 for db_file in db_files:
-                    conn = None
                     try:
-                        conn = sqlite3.connect(db_file)
-                        cursor = conn.cursor()
+                        with get_db_connection(db_file) as (conn, cursor):
 
-                        # Check database integrity
-                        cursor.execute("PRAGMA integrity_check")
-                        integrity_result = cursor.fetchall()
-
-                        if integrity_result and integrity_result[0][0] != "ok":
-                            issues_found += 1
-
-                            # Attempt to repair by rebuilding indexes
-                            cursor.execute("REINDEX")
-
-                            # Re-check integrity
+                            # Check database integrity
                             cursor.execute("PRAGMA integrity_check")
-                            new_result = cursor.fetchall()
+                            integrity_result = cursor.fetchall()
 
-                            if new_result and new_result[0][0] == "ok":
-                                repaired_count += 1
+                            if integrity_result and integrity_result[0][0] != "ok":
+                                issues_found += 1
 
-                        conn.commit()
+                                # Attempt to repair by rebuilding indexes
+                                cursor.execute("REINDEX")
+
+                                # Re-check integrity
+                                cursor.execute("PRAGMA integrity_check")
+                                new_result = cursor.fetchall()
+
+                                if new_result and new_result[0][0] == "ok":
+                                    repaired_count += 1
+
+                            conn.commit()
 
                     except Exception as e:
                         print(f"Failed to repair {db_file}: {e}")
-                    finally:
-                        if conn:
-                            conn.close()
 
                 def _schedule_repair_complete(repaired=repaired_count, issues=issues_found, total=len(db_files)):
                     try:
@@ -5839,7 +5793,6 @@ class AdminFrame(ResponsiveFrame):
     def update_database_info(self):
         """Update database information display"""
         try:
-            import sqlite3
             import os
 
             total_size = 0
@@ -5854,41 +5807,36 @@ class AdminFrame(ResponsiveFrame):
                         db_files.append(os.path.join(root, file))
 
             for db_file in db_files:
-                conn = None
                 try:
                     # Get file size
                     total_size += os.path.getsize(db_file)
 
                     # Get table and record counts
-                    conn = sqlite3.connect(db_file)
-                    cursor = conn.cursor()
+                    with get_db_connection(db_file) as (conn, cursor):
 
-                    # Count tables
-                    cursor.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'")
-                    result = cursor.fetchone()
-                    table_count = result[0] if result else 0
-                    total_tables += table_count
+                        # Count tables
+                        cursor.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'")
+                        result = cursor.fetchone()
+                        table_count = result[0] if result else 0
+                        total_tables += table_count
 
-                    # Count records in all tables
-                    cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
-                    tables = cursor.fetchall()
+                        # Count records in all tables
+                        cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                        tables = cursor.fetchall()
 
-                    for table in tables:
-                        table_name = table[0]
-                        if not table_name.startswith('sqlite_'):  # Skip system tables
-                            try:
-                                cursor.execute(f"SELECT COUNT(*) FROM `{table_name}`")
-                                result = cursor.fetchone()
-                                record_count = result[0] if result else 0
-                                total_records += record_count
-                            except Exception:
-                                pass  # Skip if table access fails
+                        for table in tables:
+                            table_name = table[0]
+                            if not table_name.startswith('sqlite_'):  # Skip system tables
+                                try:
+                                    cursor.execute(f"SELECT COUNT(*) FROM `{table_name}`")
+                                    result = cursor.fetchone()
+                                    record_count = result[0] if result else 0
+                                    total_records += record_count
+                                except Exception:
+                                    pass  # Skip if table access fails
 
                 except Exception as e:
                     print(f"Failed to analyze {db_file}: {e}")
-                finally:
-                    if conn:
-                        conn.close()
 
             # Format size
             if total_size > 1024 * 1024:
@@ -7706,17 +7654,15 @@ class AdminFrame(ResponsiveFrame):
                     # Export recent activity from users.db
                     if hasattr(self, 'db') and self.db:
                         try:
-                            conn = sqlite3.connect(self.db.users_db, timeout=30)
-                            cursor = conn.cursor()
-                            cursor.execute("""
-                                SELECT timestamp, username, action, details
-                                FROM activity_log
-                                ORDER BY timestamp DESC
-                                LIMIT 500
-                            """)
-                            for row in cursor.fetchall():
-                                f.write(f"[{row[0]}] {row[1]} - {row[2]}: {row[3]}\n")
-                            conn.close()
+                            with get_db_connection(self.db.users_db, timeout=30) as (conn, cursor):
+                                cursor.execute("""
+                                    SELECT timestamp, username, action, details
+                                    FROM activity_log
+                                    ORDER BY timestamp DESC
+                                    LIMIT 500
+                                """)
+                                for row in cursor.fetchall():
+                                    f.write(f"[{row[0]}] {row[1]} - {row[2]}: {row[3]}\n")
                         except Exception as e:
                             f.write(f"Could not read activity log: {e}\n")
                     else:
@@ -8617,32 +8563,30 @@ class CompanyWizardDialog:
             progress_dialog.update_status("Adding company metadata...")
 
             # Add company metadata
-            conn = sqlite3.connect(company_db_path)
-            cursor = conn.cursor()
+            with get_db_connection(company_db_path) as (conn, cursor):
 
-            # Update metadata with additional info
-            if phone:
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                               ("company_phone", phone))
-            if email:
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                               ("company_email", email))
-            if trd_no:
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                               ("company_trd_no", trd_no))
-            if description:
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                               ("company_description", description))
+                # Update metadata with additional info
+                if phone:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_phone", phone))
+                if email:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_email", email))
+                if trd_no:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_trd_no", trd_no))
+                if description:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_description", description))
 
-            # Update progress
-            progress_dialog.update_status("Setting up currency...")
+                # Update progress
+                progress_dialog.update_status("Setting up currency...")
 
-            # Set company currency directly in the same connection to avoid database lock
-            cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                           ("currency_code", currency_code))
+                # Set company currency directly in the same connection to avoid database lock
+                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                               ("currency_code", currency_code))
 
-            conn.commit()
-            conn.close()
+                conn.commit()
 
             # Update CurrencyService cache after connection is closed
             try:
@@ -8887,22 +8831,17 @@ class UserEditDialog:
 
     def load_user_data(self):
         """Load current user data"""
-        conn = None
         try:
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
-            cursor.execute("SELECT password, role FROM users WHERE username = ?", (self.username,))
-            result = cursor.fetchone()
+            with get_db_connection(self.db.users_db) as (conn, cursor):
+                cursor.execute("SELECT password, role FROM users WHERE username = ?", (self.username,))
+                result = cursor.fetchone()
 
-            if result:
-                self.current_password, self.current_role = result
-            else:
-                self.current_password, self.current_role = "", "user"
+                if result:
+                    self.current_password, self.current_role = result
+                else:
+                    self.current_password, self.current_role = "", "user"
         except Exception:
             self.current_password, self.current_role = "", "user"
-        finally:
-            if conn:
-                conn.close()
 
     def create_form(self):
         """Create user edit form"""
@@ -8976,23 +8915,20 @@ class UserEditDialog:
         new_password = self.password_var.get().strip()
         role = self.role_var.get()
 
-        conn = None
         try:
-            conn = sqlite3.connect(self.db.users_db)
-            cursor = conn.cursor()
+            with get_db_connection(self.db.users_db) as (conn, cursor):
+                # Update role
+                cursor.execute("UPDATE users SET role = ? WHERE username = ?",
+                               (role, self.username))
 
-            # Update role
-            cursor.execute("UPDATE users SET role = ? WHERE username = ?",
-                           (role, self.username))
+                # Update password if provided
+                if new_password:
+                    import hashlib
+                    hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
+                    cursor.execute("UPDATE users SET password = ? WHERE username = ?",
+                                   (hashed_password, self.username))
 
-            # Update password if provided
-            if new_password:
-                import hashlib
-                hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
-                cursor.execute("UPDATE users SET password = ? WHERE username = ?",
-                               (hashed_password, self.username))
-
-            conn.commit()
+                conn.commit()
 
             self.result = True
             messagebox.showinfo("Success", f"User '{self.username}' updated successfully!")
@@ -9000,9 +8936,6 @@ class UserEditDialog:
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to update user: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def cancel(self):
         """Cancel dialog"""
@@ -9086,13 +9019,11 @@ class UserRoleDialog:
             messagebox.showinfo("No Change", "Role is already set to the selected value.")
             return
 
-        conn = None
         try:
-            conn = sqlite3.connect(self.parent.db.users_db)
-            cursor = conn.cursor()
-            cursor.execute("UPDATE users SET role = ? WHERE username = ?",
-                           (new_role, self.username))
-            conn.commit()
+            with get_db_connection(self.parent.db.users_db) as (conn, cursor):
+                cursor.execute("UPDATE users SET role = ? WHERE username = ?",
+                               (new_role, self.username))
+                conn.commit()
 
             self.result = True
             messagebox.showinfo("Success", f"Role changed successfully for user '{self.username}'!")
@@ -9100,9 +9031,6 @@ class UserRoleDialog:
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to change role: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def cancel(self):
         """Cancel dialog"""
@@ -9175,20 +9103,17 @@ class CompanyEditDialog:
 
     def load_company_data(self):
         """Load current company data"""
-        conn = None
         try:
             company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
-            conn = sqlite3.connect(company_db_filename)
-            cursor = conn.cursor()
+            with get_db_connection(company_db_filename) as (conn, cursor):
+                # Get metadata
+                cursor.execute("SELECT key, value FROM metadata")
+                metadata = dict(cursor.fetchall())
 
-            # Get metadata
-            cursor.execute("SELECT key, value FROM metadata")
-            metadata = dict(cursor.fetchall())
-
-            self.current_phone = metadata.get('company_phone', '')
-            self.current_email = metadata.get('company_email', '')
-            self.current_trd_no = metadata.get('company_trd_no', '')
-            self.current_description = metadata.get('company_description', '')
+                self.current_phone = metadata.get('company_phone', '')
+                self.current_email = metadata.get('company_email', '')
+                self.current_trd_no = metadata.get('company_trd_no', '')
+                self.current_description = metadata.get('company_description', '')
 
             # Get current currency
             try:
@@ -9218,9 +9143,6 @@ class CompanyEditDialog:
             self.current_currency = 'NZD'
             self.current_category_id = None
             self.current_category_name = ''
-        finally:
-            if conn:
-                conn.close()
 
     def create_form(self):
         """Create company edit form"""
@@ -9416,38 +9338,35 @@ class CompanyEditDialog:
         currency_selection = self.currency_var.get()
         currency_code = currency_selection.split(' - ')[0] if currency_selection else 'NZD'
 
-        conn = None
         try:
             company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
-            conn = sqlite3.connect(company_db_filename)
-            cursor = conn.cursor()
+            with get_db_connection(company_db_filename) as (conn, cursor):
+                # Update metadata
+                if phone:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_phone", phone))
+                else:
+                    cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_phone",))
 
-            # Update metadata
-            if phone:
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                               ("company_phone", phone))
-            else:
-                cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_phone",))
+                if email:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_email", email))
+                else:
+                    cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_email",))
 
-            if email:
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                               ("company_email", email))
-            else:
-                cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_email",))
+                if trd_no:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_trd_no", trd_no))
+                else:
+                    cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_trd_no",))
 
-            if trd_no:
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                               ("company_trd_no", trd_no))
-            else:
-                cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_trd_no",))
+                if description:
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_description", description))
+                else:
+                    cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_description",))
 
-            if description:
-                cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                               ("company_description", description))
-            else:
-                cursor.execute("DELETE FROM metadata WHERE key = ?", ("company_description",))
-
-            conn.commit()
+                conn.commit()
 
             # Update company currency using CurrencyService
             try:
@@ -9502,9 +9421,6 @@ class CompanyEditDialog:
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to update company: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def cancel(self):
         """Cancel dialog"""

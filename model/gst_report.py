@@ -3,11 +3,11 @@ GST Return Report - New Zealand IR372 format
 Generates GST Return summary and detailed transaction listing
 Matches official IR372 GST Return format exactly
 """
-import sqlite3
 from datetime import datetime
 from typing import Dict, List
 from model.report_framework import Report
 from model.gst_manager import GSTManager
+from utils.db_utils import get_db_connection
 
 
 class GSTReturnReport(Report):
@@ -42,19 +42,16 @@ class GSTReturnReport(Report):
     def _get_company_info(self) -> Dict:
         """Get company information from metadata"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute("SELECT key, value FROM metadata")
+                metadata = {row['key']: row['value'] for row in cursor.fetchall()}
 
-            cursor.execute("SELECT key, value FROM metadata")
-            metadata = {row['key']: row['value'] for row in cursor.fetchall()}
-
-            return {
-                'company_name': metadata.get('company_name', 'Company Name'),
-                'gst_number': metadata.get('company_trd_no', ''),
-                'address': metadata.get('company_address', ''),
-                'gst_basis': metadata.get('gst_basis', 'Payments')
-            }
+                return {
+                    'company_name': metadata.get('company_name', 'Company Name'),
+                    'gst_number': metadata.get('company_trd_no', ''),
+                    'address': metadata.get('company_address', ''),
+                    'gst_basis': metadata.get('gst_basis', 'Payments')
+                }
         except Exception:
             return {
                 'company_name': 'Company Name',
@@ -62,9 +59,6 @@ class GSTReturnReport(Report):
                 'address': '',
                 'gst_basis': 'Payments'
             }
-        finally:
-            if conn:
-                conn.close()
 
     def _get_account_display(self) -> str:
         """Get account display name"""
@@ -72,32 +66,25 @@ class GSTReturnReport(Report):
             return "*** ALL ***"
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
-            cursor.execute(
-                "SELECT account_number, name FROM accounts WHERE id = ?",
-                (self.account_id,)
-            )
-            row = cursor.fetchone()
-            if row and row['account_number']:
-                return row['account_number']
-            elif row:
-                return row['name']
-            return "*** ALL ***"
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute(
+                    "SELECT account_number, name FROM accounts WHERE id = ?",
+                    (self.account_id,)
+                )
+                row = cursor.fetchone()
+                if row and row['account_number']:
+                    return row['account_number']
+                elif row:
+                    return row['name']
+                return "*** ALL ***"
         except Exception:
             return "*** ALL ***"
-        finally:
-            if conn:
-                conn.close()
 
     def generate(self) -> Dict:
         """Generate GST return report matching IR372 format"""
         if self.load_from_cache():
             return self.results
 
-        conn = None
         try:
             # Get company info
             company_info = self._get_company_info()
@@ -111,86 +98,83 @@ class GSTReturnReport(Report):
             )
 
             # Get detailed transactions for Page 2
-            conn = sqlite3.connect(self.db_path, timeout=30)
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                # Ensure the GST view exists
+                self.gst_manager._ensure_gst_view(conn)
 
-            # Ensure the GST view exists
-            self.gst_manager._ensure_gst_view(conn)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+                # Query for detailed report (Page 2 format)
+                query = """
+                    SELECT
+                        date, description, type, category_name,
+                        gross_amount, gst_percentage, gst_amount, net_amount
+                    FROM v_transaction_gst
+                    WHERE date >= ? AND date <= ?
+                """
+                params = [self.date_from, self.date_to]
 
-            # Query for detailed report (Page 2 format)
-            query = """
-                SELECT
-                    date, description, type, category_name,
-                    gross_amount, gst_percentage, gst_amount, net_amount
-                FROM v_transaction_gst
-                WHERE date >= ? AND date <= ?
-            """
-            params = [self.date_from, self.date_to]
+                if self.account_id:
+                    query += " AND account_id = ?"
+                    params.append(self.account_id)
 
-            if self.account_id:
-                query += " AND account_id = ?"
-                params.append(self.account_id)
+                query += " ORDER BY date, type, category_name"
 
-            query += " ORDER BY date, type, category_name"
+                cursor.execute(query, params)
+                details = [dict(row) for row in cursor.fetchall()]
 
-            cursor.execute(query, params)
-            details = [dict(row) for row in cursor.fetchall()]
+                # Format for Page 2 detailed report
+                # Columns: Date | Details | GST Rate | Income GST |
+                #          Expense GST | Zero Rated Inc
+                detailed_report_data = []
+                totals = {
+                    'income_gst': 0.0,
+                    'expense_gst': 0.0,
+                    'zero_rated': 0.0
+                }
 
-            # Format for Page 2 detailed report
-            # Columns: Date | Details | GST Rate | Income GST |
-            #          Expense GST | Zero Rated Inc
-            detailed_report_data = []
-            totals = {
-                'income_gst': 0.0,
-                'expense_gst': 0.0,
-                'zero_rated': 0.0
-            }
+                for row in details:
+                    trans_type = row['type']
+                    gst_amt = row['gst_amount'] or 0
+                    gst_rate = row['gst_percentage'] or 0
+                    gross = row['gross_amount'] or 0
 
-            for row in details:
-                trans_type = row['type']
-                gst_amt = row['gst_amount'] or 0
-                gst_rate = row['gst_percentage'] or 0
-                gross = row['gross_amount'] or 0
+                    income_gst = gst_amt if trans_type == 'income' else 0.0
+                    expense_gst = gst_amt if trans_type == 'expense' else 0.0
+                    is_zero_rated = trans_type == 'income' and gst_rate == 0
+                    zero_rated = gross if is_zero_rated else 0.0
 
-                income_gst = gst_amt if trans_type == 'income' else 0.0
-                expense_gst = gst_amt if trans_type == 'expense' else 0.0
-                is_zero_rated = trans_type == 'income' and gst_rate == 0
-                zero_rated = gross if is_zero_rated else 0.0
+                    detailed_report_data.append({
+                        'date': row['date'],
+                        'details': row['description'] or '',
+                        'gst_rate': f"{gst_rate:.0f}%",
+                        'income_gst': income_gst,
+                        'expense_gst': expense_gst,
+                        'zero_rated': zero_rated,
+                        'category': row['category_name'] or 'Uncategorized'
+                    })
 
-                detailed_report_data.append({
-                    'date': row['date'],
-                    'details': row['description'] or '',
-                    'gst_rate': f"{gst_rate:.0f}%",
-                    'income_gst': income_gst,
-                    'expense_gst': expense_gst,
-                    'zero_rated': zero_rated,
-                    'category': row['category_name'] or 'Uncategorized'
-                })
+                    totals['income_gst'] += income_gst
+                    totals['expense_gst'] += expense_gst
+                    totals['zero_rated'] += zero_rated
 
-                totals['income_gst'] += income_gst
-                totals['expense_gst'] += expense_gst
-                totals['zero_rated'] += zero_rated
+                # Get category breakdown
+                cursor.execute("""
+                    SELECT
+                        category_name,
+                        type,
+                        gst_percentage,
+                        COUNT(*) as transaction_count,
+                        SUM(gross_amount) as total_gross,
+                        SUM(gst_amount) as total_gst,
+                        SUM(net_amount) as total_net
+                    FROM v_transaction_gst
+                    WHERE date >= ? AND date <= ?
+                """ + (" AND account_id = ?" if self.account_id else "") + """
+                      AND category_name IS NOT NULL
+                    GROUP BY category_name, type, gst_percentage
+                    ORDER BY type, category_name
+                """, params)
 
-            # Get category breakdown
-            cursor.execute("""
-                SELECT
-                    category_name,
-                    type,
-                    gst_percentage,
-                    COUNT(*) as transaction_count,
-                    SUM(gross_amount) as total_gross,
-                    SUM(gst_amount) as total_gst,
-                    SUM(net_amount) as total_net
-                FROM v_transaction_gst
-                WHERE date >= ? AND date <= ?
-            """ + (" AND account_id = ?" if self.account_id else "") + """
-                  AND category_name IS NOT NULL
-                GROUP BY category_name, type, gst_percentage
-                ORDER BY type, category_name
-            """, params)
-
-            by_category = [dict(row) for row in cursor.fetchall()]
+                by_category = [dict(row) for row in cursor.fetchall()]
 
             self.results = {
                 'company_info': company_info,
@@ -214,9 +198,6 @@ class GSTReturnReport(Report):
         except Exception as e:
             print(f"Error generating GST report: {e}")
             return {}
-        finally:
-            if conn:
-                conn.close()
 
     def get_summary_boxes(self) -> Dict:
         """Get NZ GST Return boxes"""

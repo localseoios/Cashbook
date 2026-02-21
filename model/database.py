@@ -4,6 +4,8 @@ import secrets
 import sqlite3
 import time
 
+from utils.db_utils import get_db_connection
+
 
 class Database:
     def __init__(self):
@@ -19,99 +21,94 @@ class Database:
     def init_users_db(self):
         """Initialize the users database if it doesn't exist"""
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.users_db) as (conn, cursor):
+                # Enable foreign keys
+                cursor.execute("PRAGMA foreign_keys = ON")
 
-            # Enable foreign keys
-            cursor.execute("PRAGMA foreign_keys = ON")
+                # Set busy timeout to 10 seconds
+                cursor.execute("PRAGMA busy_timeout = 10000")
 
-            # Set busy timeout to 10 seconds
-            cursor.execute("PRAGMA busy_timeout = 10000")
-
-            # Create users table if it doesn't exist
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY,
-                username TEXT UNIQUE NOT NULL,
-                password TEXT NOT NULL,
-                role TEXT NOT NULL
-            )
-            ''')
-
-            # Ensure salt column exists for password hashing
-            cursor.execute("PRAGMA table_info(users)")
-            columns = [col[1] for col in cursor.fetchall()]
-            if 'salt' not in columns:
-                cursor.execute("ALTER TABLE users ADD COLUMN salt TEXT")
-
-            # Create company_categories table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS company_categories (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE,
-                description TEXT,
-                color TEXT DEFAULT '#3498db',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            ''')
-
-            # Create companies table for tracking company metadata
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS companies (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE,
-                db_filename TEXT NOT NULL,
-                address TEXT,
-                phone TEXT,
-                email TEXT,
-                trd_no TEXT,
-                description TEXT,
-                category_id INTEGER,
-                currency_code TEXT DEFAULT 'NZD',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (category_id) REFERENCES company_categories(id)
-            )
-            ''')
-
-            # Add default admin if no users exist
-            cursor.execute("SELECT COUNT(*) FROM users")
-            if cursor.fetchone()[0] == 0:
-                # Create default admin with password 'admin'
-                hashed_password, salt = self._hash_password("admin")
-                cursor.execute(
-                    "INSERT INTO users (username, password, role, salt) VALUES (?, ?, ?, ?)",
-                    ("admin", hashed_password, "Admin", salt)
+                # Create users table if it doesn't exist
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY,
+                    username TEXT UNIQUE NOT NULL,
+                    password TEXT NOT NULL,
+                    role TEXT NOT NULL
                 )
+                ''')
 
-            # Add default company categories if none exist
-            cursor.execute("SELECT COUNT(*) FROM company_categories")
-            if cursor.fetchone()[0] == 0:
-                default_categories = [
-                    ("General", "General business companies", "#3498db"),
-                    ("Retail", "Retail and commerce businesses", "#e74c3c"),
-                    ("Manufacturing", "Manufacturing and production companies", "#f39c12"),
-                    ("Services", "Service-based businesses", "#2ecc71"),
-                    ("Technology", "Technology and software companies", "#9b59b6"),
-                    ("Healthcare", "Healthcare and medical services", "#1abc9c"),
-                    ("Education", "Educational institutions", "#34495e"),
-                    ("Non-Profit", "Non-profit organizations", "#95a5a6")
-                ]
+                # Ensure salt column exists for password hashing
+                cursor.execute("PRAGMA table_info(users)")
+                columns = [col[1] for col in cursor.fetchall()]
+                if 'salt' not in columns:
+                    cursor.execute("ALTER TABLE users ADD COLUMN salt TEXT")
 
-                for name, description, color in default_categories:
+                # Create company_categories table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS company_categories (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE,
+                    description TEXT,
+                    color TEXT DEFAULT '#3498db',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                ''')
+
+                # Create companies table for tracking company metadata
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS companies (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE,
+                    db_filename TEXT NOT NULL,
+                    address TEXT,
+                    phone TEXT,
+                    email TEXT,
+                    trd_no TEXT,
+                    description TEXT,
+                    category_id INTEGER,
+                    currency_code TEXT DEFAULT 'NZD',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (category_id) REFERENCES company_categories(id)
+                )
+                ''')
+
+                # Add default admin if no users exist
+                cursor.execute("SELECT COUNT(*) FROM users")
+                if cursor.fetchone()[0] == 0:
+                    # Create default admin with password 'admin'
+                    hashed_password, salt = self._hash_password("admin")
                     cursor.execute(
-                        "INSERT INTO company_categories (name, description, color) VALUES (?, ?, ?)",
-                        (name, description, color)
+                        "INSERT INTO users (username, password, role, salt) VALUES (?, ?, ?, ?)",
+                        ("admin", hashed_password, "Admin", salt)
                     )
 
-            conn.commit()
+                # Add default company categories if none exist
+                cursor.execute("SELECT COUNT(*) FROM company_categories")
+                if cursor.fetchone()[0] == 0:
+                    default_categories = [
+                        ("General", "General business companies", "#3498db"),
+                        ("Retail", "Retail and commerce businesses", "#e74c3c"),
+                        ("Manufacturing", "Manufacturing and production companies", "#f39c12"),
+                        ("Services", "Service-based businesses", "#2ecc71"),
+                        ("Technology", "Technology and software companies", "#9b59b6"),
+                        ("Healthcare", "Healthcare and medical services", "#1abc9c"),
+                        ("Education", "Educational institutions", "#34495e"),
+                        ("Non-Profit", "Non-profit organizations", "#95a5a6")
+                    ]
+
+                    for name, description, color in default_categories:
+                        cursor.execute(
+                            "INSERT INTO company_categories (name, description, color) VALUES (?, ?, ?)",
+                            (name, description, color)
+                        )
+
+                conn.commit()
         except sqlite3.Error as e:
             print(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     @staticmethod
     def _hash_password(password, salt=None):
@@ -151,390 +148,385 @@ class Database:
             return db_path
 
         try:
-            conn = sqlite3.connect(db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(db_path) as (conn, cursor):
+                # Enable foreign keys
+                cursor.execute("PRAGMA foreign_keys = ON")
 
-            # Enable foreign keys
-            cursor.execute("PRAGMA foreign_keys = ON")
+                # Set busy timeout to 10 seconds
+                cursor.execute("PRAGMA busy_timeout = 10000")
 
-            # Set busy timeout to 10 seconds
-            cursor.execute("PRAGMA busy_timeout = 10000")
-
-            # Create accounts table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS accounts (
-                id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                type TEXT NOT NULL,
-                currency TEXT NOT NULL,
-                opening_balance REAL NOT NULL,
-                current_balance REAL NOT NULL,
-                description TEXT,
-                created_date TEXT NOT NULL
-            )
-            ''')
-
-            # Create categories table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS categories (
-                id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                type TEXT NOT NULL,
-                gst_percentage REAL DEFAULT 0.0
-            )
-            ''')
-
-            # Create transactions table with foreign keys
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS transactions (
-                id INTEGER PRIMARY KEY,
-                date TEXT NOT NULL,
-                amount REAL NOT NULL,
-                description TEXT,
-                category_id INTEGER,
-                account_id INTEGER NOT NULL,
-                reconciled INTEGER DEFAULT 0,
-                type TEXT NOT NULL,
-                import_hash TEXT,
-                bank_reference TEXT,
-                import_source TEXT,
-                import_date TEXT,
-                FOREIGN KEY (category_id) REFERENCES categories(id),
-                FOREIGN KEY (account_id) REFERENCES accounts(id)
-            )
-            ''')
-
-            # Create indexes on transactions table for query performance
-            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id)')
-            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date)')
-            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id)')
-            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type)')
-            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_reconciled ON transactions(reconciled)')
-            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash ON transactions(import_hash)')
-            cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_account ON transactions(date, account_id)')
-
-            # Create bank format templates table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS bank_format_templates (
-                id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                bank_name TEXT NOT NULL,
-                file_type TEXT NOT NULL,
-                field_mapping TEXT NOT NULL,
-                date_format TEXT,
-                delimiter TEXT,
-                has_header INTEGER DEFAULT 1,
-                skip_lines INTEGER DEFAULT 0,
-                created_date TEXT NOT NULL,
-                is_active INTEGER DEFAULT 1
-            )
-            ''')
-
-            # Create bank statement imports table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS bank_statement_imports (
-                id INTEGER PRIMARY KEY,
-                filename TEXT NOT NULL,
-                account_id INTEGER NOT NULL,
-                import_date TEXT NOT NULL,
-                total_transactions INTEGER DEFAULT 0,
-                successful_imports INTEGER DEFAULT 0,
-                duplicates_found INTEGER DEFAULT 0,
-                errors_count INTEGER DEFAULT 0,
-                template_id INTEGER,
-                status TEXT DEFAULT 'completed',
-                FOREIGN KEY (account_id) REFERENCES accounts(id),
-                FOREIGN KEY (template_id) REFERENCES bank_format_templates(id)
-            )
-            ''')
-
-            # Create bank reconciliation sessions table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS bank_reconciliation_sessions (
-                id INTEGER PRIMARY KEY,
-                account_id INTEGER NOT NULL,
-                statement_date TEXT NOT NULL,
-                statement_balance REAL NOT NULL,
-                book_balance REAL NOT NULL,
-                difference REAL NOT NULL,
-                status TEXT NOT NULL DEFAULT 'pending',
-                created_date TEXT NOT NULL,
-                completed_date TEXT,
-                created_by TEXT,
-                notes TEXT,
-                FOREIGN KEY (account_id) REFERENCES accounts(id)
-            )
-            ''')
-
-            # Create bank statement transactions table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS bank_statement_transactions (
-                id INTEGER PRIMARY KEY,
-                reconciliation_session_id INTEGER NOT NULL,
-                date TEXT NOT NULL,
-                description TEXT NOT NULL,
-                amount REAL NOT NULL,
-                reference TEXT,
-                transaction_type TEXT,
-                matched_transaction_id INTEGER,
-                match_confidence REAL DEFAULT 0.0,
-                match_status TEXT DEFAULT 'unmatched',
-                created_date TEXT NOT NULL,
-                FOREIGN KEY (reconciliation_session_id) REFERENCES bank_reconciliation_sessions(id),
-                FOREIGN KEY (matched_transaction_id) REFERENCES transactions(id)
-            )
-            ''')
-
-            # Create reconciliation matches table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS reconciliation_matches (
-                id INTEGER PRIMARY KEY,
-                reconciliation_session_id INTEGER NOT NULL,
-                bank_statement_transaction_id INTEGER NOT NULL,
-                book_transaction_id INTEGER NOT NULL,
-                match_type TEXT NOT NULL,
-                match_confidence REAL NOT NULL,
-                match_date TEXT NOT NULL,
-                matched_by TEXT,
-                notes TEXT,
-                FOREIGN KEY (reconciliation_session_id) REFERENCES bank_reconciliation_sessions(id),
-                FOREIGN KEY (bank_statement_transaction_id) REFERENCES bank_statement_transactions(id),
-                FOREIGN KEY (book_transaction_id) REFERENCES transactions(id)
-            )
-            ''')
-
-            # Create bills table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS bills (
-                id INTEGER PRIMARY KEY,
-                payee TEXT NOT NULL,
-                amount REAL NOT NULL,
-                due_date TEXT NOT NULL,
-                status TEXT NOT NULL,
-                category_id INTEGER,
-                account_id INTEGER,
-                recurring INTEGER DEFAULT 0,
-                recurrence_pattern TEXT,
-                description TEXT,
-                FOREIGN KEY (category_id) REFERENCES categories(id),
-                FOREIGN KEY (account_id) REFERENCES accounts(id)
-            )
-            ''')
-
-            # Create clients table for invoices
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS clients (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                company_name TEXT,
-                email TEXT,
-                phone TEXT,
-                address TEXT,
-                city TEXT,
-                state TEXT,
-                zip_code TEXT,
-                country TEXT,
-                tax_id TEXT,
-                notes TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            ''')
-
-            # Create invoices table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS invoices (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                invoice_number TEXT NOT NULL UNIQUE,
-                client_id INTEGER NOT NULL,
-                issue_date TEXT NOT NULL,
-                due_date TEXT NOT NULL,
-                status TEXT NOT NULL,
-                subtotal REAL NOT NULL,
-                tax_amount REAL NOT NULL,
-                total_amount REAL NOT NULL,
-                notes TEXT,
-                terms TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (client_id) REFERENCES clients (id)
-            )
-            ''')
-
-            # Create invoice_items table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS invoice_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                invoice_id INTEGER NOT NULL,
-                description TEXT NOT NULL,
-                quantity REAL NOT NULL,
-                unit_price REAL NOT NULL,
-                tax_rate REAL NOT NULL,
-                amount REAL NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE CASCADE
-            )
-            ''')
-
-            # Create invoice_settings table for storing next invoice number
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS invoice_settings (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                setting_name TEXT NOT NULL UNIQUE,
-                setting_value TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            ''')
-
-            # Initialize next_invoice_number if it doesn't exist
-            cursor.execute('''
-            INSERT OR IGNORE INTO invoice_settings (setting_name, setting_value)
-            VALUES ('next_invoice_number', '1001')
-            ''')
-
-            # Create invoice_templates table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS invoice_templates (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE,
-                description TEXT,
-                company_name TEXT NOT NULL,
-                company_address TEXT,
-                company_phone TEXT,
-                company_email TEXT,
-                company_website TEXT,
-                company_tax_id TEXT,
-                logo_path TEXT,
-                primary_color TEXT DEFAULT '#3498db',
-                secondary_color TEXT DEFAULT '#2c3e50',
-                font_family TEXT DEFAULT 'Helvetica',
-                show_payment_info BOOLEAN DEFAULT 1,
-                payment_info TEXT,
-                footer_text TEXT,
-                is_default BOOLEAN DEFAULT 0,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            ''')
-
-            # Create default template if none exists
-            cursor.execute('''
-            SELECT COUNT(*) FROM invoice_templates
-            ''')
-            if cursor.fetchone()[0] == 0:
+                # Create accounts table
                 cursor.execute('''
-                INSERT INTO invoice_templates (
-                    name, description, company_name, company_address,
-                    company_phone, company_email, company_website,
-                    company_tax_id, primary_color, secondary_color,
-                    font_family, show_payment_info, payment_info,
-                    footer_text, is_default, created_at, updated_at
-                ) VALUES (
-                    'Default Template', 'Default invoice template',
-                    'Your Company Name', '123 Business St, City, State, ZIP',
-                    '(555) 555-5555', 'contact@yourcompany.com', 'www.yourcompany.com',
-                    'TAX-ID-12345', '#3498db', '#2c3e50',
-                    'Helvetica', 1, 'Please make payment within 30 days.',
-                    'Thank you for your business!', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                CREATE TABLE IF NOT EXISTS accounts (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    currency TEXT NOT NULL,
+                    opening_balance REAL NOT NULL,
+                    current_balance REAL NOT NULL,
+                    description TEXT,
+                    created_date TEXT NOT NULL
                 )
                 ''')
 
-            # Create metadata table
-            cursor.execute('''
-            CREATE TABLE IF NOT EXISTS metadata (
-                key TEXT PRIMARY KEY,
-                value TEXT
-            )
-            ''')
+                # Create categories table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS categories (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    gst_percentage REAL DEFAULT 0.0
+                )
+                ''')
 
-            # Add creation timestamp
-            current_time = time.strftime("%Y-%m-%d %H:%M:%S")
-            cursor.execute(
-                "INSERT INTO metadata (key, value) VALUES (?, ?)",
-                ("created_date", current_time)
-            )
+                # Create transactions table with foreign keys
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS transactions (
+                    id INTEGER PRIMARY KEY,
+                    date TEXT NOT NULL,
+                    amount REAL NOT NULL,
+                    description TEXT,
+                    category_id INTEGER,
+                    account_id INTEGER NOT NULL,
+                    reconciled INTEGER DEFAULT 0,
+                    type TEXT NOT NULL,
+                    import_hash TEXT,
+                    bank_reference TEXT,
+                    import_source TEXT,
+                    import_date TEXT,
+                    FOREIGN KEY (category_id) REFERENCES categories(id),
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+                ''')
 
-            # Add company name
-            cursor.execute(
-                "INSERT INTO metadata (key, value) VALUES (?, ?)",
-                ("company_name", company_name)
-            )
+                # Create indexes on transactions table for query performance
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_reconciled ON transactions(reconciled)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash ON transactions(import_hash)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_account ON transactions(date, account_id)')
 
-            # Create default accounting categories
-            default_categories = [
-                # Assets
-                ("Cash and Cash Equivalents", "Current Asset"),
-                ("Accounts Receivable", "Current Asset"),
-                ("Inventory", "Current Asset"),
-                ("Prepaid Expenses", "Current Asset"),
-                ("Fixed Assets", "Non-Current Asset"),
-                ("Intangible Assets", "Non-Current Asset"),
-                ("Withholding tax paid", "Current Asset"),
+                # Create bank format templates table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_format_templates (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    bank_name TEXT NOT NULL,
+                    file_type TEXT NOT NULL,
+                    field_mapping TEXT NOT NULL,
+                    date_format TEXT,
+                    delimiter TEXT,
+                    has_header INTEGER DEFAULT 1,
+                    skip_lines INTEGER DEFAULT 0,
+                    created_date TEXT NOT NULL,
+                    is_active INTEGER DEFAULT 1
+                )
+                ''')
 
-                # Liabilities
-                ("Accounts Payable", "Current Liability"),
-                ("GST Payable", "Current Liability"),
-                ("PAYE Payable", "Current Liability"),
-                ("Loans and Debts", "Current/Non-Current Liability"),
-                ("Inter Bank Transfers", "Current Liability"),
+                # Create bank statement imports table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_statement_imports (
+                    id INTEGER PRIMARY KEY,
+                    filename TEXT NOT NULL,
+                    account_id INTEGER NOT NULL,
+                    import_date TEXT NOT NULL,
+                    total_transactions INTEGER DEFAULT 0,
+                    successful_imports INTEGER DEFAULT 0,
+                    duplicates_found INTEGER DEFAULT 0,
+                    errors_count INTEGER DEFAULT 0,
+                    template_id INTEGER,
+                    status TEXT DEFAULT 'completed',
+                    FOREIGN KEY (account_id) REFERENCES accounts(id),
+                    FOREIGN KEY (template_id) REFERENCES bank_format_templates(id)
+                )
+                ''')
 
-                # Equity
-                ("Owner's Capital", "Equity"),
-                ("Retained Earnings", "Equity"),
-                ("Drawings", "Equity"),
+                # Create bank reconciliation sessions table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_reconciliation_sessions (
+                    id INTEGER PRIMARY KEY,
+                    account_id INTEGER NOT NULL,
+                    statement_date TEXT NOT NULL,
+                    statement_balance REAL NOT NULL,
+                    book_balance REAL NOT NULL,
+                    difference REAL NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    created_date TEXT NOT NULL,
+                    completed_date TEXT,
+                    created_by TEXT,
+                    notes TEXT,
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+                ''')
 
-                # Revenue
-                ("Sales Revenue", "Revenue"),
-                ("Other Income", "Revenue"),
-                ("Service Income", "Revenue"),
-                ("Rental Income", "Revenue"),
+                # Create bank statement transactions table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bank_statement_transactions (
+                    id INTEGER PRIMARY KEY,
+                    reconciliation_session_id INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    amount REAL NOT NULL,
+                    reference TEXT,
+                    transaction_type TEXT,
+                    matched_transaction_id INTEGER,
+                    match_confidence REAL DEFAULT 0.0,
+                    match_status TEXT DEFAULT 'unmatched',
+                    created_date TEXT NOT NULL,
+                    FOREIGN KEY (reconciliation_session_id) REFERENCES bank_reconciliation_sessions(id),
+                    FOREIGN KEY (matched_transaction_id) REFERENCES transactions(id)
+                )
+                ''')
 
-                # Expenses
-                ("Operating Expenses", "Expense"),
-                ("Advertising & Promotion", "Expense"),
-                ("Bank Fees", "Expense"),
-                ("Cleaning & Up Keep", "Expense"),
-                ("Custom GST", "Expense"),
-                ("Depreciation", "Expense"),
-                ("Entertainment", "Expense"),
-                ("Equipment Lease & Rental", "Expense"),
-                ("Freight & Courier", "Expense"),
-                ("Home Office", "Expense"),
-                ("Insurance", "Expense"),
-                ("Interest Expense", "Expense"),
-                ("Legal expenses", "Expense"),
-                ("Light, Power, Heating", "Expense"),
-                ("Low Value Assets", "Expense"),
-                ("Merchant Fees", "Expense"),
-                ("Motor Vehicle Expenses", "Expense"),
-                ("Office Expenses", "Expense"),
-                ("Printing & Stationery", "Expense"),
-                ("Professional Fees", "Expense"),
-                ("Rent & Rates", "Expense"),
-                ("Repairs and Maintenance", "Expense"),
-                ("Salaries", "Expense"),
-                ("Software Cost", "Expense"),
-                ("Sub Contractors", "Expense"),
-                ("Subscriptions", "Expense"),
-                ("Telephone & Internet", "Expense"),
-                ("Towing Expenses", "Expense"),
-                ("Travel - International", "Expense"),
-                ("Travel - National", "Expense"),
-            ]
+                # Create reconciliation matches table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS reconciliation_matches (
+                    id INTEGER PRIMARY KEY,
+                    reconciliation_session_id INTEGER NOT NULL,
+                    bank_statement_transaction_id INTEGER NOT NULL,
+                    book_transaction_id INTEGER NOT NULL,
+                    match_type TEXT NOT NULL,
+                    match_confidence REAL NOT NULL,
+                    match_date TEXT NOT NULL,
+                    matched_by TEXT,
+                    notes TEXT,
+                    FOREIGN KEY (reconciliation_session_id) REFERENCES bank_reconciliation_sessions(id),
+                    FOREIGN KEY (bank_statement_transaction_id) REFERENCES bank_statement_transactions(id),
+                    FOREIGN KEY (book_transaction_id) REFERENCES transactions(id)
+                )
+                ''')
 
-            for name, category_type in default_categories:
-                cursor.execute("INSERT INTO categories (name, type, gst_percentage) VALUES (?, ?, ?)",
-                              (name, category_type, 0.0))
+                # Create bills table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bills (
+                    id INTEGER PRIMARY KEY,
+                    payee TEXT NOT NULL,
+                    amount REAL NOT NULL,
+                    due_date TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    category_id INTEGER,
+                    account_id INTEGER,
+                    recurring INTEGER DEFAULT 0,
+                    recurrence_pattern TEXT,
+                    description TEXT,
+                    FOREIGN KEY (category_id) REFERENCES categories(id),
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+                ''')
 
-            conn.commit()
+                # Create clients table for invoices
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS clients (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    company_name TEXT,
+                    email TEXT,
+                    phone TEXT,
+                    address TEXT,
+                    city TEXT,
+                    state TEXT,
+                    zip_code TEXT,
+                    country TEXT,
+                    tax_id TEXT,
+                    notes TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                ''')
+
+                # Create invoices table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS invoices (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    invoice_number TEXT NOT NULL UNIQUE,
+                    client_id INTEGER NOT NULL,
+                    issue_date TEXT NOT NULL,
+                    due_date TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    subtotal REAL NOT NULL,
+                    tax_amount REAL NOT NULL,
+                    total_amount REAL NOT NULL,
+                    notes TEXT,
+                    terms TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (client_id) REFERENCES clients (id)
+                )
+                ''')
+
+                # Create invoice_items table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS invoice_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    invoice_id INTEGER NOT NULL,
+                    description TEXT NOT NULL,
+                    quantity REAL NOT NULL,
+                    unit_price REAL NOT NULL,
+                    tax_rate REAL NOT NULL,
+                    amount REAL NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (invoice_id) REFERENCES invoices (id) ON DELETE CASCADE
+                )
+                ''')
+
+                # Create invoice_settings table for storing next invoice number
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS invoice_settings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    setting_name TEXT NOT NULL UNIQUE,
+                    setting_value TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                ''')
+
+                # Initialize next_invoice_number if it doesn't exist
+                cursor.execute('''
+                INSERT OR IGNORE INTO invoice_settings (setting_name, setting_value)
+                VALUES ('next_invoice_number', '1001')
+                ''')
+
+                # Create invoice_templates table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS invoice_templates (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE,
+                    description TEXT,
+                    company_name TEXT NOT NULL,
+                    company_address TEXT,
+                    company_phone TEXT,
+                    company_email TEXT,
+                    company_website TEXT,
+                    company_tax_id TEXT,
+                    logo_path TEXT,
+                    primary_color TEXT DEFAULT '#3498db',
+                    secondary_color TEXT DEFAULT '#2c3e50',
+                    font_family TEXT DEFAULT 'Helvetica',
+                    show_payment_info BOOLEAN DEFAULT 1,
+                    payment_info TEXT,
+                    footer_text TEXT,
+                    is_default BOOLEAN DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                ''')
+
+                # Create default template if none exists
+                cursor.execute('''
+                SELECT COUNT(*) FROM invoice_templates
+                ''')
+                if cursor.fetchone()[0] == 0:
+                    cursor.execute('''
+                    INSERT INTO invoice_templates (
+                        name, description, company_name, company_address,
+                        company_phone, company_email, company_website,
+                        company_tax_id, primary_color, secondary_color,
+                        font_family, show_payment_info, payment_info,
+                        footer_text, is_default, created_at, updated_at
+                    ) VALUES (
+                        'Default Template', 'Default invoice template',
+                        'Your Company Name', '123 Business St, City, State, ZIP',
+                        '(555) 555-5555', 'contact@yourcompany.com', 'www.yourcompany.com',
+                        'TAX-ID-12345', '#3498db', '#2c3e50',
+                        'Helvetica', 1, 'Please make payment within 30 days.',
+                        'Thank you for your business!', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                    )
+                    ''')
+
+                # Create metadata table
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT
+                )
+                ''')
+
+                # Add creation timestamp
+                current_time = time.strftime("%Y-%m-%d %H:%M:%S")
+                cursor.execute(
+                    "INSERT INTO metadata (key, value) VALUES (?, ?)",
+                    ("created_date", current_time)
+                )
+
+                # Add company name
+                cursor.execute(
+                    "INSERT INTO metadata (key, value) VALUES (?, ?)",
+                    ("company_name", company_name)
+                )
+
+                # Create default accounting categories
+                default_categories = [
+                    # Assets
+                    ("Cash and Cash Equivalents", "Current Asset"),
+                    ("Accounts Receivable", "Current Asset"),
+                    ("Inventory", "Current Asset"),
+                    ("Prepaid Expenses", "Current Asset"),
+                    ("Fixed Assets", "Non-Current Asset"),
+                    ("Intangible Assets", "Non-Current Asset"),
+                    ("Withholding tax paid", "Current Asset"),
+
+                    # Liabilities
+                    ("Accounts Payable", "Current Liability"),
+                    ("GST Payable", "Current Liability"),
+                    ("PAYE Payable", "Current Liability"),
+                    ("Loans and Debts", "Current/Non-Current Liability"),
+                    ("Inter Bank Transfers", "Current Liability"),
+
+                    # Equity
+                    ("Owner's Capital", "Equity"),
+                    ("Retained Earnings", "Equity"),
+                    ("Drawings", "Equity"),
+
+                    # Revenue
+                    ("Sales Revenue", "Revenue"),
+                    ("Other Income", "Revenue"),
+                    ("Service Income", "Revenue"),
+                    ("Rental Income", "Revenue"),
+
+                    # Expenses
+                    ("Operating Expenses", "Expense"),
+                    ("Advertising & Promotion", "Expense"),
+                    ("Bank Fees", "Expense"),
+                    ("Cleaning & Up Keep", "Expense"),
+                    ("Custom GST", "Expense"),
+                    ("Depreciation", "Expense"),
+                    ("Entertainment", "Expense"),
+                    ("Equipment Lease & Rental", "Expense"),
+                    ("Freight & Courier", "Expense"),
+                    ("Home Office", "Expense"),
+                    ("Insurance", "Expense"),
+                    ("Interest Expense", "Expense"),
+                    ("Legal expenses", "Expense"),
+                    ("Light, Power, Heating", "Expense"),
+                    ("Low Value Assets", "Expense"),
+                    ("Merchant Fees", "Expense"),
+                    ("Motor Vehicle Expenses", "Expense"),
+                    ("Office Expenses", "Expense"),
+                    ("Printing & Stationery", "Expense"),
+                    ("Professional Fees", "Expense"),
+                    ("Rent & Rates", "Expense"),
+                    ("Repairs and Maintenance", "Expense"),
+                    ("Salaries", "Expense"),
+                    ("Software Cost", "Expense"),
+                    ("Sub Contractors", "Expense"),
+                    ("Subscriptions", "Expense"),
+                    ("Telephone & Internet", "Expense"),
+                    ("Towing Expenses", "Expense"),
+                    ("Travel - International", "Expense"),
+                    ("Travel - National", "Expense"),
+                ]
+
+                for name, category_type in default_categories:
+                    cursor.execute("INSERT INTO categories (name, type, gst_percentage) VALUES (?, ?, ?)",
+                                  (name, category_type, 0.0))
+
+                conn.commit()
         except sqlite3.Error as e:
             print(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
         # Run migration to ensure all latest features are added
         try:
@@ -551,61 +543,50 @@ class Database:
     def authenticate_user(self, username, password):
         """Authenticate a user and return role if successful"""
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.users_db) as (conn, cursor):
+                # Set busy timeout
+                cursor.execute("PRAGMA busy_timeout = 10000")
 
-            # Set busy timeout
-            cursor.execute("PRAGMA busy_timeout = 10000")
+                cursor.execute(
+                    "SELECT id, password, role, salt FROM users WHERE username = ?",
+                    (username,)
+                )
 
-            cursor.execute(
-                "SELECT id, password, role, salt FROM users WHERE username = ?",
-                (username,)
-            )
+                result = cursor.fetchone()
 
-            result = cursor.fetchone()
-
-            if result:
-                user_id, stored_hash, role, salt = result
-                if self._verify_password(password, stored_hash, salt):
-                    # Migrate legacy SHA-256 hash to PBKDF2 on successful login
-                    if not salt:
-                        new_hash, new_salt = self._hash_password(password)
-                        cursor.execute(
-                            "UPDATE users SET password = ?, salt = ? WHERE id = ?",
-                            (new_hash, new_salt, user_id)
-                        )
-                        conn.commit()
-                    return role
-            return None
+                if result:
+                    user_id, stored_hash, role, salt = result
+                    if self._verify_password(password, stored_hash, salt):
+                        # Migrate legacy SHA-256 hash to PBKDF2 on successful login
+                        if not salt:
+                            new_hash, new_salt = self._hash_password(password)
+                            cursor.execute(
+                                "UPDATE users SET password = ?, salt = ? WHERE id = ?",
+                                (new_hash, new_salt, user_id)
+                            )
+                            conn.commit()
+                        return role
+                return None
 
         except sqlite3.Error as e:
             print(f"Authentication error: {e}")
             return None
-        finally:
-            if conn:
-                conn.close()
 
     def get_all_users(self):
         """Get all users from the database"""
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            conn.row_factory = sqlite3.Row  # Return rows as dictionaries
-            cursor = conn.cursor()
+            with get_db_connection(self.users_db, row_factory=True) as (conn, cursor):
+                # Set busy timeout
+                cursor.execute("PRAGMA busy_timeout = 10000")
 
-            # Set busy timeout
-            cursor.execute("PRAGMA busy_timeout = 10000")
+                cursor.execute("SELECT id, username, role FROM users ORDER BY username")
 
-            cursor.execute("SELECT id, username, role FROM users ORDER BY username")
-
-            users = [dict(row) for row in cursor.fetchall()]
-            return users
+                users = [dict(row) for row in cursor.fetchall()]
+                return users
 
         except sqlite3.Error as e:
             print(f"Error getting users: {e}")
             return []
-        finally:
-            if conn:
-                conn.close()
 
     def add_user(self, username, password, role):
         """Add a new user to the database"""
@@ -618,151 +599,127 @@ class Database:
         hashed_password, salt = self._hash_password(password)
 
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.users_db) as (conn, cursor):
+                # Set busy timeout
+                cursor.execute("PRAGMA busy_timeout = 10000")
 
-            # Set busy timeout
-            cursor.execute("PRAGMA busy_timeout = 10000")
+                # Check if username already exists
+                cursor.execute("SELECT COUNT(*) FROM users WHERE username = ?", (username,))
+                if cursor.fetchone()[0] > 0:
+                    raise ValueError(f"Username '{username}' already exists")
 
-            # Check if username already exists
-            cursor.execute("SELECT COUNT(*) FROM users WHERE username = ?", (username,))
-            if cursor.fetchone()[0] > 0:
-                raise ValueError(f"Username '{username}' already exists")
+                # Insert new user
+                cursor.execute(
+                    "INSERT INTO users (username, password, role, salt) VALUES (?, ?, ?, ?)",
+                    (username, hashed_password, role, salt)
+                )
 
-            # Insert new user
-            cursor.execute(
-                "INSERT INTO users (username, password, role, salt) VALUES (?, ?, ?, ?)",
-                (username, hashed_password, role, salt)
-            )
-
-            conn.commit()
-            return cursor.lastrowid
+                conn.commit()
+                return cursor.lastrowid
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
+            conn.rollback()
             print(f"Error adding user: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def update_user(self, user_id, username, password=None, role=None):
         """Update a user in the database"""
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.users_db) as (conn, cursor):
+                # Set busy timeout
+                cursor.execute("PRAGMA busy_timeout = 10000")
 
-            # Set busy timeout
-            cursor.execute("PRAGMA busy_timeout = 10000")
+                # Check if user exists
+                cursor.execute("SELECT username, role FROM users WHERE id = ?", (user_id,))
+                result = cursor.fetchone()
+                if not result:
+                    raise ValueError(f"User with ID {user_id} not found")
 
-            # Check if user exists
-            cursor.execute("SELECT username, role FROM users WHERE id = ?", (user_id,))
-            result = cursor.fetchone()
-            if not result:
-                raise ValueError(f"User with ID {user_id} not found")
+                current_username, current_role = result
 
-            current_username, current_role = result
+                # Check if new username already exists (if changing username)
+                if username != current_username:
+                    cursor.execute("SELECT COUNT(*) FROM users WHERE username = ? AND id != ?", (username, user_id))
+                    if cursor.fetchone()[0] > 0:
+                        raise ValueError(f"Username '{username}' already exists")
 
-            # Check if new username already exists (if changing username)
-            if username != current_username:
-                cursor.execute("SELECT COUNT(*) FROM users WHERE username = ? AND id != ?", (username, user_id))
-                if cursor.fetchone()[0] > 0:
-                    raise ValueError(f"Username '{username}' already exists")
+                # Check if this would remove the last admin
+                if role != current_role and current_role == "Admin" and role == "Client":
+                    cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin' AND id != ?", (user_id,))
+                    if cursor.fetchone()[0] == 0:
+                        raise ValueError("Cannot change the last admin user to a client")
 
-            # Check if this would remove the last admin
-            if role != current_role and current_role == "Admin" and role == "Client":
-                cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin' AND id != ?", (user_id,))
-                if cursor.fetchone()[0] == 0:
-                    raise ValueError("Cannot change the last admin user to a client")
+                # Build update query based on provided parameters
+                update_fields = []
+                params = []
 
-            # Build update query based on provided parameters
-            update_fields = []
-            params = []
+                if username:
+                    update_fields.append("username = ?")
+                    params.append(username)
 
-            if username:
-                update_fields.append("username = ?")
-                params.append(username)
+                if password:
+                    hashed_password, salt = self._hash_password(password)
+                    update_fields.append("password = ?")
+                    params.append(hashed_password)
+                    update_fields.append("salt = ?")
+                    params.append(salt)
 
-            if password:
-                hashed_password, salt = self._hash_password(password)
-                update_fields.append("password = ?")
-                params.append(hashed_password)
-                update_fields.append("salt = ?")
-                params.append(salt)
+                if role:
+                    update_fields.append("role = ?")
+                    params.append(role)
 
-            if role:
-                update_fields.append("role = ?")
-                params.append(role)
+                if not update_fields:
+                    return False  # Nothing to update
 
-            if not update_fields:
-                return False  # Nothing to update
+                # Add user_id to params
+                params.append(user_id)
 
-            # Add user_id to params
-            params.append(user_id)
+                # Update the user
+                cursor.execute(
+                    f"UPDATE users SET {', '.join(update_fields)} WHERE id = ?",
+                    params
+                )
 
-            # Update the user
-            cursor.execute(
-                f"UPDATE users SET {', '.join(update_fields)} WHERE id = ?",
-                params
-            )
-
-            conn.commit()
-            return cursor.rowcount > 0
+                conn.commit()
+                return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
+            conn.rollback()
             print(f"Error updating user: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def get_user_count(self):
         """Get total number of users"""
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM users")
-            result = cursor.fetchone()
-            return result[0] if result else 0
+            with get_db_connection(self.users_db) as (conn, cursor):
+                cursor.execute("SELECT COUNT(*) FROM users")
+                result = cursor.fetchone()
+                return result[0] if result else 0
         except sqlite3.Error:
             return 0
-        finally:
-            if conn:
-                conn.close()
 
     def get_admin_count(self):
         """Get number of admin users"""
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin'")
-            result = cursor.fetchone()
-            return result[0] if result else 0
+            with get_db_connection(self.users_db) as (conn, cursor):
+                cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin'")
+                result = cursor.fetchone()
+                return result[0] if result else 0
         except sqlite3.Error:
             return 0
-        finally:
-            if conn:
-                conn.close()
 
     def reset_user_password(self, user_id, new_password):
         """Reset a user's password"""
         hashed_password, salt = self._hash_password(new_password)
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            cursor = conn.cursor()
-            cursor.execute("UPDATE users SET password = ?, salt = ? WHERE id = ?",
-                          (hashed_password, salt, user_id))
-            conn.commit()
-            return cursor.rowcount > 0
+            with get_db_connection(self.users_db) as (conn, cursor):
+                cursor.execute("UPDATE users SET password = ?, salt = ? WHERE id = ?",
+                              (hashed_password, salt, user_id))
+                conn.commit()
+                return cursor.rowcount > 0
         except sqlite3.Error as e:
             print(f"Error resetting password: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def get_company_db_path(self, company_name):
         """Get the database path for a company"""
@@ -778,97 +735,88 @@ class Database:
     def delete_user(self, user_id):
         """Delete a user from the database"""
         try:
-            conn = sqlite3.connect(self.users_db, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.users_db) as (conn, cursor):
+                # Set busy timeout
+                cursor.execute("PRAGMA busy_timeout = 10000")
 
-            # Set busy timeout
-            cursor.execute("PRAGMA busy_timeout = 10000")
+                # Check if user exists
+                cursor.execute("SELECT username FROM users WHERE id = ?", (user_id,))
+                user = cursor.fetchone()
+                if not user:
+                    raise ValueError(f"User with ID {user_id} not found")
 
-            # Check if user exists
-            cursor.execute("SELECT username FROM users WHERE id = ?", (user_id,))
-            user = cursor.fetchone()
-            if not user:
-                raise ValueError(f"User with ID {user_id} not found")
+                # Prevent deleting the last admin user
+                cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin'")
+                admin_count = cursor.fetchone()[0]
 
-            # Prevent deleting the last admin user
-            cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin'")
-            admin_count = cursor.fetchone()[0]
+                cursor.execute("SELECT role FROM users WHERE id = ?", (user_id,))
+                user_role = cursor.fetchone()[0]
 
-            cursor.execute("SELECT role FROM users WHERE id = ?", (user_id,))
-            user_role = cursor.fetchone()[0]
+                if admin_count <= 1 and user_role == "Admin":
+                    raise ValueError("Cannot delete the last admin user")
 
-            if admin_count <= 1 and user_role == "Admin":
-                raise ValueError("Cannot delete the last admin user")
+                # Delete the user
+                cursor.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
-            # Delete the user
-            cursor.execute("DELETE FROM users WHERE id = ?", (user_id,))
-
-            conn.commit()
-            return True
+                conn.commit()
+                return True
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
+            conn.rollback()
             print(f"Error deleting user: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
 
 def initialize_database():
-    connection = sqlite3.connect("cashbook.db")
-    cursor = connection.cursor()
+    with get_db_connection("cashbook.db") as (conn, cursor):
+        # Create accounts table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS accounts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                opening_balance REAL NOT NULL,
+                current_balance REAL NOT NULL
+            )
+        ''')
 
-    # Create accounts table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS accounts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            type TEXT NOT NULL,
-            currency TEXT NOT NULL,
-            opening_balance REAL NOT NULL,
-            current_balance REAL NOT NULL
-        )
-    ''')
+        # Create transactions table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                amount REAL NOT NULL,
+                description TEXT,
+                category_id INTEGER,
+                account_id INTEGER,
+                reconciled BOOLEAN NOT NULL DEFAULT 0,
+                FOREIGN KEY (category_id) REFERENCES categories (id),
+                FOREIGN KEY (account_id) REFERENCES accounts (id)
+            )
+        ''')
 
-    # Create transactions table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            date TEXT NOT NULL,
-            amount REAL NOT NULL,
-            description TEXT,
-            category_id INTEGER,
-            account_id INTEGER,
-            reconciled BOOLEAN NOT NULL DEFAULT 0,
-            FOREIGN KEY (category_id) REFERENCES categories (id),
-            FOREIGN KEY (account_id) REFERENCES accounts (id)
-        )
-    ''')
+        # Create categories table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL
+            )
+        ''')
 
-    # Create categories table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS categories (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            type TEXT NOT NULL
-        )
-    ''')
+        # Create bills table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS bills (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                payee TEXT NOT NULL,
+                amount REAL NOT NULL,
+                due_date TEXT NOT NULL,
+                status TEXT NOT NULL
+            )
+        ''')
 
-    # Create bills table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS bills (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            payee TEXT NOT NULL,
-            amount REAL NOT NULL,
-            due_date TEXT NOT NULL,
-            status TEXT NOT NULL
-        )
-    ''')
-
-    connection.commit()
-    connection.close()
+        conn.commit()
 
 if __name__ == "__main__":
     initialize_database()

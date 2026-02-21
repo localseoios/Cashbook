@@ -1,8 +1,9 @@
 import re
-import sqlite3
 from difflib import SequenceMatcher
 from collections import defaultdict
 from typing import List, Dict, Tuple, Optional
+
+from utils.db_utils import get_db_connection
 
 
 # Centralized similarity threshold — single source of truth
@@ -35,51 +36,47 @@ class SimilarityDetectionEngine:
             List of similar transactions with similarity scores
         """
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            
-            # Get all transactions except the target (if it has an ID)
-            target_id = target_transaction.get('id')
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                # Get all transactions except the target (if it has an ID)
+                target_id = target_transaction.get('id')
 
-            # Check if categories table exists
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='categories'")
-            has_categories = cursor.fetchone() is not None
+                # Check if categories table exists
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='categories'")
+                has_categories = cursor.fetchone() is not None
 
-            if has_categories:
-                if target_id:
-                    cursor.execute("""
-                        SELECT t.*, c.name as category_name
-                        FROM transactions t
-                        LEFT JOIN categories c ON t.category_id = c.id
-                        WHERE t.id != ?
-                        ORDER BY t.date DESC
-                    """, (target_id,))
+                if has_categories:
+                    if target_id:
+                        cursor.execute("""
+                            SELECT t.*, c.name as category_name
+                            FROM transactions t
+                            LEFT JOIN categories c ON t.category_id = c.id
+                            WHERE t.id != ?
+                            ORDER BY t.date DESC
+                        """, (target_id,))
+                    else:
+                        cursor.execute("""
+                            SELECT t.*, c.name as category_name
+                            FROM transactions t
+                            LEFT JOIN categories c ON t.category_id = c.id
+                            ORDER BY t.date DESC
+                        """)
                 else:
-                    cursor.execute("""
-                        SELECT t.*, c.name as category_name
-                        FROM transactions t
-                        LEFT JOIN categories c ON t.category_id = c.id
-                        ORDER BY t.date DESC
-                    """)
-            else:
-                # Fallback for databases without categories table
-                if target_id:
-                    cursor.execute("""
-                        SELECT t.*, NULL as category_name
-                        FROM transactions t
-                        WHERE t.id != ?
-                        ORDER BY t.date DESC
-                    """, (target_id,))
-                else:
-                    cursor.execute("""
-                        SELECT t.*, NULL as category_name
-                        FROM transactions t
-                        ORDER BY t.date DESC
-                    """)
-            
-            all_transactions = [dict(row) for row in cursor.fetchall()]
-            conn.close()
+                    # Fallback for databases without categories table
+                    if target_id:
+                        cursor.execute("""
+                            SELECT t.*, NULL as category_name
+                            FROM transactions t
+                            WHERE t.id != ?
+                            ORDER BY t.date DESC
+                        """, (target_id,))
+                    else:
+                        cursor.execute("""
+                            SELECT t.*, NULL as category_name
+                            FROM transactions t
+                            ORDER BY t.date DESC
+                        """)
+
+                all_transactions = [dict(row) for row in cursor.fetchall()]
             
             # Calculate similarity scores
             similar_transactions = []

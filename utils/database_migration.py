@@ -2,6 +2,8 @@ import os
 import sqlite3
 from datetime import datetime
 
+from utils.db_utils import get_db_connection
+
 
 class DatabaseMigration:
     """Utility class for migrating and fixing database schemas"""
@@ -14,46 +16,39 @@ class DatabaseMigration:
             return False
 
         try:
-            conn = sqlite3.connect(db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(db_path) as (conn, cursor):
+                # Enable foreign keys
+                cursor.execute("PRAGMA foreign_keys = ON")
 
-            # Enable foreign keys
-            cursor.execute("PRAGMA foreign_keys = ON")
+                # Check if accounts table exists
+                cursor.execute("""
+                    SELECT name FROM sqlite_master
+                    WHERE type='table' AND name='accounts'
+                """)
 
-            # Check if accounts table exists
-            cursor.execute("""
-                SELECT name FROM sqlite_master
-                WHERE type='table' AND name='accounts'
-            """)
+                if not cursor.fetchone():
+                    print(f"Creating accounts table in {db_path}")
+                    DatabaseMigration._create_accounts_table(cursor)
+                else:
+                    print(f"Updating accounts table structure in {db_path}")
+                    DatabaseMigration._update_accounts_table(cursor)
 
-            if not cursor.fetchone():
-                print(f"Creating accounts table in {db_path}")
-                DatabaseMigration._create_accounts_table(cursor)
-            else:
-                print(f"Updating accounts table structure in {db_path}")
-                DatabaseMigration._update_accounts_table(cursor)
+                # Check and create other required tables
+                DatabaseMigration._ensure_all_tables_exist(cursor)
 
-            # Check and create other required tables
-            DatabaseMigration._ensure_all_tables_exist(cursor)
+                # Migrate import_hash for duplicate detection
+                DatabaseMigration._migrate_import_hashes(cursor, db_path)
 
-            # Migrate import_hash for duplicate detection
-            DatabaseMigration._migrate_import_hashes(cursor, db_path)
+                # Update metadata
+                DatabaseMigration._update_metadata(cursor, db_path)
 
-            # Update metadata
-            DatabaseMigration._update_metadata(cursor, db_path)
-
-            conn.commit()
-            print(f"Successfully migrated {db_path}")
-            return True
+                conn.commit()
+                print(f"Successfully migrated {db_path}")
+                return True
 
         except sqlite3.Error as e:
             print(f"Error migrating {db_path}: {e}")
-            if conn:
-                conn.rollback()
             return False
-        finally:
-            if conn:
-                conn.close()
 
     @staticmethod
     def _create_accounts_table(cursor):
@@ -407,43 +402,38 @@ class DatabaseMigration:
             return issues
 
         try:
-            conn = sqlite3.connect(db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(db_path) as (conn, cursor):
+                # Check required tables
+                required_tables = ['accounts', 'transactions', 'categories', 'metadata']
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                existing_tables = [row[0] for row in cursor.fetchall()]
 
-            # Check required tables
-            required_tables = ['accounts', 'transactions', 'categories', 'metadata']
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
-            existing_tables = [row[0] for row in cursor.fetchall()]
+                for table in required_tables:
+                    if table not in existing_tables:
+                        issues.append(f"Missing required table: {table}")
 
-            for table in required_tables:
-                if table not in existing_tables:
-                    issues.append(f"Missing required table: {table}")
+                # Check accounts table structure
+                if 'accounts' in existing_tables:
+                    cursor.execute("PRAGMA table_info(accounts)")
+                    columns = [column[1] for column in cursor.fetchall()]
 
-            # Check accounts table structure
-            if 'accounts' in existing_tables:
-                cursor.execute("PRAGMA table_info(accounts)")
-                columns = [column[1] for column in cursor.fetchall()]
+                    required_columns = ['id', 'name', 'type', 'currency', 'opening_balance', 'current_balance']
+                    for column in required_columns:
+                        if column not in columns:
+                            issues.append(f"Missing required column in accounts table: {column}")
 
-                required_columns = ['id', 'name', 'type', 'currency', 'opening_balance', 'current_balance']
-                for column in required_columns:
-                    if column not in columns:
-                        issues.append(f"Missing required column in accounts table: {column}")
+                # Check metadata
+                if 'metadata' in existing_tables:
+                    cursor.execute("SELECT key FROM metadata WHERE key IN ('created_date', 'company_name')")
+                    metadata_keys = [row[0] for row in cursor.fetchall()]
 
-            # Check metadata
-            if 'metadata' in existing_tables:
-                cursor.execute("SELECT key FROM metadata WHERE key IN ('created_date', 'company_name')")
-                metadata_keys = [row[0] for row in cursor.fetchall()]
-
-                if 'created_date' not in metadata_keys:
-                    issues.append("Missing created_date in metadata")
-                if 'company_name' not in metadata_keys:
-                    issues.append("Missing company_name in metadata")
+                    if 'created_date' not in metadata_keys:
+                        issues.append("Missing created_date in metadata")
+                    if 'company_name' not in metadata_keys:
+                        issues.append("Missing company_name in metadata")
 
         except sqlite3.Error as e:
             issues.append(f"Database error: {e}")
-        finally:
-            if conn:
-                conn.close()
 
         return issues
 
@@ -653,143 +643,136 @@ class DatabaseMigration:
     def migrate_gst_system(db_path):
         """Migrate database to support GST calculation and reporting system"""
         try:
-            conn = sqlite3.connect(db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(db_path) as (conn, cursor):
+                print(f"Migrating GST system for {db_path}...")
 
-            print(f"Migrating GST system for {db_path}...")
+                # 1. Verify categories.gst_percentage exists
+                cursor.execute("PRAGMA table_info(categories)")
+                columns = [column[1] for column in cursor.fetchall()]
+                if 'gst_percentage' not in columns:
+                    cursor.execute("ALTER TABLE categories ADD COLUMN gst_percentage REAL DEFAULT 0.0")
+                    print("  [OK] Added gst_percentage to categories")
+                else:
+                    print("  [OK] gst_percentage column already exists in categories")
 
-            # 1. Verify categories.gst_percentage exists
-            cursor.execute("PRAGMA table_info(categories)")
-            columns = [column[1] for column in cursor.fetchall()]
-            if 'gst_percentage' not in columns:
-                cursor.execute("ALTER TABLE categories ADD COLUMN gst_percentage REAL DEFAULT 0.0")
-                print("  [OK] Added gst_percentage to categories")
-            else:
-                print("  [OK] gst_percentage column already exists in categories")
+                # 2. Create gst_report_cache table
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS gst_report_cache (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        transaction_id INTEGER NOT NULL,
+                        category_id INTEGER,
+                        gst_percentage REAL NOT NULL DEFAULT 0.0,
+                        transaction_amount REAL NOT NULL,
+                        gst_amount REAL NOT NULL,
+                        net_amount REAL NOT NULL,
+                        calculation_date TEXT NOT NULL,
+                        report_period TEXT,
+                        FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE,
+                        FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+                    )
+                """)
+                print("  [OK] Created gst_report_cache table")
 
-            # 2. Create gst_report_cache table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS gst_report_cache (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    transaction_id INTEGER NOT NULL,
-                    category_id INTEGER,
-                    gst_percentage REAL NOT NULL DEFAULT 0.0,
-                    transaction_amount REAL NOT NULL,
-                    gst_amount REAL NOT NULL,
-                    net_amount REAL NOT NULL,
-                    calculation_date TEXT NOT NULL,
-                    report_period TEXT,
-                    FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE,
-                    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+                # 3. Create indexes
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_gst_cache_transaction "
+                    "ON gst_report_cache(transaction_id)"
                 )
-            """)
-            print("  [OK] Created gst_report_cache table")
-
-            # 3. Create indexes
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_gst_cache_transaction "
-                "ON gst_report_cache(transaction_id)"
-            )
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_gst_cache_period "
-                "ON gst_report_cache(report_period)"
-            )
-            cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_gst_cache_category "
-                "ON gst_report_cache(category_id)"
-            )
-            print("  [OK] Created indexes")
-
-            # 4. Create gst_rate_history table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS gst_rate_history (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    category_id INTEGER NOT NULL,
-                    old_gst_percentage REAL NOT NULL,
-                    new_gst_percentage REAL NOT NULL,
-                    changed_by TEXT,
-                    changed_date TEXT NOT NULL,
-                    reason TEXT,
-                    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_gst_cache_period "
+                    "ON gst_report_cache(report_period)"
                 )
-            """)
-            print("  [OK] Created gst_rate_history table")
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_gst_cache_category "
+                    "ON gst_report_cache(category_id)"
+                )
+                print("  [OK] Created indexes")
 
-            # 5. Create view
-            cursor.execute("""
-                CREATE VIEW IF NOT EXISTS v_transaction_gst AS
-                SELECT
-                    t.id AS transaction_id,
-                    t.date,
-                    t.description,
-                    t.amount AS gross_amount,
-                    t.type,
-                    t.account_id,
-                    c.id AS category_id,
-                    c.name AS category_name,
-                    c.type AS category_type,
-                    COALESCE(c.gst_percentage, 0.0) AS gst_percentage,
-                    CASE
-                        WHEN COALESCE(c.gst_percentage, 0.0) > 0
-                        THEN ROUND(t.amount * (c.gst_percentage / (100.0 + c.gst_percentage)), 2)
-                        ELSE 0.0
-                    END AS gst_amount,
-                    CASE
-                        WHEN COALESCE(c.gst_percentage, 0.0) > 0
-                        THEN ROUND(t.amount - (t.amount * (c.gst_percentage / (100.0 + c.gst_percentage))), 2)
-                        ELSE t.amount
-                    END AS net_amount
-                FROM transactions t
-                LEFT JOIN categories c ON t.category_id = c.id
-            """)
-            print("  [OK] Created v_transaction_gst view")
+                # 4. Create gst_rate_history table
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS gst_rate_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        category_id INTEGER NOT NULL,
+                        old_gst_percentage REAL NOT NULL,
+                        new_gst_percentage REAL NOT NULL,
+                        changed_by TEXT,
+                        changed_date TEXT NOT NULL,
+                        reason TEXT,
+                        FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+                    )
+                """)
+                print("  [OK] Created gst_rate_history table")
 
-            # 6. Create triggers
-            cursor.execute("""
-                CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_transaction_update
-                AFTER UPDATE ON transactions
-                FOR EACH ROW
-                BEGIN
-                    DELETE FROM gst_report_cache WHERE transaction_id = NEW.id;
-                END
-            """)
+                # 5. Create view
+                cursor.execute("""
+                    CREATE VIEW IF NOT EXISTS v_transaction_gst AS
+                    SELECT
+                        t.id AS transaction_id,
+                        t.date,
+                        t.description,
+                        t.amount AS gross_amount,
+                        t.type,
+                        t.account_id,
+                        c.id AS category_id,
+                        c.name AS category_name,
+                        c.type AS category_type,
+                        COALESCE(c.gst_percentage, 0.0) AS gst_percentage,
+                        CASE
+                            WHEN COALESCE(c.gst_percentage, 0.0) > 0
+                            THEN ROUND(t.amount * (c.gst_percentage / (100.0 + c.gst_percentage)), 2)
+                            ELSE 0.0
+                        END AS gst_amount,
+                        CASE
+                            WHEN COALESCE(c.gst_percentage, 0.0) > 0
+                            THEN ROUND(t.amount - (t.amount * (c.gst_percentage / (100.0 + c.gst_percentage))), 2)
+                            ELSE t.amount
+                        END AS net_amount
+                    FROM transactions t
+                    LEFT JOIN categories c ON t.category_id = c.id
+                """)
+                print("  [OK] Created v_transaction_gst view")
 
-            cursor.execute("""
-                CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_transaction_delete
-                AFTER DELETE ON transactions
-                FOR EACH ROW
-                BEGIN
-                    DELETE FROM gst_report_cache WHERE transaction_id = OLD.id;
-                END
-            """)
+                # 6. Create triggers
+                cursor.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_transaction_update
+                    AFTER UPDATE ON transactions
+                    FOR EACH ROW
+                    BEGIN
+                        DELETE FROM gst_report_cache WHERE transaction_id = NEW.id;
+                    END
+                """)
 
-            cursor.execute("""
-                CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_category_update
-                AFTER UPDATE OF gst_percentage ON categories
-                FOR EACH ROW
-                WHEN OLD.gst_percentage != NEW.gst_percentage
-                BEGIN
-                    INSERT INTO gst_rate_history
-                    (category_id, old_gst_percentage, new_gst_percentage, changed_date)
-                    VALUES (NEW.id, OLD.gst_percentage, NEW.gst_percentage, datetime('now'));
+                cursor.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_transaction_delete
+                    AFTER DELETE ON transactions
+                    FOR EACH ROW
+                    BEGIN
+                        DELETE FROM gst_report_cache WHERE transaction_id = OLD.id;
+                    END
+                """)
 
-                    DELETE FROM gst_report_cache WHERE category_id = NEW.id;
-                END
-            """)
-            print("  [OK] Created triggers")
+                cursor.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_invalidate_gst_cache_category_update
+                    AFTER UPDATE OF gst_percentage ON categories
+                    FOR EACH ROW
+                    WHEN OLD.gst_percentage != NEW.gst_percentage
+                    BEGIN
+                        INSERT INTO gst_rate_history
+                        (category_id, old_gst_percentage, new_gst_percentage, changed_date)
+                        VALUES (NEW.id, OLD.gst_percentage, NEW.gst_percentage, datetime('now'));
 
-            conn.commit()
-            print(f"[SUCCESS] GST system migration completed successfully")
-            return True
+                        DELETE FROM gst_report_cache WHERE category_id = NEW.id;
+                    END
+                """)
+                print("  [OK] Created triggers")
+
+                conn.commit()
+                print(f"[SUCCESS] GST system migration completed successfully")
+                return True
 
         except Exception as e:
             print(f"[ERROR] Error migrating GST system: {e}")
-            if conn:
-                conn.rollback()
             return False
-        finally:
-            if conn:
-                conn.close()
 
 
 def main():

@@ -1,12 +1,12 @@
 import os
 import smtplib
-import sqlite3
 from datetime import datetime
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 from utils.credential_manager import store_credential, get_credential
+from utils.db_utils import get_db_connection
 
 
 class EmailService:
@@ -17,66 +17,59 @@ class EmailService:
         self.db_path = db_path
         self._create_tables()
 
-    def _get_connection(self):
-        """Get a database connection"""
-        return sqlite3.connect(self.db_path)
-
     def _create_tables(self):
         """Create the necessary tables for email tracking"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Create email_settings table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS email_settings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                smtp_server TEXT NOT NULL,
+                smtp_port INTEGER NOT NULL,
+                username TEXT NOT NULL,
+                password TEXT NOT NULL,
+                from_email TEXT NOT NULL,
+                from_name TEXT,
+                signature TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            ''')
 
-        # Create email_settings table
-        cursor.execute('''
-        CREATE TABLE IF NOT EXISTS email_settings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            smtp_server TEXT NOT NULL,
-            smtp_port INTEGER NOT NULL,
-            username TEXT NOT NULL,
-            password TEXT NOT NULL,
-            from_email TEXT NOT NULL,
-            from_name TEXT,
-            signature TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        ''')
+            # Create email_templates table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS email_templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                body TEXT NOT NULL,
+                is_default INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            ''')
 
-        # Create email_templates table
-        cursor.execute('''
-        CREATE TABLE IF NOT EXISTS email_templates (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            subject TEXT NOT NULL,
-            body TEXT NOT NULL,
-            is_default INTEGER DEFAULT 0,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        ''')
+            # Create email_history table
+            cursor.execute('''
+            CREATE TABLE IF NOT EXISTS email_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                invoice_id INTEGER,
+                recipient TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                body TEXT NOT NULL,
+                status TEXT NOT NULL,
+                error_message TEXT,
+                sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (invoice_id) REFERENCES invoices(id)
+            )
+            ''')
 
-        # Create email_history table
-        cursor.execute('''
-        CREATE TABLE IF NOT EXISTS email_history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            invoice_id INTEGER,
-            recipient TEXT NOT NULL,
-            subject TEXT NOT NULL,
-            body TEXT NOT NULL,
-            status TEXT NOT NULL,
-            error_message TEXT,
-            sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (invoice_id) REFERENCES invoices(id)
-        )
-        ''')
+            # Create default email templates if they don't exist
+            cursor.execute("SELECT COUNT(*) FROM email_templates")
+            if cursor.fetchone()[0] == 0:
+                self._create_default_templates(cursor)
 
-        # Create default email templates if they don't exist
-        cursor.execute("SELECT COUNT(*) FROM email_templates")
-        if cursor.fetchone()[0] == 0:
-            self._create_default_templates(cursor)
-
-        conn.commit()
-        conn.close()
+            conn.commit()
 
     def _create_default_templates(self, cursor):
         """Create default email templates"""
@@ -148,13 +141,9 @@ Best regards,
 
     def get_email_settings(self):
         """Get email settings from the database (password from secure storage)"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT * FROM email_settings LIMIT 1")
-        row = cursor.fetchone()
-
-        conn.close()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            cursor.execute("SELECT * FROM email_settings LIMIT 1")
+            row = cursor.fetchone()
 
         if not row:
             return None
@@ -173,9 +162,6 @@ Best regards,
 
     def save_email_settings(self, settings):
         """Save email settings to the database (password stored securely)"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-
         # Store password securely via credential manager
         password = settings.get('password', '')
         username = settings.get('username', 'default')
@@ -185,55 +171,51 @@ Best regards,
         # Store a placeholder in DB instead of real password
         placeholder = "***SECURED***"
 
-        # Check if settings already exist
-        cursor.execute("SELECT COUNT(*) FROM email_settings")
-        count = cursor.fetchone()[0]
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Check if settings already exist
+            cursor.execute("SELECT COUNT(*) FROM email_settings")
+            count = cursor.fetchone()[0]
 
-        if count > 0:
-            # Update existing settings
-            cursor.execute('''
-            UPDATE email_settings
-            SET smtp_server = ?, smtp_port = ?, username = ?, password = ?,
-                from_email = ?, from_name = ?, signature = ?, updated_at = ?
-            ''', (
-                settings.get('smtp_server'),
-                settings.get('smtp_port'),
-                username,
-                placeholder,
-                settings.get('from_email'),
-                settings.get('from_name'),
-                settings.get('signature'),
-                datetime.now()
-            ))
-        else:
-            # Insert new settings
-            cursor.execute('''
-            INSERT INTO email_settings
-            (smtp_server, smtp_port, username, password, from_email, from_name, signature)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                settings.get('smtp_server'),
-                settings.get('smtp_port'),
-                username,
-                placeholder,
-                settings.get('from_email'),
-                settings.get('from_name'),
-                settings.get('signature')
-            ))
+            if count > 0:
+                # Update existing settings
+                cursor.execute('''
+                UPDATE email_settings
+                SET smtp_server = ?, smtp_port = ?, username = ?, password = ?,
+                    from_email = ?, from_name = ?, signature = ?, updated_at = ?
+                ''', (
+                    settings.get('smtp_server'),
+                    settings.get('smtp_port'),
+                    username,
+                    placeholder,
+                    settings.get('from_email'),
+                    settings.get('from_name'),
+                    settings.get('signature'),
+                    datetime.now()
+                ))
+            else:
+                # Insert new settings
+                cursor.execute('''
+                INSERT INTO email_settings
+                (smtp_server, smtp_port, username, password, from_email, from_name, signature)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ''', (
+                    settings.get('smtp_server'),
+                    settings.get('smtp_port'),
+                    username,
+                    placeholder,
+                    settings.get('from_email'),
+                    settings.get('from_name'),
+                    settings.get('signature')
+                ))
 
-        conn.commit()
-        conn.close()
+            conn.commit()
         return True
 
     def get_email_templates(self):
         """Get all email templates from the database"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT * FROM email_templates ORDER BY name ASC")
-        rows = cursor.fetchall()
-
-        conn.close()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            cursor.execute("SELECT * FROM email_templates ORDER BY name ASC")
+            rows = cursor.fetchall()
 
         # Convert to list of dictionaries
         templates = []
@@ -245,13 +227,9 @@ Best regards,
 
     def get_template_by_name(self, name):
         """Get an email template by name"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT * FROM email_templates WHERE name = ?", (name,))
-        row = cursor.fetchone()
-
-        conn.close()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            cursor.execute("SELECT * FROM email_templates WHERE name = ?", (name,))
+            row = cursor.fetchone()
 
         if not row:
             return None
@@ -351,37 +329,31 @@ Best regards,
 
     def _log_email(self, invoice_id, recipient, subject, body, status, error_message=None):
         """Log an email to the history table"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            cursor.execute('''
+            INSERT INTO email_history
+            (invoice_id, recipient, subject, body, status, error_message)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ''', (invoice_id, recipient, subject, body, status, error_message))
 
-        cursor.execute('''
-        INSERT INTO email_history
-        (invoice_id, recipient, subject, body, status, error_message)
-        VALUES (?, ?, ?, ?, ?, ?)
-        ''', (invoice_id, recipient, subject, body, status, error_message))
-
-        conn.commit()
-        conn.close()
+            conn.commit()
 
     def get_email_history(self, invoice_id=None):
         """Get email history from the database"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            if invoice_id:
+                cursor.execute('''
+                SELECT * FROM email_history
+                WHERE invoice_id = ?
+                ORDER BY sent_at DESC
+                ''', (invoice_id,))
+            else:
+                cursor.execute('''
+                SELECT * FROM email_history
+                ORDER BY sent_at DESC
+                ''')
 
-        if invoice_id:
-            cursor.execute('''
-            SELECT * FROM email_history
-            WHERE invoice_id = ?
-            ORDER BY sent_at DESC
-            ''', (invoice_id,))
-        else:
-            cursor.execute('''
-            SELECT * FROM email_history
-            ORDER BY sent_at DESC
-            ''')
-
-        rows = cursor.fetchall()
-        conn.close()
+            rows = cursor.fetchall()
 
         # Convert to list of dictionaries
         history = []

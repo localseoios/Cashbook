@@ -6,6 +6,7 @@ from ttkbootstrap.constants import *
 from model.category import Category
 from model.rules_engine import RulesEngine
 from model.transaction import TransactionManager
+from utils.db_utils import get_db_connection
 
 
 class SimpleRulesFrame(ttk.Frame):
@@ -380,13 +381,9 @@ class SimpleRulesFrame(ttk.Frame):
 
     def _update_rule_status(self, rule_id, status):
         """Update rule status in database"""
-        import sqlite3
-
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        cursor.execute("UPDATE import_rules SET is_active = ? WHERE id = ?", (status, rule_id))
-        conn.commit()
-        conn.close()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            cursor.execute("UPDATE import_rules SET is_active = ? WHERE id = ?", (status, rule_id))
+            conn.commit()
 
     def create_new_rule(self):
         """Create a new rule with simple dialog"""

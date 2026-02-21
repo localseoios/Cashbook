@@ -1,6 +1,7 @@
 import sqlite3
 import json
 from datetime import datetime, timedelta
+from utils.db_utils import get_db_connection
 
 
 class BillReminder:
@@ -14,36 +15,33 @@ class BillReminder:
     def _init_db(self):
         """Initialize the database tables for reminders"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            # Create reminder_settings table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS reminder_settings (
-                    id INTEGER PRIMARY KEY,
-                    user_id INTEGER,
-                    days_before INTEGER DEFAULT 3,
-                    reminder_time TEXT DEFAULT '09:00',
-                    enabled INTEGER DEFAULT 1,
-                    notification_type TEXT DEFAULT 'popup',
-                    last_check TEXT,
-                    FOREIGN KEY (user_id) REFERENCES users(id)
-                )
-            """)
-            
-            # Create reminder_history table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS reminder_history (
-                    id INTEGER PRIMARY KEY,
-                    bill_id INTEGER,
-                    reminder_date TEXT,
-                    dismissed INTEGER DEFAULT 0,
-                    FOREIGN KEY (bill_id) REFERENCES bills(id)
-                )
-            """)
-            
-            conn.commit()
-            conn.close()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Create reminder_settings table
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS reminder_settings (
+                        id INTEGER PRIMARY KEY,
+                        user_id INTEGER,
+                        days_before INTEGER DEFAULT 3,
+                        reminder_time TEXT DEFAULT '09:00',
+                        enabled INTEGER DEFAULT 1,
+                        notification_type TEXT DEFAULT 'popup',
+                        last_check TEXT,
+                        FOREIGN KEY (user_id) REFERENCES users(id)
+                    )
+                """)
+
+                # Create reminder_history table
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS reminder_history (
+                        id INTEGER PRIMARY KEY,
+                        bill_id INTEGER,
+                        reminder_date TEXT,
+                        dismissed INTEGER DEFAULT 0,
+                        FOREIGN KEY (bill_id) REFERENCES bills(id)
+                    )
+                """)
+
+                conn.commit()
         except sqlite3.Error as e:
             print(f"Database error: {e}")
     
@@ -58,49 +56,46 @@ class BillReminder:
             Dictionary of reminder settings
         """
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            if user_id:
-                cursor.execute("SELECT * FROM reminder_settings WHERE user_id = ?", (user_id,))
-            else:
-                cursor.execute("SELECT * FROM reminder_settings WHERE user_id IS NULL")
-                
-            settings = cursor.fetchone()
-            
-            if not settings:
-                # Create default settings
-                if user_id:
-                    cursor.execute("""
-                        INSERT INTO reminder_settings 
-                        (user_id, days_before, reminder_time, enabled, notification_type)
-                        VALUES (?, 3, '09:00', 1, 'popup')
-                    """, (user_id,))
-                else:
-                    cursor.execute("""
-                        INSERT INTO reminder_settings 
-                        (days_before, reminder_time, enabled, notification_type)
-                        VALUES (3, '09:00', 1, 'popup')
-                    """)
-                
-                conn.commit()
-                
+            with get_db_connection(self.db_path) as (conn, cursor):
                 if user_id:
                     cursor.execute("SELECT * FROM reminder_settings WHERE user_id = ?", (user_id,))
                 else:
                     cursor.execute("SELECT * FROM reminder_settings WHERE user_id IS NULL")
-                    
+
                 settings = cursor.fetchone()
-            
-            # Convert to dictionary
-            settings_dict = {}
-            if settings:
-                for i, column in enumerate(cursor.description):
-                    settings_dict[column[0]] = settings[i]
-            
-            conn.close()
-            return settings_dict
-            
+
+                if not settings:
+                    # Create default settings
+                    if user_id:
+                        cursor.execute("""
+                            INSERT INTO reminder_settings
+                            (user_id, days_before, reminder_time, enabled, notification_type)
+                            VALUES (?, 3, '09:00', 1, 'popup')
+                        """, (user_id,))
+                    else:
+                        cursor.execute("""
+                            INSERT INTO reminder_settings
+                            (days_before, reminder_time, enabled, notification_type)
+                            VALUES (3, '09:00', 1, 'popup')
+                        """)
+
+                    conn.commit()
+
+                    if user_id:
+                        cursor.execute("SELECT * FROM reminder_settings WHERE user_id = ?", (user_id,))
+                    else:
+                        cursor.execute("SELECT * FROM reminder_settings WHERE user_id IS NULL")
+
+                    settings = cursor.fetchone()
+
+                # Convert to dictionary
+                settings_dict = {}
+                if settings:
+                    for i, column in enumerate(cursor.description):
+                        settings_dict[column[0]] = settings[i]
+
+                return settings_dict
+
         except sqlite3.Error as e:
             print(f"Database error: {e}")
             return {}
@@ -117,48 +112,45 @@ class BillReminder:
             True if successful, False otherwise
         """
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            # Check if settings exist
-            if user_id:
-                cursor.execute("SELECT id FROM reminder_settings WHERE user_id = ?", (user_id,))
-            else:
-                cursor.execute("SELECT id FROM reminder_settings WHERE user_id IS NULL")
-                
-            existing = cursor.fetchone()
-            
-            if existing:
-                # Update existing settings
-                set_clause = ", ".join([f"{key} = ?" for key in settings.keys()])
-                values = list(settings.values())
-                
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Check if settings exist
                 if user_id:
-                    cursor.execute(f"UPDATE reminder_settings SET {set_clause} WHERE user_id = ?", 
-                                  values + [user_id])
+                    cursor.execute("SELECT id FROM reminder_settings WHERE user_id = ?", (user_id,))
                 else:
-                    cursor.execute(f"UPDATE reminder_settings SET {set_clause} WHERE user_id IS NULL", 
+                    cursor.execute("SELECT id FROM reminder_settings WHERE user_id IS NULL")
+
+                existing = cursor.fetchone()
+
+                if existing:
+                    # Update existing settings
+                    set_clause = ", ".join([f"{key} = ?" for key in settings.keys()])
+                    values = list(settings.values())
+
+                    if user_id:
+                        cursor.execute(f"UPDATE reminder_settings SET {set_clause} WHERE user_id = ?",
+                                      values + [user_id])
+                    else:
+                        cursor.execute(f"UPDATE reminder_settings SET {set_clause} WHERE user_id IS NULL",
+                                      values)
+                else:
+                    # Create new settings
+                    keys = list(settings.keys())
+                    if user_id:
+                        keys.append("user_id")
+
+                    placeholders = ", ".join(["?" for _ in range(len(keys))])
+                    columns = ", ".join(keys)
+
+                    values = list(settings.values())
+                    if user_id:
+                        values.append(user_id)
+
+                    cursor.execute(f"INSERT INTO reminder_settings ({columns}) VALUES ({placeholders})",
                                   values)
-            else:
-                # Create new settings
-                keys = list(settings.keys())
-                if user_id:
-                    keys.append("user_id")
-                
-                placeholders = ", ".join(["?" for _ in range(len(keys))])
-                columns = ", ".join(keys)
-                
-                values = list(settings.values())
-                if user_id:
-                    values.append(user_id)
-                
-                cursor.execute(f"INSERT INTO reminder_settings ({columns}) VALUES ({placeholders})", 
-                              values)
-            
-            conn.commit()
-            conn.close()
-            return True
-            
+
+                conn.commit()
+                return True
+
         except sqlite3.Error as e:
             print(f"Database error: {e}")
             return False
@@ -187,45 +179,42 @@ class BillReminder:
             self.update_settings({"last_check": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
             
             # Get bills due on reminder date
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute("""
-                SELECT b.*, c.name as category_name, a.name as account_name
-                FROM bills b
-                LEFT JOIN categories c ON b.category_id = c.id
-                LEFT JOIN accounts a ON b.account_id = a.id
-                WHERE b.due_date = ? AND b.status = 'unpaid'
-            """, (reminder_date.strftime("%Y-%m-%d"),))
-            
-            bills = cursor.fetchall()
-            
-            # Convert to dictionary
-            result = []
-            for bill in bills:
-                bill_dict = {}
-                for i, column in enumerate(cursor.description):
-                    bill_dict[column[0]] = bill[i]
-                
-                # Check if reminder already exists
+            with get_db_connection(self.db_path) as (conn, cursor):
                 cursor.execute("""
-                    SELECT * FROM reminder_history
-                    WHERE bill_id = ? AND reminder_date = ? AND dismissed = 0
-                """, (bill_dict["id"], today.strftime("%Y-%m-%d")))
-                
-                if not cursor.fetchone():
-                    # Create reminder history
+                    SELECT b.*, c.name as category_name, a.name as account_name
+                    FROM bills b
+                    LEFT JOIN categories c ON b.category_id = c.id
+                    LEFT JOIN accounts a ON b.account_id = a.id
+                    WHERE b.due_date = ? AND b.status = 'unpaid'
+                """, (reminder_date.strftime("%Y-%m-%d"),))
+
+                bills = cursor.fetchall()
+
+                # Convert to dictionary
+                result = []
+                for bill in bills:
+                    bill_dict = {}
+                    for i, column in enumerate(cursor.description):
+                        bill_dict[column[0]] = bill[i]
+
+                    # Check if reminder already exists
                     cursor.execute("""
-                        INSERT INTO reminder_history (bill_id, reminder_date, dismissed)
-                        VALUES (?, ?, 0)
+                        SELECT * FROM reminder_history
+                        WHERE bill_id = ? AND reminder_date = ? AND dismissed = 0
                     """, (bill_dict["id"], today.strftime("%Y-%m-%d")))
-                    
-                    result.append(bill_dict)
-            
-            conn.commit()
-            conn.close()
-            return result
-            
+
+                    if not cursor.fetchone():
+                        # Create reminder history
+                        cursor.execute("""
+                            INSERT INTO reminder_history (bill_id, reminder_date, dismissed)
+                            VALUES (?, ?, 0)
+                        """, (bill_dict["id"], today.strftime("%Y-%m-%d")))
+
+                        result.append(bill_dict)
+
+                conn.commit()
+                return result
+
         except sqlite3.Error as e:
             print(f"Database error: {e}")
             return []
@@ -238,30 +227,27 @@ class BillReminder:
             List of active reminders with bill details
         """
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute("""
-                SELECT r.*, b.payee, b.amount, b.due_date, b.status
-                FROM reminder_history r
-                JOIN bills b ON r.bill_id = b.id
-                WHERE r.dismissed = 0 AND b.status = 'unpaid'
-                ORDER BY b.due_date ASC
-            """)
-            
-            reminders = cursor.fetchall()
-            
-            # Convert to dictionary
-            result = []
-            for reminder in reminders:
-                reminder_dict = {}
-                for i, column in enumerate(cursor.description):
-                    reminder_dict[column[0]] = reminder[i]
-                result.append(reminder_dict)
-            
-            conn.close()
-            return result
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute("""
+                    SELECT r.*, b.payee, b.amount, b.due_date, b.status
+                    FROM reminder_history r
+                    JOIN bills b ON r.bill_id = b.id
+                    WHERE r.dismissed = 0 AND b.status = 'unpaid'
+                    ORDER BY b.due_date ASC
+                """)
+
+                reminders = cursor.fetchall()
+
+                # Convert to dictionary
+                result = []
+                for reminder in reminders:
+                    reminder_dict = {}
+                    for i, column in enumerate(cursor.description):
+                        reminder_dict[column[0]] = reminder[i]
+                    result.append(reminder_dict)
+
+                return result
+
         except sqlite3.Error as e:
             print(f"Database error: {e}")
             return []
@@ -277,15 +263,11 @@ class BillReminder:
             True if successful, False otherwise
         """
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute("UPDATE reminder_history SET dismissed = 1 WHERE id = ?", (reminder_id,))
-            
-            conn.commit()
-            conn.close()
-            return True
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute("UPDATE reminder_history SET dismissed = 1 WHERE id = ?", (reminder_id,))
+                conn.commit()
+                return True
+
         except sqlite3.Error as e:
             print(f"Database error: {e}")
             return False
@@ -306,39 +288,38 @@ class BillReminder:
             import pytz
             
             # Get upcoming bills
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute("""
-                SELECT b.*, c.name as category_name, a.name as account_name
-                FROM bills b
-                LEFT JOIN categories c ON b.category_id = c.id
-                LEFT JOIN accounts a ON b.account_id = a.id
-                WHERE b.status = 'unpaid'
-                ORDER BY b.due_date ASC
-            """)
-            
-            bills = cursor.fetchall()
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute("""
+                    SELECT b.*, c.name as category_name, a.name as account_name
+                    FROM bills b
+                    LEFT JOIN categories c ON b.category_id = c.id
+                    LEFT JOIN accounts a ON b.account_id = a.id
+                    WHERE b.status = 'unpaid'
+                    ORDER BY b.due_date ASC
+                """)
+
+                bills = cursor.fetchall()
+                columns = [column[0] for column in cursor.description]
+
             # Create calendar
             cal = Calendar()
             cal.add('prodid', '-//Cashbook//cashbook.app//')
             cal.add('version', '2.0')
-            
+
             # Add bills as events
             for bill in bills:
                 bill_dict = {}
-                for i, column in enumerate(cursor.description):
-                    bill_dict[column[0]] = bill[i]
-                
+                for i, col_name in enumerate(columns):
+                    bill_dict[col_name] = bill[i]
+
                 event = Event()
                 event.add('summary', f"Bill Due: {bill_dict['payee']}")
                 event.add('description', f"Amount: ${bill_dict['amount']:.2f}\nCategory: {bill_dict.get('category_name', 'Uncategorized')}")
-                
+
                 # Parse due date
                 due_date = datetime.strptime(bill_dict['due_date'], "%Y-%m-%d").date()
                 event.add('dtstart', due_date)
-                
+
                 # Add reminder 3 days before
                 from icalendar import vDuration
                 event.add('valarm', {
@@ -346,10 +327,8 @@ class BillReminder:
                     'description': f"Bill Due: {bill_dict['payee']} - ${bill_dict['amount']:.2f}",
                     'trigger': vDuration(-timedelta(days=3))
                 })
-                
+
                 cal.add_component(event)
-            
-            conn.close()
             
             # Write to file
             with open(file_path, 'wb') as f:

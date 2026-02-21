@@ -4,6 +4,7 @@ import threading
 from datetime import datetime
 
 from model.base_model import BaseModel
+from utils.db_utils import get_db_connection
 
 logger = logging.getLogger(__name__)
 
@@ -206,178 +207,154 @@ class Account(BaseModel):
                       classification=None, account_number=None, parent_id=None):
         """Create a new account in the database"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Enable foreign keys
+                cursor.execute("PRAGMA foreign_keys = ON")
 
-            # Enable foreign keys
-            cursor.execute("PRAGMA foreign_keys = ON")
+                # First, check if new columns exist and add them if they don't
+                self._ensure_new_columns_exist(cursor)
 
-            # First, check if new columns exist and add them if they don't
-            self._ensure_new_columns_exist(cursor)
+                current_date = datetime.now().strftime("%Y-%m-%d")
 
-            current_date = datetime.now().strftime("%Y-%m-%d")
+                # Auto-determine classification if not provided
+                if not classification:
+                    classification = self.get_classification_for_type(account_type)
 
-            # Auto-determine classification if not provided
-            if not classification:
-                classification = self.get_classification_for_type(account_type)
-
-            # Insert the account
-            cursor.execute('''
-                INSERT INTO accounts
-                (name, type, currency, opening_balance, current_balance, description, created_date,
-                 classification, account_number, parent_id, is_active)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (name, account_type, currency, opening_balance, opening_balance, description, current_date,
-                  classification, account_number, parent_id, True))
-
-            account_id = cursor.lastrowid
-
-            # If opening balance is not zero, create an initial transaction
-            if opening_balance != 0:
+                # Insert the account
                 cursor.execute('''
-                    INSERT INTO transactions
-                    (date, amount, description, category_id, account_id, reconciled, type)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                ''', (current_date, opening_balance, "Opening Balance",
-                      None, account_id, 1, "initial"))
+                    INSERT INTO accounts
+                    (name, type, currency, opening_balance, current_balance, description, created_date,
+                     classification, account_number, parent_id, is_active)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (name, account_type, currency, opening_balance, opening_balance, description, current_date,
+                      classification, account_number, parent_id, True))
 
-            conn.commit()
-            return account_id
+                account_id = cursor.lastrowid
+
+                # If opening balance is not zero, create an initial transaction
+                if opening_balance != 0:
+                    cursor.execute('''
+                        INSERT INTO transactions
+                        (date, amount, description, category_id, account_id, reconciled, type)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''', (current_date, opening_balance, "Opening Balance",
+                          None, account_id, 1, "initial"))
+
+                conn.commit()
+                return account_id
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             logger.error(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def get_account(self, account_id):
         """Get account details by ID"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # First, check if new columns exist and add them if they don't
+                self._ensure_new_columns_exist(cursor)
 
-            # First, check if new columns exist and add them if they don't
-            self._ensure_new_columns_exist(cursor)
+                cursor.execute('''
+                    SELECT id, name, type, currency, opening_balance,
+                           current_balance, description, created_date,
+                           classification, account_number, parent_id, is_active
+                    FROM accounts WHERE id = ?
+                ''', (account_id,))
 
-            cursor.execute('''
-                SELECT id, name, type, currency, opening_balance,
-                       current_balance, description, created_date,
-                       classification, account_number, parent_id, is_active
-                FROM accounts WHERE id = ?
-            ''', (account_id,))
+                account = cursor.fetchone()
 
-            account = cursor.fetchone()
-
-            if account:
-                return {
-                    'id': account[0],
-                    'name': account[1],
-                    'type': account[2],
-                    'currency': account[3],
-                    'opening_balance': account[4],
-                    'current_balance': account[5],
-                    'description': account[6],
-                    'created_date': account[7],
-                    'classification': account[8],
-                    'account_number': account[9],
-                    'parent_id': account[10],
-                    'is_active': account[11]
-                }
-            return None
+                if account:
+                    return {
+                        'id': account[0],
+                        'name': account[1],
+                        'type': account[2],
+                        'currency': account[3],
+                        'opening_balance': account[4],
+                        'current_balance': account[5],
+                        'description': account[6],
+                        'created_date': account[7],
+                        'classification': account[8],
+                        'account_number': account[9],
+                        'parent_id': account[10],
+                        'is_active': account[11]
+                    }
+                return None
 
         except sqlite3.Error as e:
             logger.error(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def get_all_accounts(self):
         """Get all accounts"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # First, check if new columns exist and add them if they don't
+                self._ensure_new_columns_exist(cursor)
 
-            # First, check if new columns exist and add them if they don't
-            self._ensure_new_columns_exist(cursor)
+                cursor.execute('''
+                    SELECT id, name, type, currency, opening_balance,
+                           current_balance, description, created_date,
+                           classification, account_number, parent_id, is_active
+                    FROM accounts
+                    ORDER BY account_number, name
+                ''')
 
-            cursor.execute('''
-                SELECT id, name, type, currency, opening_balance,
-                       current_balance, description, created_date,
-                       classification, account_number, parent_id, is_active
-                FROM accounts
-                ORDER BY account_number, name
-            ''')
+                accounts = []
+                for row in cursor.fetchall():
+                    accounts.append({
+                        'id': row[0],
+                        'name': row[1],
+                        'type': row[2],
+                        'currency': row[3],
+                        'opening_balance': row[4],
+                        'current_balance': row[5],
+                        'description': row[6],
+                        'created_date': row[7],
+                        'classification': row[8],
+                        'account_number': row[9],
+                        'parent_id': row[10],
+                        'is_active': row[11]
+                    })
 
-            accounts = []
-            for row in cursor.fetchall():
-                accounts.append({
-                    'id': row[0],
-                    'name': row[1],
-                    'type': row[2],
-                    'currency': row[3],
-                    'opening_balance': row[4],
-                    'current_balance': row[5],
-                    'description': row[6],
-                    'created_date': row[7],
-                    'classification': row[8],
-                    'account_number': row[9],
-                    'parent_id': row[10],
-                    'is_active': row[11]
-                })
-
-            return accounts
+                return accounts
 
         except sqlite3.Error as e:
             logger.error(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def update_account(self, account_id, name=None, account_type=None,
                       currency=None, description=None):
         """Update account details"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get current account data
+                cursor.execute('''
+                    SELECT name, type, currency, description FROM accounts WHERE id = ?
+                ''', (account_id,))
 
-            # Get current account data
-            cursor.execute('''
-                SELECT name, type, currency, description FROM accounts WHERE id = ?
-            ''', (account_id,))
+                current = cursor.fetchone()
+                if not current:
+                    raise ValueError(f"Account with ID {account_id} not found")
 
-            current = cursor.fetchone()
-            if not current:
-                raise ValueError(f"Account with ID {account_id} not found")
+                # Use current values if new ones are not provided
+                name = name if name is not None else current[0]
+                account_type = account_type if account_type is not None else current[1]
+                currency = currency if currency is not None else current[2]
+                description = description if description is not None else current[3]
 
-            # Use current values if new ones are not provided
-            name = name if name is not None else current[0]
-            account_type = account_type if account_type is not None else current[1]
-            currency = currency if currency is not None else current[2]
-            description = description if description is not None else current[3]
+                # Update the account
+                cursor.execute('''
+                    UPDATE accounts
+                    SET name = ?, type = ?, currency = ?, description = ?
+                    WHERE id = ?
+                ''', (name, account_type, currency, description, account_id))
 
-            # Update the account
-            cursor.execute('''
-                UPDATE accounts
-                SET name = ?, type = ?, currency = ?, description = ?
-                WHERE id = ?
-            ''', (name, account_type, currency, description, account_id))
-
-            conn.commit()
-            return True
+                conn.commit()
+                return True
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             logger.error(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def delete_account(self, account_id, cascade=True):
         """Delete an account and optionally cascade delete all associated transactions
@@ -389,198 +366,154 @@ class Account(BaseModel):
         Returns:
             dict: {'success': True, 'transactions_deleted': count} or raises ValueError
         """
-        conn = None
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Check if there are transactions for this account
+                cursor.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (account_id,))
+                transaction_count = cursor.fetchone()[0]
 
-            # Check if there are transactions for this account
-            cursor.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (account_id,))
-            transaction_count = cursor.fetchone()[0]
+                if transaction_count > 0:
+                    if not cascade:
+                        raise ValueError("Cannot delete account with existing transactions")
 
-            if transaction_count > 0:
-                if not cascade:
-                    raise ValueError("Cannot delete account with existing transactions")
+                    # Cascade delete: Delete all transactions for this account
+                    cursor.execute("DELETE FROM transactions WHERE account_id = ?", (account_id,))
+                    logger.info(f"Deleted {transaction_count} transactions associated with account {account_id}")
 
-                # Cascade delete: Delete all transactions for this account
-                cursor.execute("DELETE FROM transactions WHERE account_id = ?", (account_id,))
-                logger.info(f"Deleted {transaction_count} transactions associated with account {account_id}")
+                # Delete the account
+                cursor.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
 
-            # Delete the account
-            cursor.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
-
-            conn.commit()
-            return {
-                'success': True,
-                'transactions_deleted': transaction_count
-            }
+                conn.commit()
+                return {
+                    'success': True,
+                    'transactions_deleted': transaction_count
+                }
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             logger.error(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def update_balance(self, account_id, new_amount):
         """Update account current balance (should be called after transactions change)"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Update the account balance
+                cursor.execute('''
+                    UPDATE accounts SET current_balance = ?
+                    WHERE id = ?
+                ''', (new_amount, account_id))
 
-            # Update the account balance
-            cursor.execute('''
-                UPDATE accounts SET current_balance = ?
-                WHERE id = ?
-            ''', (new_amount, account_id))
-
-            conn.commit()
-            return True
+                conn.commit()
+                return True
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             logger.error(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def recalculate_balance(self, account_id):
         """Recalculate account balance based on all transactions"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get opening balance
+                cursor.execute("SELECT opening_balance FROM accounts WHERE id = ?", (account_id,))
+                opening_balance = cursor.fetchone()[0]
 
-            # Get opening balance
-            cursor.execute("SELECT opening_balance FROM accounts WHERE id = ?", (account_id,))
-            opening_balance = cursor.fetchone()[0]
+                # Sum all transactions
+                cursor.execute('''
+                    SELECT SUM(CASE WHEN type = 'expense' THEN -amount ELSE amount END)
+                    FROM transactions
+                    WHERE account_id = ? AND type != 'initial'
+                ''', (account_id,))
 
-            # Sum all transactions
-            cursor.execute('''
-                SELECT SUM(CASE WHEN type = 'expense' THEN -amount ELSE amount END)
-                FROM transactions
-                WHERE account_id = ? AND type != 'initial'
-            ''', (account_id,))
+                transaction_sum = cursor.fetchone()[0] or 0
 
-            transaction_sum = cursor.fetchone()[0] or 0
+                # Calculate new balance
+                new_balance = opening_balance + transaction_sum
 
-            # Calculate new balance
-            new_balance = opening_balance + transaction_sum
+                # Update account
+                cursor.execute('''
+                    UPDATE accounts SET current_balance = ?
+                    WHERE id = ?
+                ''', (new_balance, account_id))
 
-            # Update account
-            cursor.execute('''
-                UPDATE accounts SET current_balance = ?
-                WHERE id = ?
-            ''', (new_balance, account_id))
-
-            conn.commit()
-            return new_balance
+                conn.commit()
+                return new_balance
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             logger.error(f"Database error: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def set_default_account(self, account_id):
         """Set an account as the default account for this company"""
-        conn = None
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # First, verify the account exists
+                cursor.execute("SELECT id FROM accounts WHERE id = ?", (account_id,))
+                if not cursor.fetchone():
+                    raise ValueError(f"Account with ID {account_id} does not exist")
 
-            # First, verify the account exists
-            cursor.execute("SELECT id FROM accounts WHERE id = ?", (account_id,))
-            if not cursor.fetchone():
-                raise ValueError(f"Account with ID {account_id} does not exist")
+                # Create metadata table if it doesn't exist
+                cursor.execute('''
+                    CREATE TABLE IF NOT EXISTS company_metadata (
+                        key TEXT PRIMARY KEY,
+                        value TEXT,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )
+                ''')
 
-            # Create metadata table if it doesn't exist
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS company_metadata (
-                    key TEXT PRIMARY KEY,
-                    value TEXT,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                )
-            ''')
+                # Set the default account
+                cursor.execute('''
+                    INSERT OR REPLACE INTO company_metadata (key, value, updated_at)
+                    VALUES ('default_account_id', ?, ?)
+                ''', (str(account_id), datetime.now()))
 
-            # Set the default account
-            cursor.execute('''
-                INSERT OR REPLACE INTO company_metadata (key, value, updated_at)
-                VALUES ('default_account_id', ?, ?)
-            ''', (str(account_id), datetime.now()))
-
-            conn.commit()
-            return True
+                conn.commit()
+                return True
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             logger.error(f"Database error setting default account: {e}")
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def get_default_account(self):
         """Get the default account ID for this company"""
-        conn = None
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Check if metadata table exists
+                cursor.execute('''
+                    SELECT name FROM sqlite_master
+                    WHERE type='table' AND name='company_metadata'
+                ''')
 
-            # Check if metadata table exists
-            cursor.execute('''
-                SELECT name FROM sqlite_master
-                WHERE type='table' AND name='company_metadata'
-            ''')
+                if not cursor.fetchone():
+                    return None
 
-            if not cursor.fetchone():
+                # Get the default account ID
+                cursor.execute('''
+                    SELECT value FROM company_metadata
+                    WHERE key = 'default_account_id'
+                ''')
+
+                result = cursor.fetchone()
+                if result:
+                    return int(result[0])
                 return None
-
-            # Get the default account ID
-            cursor.execute('''
-                SELECT value FROM company_metadata
-                WHERE key = 'default_account_id'
-            ''')
-
-            result = cursor.fetchone()
-            if result:
-                return int(result[0])
-            return None
 
         except (sqlite3.Error, ValueError) as e:
             logger.error(f"Error getting default account: {e}")
             return None
-        finally:
-            if conn:
-                conn.close()
 
     def clear_default_account(self):
         """Clear the default account setting"""
-        conn = None
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    DELETE FROM company_metadata
+                    WHERE key = 'default_account_id'
+                ''')
 
-            cursor.execute('''
-                DELETE FROM company_metadata
-                WHERE key = 'default_account_id'
-            ''')
-
-            conn.commit()
-            return True
+                conn.commit()
+                return True
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             logger.error(f"Error clearing default account: {e}")
             return False
-        finally:
-            if conn:
-                conn.close()

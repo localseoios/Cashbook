@@ -10,6 +10,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolb
 import numpy as np
 import tkinter as tk
 from tkinter import filedialog
+from utils.db_utils import get_db_connection
 
 class ChartGenerator:
     """Class for generating financial charts"""
@@ -23,8 +24,6 @@ class ChartGenerator:
 
     def diagnose_database(self):
         """Diagnose database state and return diagnostic info"""
-        import sqlite3
-
         info = {
             'db_exists': os.path.exists(self.db_path),
             'db_path': self.db_path,
@@ -38,26 +37,22 @@ class ChartGenerator:
             return info
 
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Total transaction count
+                cursor.execute("SELECT COUNT(*) FROM transactions")
+                info['total_transactions'] = cursor.fetchone()[0]
 
-            # Total transaction count
-            cursor.execute("SELECT COUNT(*) FROM transactions")
-            info['total_transactions'] = cursor.fetchone()[0]
+                # Date range
+                cursor.execute("SELECT MIN(date), MAX(date) FROM transactions")
+                info['date_range'] = cursor.fetchone()
 
-            # Date range
-            cursor.execute("SELECT MIN(date), MAX(date) FROM transactions")
-            info['date_range'] = cursor.fetchone()
+                # Transaction types
+                cursor.execute("SELECT type, COUNT(*) FROM transactions GROUP BY type")
+                info['type_counts'] = dict(cursor.fetchall())
 
-            # Transaction types
-            cursor.execute("SELECT type, COUNT(*) FROM transactions GROUP BY type")
-            info['type_counts'] = dict(cursor.fetchall())
-
-            # Sample dates to check format
-            cursor.execute("SELECT DISTINCT date FROM transactions ORDER BY date LIMIT 5")
-            info['sample_dates'] = [row[0] for row in cursor.fetchall()]
-
-            conn.close()
+                # Sample dates to check format
+                cursor.execute("SELECT DISTINCT date FROM transactions ORDER BY date LIMIT 5")
+                info['sample_dates'] = [row[0] for row in cursor.fetchall()]
         except Exception as e:
             info['error'] = str(e)
 
@@ -204,40 +199,33 @@ class ChartGenerator:
 
     def income_vs_expenses_bar_chart(self, date_from, date_to, account_id=None):
         """Generate income vs expenses bar chart"""
-        import sqlite3
-
         # Create a new figure
         self.create_figure()
 
         # Connect to database
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Get the proper date column SQL for this database
+            date_col = self._get_date_column_sql(cursor)
 
-        # Get the proper date column SQL for this database
-        date_col = self._get_date_column_sql(cursor)
+            # Get monthly income and expenses with proper date handling
+            query = f"""
+            SELECT strftime('%Y-%m', {date_col}) as month,
+                   SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
+                   SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expense
+            FROM transactions
+            WHERE {date_col} >= ? AND {date_col} <= ?
+            """
 
-        # Get monthly income and expenses with proper date handling
-        query = f"""
-        SELECT strftime('%Y-%m', {date_col}) as month,
-               SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
-               SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expense
-        FROM transactions
-        WHERE {date_col} >= ? AND {date_col} <= ?
-        """
+            params = [date_from, date_to]
 
-        params = [date_from, date_to]
+            if account_id:
+                query += " AND account_id = ?"
+                params.append(account_id)
 
-        if account_id:
-            query += " AND account_id = ?"
-            params.append(account_id)
+            query += " GROUP BY month ORDER BY month"
 
-        query += " GROUP BY month ORDER BY month"
-
-        cursor.execute(query, params)
-        results = cursor.fetchall()
-
-        # Close connection
-        conn.close()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
 
         if not results:
             # No data - show diagnostic information
@@ -318,35 +306,29 @@ class ChartGenerator:
     
     def category_pie_chart(self, date_from, date_to, chart_type='expense', account_id=None):
         """Generate category pie chart for income or expenses"""
-        import sqlite3
-
         self.create_figure()
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
 
-        # Get date column SQL for proper date format handling
-        date_col = self._get_date_column_sql(cursor)
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Get date column SQL for proper date format handling
+            date_col = self._get_date_column_sql(cursor)
 
-        query = f"""
-        SELECT c.name, SUM(t.amount) as total_amount
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.id
-        WHERE t.type = ? AND {date_col} >= ? AND {date_col} <= ?
-        """
+            query = f"""
+            SELECT c.name, SUM(t.amount) as total_amount
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE t.type = ? AND {date_col} >= ? AND {date_col} <= ?
+            """
 
-        params = [chart_type, date_from, date_to]
+            params = [chart_type, date_from, date_to]
 
-        if account_id:
-            query += " AND t.account_id = ?"
-            params.append(account_id)
+            if account_id:
+                query += " AND t.account_id = ?"
+                params.append(account_id)
 
-        query += " GROUP BY c.name ORDER BY total_amount DESC"
+            query += " GROUP BY c.name ORDER BY total_amount DESC"
 
-        cursor.execute(query, params)
-        results = cursor.fetchall()
-        
-        # Close connection
-        conn.close()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
         
         if not results:
             # No data, show empty chart with message
@@ -416,35 +398,29 @@ class ChartGenerator:
     
     def monthly_trend_chart(self, date_from, date_to, account_id=None):
         """Generate trend line chart"""
-        import sqlite3
-
         self.create_figure()
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
 
-        date_col = self._get_date_column_sql(cursor)
+        with get_db_connection(self.db_path) as (conn, cursor):
+            date_col = self._get_date_column_sql(cursor)
 
-        query = f"""
-        SELECT strftime('%Y-%m', {date_col}) as period,
-               SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
-               SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expense
-        FROM transactions
-        WHERE {date_col} >= ? AND {date_col} <= ?
-        """
+            query = f"""
+            SELECT strftime('%Y-%m', {date_col}) as period,
+                   SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
+                   SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expense
+            FROM transactions
+            WHERE {date_col} >= ? AND {date_col} <= ?
+            """
 
-        params = [date_from, date_to]
+            params = [date_from, date_to]
 
-        if account_id:
-            query += " AND account_id = ?"
-            params.append(account_id)
+            if account_id:
+                query += " AND account_id = ?"
+                params.append(account_id)
 
-        query += " GROUP BY period ORDER BY period"
+            query += " GROUP BY period ORDER BY period"
 
-        cursor.execute(query, params)
-        results = cursor.fetchall()
-        
-        # Close connection
-        conn.close()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
         
         if not results:
             # No data, show empty chart with message
@@ -528,61 +504,53 @@ class ChartGenerator:
 
     def balance_history_chart(self, date_from, date_to, account_id=None):
         """Generate balance history chart"""
-        import sqlite3
-
         # Create a new figure
         self.create_figure()
 
         # Connect to database
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Get the date column SQL for proper date format handling
+            date_col = self._get_date_column_sql(cursor)
 
-        # Get the date column SQL for proper date format handling
-        date_col = self._get_date_column_sql(cursor)
+            # Get account information
+            if account_id:
+                cursor.execute("SELECT name, opening_balance FROM accounts WHERE id = ?", (account_id,))
+                account_info = cursor.fetchone()
+                if not account_info:
+                    # Invalid account ID
+                    ax = self.figure.add_subplot(111)
+                    ax.text(0.5, 0.5, "Invalid account selected",
+                            horizontalalignment='center', verticalalignment='center',
+                            transform=ax.transAxes, fontsize=12)
+                    ax.set_axis_off()
+                    return self.figure
 
-        # Get account information
-        if account_id:
-            cursor.execute("SELECT name, opening_balance FROM accounts WHERE id = ?", (account_id,))
-            account_info = cursor.fetchone()
-            if not account_info:
-                # Invalid account ID
-                ax = self.figure.add_subplot(111)
-                ax.text(0.5, 0.5, "Invalid account selected",
-                        horizontalalignment='center', verticalalignment='center',
-                        transform=ax.transAxes, fontsize=12)
-                ax.set_axis_off()
-                conn.close()
-                return self.figure
+                account_name, opening_balance = account_info
 
-            account_name, opening_balance = account_info
+                # Get all transactions for this account in chronological order
+                cursor.execute(f"""
+                    SELECT date,
+                           CASE WHEN type = 'income' THEN amount ELSE -amount END as amount
+                    FROM transactions
+                    WHERE account_id = ? AND {date_col} >= ? AND {date_col} <= ?
+                    ORDER BY {date_col}
+                """, (account_id, date_from, date_to))
+            else:
+                # Get all accounts
+                cursor.execute("SELECT SUM(opening_balance) FROM accounts")
+                opening_balance = cursor.fetchone()[0] or 0
+                account_name = "All Accounts"
 
-            # Get all transactions for this account in chronological order
-            cursor.execute(f"""
-                SELECT date,
-                       CASE WHEN type = 'income' THEN amount ELSE -amount END as amount
-                FROM transactions
-                WHERE account_id = ? AND {date_col} >= ? AND {date_col} <= ?
-                ORDER BY {date_col}
-            """, (account_id, date_from, date_to))
-        else:
-            # Get all accounts
-            cursor.execute("SELECT SUM(opening_balance) FROM accounts")
-            opening_balance = cursor.fetchone()[0] or 0
-            account_name = "All Accounts"
+                # Get all transactions in chronological order
+                cursor.execute(f"""
+                    SELECT date,
+                           CASE WHEN type = 'income' THEN amount ELSE -amount END as amount
+                    FROM transactions
+                    WHERE {date_col} >= ? AND {date_col} <= ?
+                    ORDER BY {date_col}
+                """, (date_from, date_to))
 
-            # Get all transactions in chronological order
-            cursor.execute(f"""
-                SELECT date,
-                       CASE WHEN type = 'income' THEN amount ELSE -amount END as amount
-                FROM transactions
-                WHERE {date_col} >= ? AND {date_col} <= ?
-                ORDER BY {date_col}
-            """, (date_from, date_to))
-
-        transactions = cursor.fetchall()
-
-        # Close connection
-        conn.close()
+            transactions = cursor.fetchall()
 
         if not transactions:
             # No transactions, show empty chart with message
@@ -660,39 +628,34 @@ class ChartGenerator:
 
     def cash_flow_chart(self, date_from, date_to, account_id=None):
         """Generate cash flow breakdown chart (Operating/Investing/Financing)"""
-        import sqlite3
-
         # Create a new figure
         self.create_figure(figsize=(10, 7))
 
         # Connect to database
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Get date column SQL for proper date format handling
+            date_col = self._get_date_column_sql(cursor).replace('date', 't.date')
 
-        # Get date column SQL for proper date format handling
-        date_col = self._get_date_column_sql(cursor).replace('date', 't.date')
+            # Get cash flow data by category type
+            query = f"""
+            SELECT c.type as category_type,
+                   SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END) as inflow,
+                   SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END) as outflow
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE {date_col} >= ? AND {date_col} <= ?
+            """
 
-        # Get cash flow data by category type
-        query = f"""
-        SELECT c.type as category_type,
-               SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END) as inflow,
-               SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END) as outflow
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.id
-        WHERE {date_col} >= ? AND {date_col} <= ?
-        """
+            params = [date_from, date_to]
 
-        params = [date_from, date_to]
+            if account_id:
+                query += " AND t.account_id = ?"
+                params.append(account_id)
 
-        if account_id:
-            query += " AND t.account_id = ?"
-            params.append(account_id)
+            query += " GROUP BY c.type"
 
-        query += " GROUP BY c.type"
-
-        cursor.execute(query, params)
-        results = cursor.fetchall()
-        conn.close()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
 
         if not results:
             ax = self.figure.add_subplot(111)
@@ -772,34 +735,29 @@ class ChartGenerator:
 
     def top_expenses_chart(self, date_from, date_to, account_id=None, limit=10):
         """Generate horizontal bar chart of top expense categories"""
-        import sqlite3
-
         self.create_figure(figsize=(10, 7))
 
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Get date column SQL for proper date format handling
+            date_col = self._get_date_column_sql(cursor).replace('date', 't.date')
 
-        # Get date column SQL for proper date format handling
-        date_col = self._get_date_column_sql(cursor).replace('date', 't.date')
+            query = f"""
+            SELECT COALESCE(c.name, 'Uncategorized') as category, SUM(t.amount) as total
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE t.type = 'expense' AND {date_col} >= ? AND {date_col} <= ?
+            """
 
-        query = f"""
-        SELECT COALESCE(c.name, 'Uncategorized') as category, SUM(t.amount) as total
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.id
-        WHERE t.type = 'expense' AND {date_col} >= ? AND {date_col} <= ?
-        """
+            params = [date_from, date_to]
 
-        params = [date_from, date_to]
+            if account_id:
+                query += " AND t.account_id = ?"
+                params.append(account_id)
 
-        if account_id:
-            query += " AND t.account_id = ?"
-            params.append(account_id)
+            query += f" GROUP BY category ORDER BY total DESC LIMIT {limit}"
 
-        query += f" GROUP BY category ORDER BY total DESC LIMIT {limit}"
-
-        cursor.execute(query, params)
-        results = cursor.fetchall()
-        conn.close()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
 
         if not results:
             ax = self.figure.add_subplot(111)
@@ -844,34 +802,29 @@ class ChartGenerator:
 
     def income_sources_chart(self, date_from, date_to, account_id=None, limit=10):
         """Generate horizontal bar chart of income sources"""
-        import sqlite3
-
         self.create_figure(figsize=(10, 7))
 
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Get date column SQL for proper date format handling
+            date_col = self._get_date_column_sql(cursor).replace('date', 't.date')
 
-        # Get date column SQL for proper date format handling
-        date_col = self._get_date_column_sql(cursor).replace('date', 't.date')
+            query = f"""
+            SELECT COALESCE(c.name, 'Uncategorized') as category, SUM(t.amount) as total
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE t.type = 'income' AND {date_col} >= ? AND {date_col} <= ?
+            """
 
-        query = f"""
-        SELECT COALESCE(c.name, 'Uncategorized') as category, SUM(t.amount) as total
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.id
-        WHERE t.type = 'income' AND {date_col} >= ? AND {date_col} <= ?
-        """
+            params = [date_from, date_to]
 
-        params = [date_from, date_to]
+            if account_id:
+                query += " AND t.account_id = ?"
+                params.append(account_id)
 
-        if account_id:
-            query += " AND t.account_id = ?"
-            params.append(account_id)
+            query += f" GROUP BY category ORDER BY total DESC LIMIT {limit}"
 
-        query += f" GROUP BY category ORDER BY total DESC LIMIT {limit}"
-
-        cursor.execute(query, params)
-        results = cursor.fetchall()
-        conn.close()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
 
         if not results:
             ax = self.figure.add_subplot(111)
@@ -914,37 +867,32 @@ class ChartGenerator:
 
     def gst_summary_chart(self, date_from, date_to, account_id=None):
         """Generate GST summary chart (Collected vs Paid)"""
-        import sqlite3
-
         self.create_figure(figsize=(10, 7))
 
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Get date column SQL for proper date format handling
+            date_col = self._get_date_column_sql(cursor).replace('date', 't.date')
 
-        # Get date column SQL for proper date format handling
-        date_col = self._get_date_column_sql(cursor).replace('date', 't.date')
+            # Get GST data by period
+            query = f"""
+            SELECT strftime('%Y-%m', {date_col}) as period,
+                   SUM(CASE WHEN t.type = 'income' THEN t.amount * c.gst_percentage / (100 + c.gst_percentage) ELSE 0 END) as gst_collected,
+                   SUM(CASE WHEN t.type = 'expense' THEN t.amount * c.gst_percentage / (100 + c.gst_percentage) ELSE 0 END) as gst_paid
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE {date_col} >= ? AND {date_col} <= ? AND c.gst_percentage > 0
+            """
 
-        # Get GST data by period
-        query = f"""
-        SELECT strftime('%Y-%m', {date_col}) as period,
-               SUM(CASE WHEN t.type = 'income' THEN t.amount * c.gst_percentage / (100 + c.gst_percentage) ELSE 0 END) as gst_collected,
-               SUM(CASE WHEN t.type = 'expense' THEN t.amount * c.gst_percentage / (100 + c.gst_percentage) ELSE 0 END) as gst_paid
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.id
-        WHERE {date_col} >= ? AND {date_col} <= ? AND c.gst_percentage > 0
-        """
+            params = [date_from, date_to]
 
-        params = [date_from, date_to]
+            if account_id:
+                query += " AND t.account_id = ?"
+                params.append(account_id)
 
-        if account_id:
-            query += " AND t.account_id = ?"
-            params.append(account_id)
+            query += " GROUP BY period ORDER BY period"
 
-        query += " GROUP BY period ORDER BY period"
-
-        cursor.execute(query, params)
-        results = cursor.fetchall()
-        conn.close()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
 
         if not results:
             ax = self.figure.add_subplot(111)
@@ -1010,35 +958,30 @@ class ChartGenerator:
 
     def profit_margin_chart(self, date_from, date_to, account_id=None):
         """Generate profit margin trend chart"""
-        import sqlite3
-
         self.create_figure(figsize=(10, 7))
 
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # Get date column SQL for proper date format handling
+            date_col = self._get_date_column_sql(cursor)
 
-        # Get date column SQL for proper date format handling
-        date_col = self._get_date_column_sql(cursor)
+            query = f"""
+            SELECT strftime('%Y-%m', {date_col}) as period,
+                   SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
+                   SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expense
+            FROM transactions
+            WHERE {date_col} >= ? AND {date_col} <= ?
+            """
 
-        query = f"""
-        SELECT strftime('%Y-%m', {date_col}) as period,
-               SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
-               SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expense
-        FROM transactions
-        WHERE {date_col} >= ? AND {date_col} <= ?
-        """
+            params = [date_from, date_to]
 
-        params = [date_from, date_to]
+            if account_id:
+                query += " AND account_id = ?"
+                params.append(account_id)
 
-        if account_id:
-            query += " AND account_id = ?"
-            params.append(account_id)
+            query += " GROUP BY period ORDER BY period"
 
-        query += " GROUP BY period ORDER BY period"
-
-        cursor.execute(query, params)
-        results = cursor.fetchall()
-        conn.close()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
 
         if not results:
             ax = self.figure.add_subplot(111)

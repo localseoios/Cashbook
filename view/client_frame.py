@@ -1,5 +1,4 @@
 import os
-import sqlite3
 import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox
@@ -7,6 +6,7 @@ from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import DANGER, INFO, PRIMARY, SECONDARY, SUCCESS
 from view.processing_dialog import ProcessingDialog
+from utils.db_utils import get_db_connection
 
 
 class ClientFrame(ttk.Frame):
@@ -131,83 +131,80 @@ class ClientFrame(ttk.Frame):
                 company_name = db_file.replace('.db', '').replace('_', ' ').title()
 
                 # Connect to the database
-                conn = sqlite3.connect(db_file)
-                cursor = conn.cursor()
+                with get_db_connection(db_file) as (conn, cursor):
+                    # Get metadata
+                    company_info = {
+                        'name': company_name,
+                        'db_file': db_file,
+                        'created_date': 'Unknown',
+                        'last_accessed': 'Never',
+                        'transaction_count': 0,
+                        'balance': 0.0,
+                        'last_accessed_timestamp': 0
+                    }
 
-                # Get metadata
-                company_info = {
-                    'name': company_name,
-                    'db_file': db_file,
-                    'created_date': 'Unknown',
-                    'last_accessed': 'Never',
-                    'transaction_count': 0,
-                    'balance': 0.0,
-                    'last_accessed_timestamp': 0
-                }
+                    # Get created date
+                    try:
+                        cursor.execute("SELECT value FROM metadata WHERE key = 'created_date'")
+                        result = cursor.fetchone()
+                        if result:
+                            company_info['created_date'] = result[0]
+                    except Exception:
+                        pass
 
-                # Get created date
-                try:
-                    cursor.execute("SELECT value FROM metadata WHERE key = 'created_date'")
-                    result = cursor.fetchone()
-                    if result:
-                        company_info['created_date'] = result[0]
-                except Exception:
-                    pass
+                    # Get last accessed date
+                    try:
+                        cursor.execute("SELECT value FROM metadata WHERE key = 'last_accessed'")
+                        result = cursor.fetchone()
+                        if result:
+                            company_info['last_accessed'] = result[0]
+                            # Convert to timestamp for sorting
+                            try:
+                                dt = datetime.strptime(result[0], "%Y-%m-%d %H:%M:%S")
+                                company_info['last_accessed_timestamp'] = dt.timestamp()
+                            except Exception:
+                                pass
+                    except Exception:
+                        pass
 
-                # Get last accessed date
-                try:
-                    cursor.execute("SELECT value FROM metadata WHERE key = 'last_accessed'")
-                    result = cursor.fetchone()
-                    if result:
-                        company_info['last_accessed'] = result[0]
-                        # Convert to timestamp for sorting
-                        try:
-                            dt = datetime.strptime(result[0], "%Y-%m-%d %H:%M:%S")
-                            company_info['last_accessed_timestamp'] = dt.timestamp()
-                        except Exception:
-                            pass
-                except Exception:
-                    pass
+                    # Get transaction count
+                    try:
+                        cursor.execute("SELECT COUNT(*) FROM transactions")
+                        company_info['transaction_count'] = cursor.fetchone()[0]
+                    except Exception:
+                        pass
 
-                # Get transaction count
-                try:
-                    cursor.execute("SELECT COUNT(*) FROM transactions")
-                    company_info['transaction_count'] = cursor.fetchone()[0]
-                except Exception:
-                    pass
+                    # Get total balance
+                    try:
+                        cursor.execute("SELECT SUM(current_balance) FROM accounts")
+                        balance = cursor.fetchone()[0]
+                        company_info['balance'] = balance or 0.0
+                    except Exception:
+                        pass
 
-                # Get total balance
-                try:
-                    cursor.execute("SELECT SUM(current_balance) FROM accounts")
-                    balance = cursor.fetchone()[0]
-                    company_info['balance'] = balance or 0.0
-                except Exception:
-                    pass
-
-                # Get company currency
-                try:
-                    cursor.execute("SELECT value FROM metadata WHERE key = 'currency_code'")
-                    result = cursor.fetchone()
-                    if result:
-                        currency_code = result[0]
-                        # Get currency symbol
-                        try:
-                            from model.currency_manager import CurrencyManager
-                            currency_manager = CurrencyManager()
-                            currency = currency_manager.get_currency_by_code(currency_code)
-                            if currency:
-                                company_info['currency'] = f"{currency_code} ({currency['symbol']})"
-                            else:
+                    # Get company currency
+                    try:
+                        cursor.execute("SELECT value FROM metadata WHERE key = 'currency_code'")
+                        result = cursor.fetchone()
+                        if result:
+                            currency_code = result[0]
+                            # Get currency symbol
+                            try:
+                                from model.currency_manager import CurrencyManager
+                                currency_manager = CurrencyManager()
+                                currency = currency_manager.get_currency_by_code(currency_code)
+                                if currency:
+                                    company_info['currency'] = f"{currency_code} ({currency['symbol']})"
+                                else:
+                                    company_info['currency'] = currency_code
+                            except Exception:
                                 company_info['currency'] = currency_code
-                        except Exception:
-                            company_info['currency'] = currency_code
-                    else:
+                        else:
+                            company_info['currency'] = "NZD ($)"
+                    except Exception:
                         company_info['currency'] = "NZD ($)"
-                except Exception:
-                    company_info['currency'] = "NZD ($)"
 
-                companies_data.append(company_info)
-                conn.close()
+                    companies_data.append(company_info)
 
             except Exception as e:
                 print(f"Error loading company {db_file}: {e}")
@@ -370,26 +367,23 @@ class ClientFrame(ttk.Frame):
         try:
             db_file = company_name.lower().replace(' ', '_') + '.db'
             if os.path.exists(db_file):
-                conn = sqlite3.connect(db_file)
-                cursor = conn.cursor()
+                with get_db_connection(db_file) as (conn, cursor):
+                    # Create metadata table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS metadata (
+                            key TEXT PRIMARY KEY,
+                            value TEXT
+                        )
+                    ''')
 
-                # Create metadata table if it doesn't exist
-                cursor.execute('''
-                    CREATE TABLE IF NOT EXISTS metadata (
-                        key TEXT PRIMARY KEY,
-                        value TEXT
-                    )
-                ''')
+                    # Update last accessed time
+                    current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    cursor.execute('''
+                        INSERT OR REPLACE INTO metadata (key, value)
+                        VALUES ('last_accessed', ?)
+                    ''', (current_time,))
 
-                # Update last accessed time
-                current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                cursor.execute('''
-                    INSERT OR REPLACE INTO metadata (key, value)
-                    VALUES ('last_accessed', ?)
-                ''', (current_time,))
-
-                conn.commit()
-                conn.close()
+                    conn.commit()
         except Exception as e:
             print(f"Error updating last accessed time: {e}")
 
@@ -401,36 +395,32 @@ class ClientFrame(ttk.Frame):
                 messagebox.showerror("Error", "Company database not found")
                 return
 
-            conn = sqlite3.connect(db_file)
-            cursor = conn.cursor()
+            with get_db_connection(db_file) as (conn, cursor):
+                # Get detailed statistics
+                stats = {}
 
-            # Get detailed statistics
-            stats = {}
+                # Account count
+                cursor.execute("SELECT COUNT(*) FROM accounts")
+                stats['accounts'] = cursor.fetchone()[0]
 
-            # Account count
-            cursor.execute("SELECT COUNT(*) FROM accounts")
-            stats['accounts'] = cursor.fetchone()[0]
+                # Recent transactions (last 30 days)
+                cursor.execute("""
+                    SELECT COUNT(*) FROM transactions
+                    WHERE date >= date('now', '-30 days')
+                """)
+                stats['recent_transactions'] = cursor.fetchone()[0]
 
-            # Recent transactions (last 30 days)
-            cursor.execute("""
-                SELECT COUNT(*) FROM transactions
-                WHERE date >= date('now', '-30 days')
-            """)
-            stats['recent_transactions'] = cursor.fetchone()[0]
-
-            # Income vs Expenses this month
-            cursor.execute("""
-                SELECT
-                    SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) as income,
-                    SUM(CASE WHEN type = 'Expense' THEN amount ELSE 0 END) as expenses
-                FROM transactions
-                WHERE date >= date('now', 'start of month')
-            """)
-            result = cursor.fetchone()
-            stats['monthly_income'] = result[0] or 0
-            stats['monthly_expenses'] = result[1] or 0
-
-            conn.close()
+                # Income vs Expenses this month
+                cursor.execute("""
+                    SELECT
+                        SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) as income,
+                        SUM(CASE WHEN type = 'Expense' THEN amount ELSE 0 END) as expenses
+                    FROM transactions
+                    WHERE date >= date('now', 'start of month')
+                """)
+                result = cursor.fetchone()
+                stats['monthly_income'] = result[0] or 0
+                stats['monthly_expenses'] = result[1] or 0
 
             # Show stats in a message box
             stats_text = f"""Company: {company_name}

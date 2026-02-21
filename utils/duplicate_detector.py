@@ -3,6 +3,7 @@ import sqlite3
 import time
 from datetime import datetime, timedelta
 from difflib import SequenceMatcher
+from utils.db_utils import get_db_connection
 from utils.performance_logger import logger, log_performance
 
 
@@ -39,23 +40,18 @@ class DuplicateDetector:
         transaction_hash = self.generate_transaction_hash(date, amount, description, account_id)
         
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT id, date, amount, description, import_hash
-                FROM transactions 
-                WHERE import_hash = ? AND account_id = ?
-            ''', (transaction_hash, account_id))
-            
-            duplicates = cursor.fetchall()
-            return len(duplicates) > 0, duplicates
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT id, date, amount, description, import_hash
+                    FROM transactions
+                    WHERE import_hash = ? AND account_id = ?
+                ''', (transaction_hash, account_id))
+
+                duplicates = cursor.fetchall()
+                return len(duplicates) > 0, duplicates
 
         except sqlite3.Error as e:
             raise Exception(f"Error checking for exact duplicates: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def check_import_session_duplicate(self, date, amount, description, account_id):
         """
@@ -146,61 +142,56 @@ class DuplicateDetector:
         Check for potential duplicates using fuzzy matching
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Convert date to datetime for comparison
-            if isinstance(date, str):
-                target_date = datetime.strptime(date, '%Y-%m-%d')
-            else:
-                target_date = date
-            
-            # Calculate date range
-            start_date = (target_date - timedelta(days=date_tolerance_days)).strftime('%Y-%m-%d')
-            end_date = (target_date + timedelta(days=date_tolerance_days)).strftime('%Y-%m-%d')
-            
-            # Calculate amount range
-            target_amount = float(amount)
-            amount_tolerance = target_amount * amount_tolerance_percent
-            min_amount = target_amount - amount_tolerance
-            max_amount = target_amount + amount_tolerance
-            
-            cursor.execute('''
-                SELECT id, date, amount, description
-                FROM transactions 
-                WHERE account_id = ? 
-                AND date BETWEEN ? AND ?
-                AND amount BETWEEN ? AND ?
-            ''', (account_id, start_date, end_date, min_amount, max_amount))
-            
-            potential_duplicates = []
-            target_description = str(description).strip().lower()
-            
-            for row in cursor.fetchall():
-                transaction_id, trans_date, trans_amount, trans_description = row
-                
-                # Calculate description similarity
-                trans_desc_normalized = str(trans_description).strip().lower()
-                similarity = SequenceMatcher(None, target_description, trans_desc_normalized).ratio()
-                
-                if similarity >= description_similarity_threshold:
-                    potential_duplicates.append({
-                        'id': transaction_id,
-                        'date': trans_date,
-                        'amount': trans_amount,
-                        'description': trans_description,
-                        'similarity_score': similarity,
-                        'date_diff': abs((datetime.strptime(trans_date, '%Y-%m-%d') - target_date).days),
-                        'amount_diff': abs(float(trans_amount) - target_amount)
-                    })
-            
-            return len(potential_duplicates) > 0, potential_duplicates
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Convert date to datetime for comparison
+                if isinstance(date, str):
+                    target_date = datetime.strptime(date, '%Y-%m-%d')
+                else:
+                    target_date = date
+
+                # Calculate date range
+                start_date = (target_date - timedelta(days=date_tolerance_days)).strftime('%Y-%m-%d')
+                end_date = (target_date + timedelta(days=date_tolerance_days)).strftime('%Y-%m-%d')
+
+                # Calculate amount range
+                target_amount = float(amount)
+                amount_tolerance = target_amount * amount_tolerance_percent
+                min_amount = target_amount - amount_tolerance
+                max_amount = target_amount + amount_tolerance
+
+                cursor.execute('''
+                    SELECT id, date, amount, description
+                    FROM transactions
+                    WHERE account_id = ?
+                    AND date BETWEEN ? AND ?
+                    AND amount BETWEEN ? AND ?
+                ''', (account_id, start_date, end_date, min_amount, max_amount))
+
+                potential_duplicates = []
+                target_description = str(description).strip().lower()
+
+                for row in cursor.fetchall():
+                    transaction_id, trans_date, trans_amount, trans_description = row
+
+                    # Calculate description similarity
+                    trans_desc_normalized = str(trans_description).strip().lower()
+                    similarity = SequenceMatcher(None, target_description, trans_desc_normalized).ratio()
+
+                    if similarity >= description_similarity_threshold:
+                        potential_duplicates.append({
+                            'id': transaction_id,
+                            'date': trans_date,
+                            'amount': trans_amount,
+                            'description': trans_description,
+                            'similarity_score': similarity,
+                            'date_diff': abs((datetime.strptime(trans_date, '%Y-%m-%d') - target_date).days),
+                            'amount_diff': abs(float(trans_amount) - target_amount)
+                        })
+
+                return len(potential_duplicates) > 0, potential_duplicates
+
         except sqlite3.Error as e:
             raise Exception(f"Error checking for fuzzy duplicates: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
     
     def check_all_duplicates(self, date, amount, description, account_id):
         """
@@ -311,169 +302,167 @@ class DuplicateDetector:
             return clean_transactions, duplicate_report
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # OPTIMIZATION 1: Generate all hashes upfront (in-memory operation)
+                transaction_hashes = {}
+                for i, trans in enumerate(transactions):
+                    try:
+                        date = trans.get('date')
+                        amount = trans.get('amount')
+                        description = trans.get('description', '')
+                        trans_hash = self.generate_transaction_hash(date, amount, description, account_id)
+                        transaction_hashes[i] = {
+                            'hash': trans_hash,
+                            'date': date,
+                            'amount': float(amount),
+                            'description': description,
+                            'transaction': trans
+                        }
+                    except Exception as e:
+                        logger.error_logger.error(f"Error generating hash for transaction {i}: {e}")
+                        # Add to clean by default if hash generation fails
+                        clean_transactions.append(trans)
+                        duplicate_report['clean_count'] += 1
 
-            # OPTIMIZATION 1: Generate all hashes upfront (in-memory operation)
-            transaction_hashes = {}
-            for i, trans in enumerate(transactions):
-                try:
-                    date = trans.get('date')
-                    amount = trans.get('amount')
-                    description = trans.get('description', '')
-                    trans_hash = self.generate_transaction_hash(date, amount, description, account_id)
-                    transaction_hashes[i] = {
-                        'hash': trans_hash,
+                logger.performance_logger.info(f"Generated {len(transaction_hashes)} hashes in {time.time() - start_time:.2f}s")
+
+                # OPTIMIZATION 2: Check session duplicates (in-memory set lookup)
+                session_check_start = time.time()
+                non_session_duplicates = {}
+
+                for i, hash_data in transaction_hashes.items():
+                    trans_hash = hash_data['hash']
+                    if trans_hash in self.import_session_hashes:
+                        duplicate_report['session_duplicates'].append({
+                            'index': i,
+                            'transaction': hash_data['transaction'],
+                            'reason': 'Already processed in this import session',
+                            'type': 'session'
+                        })
+                    else:
+                        self.import_session_hashes.add(trans_hash)
+                        non_session_duplicates[i] = hash_data
+
+                logger.performance_logger.info(
+                    f"Session duplicate check: {time.time() - session_check_start:.2f}s | "
+                    f"Session dups: {len(duplicate_report['session_duplicates'])} | "
+                    f"To check: {len(non_session_duplicates)}"
+                )
+
+                if not non_session_duplicates:
+                    logger.import_logger.info("All transactions are session duplicates")
+                    return clean_transactions, duplicate_report
+
+                # OPTIMIZATION 3: Batch query for exact duplicates using IN clause
+                exact_check_start = time.time()
+                hash_list = [h['hash'] for h in non_session_duplicates.values()]
+
+                # Build parameterized query with placeholders
+                placeholders = ','.join('?' * len(hash_list))
+                query = f'''
+                    SELECT import_hash, id, date, amount, description
+                    FROM transactions
+                    WHERE import_hash IN ({placeholders}) AND account_id = ?
+                '''
+
+                params = hash_list + [account_id]
+                cursor.execute(query, params)
+
+                # Build lookup dictionary of existing hashes
+                existing_hashes = {}
+                for row in cursor.fetchall():
+                    import_hash, trans_id, date, amount, description = row
+                    if import_hash not in existing_hashes:
+                        existing_hashes[import_hash] = []
+                    existing_hashes[import_hash].append({
+                        'id': trans_id,
                         'date': date,
-                        'amount': float(amount),
+                        'amount': amount,
                         'description': description,
-                        'transaction': trans
-                    }
-                except Exception as e:
-                    logger.error_logger.error(f"Error generating hash for transaction {i}: {e}")
-                    # Add to clean by default if hash generation fails
-                    clean_transactions.append(trans)
-                    duplicate_report['clean_count'] += 1
-
-            logger.performance_logger.info(f"Generated {len(transaction_hashes)} hashes in {time.time() - start_time:.2f}s")
-
-            # OPTIMIZATION 2: Check session duplicates (in-memory set lookup)
-            session_check_start = time.time()
-            non_session_duplicates = {}
-
-            for i, hash_data in transaction_hashes.items():
-                trans_hash = hash_data['hash']
-                if trans_hash in self.import_session_hashes:
-                    duplicate_report['session_duplicates'].append({
-                        'index': i,
-                        'transaction': hash_data['transaction'],
-                        'reason': 'Already processed in this import session',
-                        'type': 'session'
+                        'import_hash': import_hash
                     })
-                else:
-                    self.import_session_hashes.add(trans_hash)
-                    non_session_duplicates[i] = hash_data
 
-            logger.performance_logger.info(
-                f"Session duplicate check: {time.time() - session_check_start:.2f}s | "
-                f"Session dups: {len(duplicate_report['session_duplicates'])} | "
-                f"To check: {len(non_session_duplicates)}"
-            )
+                logger.performance_logger.info(
+                    f"Exact duplicate batch query: {time.time() - exact_check_start:.2f}s | "
+                    f"Found: {len(existing_hashes)} unique hashes with duplicates"
+                )
+                logger.db_logger.debug(f"Batch query checked {len(hash_list)} hashes in single query")
 
-            if not non_session_duplicates:
-                logger.import_logger.info("All transactions are session duplicates")
-                return clean_transactions, duplicate_report
+                # OPTIMIZATION 4: Process results and identify duplicates
+                process_start = time.time()
+                non_exact_duplicates = {}
 
-            # OPTIMIZATION 3: Batch query for exact duplicates using IN clause
-            exact_check_start = time.time()
-            hash_list = [h['hash'] for h in non_session_duplicates.values()]
+                for i, hash_data in non_session_duplicates.items():
+                    trans_hash = hash_data['hash']
 
-            # Build parameterized query with placeholders
-            placeholders = ','.join('?' * len(hash_list))
-            query = f'''
-                SELECT import_hash, id, date, amount, description
-                FROM transactions
-                WHERE import_hash IN ({placeholders}) AND account_id = ?
-            '''
+                    if trans_hash in existing_hashes:
+                        # Exact duplicate found
+                        duplicate_report['exact_duplicates'].append({
+                            'index': i,
+                            'transaction': hash_data['transaction'],
+                            'existing_transactions': existing_hashes[trans_hash],
+                            'type': 'exact'
+                        })
+                    else:
+                        # No exact duplicate, add to candidates for fuzzy check
+                        non_exact_duplicates[i] = hash_data
 
-            params = hash_list + [account_id]
-            cursor.execute(query, params)
+                logger.performance_logger.info(
+                    f"Duplicate processing: {time.time() - process_start:.2f}s | "
+                    f"Exact dups: {len(duplicate_report['exact_duplicates'])} | "
+                    f"Clean/Fuzzy candidates: {len(non_exact_duplicates)}"
+                )
 
-            # Build lookup dictionary of existing hashes
-            existing_hashes = {}
-            for row in cursor.fetchall():
-                import_hash, trans_id, date, amount, description = row
-                if import_hash not in existing_hashes:
-                    existing_hashes[import_hash] = []
-                existing_hashes[import_hash].append({
-                    'id': trans_id,
-                    'date': date,
-                    'amount': amount,
-                    'description': description,
-                    'import_hash': import_hash
-                })
+                # OPTIMIZATION 5: Batch fuzzy duplicate check (optional - can be slow)
+                # For performance, we'll skip fuzzy checking in bulk mode or limit to first N
+                # If needed, implement batched fuzzy matching with indexed queries
 
-            logger.performance_logger.info(
-                f"Exact duplicate batch query: {time.time() - exact_check_start:.2f}s | "
-                f"Found: {len(existing_hashes)} unique hashes with duplicates"
-            )
-            logger.db_logger.debug(f"Batch query checked {len(hash_list)} hashes in single query")
+                fuzzy_check_start = time.time()
+                fuzzy_check_limit = min(100, len(non_exact_duplicates))  # Limit fuzzy checks
 
-            # OPTIMIZATION 4: Process results and identify duplicates
-            process_start = time.time()
-            non_exact_duplicates = {}
+                checked_count = 0
+                for i, hash_data in non_exact_duplicates.items():
+                    if checked_count >= fuzzy_check_limit:
+                        # Add remaining to clean transactions without fuzzy check
+                        clean_transactions.append(hash_data['transaction'])
+                        duplicate_report['clean_count'] += 1
+                        continue
 
-            for i, hash_data in non_session_duplicates.items():
-                trans_hash = hash_data['hash']
+                    # Fuzzy check for subset only
+                    potential_dups = self.check_fuzzy_duplicates(
+                        hash_data['date'],
+                        hash_data['amount'],
+                        hash_data['description'],
+                        account_id
+                    )
 
-                if trans_hash in existing_hashes:
-                    # Exact duplicate found
-                    duplicate_report['exact_duplicates'].append({
-                        'index': i,
-                        'transaction': hash_data['transaction'],
-                        'existing_transactions': existing_hashes[trans_hash],
-                        'type': 'exact'
-                    })
-                else:
-                    # No exact duplicate, add to candidates for fuzzy check
-                    non_exact_duplicates[i] = hash_data
+                    if potential_dups[0] and len(potential_dups[1]) > 0:
+                        duplicate_report['potential_duplicates'].append({
+                            'index': i,
+                            'transaction': hash_data['transaction'],
+                            'similar_transactions': potential_dups[1],
+                            'type': 'fuzzy'
+                        })
 
-            logger.performance_logger.info(
-                f"Duplicate processing: {time.time() - process_start:.2f}s | "
-                f"Exact dups: {len(duplicate_report['exact_duplicates'])} | "
-                f"Clean/Fuzzy candidates: {len(non_exact_duplicates)}"
-            )
-
-            # OPTIMIZATION 5: Batch fuzzy duplicate check (optional - can be slow)
-            # For performance, we'll skip fuzzy checking in bulk mode or limit to first N
-            # If needed, implement batched fuzzy matching with indexed queries
-
-            fuzzy_check_start = time.time()
-            fuzzy_check_limit = min(100, len(non_exact_duplicates))  # Limit fuzzy checks
-
-            checked_count = 0
-            for i, hash_data in non_exact_duplicates.items():
-                if checked_count >= fuzzy_check_limit:
-                    # Add remaining to clean transactions without fuzzy check
+                    # Add to clean transactions
                     clean_transactions.append(hash_data['transaction'])
                     duplicate_report['clean_count'] += 1
-                    continue
+                    checked_count += 1
 
-                # Fuzzy check for subset only
-                potential_dups = self.check_fuzzy_duplicates(
-                    hash_data['date'],
-                    hash_data['amount'],
-                    hash_data['description'],
-                    account_id
+                    # Progress callback
+                    if progress_callback and checked_count % 10 == 0:
+                        progress_callback(checked_count, len(non_exact_duplicates))
+
+                if fuzzy_check_limit < len(non_exact_duplicates):
+                    logger.import_logger.info(
+                        f"Fuzzy check limited to {fuzzy_check_limit} transactions "
+                        f"out of {len(non_exact_duplicates)} for performance"
+                    )
+
+                logger.performance_logger.info(
+                    f"Fuzzy duplicate check: {time.time() - fuzzy_check_start:.2f}s | "
+                    f"Checked: {checked_count} | Potential dups: {len(duplicate_report['potential_duplicates'])}"
                 )
-
-                if potential_dups[0] and len(potential_dups[1]) > 0:
-                    duplicate_report['potential_duplicates'].append({
-                        'index': i,
-                        'transaction': hash_data['transaction'],
-                        'similar_transactions': potential_dups[1],
-                        'type': 'fuzzy'
-                    })
-
-                # Add to clean transactions
-                clean_transactions.append(hash_data['transaction'])
-                duplicate_report['clean_count'] += 1
-                checked_count += 1
-
-                # Progress callback
-                if progress_callback and checked_count % 10 == 0:
-                    progress_callback(checked_count, len(non_exact_duplicates))
-
-            if fuzzy_check_limit < len(non_exact_duplicates):
-                logger.import_logger.info(
-                    f"Fuzzy check limited to {fuzzy_check_limit} transactions "
-                    f"out of {len(non_exact_duplicates)} for performance"
-                )
-
-            logger.performance_logger.info(
-                f"Fuzzy duplicate check: {time.time() - fuzzy_check_start:.2f}s | "
-                f"Checked: {checked_count} | Potential dups: {len(duplicate_report['potential_duplicates'])}"
-            )
 
         except Exception as e:
             logger.log_error(
@@ -484,9 +473,6 @@ class DuplicateDetector:
             )
             # On error, return all as clean to allow import to proceed
             return transactions, duplicate_report
-        finally:
-            if conn:
-                conn.close()
 
         total_duration = time.time() - start_time
         logger.log_import_stage(
@@ -510,23 +496,18 @@ class DuplicateDetector:
         transaction_hash = self.generate_transaction_hash(date, amount, description, account_id)
         
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                UPDATE transactions 
-                SET import_hash = ?
-                WHERE id = ?
-            ''', (transaction_hash, transaction_id))
-            
-            conn.commit()
-            return cursor.rowcount > 0
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    UPDATE transactions
+                    SET import_hash = ?
+                    WHERE id = ?
+                ''', (transaction_hash, transaction_id))
+
+                conn.commit()
+                return cursor.rowcount > 0
+
         except sqlite3.Error as e:
             raise Exception(f"Error updating transaction hash: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
     
     def bulk_update_transaction_hashes(self, account_id=None):
         """
@@ -534,45 +515,38 @@ class DuplicateDetector:
         Useful for migrating existing data
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Get transactions to update
-            if account_id:
-                cursor.execute('''
-                    SELECT id, date, amount, description, account_id
-                    FROM transactions 
-                    WHERE account_id = ? AND (import_hash IS NULL OR import_hash = '')
-                ''', (account_id,))
-            else:
-                cursor.execute('''
-                    SELECT id, date, amount, description, account_id
-                    FROM transactions 
-                    WHERE import_hash IS NULL OR import_hash = ''
-                ''')
-            
-            transactions = cursor.fetchall()
-            updated_count = 0
-            
-            for transaction in transactions:
-                trans_id, date, amount, description, acc_id = transaction
-                transaction_hash = self.generate_transaction_hash(date, amount, description, acc_id)
-                
-                cursor.execute('''
-                    UPDATE transactions 
-                    SET import_hash = ?
-                    WHERE id = ?
-                ''', (transaction_hash, trans_id))
-                
-                updated_count += 1
-            
-            conn.commit()
-            return updated_count
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get transactions to update
+                if account_id:
+                    cursor.execute('''
+                        SELECT id, date, amount, description, account_id
+                        FROM transactions
+                        WHERE account_id = ? AND (import_hash IS NULL OR import_hash = '')
+                    ''', (account_id,))
+                else:
+                    cursor.execute('''
+                        SELECT id, date, amount, description, account_id
+                        FROM transactions
+                        WHERE import_hash IS NULL OR import_hash = ''
+                    ''')
+
+                transactions = cursor.fetchall()
+                updated_count = 0
+
+                for transaction in transactions:
+                    trans_id, date, amount, description, acc_id = transaction
+                    transaction_hash = self.generate_transaction_hash(date, amount, description, acc_id)
+
+                    cursor.execute('''
+                        UPDATE transactions
+                        SET import_hash = ?
+                        WHERE id = ?
+                    ''', (transaction_hash, trans_id))
+
+                    updated_count += 1
+
+                conn.commit()
+                return updated_count
+
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             raise Exception(f"Error bulk updating transaction hashes: {str(e)}")
-        finally:
-            if conn:
-                conn.close()

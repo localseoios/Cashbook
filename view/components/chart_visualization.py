@@ -12,6 +12,7 @@ import webbrowser
 import tempfile
 from typing import Dict, List, Any, Optional
 from datetime import datetime
+from utils.db_utils import get_db_connection
 
 
 class ChartVisualization:
@@ -329,13 +330,7 @@ class ChartVisualization:
 
     def _get_income_expense_data(self, period: str) -> List[Dict]:
         """Get income and expense data from database"""
-        import sqlite3
-
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
             if period == "monthly":
                 date_format = '%Y-%m'
                 date_filter = "date >= date('now', '-12 months')"
@@ -357,18 +352,18 @@ class ChartVisualization:
             ORDER BY period
             """
 
-            cursor.execute(query)
-            results = []
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute(query)
+                results = []
 
-            for row in cursor.fetchall():
-                results.append({
-                    'period': row['period'],
-                    'income': float(row['income']),
-                    'expenses': float(row['expenses'])
-                })
+                for row in cursor.fetchall():
+                    results.append({
+                        'period': row['period'],
+                        'income': float(row['income']),
+                        'expenses': float(row['expenses'])
+                    })
 
-            conn.close()
-            return results
+                return results
 
         except Exception as e:
             print(f"Error getting income/expense data: {e}")
@@ -376,13 +371,7 @@ class ChartVisualization:
 
     def _get_category_breakdown_data(self, transaction_type: str) -> List[Dict]:
         """Get category breakdown data from database"""
-        import sqlite3
-
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
             query = """
             SELECT
                 c.name as category,
@@ -395,17 +384,17 @@ class ChartVisualization:
             LIMIT 10
             """
 
-            cursor.execute(query, (transaction_type,))
-            results = []
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute(query, (transaction_type,))
+                results = []
 
-            for row in cursor.fetchall():
-                results.append({
-                    'category': row['category'],
-                    'amount': float(row['amount'])
-                })
+                for row in cursor.fetchall():
+                    results.append({
+                        'category': row['category'],
+                        'amount': float(row['amount'])
+                    })
 
-            conn.close()
-            return results
+                return results
 
         except Exception as e:
             print(f"Error getting category breakdown data: {e}")
@@ -413,13 +402,7 @@ class ChartVisualization:
 
     def _get_cash_flow_trend_data(self) -> List[Dict]:
         """Get cash flow trend data from database"""
-        import sqlite3
-
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
             query = """
             SELECT
                 strftime('%Y-%m', date) as period,
@@ -430,17 +413,17 @@ class ChartVisualization:
             ORDER BY period
             """
 
-            cursor.execute(query)
-            results = []
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute(query)
+                results = []
 
-            for row in cursor.fetchall():
-                results.append({
-                    'period': row['period'],
-                    'net_cash_flow': float(row['net_cash_flow'])
-                })
+                for row in cursor.fetchall():
+                    results.append({
+                        'period': row['period'],
+                        'net_cash_flow': float(row['net_cash_flow'])
+                    })
 
-            conn.close()
-            return results
+                return results
 
         except Exception as e:
             print(f"Error getting cash flow trend data: {e}")
@@ -448,56 +431,49 @@ class ChartVisualization:
 
     def _get_kpi_data(self) -> Dict[str, Dict]:
         """Get KPI data for radar chart"""
-        import sqlite3
-
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                # Get current month data
+                cursor.execute("""
+                    SELECT
+                        SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) as income,
+                        SUM(CASE WHEN type = 'Expense' THEN amount ELSE 0 END) as expenses
+                    FROM transactions
+                    WHERE strftime('%Y-%m', date) = strftime('%Y-%m', 'now')
+                """)
 
-            # Get current month data
-            cursor.execute("""
-                SELECT
-                    SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) as income,
-                    SUM(CASE WHEN type = 'Expense' THEN amount ELSE 0 END) as expenses
-                FROM transactions
-                WHERE strftime('%Y-%m', date) = strftime('%Y-%m', 'now')
-            """)
+                current_data = cursor.fetchone()
+                income = float(current_data['income']) if current_data['income'] else 0
+                expenses = float(current_data['expenses']) if current_data['expenses'] else 0
 
-            current_data = cursor.fetchone()
-            income = float(current_data['income']) if current_data['income'] else 0
-            expenses = float(current_data['expenses']) if current_data['expenses'] else 0
+                # Calculate KPIs (normalized to 0-100 scale)
+                profit_margin = ((income - expenses) / income * 100) if income > 0 else 0
+                expense_ratio = (expenses / income * 100) if income > 0 else 100
 
-            # Calculate KPIs (normalized to 0-100 scale)
-            profit_margin = ((income - expenses) / income * 100) if income > 0 else 0
-            expense_ratio = (expenses / income * 100) if income > 0 else 100
+                # Get client satisfaction (mock data)
+                client_satisfaction = 85  # This would come from actual client feedback
 
-            # Get client satisfaction (mock data)
-            client_satisfaction = 85  # This would come from actual client feedback
+                # Get collection efficiency
+                cursor.execute("""
+                    SELECT
+                        COUNT(*) as total_invoices,
+                        SUM(CASE WHEN status = 'Paid' THEN 1 ELSE 0 END) as paid_invoices
+                    FROM invoices
+                    WHERE strftime('%Y-%m', date) = strftime('%Y-%m', 'now')
+                """)
 
-            # Get collection efficiency
-            cursor.execute("""
-                SELECT
-                    COUNT(*) as total_invoices,
-                    SUM(CASE WHEN status = 'Paid' THEN 1 ELSE 0 END) as paid_invoices
-                FROM invoices
-                WHERE strftime('%Y-%m', date) = strftime('%Y-%m', 'now')
-            """)
+                invoice_data = cursor.fetchone()
+                collection_rate = 0
+                if invoice_data and invoice_data['total_invoices'] > 0:
+                    collection_rate = (invoice_data['paid_invoices'] / invoice_data['total_invoices']) * 100
 
-            invoice_data = cursor.fetchone()
-            collection_rate = 0
-            if invoice_data and invoice_data['total_invoices'] > 0:
-                collection_rate = (invoice_data['paid_invoices'] / invoice_data['total_invoices']) * 100
-
-            conn.close()
-
-            return {
-                'Profit Margin': {'current': min(max(profit_margin, 0), 100), 'target': 80},
-                'Cost Control': {'current': min(max(100 - expense_ratio, 0), 100), 'target': 75},
-                'Client Satisfaction': {'current': client_satisfaction, 'target': 90},
-                'Collection Rate': {'current': collection_rate, 'target': 95},
-                'Growth Rate': {'current': 70, 'target': 85}  # Mock data
-            }
+                return {
+                    'Profit Margin': {'current': min(max(profit_margin, 0), 100), 'target': 80},
+                    'Cost Control': {'current': min(max(100 - expense_ratio, 0), 100), 'target': 75},
+                    'Client Satisfaction': {'current': client_satisfaction, 'target': 90},
+                    'Collection Rate': {'current': collection_rate, 'target': 95},
+                    'Growth Rate': {'current': 70, 'target': 85}  # Mock data
+                }
 
         except Exception as e:
             print(f"Error getting KPI data: {e}")
@@ -1033,11 +1009,7 @@ class FinancialDashboard:
                     ]
 
             # Fallback to basic SQL query
-            import sqlite3
             from datetime import datetime, timedelta
-
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
 
             # Determine date grouping based on period
             if period == "monthly":
@@ -1062,9 +1034,9 @@ class FinancialDashboard:
             ORDER BY period
             """
 
-            cursor.execute(query)
-            results = cursor.fetchall()
-            conn.close()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute(query)
+                results = cursor.fetchall()
 
             return [
                 {
@@ -1104,11 +1076,6 @@ class FinancialDashboard:
                     ]
 
             # Fallback to basic SQL query
-            import sqlite3
-
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-
             # Determine amount condition based on transaction type
             amount_condition = "amount < 0" if transaction_type.lower() == "expense" else "amount > 0"
 
@@ -1126,9 +1093,9 @@ class FinancialDashboard:
             LIMIT 10
             """
 
-            cursor.execute(query)
-            results = cursor.fetchall()
-            conn.close()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute(query)
+                results = cursor.fetchall()
 
             return [
                 {
@@ -1146,11 +1113,7 @@ class FinancialDashboard:
     def _get_cash_flow_data(self):
         """Get cash flow trend data"""
         try:
-            import sqlite3
             from datetime import datetime, timedelta
-
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
 
             # Get daily cash flow for last 30 days
             query = """
@@ -1164,9 +1127,9 @@ class FinancialDashboard:
             ORDER BY date
             """
 
-            cursor.execute(query)
-            results = cursor.fetchall()
-            conn.close()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute(query)
+                results = cursor.fetchall()
 
             return [
                 {
@@ -1220,11 +1183,7 @@ class FinancialDashboard:
                     }
 
             # Fallback to basic SQL query
-            import sqlite3
             from datetime import datetime, timedelta
-
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
 
             # Get current month data
             current_month_query = """
@@ -1237,9 +1196,6 @@ class FinancialDashboard:
             WHERE strftime('%Y-%m', date) = strftime('%Y-%m', 'now')
             """
 
-            cursor.execute(current_month_query)
-            current_data = cursor.fetchone()
-
             # Get previous month data for comparison
             previous_month_query = """
             SELECT
@@ -1251,9 +1207,12 @@ class FinancialDashboard:
             WHERE strftime('%Y-%m', date) = strftime('%Y-%m', date('now', '-1 month'))
             """
 
-            cursor.execute(previous_month_query)
-            previous_data = cursor.fetchone()
-            conn.close()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute(current_month_query)
+                current_data = cursor.fetchone()
+
+                cursor.execute(previous_month_query)
+                previous_data = cursor.fetchone()
 
             # Calculate KPIs
             current_income = float(current_data[0] or 0)

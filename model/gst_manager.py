@@ -2,10 +2,10 @@
 GST Manager - Manages GST calculations with intelligent caching
 Provides NZ GST Return box calculations and period summaries
 """
-import sqlite3
 from datetime import datetime
 from typing import Dict, List, Optional
 from model.gst_calculator import GSTCalculator
+from utils.db_utils import get_db_connection
 
 
 class GSTManager:
@@ -92,15 +92,9 @@ class GSTManager:
         Returns:
             Dictionary with NZ GST Return boxes and detailed breakdown
         """
-        conn = None
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
             # Ensure the GST view exists
             self._ensure_gst_view(conn)
-
-            cursor = conn.cursor()
 
             # Build query
             query = """
@@ -252,10 +246,6 @@ class GSTManager:
                 }
             }
 
-        finally:
-            if conn:
-                conn.close()
-
     def invalidate_transaction_cache(self, transaction_id: int):
         """
         Invalidate cache for a specific transaction
@@ -263,17 +253,12 @@ class GSTManager:
         Args:
             transaction_id: ID of the transaction
         """
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
             cursor.execute(
                 "DELETE FROM gst_report_cache WHERE transaction_id = ?",
                 (transaction_id,)
             )
             conn.commit()
-        finally:
-            if conn:
-                conn.close()
 
     def invalidate_category_cache(self, category_id: int):
         """
@@ -282,30 +267,20 @@ class GSTManager:
         Args:
             category_id: ID of the category
         """
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
             cursor.execute(
                 "DELETE FROM gst_report_cache WHERE category_id = ?",
                 (category_id,)
             )
             conn.commit()
-        finally:
-            if conn:
-                conn.close()
 
     def clear_all_cache(self):
         """Clear all cached GST calculations"""
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+        with get_db_connection(self.db_path) as (conn, cursor):
             cursor.execute("DELETE FROM gst_report_cache")
             conn.commit()
             rows_deleted = cursor.rowcount
             return rows_deleted
-        finally:
-            if conn:
-                conn.close()
 
     def _get_from_cache(self, transaction_id: int) -> Optional[Dict]:
         """
@@ -317,11 +292,7 @@ class GSTManager:
         Returns:
             Cached calculation dictionary or None if not found
         """
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
             cursor.execute("""
                 SELECT * FROM gst_report_cache
                 WHERE transaction_id = ?
@@ -331,10 +302,6 @@ class GSTManager:
             row = cursor.fetchone()
             return dict(row) if row else None
 
-        finally:
-            if conn:
-                conn.close()
-
     def _save_to_cache(self, gst_result: Dict):
         """
         Save GST calculation to cache
@@ -342,10 +309,7 @@ class GSTManager:
         Args:
             gst_result: Dictionary with GST calculation results
         """
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-
+        with get_db_connection(self.db_path) as (conn, cursor):
             cursor.execute("""
                 INSERT OR REPLACE INTO gst_report_cache
                 (transaction_id, category_id, gst_percentage, transaction_amount,
@@ -363,9 +327,6 @@ class GSTManager:
             ))
 
             conn.commit()
-        finally:
-            if conn:
-                conn.close()
 
     def get_gst_rate_history(self, category_id: Optional[int] = None) -> List[Dict]:
         """
@@ -377,11 +338,7 @@ class GSTManager:
         Returns:
             List of GST rate changes
         """
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
             if category_id:
                 cursor.execute("""
                     SELECT h.*, c.name as category_name
@@ -399,7 +356,3 @@ class GSTManager:
                 """)
 
             return [dict(row) for row in cursor.fetchall()]
-
-        finally:
-            if conn:
-                conn.close()

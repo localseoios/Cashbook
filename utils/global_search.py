@@ -8,6 +8,8 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional, Tuple
 import json
 
+from utils.db_utils import get_db_connection
+
 
 class SearchResult:
     """Represents a single search result with metadata"""
@@ -136,59 +138,53 @@ class GlobalSearchManager:
         results = []
         
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            
-            # Build search query
-            table = config['table']
-            fields = config['fields']
-            
-            # Create WHERE clause for text search
-            where_conditions = []
-            params = []
-            
-            for field in fields:
-                where_conditions.append(f"{field} LIKE ?")
-                params.append(f"%{query}%")
-            
-            where_clause = " OR ".join(where_conditions)
-            
-            # Execute search query
-            sql = f"SELECT * FROM {table} WHERE {where_clause}"
-            cursor.execute(sql, params)
-            rows = cursor.fetchall()
-            
-            # Process results
-            for row in rows:
-                row_dict = dict(row)
-                relevance_score = self._calculate_relevance(query, row_dict, fields)
-                
-                # Create title and description
-                title = str(row_dict.get(config['title_field'], 'Unknown'))
-                description = self._format_description(row_dict, config['description_template'])
-                
-                # Create search result
-                result = SearchResult(
-                    result_type=search_type,
-                    item_id=str(row_dict.get('id', '')),
-                    title=title,
-                    description=description,
-                    relevance_score=relevance_score,
-                    data=row_dict,
-                    table_name=table
-                )
-                
-                # Find matched fields
-                result.matched_fields = self._find_matched_fields(query, row_dict, fields)
-                
-                results.append(result)
-        
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                # Build search query
+                table = config['table']
+                fields = config['fields']
+
+                # Create WHERE clause for text search
+                where_conditions = []
+                params = []
+
+                for field in fields:
+                    where_conditions.append(f"{field} LIKE ?")
+                    params.append(f"%{query}%")
+
+                where_clause = " OR ".join(where_conditions)
+
+                # Execute search query
+                sql = f"SELECT * FROM {table} WHERE {where_clause}"
+                cursor.execute(sql, params)
+                rows = cursor.fetchall()
+
+                # Process results
+                for row in rows:
+                    row_dict = dict(row)
+                    relevance_score = self._calculate_relevance(query, row_dict, fields)
+
+                    # Create title and description
+                    title = str(row_dict.get(config['title_field'], 'Unknown'))
+                    description = self._format_description(row_dict, config['description_template'])
+
+                    # Create search result
+                    result = SearchResult(
+                        result_type=search_type,
+                        item_id=str(row_dict.get('id', '')),
+                        title=title,
+                        description=description,
+                        relevance_score=relevance_score,
+                        data=row_dict,
+                        table_name=table
+                    )
+
+                    # Find matched fields
+                    result.matched_fields = self._find_matched_fields(query, row_dict, fields)
+
+                    results.append(result)
+
         except sqlite3.Error as e:
             print(f"Database error in search: {e}")
-        finally:
-            if conn:
-                conn.close()
         
         return results
     
@@ -354,164 +350,158 @@ class GlobalSearchManager:
         results = []
 
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                # Build advanced search query
+                table = config['table']
+                fields = config['fields']
 
-            # Build advanced search query
-            table = config['table']
-            fields = config['fields']
+                # Validate table name against known tables BEFORE building query
+                VALID_TABLES = {'transactions', 'clients', 'accounts', 'categories',
+                               'invoices', 'bills', 'journal_entries'}
+                if table not in VALID_TABLES:
+                    return results
 
-            # Validate table name against known tables BEFORE building query
-            VALID_TABLES = {'transactions', 'clients', 'accounts', 'categories',
-                           'invoices', 'bills', 'journal_entries'}
-            if table not in VALID_TABLES:
-                return results
+                # Start building WHERE clause
+                where_conditions = []
+                params = []
 
-            # Start building WHERE clause
-            where_conditions = []
-            params = []
+                # Text search conditions
+                if query:
+                    text_conditions = []
+                    case_sensitive = criteria.get('case_sensitive', False)
+                    whole_words = criteria.get('whole_words', False)
+                    regex_search = criteria.get('regex_search', False)
 
-            # Text search conditions
-            if query:
-                text_conditions = []
-                case_sensitive = criteria.get('case_sensitive', False)
-                whole_words = criteria.get('whole_words', False)
-                regex_search = criteria.get('regex_search', False)
-
-                for field in fields:
-                    if regex_search:
-                        # Use REGEXP if supported (SQLite with regex extension)
-                        text_conditions.append(f"{field} REGEXP ?")
-                        params.append(query if case_sensitive else f"(?i){query}")
-                    elif whole_words:
-                        # Word boundary search
-                        pattern = f"\\b{query}\\b" if case_sensitive else f"(?i)\\b{query}\\b"
-                        text_conditions.append(f"{field} LIKE ?")
-                        params.append(f"%{query}%")
-                    else:
-                        # Standard LIKE search
-                        if case_sensitive:
-                            text_conditions.append(f"{field} LIKE ? COLLATE BINARY")
-                        else:
+                    for field in fields:
+                        if regex_search:
+                            # Use REGEXP if supported (SQLite with regex extension)
+                            text_conditions.append(f"{field} REGEXP ?")
+                            params.append(query if case_sensitive else f"(?i){query}")
+                        elif whole_words:
+                            # Word boundary search
+                            pattern = f"\\b{query}\\b" if case_sensitive else f"(?i)\\b{query}\\b"
                             text_conditions.append(f"{field} LIKE ?")
-                        params.append(f"%{query}%")
+                            params.append(f"%{query}%")
+                        else:
+                            # Standard LIKE search
+                            if case_sensitive:
+                                text_conditions.append(f"{field} LIKE ? COLLATE BINARY")
+                            else:
+                                text_conditions.append(f"{field} LIKE ?")
+                            params.append(f"%{query}%")
 
-                if text_conditions:
-                    where_conditions.append(f"({' OR '.join(text_conditions)})")
+                    if text_conditions:
+                        where_conditions.append(f"({' OR '.join(text_conditions)})")
 
-            # Amount range conditions (for financial data)
-            if search_type in ['transactions', 'invoices', 'bills']:
-                amount_min = criteria.get('amount_min')
-                amount_max = criteria.get('amount_max')
+                # Amount range conditions (for financial data)
+                if search_type in ['transactions', 'invoices', 'bills']:
+                    amount_min = criteria.get('amount_min')
+                    amount_max = criteria.get('amount_max')
 
-                if amount_min is not None:
-                    where_conditions.append("amount >= ?")
-                    params.append(amount_min)
+                    if amount_min is not None:
+                        where_conditions.append("amount >= ?")
+                        params.append(amount_min)
 
-                if amount_max is not None:
-                    where_conditions.append("amount <= ?")
-                    params.append(amount_max)
+                    if amount_max is not None:
+                        where_conditions.append("amount <= ?")
+                        params.append(amount_max)
 
-            # Date range conditions
-            date_from = criteria.get('date_from')
-            date_to = criteria.get('date_to')
-            date_field = criteria.get('date_field', 'date')
+                # Date range conditions
+                date_from = criteria.get('date_from')
+                date_to = criteria.get('date_to')
+                date_field = criteria.get('date_field', 'date')
 
-            # Validate date_field against allowed column names
-            ALLOWED_DATE_FIELDS = {'date', 'created_date', 'due_date', 'created_at', 'updated_at', 'statement_date', 'cleared_date', 'payment_date'}
-            if date_field not in ALLOWED_DATE_FIELDS:
-                date_field = 'date'
+                # Validate date_field against allowed column names
+                ALLOWED_DATE_FIELDS = {'date', 'created_date', 'due_date', 'created_at', 'updated_at', 'statement_date', 'cleared_date', 'payment_date'}
+                if date_field not in ALLOWED_DATE_FIELDS:
+                    date_field = 'date'
 
-            if date_from:
-                where_conditions.append(f"{date_field} >= ?")
-                params.append(date_from)
+                if date_from:
+                    where_conditions.append(f"{date_field} >= ?")
+                    params.append(date_from)
 
-            if date_to:
-                where_conditions.append(f"{date_field} <= ?")
-                params.append(date_to)
+                if date_to:
+                    where_conditions.append(f"{date_field} <= ?")
+                    params.append(date_to)
 
-            # Category filter (for transactions)
-            if search_type == 'transactions' and criteria.get('category'):
-                where_conditions.append("category_name = ?")
-                params.append(criteria['category'])
+                # Category filter (for transactions)
+                if search_type == 'transactions' and criteria.get('category'):
+                    where_conditions.append("category_name = ?")
+                    params.append(criteria['category'])
 
-            # Account filter (for transactions)
-            if search_type == 'transactions' and criteria.get('account'):
-                where_conditions.append("account_name = ?")
-                params.append(criteria['account'])
+                # Account filter (for transactions)
+                if search_type == 'transactions' and criteria.get('account'):
+                    where_conditions.append("account_name = ?")
+                    params.append(criteria['account'])
 
-            # Transaction type filter
-            if search_type == 'transactions' and criteria.get('transaction_type'):
-                where_conditions.append("type = ?")
-                params.append(criteria['transaction_type'])
+                # Transaction type filter
+                if search_type == 'transactions' and criteria.get('transaction_type'):
+                    where_conditions.append("type = ?")
+                    params.append(criteria['transaction_type'])
 
-            # Reconciliation status filter
-            if search_type == 'transactions' and 'reconciled' in criteria:
-                where_conditions.append("reconciled = ?")
-                params.append(1 if criteria['reconciled'] else 0)
+                # Reconciliation status filter
+                if search_type == 'transactions' and 'reconciled' in criteria:
+                    where_conditions.append("reconciled = ?")
+                    params.append(1 if criteria['reconciled'] else 0)
 
-            # Field-specific searches (validate field names as safe SQL identifiers)
-            field_searches = criteria.get('field_searches', {})
-            for field, value in field_searches.items():
-                if field in fields and re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', field):
-                    where_conditions.append(f"{field} LIKE ?")
-                    params.append(f"%{value}%")
+                # Field-specific searches (validate field names as safe SQL identifiers)
+                field_searches = criteria.get('field_searches', {})
+                for field, value in field_searches.items():
+                    if field in fields and re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', field):
+                        where_conditions.append(f"{field} LIKE ?")
+                        params.append(f"%{value}%")
 
-            # Build final query
-            if where_conditions:
-                where_clause = " AND ".join(where_conditions)
-                sql = f"SELECT * FROM {table} WHERE {where_clause}"
-            else:
-                sql = f"SELECT * FROM {table}"
-
-            # Execute search query
-            cursor.execute(sql, params)
-            rows = cursor.fetchall()
-
-            # Process results
-            for row in rows:
-                row_dict = dict(row)
-
-                # Calculate relevance score
-                if query:
-                    relevance_score = self._calculate_relevance(query, row_dict, fields)
+                # Build final query
+                if where_conditions:
+                    where_clause = " AND ".join(where_conditions)
+                    sql = f"SELECT * FROM {table} WHERE {where_clause}"
                 else:
-                    relevance_score = 1.0  # No text search, all results are equally relevant
+                    sql = f"SELECT * FROM {table}"
 
-                # Boost relevance for exact matches in specific criteria
-                if criteria.get('category') and row_dict.get('category_name') == criteria['category']:
-                    relevance_score *= 1.2
+                # Execute search query
+                cursor.execute(sql, params)
+                rows = cursor.fetchall()
 
-                if criteria.get('account') and row_dict.get('account_name') == criteria['account']:
-                    relevance_score *= 1.2
+                # Process results
+                for row in rows:
+                    row_dict = dict(row)
 
-                # Create title and description
-                title = str(row_dict.get(config['title_field'], 'Unknown'))
-                description = self._format_description(row_dict, config['description_template'])
+                    # Calculate relevance score
+                    if query:
+                        relevance_score = self._calculate_relevance(query, row_dict, fields)
+                    else:
+                        relevance_score = 1.0  # No text search, all results are equally relevant
 
-                # Create search result
-                result = SearchResult(
-                    result_type=search_type,
-                    item_id=str(row_dict.get('id', '')),
-                    title=title,
-                    description=description,
-                    relevance_score=min(relevance_score, 1.0),  # Cap at 1.0
-                    data=row_dict,
-                    table_name=table
-                )
+                    # Boost relevance for exact matches in specific criteria
+                    if criteria.get('category') and row_dict.get('category_name') == criteria['category']:
+                        relevance_score *= 1.2
 
-                # Find matched fields
-                if query:
-                    result.matched_fields = self._find_matched_fields(query, row_dict, fields)
+                    if criteria.get('account') and row_dict.get('account_name') == criteria['account']:
+                        relevance_score *= 1.2
 
-                results.append(result)
+                    # Create title and description
+                    title = str(row_dict.get(config['title_field'], 'Unknown'))
+                    description = self._format_description(row_dict, config['description_template'])
+
+                    # Create search result
+                    result = SearchResult(
+                        result_type=search_type,
+                        item_id=str(row_dict.get('id', '')),
+                        title=title,
+                        description=description,
+                        relevance_score=min(relevance_score, 1.0),  # Cap at 1.0
+                        data=row_dict,
+                        table_name=table
+                    )
+
+                    # Find matched fields
+                    if query:
+                        result.matched_fields = self._find_matched_fields(query, row_dict, fields)
+
+                    results.append(result)
 
         except sqlite3.Error as e:
             print(f"Database error in advanced search: {e}")
-        finally:
-            if conn:
-                conn.close()
 
         return results
 
@@ -526,72 +516,56 @@ class SearchHistoryManager:
     def _ensure_history_table(self):
         """Ensure search history table exists"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS search_history (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    query TEXT NOT NULL,
-                    search_type TEXT,
-                    result_count INTEGER,
-                    timestamp TEXT NOT NULL,
-                    user_id TEXT
-                )
-            ''')
-            
-            conn.commit()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    CREATE TABLE IF NOT EXISTS search_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        query TEXT NOT NULL,
+                        search_type TEXT,
+                        result_count INTEGER,
+                        timestamp TEXT NOT NULL,
+                        user_id TEXT
+                    )
+                ''')
+
+                conn.commit()
         except sqlite3.Error as e:
             print(f"Error creating search history table: {e}")
-        finally:
-            if conn:
-                conn.close()
     
-    def save_search(self, query: str, search_type: str = None, 
+    def save_search(self, query: str, search_type: str = None,
                    result_count: int = 0, user_id: str = None):
         """Save a search to history"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                INSERT INTO search_history (query, search_type, result_count, timestamp, user_id)
-                VALUES (?, ?, ?, ?, ?)
-            ''', (query, search_type, result_count, datetime.now().isoformat(), user_id))
-            
-            conn.commit()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    INSERT INTO search_history (query, search_type, result_count, timestamp, user_id)
+                    VALUES (?, ?, ?, ?, ?)
+                ''', (query, search_type, result_count, datetime.now().isoformat(), user_id))
+
+                conn.commit()
         except sqlite3.Error as e:
             print(f"Error saving search history: {e}")
-        finally:
-            if conn:
-                conn.close()
     
     def get_recent_searches(self, limit: int = 20, user_id: str = None) -> List[Dict]:
         """Get recent searches"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            
-            if user_id:
-                cursor.execute('''
-                    SELECT * FROM search_history 
-                    WHERE user_id = ? OR user_id IS NULL
-                    ORDER BY timestamp DESC 
-                    LIMIT ?
-                ''', (user_id, limit))
-            else:
-                cursor.execute('''
-                    SELECT * FROM search_history 
-                    ORDER BY timestamp DESC 
-                    LIMIT ?
-                ''', (limit,))
-            
-            return [dict(row) for row in cursor.fetchall()]
-        
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                if user_id:
+                    cursor.execute('''
+                        SELECT * FROM search_history
+                        WHERE user_id = ? OR user_id IS NULL
+                        ORDER BY timestamp DESC
+                        LIMIT ?
+                    ''', (user_id, limit))
+                else:
+                    cursor.execute('''
+                        SELECT * FROM search_history
+                        ORDER BY timestamp DESC
+                        LIMIT ?
+                    ''', (limit,))
+
+                return [dict(row) for row in cursor.fetchall()]
+
         except sqlite3.Error as e:
             print(f"Error getting search history: {e}")
             return []
-        finally:
-            if conn:
-                conn.close()

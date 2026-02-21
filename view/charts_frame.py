@@ -11,6 +11,7 @@ from utils.chart_performance_optimizer import get_chart_optimizer
 from utils.threaded_chart_generator import get_threaded_chart_generator
 from utils.performance_logger import logger
 from view.components.date_picker import DatePicker
+from utils.db_utils import get_db_connection
 
 
 class ChartsFrame(ttk.Frame):
@@ -486,16 +487,13 @@ class ChartsFrame(ttk.Frame):
             print(f"[DEBUG] date_from={date_from}, date_to={date_to}")
 
             # Quick database check
-            import sqlite3
             try:
-                conn = sqlite3.connect(self.db_path)
-                cursor = conn.cursor()
-                cursor.execute("SELECT COUNT(*) FROM transactions")
-                count = cursor.fetchone()[0]
-                cursor.execute("SELECT MIN(date), MAX(date) FROM transactions")
-                db_dates = cursor.fetchone()
-                conn.close()
-                print(f"[DEBUG] DB has {count} transactions, dates: {db_dates}")
+                with get_db_connection(self.db_path) as (conn, cursor):
+                    cursor.execute("SELECT COUNT(*) FROM transactions")
+                    count = cursor.fetchone()[0]
+                    cursor.execute("SELECT MIN(date), MAX(date) FROM transactions")
+                    db_dates = cursor.fetchone()
+                    print(f"[DEBUG] DB has {count} transactions, dates: {db_dates}")
             except Exception as db_err:
                 print(f"[DEBUG] DB check error: {db_err}")
 
@@ -566,30 +564,25 @@ class ChartsFrame(ttk.Frame):
 
     def update_statistics(self, chart_type, date_from, date_to, account_id):
         """Update summary statistics panel below the chart"""
-        import sqlite3
-
         try:
-            conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get summary data
+                query = """
+                SELECT
+                    COUNT(*) as transaction_count,
+                    SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as total_income,
+                    SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as total_expense
+                FROM transactions
+                WHERE date >= ? AND date <= ?
+                """
+                params = [date_from, date_to]
 
-            # Get summary data
-            query = """
-            SELECT
-                COUNT(*) as transaction_count,
-                SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as total_income,
-                SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as total_expense
-            FROM transactions
-            WHERE date >= ? AND date <= ?
-            """
-            params = [date_from, date_to]
+                if account_id:
+                    query += " AND account_id = ?"
+                    params.append(account_id)
 
-            if account_id:
-                query += " AND account_id = ?"
-                params.append(account_id)
-
-            cursor.execute(query, params)
-            result = cursor.fetchone()
-            conn.close()
+                cursor.execute(query, params)
+                result = cursor.fetchone()
 
             if result:
                 count, income, expense = result

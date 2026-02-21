@@ -6,6 +6,7 @@ from datetime import datetime
 from model.bank_format_template import BankFormatTemplate
 from model.rules_engine import RulesEngine
 from model.service_manager import get_service_manager
+from utils.db_utils import get_db_connection
 from utils.duplicate_detector import DuplicateDetector
 from utils.intelligent_qif_parser import IntelligentQIFParser
 
@@ -344,17 +345,15 @@ class BankStatementImporter:
             if import_result['imported_count'] > 0:
                 try:
                     # Get recently imported uncategorized transactions
-                    conn = sqlite3.connect(self.db_path, timeout=30)
-                    cursor = conn.cursor()
-                    cursor.execute("""
-                        SELECT id FROM transactions
-                        WHERE account_id = ? AND (category_id IS NULL OR category_id = 1)
-                        AND import_source = 'QIF Import'
-                        ORDER BY id DESC LIMIT ?
-                    """, (account_id, import_result['imported_count'] * 2))  # Get more to be safe
+                    with get_db_connection(self.db_path) as (conn, cursor):
+                        cursor.execute("""
+                            SELECT id FROM transactions
+                            WHERE account_id = ? AND (category_id IS NULL OR category_id = 1)
+                            AND import_source = 'QIF Import'
+                            ORDER BY id DESC LIMIT ?
+                        """, (account_id, import_result['imported_count'] * 2))  # Get more to be safe
 
-                    transaction_ids = [row[0] for row in cursor.fetchall()]
-                    conn.close()
+                        transaction_ids = [row[0] for row in cursor.fetchall()]
 
                     # Store transaction IDs in result for caller to process in background
                     import_result['imported_transaction_ids'] = transaction_ids
@@ -376,147 +375,136 @@ class BankStatementImporter:
         Import a single transaction into the database with proper QIF mapping
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
 
-            # Auto-categorize using rules engine if enabled
-            category_id = None
-            if auto_categorize:
-                # Apply rules based on transaction type (from QIF L field) and description
-                transaction_type = transaction.get('type', '')
-                description = transaction.get('description', '')
+                # Auto-categorize using rules engine if enabled
+                category_id = None
+                if auto_categorize:
+                    # Apply rules based on transaction type (from QIF L field) and description
+                    transaction_type = transaction.get('type', '')
+                    description = transaction.get('description', '')
 
-                # Try rules engine with type as primary matching field
-                category_id = self.rules_engine.apply_rules(transaction_type, description, transaction.get('amount'))
+                    # Try rules engine with type as primary matching field
+                    category_id = self.rules_engine.apply_rules(transaction_type, description, transaction.get('amount'))
 
-                # If no rule matches, leave as None (will be Unassigned)
+                    # If no rule matches, leave as None (will be Unassigned)
 
-            # Check if table has extended fields (import_hash, etc.)
-            cursor.execute("PRAGMA table_info(transactions)")
-            columns = [column[1] for column in cursor.fetchall()]
-            has_extended_fields = 'import_hash' in columns
+                # Check if table has extended fields (import_hash, etc.)
+                cursor.execute("PRAGMA table_info(transactions)")
+                columns = [column[1] for column in cursor.fetchall()]
+                has_extended_fields = 'import_hash' in columns
 
-            # Get company currency from currency manager
-            currency_code = 'NZD'  # Default fallback
-            try:
-                from model.currency_manager import currency_service
-                currency_code = currency_service.get_company_currency(self.db_path)
-                print(f"Using company currency: {currency_code}")
-            except Exception as e:
-                print(f"Error determining company currency, using {currency_code}: {e}")
+                # Get company currency from currency manager
+                currency_code = 'NZD'  # Default fallback
+                try:
+                    from model.currency_manager import currency_service
+                    currency_code = currency_service.get_company_currency(self.db_path)
+                    print(f"Using company currency: {currency_code}")
+                except Exception as e:
+                    print(f"Error determining company currency, using {currency_code}: {e}")
 
-            # Prepare transaction data
-            reconciled = transaction.get('reconciled', 0)
+                # Prepare transaction data
+                reconciled = transaction.get('reconciled', 0)
 
-            if has_extended_fields:
-                # Generate import hash for duplicate detection
-                import_hash = self.duplicate_detector.generate_transaction_hash(
-                    transaction['date'],
-                    transaction['amount'],
-                    transaction.get('description', ''),
-                    account_id
-                )
+                if has_extended_fields:
+                    # Generate import hash for duplicate detection
+                    import_hash = self.duplicate_detector.generate_transaction_hash(
+                        transaction['date'],
+                        transaction['amount'],
+                        transaction.get('description', ''),
+                        account_id
+                    )
 
-                # For QIF imports, we need to determine the actual income/expense type
-                # based on the original amount sign, not just the QIF type value
-                actual_type = transaction.get('income_expense_type', 'expense')
+                    # For QIF imports, we need to determine the actual income/expense type
+                    # based on the original amount sign, not just the QIF type value
+                    actual_type = transaction.get('income_expense_type', 'expense')
 
-                # If we have a QIF-specific type (POS, BP, DD, etc.), store it in bank_reference
-                # but use the actual income/expense type for the type field in database
-                qif_specific_type = transaction.get('qif_type', '') or (
-                    transaction['type'] if transaction['type'] not in ['income', 'expense', 'Unassigned'] else ''
-                )
+                    # If we have a QIF-specific type (POS, BP, DD, etc.), store it in bank_reference
+                    # but use the actual income/expense type for the type field in database
+                    qif_specific_type = transaction.get('qif_type', '') or (
+                        transaction['type'] if transaction['type'] not in ['income', 'expense', 'Unassigned'] else ''
+                    )
 
-                # Insert transaction with extended fields
-                cursor.execute('''
-                    INSERT INTO transactions
-                    (date, amount, account_id, description, category_id, type, reconciled,
-                     import_hash, bank_reference, import_source, import_date, currency_code, exchange_rate, base_amount)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (
-                    transaction['date'],
-                    transaction['amount'],  # Store as positive amount (already processed)
-                    account_id,
-                    transaction.get('description', ''),
-                    category_id,
-                    actual_type,  # Use actual income/expense type for proper display
-                    reconciled,
-                    import_hash,
-                    f"{qif_specific_type}|{transaction.get('reference', '')}" if qif_specific_type else transaction.get('reference', ''),  # Store QIF specific type in bank_reference
-                    'QIF Import',
-                    datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                    currency_code,  # Use detected company currency
-                    1.0,  # Default exchange rate for company currency
-                    transaction['amount']  # Base amount same as amount for company currency
-                ))
-            else:
-                # Generate import hash for duplicate detection even for basic imports
-                import_hash = self.duplicate_detector.generate_transaction_hash(
-                    transaction['date'],
-                    transaction['amount'],
-                    transaction.get('description', ''),
-                    account_id
-                )
+                    # Insert transaction with extended fields
+                    cursor.execute('''
+                        INSERT INTO transactions
+                        (date, amount, account_id, description, category_id, type, reconciled,
+                         import_hash, bank_reference, import_source, import_date, currency_code, exchange_rate, base_amount)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''', (
+                        transaction['date'],
+                        transaction['amount'],  # Store as positive amount (already processed)
+                        account_id,
+                        transaction.get('description', ''),
+                        category_id,
+                        actual_type,  # Use actual income/expense type for proper display
+                        reconciled,
+                        import_hash,
+                        f"{qif_specific_type}|{transaction.get('reference', '')}" if qif_specific_type else transaction.get('reference', ''),  # Store QIF specific type in bank_reference
+                        'QIF Import',
+                        datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                        currency_code,  # Use detected company currency
+                        1.0,  # Default exchange rate for company currency
+                        transaction['amount']  # Base amount same as amount for company currency
+                    ))
+                else:
+                    # Generate import hash for duplicate detection even for basic imports
+                    import_hash = self.duplicate_detector.generate_transaction_hash(
+                        transaction['date'],
+                        transaction['amount'],
+                        transaction.get('description', ''),
+                        account_id
+                    )
 
-                # Insert transaction with basic fields only
-                cursor.execute('''
-                    INSERT INTO transactions
-                    (date, amount, account_id, description, category_id, type, reconciled, currency_code, exchange_rate, base_amount, import_hash)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (
-                    transaction['date'],
-                    transaction['amount'],  # Store as positive amount (already processed)
-                    account_id,
-                    transaction.get('description', ''),
-                    category_id,
-                    transaction['type'],
-                    reconciled,
-                    currency_code,  # Use detected company currency
-                    1.0,  # Default exchange rate
-                    transaction['amount'],  # Base amount same as amount
-                    import_hash
-                ))
+                    # Insert transaction with basic fields only
+                    cursor.execute('''
+                        INSERT INTO transactions
+                        (date, amount, account_id, description, category_id, type, reconciled, currency_code, exchange_rate, base_amount, import_hash)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''', (
+                        transaction['date'],
+                        transaction['amount'],  # Store as positive amount (already processed)
+                        account_id,
+                        transaction.get('description', ''),
+                        category_id,
+                        transaction['type'],
+                        reconciled,
+                        currency_code,  # Use detected company currency
+                        1.0,  # Default exchange rate
+                        transaction['amount'],  # Base amount same as amount
+                        import_hash
+                    ))
 
-            conn.commit()
-            return cursor.lastrowid
+                conn.commit()
+                return cursor.lastrowid
 
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             raise Exception(f"Error importing transaction: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
     
     def _record_import_statistics(self, filename, account_id, template_id, import_result):
         """
         Record import statistics in the database
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                INSERT INTO bank_statement_imports 
-                (filename, account_id, import_date, total_transactions, 
-                 successful_imports, duplicates_found, errors_count, template_id, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                filename,
-                account_id,
-                datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                import_result['total_transactions'],
-                import_result['imported_count'],
-                import_result['duplicate_count'],
-                import_result['error_count'],
-                template_id,
-                'completed'
-            ))
-            
-            conn.commit()
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    INSERT INTO bank_statement_imports
+                    (filename, account_id, import_date, total_transactions,
+                     successful_imports, duplicates_found, errors_count, template_id, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (
+                    filename,
+                    account_id,
+                    datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    import_result['total_transactions'],
+                    import_result['imported_count'],
+                    import_result['duplicate_count'],
+                    import_result['error_count'],
+                    template_id,
+                    'completed'
+                ))
+
+                conn.commit()
+
         except sqlite3.Error as e:
             print(f"Error recording import statistics: {str(e)}")
-        finally:
-            if conn:
-                conn.close()

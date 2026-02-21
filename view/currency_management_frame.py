@@ -7,6 +7,7 @@ import sqlite3
 
 from model.currency import Currency
 from utils.responsive_utils import ResponsiveFrame
+from utils.db_utils import get_db_connection
 
 
 class CurrencyManagementFrame(ResponsiveFrame):
@@ -318,24 +319,19 @@ class CurrencyManagementFrame(ResponsiveFrame):
 
         # Load rates from database
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path, timeout=30) as (conn, cursor):
+                cursor.execute('''
+                    SELECT from_currency_code, to_currency_code, rate, rate_date, source
+                    FROM exchange_rates
+                    WHERE is_active = 1
+                    ORDER BY rate_date DESC, from_currency_code, to_currency_code
+                ''')
 
-            cursor.execute('''
-                SELECT from_currency_code, to_currency_code, rate, rate_date, source
-                FROM exchange_rates 
-                WHERE is_active = 1
-                ORDER BY rate_date DESC, from_currency_code, to_currency_code
-            ''')
-
-            for row in cursor.fetchall():
-                self.rates_tree.insert("", "end", values=row)
+                for row in cursor.fetchall():
+                    self.rates_tree.insert("", "end", values=row)
 
         except sqlite3.Error as e:
             messagebox.showerror("Error", f"Failed to load exchange rates: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def load_gains_losses(self):
         """Load gains/losses into the treeview"""
@@ -345,37 +341,32 @@ class CurrencyManagementFrame(ResponsiveFrame):
 
         # Load gains/losses from database
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path, timeout=30) as (conn, cursor):
+                cursor.execute('''
+                    SELECT a.name, cgl.currency_code, cgl.original_amount,
+                           cgl.base_amount, cgl.exchange_rate, cgl.gain_loss_amount,
+                           cgl.gain_loss_type, cgl.calculation_date
+                    FROM currency_gains_losses cgl
+                    JOIN accounts a ON cgl.account_id = a.id
+                    ORDER BY cgl.calculation_date DESC
+                ''')
 
-            cursor.execute('''
-                SELECT a.name, cgl.currency_code, cgl.original_amount, 
-                       cgl.base_amount, cgl.exchange_rate, cgl.gain_loss_amount,
-                       cgl.gain_loss_type, cgl.calculation_date
-                FROM currency_gains_losses cgl
-                JOIN accounts a ON cgl.account_id = a.id
-                ORDER BY cgl.calculation_date DESC
-            ''')
-
-            for row in cursor.fetchall():
-                # Format the values for display
-                formatted_row = (
-                    row[0],  # Account name
-                    row[1],  # Currency
-                    f"{row[2]:.2f}",  # Original amount
-                    f"{row[3]:.2f}",  # Base amount
-                    f"{row[4]:.6f}",  # Exchange rate
-                    f"{row[5]:.2f}",  # Gain/Loss
-                    row[6],  # Type
-                    row[7]   # Date
-                )
-                self.gains_tree.insert("", "end", values=formatted_row)
+                for row in cursor.fetchall():
+                    # Format the values for display
+                    formatted_row = (
+                        row[0],  # Account name
+                        row[1],  # Currency
+                        f"{row[2]:.2f}",  # Original amount
+                        f"{row[3]:.2f}",  # Base amount
+                        f"{row[4]:.6f}",  # Exchange rate
+                        f"{row[5]:.2f}",  # Gain/Loss
+                        row[6],  # Type
+                        row[7]   # Date
+                    )
+                    self.gains_tree.insert("", "end", values=formatted_row)
 
         except sqlite3.Error as e:
             messagebox.showerror("Error", f"Failed to load gains/losses: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def on_currency_select(self, event):
         """Handle currency selection"""

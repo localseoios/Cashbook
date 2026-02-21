@@ -414,7 +414,7 @@ class AccountManagementFrame(ttk.Frame):
 
     def delete_account(self):
         """Delete the selected account with cascade delete of transactions"""
-        import sqlite3
+        from utils.db_utils import get_db_connection
 
         # Get selected item
         selected = self.account_tree.selection()
@@ -428,11 +428,9 @@ class AccountManagementFrame(ttk.Frame):
 
         # Check how many transactions exist for this account
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (account_id,))
-            transaction_count = cursor.fetchone()[0]
-            conn.close()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (account_id,))
+                transaction_count = cursor.fetchone()[0]
         except Exception as e:
             messagebox.showerror("Error", f"Failed to check transactions: {str(e)}")
             return

@@ -648,18 +648,14 @@ class TransactionRulesFrame(ttk.Frame):
 
     def _update_rule_status(self, rule_id, status):
         """Update rule status in database"""
-        import sqlite3
+        from utils.db_utils import get_db_connection
 
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-
-        cursor.execute(
-            "UPDATE import_rules SET is_active = ? WHERE id = ?",
-            (status, rule_id)
-        )
-
-        conn.commit()
-        conn.close()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            cursor.execute(
+                "UPDATE import_rules SET is_active = ? WHERE id = ?",
+                (status, rule_id)
+            )
+            conn.commit()
 
     def show_rule_statistics(self):
         """Show detailed statistics for selected rule"""

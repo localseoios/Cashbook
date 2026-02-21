@@ -1,9 +1,10 @@
 import os
 import json
 import datetime
-import sqlite3
 import time
+from contextlib import contextmanager
 from abc import ABC, abstractmethod
+from utils.db_utils import get_db_connection
 from utils.performance_logger import logger
 
 
@@ -259,18 +260,17 @@ class TransactionReport(Report):
         super().__init__(db_path, report_name, description)
         self.transaction_manager = None
 
+    @contextmanager
     def _get_connection(self):
         """Get a database connection with proper settings"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            cursor.execute("PRAGMA busy_timeout = 10000")
-            cursor.execute("PRAGMA foreign_keys = ON")
+            with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
+                cursor.execute("PRAGMA busy_timeout = 10000")
+                cursor.execute("PRAGMA foreign_keys = ON")
 
-            logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
+                logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
 
-            return conn, cursor
+                yield conn, cursor
         except Exception as e:
             logger.log_error(e, context=f"_get_connection.{self.report_name}", db_path=self.db_path)
             raise
@@ -282,18 +282,17 @@ class FinancialReport(Report):
     def __init__(self, db_path, report_name, description=""):
         super().__init__(db_path, report_name, description)
 
+    @contextmanager
     def _get_connection(self):
         """Get a database connection with proper settings"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-            cursor.execute("PRAGMA busy_timeout = 10000")
-            cursor.execute("PRAGMA foreign_keys = ON")
+            with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
+                cursor.execute("PRAGMA busy_timeout = 10000")
+                cursor.execute("PRAGMA foreign_keys = ON")
 
-            logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
+                logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
 
-            return conn, cursor
+                yield conn, cursor
         except Exception as e:
             logger.log_error(e, context=f"_get_connection.{self.report_name}", db_path=self.db_path)
             raise

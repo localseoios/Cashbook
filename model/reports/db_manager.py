@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from typing import Optional, Generator
 import threading
 
+from utils.db_utils import get_db_connection
+
 
 class ReportDatabaseManager:
     """
@@ -51,33 +53,25 @@ class ReportDatabaseManager:
                 cursor = conn.cursor()
                 cursor.execute(...)
         """
-        conn = None
-        try:
-            conn = sqlite3.connect(self._db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
+        with get_db_connection(self._db_path, timeout=30, row_factory=True) as (conn, cursor):
+            try:
+                # Set pragmas for performance and reliability
+                cursor.execute("PRAGMA busy_timeout = 10000")
+                cursor.execute("PRAGMA foreign_keys = ON")
+                cursor.execute("PRAGMA journal_mode = WAL")  # Better concurrency
+                cursor.execute("PRAGMA cache_size = -2000")  # 2MB cache
 
-            # Set pragmas for performance and reliability
-            cursor = conn.cursor()
-            cursor.execute("PRAGMA busy_timeout = 10000")
-            cursor.execute("PRAGMA foreign_keys = ON")
-            cursor.execute("PRAGMA journal_mode = WAL")  # Better concurrency
-            cursor.execute("PRAGMA cache_size = -2000")  # 2MB cache
+                # Ensure GST view exists (only once per session)
+                if not self._view_created:
+                    self._ensure_gst_view(cursor)
+                    conn.commit()
+                    self._view_created = True
 
-            # Ensure GST view exists (only once per session)
-            if not self._view_created:
-                self._ensure_gst_view(cursor)
-                conn.commit()
-                self._view_created = True
+                yield conn
 
-            yield conn
-
-        except sqlite3.Error as e:
-            if conn:
+            except sqlite3.Error:
                 conn.rollback()
-            raise
-        finally:
-            if conn:
-                conn.close()
+                raise
 
     @contextmanager
     def get_cursor(self) -> Generator[sqlite3.Cursor, None, None]:

@@ -3,12 +3,12 @@ Smart Categorization Manager - Background categorization orchestrator
 Manages similarity detection, notification, and auto-apply without blocking UI
 """
 
-import sqlite3
 import threading
 from datetime import datetime
 from typing import Dict, List, Optional, Callable, Tuple
 from collections import defaultdict
 
+from utils.db_utils import get_db_connection
 from model.similarity_engine_optimized import OptimizedSimilarityEngine
 from model.rules_engine import RulesEngine
 from utils.performance_logger import logger as perf_logger
@@ -325,32 +325,28 @@ class SmartCategorizationManager:
             return []
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                # Build placeholders for IN clause
+                placeholders = ','.join('?' * len(transaction_ids))
 
-            # Build placeholders for IN clause
-            placeholders = ','.join('?' * len(transaction_ids))
+                query = f"""
+                    SELECT
+                        t.*,
+                        c.name as category_name
+                    FROM transactions t
+                    LEFT JOIN categories c ON t.category_id = c.id
+                    WHERE t.id IN ({placeholders})
+                    ORDER BY t.date DESC
+                """
 
-            query = f"""
-                SELECT
-                    t.*,
-                    c.name as category_name
-                FROM transactions t
-                LEFT JOIN categories c ON t.category_id = c.id
-                WHERE t.id IN ({placeholders})
-                ORDER BY t.date DESC
-            """
+                cursor.execute(query, transaction_ids)
+                rows = cursor.fetchall()
 
-            cursor.execute(query, transaction_ids)
-            rows = cursor.fetchall()
+                transactions = []
+                for row in rows:
+                    transactions.append(dict(row))
 
-            transactions = []
-            for row in rows:
-                transactions.append(dict(row))
-
-            conn.close()
-            return transactions
+                return transactions
 
         except Exception as e:
             perf_logger.log_error(e, context="_get_transactions_by_ids")
@@ -362,26 +358,23 @@ class SmartCategorizationManager:
             return 0
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Build placeholders
+                placeholders = ','.join('?' * len(transaction_ids))
 
-            # Build placeholders
-            placeholders = ','.join('?' * len(transaction_ids))
+                query = f"""
+                    UPDATE transactions
+                    SET category_id = ?
+                    WHERE id IN ({placeholders})
+                """
 
-            query = f"""
-                UPDATE transactions
-                SET category_id = ?
-                WHERE id IN ({placeholders})
-            """
+                params = [category_id] + transaction_ids
+                cursor.execute(query, params)
+                count = cursor.rowcount
 
-            params = [category_id] + transaction_ids
-            cursor.execute(query, params)
-            count = cursor.rowcount
+                conn.commit()
 
-            conn.commit()
-            conn.close()
-
-            return count
+                return count
 
         except Exception as e:
             perf_logger.log_error(e, context="_bulk_update_categories")

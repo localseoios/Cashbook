@@ -426,28 +426,22 @@ class AdvancedSearchDialog(ttk.Toplevel):
     def load_filter_options(self):
         """Load filter options from database"""
         try:
-            import sqlite3
-            conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
+            from utils.db_utils import get_db_connection
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                # Load accounts
+                cursor.execute("SELECT name FROM accounts ORDER BY name")
+                accounts = ["All Accounts"] + [row[0] for row in cursor.fetchall()]
+                self.account_combo['values'] = accounts
+                self.account_combo.set("All Accounts")
 
-            # Load accounts
-            cursor.execute("SELECT name FROM accounts ORDER BY name")
-            accounts = ["All Accounts"] + [row[0] for row in cursor.fetchall()]
-            self.account_combo['values'] = accounts
-            self.account_combo.set("All Accounts")
-
-            # Load categories
-            cursor.execute("SELECT name FROM categories ORDER BY name")
-            categories = ["All Categories"] + [row[0] for row in cursor.fetchall()]
-            self.category_combo['values'] = categories
-            self.category_combo.set("All Categories")
+                # Load categories
+                cursor.execute("SELECT name FROM categories ORDER BY name")
+                categories = ["All Categories"] + [row[0] for row in cursor.fetchall()]
+                self.category_combo['values'] = categories
+                self.category_combo.set("All Categories")
 
         except Exception as e:
             print(f"Error loading filter options: {e}")
-        finally:
-            if conn:
-                conn.close()
 
     def set_quick_date_range(self, days_back: int):
         """Set quick date range"""

@@ -61,6 +61,7 @@ from utils.font_manager import get_font_manager
 
 # Import activity logging
 from utils.activity_logger import log_user_login, log_user_logout, log_company_selection, log_system_startup
+from utils.db_utils import get_db_connection
 
 # Import database migration utility
 try:
@@ -487,38 +488,34 @@ class CashbookApp:
                 progress_dialog.update()
 
                 # Add company metadata
-                import sqlite3
-                conn = sqlite3.connect(company_db_path)
-                cursor = conn.cursor()
+                with get_db_connection(company_db_path) as (conn, cursor):
+                    # Update metadata with additional info
+                    if phone:
+                        cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                      ("company_phone", phone))
+                    if email:
+                        cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                      ("company_email", email))
+                    if trd_no:
+                        cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                      ("company_trd_no", trd_no))
+                    if description:
+                        cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                      ("company_description", description))
 
-                # Update metadata with additional info
-                if phone:
-                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                                  ("company_phone", phone))
-                if email:
-                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                                  ("company_email", email))
-                if trd_no:
-                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                                  ("company_trd_no", trd_no))
-                if description:
-                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
-                                  ("company_description", description))
+                    # Update progress
+                    progress_dialog.status_label.config(text="Setting up currency...")
+                    progress_dialog.update()
 
-                # Update progress
-                progress_dialog.status_label.config(text="Setting up currency...")
-                progress_dialog.update()
+                    # Set company currency
+                    try:
+                        from model.currency_manager import CurrencyService
+                        currency_service = CurrencyService()
+                        currency_service.set_company_currency(company_db_path, currency_code)
+                    except Exception as e:
+                        print(f"Warning: Failed to set company currency: {e}")
 
-                # Set company currency
-                try:
-                    from model.currency_manager import CurrencyService
-                    currency_service = CurrencyService()
-                    currency_service.set_company_currency(company_db_path, currency_code)
-                except Exception as e:
-                    print(f"Warning: Failed to set company currency: {e}")
-
-                conn.commit()
-                conn.close()
+                    conn.commit()
 
                 # Update progress
                 progress_dialog.status_label.config(text="Registering company...")

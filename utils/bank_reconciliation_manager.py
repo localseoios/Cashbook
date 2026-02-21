@@ -6,6 +6,7 @@ from model.bank_reconciliation import BankReconciliationSession
 from model.bank_statement_transaction import BankStatementTransaction
 from utils.transaction_matcher import TransactionMatcher
 from utils.bank_statement_importer import BankStatementImporter
+from utils.db_utils import get_db_connection
 
 
 class BankReconciliationManager:
@@ -236,41 +237,36 @@ class BankReconciliationManager:
     def _get_unreconciled_book_transactions(self, account_id, statement_date):
         """Get unreconciled book transactions for the account up to statement date"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT t.*, c.name as category_name
-                FROM transactions t
-                LEFT JOIN categories c ON t.category_id = c.id
-                WHERE t.account_id = ? 
-                AND t.date <= ? 
-                AND t.reconciled = 0
-                ORDER BY t.date DESC, t.amount DESC
-            ''', (account_id, statement_date))
-            
-            transactions = []
-            for row in cursor.fetchall():
-                transaction = {
-                    'id': row[0],
-                    'date': row[1],
-                    'amount': row[2],
-                    'description': row[3],
-                    'category_id': row[4],
-                    'account_id': row[5],
-                    'reconciled': row[6],
-                    'type': row[7],
-                    'category_name': row[15] if len(row) > 15 else None
-                }
-                transactions.append(transaction)
-            
-            return transactions
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    SELECT t.*, c.name as category_name
+                    FROM transactions t
+                    LEFT JOIN categories c ON t.category_id = c.id
+                    WHERE t.account_id = ?
+                    AND t.date <= ?
+                    AND t.reconciled = 0
+                    ORDER BY t.date DESC, t.amount DESC
+                ''', (account_id, statement_date))
+
+                transactions = []
+                for row in cursor.fetchall():
+                    transaction = {
+                        'id': row[0],
+                        'date': row[1],
+                        'amount': row[2],
+                        'description': row[3],
+                        'category_id': row[4],
+                        'account_id': row[5],
+                        'reconciled': row[6],
+                        'type': row[7],
+                        'category_name': row[15] if len(row) > 15 else None
+                    }
+                    transactions.append(transaction)
+
+                return transactions
+
         except sqlite3.Error as e:
             raise Exception(f"Error getting unreconciled book transactions: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def find_potential_matches(self, session_id, bank_transaction_id):
         """Find potential matches for a specific bank transaction"""
@@ -311,23 +307,18 @@ class BankReconciliationManager:
     def _add_match_notes(self, session_id, bank_transaction_id, notes):
         """Add notes to a match record"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                UPDATE reconciliation_matches 
-                SET notes = ?
-                WHERE reconciliation_session_id = ? 
-                AND bank_statement_transaction_id = ?
-            ''', (notes, session_id, bank_transaction_id))
-            
-            conn.commit()
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute('''
+                    UPDATE reconciliation_matches
+                    SET notes = ?
+                    WHERE reconciliation_session_id = ?
+                    AND bank_statement_transaction_id = ?
+                ''', (notes, session_id, bank_transaction_id))
+
+                conn.commit()
+
         except sqlite3.Error as e:
             raise Exception(f"Error adding match notes: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def remove_match(self, session_id, bank_transaction_id):
         """Remove a match between transactions"""
@@ -383,33 +374,28 @@ class BankReconciliationManager:
     def _unmark_reconciled_transactions(self, session_id):
         """Unmark all transactions that were reconciled in this session"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Get all matched book transaction IDs
-            cursor.execute('''
-                SELECT DISTINCT book_transaction_id 
-                FROM reconciliation_matches 
-                WHERE reconciliation_session_id = ?
-            ''', (session_id,))
-            
-            transaction_ids = [row[0] for row in cursor.fetchall()]
-            
-            # Unmark them as reconciled
-            for trans_id in transaction_ids:
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get all matched book transaction IDs
                 cursor.execute('''
-                    UPDATE transactions 
-                    SET reconciled = 0 
-                    WHERE id = ?
-                ''', (trans_id,))
-            
-            conn.commit()
-            
+                    SELECT DISTINCT book_transaction_id
+                    FROM reconciliation_matches
+                    WHERE reconciliation_session_id = ?
+                ''', (session_id,))
+
+                transaction_ids = [row[0] for row in cursor.fetchall()]
+
+                # Unmark them as reconciled
+                for trans_id in transaction_ids:
+                    cursor.execute('''
+                        UPDATE transactions
+                        SET reconciled = 0
+                        WHERE id = ?
+                    ''', (trans_id,))
+
+                conn.commit()
+
         except sqlite3.Error as e:
             raise Exception(f"Error unmarking reconciled transactions: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def get_reconciliation_report(self, session_id):
         """Generate a comprehensive reconciliation report"""

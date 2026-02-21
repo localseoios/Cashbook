@@ -3,6 +3,8 @@ import sqlite3
 from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 
+from utils.db_utils import get_db_connection
+
 
 class TransactionMatcher:
     """
@@ -31,48 +33,43 @@ class TransactionMatcher:
         Returns a list of potential matches with confidence scores
         """
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Get session details
-            cursor.execute('''
-                SELECT account_id, statement_date 
-                FROM bank_reconciliation_sessions 
-                WHERE id = ?
-            ''', (reconciliation_session_id,))
-            
-            session = cursor.fetchone()
-            if not session:
-                return []
-            
-            account_id, statement_date = session
-            
-            # Get candidate book transactions
-            candidates = self._get_candidate_transactions(
-                cursor, account_id, bank_transaction, statement_date
-            )
-            
-            # Score each candidate
-            matches = []
-            for candidate in candidates:
-                confidence = self._calculate_match_confidence(bank_transaction, candidate)
-                if confidence >= self.low_confidence_threshold:
-                    matches.append({
-                        'transaction': candidate,
-                        'confidence': confidence,
-                        'match_type': self._get_match_type(confidence)
-                    })
-            
-            # Sort by confidence (highest first)
-            matches.sort(key=lambda x: x['confidence'], reverse=True)
-            
-            return matches
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get session details
+                cursor.execute('''
+                    SELECT account_id, statement_date
+                    FROM bank_reconciliation_sessions
+                    WHERE id = ?
+                ''', (reconciliation_session_id,))
+
+                session = cursor.fetchone()
+                if not session:
+                    return []
+
+                account_id, statement_date = session
+
+                # Get candidate book transactions
+                candidates = self._get_candidate_transactions(
+                    cursor, account_id, bank_transaction, statement_date
+                )
+
+                # Score each candidate
+                matches = []
+                for candidate in candidates:
+                    confidence = self._calculate_match_confidence(bank_transaction, candidate)
+                    if confidence >= self.low_confidence_threshold:
+                        matches.append({
+                            'transaction': candidate,
+                            'confidence': confidence,
+                            'match_type': self._get_match_type(confidence)
+                        })
+
+                # Sort by confidence (highest first)
+                matches.sort(key=lambda x: x['confidence'], reverse=True)
+
+                return matches
+
         except sqlite3.Error as e:
             raise Exception(f"Error finding matches: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def _get_candidate_transactions(self, cursor, account_id, bank_transaction, statement_date):
         """Get candidate book transactions for matching"""
@@ -300,57 +297,54 @@ class TransactionMatcher:
             min_confidence = self.high_confidence_threshold
         
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Get unmatched bank statement transactions
-            cursor.execute('''
-                SELECT * FROM bank_statement_transactions 
-                WHERE reconciliation_session_id = ? AND match_status = 'unmatched'
-                ORDER BY date, amount
-            ''', (reconciliation_session_id,))
-            
-            unmatched_transactions = []
-            for row in cursor.fetchall():
-                transaction = {
-                    'id': row[0],
-                    'reconciliation_session_id': row[1],
-                    'date': row[2],
-                    'description': row[3],
-                    'amount': row[4],
-                    'reference': row[5],
-                    'transaction_type': row[6]
-                }
-                unmatched_transactions.append(transaction)
-            
-            matches_made = 0
-            
-            for bank_transaction in unmatched_transactions:
-                # Find potential matches
-                potential_matches = self.find_matches_for_bank_transaction(
-                    bank_transaction, reconciliation_session_id
-                )
-                
-                # Auto-match if we have a high-confidence match
-                if potential_matches and potential_matches[0]['confidence'] >= min_confidence:
-                    best_match = potential_matches[0]
-                    
-                    # Create the match
-                    success = self.create_match(
-                        reconciliation_session_id,
-                        bank_transaction['id'],
-                        best_match['transaction']['id'],
-                        best_match['match_type'],
-                        best_match['confidence'],
-                        'auto'
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get unmatched bank statement transactions
+                cursor.execute('''
+                    SELECT * FROM bank_statement_transactions
+                    WHERE reconciliation_session_id = ? AND match_status = 'unmatched'
+                    ORDER BY date, amount
+                ''', (reconciliation_session_id,))
+
+                unmatched_transactions = []
+                for row in cursor.fetchall():
+                    transaction = {
+                        'id': row[0],
+                        'reconciliation_session_id': row[1],
+                        'date': row[2],
+                        'description': row[3],
+                        'amount': row[4],
+                        'reference': row[5],
+                        'transaction_type': row[6]
+                    }
+                    unmatched_transactions.append(transaction)
+
+                matches_made = 0
+
+                for bank_transaction in unmatched_transactions:
+                    # Find potential matches
+                    potential_matches = self.find_matches_for_bank_transaction(
+                        bank_transaction, reconciliation_session_id
                     )
-                    
-                    if success:
-                        matches_made += 1
-            
-            conn.close()
-            return matches_made
-            
+
+                    # Auto-match if we have a high-confidence match
+                    if potential_matches and potential_matches[0]['confidence'] >= min_confidence:
+                        best_match = potential_matches[0]
+
+                        # Create the match
+                        success = self.create_match(
+                            reconciliation_session_id,
+                            bank_transaction['id'],
+                            best_match['transaction']['id'],
+                            best_match['match_type'],
+                            best_match['confidence'],
+                            'auto'
+                        )
+
+                        if success:
+                            matches_made += 1
+
+                return matches_made
+
         except sqlite3.Error as e:
             raise Exception(f"Error auto-matching transactions: {str(e)}")
 
@@ -358,148 +352,129 @@ class TransactionMatcher:
                     book_transaction_id, match_type, confidence, matched_by='manual'):
         """Create a match between bank statement and book transactions"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Enable foreign keys
-            cursor.execute("PRAGMA foreign_keys = ON")
-            
-            current_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            
-            # Insert match record
-            cursor.execute('''
-                INSERT INTO reconciliation_matches 
-                (reconciliation_session_id, bank_statement_transaction_id, book_transaction_id,
-                 match_type, match_confidence, match_date, matched_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', (reconciliation_session_id, bank_transaction_id, book_transaction_id,
-                  match_type, confidence, current_date, matched_by))
-            
-            # Update bank statement transaction
-            cursor.execute('''
-                UPDATE bank_statement_transactions 
-                SET matched_transaction_id = ?, match_confidence = ?, match_status = 'matched'
-                WHERE id = ?
-            ''', (book_transaction_id, confidence, bank_transaction_id))
-            
-            # Mark book transaction as reconciled
-            cursor.execute('''
-                UPDATE transactions 
-                SET reconciled = 1 
-                WHERE id = ?
-            ''', (book_transaction_id,))
-            
-            conn.commit()
-            return True
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Enable foreign keys
+                cursor.execute("PRAGMA foreign_keys = ON")
+
+                current_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+                # Insert match record
+                cursor.execute('''
+                    INSERT INTO reconciliation_matches
+                    (reconciliation_session_id, bank_statement_transaction_id, book_transaction_id,
+                     match_type, match_confidence, match_date, matched_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                ''', (reconciliation_session_id, bank_transaction_id, book_transaction_id,
+                      match_type, confidence, current_date, matched_by))
+
+                # Update bank statement transaction
+                cursor.execute('''
+                    UPDATE bank_statement_transactions
+                    SET matched_transaction_id = ?, match_confidence = ?, match_status = 'matched'
+                    WHERE id = ?
+                ''', (book_transaction_id, confidence, bank_transaction_id))
+
+                # Mark book transaction as reconciled
+                cursor.execute('''
+                    UPDATE transactions
+                    SET reconciled = 1
+                    WHERE id = ?
+                ''', (book_transaction_id,))
+
+                conn.commit()
+                return True
+
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             raise Exception(f"Error creating match: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def remove_match(self, reconciliation_session_id, bank_transaction_id):
         """Remove a match between transactions"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-            
-            # Get the matched book transaction ID
-            cursor.execute('''
-                SELECT matched_transaction_id 
-                FROM bank_statement_transactions 
-                WHERE id = ?
-            ''', (bank_transaction_id,))
-            
-            result = cursor.fetchone()
-            if not result or not result[0]:
-                return False
-            
-            book_transaction_id = result[0]
-            
-            # Remove match record
-            cursor.execute('''
-                DELETE FROM reconciliation_matches 
-                WHERE reconciliation_session_id = ? 
-                AND bank_statement_transaction_id = ?
-            ''', (reconciliation_session_id, bank_transaction_id))
-            
-            # Update bank statement transaction
-            cursor.execute('''
-                UPDATE bank_statement_transactions 
-                SET matched_transaction_id = NULL, match_confidence = 0.0, match_status = 'unmatched'
-                WHERE id = ?
-            ''', (bank_transaction_id,))
-            
-            # Mark book transaction as unreconciled
-            cursor.execute('''
-                UPDATE transactions 
-                SET reconciled = 0 
-                WHERE id = ?
-            ''', (book_transaction_id,))
-            
-            conn.commit()
-            return True
-            
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get the matched book transaction ID
+                cursor.execute('''
+                    SELECT matched_transaction_id
+                    FROM bank_statement_transactions
+                    WHERE id = ?
+                ''', (bank_transaction_id,))
+
+                result = cursor.fetchone()
+                if not result or not result[0]:
+                    return False
+
+                book_transaction_id = result[0]
+
+                # Remove match record
+                cursor.execute('''
+                    DELETE FROM reconciliation_matches
+                    WHERE reconciliation_session_id = ?
+                    AND bank_statement_transaction_id = ?
+                ''', (reconciliation_session_id, bank_transaction_id))
+
+                # Update bank statement transaction
+                cursor.execute('''
+                    UPDATE bank_statement_transactions
+                    SET matched_transaction_id = NULL, match_confidence = 0.0, match_status = 'unmatched'
+                    WHERE id = ?
+                ''', (bank_transaction_id,))
+
+                # Mark book transaction as unreconciled
+                cursor.execute('''
+                    UPDATE transactions
+                    SET reconciled = 0
+                    WHERE id = ?
+                ''', (book_transaction_id,))
+
+                conn.commit()
+                return True
+
         except sqlite3.Error as e:
-            if conn:
-                conn.rollback()
             raise Exception(f"Error removing match: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
 
     def get_match_statistics(self, reconciliation_session_id):
         """Get matching statistics for a reconciliation session"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                # Get overall statistics
+                cursor.execute('''
+                    SELECT
+                        COUNT(*) as total_bank_transactions,
+                        COUNT(CASE WHEN match_status = 'matched' THEN 1 END) as matched_transactions,
+                        COUNT(CASE WHEN match_status = 'unmatched' THEN 1 END) as unmatched_transactions,
+                        AVG(CASE WHEN match_status = 'matched' THEN match_confidence END) as avg_confidence
+                    FROM bank_statement_transactions
+                    WHERE reconciliation_session_id = ?
+                ''', (reconciliation_session_id,))
 
-            # Get overall statistics
-            cursor.execute('''
-                SELECT
-                    COUNT(*) as total_bank_transactions,
-                    COUNT(CASE WHEN match_status = 'matched' THEN 1 END) as matched_transactions,
-                    COUNT(CASE WHEN match_status = 'unmatched' THEN 1 END) as unmatched_transactions,
-                    AVG(CASE WHEN match_status = 'matched' THEN match_confidence END) as avg_confidence
-                FROM bank_statement_transactions
-                WHERE reconciliation_session_id = ?
-            ''', (reconciliation_session_id,))
+                stats = cursor.fetchone()
 
-            stats = cursor.fetchone()
+                # Get match type breakdown
+                cursor.execute('''
+                    SELECT
+                        match_type,
+                        COUNT(*) as count,
+                        AVG(match_confidence) as avg_confidence
+                    FROM reconciliation_matches
+                    WHERE reconciliation_session_id = ?
+                    GROUP BY match_type
+                    ORDER BY avg_confidence DESC
+                ''', (reconciliation_session_id,))
 
-            # Get match type breakdown
-            cursor.execute('''
-                SELECT
-                    match_type,
-                    COUNT(*) as count,
-                    AVG(match_confidence) as avg_confidence
-                FROM reconciliation_matches
-                WHERE reconciliation_session_id = ?
-                GROUP BY match_type
-                ORDER BY avg_confidence DESC
-            ''', (reconciliation_session_id,))
+                match_types = []
+                for row in cursor.fetchall():
+                    match_types.append({
+                        'type': row[0],
+                        'count': row[1],
+                        'avg_confidence': row[2]
+                    })
 
-            match_types = []
-            for row in cursor.fetchall():
-                match_types.append({
-                    'type': row[0],
-                    'count': row[1],
-                    'avg_confidence': row[2]
-                })
-
-            return {
-                'total_bank_transactions': stats[0] if stats else 0,
-                'matched_transactions': stats[1] if stats else 0,
-                'unmatched_transactions': stats[2] if stats else 0,
-                'avg_confidence': stats[3] if stats else 0.0,
-                'match_types': match_types
-            }
+                return {
+                    'total_bank_transactions': stats[0] if stats else 0,
+                    'matched_transactions': stats[1] if stats else 0,
+                    'unmatched_transactions': stats[2] if stats else 0,
+                    'avg_confidence': stats[3] if stats else 0.0,
+                    'match_types': match_types
+                }
 
         except sqlite3.Error as e:
             raise Exception(f"Error getting match statistics: {str(e)}")
-        finally:
-            if conn:
-                conn.close()

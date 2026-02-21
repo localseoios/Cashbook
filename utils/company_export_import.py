@@ -14,6 +14,8 @@ from datetime import datetime
 from typing import Dict, List, Any, Optional
 from version_info import VersionInfo
 
+from utils.db_utils import get_db_connection
+
 
 class CompanyExportImport:
     """
@@ -82,29 +84,25 @@ class CompanyExportImport:
                 # Export all table data
                 all_data = {}
                 total_records = 0
-                
-                conn = sqlite3.connect(self.db_path, timeout=30)
-                conn.row_factory = sqlite3.Row  # Enable column access by name
-                
-                for table_name in self.COMPANY_TABLES:
-                    table_data = self._export_table(conn, table_name)
-                    if table_data is not None:
-                        all_data[table_name] = table_data
-                        record_count = len(table_data)
-                        total_records += record_count
-                        
-                        export_metadata['table_info'][table_name] = {
-                            'record_count': record_count,
-                            'exported': True
-                        }
-                    else:
-                        export_metadata['table_info'][table_name] = {
-                            'record_count': 0,
-                            'exported': False,
-                            'reason': 'Table does not exist'
-                        }
-                
-                conn.close()
+
+                with get_db_connection(self.db_path, row_factory=True) as (conn, _cursor):
+                    for table_name in self.COMPANY_TABLES:
+                        table_data = self._export_table(conn, table_name)
+                        if table_data is not None:
+                            all_data[table_name] = table_data
+                            record_count = len(table_data)
+                            total_records += record_count
+
+                            export_metadata['table_info'][table_name] = {
+                                'record_count': record_count,
+                                'exported': True
+                            }
+                        else:
+                            export_metadata['table_info'][table_name] = {
+                                'record_count': 0,
+                                'exported': False,
+                                'reason': 'Table does not exist'
+                            }
                 
                 # Update metadata
                 export_metadata['total_tables'] = len([t for t in export_metadata['table_info'].values() if t['exported']])
@@ -314,39 +312,36 @@ For support, contact your system administrator.
             'table_results': {}
         }
 
-        conn = sqlite3.connect(db_path, timeout=30)
-        conn.execute("PRAGMA foreign_keys = OFF")  # Disable during import
-
         try:
-            # Import data in dependency order to handle foreign keys
-            import_order = self._get_import_order()
+            with get_db_connection(db_path) as (conn, cursor):
+                conn.execute("PRAGMA foreign_keys = OFF")  # Disable during import
 
-            for table_name in import_order:
-                if table_name in company_data and company_data[table_name]:
-                    result = self._import_table_data(conn, table_name, company_data[table_name])
-                    import_results['table_results'][table_name] = result
+                # Import data in dependency order to handle foreign keys
+                import_order = self._get_import_order()
 
-                    if result['success']:
-                        import_results['total_imported'] += result['records_imported']
-                        import_results['tables_imported'] += 1
+                for table_name in import_order:
+                    if table_name in company_data and company_data[table_name]:
+                        result = self._import_table_data(conn, table_name, company_data[table_name])
+                        import_results['table_results'][table_name] = result
+
+                        if result['success']:
+                            import_results['total_imported'] += result['records_imported']
+                            import_results['tables_imported'] += 1
+                        else:
+                            import_results['tables_skipped'] += 1
+                            import_results['errors'].append(f"{table_name}: {result['error']}")
                     else:
-                        import_results['tables_skipped'] += 1
-                        import_results['errors'].append(f"{table_name}: {result['error']}")
-                else:
-                    import_results['table_results'][table_name] = {
-                        'success': True,
-                        'records_imported': 0,
-                        'message': 'No data to import'
-                    }
+                        import_results['table_results'][table_name] = {
+                            'success': True,
+                            'records_imported': 0,
+                            'message': 'No data to import'
+                        }
 
-            conn.execute("PRAGMA foreign_keys = ON")  # Re-enable foreign keys
-            conn.commit()
+                conn.execute("PRAGMA foreign_keys = ON")  # Re-enable foreign keys
+                conn.commit()
 
         except Exception as e:
-            conn.rollback()
             import_results['errors'].append(f"Import failed: {str(e)}")
-        finally:
-            conn.close()
 
         return import_results
 

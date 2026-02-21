@@ -3,11 +3,11 @@ Intelligent QIF Parser that analyzes file structure and learns patterns
 """
 
 import re
-import sqlite3
 import json
 from datetime import datetime
 from typing import Dict, List, Tuple, Optional, Any
 from collections import defaultdict, Counter
+from utils.db_utils import get_db_connection
 
 
 class QIFPatternAnalyzer:
@@ -192,94 +192,84 @@ class QIFPatternLearner:
 
     def _init_database(self):
         """Initialize pattern learning database"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS qif_patterns (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                pattern_hash TEXT UNIQUE,
-                field_mapping TEXT,
-                transaction_type_field TEXT,
-                success_count INTEGER DEFAULT 1,
-                last_used TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                file_signature TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        
-        conn.commit()
-        conn.close()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS qif_patterns (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    pattern_hash TEXT UNIQUE,
+                    field_mapping TEXT,
+                    transaction_type_field TEXT,
+                    success_count INTEGER DEFAULT 1,
+                    last_used TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    file_signature TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+
+            conn.commit()
 
     def save_pattern(self, analysis: Dict, field_mapping: Dict):
         """Save a successful parsing pattern"""
         pattern_hash = self._generate_pattern_hash(analysis)
         
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            INSERT OR REPLACE INTO qif_patterns 
-            (pattern_hash, field_mapping, transaction_type_field, success_count, last_used, file_signature)
-            VALUES (?, ?, ?, 
-                    COALESCE((SELECT success_count + 1 FROM qif_patterns WHERE pattern_hash = ?), 1),
-                    ?, ?)
-        ''', (
-            pattern_hash,
-            json.dumps(field_mapping),
-            field_mapping.get('transaction_type_field', ''),
-            pattern_hash,
-            datetime.now().isoformat(),
-            self._generate_file_signature(analysis)
-        ))
-        
-        conn.commit()
-        conn.close()
+        with get_db_connection(self.db_path) as (conn, cursor):
+            cursor.execute('''
+                INSERT OR REPLACE INTO qif_patterns
+                (pattern_hash, field_mapping, transaction_type_field, success_count, last_used, file_signature)
+                VALUES (?, ?, ?,
+                        COALESCE((SELECT success_count + 1 FROM qif_patterns WHERE pattern_hash = ?), 1),
+                        ?, ?)
+            ''', (
+                pattern_hash,
+                json.dumps(field_mapping),
+                field_mapping.get('transaction_type_field', ''),
+                pattern_hash,
+                datetime.now().isoformat(),
+                self._generate_file_signature(analysis)
+            ))
+
+            conn.commit()
 
     def find_matching_pattern(self, analysis: Dict) -> Optional[Dict]:
         """Find a matching learned pattern"""
         file_signature = self._generate_file_signature(analysis)
         
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        # First try exact file signature match
-        cursor.execute('''
-            SELECT field_mapping, transaction_type_field 
-            FROM qif_patterns 
-            WHERE file_signature = ?
-            ORDER BY success_count DESC, last_used DESC
-            LIMIT 1
-        ''', (file_signature,))
-        
-        result = cursor.fetchone()
-        if result:
-            conn.close()
-            return {
-                'field_mapping': json.loads(result[0]),
-                'transaction_type_field': result[1]
-            }
-        
-        # Try similar patterns based on field usage
-        pattern_hash = self._generate_pattern_hash(analysis)
-        cursor.execute('''
-            SELECT field_mapping, transaction_type_field 
-            FROM qif_patterns 
-            WHERE pattern_hash = ?
-            ORDER BY success_count DESC, last_used DESC
-            LIMIT 1
-        ''', (pattern_hash,))
-        
-        result = cursor.fetchone()
-        conn.close()
-        
-        if result:
-            return {
-                'field_mapping': json.loads(result[0]),
-                'transaction_type_field': result[1]
-            }
-        
-        return None
+        with get_db_connection(self.db_path) as (conn, cursor):
+            # First try exact file signature match
+            cursor.execute('''
+                SELECT field_mapping, transaction_type_field
+                FROM qif_patterns
+                WHERE file_signature = ?
+                ORDER BY success_count DESC, last_used DESC
+                LIMIT 1
+            ''', (file_signature,))
+
+            result = cursor.fetchone()
+            if result:
+                return {
+                    'field_mapping': json.loads(result[0]),
+                    'transaction_type_field': result[1]
+                }
+
+            # Try similar patterns based on field usage
+            pattern_hash = self._generate_pattern_hash(analysis)
+            cursor.execute('''
+                SELECT field_mapping, transaction_type_field
+                FROM qif_patterns
+                WHERE pattern_hash = ?
+                ORDER BY success_count DESC, last_used DESC
+                LIMIT 1
+            ''', (pattern_hash,))
+
+            result = cursor.fetchone()
+
+            if result:
+                return {
+                    'field_mapping': json.loads(result[0]),
+                    'transaction_type_field': result[1]
+                }
+
+            return None
 
     def _generate_pattern_hash(self, analysis: Dict) -> str:
         """Generate a hash representing the field usage pattern"""

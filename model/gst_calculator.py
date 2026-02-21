@@ -3,9 +3,10 @@ GST Calculator - New Zealand GST-inclusive calculation engine
 Formula: GST = Amount × (GST_Rate / (100 + GST_Rate))
 For 15% GST: GST = Amount × (15/115) = Amount × 3/23
 """
-import sqlite3
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, List, Optional
+
+from utils.db_utils import get_db_connection
 
 
 class GSTCalculator:
@@ -112,11 +113,7 @@ class GSTCalculator:
         Returns:
             Dictionary with transaction details and GST calculation, or None if not found
         """
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
             cursor.execute("""
                 SELECT
                     t.id, t.amount, t.type, t.date, t.description,
@@ -147,10 +144,6 @@ class GSTCalculator:
 
             return result
 
-        finally:
-            if conn:
-                conn.close()
-
     def calculate_split_transaction_gst(self, split_transaction_id: int) -> List[Dict]:
         """
         Calculate GST for each line of a split transaction
@@ -161,11 +154,7 @@ class GSTCalculator:
         Returns:
             List of dictionaries with GST calculations for each line
         """
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
             # Get split lines with category GST percentages
             cursor.execute("""
                 SELECT
@@ -194,10 +183,6 @@ class GSTCalculator:
 
             return results
 
-        finally:
-            if conn:
-                conn.close()
-
     def calculate_period_summary(self, date_from: str, date_to: str,
                                 account_id: Optional[int] = None) -> Dict:
         """
@@ -211,11 +196,7 @@ class GSTCalculator:
         Returns:
             Dictionary with period summary including income/expense GST totals
         """
-        try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
             # Build query
             query = """
                 SELECT * FROM v_transaction_gst
@@ -297,10 +278,6 @@ class GSTCalculator:
                 'by_gst_rate': list(by_rate.values()),
                 'transaction_details': transaction_details
             }
-
-        finally:
-            if conn:
-                conn.close()
 
 
 # Test function
