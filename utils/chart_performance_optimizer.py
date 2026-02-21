@@ -3,8 +3,8 @@ Chart and Report Performance Optimizer
 Adds missing indexes and provides optimized chart generation
 """
 
-import sqlite3
 import time
+from utils.db_utils import get_db_connection
 from utils.performance_logger import logger
 
 
@@ -72,55 +72,50 @@ class ChartPerformanceOptimizer:
         failed_count = 0
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                for index_def in indexes_to_create:
+                    try:
+                        cursor.execute(f"""
+                            SELECT name FROM sqlite_master
+                            WHERE type='index' AND name='{index_def['name']}'
+                        """)
 
-            for index_def in indexes_to_create:
-                try:
-                    # Check if index exists
-                    cursor.execute(f"""
-                        SELECT name FROM sqlite_master
-                        WHERE type='index' AND name='{index_def['name']}'
-                    """)
+                        if cursor.fetchone():
+                            logger.db_logger.debug(f"Chart index already exists: {index_def['name']}")
+                            continue
 
-                    if cursor.fetchone():
-                        logger.db_logger.debug(f"Chart index already exists: {index_def['name']}")
-                        continue
+                        create_sql = f"""
+                            CREATE INDEX IF NOT EXISTS {index_def['name']}
+                            ON {index_def['table']} {index_def['columns']}
+                        """
 
-                    # Create index
-                    create_sql = f"""
-                        CREATE INDEX IF NOT EXISTS {index_def['name']}
-                        ON {index_def['table']} {index_def['columns']}
-                    """
+                        logger.db_logger.info(f"Creating chart index: {index_def['name']} - {index_def['reason']}")
+                        start_time = time.time()
 
-                    logger.db_logger.info(f"Creating chart index: {index_def['name']} - {index_def['reason']}")
-                    start_time = time.time()
+                        cursor.execute(create_sql)
 
-                    cursor.execute(create_sql)
+                        duration = time.time() - start_time
+                        logger.performance_logger.info(
+                            f"Index {index_def['name']} created in {duration:.2f}s"
+                        )
 
-                    duration = time.time() - start_time
-                    logger.performance_logger.info(
-                        f"Index {index_def['name']} created in {duration:.2f}s"
-                    )
+                        created_count += 1
 
-                    created_count += 1
+                    except Exception as e:
+                        logger.error_logger.error(f"Failed to create index {index_def['name']}: {e}")
+                        failed_count += 1
 
-                except sqlite3.Error as e:
-                    logger.error_logger.error(f"Failed to create index {index_def['name']}: {e}")
-                    failed_count += 1
+                conn.commit()
 
-            conn.commit()
+                logger.db_logger.info("Running ANALYZE to update query planner statistics...")
+                cursor.execute("ANALYZE")
+                conn.commit()
 
-            # Run ANALYZE to update query planner statistics
-            logger.db_logger.info("Running ANALYZE to update query planner statistics...")
-            cursor.execute("ANALYZE")
-            conn.commit()
+                logger.performance_logger.info(
+                    f"Chart indexes complete: {created_count} created, {failed_count} failed"
+                )
 
-            logger.performance_logger.info(
-                f"Chart indexes complete: {created_count} created, {failed_count} failed"
-            )
-
-            self._indexes_initialized = True
+                self._indexes_initialized = True
 
             return {
                 'success': failed_count == 0,
@@ -136,9 +131,6 @@ class ChartPerformanceOptimizer:
                 'created': created_count,
                 'failed': failed_count
             }
-        finally:
-            if conn:
-                conn.close()
 
     def optimize_chart_query(self, query, params):
         """
@@ -154,31 +146,25 @@ class ChartPerformanceOptimizer:
         start_time = time.time()
 
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
+            with get_db_connection(self.db_path) as (conn, cursor):
+                logger.db_logger.debug(f"Chart query: {query[:100]}...")
 
-            # Log the query
-            logger.db_logger.debug(f"Chart query: {query[:100]}...")
+                cursor.execute(query, params)
+                results = cursor.fetchall()
 
-            # Execute query
-            cursor.execute(query, params)
-            results = cursor.fetchall()
+                duration = time.time() - start_time
 
-            duration = time.time() - start_time
-
-            # Log performance
-            logger.performance_logger.info(
-                f"Chart query executed: {duration:.3f}s | {len(results)} rows"
-            )
-
-            # Warn if query is slow
-            if duration > 1.0:
-                logger.performance_logger.warning(
-                    f"Slow chart query detected: {duration:.2f}s | "
-                    f"Query: {query[:100]}..."
+                logger.performance_logger.info(
+                    f"Chart query executed: {duration:.3f}s | {len(results)} rows"
                 )
 
-            return results
+                if duration > 1.0:
+                    logger.performance_logger.warning(
+                        f"Slow chart query detected: {duration:.2f}s | "
+                        f"Query: {query[:100]}..."
+                    )
+
+                return results
 
         except Exception as e:
             duration = time.time() - start_time
@@ -189,28 +175,16 @@ class ChartPerformanceOptimizer:
                 duration=duration
             )
             raise
-        finally:
-            if conn:
-                conn.close()
 
     def get_transaction_count_estimate(self):
         """Get quick estimate of transaction count"""
         try:
-            conn = sqlite3.connect(self.db_path, timeout=30)
-            cursor = conn.cursor()
-
-            # Use COUNT(*) with LIMIT for estimate
-            cursor.execute("SELECT COUNT(*) FROM transactions")
-            count = cursor.fetchone()[0]
-
-            return count
-
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute("SELECT COUNT(*) FROM transactions")
+                return cursor.fetchone()[0]
         except Exception as e:
             logger.log_error(e, context="get_transaction_count_estimate")
             return 0
-        finally:
-            if conn:
-                conn.close()
 
     def suggest_query_optimization(self, query):
         """
