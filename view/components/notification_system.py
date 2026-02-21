@@ -219,6 +219,7 @@ class NotificationPanel:
         self.panel_window.withdraw()
         self.panel_window.overrideredirect(True)
         self.panel_window.attributes('-topmost', True)
+        self.panel_window.minsize(320, 200)
 
         main_frame = ttk.Frame(self.panel_window, relief="solid", borderwidth=1)
         main_frame.pack(fill="both", expand=True)
@@ -248,7 +249,7 @@ class NotificationPanel:
         list_frame = ttk.Frame(main_frame)
         list_frame.pack(fill="both", expand=True)
 
-        canvas = tk.Canvas(list_frame, width=400, height=300, highlightthickness=0)
+        canvas = tk.Canvas(list_frame, highlightthickness=0)
         scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=canvas.yview)
         scrollable_frame = ttk.Frame(canvas)
 
@@ -282,7 +283,7 @@ class NotificationPanel:
         self.panel_window.deiconify()
         self.panel_visible = True
 
-        self.panel_window.bind("<FocusOut>", lambda e: self.hide_panel())
+        self.panel_window.bind("<FocusOut>", self._on_focus_out)
 
     def _create_notification_widget(self, parent, notification: NotificationItem):
         notif_frame = ttk.Frame(parent, relief="flat")
@@ -332,6 +333,40 @@ class NotificationPanel:
         dismiss_btn.pack(side="right")
 
         ttk.Separator(notif_frame, orient="horizontal").pack(fill="x")
+
+    def _on_focus_out(self, event):
+        """Handle FocusOut with a delay to allow child widget clicks to register first.
+
+        A plain FocusOut handler fires before the child Button's click event is
+        processed, so clicking a button inside the panel would close the panel
+        before the action runs.  We schedule the actual hide after 200 ms and
+        cancel it if focus has moved to a widget that is still a descendant of
+        the panel window.
+        """
+        def _delayed_hide():
+            try:
+                if not self.panel_window or not self.panel_window.winfo_exists():
+                    return
+                focused = self.panel_window.focus_get()
+                # If focus is still inside the panel window, do not hide
+                if focused is not None:
+                    focused_widget = focused
+                    while focused_widget is not None:
+                        if focused_widget == self.panel_window:
+                            return  # Focus stayed inside — keep panel open
+                        try:
+                            focused_widget = focused_widget.master
+                        except Exception:
+                            break
+                self.hide_panel()
+            except Exception:
+                pass
+
+        try:
+            if self.panel_window and self.panel_window.winfo_exists():
+                self.panel_window.after(200, _delayed_hide)
+        except Exception:
+            pass
 
     def _position_panel(self, anchor_widget):
         try:

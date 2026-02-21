@@ -69,15 +69,16 @@ class SimpleSplitDialog:
         self.dialog.grab_set()
         self.dialog.configure(bg='#f8f9fa')
 
-        # Center the dialog — cap size to screen bounds
+        # Set minimum size; let window manager size the dialog appropriately
+        self.dialog.minsize(900, 700)
+
+        # Center the dialog — position only, no fixed size
         self.dialog.update_idletasks()
         screen_w = self.dialog.winfo_screenwidth()
         screen_h = self.dialog.winfo_screenheight()
-        width = min(1050, screen_w - 100)
-        height = min(900, screen_h - 100)
-        x = (screen_w // 2) - (width // 2)
-        y = (screen_h // 2) - (height // 2)
-        self.dialog.geometry(f"{width}x{height}+{x}+{y}")
+        x = (screen_w // 2) - (min(1050, screen_w - 100) // 2)
+        y = (screen_h // 2) - (min(900, screen_h - 100) // 2)
+        self.dialog.geometry(f"+{x}+{y}")
 
         # Main container with better padding
         main_frame = ttk.Frame(self.dialog, padding=20)
@@ -259,17 +260,6 @@ class SimpleSplitDialog:
         row_count = len(self.tree.get_children())
         tag = 'evenrow' if row_count % 2 == 0 else 'oddrow'
         return self.tree.insert("", "end", values=values, tags=(tag,))
-
-        # Add keyboard shortcuts and UX improvements
-        self._setup_keyboard_shortcuts()
-        self._setup_tooltips()
-
-        # Add initial line if we have transaction data
-        if self.transaction_data:
-            self.add_initial_line()
-
-        # Initial totals calculation
-        self.update_totals()
 
     def load_data(self):
         """Load categories and accounts with enhanced organization"""
@@ -595,13 +585,12 @@ class SimpleSplitDialog:
         # Professional styling
         line_dialog.configure(bg='#ffffff')
 
-        # Center the dialog with increased size for better visibility
+        # Set minimum size; position at screen center without fixing exact size
+        line_dialog.minsize(500, 420)
         line_dialog.update_idletasks()
-        width = 600
-        height = 500
-        x = (line_dialog.winfo_screenwidth() // 2) - (width // 2)
-        y = (line_dialog.winfo_screenheight() // 2) - (height // 2)
-        line_dialog.geometry(f"{width}x{height}+{x}+{y}")
+        x = (line_dialog.winfo_screenwidth() // 2) - (550 // 2)
+        y = (line_dialog.winfo_screenheight() // 2) - (460 // 2)
+        line_dialog.geometry(f"+{x}+{y}")
 
         # Variables
         category_var = tk.StringVar()
@@ -844,13 +833,12 @@ class SimpleSplitDialog:
         line_dialog.transient(self.dialog)
         line_dialog.grab_set()
 
-        # Center the dialog with increased height
+        # Set minimum size; position at screen center without fixing exact size
+        line_dialog.minsize(450, 380)
         line_dialog.update_idletasks()
-        width = 520
-        height = 480
-        x = (line_dialog.winfo_screenwidth() // 2) - (width // 2)
-        y = (line_dialog.winfo_screenheight() // 2) - (height // 2)
-        line_dialog.geometry(f"{width}x{height}+{x}+{y}")
+        x = (line_dialog.winfo_screenwidth() // 2) - (500 // 2)
+        y = (line_dialog.winfo_screenheight() // 2) - (430 // 2)
+        line_dialog.geometry(f"+{x}+{y}")
 
         # Variables with current values
         category_var = tk.StringVar(value=values[0])
@@ -1185,13 +1173,12 @@ class SimpleSplitDialog:
         cat_dialog.grab_set()
         cat_dialog.resizable(False, False)
 
-        # Center the dialog with increased height for GST field
+        # Set minimum size; position at screen center without fixing exact size
+        cat_dialog.minsize(450, 300)
         cat_dialog.update_idletasks()
-        width = 550
-        height = 380
-        x = (cat_dialog.winfo_screenwidth() // 2) - (width // 2)
-        y = (cat_dialog.winfo_screenheight() // 2) - (height // 2)
-        cat_dialog.geometry(f"{width}x{height}+{x}+{y}")
+        x = (cat_dialog.winfo_screenwidth() // 2) - (500 // 2)
+        y = (cat_dialog.winfo_screenheight() // 2) - (340 // 2)
+        cat_dialog.geometry(f"+{x}+{y}")
 
         # Main frame with padding
         main_frame = ttk.Frame(cat_dialog, padding=30)
@@ -1552,15 +1539,15 @@ class SimpleSplitDialog:
         """Show help dialog with user guidance"""
         help_dialog = tk.Toplevel(self.dialog)
         help_dialog.title("Split Transaction Help")
-        help_dialog.geometry("600x500")
         help_dialog.transient(self.dialog)
         help_dialog.grab_set()
 
-        # Center the dialog
+        # Set minimum size; position at screen center without fixing exact size
+        help_dialog.minsize(500, 400)
         help_dialog.update_idletasks()
-        x = (help_dialog.winfo_screenwidth() // 2) - (600 // 2)
-        y = (help_dialog.winfo_screenheight() // 2) - (500 // 2)
-        help_dialog.geometry(f"600x500+{x}+{y}")
+        x = (help_dialog.winfo_screenwidth() // 2) - (560 // 2)
+        y = (help_dialog.winfo_screenheight() // 2) - (460 // 2)
+        help_dialog.geometry(f"+{x}+{y}")
 
         # Create scrollable text widget
         main_frame = ttk.Frame(help_dialog, padding=20)

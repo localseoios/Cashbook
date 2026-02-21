@@ -49,19 +49,25 @@ class ImprovedTransactionDialog:
 
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title(title)
-        self.dialog.geometry("650x700")  # Increased height to show all content
         self.dialog.resizable(True, True)  # Allow resizing
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
 
-        # Set minimum size
-        self.dialog.minsize(600, 650)
+        # Set minimum size; let the window manager size appropriately
+        self.dialog.minsize(550, 600)
 
-        # Center the dialog
+        # Center the dialog on the parent window using parent dimensions
         self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (650 // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (700 // 2)
-        self.dialog.geometry(f"650x700+{x}+{y}")
+        parent_x = self.parent.winfo_rootx()
+        parent_y = self.parent.winfo_rooty()
+        parent_w = self.parent.winfo_width()
+        parent_h = self.parent.winfo_height()
+        # Use 65% of parent width/height as initial size, clamped to minsize
+        dialog_w = max(550, int(parent_w * 0.65))
+        dialog_h = max(600, int(parent_h * 0.75))
+        x = parent_x + (parent_w - dialog_w) // 2
+        y = parent_y + (parent_h - dialog_h) // 2
+        self.dialog.geometry(f"+{x}+{y}")
         
         # Main frame with less padding to fit more content
         main_frame = ttk.Frame(self.dialog, padding=20)

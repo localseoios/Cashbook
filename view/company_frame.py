@@ -1700,6 +1700,11 @@ class CompanyFrame(ResponsiveFrame):
         self.tree.tag_configure("categorized")
         self.tree.tag_configure("uncategorized", font=("TkDefaultFont", 9, "italic"))
 
+        # Neutral transaction styling — standard colors, no special background
+        self.tree.tag_configure("neutral", background="", foreground="")
+        self.tree.tag_configure("neutral_alt", background="", foreground="")
+        self.tree.tag_configure("neutral_split", background="#e6f0ff", foreground="#0047AB")
+
         # Split transaction styling - use background highlight for visibility
         # Create specific split tags that combine with income/expense styling
         self.tree.tag_configure("split", background="#e6f0ff", foreground="#0047AB")  # Light blue bg, cobalt blue text
