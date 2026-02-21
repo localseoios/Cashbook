@@ -6,6 +6,7 @@ from tkinter import messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import DANGER, INFO, PRIMARY, SECONDARY, SUCCESS
+from view.processing_dialog import ProcessingDialog
 
 
 class ClientFrame(ttk.Frame):
@@ -503,34 +504,13 @@ class ClientFrame(ttk.Frame):
                 return
 
             # Show progress dialog
-            progress_window = tk.Toplevel(self)
-            progress_window.title("Importing Company Data")
-            progress_window.geometry("400x150")
-            progress_window.transient(self)
-            progress_window.grab_set()
-
-            # Center the window
-            progress_window.geometry("+%d+%d" % (
-                self.winfo_rootx() + 50,
-                self.winfo_rooty() + 50
-            ))
-
-            progress_label = ttk.Label(progress_window, text="Importing company data...", font=("TkDefaultFont", 10))
-            progress_label.pack(pady=20)
-
-            progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')
-            progress_bar.pack(pady=10, padx=20, fill="x")
-            progress_bar.start()
-
-            # Update display
-            progress_window.update()
+            progress = ProcessingDialog(self, "Importing Company Data", "Importing company data...")
 
             # Perform import
             importer = CompanyExportImport("")  # Empty path for import
             result = importer.import_company(import_path, new_name)
 
-            progress_bar.stop()
-            progress_window.destroy()
+            progress.close()
 
             if result['success']:
                 messagebox.showinfo(

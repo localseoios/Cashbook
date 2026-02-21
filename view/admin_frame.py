@@ -13,6 +13,7 @@ from ttkbootstrap.tooltip import ToolTip
 from model.application_settings import SettingsManager
 from utils.theme_manager import is_dark_theme, get_theme_colors
 from utils.dialog_utils import create_modal_dialog
+from view.processing_dialog import ProcessingDialog
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5045,34 +5046,13 @@ class AdminFrame(ResponsiveFrame):
                 return
 
             # Show progress dialog
-            progress_window = tk.Toplevel(self)
-            progress_window.title("Importing Company Data")
-            progress_window.geometry("400x150")
-            progress_window.transient(self)
-            progress_window.grab_set()
-
-            # Center the window
-            progress_window.geometry("+%d+%d" % (
-                self.winfo_rootx() + 50,
-                self.winfo_rooty() + 50
-            ))
-
-            progress_label = ttk.Label(progress_window, text="Importing company data...", font=("TkDefaultFont", 10))
-            progress_label.pack(pady=20)
-
-            progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')
-            progress_bar.pack(pady=10, padx=20, fill="x")
-            progress_bar.start()
-
-            # Update display
-            progress_window.update()
+            progress = ProcessingDialog(self, "Importing Company Data", "Importing company data...")
 
             # Perform import
             importer = CompanyExportImport("")  # Empty path for import
             result = importer.import_company(import_path, new_name)
 
-            progress_bar.stop()
-            progress_window.destroy()
+            progress.close()
 
             if result['success']:
                 messagebox.showinfo(
@@ -8612,7 +8592,7 @@ class CompanyWizardDialog:
             return
 
         # Show progress dialog
-        progress_dialog = self.create_progress_dialog()
+        progress_dialog = ProcessingDialog(self.dialog, "Creating Company", "Creating company database...")
 
         # Use after() to run creation in background
         self.dialog.after(100, lambda: self._create_company_async(
@@ -8620,37 +8600,12 @@ class CompanyWizardDialog:
             trd_no, description, category_name, currency_code
         ))
 
-    def create_progress_dialog(self):
-        """Create a progress dialog"""
-        progress_dialog = create_modal_dialog(self.dialog, "Creating Company", 400, 150)
-
-        # Progress content
-        main_frame = ttk.Frame(progress_dialog, padding=20)
-        main_frame.pack(fill="both", expand=True)
-
-        ttk.Label(main_frame, text="Creating company database...",
-                  font=("TkDefaultFont", 12)).pack(pady=(0, 15))
-
-        progress_bar = ttk.Progressbar(main_frame, mode='indeterminate')
-        progress_bar.pack(fill="x", pady=(0, 15))
-        progress_bar.start()
-
-        status_label = ttk.Label(main_frame, text="Initializing...",
-                                 font=("TkDefaultFont", 10), bootstyle="secondary")
-        status_label.pack()
-
-        progress_dialog.progress_bar = progress_bar
-        progress_dialog.status_label = status_label
-
-        return progress_dialog
-
     def _create_company_async(self, progress_dialog, company_name, phone, email,
                               trd_no, description, category_name, currency_code):
         """Create company asynchronously with progress updates"""
         try:
             # Update progress
-            progress_dialog.status_label.config(text="Checking for existing company...")
-            progress_dialog.update()
+            progress_dialog.update_status("Checking for existing company...")
 
             # Create company database using the proper method
             company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
@@ -8665,7 +8620,7 @@ class CompanyWizardDialog:
                 company_registry = CompanyRegistry(self.db.users_db)
                 existing = company_registry.get_company_by_name(company_name)
                 if existing:
-                    progress_dialog.destroy()
+                    progress_dialog.close()
                     messagebox.showerror("Error", f"Company '{company_name}' already exists in registry")
                     return
             except Exception as e:
@@ -8676,7 +8631,7 @@ class CompanyWizardDialog:
             if os.path.exists(company_db_path_check):
                 # File exists but not in registry - it's an orphaned file
                 # Ask user if they want to overwrite it
-                progress_dialog.destroy()
+                progress_dialog.close()
                 response = messagebox.askyesno(
                     "Orphaned Database Found",
                     f"A database file '{company_db_filename}' exists but is not registered as a company.\n\n"
@@ -8691,20 +8646,18 @@ class CompanyWizardDialog:
                         messagebox.showerror("Error", f"Failed to remove orphaned file: {e}")
                         return
                     # Recreate progress dialog and continue
-                    progress_dialog = self.create_progress_dialog()
+                    progress_dialog = ProcessingDialog(self.dialog, "Creating Company", "Creating company database...")
                 else:
                     return
 
             # Update progress
-            progress_dialog.status_label.config(text="Creating database structure...")
-            progress_dialog.update()
+            progress_dialog.update_status("Creating database structure...")
 
             # Create company database using the Database class method
             company_db_path = self.db.init_company_db(company_name)
 
             # Update progress
-            progress_dialog.status_label.config(text="Adding company metadata...")
-            progress_dialog.update()
+            progress_dialog.update_status("Adding company metadata...")
 
             # Add company metadata
             conn = sqlite3.connect(company_db_path)
@@ -8725,8 +8678,7 @@ class CompanyWizardDialog:
                                ("company_description", description))
 
             # Update progress
-            progress_dialog.status_label.config(text="Setting up currency...")
-            progress_dialog.update()
+            progress_dialog.update_status("Setting up currency...")
 
             # Set company currency directly in the same connection to avoid database lock
             cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
@@ -8744,8 +8696,7 @@ class CompanyWizardDialog:
                 print(f"Warning: Failed to update currency cache: {e}")
 
             # Update progress
-            progress_dialog.status_label.config(text="Registering company...")
-            progress_dialog.update()
+            progress_dialog.update_status("Registering company...")
 
             # Register company in admin database with category
             try:
@@ -8780,14 +8731,14 @@ class CompanyWizardDialog:
                 # Continue even if registration fails
 
             # Close progress dialog
-            progress_dialog.destroy()
+            progress_dialog.close()
 
             self.result = True
             messagebox.showinfo("Success", f"Company '{company_name}' created successfully!")
             self.dialog.destroy()
 
         except Exception as e:
-            progress_dialog.destroy()
+            progress_dialog.close()
             messagebox.showerror("Error", f"Failed to create company: {str(e)}")
 
     def cancel(self):

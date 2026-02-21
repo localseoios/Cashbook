@@ -15,6 +15,7 @@ from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedT
 from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
 from model.application_settings import SettingsManager
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
+from view.processing_dialog import ProcessingDialog
 
 
 class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
@@ -3692,35 +3693,13 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             if not export_path:
                 return  # User cancelled
 
-            # Show progress dialog
-            progress_window = tk.Toplevel(self)
-            progress_window.title("Exporting Company Data")
-            progress_window.geometry("400x150")
-            progress_window.transient(self)
-            progress_window.grab_set()
-
-            # Center the window
-            progress_window.geometry("+%d+%d" % (
-                self.winfo_rootx() + 50,
-                self.winfo_rooty() + 50
-            ))
-
-            progress_label = ttk.Label(progress_window, text="Exporting company data...", font=("TkDefaultFont", 10))
-            progress_label.pack(pady=20)
-
-            progress_bar = ttk.Progressbar(progress_window, mode='indeterminate')
-            progress_bar.pack(pady=10, padx=20, fill="x")
-            progress_bar.start()
-
-            # Update display
-            progress_window.update()
+            progress = ProcessingDialog(self, "Exporting Company Data", "Exporting company data...")
 
             # Perform export
             exporter = CompanyExportImport(self.transaction_manager.db_path)
             result = exporter.export_company(export_path)
 
-            progress_bar.stop()
-            progress_window.destroy()
+            progress.close()
 
             if result['success']:
                 messagebox.showinfo(
