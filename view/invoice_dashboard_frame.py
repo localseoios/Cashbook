@@ -22,18 +22,15 @@ from view.invoice_email_dialog import InvoiceEmailDialog
 from view.invoice_entry_frame import InvoiceEntryFrame
 from view.invoice_payment_frame import InvoicePaymentFrame
 from view.invoice_template_frame import InvoiceTemplateFrame
-from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
+from utils.responsive_utils import responsive_grid, responsive_pack
+from view.dashboard_base import DashboardBase
 
 
-class InvoiceDashboardFrame(ResponsiveFrame):
+class InvoiceDashboardFrame(DashboardBase):
     """Dashboard for managing invoices"""
 
     def __init__(self, parent, company_name, db_path, close_callback=None):
-        super().__init__(parent)
-        self.parent = parent
-        self.company_name = company_name
-        self.db_path = db_path
-        self.close_callback = close_callback
+        super().__init__(parent, company_name, db_path, close_callback)
         self.title = f"Invoices - {company_name}"
 
         # Initialize models
@@ -59,15 +56,7 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         main_frame.pack(fill="both", expand=True)
 
         # Header with title and close button
-        header_frame = ttk.Frame(main_frame)
-        header_frame.pack(fill="x", pady=(0, 20))
-
-        title_label = ttk.Label(header_frame, text="Invoice Management", font=("TkDefaultFont", 16, "bold"))
-        title_label.pack(side="left")
-
-        if self.close_callback:
-            close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
-            close_button.pack(side="right")
+        header_frame = self.create_header(main_frame, "Invoice Management")
 
         # Row 1: Primary action buttons
         action_frame = ttk.Frame(main_frame)
@@ -485,27 +474,11 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
     def create_invoice(self):
         """Open the invoice entry form to create a new invoice"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create invoice entry frame
-        invoice_entry_key = f"invoice_entry_{self.company_name}"
-
-        if invoice_entry_key in main_app.screens:
-            # Remove existing invoice entry frame
-            main_app.remove_screen(invoice_entry_key)
-
-        # Create new invoice entry frame
-        invoice_entry_frame = InvoiceEntryFrame(
-            main_app,
-            self.company_name,
-            self.db_path,
-            self.return_to_invoices
+        self.open_screen(
+            f"invoice_entry_{self.company_name}",
+            InvoiceEntryFrame,
+            self.company_name, self.db_path, self.return_to_invoices
         )
-        main_app.add_screen(invoice_entry_key, invoice_entry_frame)
-
-        # Show invoice entry frame
-        main_app.show_screen(invoice_entry_key)
 
     def edit_selected_invoice(self, status):
         """Edit the selected invoice"""
@@ -525,39 +498,22 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
     def edit_invoice(self, invoice_id):
         """Open the invoice entry form to edit an existing invoice"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create invoice entry frame
-        invoice_entry_key = f"invoice_entry_{self.company_name}_{invoice_id}"
-
-        if invoice_entry_key in main_app.screens:
-            # Remove existing invoice entry frame
-            main_app.remove_screen(invoice_entry_key)
-
-        # Create new invoice entry frame
-        invoice_entry_frame = InvoiceEntryFrame(
-            main_app,
-            self.company_name,
-            self.db_path,
-            self.return_to_invoices,
-            invoice_id
+        self.open_screen(
+            f"invoice_entry_{self.company_name}_{invoice_id}",
+            InvoiceEntryFrame,
+            self.company_name, self.db_path, self.return_to_invoices, invoice_id
         )
-        main_app.add_screen(invoice_entry_key, invoice_entry_frame)
 
-        # Show invoice entry frame
-        main_app.show_screen(invoice_entry_key)
+    @property
+    def dashboard_key(self):
+        return f"invoice_dashboard_{self.company_name}"
+
+    def load_data(self):
+        self.load_invoices()
 
     def return_to_invoices(self):
         """Return to the invoice dashboard"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Show invoice dashboard
-        main_app.show_screen(f"invoice_dashboard_{self.company_name}")
-
-        # Reload invoices
-        self.load_invoices()
+        self.return_to_dashboard()
 
     def on_invoice_double_click(self, event, status):
         """Handle double click on invoice"""
@@ -667,28 +623,11 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
     def open_payment_form(self, invoice_id):
         """Open the payment form for an invoice"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create payment frame
-        payment_key = f"invoice_payment_{self.company_name}_{invoice_id}"
-
-        if payment_key in main_app.screens:
-            # Remove existing payment frame
-            main_app.remove_screen(payment_key)
-
-        # Create new payment frame
-        payment_frame = InvoicePaymentFrame(
-            main_app,
-            self.company_name,
-            self.db_path,
-            self.return_to_invoices,
-            invoice_id
+        self.open_screen(
+            f"invoice_payment_{self.company_name}_{invoice_id}",
+            InvoicePaymentFrame,
+            self.company_name, self.db_path, self.return_to_invoices, invoice_id
         )
-        main_app.add_screen(payment_key, payment_frame)
-
-        # Show payment frame
-        main_app.show_screen(payment_key)
 
     def search_invoices(self):
         """Search invoices based on the search term"""
@@ -716,27 +655,11 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
     def manage_templates(self):
         """Open the template management screen"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create template management frame
-        template_key = f"invoice_templates_{self.company_name}"
-
-        if template_key in main_app.screens:
-            # Remove existing template management frame
-            main_app.remove_screen(template_key)
-
-        # Create new template management frame
-        template_frame = InvoiceTemplateFrame(
-            main_app,
-            self.company_name,
-            self.db_path,
-            self.return_to_invoices
+        self.open_screen(
+            f"invoice_templates_{self.company_name}",
+            InvoiceTemplateFrame,
+            self.company_name, self.db_path, self.return_to_invoices
         )
-        main_app.add_screen(template_key, template_frame)
-
-        # Show template management frame
-        main_app.show_screen(template_key)
 
     def generate_pdf(self, status):
         """Generate a PDF for the selected invoice"""
@@ -928,27 +851,11 @@ class InvoiceDashboardFrame(ResponsiveFrame):
         # Get invoice ID
         invoice_id = treeview.item(selected_item[0], "values")[0]
 
-        # Get the main application container
-        main_app = self.parent
-
-        # Create email history frame
-        history_key = f"email_history_{self.company_name}_{invoice_id}"
-
-        if history_key in main_app.screens:
-            # Remove existing email history frame
-            main_app.remove_screen(history_key)
-
-        # Create new email history frame
-        history_frame = EmailHistoryFrame(
-            main_app,
-            self.db_path,
-            invoice_id,
-            self.return_to_invoices
+        self.open_screen(
+            f"email_history_{self.company_name}_{invoice_id}",
+            EmailHistoryFrame,
+            self.db_path, invoice_id, self.return_to_invoices
         )
-        main_app.add_screen(history_key, history_frame)
-
-        # Show email history frame
-        main_app.show_screen(history_key)
 
     def view_payment_history(self, status):
         """View payment history for the selected invoice"""
@@ -1137,70 +1044,24 @@ class InvoiceDashboardFrame(ResponsiveFrame):
 
     def open_email_settings(self):
         """Open the email settings screen"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create email settings frame
-        settings_key = f"email_settings_{self.company_name}"
-
-        if settings_key in main_app.screens:
-            # Remove existing email settings frame
-            main_app.remove_screen(settings_key)
-
-        # Create new email settings frame
-        settings_frame = EmailSettingsFrame(
-            main_app,
-            self.db_path,
-            self.return_to_invoices
+        self.open_screen(
+            f"email_settings_{self.company_name}",
+            EmailSettingsFrame,
+            self.db_path, self.return_to_invoices
         )
-        main_app.add_screen(settings_key, settings_frame)
-
-        # Show email settings frame
-        main_app.show_screen(settings_key)
 
     def open_email_templates(self):
         """Open the email templates screen"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create email templates frame
-        templates_key = f"email_templates_{self.company_name}"
-
-        if templates_key in main_app.screens:
-            # Remove existing email templates frame
-            main_app.remove_screen(templates_key)
-
-        # Create new email templates frame
-        templates_frame = EmailTemplatesFrame(
-            main_app,
-            self.db_path,
-            self.return_to_invoices
+        self.open_screen(
+            f"email_templates_{self.company_name}",
+            EmailTemplatesFrame,
+            self.db_path, self.return_to_invoices
         )
-        main_app.add_screen(templates_key, templates_frame)
-
-        # Show email templates frame
-        main_app.show_screen(templates_key)
 
     def open_email_history(self):
         """Open the email history screen"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create email history frame
-        history_key = f"email_history_{self.company_name}"
-
-        if history_key in main_app.screens:
-            # Remove existing email history frame
-            main_app.remove_screen(history_key)
-
-        # Create new email history frame
-        history_frame = EmailHistoryFrame(
-            main_app,
-            self.db_path,
-            None,  # No specific invoice
-            self.return_to_invoices
+        self.open_screen(
+            f"email_history_{self.company_name}",
+            EmailHistoryFrame,
+            self.db_path, None, self.return_to_invoices
         )
-        main_app.add_screen(history_key, history_frame)
-
-        # Show email history frame
-        main_app.show_screen(history_key)

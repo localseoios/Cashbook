@@ -12,17 +12,14 @@ from model.category import Category
 from model.transaction import TransactionManager
 from view.bill_entry_frame import BillEntryFrame
 from view.bill_payment_frame import BillPaymentFrame
+from view.dashboard_base import DashboardBase
 
 
-class BillsDashboardFrame(ttk.Frame):
+class BillsDashboardFrame(DashboardBase):
     """Dashboard for managing bills"""
 
     def __init__(self, parent, company_name, db_path, close_callback):
-        super().__init__(parent)
-        self.parent = parent
-        self.company_name = company_name
-        self.db_path = db_path
-        self.close_callback = close_callback
+        super().__init__(parent, company_name, db_path, close_callback)
 
         # Initialize models
         self.bill_model = Bill(db_path)
@@ -42,14 +39,7 @@ class BillsDashboardFrame(ttk.Frame):
         main_frame.pack(fill="both", expand=True)
 
         # Header with title and close button
-        header_frame = ttk.Frame(main_frame)
-        header_frame.pack(fill="x", pady=(0, 20))
-
-        title_label = ttk.Label(header_frame, text="Bills Dashboard", font=("TkDefaultFont", 16, "bold"))
-        title_label.pack(side="left")
-
-        close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
-        close_button.pack(side="right")
+        header_frame = self.create_header(main_frame, "Bills Dashboard")
 
         # Button toolbar
         toolbar_frame = ttk.Frame(main_frame)
@@ -135,8 +125,7 @@ class BillsDashboardFrame(ttk.Frame):
 
         # Status bar
         self.status_var = tk.StringVar(value="Ready")
-        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
-        status_bar.pack(fill="x")
+        ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w").pack(fill="x")
 
         # Bind filter changes to apply filters
         self.status_var.trace_add("write", lambda *args: self.apply_filters())
@@ -352,77 +341,27 @@ class BillsDashboardFrame(ttk.Frame):
 
     def add_bill(self):
         """Open the bill entry form to add a new bill"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create bill entry frame
-        bill_entry_key = f"bill_entry_{self.company_name}"
-
-        if bill_entry_key in main_app.screens:
-            # Remove existing bill entry frame
-            main_app.remove_screen(bill_entry_key)
-
-        # Create new bill entry frame
-        bill_entry_frame = BillEntryFrame(
-            main_app,
-            self.company_name,
-            self.db_path,
-            self.return_to_bills
+        self.open_screen(
+            f"bill_entry_{self.company_name}",
+            BillEntryFrame,
+            self.company_name, self.db_path, self.return_to_bills
         )
-        main_app.add_screen(bill_entry_key, bill_entry_frame)
-
-        # Show bill entry frame
-        main_app.show_screen(bill_entry_key)
 
     def edit_bill(self, bill_id):
         """Open the bill entry form to edit an existing bill"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create bill entry frame
-        bill_entry_key = f"bill_entry_{self.company_name}_{bill_id}"
-
-        if bill_entry_key in main_app.screens:
-            # Remove existing bill entry frame
-            main_app.remove_screen(bill_entry_key)
-
-        # Create new bill entry frame
-        bill_entry_frame = BillEntryFrame(
-            main_app,
-            self.company_name,
-            self.db_path,
-            self.return_to_bills,
-            bill_id
+        self.open_screen(
+            f"bill_entry_{self.company_name}_{bill_id}",
+            BillEntryFrame,
+            self.company_name, self.db_path, self.return_to_bills, bill_id
         )
-        main_app.add_screen(bill_entry_key, bill_entry_frame)
-
-        # Show bill entry frame
-        main_app.show_screen(bill_entry_key)
 
     def pay_bill(self, bill_id):
         """Open the bill payment form to pay a bill"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Create bill payment frame
-        bill_payment_key = f"bill_payment_{self.company_name}_{bill_id}"
-
-        if bill_payment_key in main_app.screens:
-            # Remove existing bill payment frame
-            main_app.remove_screen(bill_payment_key)
-
-        # Create new bill payment frame
-        bill_payment_frame = BillPaymentFrame(
-            main_app,
-            self.company_name,
-            self.db_path,
-            self.return_to_bills,
-            bill_id
+        self.open_screen(
+            f"bill_payment_{self.company_name}_{bill_id}",
+            BillPaymentFrame,
+            self.company_name, self.db_path, self.return_to_bills, bill_id
         )
-        main_app.add_screen(bill_payment_key, bill_payment_frame)
-
-        # Show bill payment frame
-        main_app.show_screen(bill_payment_key)
 
     def delete_bill(self, bill_id):
         """Delete a bill"""
@@ -441,14 +380,13 @@ class BillsDashboardFrame(ttk.Frame):
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete bill: {str(e)}")
 
+    @property
+    def dashboard_key(self):
+        return f"bills_dashboard_{self.company_name}"
+
+    def load_data(self):
+        self.load_bills()
+
     def return_to_bills(self):
         """Return to bills dashboard"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Show bills dashboard
-        bills_key = f"bills_dashboard_{self.company_name}"
-        main_app.show_screen(bills_key)
-
-        # Refresh bills
-        self.load_bills()
+        self.return_to_dashboard()
