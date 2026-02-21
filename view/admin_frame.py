@@ -6541,7 +6541,7 @@ class AdminFrame(ResponsiveFrame):
 
         ttk.Label(font_frame, text="Font Size:").pack(side="left")
         font_combo = ttk.Combobox(font_frame, textvariable=self.font_size_var,
-                                  values=["8", "9", "10", "11", "12", "14", "16"],
+                                  values=["8", "9", "10", "11", "12", "13", "14", "15", "16", "18", "20", "22", "24"],
                                   state="readonly", width=15)
         font_combo.pack(side="right")
 

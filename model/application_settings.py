@@ -80,7 +80,7 @@ class ApplicationSettings(BaseModel):
         """Initialize default application settings"""
         default_settings = [
             # Appearance Settings
-            ('theme', 'cosmo', 'string', 'appearance', 'Application theme', 'cosmo'),
+            ('theme', 'litera', 'string', 'appearance', 'Application theme', 'litera'),
             ('font_family', 'Segoe UI', 'string', 'appearance', 'Default font family', 'Segoe UI'),
             ('font_size', '10', 'integer', 'appearance', 'Default font size', '10'),
             ('window_width', '1200', 'integer', 'appearance', 'Default window width', '1200'),
@@ -347,7 +347,7 @@ class ApplicationSettings(BaseModel):
     def get_available_themes(self):
         """Get list of available themes"""
         return [
-            'cosmo', 'flatly', 'journal', 'litera', 'lumen', 'minty',
+            'litera', 'cosmo', 'flatly', 'journal', 'lumen', 'minty',
             'pulse', 'sandstone', 'united', 'yeti', 'morph', 'simplex',
             'cerculean', 'solar', 'superhero', 'darkly', 'cyborg', 'vapor'
         ]
@@ -407,7 +407,7 @@ class SettingsManager:
 
     def get_theme(self):
         """Get current theme"""
-        return self.get('theme', 'cosmo')
+        return self.get('theme', 'litera')
 
     def get_font_family(self):
         """Get current font family"""

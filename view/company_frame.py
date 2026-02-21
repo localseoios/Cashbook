@@ -210,8 +210,8 @@ class CompanyFrame(ResponsiveFrame):
                 button.image = icon  # Keep reference
                 button.pack()
 
-                # Create colored label to match button
-                label = ttk.Label(button_frame, text=text, font=("TkDefaultFont", 8), foreground="#0078D4")
+                # Create label below icon — uses theme-aware color
+                label = ttk.Label(button_frame, text=text, font=("TkDefaultFont", 8), bootstyle="info")
                 label.pack()
 
                 # Add enhanced help tooltip with context
@@ -669,24 +669,20 @@ class CompanyFrame(ResponsiveFrame):
                   background=[("active", bg_color)],  # Keep background on hover
                   relief=[("active", "flat")])        # Keep flat on hover
 
-        # Configure colored icon button style for navigation
+        # Configure icon button style — transparent, no background, theme-aware
         style.configure("ColoredIcon.TButton",
-                        background="#E3F2FD",      # Light blue background
-                        foreground="#0078D4",      # Blue foreground
-                        borderwidth=1,             # Thin border
-                        focusthickness=2,          # Focus thickness
-                        focuscolor="#0078D4",      # Blue focus color
+                        background=bg_color,       # Match parent — no visible background
+                        borderwidth=0,             # No border
+                        focusthickness=0,          # No focus ring
+                        focuscolor=bg_color,       # No focus color
                         relief="flat",             # Flat appearance
-                        padding=6,                 # Reduced padding for icons to prevent cutoff
-                        bordercolor="#90CAF9")     # Light blue border
+                        padding=6)                 # Padding for icons
 
-        # Configure hover and active effects
+        # Configure hover effects — subtle highlight
         style.map("ColoredIcon.TButton",
-                  background=[("active", "#BBDEFB"),     # Darker blue on hover
-                              ("pressed", "#90CAF9")],    # Even darker when pressed
-                  bordercolor=[("active", "#0078D4"),    # Darker border on hover
-                               ("focus", "#0078D4")],     # Blue border on focus
-                  relief=[("pressed", "sunken")])        # Sunken when pressed
+                  background=[("active", style.lookup("TButton", "background"))],
+                  relief=[("active", "flat"),
+                          ("pressed", "flat")])
 
         # Load icons for search and filter
         search_icon = self.load_icon("resources/icons/icons8-search-48.png", (24, 24))
@@ -864,7 +860,7 @@ class CompanyFrame(ResponsiveFrame):
 
         # Add Rules Management button with icon
         try:
-            self.rules_icon = self.load_icon("resources/Import Export/icons8-rules-48.png")
+            self.rules_icon = self.load_icon("resources/Import Export/icons8-rules-48.png", (32, 32))
         except Exception:
             self.rules_icon = None
 

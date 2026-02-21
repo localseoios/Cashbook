@@ -823,16 +823,29 @@ if __name__ == "__main__":
 
     app = CashbookApp(root)
 
-    # Apply admin font settings globally
+    # Apply admin font settings globally to ALL named fonts
     try:
         import tkinter.font as tkfont
         _font_family = _settings.get_font_family()
         _font_size = int(_settings.get_font_size())
-        for font_name in ("TkDefaultFont", "TkTextFont", "TkMenuFont"):
+        # Configure all standard Tk named fonts so every widget picks up the change
+        for font_name in ("TkDefaultFont", "TkTextFont", "TkMenuFont",
+                          "TkFixedFont", "TkHeadingFont", "TkCaptionFont",
+                          "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
             try:
-                tkfont.nametofont(font_name).configure(family=_font_family, size=_font_size)
+                f = tkfont.nametofont(font_name)
+                f.configure(family=_font_family, size=_font_size)
             except Exception:
                 pass
+        # Also force ttkbootstrap style to use the configured font
+        style = root.style
+        style.configure(".", font=(_font_family, _font_size))
+        style.configure("TLabel", font=(_font_family, _font_size))
+        style.configure("TButton", font=(_font_family, _font_size))
+        style.configure("TEntry", font=(_font_family, _font_size))
+        style.configure("TCombobox", font=(_font_family, _font_size))
+        style.configure("Treeview", font=(_font_family, _font_size))
+        style.configure("Treeview.Heading", font=(_font_family, _font_size, "bold"))
     except Exception as e:
         print(f"Warning: Could not apply font settings: {e}")
 
