@@ -77,3 +77,6 @@ development/temp_files/*.log
 
 # Archived companies (user data)
 archived_companies/
+
+# Refactoring session files
+refactor/
