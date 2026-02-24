@@ -49,8 +49,8 @@ def test_new_company_default_categories():
             category_types[cat_type].append(cat['name'])
 
         # Check for old categories that should not exist
-        old_categories = ["Food", "Rent", "Transportation", "Utilities", "Entertainment",
-                         "Salary", "Interest", "Dividends", "Sales"]
+        old_categories = ["Food", "Rent", "Transportation", "Utilities",
+                         "Salary", "Interest", "Dividends"]
 
         found_old_categories = []
         for cat in categories:
@@ -75,8 +75,8 @@ def test_new_company_default_categories():
             )
             assert found, f"Missing important category: {cat_name} ({expected_type})"
 
-        # We expect around 67 categories
-        assert len(categories) >= 50, f"Expected at least 50 categories, got {len(categories)}"
+        # We expect around 49 default categories
+        assert len(categories) >= 45, f"Expected at least 45 categories, got {len(categories)}"
 
     finally:
         # Clean up

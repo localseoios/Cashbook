@@ -41,8 +41,7 @@ for item in [
     add_data_dir('resources', 'resources'),
     add_data_dir('resources/icons', 'resources/icons'),
     add_data_dir('resources/admin', 'resources/admin'),
-    add_data_dir('assets', 'assets'),
-    add_data_dir('assets/fonts', 'assets/fonts'),
+    add_data_dir('resources/fonts', 'resources/fonts'),
 ]:
     if item:
         datas_list.append(item)

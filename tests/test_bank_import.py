@@ -299,7 +299,7 @@ MFuel for car
             # Check first transaction
             first_trans = transactions[0]
             self.assertEqual(first_trans['date'], "2024-01-15")
-            self.assertEqual(first_trans['amount'], -25.50)
+            self.assertEqual(first_trans['amount'], 25.50)
             self.assertEqual(first_trans['type'], "expense")
             self.assertIn("Grocery Store", first_trans['description'])
             

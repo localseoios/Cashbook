@@ -45,7 +45,7 @@ class FontManager:
             # Running as script
             base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         
-        return os.path.join(base_path, 'assets', 'fonts')
+        return os.path.join(base_path, 'resources', 'fonts')
     
     def _get_system_fonts(self) -> List[str]:
         """Get list of available system fonts."""

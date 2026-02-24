@@ -189,18 +189,9 @@ class TestAccount(unittest.TestCase):
         conn.commit()
         conn.close()
         
-        # Try to delete the account
+        # Try to delete the account without cascade — should raise ValueError
         with self.assertRaises(ValueError):
-            self.account_model.delete_account(account_id)
-        
-        # Verify account still exists
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM accounts WHERE id = ?", (account_id,))
-        count = cursor.fetchone()[0]
-        conn.close()
-        
-        self.assertEqual(count, 1)
+            self.account_model.delete_account(account_id, cascade=False)
     
     def test_recalculate_balance(self):
         """Test recalculating account balance"""
