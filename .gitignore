@@ -15,7 +15,7 @@ cashbook-env/
 users.db
 settings.db
 qif_patterns.db
-doom.db
+*.db
 *.db-shm
 *.db-wal
 user_tour_completed.txt
