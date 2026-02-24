@@ -3,12 +3,12 @@
 ## Project Overview
 
 ```
-PROJECT: Cashbook v3.39.0
+PROJECT: Cashbook v3.52.0
 TYPE:    Desktop Financial Management Application
 STACK:   Python 3.8+ | Tkinter + ttkbootstrap | SQLite
 PATTERN: MVC (Model-View-Controller)
 ENTRY:   main.py
-SIZE:    ~150+ Python files | ~969MB total (incl. venv)
+SIZE:    ~120+ Python files | ~969MB total (incl. venv)
 ```
 
 **Cashbook** is a comprehensive desktop finance application for personal and small-business use. It provides transaction management, multi-account support, reporting, bank reconciliation, invoicing, cloud storage integration, and more.
@@ -51,7 +51,7 @@ SIZE:    ~150+ Python files | ~969MB total (incl. venv)
 ```
 Cashbook/
 ├── main.py                    # App entry point - CashbookApp class
-├── version_info.py            # Centralized version info (v3.39.0)
+├── version_info.py            # Centralized version info (v3.52.0)
 ├── requirements.txt           # Python dependencies (Windows)
 ├── requirements-mac.txt       # Python dependencies (macOS)
 │
@@ -88,8 +88,7 @@ Cashbook/
 │   ├── share_history.py       # Sharing history
 │   ├── data_visualization.py  # Data viz models
 │   ├── rules_engine.py        # Transaction categorization rules
-│   ├── similarity_engine.py   # Transaction similarity matching
-│   ├── similarity_engine_optimized.py  # Optimized matching
+│   ├── similarity_engine.py   # Transaction similarity matching (consolidated)
 │   ├── auto_categorization_service.py  # Auto-categorization
 │   ├── smart_categorization_manager.py # Smart categorization
 │   ├── service_manager.py     # Service initialization
@@ -115,8 +114,16 @@ Cashbook/
 │   ├── app.py                 # App configuration
 │   ├── login.py               # Login logic
 │   ├── login_frame.py         # Login UI
-│   ├── admin_frame.py         # Admin dashboard (9761 lines!)
-│   ├── admin_frame_redesigned.py
+│   ├── admin_frame.py         # Admin dashboard (~870 lines, core + mixin imports)
+│   ├── admin/                 # Admin mixin modules (split from admin_frame.py)
+│   │   ├── __init__.py        # Package exports for all mixins
+│   │   ├── overview_mixin.py  # Dashboard overview (462 lines)
+│   │   ├── user_mixin.py      # User management (706 lines)
+│   │   ├── company_mixin.py   # Company management (3,518 lines)
+│   │   ├── settings_mixin.py  # Settings management (1,435 lines)
+│   │   ├── backup_mixin.py    # Backup management (563 lines)
+│   │   ├── help_mixin.py      # Help & support (386 lines)
+│   │   └── dialogs.py         # All 11 admin dialog classes (1,911 lines)
 │   ├── company_frame.py       # Company workspace (4437 lines)
 │   ├── company.py             # Company UI helpers
 │   ├── client_frame.py        # Client dashboard
@@ -164,6 +171,10 @@ Cashbook/
 │   ├── visualization.py             # Visualization widgets
 │   ├── ui_components.py             # Reusable UI components
 │   │
+│   ├── dashboard_base.py      # Shared base for Invoice/Bills dashboards
+│   ├── mixins/                # Shared UI mixins
+│   │   └── autocomplete_mixin.py  # Category autocomplete popup
+│   │
 │   └── components/            # Reusable UI components
 │       ├── date_picker.py
 │       ├── search_results_manager.py
@@ -187,8 +198,7 @@ Cashbook/
 │   ├── intelligent_qif_parser.py    # QIF file parsing
 │   ├── import_handlers.py     # Import file handlers
 │   ├── optimized_import_manager.py  # Fast import
-│   ├── export_handlers.py     # Export handlers
-│   ├── enhanced_export_handlers.py  # Enhanced exports
+│   ├── export_handlers.py     # Export handlers (consolidated)
 │   ├── company_export_import.py     # Company data transfer
 │   ├── pdf_generator.py       # PDF report generation
 │   ├── cloud_storage.py       # Cloud integration (44KB)
@@ -212,21 +222,29 @@ Cashbook/
 │   ├── font_manager.py        # Font management
 │   ├── admin_icons.py         # Icon management
 │   ├── responsive_utils.py    # Responsive layout
-│   └── currency_utils.py      # Currency formatting
+│   ├── currency_utils.py      # Currency formatting (centralized)
+│   ├── db_utils.py            # SQLite context manager (get_db_connection)
+│   ├── dialog_utils.py        # Dialog creation/centering utility
+│   ├── theme_manager.py       # Dark theme detection (unified)
+│   ├── tooltip_utils.py       # Tooltip creation utility (add_tooltip)
+│   └── error_handling.py      # Error management with domain exceptions
 │
 ├── analytics/                 # ANALYTICS MODULE
 │   └── advanced_analytics.py  # Advanced analytics (26KB)
 │
-├── tests/                     # TEST SUITE (50+ test files)
-│   ├── run_tests.py           # Test runner
-│   ├── test_account.py        # Account tests
-│   ├── test_transaction_*.py  # Transaction tests
-│   ├── test_import.py         # Import tests
-│   ├── test_invoice.py        # Invoice tests
-│   ├── test_reconciliation.py # Reconciliation tests
-│   ├── test_reports*.py       # Report tests
-│   ├── test_ui*.py            # UI tests
-│   └── ...                    # 40+ more test files
+├── tests/                     # TEST SUITE (172 tests passing)
+│   ├── conftest.py            # Shared pytest fixtures (company_db, models)
+│   ├── pytest.ini             # Pytest configuration
+│   ├── test_account.py        # Account model tests
+│   ├── test_account_model.py  # Account CRUD tests
+│   ├── test_category_model.py # Category CRUD tests
+│   ├── test_transaction_manager.py # Transaction tests
+│   ├── test_rules_engine.py   # Rules engine tests
+│   ├── test_client_model.py   # Client CRUD tests
+│   ├── test_company_registry.py # Company registry tests
+│   ├── test_settings_manager.py # Settings manager tests
+│   ├── test_import.py         # Import/export tests
+│   └── ...                    # 15+ more test files
 │
 ├── resources/                 # STATIC RESOURCES
 │   ├── logo.png / logo.ico    # App logo
@@ -238,9 +256,9 @@ Cashbook/
 │   ├── Help/                  # Help icons
 │   ├── Import Export/         # Import/Export icons
 │   ├── Operations/            # Operations icons
-│   └── Transaction/           # Transaction icons
+│   ├── Transaction/           # Transaction icons
+│   └── fonts/                 # Embedded fonts (Segoe UI, Arial, Consolas, Helvetica)
 │
-├── assets/                    # ASSETS (fonts, etc.)
 ├── setup_files/               # BUILD & DISTRIBUTION
 │   ├── cashbook.spec          # PyInstaller spec
 │   ├── cashbook_installer.iss # Inno Setup installer
@@ -252,10 +270,9 @@ Cashbook/
 │   └── scripts/
 │
 ├── Docs/                      # PROJECT DOCUMENTATION
+│   ├── PROJECT_ARCHITECTURE.md
 │   ├── BUILD_GUIDE.md
-│   ├── QUICK_START.txt
-│   ├── style.md
-│   └── Various guides...
+│   └── build.md
 │
 ├── logs/                      # Application logs
 ├── archived_companies/        # Archived company DBs

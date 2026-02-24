@@ -1,5 +1,142 @@
 # Cashbook Application Update Log
 
+## February 24, 2026 - Version 3.52.0 - Test Overhaul & Asset Cleanup
+
+### Test Suite
+- **Deleted 33 broken test files** with wrong imports, non-existent modules, and manual scripts
+- **Created 7 new comprehensive test files** covering Category, Transaction, Account, RulesEngine, CompanyRegistry, SettingsManager, and Client models (88 new tests)
+- **Fixed 4 failing tests**: account delete cascade, auto-categorization schema, QIF amount sign, default categories validation
+- **172 tests passing**, 0 failures
+
+### Asset Reorganization
+- Moved `assets/fonts/` to `resources/fonts/` — single resource directory for all static files
+- Updated `font_manager.py` and PyInstaller build spec
+- Deleted empty `assets/` directory
+
+### DRY Review
+- Identified 11 code duplication patterns across the codebase
+- Created GitHub issues #195–#205 for systematic consolidation
+
+---
+
+## February 23, 2026 - Version 3.51.0 - Architecture Refactoring (22 Issues: #173–#194)
+
+### Major Refactors
+- **Split admin_frame.py** (9,748 lines) into 6 focused mixin modules + dialogs package (`view/admin/`) (#183)
+- **Split 5 large files** over 1,100 lines into focused modules (#188)
+- **Break up 5 god methods** over 100 lines into focused sub-methods (#191)
+- **Created shared DashboardBase** for Invoice and Bills dashboards (#192)
+
+### Code Consolidation
+- Consolidated autocomplete popup into shared `CategoryAutocompleteMixin` (#173)
+- Created dialog creation/centering utility in `utils/dialog_utils.py` (#175)
+- Replaced inline progress dialogs with `ProcessingDialog` (#176)
+- Unified dark theme detection into `theme_manager.py` (#177)
+- Standardized tooltip creation with shared `add_tooltip` utility (#178)
+- Added SQLite context manager utility in `utils/db_utils.py` (#180)
+- Converted 259 raw `sqlite3.connect()` calls to `get_db_connection` context manager (#181)
+- Fixed model-to-view layer violation in `service_manager.py` (#182)
+- Consolidated duplicate similarity engines into single module (#184)
+- Merged duplicate export handlers into single module (#186)
+
+### Code Quality
+- Replaced `print()` with proper logging across 63 files (#187)
+- Replaced 131 generic `raise Exception()` with domain exceptions (#190)
+- Removed orphan files and cleaned up repository (#193)
+- Added pytest infrastructure with `conftest.py`, shared fixtures, and configuration (#194)
+- Added thousands separator to `SettingsManager.format_currency()` (#179)
+
+---
+
+## February 21, 2026 - Version 3.50.0 - Admin Settings Integration (23 Issues: #148–#170)
+
+### Settings Wired to Application
+- **Theme and font** settings applied on application startup (#149)
+- **Session timeout** enforcement with configurable duration (#150)
+- **Confirm delete** setting wired to all delete operations across 16 view files (#151)
+- **Show tooltips** setting wired to all ToolTip calls across 5 view files (#152)
+- **Date format** setting wired to all date display formatting (#153)
+- **Window size** settings applied on startup (#154)
+- **Default currency** admin setting wired to company creation flows (#148)
+
+### Critical Fixes
+- Fixed 8 methods using SettingsManager without import — NameError crashes (#156)
+- Fixed date format parsing mismatch breaking reports (#157)
+- Fixed SQLite query per transaction row in date formatting loop (#158)
+- Fixed session timeout handler firing on every mouse pixel movement (#159)
+- Fixed 4 admin settings key mismatches — changes silently lost (#161)
+- Fixed session_timeout saved as string but code expects integer — TypeError (#162)
+- Fixed boolean settings save/load roundtrip — all True values flipping to False (#116)
+- Fixed export_system_logs showing success but never creating file (#163)
+- Fixed password_min_length admin setting ignored — hardcoded to 8 (#164)
+- Fixed cloud credentials saved to settings.db but share_frame reads from cloud_settings.json (#166)
+- Fixed 6 Help/Support buttons that were stubs showing placeholder dialogs (#168)
+- Fixed BackupScheduleDialog.save_schedule discarding all inputs (#169)
+- Removed 3 dead settings: fiscal_year_start, default_account_type, default_transaction_type (#170)
+
+---
+
+## February 20, 2026 - Version 3.49.0 - Stability & Platform Fixes (56 Issues: #92–#147)
+
+### Platform Safety
+- Fixed `state('zoomed')` crash on macOS (#93)
+- Replaced hardcoded Segoe UI font with platform-safe alternative (#95)
+- Fixed mouse wheel scrolling broken on macOS — delta/120 assumes Windows (#120)
+- Fixed event_generate Button-1 unreliable on macOS (#108)
+- Fixed hardcoded dialog sizes breaking on different display densities (#103)
+
+### Admin Dashboard Fixes
+- Fixed bind_all MouseWheel never unbound on AdminFrame destroy (#92)
+- Fixed pending after() callbacks not cancelled on AdminFrame destroy (#94)
+- Fixed settings variables overwritten when Settings tab opens (#97, #117)
+- Fixed vacuum_database and repair_database blocking UI thread (#101)
+- Fixed sections rebuilt from scratch on every visit — added caching (#132)
+- Fixed no loading indicators for admin section transitions (#142)
+- Fixed background thread completion referencing destroyed widgets (#145)
+- Fixed activity refresh timer running indefinitely regardless of section (#147)
+- Removed ~600 lines of dead settings methods (#144)
+- Removed 40+ debug print statements from admin_frame (#105)
+
+### UI/Theme Fixes
+- Fixed categorized tag overriding income/expense foreground color (#96)
+- Fixed hardcoded colors not adapting to dark themes (#110)
+- Fixed neutral/neutral_alt/neutral_split tags never configured (#104)
+- Fixed improved_transaction_dialog centering on screen not parent (#113)
+- Fixed FocusOut dismissing notification panel before button action (#114)
+- Fixed hardcoded 400x300 canvas in notification panel (#115)
+
+### Settings & Data Integrity
+- Fixed reset_settings() crash — references 3 undefined variables (#118)
+- Fixed restore_backup() and import_backup_file() that were fake stubs (#119)
+- Fixed duplicate currency_var in create_app_settings_content (#122)
+- Fixed settings key name mismatches between UI and DB model (#123)
+- Removed 17+ dead settings — UI controls exist but no app code reads them (#124)
+- Fixed reset_to_defaults() not persisting to database (#125)
+- Fixed backup status showing hardcoded 2024 placeholder data (#126)
+- Fixed font_size default mismatch between init (10) and fallback (12) (#130)
+
+### Stability
+- Fixed no rapid section-switching protection — TclError on fast clicks (#127)
+- Fixed no try/except around section creation — failed load shows blank screen (#128)
+- Fixed _ensure_section_initialized mapping to wrong method names (#129)
+- Fixed no unsaved changes warning when switching admin sections (#131)
+- Fixed password reset with no validation or confirmation (#133)
+- Fixed tooltip Toplevel leak on rapid mouse enter/leave (#106)
+- Fixed context menu recreated on every right-click (#107)
+- Fixed no search debouncing in admin company search (#102)
+- Fixed dead self.user_tree references crashing on invocation (#121)
+- Fixed _continuous_categorization_mode never initialized in __init__ (#99)
+- Fixed missing WM_DELETE_WINDOW protocol on review dialog (#100)
+
+### Build System
+- Overhauled EXE build system for production reliability
+- Fixed workflow read version_info.py with utf-8 encoding
+- Consolidated admin_settings.db into settings.db
+- Made admin frame theme-aware — dark themes no longer break UI
+- Default theme set to litera, fonts applied globally
+
+---
+
 ## February 19, 2026 - Version 3.48.0 - UI/UX Overhaul (27 Issues: #26–#52)
 
 ### Smart Categorization Frame

@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-3.32.0-blue.svg" alt="Version">
+  <img src="https://img.shields.io/badge/version-3.52.0-blue.svg" alt="Version">
   <img src="https://img.shields.io/badge/python-3.8+-green.svg" alt="Python">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg" alt="Platform">
   <img src="https://img.shields.io/badge/license-Proprietary-red.svg" alt="License">
@@ -165,7 +165,8 @@ Cashbook/
 │
 ├── view/                   # GUI components
 │   ├── main_app.py         # Main application window
-│   ├── admin_frame.py      # Admin dashboard
+│   ├── admin_frame.py      # Admin dashboard (core)
+│   ├── admin/              # Admin mixin modules
 │   ├── reports_main_frame.py
 │   └── ...
 │
@@ -181,6 +182,7 @@ Cashbook/
 ├── resources/              # Static resources
 │   ├── admin/              # Admin panel icons
 │   ├── icons/              # Application icons
+│   ├── fonts/              # Embedded fonts
 │   └── logo.png            # Application logo
 │
 └── setup_files/            # Build configuration
@@ -196,8 +198,8 @@ The project includes GitHub Actions workflow for automated Windows builds:
 
 ```bash
 # Tag a release to trigger automatic build
-git tag v3.32.0
-git push origin v3.32.0
+git tag v3.52.0
+git push origin v3.52.0
 ```
 
 Or build manually:
