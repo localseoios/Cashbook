@@ -75,18 +75,17 @@ jobs:
     - name: Verify build output
       run: |
         echo "=== Build Output ==="
-        dir setup_files\dist
-        $exePath = "setup_files\dist\Cashbook.exe"
+        dir setup_files\dist\Cashbook
+        $exePath = "setup_files\dist\Cashbook\Cashbook.exe"
         if (Test-Path $exePath) {
           $exeSize = (Get-Item $exePath).Length / 1MB
           echo "Cashbook.exe size: $([math]::Round($exeSize, 2)) MB"
-          if ($exeSize -lt 50) {
-            echo "WARNING: EXE size seems small"
-          } else {
-            echo "OK: EXE size looks correct for bundled application"
-          }
+          $distSize = (Get-ChildItem -Recurse "setup_files\dist\Cashbook" | Measure-Object -Property Length -Sum).Sum / 1MB
+          echo "Total dist folder: $([math]::Round($distSize, 2)) MB"
         } else {
-          echo "ERROR: Cashbook.exe not found!"
+          echo "ERROR: Cashbook.exe not found in dist\Cashbook\"
+          echo "Listing dist contents:"
+          Get-ChildItem -Recurse setup_files\dist -Depth 2 | Select-Object FullName
           exit 1
         }
       shell: pwsh
@@ -97,35 +96,32 @@ jobs:
       run: |
         mkdir release
 
-        REM Copy the single executable
-        copy setup_files\dist\Cashbook.exe release\
+        REM Copy the entire directory-mode build output
+        xcopy /E /I /Y setup_files\dist\Cashbook release\Cashbook
 
-        REM Copy database files
-        copy users.db release\
-        if exist settings.db copy settings.db release\
-        if exist qif_patterns.db copy qif_patterns.db release\
+        REM Copy database files into the app directory
+        copy users.db release\Cashbook\
+        if exist settings.db copy settings.db release\Cashbook\
+        if exist qif_patterns.db copy qif_patterns.db release\Cashbook\
 
-        REM Copy resources folder (icons, images, etc.)
-        xcopy /E /I /Y resources release\resources
+        REM Copy changelog
+        if exist CHANGELOG.md copy CHANGELOG.md release\Cashbook\CHANGELOG.md
 
-        REM Copy release notes (latest available)
-        if exist CHANGELOG.md copy CHANGELOG.md release\CHANGELOG.md
-
-        REM Copy README from setup_files (if exists)
-        if exist setup_files\README_RELEASE.txt copy setup_files\README_RELEASE.txt release\README.txt
-
-        REM Create launcher batch file
+        REM Create launcher batch file at release root
         echo @echo off > release\Launch_Cashbook.bat
-        echo start "" "%%~dp0Cashbook.exe" >> release\Launch_Cashbook.bat
+        echo start "" "%%~dp0Cashbook\Cashbook.exe" >> release\Launch_Cashbook.bat
 
         REM Create build summary
         echo Cashbook v%APP_VERSION% Build Summary > release\BUILD_SUMMARY.txt
         echo Build Date: %DATE% >> release\BUILD_SUMMARY.txt
         echo Platform: Windows x64 >> release\BUILD_SUMMARY.txt
+        echo. >> release\BUILD_SUMMARY.txt
+        echo Run Launch_Cashbook.bat or Cashbook\Cashbook.exe >> release\BUILD_SUMMARY.txt
 
-        REM List contents of release folder
+        REM List contents
         echo === Release Package Contents ===
         dir release
+        dir release\Cashbook\Cashbook.exe
       shell: cmd
 
     - name: Create ZIP file
@@ -157,14 +153,14 @@ jobs:
 
           ### Installation
           1. Download and extract the ZIP file
-          2. Run `Cashbook.exe` or `Launch_Cashbook.bat`
+          2. Run `Launch_Cashbook.bat` or `Cashbook\Cashbook.exe`
           3. Default login: `admin` / `admin`
 
           ### Package Contents
-          - `Cashbook.exe` - Main application
-          - `resources/` - Icons and images
-          - `*.db` - Database files
-          - `CHANGELOG.md` - Full change history
+          - `Launch_Cashbook.bat` - Quick launcher
+          - `Cashbook/Cashbook.exe` - Main application (directory mode)
+          - `Cashbook/*.db` - Database files
+          - `Cashbook/CHANGELOG.md` - Full change history
 
           See CHANGELOG.md for full technical details.
         draft: false
@@ -179,24 +175,62 @@ jobs:
         ZIP_NAME="Cashbook-Windows-v${APP_VERSION}.zip"
         echo "## Client Download Links" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
+        UPLOAD_COUNT=0
 
-        # Upload to Gofile (no account needed, 10 days retention)
+        # 1. Gofile — get server first, then upload (API v2)
         echo "Uploading to Gofile..."
-        GOFILE_RESPONSE=$(curl -s -F "file=@${ZIP_NAME}" "https://store1.gofile.io/contents/uploadfile" || true)
-        GOFILE_URL=$(echo "$GOFILE_RESPONSE" | python -c "import sys,json; d=json.load(sys.stdin); print(d.get('data',{}).get('downloadPage','upload failed'))" 2>/dev/null || echo "upload failed")
-        echo "**Gofile (10 days):** $GOFILE_URL" >> $GITHUB_STEP_SUMMARY
+        GOFILE_SERVER=$(curl -s https://api.gofile.io/servers | python -c "import sys,json; d=json.load(sys.stdin); print(d.get('data',{}).get('servers',[{}])[0].get('name','store1'))" 2>/dev/null || echo "store1")
+        GOFILE_RESPONSE=$(curl -s -F "file=@${ZIP_NAME}" "https://${GOFILE_SERVER}.gofile.io/contents/uploadfile" 2>/dev/null || true)
+        GOFILE_URL=$(echo "$GOFILE_RESPONSE" | python -c "import sys,json; d=json.load(sys.stdin); print(d.get('data',{}).get('downloadPage',''))" 2>/dev/null || echo "")
+        if [ -n "$GOFILE_URL" ] && [ "$GOFILE_URL" != "" ]; then
+          echo "**Gofile:** $GOFILE_URL" >> $GITHUB_STEP_SUMMARY
+          UPLOAD_COUNT=$((UPLOAD_COUNT + 1))
+        else
+          echo "**Gofile:** upload failed" >> $GITHUB_STEP_SUMMARY
+        fi
 
-        # Upload to Litterbox (no account needed, 72 hours retention)
+        # 2. Litterbox (72 hours, max 1GB)
         echo "Uploading to Litterbox..."
-        LITTERBOX_URL=$(curl -s -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@${ZIP_NAME}" https://litterbox.catbox.moe/resources/internals/api.php || echo "upload failed")
-        echo "**Litterbox (72 hours):** $LITTERBOX_URL" >> $GITHUB_STEP_SUMMARY
+        LITTERBOX_URL=$(curl -s --max-time 120 -F "reqtype=fileupload" -F "time=72h" -F "fileToUpload=@${ZIP_NAME}" https://litterbox.catbox.moe/resources/internals/api.php 2>/dev/null || echo "")
+        if [ -n "$LITTERBOX_URL" ] && echo "$LITTERBOX_URL" | grep -q "^https://"; then
+          echo "**Litterbox (72h):** $LITTERBOX_URL" >> $GITHUB_STEP_SUMMARY
+          UPLOAD_COUNT=$((UPLOAD_COUNT + 1))
+        else
+          echo "**Litterbox:** upload failed" >> $GITHUB_STEP_SUMMARY
+        fi
 
-        # Upload to 0x0.st (no account needed, 30+ days retention)
+        # 3. File.io (14 days, single download, max 2GB)
+        echo "Uploading to File.io..."
+        FILEIO_RESPONSE=$(curl -s --max-time 120 -F "file=@${ZIP_NAME}" "https://file.io/?expires=14d" 2>/dev/null || true)
+        FILEIO_URL=$(echo "$FILEIO_RESPONSE" | python -c "import sys,json; d=json.load(sys.stdin); print(d.get('link',''))" 2>/dev/null || echo "")
+        if [ -n "$FILEIO_URL" ] && echo "$FILEIO_URL" | grep -q "^https://"; then
+          echo "**File.io (14 days, single download):** $FILEIO_URL" >> $GITHUB_STEP_SUMMARY
+          UPLOAD_COUNT=$((UPLOAD_COUNT + 1))
+        else
+          echo "**File.io:** upload failed" >> $GITHUB_STEP_SUMMARY
+        fi
+
+        # 4. transfer.sh (14 days)
+        echo "Uploading to transfer.sh..."
+        TRANSFER_URL=$(curl -s --max-time 120 --upload-file "${ZIP_NAME}" "https://transfer.sh/${ZIP_NAME}" 2>/dev/null || echo "")
+        if [ -n "$TRANSFER_URL" ] && echo "$TRANSFER_URL" | grep -q "^https://"; then
+          echo "**transfer.sh (14 days):** $TRANSFER_URL" >> $GITHUB_STEP_SUMMARY
+          UPLOAD_COUNT=$((UPLOAD_COUNT + 1))
+        else
+          echo "**transfer.sh:** upload failed" >> $GITHUB_STEP_SUMMARY
+        fi
+
+        # 5. 0x0.st (30+ days, max 512MB)
         echo "Uploading to 0x0.st..."
-        OXO_URL=$(curl -s -F "file=@${ZIP_NAME}" https://0x0.st || echo "upload failed")
-        echo "**0x0.st (30+ days):** $OXO_URL" >> $GITHUB_STEP_SUMMARY
+        OXO_URL=$(curl -s --max-time 120 -F "file=@${ZIP_NAME}" https://0x0.st 2>/dev/null || echo "")
+        if [ -n "$OXO_URL" ] && echo "$OXO_URL" | grep -q "^https://"; then
+          echo "**0x0.st (30+ days):** $OXO_URL" >> $GITHUB_STEP_SUMMARY
+          UPLOAD_COUNT=$((UPLOAD_COUNT + 1))
+        else
+          echo "**0x0.st:** upload failed" >> $GITHUB_STEP_SUMMARY
+        fi
 
         echo "" >> $GITHUB_STEP_SUMMARY
-        echo "_Choose any link above to download_" >> $GITHUB_STEP_SUMMARY
+        echo "_${UPLOAD_COUNT} of 5 uploads succeeded. GitHub Release always has the download._" >> $GITHUB_STEP_SUMMARY
       shell: bash
       continue-on-error: true

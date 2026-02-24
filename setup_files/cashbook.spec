@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Cashbook v3.48.0 - PyInstaller Spec File
+# Cashbook v3.52.0 - PyInstaller Spec File
 # Directory-mode build for fast startup
 
 import os
@@ -55,7 +55,7 @@ for db_file in ['settings.db', 'qif_patterns.db']:
         datas_list.append(item)
 
 # Add application modules (required for dynamic imports)
-for module_dir in ['model', 'view', 'view/components', 'controller', 'utils', 'analytics', 'reports']:
+for module_dir in ['model', 'view', 'view/admin', 'view/components', 'controller', 'utils', 'analytics', 'reports']:
     item = add_data_dir(module_dir, module_dir)
     if item:
         datas_list.append(item)
@@ -146,9 +146,7 @@ a = Analysis(
         'model.account',
         'model.category',
         'model.user',
-        'model.company',
         'model.base_model',
-        'model.advanced_financial_reports',
         'model.application_settings',
         'model.audit_trail',
         'model.bank_reconciliation',
@@ -161,21 +159,15 @@ a = Analysis(
         'model.currency',
         'model.custom_report',
         'model.data_visualization',
-        'model.financial_reports',
         'model.invoice',
         'model.invoice_complete',
-        'model.invoice_fixed',
-        'model.invoice_fixed_rest',
         'model.invoice_payment',
         'model.invoice_template',
         'model.journal_entry',
         'model.report_framework',
-        'model.report_templates',
         'model.rules_engine',
-        'model.specialized_financial_reports',
         'model.split_transaction',
         'model.transaction_model',
-        'model.transaction_reports',
         'model.trial_balance',
         'model.company_registry',
         'model.company_category',
@@ -191,13 +183,18 @@ a = Analysis(
         'view.main_app',
         'view.company_frame',
         'view.admin_frame',
+        'view.admin',
+        'view.admin.overview_mixin',
+        'view.admin.user_mixin',
+        'view.admin.company_mixin',
+        'view.admin.settings_mixin',
+        'view.admin.backup_mixin',
+        'view.admin.help_mixin',
+        'view.admin.dialogs',
         'view.client_frame',
-        'view.reports_frame',
         'view.reports_main_frame',
         'view.account_dashboard_frame',
         'view.account_management_frame',
-        'view.admin_frame_redesigned',
-        'view.advanced_financial_reports_frame',
         'view.app',
         'view.application_settings_frame',
         'view.bank_reconciliation_frame',
@@ -220,6 +217,7 @@ a = Analysis(
         'view.components.validation_widgets',
         'view.currency_management_frame',
         'view.dashboard',
+        'view.dashboard_base',
         'view.email_history_frame',
         'view.email_settings_frame',
         'view.email_templates_frame',
@@ -234,7 +232,6 @@ a = Analysis(
         'view.login',
         'view.multi_currency_reports_frame',
         'view.multi_currency_transaction_frame',
-        'view.reconciliation_frame',
         'view.reminder_settings_frame',
         'view.rules_frame',
         'view.share_frame',
@@ -280,6 +277,11 @@ a = Analysis(
         'utils.admin_icons',
         'utils.intelligent_qif_parser',
         'utils.currency_utils',
+        'utils.db_utils',
+        'utils.dialog_utils',
+        'utils.theme_manager',
+        'utils.tooltip_utils',
+        'utils.autocomplete_mixin',
         'utils.performance_logger',
         'utils.performance_indexes',
         'utils.background_processor',
