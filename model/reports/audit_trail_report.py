@@ -151,38 +151,9 @@ class AuditTrailReport(StandardReport):
         return self._db_manager.execute_query(query, tuple(params))
 
     def _ensure_gst_view(self):
-        """Ensure v_transaction_gst view exists"""
-        query = """
-            CREATE VIEW IF NOT EXISTS v_transaction_gst AS
-            SELECT
-                t.id as transaction_id,
-                t.account_id,
-                t.date,
-                t.description,
-                t.amount as gross_amount,
-                t.type,
-                t.category_id,
-                c.name as category_name,
-                COALESCE(c.gst_percentage, 15) as gst_percentage,
-                CASE
-                    WHEN COALESCE(c.gst_percentage, 15) > 0
-                    THEN ROUND(t.amount * COALESCE(c.gst_percentage, 15)
-                         / (100 + COALESCE(c.gst_percentage, 15)), 2)
-                    ELSE 0
-                END as gst_amount,
-                CASE
-                    WHEN COALESCE(c.gst_percentage, 15) > 0
-                    THEN ROUND(t.amount * 100
-                         / (100 + COALESCE(c.gst_percentage, 15)), 2)
-                    ELSE t.amount
-                END as net_amount
-            FROM transactions t
-            LEFT JOIN categories c ON t.category_id = c.id
-        """
-        try:
-            self._db_manager.execute_query(query)
-        except Exception:
-            pass  # View may already exist
+        """Ensure v_transaction_gst view exists (delegates to centralized definition)"""
+        with self._db_manager.get_connection() as conn:
+            self._db_manager._ensure_gst_view(conn.cursor())
 
     def _calculate_bank_balances(self, transactions: List[Dict],
                                  opening_balance: float):

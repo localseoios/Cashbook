@@ -3,7 +3,7 @@ import os
 import sqlite3
 from datetime import datetime
 
-from utils.db_utils import get_db_connection
+from utils.db_utils import get_db_connection, ensure_gst_view
 
 logger = logging.getLogger(__name__)
 
@@ -705,33 +705,8 @@ class DatabaseMigration:
                 """)
                 logger.info("  [OK] Created gst_rate_history table")
 
-                # 5. Create view
-                cursor.execute("""
-                    CREATE VIEW IF NOT EXISTS v_transaction_gst AS
-                    SELECT
-                        t.id AS transaction_id,
-                        t.date,
-                        t.description,
-                        t.amount AS gross_amount,
-                        t.type,
-                        t.account_id,
-                        c.id AS category_id,
-                        c.name AS category_name,
-                        c.type AS category_type,
-                        COALESCE(c.gst_percentage, 0.0) AS gst_percentage,
-                        CASE
-                            WHEN COALESCE(c.gst_percentage, 0.0) > 0
-                            THEN ROUND(t.amount * (c.gst_percentage / (100.0 + c.gst_percentage)), 2)
-                            ELSE 0.0
-                        END AS gst_amount,
-                        CASE
-                            WHEN COALESCE(c.gst_percentage, 0.0) > 0
-                            THEN ROUND(t.amount - (t.amount * (c.gst_percentage / (100.0 + c.gst_percentage))), 2)
-                            ELSE t.amount
-                        END AS net_amount
-                    FROM transactions t
-                    LEFT JOIN categories c ON t.category_id = c.id
-                """)
+                # 5. Create view (centralized definition with split transaction support)
+                ensure_gst_view(conn)
                 logger.info("  [OK] Created v_transaction_gst view")
 
                 # 6. Create triggers

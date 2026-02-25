@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from typing import Optional, Generator
 import threading
 
-from utils.db_utils import get_db_connection
+from utils.db_utils import get_db_connection, ensure_gst_view
 
 
 class ReportDatabaseManager:
@@ -87,32 +87,7 @@ class ReportDatabaseManager:
 
     def _ensure_gst_view(self, cursor: sqlite3.Cursor):
         """Create v_transaction_gst view if it doesn't exist"""
-        cursor.execute("""
-            CREATE VIEW IF NOT EXISTS v_transaction_gst AS
-            SELECT
-                t.id AS transaction_id,
-                t.date,
-                t.description,
-                t.amount AS gross_amount,
-                t.type,
-                t.account_id,
-                c.id AS category_id,
-                c.name AS category_name,
-                c.type AS category_type,
-                COALESCE(c.gst_percentage, 0.0) AS gst_percentage,
-                CASE
-                    WHEN COALESCE(c.gst_percentage, 0.0) > 0
-                    THEN ROUND(t.amount * (c.gst_percentage / (100.0 + c.gst_percentage)), 2)
-                    ELSE 0.0
-                END AS gst_amount,
-                CASE
-                    WHEN COALESCE(c.gst_percentage, 0.0) > 0
-                    THEN ROUND(t.amount - (t.amount * (c.gst_percentage / (100.0 + c.gst_percentage))), 2)
-                    ELSE t.amount
-                END AS net_amount
-            FROM transactions t
-            LEFT JOIN categories c ON t.category_id = c.id
-        """)
+        ensure_gst_view(cursor.connection)
 
     def execute_query(self, query: str, params: tuple = None,
                       fetch_all: bool = True) -> list:
