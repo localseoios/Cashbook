@@ -97,6 +97,28 @@ LEFT JOIN categories c ON stl.category_id = c.id
 """
 
 
+def add_column_if_not_exists(cursor, table, column, definition):
+    """Add a column to a table if it doesn't already exist.
+
+    Parameters
+    ----------
+    cursor : sqlite3.Cursor
+        An open database cursor.
+    table : str
+        Table name.
+    column : str
+        Column name to add.
+    definition : str
+        Column type and defaults, e.g. ``"TEXT DEFAULT 'posted'"``.
+    """
+    import logging
+    cursor.execute(f"PRAGMA table_info({table})")
+    columns = [row[1] for row in cursor.fetchall()]
+    if column not in columns:
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+        logging.getLogger(__name__).debug(f"Added column {column} to {table}")
+
+
 def ensure_gst_view(conn):
     """Create (or recreate) the v_transaction_gst view with split support.
 

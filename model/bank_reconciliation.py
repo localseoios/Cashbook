@@ -3,7 +3,7 @@ import sqlite3
 import json
 from datetime import datetime
 from model.base_model import BaseModel
-from utils.db_utils import get_db_connection
+from utils.db_utils import get_db_connection, add_column_if_not_exists
 from utils.error_handling import DatabaseError
 
 logger = logging.getLogger(__name__)
@@ -153,32 +153,16 @@ class BankReconciliationSession(BaseModel):
                 ''')
 
                 # Add new columns to existing tables
-                self._add_column_if_not_exists(
-                    cursor, 'bank_reconciliation_sessions', 'opening_balance', 'REAL DEFAULT 0'
-                )
-                self._add_column_if_not_exists(
-                    cursor, 'bank_reconciliation_sessions', 'adjusted_book_balance', 'REAL DEFAULT 0'
-                )
-                self._add_column_if_not_exists(
-                    cursor, 'bank_reconciliation_sessions', 'is_locked', 'BOOLEAN DEFAULT 0'
-                )
-                self._add_column_if_not_exists(
-                    cursor, 'bank_reconciliation_sessions', 'locked_by', 'TEXT'
-                )
-                self._add_column_if_not_exists(
-                    cursor, 'bank_reconciliation_sessions', 'locked_at', 'TIMESTAMP'
-                )
-                self._add_column_if_not_exists(
-                    cursor, 'bank_reconciliation_sessions', 'last_reconciled_balance', 'REAL'
-                )
+                add_column_if_not_exists(cursor, 'bank_reconciliation_sessions', 'opening_balance', 'REAL DEFAULT 0')
+                add_column_if_not_exists(cursor, 'bank_reconciliation_sessions', 'adjusted_book_balance', 'REAL DEFAULT 0')
+                add_column_if_not_exists(cursor, 'bank_reconciliation_sessions', 'is_locked', 'BOOLEAN DEFAULT 0')
+                add_column_if_not_exists(cursor, 'bank_reconciliation_sessions', 'locked_by', 'TEXT')
+                add_column_if_not_exists(cursor, 'bank_reconciliation_sessions', 'locked_at', 'TIMESTAMP')
+                add_column_if_not_exists(cursor, 'bank_reconciliation_sessions', 'last_reconciled_balance', 'REAL')
 
                 # Add clearance columns to transactions if not exists
-                self._add_column_if_not_exists(
-                    cursor, 'transactions', 'clearance_status', "TEXT DEFAULT 'outstanding'"
-                )
-                self._add_column_if_not_exists(
-                    cursor, 'transactions', 'cleared_date', 'TEXT'
-                )
+                add_column_if_not_exists(cursor, 'transactions', 'clearance_status', "TEXT DEFAULT 'outstanding'")
+                add_column_if_not_exists(cursor, 'transactions', 'cleared_date', 'TEXT')
 
                 # Create indexes
                 indexes = [
@@ -198,16 +182,6 @@ class BankReconciliationSession(BaseModel):
 
         except sqlite3.Error as e:
             logger.warning(f"Error creating enhanced tables: {e}")
-
-    def _add_column_if_not_exists(self, cursor, table, column, definition):
-        """Helper to add column if it doesn't exist"""
-        try:
-            cursor.execute(f"PRAGMA table_info({table})")
-            columns = [row[1] for row in cursor.fetchall()]
-            if column not in columns:
-                cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
-        except Exception as e:
-            logger.warning(f"Could not add column {column} to {table}: {e}")
 
     def create_reconciliation_session(self, account_id, statement_date, statement_balance, created_by=None):
         """Create a new bank reconciliation session"""

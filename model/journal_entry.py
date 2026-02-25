@@ -3,7 +3,7 @@ import sqlite3
 from datetime import datetime
 
 from model.base_model import BaseModel
-from utils.db_utils import get_db_connection
+from utils.db_utils import get_db_connection, add_column_if_not_exists
 from utils.error_handling import DatabaseError, ValidationError, BusinessLogicError
 
 logger = logging.getLogger(__name__)
@@ -112,26 +112,19 @@ class JournalEntry(BaseModel):
                 pass  # Index may already exist
 
         # Add new columns to existing tables if they don't exist
-        self._add_column_if_not_exists('journal_entries', 'status', "TEXT DEFAULT 'posted'")
-        self._add_column_if_not_exists('journal_entries', 'is_reversing', "BOOLEAN DEFAULT 0")
-        self._add_column_if_not_exists('journal_entries', 'reversed_entry_id', "INTEGER")
-        self._add_column_if_not_exists('journal_entries', 'source_template_id', "INTEGER")
-        self._add_column_if_not_exists('journal_entries', 'memo', "TEXT")
-        self._add_column_if_not_exists('journal_entries', 'approved_by', "TEXT")
-        self._add_column_if_not_exists('journal_entries', 'approved_at', "TIMESTAMP")
-        self._add_column_if_not_exists('journal_lines', 'memo', "TEXT")
-
-    def _add_column_if_not_exists(self, table, column, definition):
-        """Add a column to a table if it doesn't exist"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute(f"PRAGMA table_info({table})")
-                columns = [row[1] for row in cursor.fetchall()]
-                if column not in columns:
-                    cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
-                    conn.commit()
+                add_column_if_not_exists(cursor, 'journal_entries', 'status', "TEXT DEFAULT 'posted'")
+                add_column_if_not_exists(cursor, 'journal_entries', 'is_reversing', "BOOLEAN DEFAULT 0")
+                add_column_if_not_exists(cursor, 'journal_entries', 'reversed_entry_id', "INTEGER")
+                add_column_if_not_exists(cursor, 'journal_entries', 'source_template_id', "INTEGER")
+                add_column_if_not_exists(cursor, 'journal_entries', 'memo', "TEXT")
+                add_column_if_not_exists(cursor, 'journal_entries', 'approved_by', "TEXT")
+                add_column_if_not_exists(cursor, 'journal_entries', 'approved_at', "TIMESTAMP")
+                add_column_if_not_exists(cursor, 'journal_lines', 'memo', "TEXT")
+                conn.commit()
         except Exception as e:
-            logger.warning(f"Could not add column {column} to {table}: {e}")
+            logger.warning(f"Could not add columns during migration: {e}")
 
     def generate_entry_number(self):
         """Generate a unique journal entry number"""
