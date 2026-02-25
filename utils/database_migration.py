@@ -21,7 +21,6 @@ class DatabaseMigration:
         try:
             with get_db_connection(db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Check if accounts table exists
                 cursor.execute("""

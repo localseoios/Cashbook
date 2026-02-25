@@ -34,10 +34,8 @@ class BaseModel(ABC):
 
         # Enable foreign keys
         cursor = conn.cursor()
-        cursor.execute("PRAGMA foreign_keys = ON")
 
         # Set busy timeout to 10 seconds
-        cursor.execute("PRAGMA busy_timeout = 10000")
 
         return conn
 
@@ -93,8 +91,6 @@ class BaseModel(ABC):
 
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA foreign_keys = ON")
-                cursor.execute("PRAGMA busy_timeout = 10000")
                 cursor.execute(sql, values)
                 conn.commit()
 
@@ -119,8 +115,6 @@ class BaseModel(ABC):
 
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA foreign_keys = ON")
-                cursor.execute("PRAGMA busy_timeout = 10000")
                 cursor.execute(sql, (record_id,))
 
                 result = cursor.fetchone()
@@ -154,8 +148,6 @@ class BaseModel(ABC):
 
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA foreign_keys = ON")
-                cursor.execute("PRAGMA busy_timeout = 10000")
                 cursor.execute(sql, values)
                 conn.commit()
 
@@ -178,8 +170,6 @@ class BaseModel(ABC):
 
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA foreign_keys = ON")
-                cursor.execute("PRAGMA busy_timeout = 10000")
                 cursor.execute(sql, (record_id,))
                 conn.commit()
 
@@ -229,8 +219,6 @@ class BaseModel(ABC):
 
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA foreign_keys = ON")
-                cursor.execute("PRAGMA busy_timeout = 10000")
                 cursor.execute(sql, values)
 
                 results = cursor.fetchall()
@@ -262,8 +250,6 @@ class BaseModel(ABC):
 
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA foreign_keys = ON")
-                cursor.execute("PRAGMA busy_timeout = 10000")
                 cursor.execute(sql, values)
 
                 result = cursor.fetchone()
@@ -285,8 +271,6 @@ class BaseModel(ABC):
         """
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA foreign_keys = ON")
-                cursor.execute("PRAGMA busy_timeout = 10000")
 
                 if params:
                     cursor.execute(sql, params)

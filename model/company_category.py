@@ -34,7 +34,6 @@ class CompanyCategory(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Insert the category
                 cursor.execute('''
@@ -60,7 +59,6 @@ class CompanyCategory(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Build update query dynamically
                 updates = []
@@ -103,7 +101,6 @@ class CompanyCategory(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Check if category is in use
                 cursor.execute("SELECT COUNT(*) FROM companies WHERE category_id = ?", (category_id,))

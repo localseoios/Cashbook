@@ -47,8 +47,6 @@ def ensure_database_tables(db_path):
     try:
         with get_db_connection(db_path) as (conn, cursor):
             # Enable foreign keys
-            cursor.execute("PRAGMA foreign_keys = ON")
-            cursor.execute("PRAGMA busy_timeout = 10000")
 
             # Create bank_format_templates table
             cursor.execute('''

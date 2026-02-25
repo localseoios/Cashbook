@@ -38,7 +38,6 @@ class CompanyRegistry(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Insert the company
                 cursor.execute('''
@@ -67,7 +66,6 @@ class CompanyRegistry(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Build update query dynamically
                 updates = []

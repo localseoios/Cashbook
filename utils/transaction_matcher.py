@@ -355,7 +355,6 @@ class TransactionMatcher:
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 current_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 

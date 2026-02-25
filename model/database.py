@@ -26,10 +26,8 @@ class Database:
         try:
             with get_db_connection(self.users_db) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Set busy timeout to 10 seconds
-                cursor.execute("PRAGMA busy_timeout = 10000")
 
                 # Create users table if it doesn't exist
                 cursor.execute('''
@@ -153,10 +151,8 @@ class Database:
         try:
             with get_db_connection(db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Set busy timeout to 10 seconds
-                cursor.execute("PRAGMA busy_timeout = 10000")
 
                 # Create accounts table
                 cursor.execute('''
@@ -548,7 +544,6 @@ class Database:
         try:
             with get_db_connection(self.users_db) as (conn, cursor):
                 # Set busy timeout
-                cursor.execute("PRAGMA busy_timeout = 10000")
 
                 cursor.execute(
                     "SELECT id, password, role, salt FROM users WHERE username = ?",
@@ -580,7 +575,6 @@ class Database:
         try:
             with get_db_connection(self.users_db, row_factory=True) as (conn, cursor):
                 # Set busy timeout
-                cursor.execute("PRAGMA busy_timeout = 10000")
 
                 cursor.execute("SELECT id, username, role FROM users ORDER BY username")
 
@@ -604,7 +598,6 @@ class Database:
         try:
             with get_db_connection(self.users_db) as (conn, cursor):
                 # Set busy timeout
-                cursor.execute("PRAGMA busy_timeout = 10000")
 
                 # Check if username already exists
                 cursor.execute("SELECT COUNT(*) FROM users WHERE username = ?", (username,))
@@ -630,7 +623,6 @@ class Database:
         try:
             with get_db_connection(self.users_db) as (conn, cursor):
                 # Set busy timeout
-                cursor.execute("PRAGMA busy_timeout = 10000")
 
                 # Check if user exists
                 cursor.execute("SELECT username, role FROM users WHERE id = ?", (user_id,))
@@ -740,7 +732,6 @@ class Database:
         try:
             with get_db_connection(self.users_db) as (conn, cursor):
                 # Set busy timeout
-                cursor.execute("PRAGMA busy_timeout = 10000")
 
                 # Check if user exists
                 cursor.execute("SELECT username FROM users WHERE id = ?", (user_id,))

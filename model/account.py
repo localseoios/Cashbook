@@ -209,7 +209,6 @@ class Account(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # First, check if new columns exist and add them if they don't
                 self._ensure_new_columns_exist(cursor)

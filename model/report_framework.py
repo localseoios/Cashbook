@@ -265,8 +265,6 @@ class TransactionReport(Report):
         """Get a database connection with proper settings"""
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
 
@@ -287,8 +285,6 @@ class FinancialReport(Report):
         """Get a database connection with proper settings"""
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
 

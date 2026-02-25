@@ -40,6 +40,9 @@ def get_db_connection(db_path, timeout=30, row_factory=False):
     if row_factory:
         conn.row_factory = sqlite3.Row
     try:
-        yield conn, conn.cursor()
+        cursor = conn.cursor()
+        cursor.execute("PRAGMA busy_timeout = 10000")
+        cursor.execute("PRAGMA foreign_keys = ON")
+        yield conn, cursor
     finally:
         conn.close()

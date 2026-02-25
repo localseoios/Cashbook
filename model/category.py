@@ -40,7 +40,6 @@ class Category(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Insert the category
                 cursor.execute('''
@@ -264,7 +263,6 @@ class Category(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # First, set all transactions with categories to NULL (uncategorized)
                 cursor.execute('''

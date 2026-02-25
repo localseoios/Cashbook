@@ -53,8 +53,6 @@ class TransactionManager:
 
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Get account currency
                 cursor.execute("SELECT currency FROM accounts WHERE id = ?", (account_id,))
@@ -126,8 +124,6 @@ class TransactionManager:
         conn = sqlite3.connect(self.db_path, timeout=30)
         try:
             cursor = conn.cursor()
-            cursor.execute("PRAGMA busy_timeout = 10000")
-            cursor.execute("PRAGMA foreign_keys = ON")
             return conn, cursor
         except sqlite3.Error:
             conn.close()
@@ -140,8 +136,6 @@ class TransactionManager:
 
         self.connection = sqlite3.connect(self.db_path)
         cursor = self.connection.cursor()
-        cursor.execute("PRAGMA busy_timeout = 10000")
-        cursor.execute("PRAGMA foreign_keys = ON")
         self.connection.execute("BEGIN TRANSACTION")
 
     def commit_transaction(self):
@@ -180,8 +174,6 @@ class TransactionManager:
 
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Get account currency if not provided
                 if not currency_code:
@@ -281,8 +273,6 @@ class TransactionManager:
         """Delete a transaction by ID"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Get account ID before deleting
                 cursor.execute("SELECT account_id FROM transactions WHERE id = ?", (transaction_id,))
@@ -341,8 +331,6 @@ class TransactionManager:
         """Add a transfer between accounts with multi-currency support"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Get account currencies
                 cursor.execute("SELECT currency FROM accounts WHERE id = ?", (from_account_id,))
@@ -415,8 +403,6 @@ class TransactionManager:
         """Edit an existing transaction"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Get current account ID
                 cursor.execute("SELECT account_id FROM transactions WHERE id = ?", (transaction_id,))
@@ -604,8 +590,6 @@ class TransactionManager:
         """Get summary of income, expenses, and balance"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 conditions = []
                 params = []
@@ -684,8 +668,6 @@ class TransactionManager:
         """Mark a transaction as reconciled or unreconciled"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 cursor.execute(
                     "UPDATE transactions SET reconciled = ? WHERE id = ?",
@@ -728,8 +710,6 @@ class TransactionManager:
         """Delete a transaction with the same date, amount, and description"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Find the transaction
                 query = """

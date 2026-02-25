@@ -215,7 +215,6 @@ class BankReconciliationSession(BaseModel):
             with get_db_connection(self.db_path) as (conn, cursor):
 
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Calculate book balance for the statement date
                 book_balance = self._calculate_book_balance(cursor, account_id, statement_date)
@@ -372,7 +371,6 @@ class BankReconciliationSession(BaseModel):
             with get_db_connection(self.db_path) as (conn, cursor):
 
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Delete related records first
                 cursor.execute("DELETE FROM reconciliation_matches WHERE reconciliation_session_id = ?", (session_id,))

@@ -47,7 +47,6 @@ class BankFormatTemplate(BaseModel):
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
-                cursor.execute("PRAGMA foreign_keys = ON")
 
                 # Convert field mapping to JSON string if it's a dict
                 if isinstance(field_mapping, dict):

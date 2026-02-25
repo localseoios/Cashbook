@@ -56,8 +56,6 @@ class ReportDatabaseManager:
         with get_db_connection(self._db_path, timeout=30, row_factory=True) as (conn, cursor):
             try:
                 # Set pragmas for performance and reliability
-                cursor.execute("PRAGMA busy_timeout = 10000")
-                cursor.execute("PRAGMA foreign_keys = ON")
                 cursor.execute("PRAGMA journal_mode = WAL")  # Better concurrency
                 cursor.execute("PRAGMA cache_size = -2000")  # 2MB cache
 
