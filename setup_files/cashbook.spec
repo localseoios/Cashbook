@@ -42,6 +42,12 @@ for item in [
     add_data_dir('resources/icons', 'resources/icons'),
     add_data_dir('resources/admin', 'resources/admin'),
     add_data_dir('resources/fonts', 'resources/fonts'),
+    add_data_dir('resources/Transaction', 'resources/Transaction'),
+    add_data_dir('resources/Data Management', 'resources/Data Management'),
+    add_data_dir('resources/Operations', 'resources/Operations'),
+    add_data_dir('resources/Analysis', 'resources/Analysis'),
+    add_data_dir('resources/Help', 'resources/Help'),
+    add_data_dir('resources/Import Export', 'resources/Import Export'),
 ]:
     if item:
         datas_list.append(item)

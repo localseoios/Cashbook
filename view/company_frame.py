@@ -16,6 +16,7 @@ from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_
 from model.application_settings import SettingsManager
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from utils.tooltip_utils import add_tooltip
+from utils.app_initialization import get_resource_path
 from view.processing_dialog import ProcessingDialog
 
 
@@ -157,7 +158,8 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
     def load_icon(self, path, size=None):
         """Load an icon from the specified path and resize if needed"""
         try:
-            img = Image.open(path)
+            absolute_path = get_resource_path(path)
+            img = Image.open(absolute_path)
             if size:
                 img = img.resize(size, Image.LANCZOS)
             return ImageTk.PhotoImage(img)

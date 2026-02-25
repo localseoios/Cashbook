@@ -114,7 +114,8 @@ class SimilarityDetectionEngine:
 
     def _calculate_similarity(self, desc1: str, type1: str, amount1: float,
                             desc2: str, type2: str, amount2: float) -> float:
-        """Calculate similarity score between two transactions — description only matching"""
+        """Calculate similarity score between two transactions — 100% description matching only.
+        Type and amount parameters are kept for API compatibility but are not used."""
 
         # Clean and normalize text
         desc1_clean = self._clean_text(desc1)
@@ -125,28 +126,12 @@ class SimilarityDetectionEngine:
             if desc1_clean != desc2_clean:
                 return 0.0
 
-        # Initialize scores
-        desc_score = 0.0
-        amount_score = 0.0
+        # 100% description-based scoring — no amount or type influence
+        final_score = self._calculate_text_similarity_strict(desc1_clean, desc2_clean)
 
-        # Description similarity (weighted 90%)
-        desc_score = self._calculate_text_similarity_strict(desc1_clean, desc2_clean)
-
-        # Amount similarity (weighted 10%)
-        if amount1 > 0 and amount2 > 0:
-            amount_diff = abs(amount1 - amount2) / max(amount1, amount2)
-            # Only consider amounts similar if within 50% of each other
-            if amount_diff <= 0.5:
-                amount_score = max(0, 1.0 - amount_diff)
-            else:
-                amount_score = 0.0
-
-        # Weighted final score
-        final_score = (desc_score * 0.9) + (amount_score * 0.1)
-
-        # Additional penalty for very different descriptions
-        if desc_score < 0.5:
-            final_score *= 0.5  # Reduce score significantly
+        # Penalty for weak description matches
+        if final_score < 0.5:
+            final_score *= 0.5
 
         return final_score
 
