@@ -2,7 +2,7 @@ import logging
 import sqlite3
 from datetime import datetime
 
-from utils.db_utils import get_db_connection
+from utils.db_utils import get_db_connection, recalculate_account_balance
 from utils.error_handling import DatabaseError, ValidationError
 
 logger = logging.getLogger(__name__)
@@ -80,7 +80,7 @@ class TransactionManager:
                     transaction_ids.append(cursor.lastrowid)
 
                 # Update account balance once at the end
-                self._update_account_balance(cursor, account_id)
+                recalculate_account_balance(cursor, account_id)
                 conn.commit()
                 return transaction_ids
 
@@ -213,7 +213,7 @@ class TransactionManager:
                 transaction_id = cursor.lastrowid
 
                 # Update account balance
-                self._update_account_balance(cursor, account_id)
+                recalculate_account_balance(cursor, account_id)
 
                 conn.commit()
 
@@ -286,7 +286,7 @@ class TransactionManager:
                 cursor.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
 
                 # Update account balance
-                self._update_account_balance(cursor, account_id)
+                recalculate_account_balance(cursor, account_id)
 
                 conn.commit()
 
@@ -301,30 +301,6 @@ class TransactionManager:
                 return cursor.rowcount > 0
         except sqlite3.Error as e:
             raise DatabaseError(f"Error deleting transaction: {str(e)}")
-
-    def _update_account_balance(self, cursor, account_id):
-        """Update account balance based on transactions"""
-        # Get opening balance
-        cursor.execute("SELECT opening_balance FROM accounts WHERE id = ?", (account_id,))
-        opening_balance = cursor.fetchone()[0]
-
-        # Sum all non-initial transactions
-        cursor.execute("""
-            SELECT SUM(CASE WHEN type = 'expense' THEN -amount
-                            WHEN type = 'income' THEN amount
-                            ELSE 0 END)
-            FROM transactions
-            WHERE account_id = ? AND type != 'initial'
-        """, (account_id,))
-
-        transaction_sum = cursor.fetchone()[0] or 0
-        new_balance = opening_balance + transaction_sum
-
-        # Update account
-        cursor.execute("""
-            UPDATE accounts SET current_balance = ?
-            WHERE id = ?
-        """, (new_balance, account_id))
 
     def add_transfer(self, date, amount, from_account_id, to_account_id, description="Transfer",
                     exchange_rate=None, to_amount=None):
@@ -385,8 +361,8 @@ class TransactionManager:
                 to_transaction_id = cursor.lastrowid
 
                 # Update account balances
-                self._update_account_balance(cursor, from_account_id)
-                self._update_account_balance(cursor, to_account_id)
+                recalculate_account_balance(cursor, from_account_id)
+                recalculate_account_balance(cursor, to_account_id)
 
                 conn.commit()
                 return (from_transaction_id, to_transaction_id)
@@ -432,9 +408,9 @@ class TransactionManager:
                 new_account_id = updates.get('account_id', current_account_id)
 
                 # Update account balance(s)
-                self._update_account_balance(cursor, current_account_id)
+                recalculate_account_balance(cursor, current_account_id)
                 if new_account_id != current_account_id:
-                    self._update_account_balance(cursor, new_account_id)
+                    recalculate_account_balance(cursor, new_account_id)
 
                 conn.commit()
 

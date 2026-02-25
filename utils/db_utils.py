@@ -119,6 +119,39 @@ def add_column_if_not_exists(cursor, table, column, definition):
         logging.getLogger(__name__).debug(f"Added column {column} to {table}")
 
 
+def recalculate_account_balance(cursor, account_id):
+    """Recalculate an account's current_balance from opening_balance + transactions.
+
+    Parameters
+    ----------
+    cursor : sqlite3.Cursor
+        An open database cursor (caller is responsible for commit).
+    account_id : int
+        The account ID to recalculate.
+
+    Returns
+    -------
+    float
+        The newly calculated balance.
+    """
+    cursor.execute("SELECT opening_balance FROM accounts WHERE id = ?", (account_id,))
+    row = cursor.fetchone()
+    opening_balance = row[0] if row else 0
+
+    cursor.execute("""
+        SELECT SUM(CASE WHEN type = 'expense' THEN -amount
+                        WHEN type = 'income' THEN amount
+                        ELSE 0 END)
+        FROM transactions
+        WHERE account_id = ? AND type != 'initial'
+    """, (account_id,))
+    transaction_sum = cursor.fetchone()[0] or 0
+    new_balance = opening_balance + transaction_sum
+
+    cursor.execute("UPDATE accounts SET current_balance = ? WHERE id = ?", (new_balance, account_id))
+    return new_balance
+
+
 def ensure_gst_view(conn):
     """Create (or recreate) the v_transaction_gst view with split support.
 

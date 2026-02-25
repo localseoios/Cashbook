@@ -4,7 +4,7 @@ import threading
 from datetime import datetime
 
 from model.base_model import BaseModel
-from utils.db_utils import get_db_connection
+from utils.db_utils import get_db_connection, recalculate_account_balance
 
 logger = logging.getLogger(__name__)
 
@@ -413,28 +413,7 @@ class Account(BaseModel):
         """Recalculate account balance based on all transactions"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                # Get opening balance
-                cursor.execute("SELECT opening_balance FROM accounts WHERE id = ?", (account_id,))
-                opening_balance = cursor.fetchone()[0]
-
-                # Sum all transactions
-                cursor.execute('''
-                    SELECT SUM(CASE WHEN type = 'expense' THEN -amount ELSE amount END)
-                    FROM transactions
-                    WHERE account_id = ? AND type != 'initial'
-                ''', (account_id,))
-
-                transaction_sum = cursor.fetchone()[0] or 0
-
-                # Calculate new balance
-                new_balance = opening_balance + transaction_sum
-
-                # Update account
-                cursor.execute('''
-                    UPDATE accounts SET current_balance = ?
-                    WHERE id = ?
-                ''', (new_balance, account_id))
-
+                new_balance = recalculate_account_balance(cursor, account_id)
                 conn.commit()
                 return new_balance
 
