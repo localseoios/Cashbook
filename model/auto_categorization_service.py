@@ -23,10 +23,10 @@ class AutoCategorizationService:
         self.rules_engine = RulesEngine(db_path)
         self.category_model = Category(db_path)
         
-        # Configuration - balanced requirements
+        # Configuration — require exact description match
         self.min_similar_transactions = 2  # Minimum similar transactions to trigger suggestion
-        self.auto_apply_threshold = 0.95   # Auto-apply if similarity is very high
-        self.min_similarity_for_suggestion = 0.70  # Minimum similarity to show suggestions (relaxed from 0.75)
+        self.auto_apply_threshold = 0.98   # Auto-apply only for near-exact description match
+        self.min_similarity_for_suggestion = 0.95  # Only suggest when descriptions nearly identical
         self.suggestion_callbacks = []     # Callbacks for UI notifications
         
         # State

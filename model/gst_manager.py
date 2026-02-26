@@ -11,7 +11,8 @@ from utils.db_utils import get_db_connection, ensure_gst_view
 class GSTManager:
     """Manages GST calculations with intelligent caching"""
 
-    _view_ensured = False
+    # Track which db paths have had the view ensured (per-database)
+    _view_ensured_for: set = set()
 
     def __init__(self, db_path: str):
         self.db_path = db_path
@@ -19,10 +20,10 @@ class GSTManager:
 
     def _ensure_gst_view(self, conn):
         """Ensure v_transaction_gst view exists with split transaction support"""
-        if GSTManager._view_ensured:
+        if self.db_path in GSTManager._view_ensured_for:
             return
         ensure_gst_view(conn)
-        GSTManager._view_ensured = True
+        GSTManager._view_ensured_for.add(self.db_path)
 
     def calculate_transaction_gst(self, transaction_id: int,
                                  use_cache: bool = True) -> Optional[Dict]:

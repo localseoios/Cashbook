@@ -15,8 +15,8 @@ from utils.performance_logger import logger as perf_logger, log_performance
 from utils.error_handling import DatabaseError
 
 
-# Centralized similarity threshold — single source of truth
-DEFAULT_SIMILARITY_THRESHOLD = 0.75
+# Centralized similarity threshold — only exact description matches qualify
+DEFAULT_SIMILARITY_THRESHOLD = 0.98
 
 
 class SimilarityDetectionEngine:
@@ -149,47 +149,26 @@ class SimilarityDetectionEngine:
         return cleaned
 
     def _calculate_text_similarity_strict(self, text1: str, text2: str) -> float:
-        """Calculate similarity between two text strings with stricter matching"""
+        """Calculate similarity — only exact or near-exact description matches.
 
+        Client requirement: smart categorization must match 100% on
+        note/description.  We allow only exact match (after normalisation)
+        or a very high SequenceMatcher ratio (>= 0.95) to tolerate trivial
+        typos / trailing whitespace that _clean_text already handles.
+        """
         if not text1 or not text2:
             return 0.0
 
-        # Exact match gets highest score
+        # Exact match after normalisation
         if text1 == text2:
-            return self.exact_match_score
+            return self.exact_match_score  # 1.0
 
-        # Check for meaningful substring matches (minimum length required)
-        longer_text = text1 if len(text1) > len(text2) else text2
-        shorter_text = text2 if len(text1) > len(text2) else text1
+        # Near-exact: tolerate tiny differences (e.g. "Pak n Save" vs "Pak N Save")
+        ratio = SequenceMatcher(None, text1, text2).ratio()
+        if ratio >= 0.95:
+            return ratio  # 0.95-0.99
 
-        # For partial matches, require minimum length and meaningful overlap
-        if len(shorter_text) >= self.min_partial_length:
-            if shorter_text in longer_text:
-                # Calculate overlap percentage
-                overlap_ratio = len(shorter_text) / len(longer_text)
-                if overlap_ratio >= 0.3:  # At least 30% overlap
-                    return self.partial_match_score
-
-        # Check for common prefix/suffix patterns (like "VILLA FONTAINE")
-        words1 = text1.split()
-        words2 = text2.split()
-
-        if len(words1) >= 2 and len(words2) >= 2:
-            # Check if first two words match (common company/brand names)
-            if words1[0] == words2[0] and words1[1] == words2[1]:
-                return self.partial_match_score
-
-        # Check for common meaningful words (not just any sequence match)
-        common_words_score = self._calculate_meaningful_word_similarity(text1, text2)
-        if common_words_score >= 0.5:  # More lenient for word similarity
-            return self.pattern_match_score * common_words_score  # Scale by actual similarity
-
-        # Use sequence matching for similar strings
-        sequence_score = SequenceMatcher(None, text1, text2).ratio()
-        if sequence_score >= 0.75:  # Reasonable threshold for sequence matching
-            return sequence_score * self.pattern_match_score
-
-        return 0.0  # No meaningful similarity found
+        return 0.0  # No match — descriptions are different
 
     def _calculate_meaningful_word_similarity(self, text1: str, text2: str) -> float:
         """Calculate similarity based on meaningful words, not just any text"""

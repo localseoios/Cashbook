@@ -76,7 +76,7 @@ class SmartCategorizationManager:
 
         # Configuration
         self.min_similar_transactions = 2
-        self.similarity_threshold = 0.85  # Higher threshold for auto-categorization groups
+        self.similarity_threshold = 0.98  # Require near-exact description match for grouping
 
         perf_logger.import_logger.info("SmartCategorizationManager initialized")
 

@@ -2686,8 +2686,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     # Provide user feedback
                     self.status_var.set(f"✓ Category updated to '{new_value}'")
 
-                    # === PHASE 4: Check for similar transactions and auto-apply ===
-                    self.after(100, lambda: self._check_and_apply_to_similar(transaction_id, category_id, new_value))
+                    # Auto-apply to similar transactions disabled — client requires
+                    # manual review via Smart Categorization for each transaction
 
                 except Exception as update_error:
                     logger.error(f"Error updating category in database: {update_error}")
