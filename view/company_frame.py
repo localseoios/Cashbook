@@ -18,9 +18,10 @@ from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from utils.tooltip_utils import add_tooltip
 from utils.app_initialization import get_resource_path
 from view.processing_dialog import ProcessingDialog
+from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
-class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
+class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame):
     """Company window as a frame instead of a standalone window"""
 
     def __init__(self, parent, company_name, transaction_manager, close_callback):
@@ -1145,8 +1146,8 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.context_menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
 
         # Bind right-click to show context menu (cross-platform)
-        self.tree.bind("<Button-3>", self.show_context_menu)
-        self.tree.bind("<Button-2>", self.show_context_menu)
+        self.tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
+        self.tree.bind("<Button-2>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
         self.tree.bind("<Control-Button-1>", self.show_context_menu)
 
         # Double-click for inline editing
@@ -3720,16 +3721,6 @@ class CompanyFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             )
         except Exception as e:
             messagebox.showerror("Export Error", f"An error occurred during export:\n{str(e)}")
-
-    def show_context_menu(self, event):
-        """Show the context menu on right-click"""
-        # Select the item under the cursor
-        item = self.tree.identify_row(event.y)
-        if item:
-            # Select the item
-            self.tree.selection_set(item)
-            # Show the context menu
-            self.context_menu.post(event.x_root, event.y_root)
 
     def cut_transaction(self):
         """Cut the selected transaction to clipboard"""

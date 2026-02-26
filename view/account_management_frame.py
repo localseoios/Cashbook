@@ -7,9 +7,10 @@ import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
 from model.account import Account
+from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
-class AccountManagementFrame(ttk.Frame):
+class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
     """Account management frame for creating, editing, and deleting accounts"""
 
     def __init__(self, parent, company_name, db_path, close_callback):
@@ -155,7 +156,7 @@ class AccountManagementFrame(ttk.Frame):
         self.context_menu.add_command(label="Delete Account", command=self.delete_account)
 
         # Bind right-click to show context menu
-        self.account_tree.bind("<Button-3>", self.show_context_menu)
+        self.account_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.account_tree, self.context_menu))
 
         # Double-click to edit
         self.account_tree.bind("<Double-1>", lambda event: self.edit_account())
@@ -562,16 +563,6 @@ class AccountManagementFrame(ttk.Frame):
         # Enable/disable buttons
         self.save_button.configure(state=state)
         self.cancel_button.configure(state=state)
-
-    def show_context_menu(self, event):
-        """Show the context menu on right-click"""
-        # Select the item under the cursor
-        item = self.account_tree.identify_row(event.y)
-        if item:
-            # Select the item
-            self.account_tree.selection_set(item)
-            # Show the context menu
-            self.context_menu.post(event.x_root, event.y_root)
 
     def refresh_parent_account_switcher(self):
         """Notify parent company frame to refresh its account switcher"""

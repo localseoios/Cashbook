@@ -8,9 +8,10 @@ logger = logging.getLogger(__name__)
 
 from model.split_transaction import SplitTransaction
 from model.account import Account
+from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
-class SimpleSplitManagementFrame(ttk.Frame):
+class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
     """
     Simple split transaction management frame using the same table format as company frame
     Shows split transactions in a clean, easy-to-understand table
@@ -131,7 +132,7 @@ class SimpleSplitManagementFrame(ttk.Frame):
         
         # Context menu
         self.create_context_menu()
-        self.tree.bind("<Button-3>", self.show_context_menu)
+        self.tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
         
         # Status bar
         status_frame = ttk.Frame(self)
@@ -148,14 +149,6 @@ class SimpleSplitManagementFrame(ttk.Frame):
         self.context_menu.add_command(label="View Details", command=self.view_split_details)
         self.context_menu.add_separator()
         self.context_menu.add_command(label="Delete Split", command=self.delete_selected_split)
-    
-    def show_context_menu(self, event):
-        """Show context menu"""
-        # Select the item under cursor
-        item = self.tree.identify_row(event.y)
-        if item:
-            self.tree.selection_set(item)
-            self.context_menu.post(event.x_root, event.y_root)
     
     def on_double_click(self, event):
         """Handle double-click to edit split"""

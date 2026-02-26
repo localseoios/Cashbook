@@ -7,9 +7,10 @@ from model.category import Category
 from model.rules_engine import RulesEngine
 from model.transaction import TransactionManager
 from model.application_settings import SettingsManager
+from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
-class TransactionRulesFrame(ttk.Frame):
+class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
     """Frame for managing transaction categorization rules"""
     
     def __init__(self, parent, db_path, user_role="admin", close_callback=None):
@@ -582,15 +583,7 @@ class TransactionRulesFrame(ttk.Frame):
         self.context_menu.add_command(label="Delete Rule", command=self.delete_selected_rule)
 
         # Bind right-click
-        self.rules_tree.bind("<Button-3>", self.show_context_menu)
-
-    def show_context_menu(self, event):
-        """Show context menu"""
-        # Select the item under cursor
-        item = self.rules_tree.identify_row(event.y)
-        if item:
-            self.rules_tree.selection_set(item)
-            self.context_menu.post(event.x_root, event.y_root)
+        self.rules_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.rules_tree, self.context_menu))
 
     def toggle_rule_status(self, event=None):
         """Toggle rule active/inactive status on double-click"""

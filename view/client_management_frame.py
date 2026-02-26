@@ -6,9 +6,10 @@ from ttkbootstrap.constants import *
 from ttkbootstrap.scrolled import ScrolledFrame
 
 from model.client import Client
+from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
-class ClientManagementFrame(ttk.Frame):
+class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
     """Frame for managing clients"""
     
     def __init__(self, parent, company_name, db_path, close_callback, select_callback=None):
@@ -120,7 +121,7 @@ class ClientManagementFrame(ttk.Frame):
             self.context_menu.add_separator()
             self.context_menu.add_command(label="Select Client", command=self.select_client)
         
-        self.client_tree.bind("<Button-3>", self.show_context_menu)
+        self.client_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.client_tree, self.context_menu))
     
     def load_clients(self):
         """Load clients into the treeview"""
@@ -248,13 +249,6 @@ class ClientManagementFrame(ttk.Frame):
         else:
             self.edit_selected_client()
     
-    def show_context_menu(self, event):
-        """Show context menu on right click"""
-        # Select the item under the cursor
-        item = self.client_tree.identify_row(event.y)
-        if item:
-            self.client_tree.selection_set(item)
-            self.context_menu.post(event.x_root, event.y_root)
 
 
 class ClientEntryDialog(tk.Toplevel):

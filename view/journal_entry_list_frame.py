@@ -8,9 +8,10 @@ from model.journal_entry import JournalEntry
 from view.components.date_picker import DatePicker
 from view.journal_entry_frame import JournalEntryFrame
 from utils.responsive_utils import ResponsiveFrame
+from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
-class JournalEntryListFrame(ResponsiveFrame):
+class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
     """Frame for viewing and managing journal entries"""
 
     def __init__(self, parent, company_name, db_path, close_callback):
@@ -240,15 +241,7 @@ class JournalEntryListFrame(ResponsiveFrame):
         )
 
         # Bind right-click to show context menu
-        self.journal_tree.bind("<Button-3>", self.show_context_menu)
-
-    def show_context_menu(self, event):
-        """Show context menu"""
-        # Select the item under cursor
-        item = self.journal_tree.identify_row(event.y)
-        if item:
-            self.journal_tree.selection_set(item)
-            self.context_menu.post(event.x_root, event.y_root)
+        self.journal_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.journal_tree, self.context_menu))
 
     def clear_filters(self):
         """Clear all filters"""

@@ -10,9 +10,10 @@ from model.category import Category
 from model.rules_engine import RulesEngine
 from model.transaction import TransactionManager
 from utils.db_utils import get_db_connection
+from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
-class SimpleRulesFrame(ttk.Frame):
+class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
     """
     Simplified rule management frame for non-technical users.
     Focuses on easy understanding and basic operations.
@@ -146,7 +147,7 @@ class SimpleRulesFrame(ttk.Frame):
         # Bind events
         self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_select)
         self.rules_tree.bind("<Double-1>", self.toggle_rule_status)
-        self.rules_tree.bind("<Button-3>", self.show_context_menu)
+        self.rules_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.rules_tree, self.context_menu))
         
         # Create context menu
         self.create_context_menu()
@@ -226,13 +227,6 @@ class SimpleRulesFrame(ttk.Frame):
         self.context_menu.add_command(label="📊 View Statistics", command=self.show_rule_statistics)
         self.context_menu.add_separator()
         self.context_menu.add_command(label="🗑️ Delete Rule", command=self.delete_selected_rule)
-    
-    def show_context_menu(self, event):
-        """Show context menu on right-click"""
-        item = self.rules_tree.identify_row(event.y)
-        if item:
-            self.rules_tree.selection_set(item)
-            self.context_menu.post(event.x_root, event.y_root)
     
     def load_rules(self):
         """Load rules with simplified display"""
