@@ -2173,14 +2173,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.cancel_inline_edit()
 
     def _create_category_editor(self, current_value, x, y, width, height):
-        """Create and setup category editor with autocomplete popup"""
+        """Create and setup category editor with Combobox (dropdown + autocomplete typing)"""
         try:
             # Get categories from database grouped by type
             if not hasattr(self, '_cached_categories_grouped') or not self._cached_categories_grouped:
                 self._build_grouped_category_cache()
 
-            # Create Entry widget instead of Combobox
-            self.edit_widget = ttk.Entry(self.tree)
+            # Create Combobox — native dropdown arrow for manual browsing,
+            # plus our custom autocomplete popup on typing
+            self.edit_widget = ttk.Combobox(self.tree, values=self._cached_categories_selectable)
 
             # Store full category list for search filtering
             self._category_search_list = self._cached_categories_flat.copy()
@@ -2188,12 +2189,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             # Set current value
             if current_value and current_value in self._cached_categories_flat:
-                self.edit_widget.insert(0, current_value)
+                self.edit_widget.set(current_value)
 
             # Position the widget
             self.edit_widget.place(x=x, y=y, width=width, height=height)
 
-            # Event bindings
+            # When user picks from native dropdown, finish the edit
+            self.edit_widget.bind("<<ComboboxSelected>>", self._on_combobox_selected)
+
+            # Event bindings for autocomplete typing
             self.edit_widget.bind("<Return>", self._on_category_enter)
             self.edit_widget.bind("<Escape>", lambda e: self.cancel_inline_edit())
             self.edit_widget.bind("<KeyRelease>", self._on_category_keypress)
@@ -2277,6 +2281,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         except Exception as e:
             logger.error(f"Error in category enter: {e}")
             self.cancel_inline_edit()
+
+    def _on_combobox_selected(self, event=None):
+        """Handle selection from the native Combobox dropdown"""
+        try:
+            if not self.edit_widget:
+                return
+            # Hide custom autocomplete popup if open
+            self.hide_autocomplete()
+            self.finish_inline_edit()
+        except Exception as e:
+            logger.error(f"Error in combobox selection: {e}")
 
     def _on_tree_scroll_cancel_edit(self, event):
         """Cancel inline editing when tree is scrolled"""

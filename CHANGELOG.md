@@ -1,5 +1,32 @@
 # Cashbook Application Update Log
 
+## February 26, 2026 - Version 3.53.0 - Smart Categorization Fix, DRY Consolidation & UI Polish
+
+### Critical Fixes
+- **Smart categorization now requires exact description match** — similarity threshold raised to 0.98 (was 0.75), eliminates false matches where different transactions got auto-grouped (#209)
+- **Disabled silent auto-apply** — categorizing one transaction no longer silently bulk-applies to loosely similar ones; user must review via Smart Categorization
+- **GST Manager per-database tracking** — fixed class-level flag that prevented GST view recreation when switching companies (#210)
+- **Split transaction GST** — GST reports now correctly calculate per-line GST for split transactions via UNION ALL view
+- **Toolbar icons in EXE** — bundled 6 icon subdirectories in PyInstaller spec for production builds (#206)
+
+### DRY Refactoring (Issues #195-#205)
+- **Auto-apply PRAGMA settings** in `get_db_connection()` — removed 65 manual PRAGMA calls across 15 files (#199)
+- **Centralize GST view SQL** — moved `v_transaction_gst` definition to `db_utils.py` with `ensure_gst_view()` (#201)
+- **Extract `add_column_if_not_exists`** to `db_utils.py` — shared migration helper replaces 12 duplicate implementations (#203)
+- **Centralize account balance recalculation** in `db_utils.py` — `recalculate_account_balance()` shared across models (#204)
+- **Extract `ContextMenuMixin`** — shared right-click popup handling applied to 7 view files (#196)
+- **Extract `TreeviewFactory`** — `create_treeview()` helper eliminates treeview+scrollbar boilerplate in 4 files (#195)
+
+### UI Improvements
+- **Category editor now uses Combobox** with native dropdown arrow — users can click to browse all categories or type for fuzzy autocomplete search
+- **Build workflow fixes** — repaired CI pipeline and file host upload reliability (#208)
+
+### Testing
+- 172 tests passing, 0 failures
+- Updated similarity detection tests for strict exact-match-only behavior
+
+---
+
 ## February 24, 2026 - Version 3.52.0 - Test Overhaul & Asset Cleanup
 
 ### Test Suite
