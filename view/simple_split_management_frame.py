@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 from model.split_transaction import SplitTransaction
 from model.account import Account
 from view.mixins.context_menu_mixin import ContextMenuMixin
+from view.mixins.treeview_helpers import create_treeview
 
 
 class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
@@ -71,61 +72,37 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         table_frame.grid_columnconfigure(0, weight=1)
         table_frame.grid_rowconfigure(0, weight=1)
         
-        # Create treeview with same columns as company frame transaction table
-        columns = ("id", "date", "type", "category", "description", "income", "expense", "balance")
-
         # Configure style for grid lines
         style = ttk.Style()
         style.configure("Grid.Treeview",
-                       rowheight=30,
-                       borderwidth=1,
-                       relief="solid")
+                       rowheight=30, borderwidth=1, relief="solid")
         style.configure("Grid.Treeview.Heading",
                        font=("TkDefaultFont", 10, "bold"),
-                       background="#e0e0e0",
-                       foreground="#000000")
+                       background="#e0e0e0", foreground="#000000")
 
-        self.tree = ttk.Treeview(table_frame, columns=columns, show="headings", height=15,
-                                style="Grid.Treeview")
-        
-        # Configure columns to match company frame
-        self.tree.heading("id", text="🆔 ID", anchor="center")
-        self.tree.heading("date", text="📅 Date", anchor="center")
-        self.tree.heading("type", text="🔄 Type", anchor="center")
-        self.tree.heading("category", text="📂 Category", anchor="w")
-        self.tree.heading("description", text="📝 Description", anchor="w")
-        self.tree.heading("income", text="💰 Income", anchor="e")
-        self.tree.heading("expense", text="💸 Expense", anchor="e")
-        self.tree.heading("balance", text="💳 Balance", anchor="e")
-        
-        # Column widths (same as company frame)
-        self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
-        self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
-        self.tree.column("type", width=150, anchor="center", stretch=False, minwidth=120)
-        self.tree.column("category", width=180, anchor="w", stretch=True, minwidth=150)
-        self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
-        self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
-        self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
-        self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
+        # Create treeview with same columns as company frame transaction table
+        self.tree, tree_inner = create_treeview(
+            table_frame,
+            columns={
+                "id":          {"heading": "🆔 ID",          "width": 80,  "anchor": "center", "stretch": False, "minwidth": 70},
+                "date":        {"heading": "📅 Date",        "width": 120, "anchor": "center", "stretch": False, "minwidth": 100},
+                "type":        {"heading": "🔄 Type",        "width": 150, "anchor": "center", "stretch": False, "minwidth": 120},
+                "category":    {"heading": "📂 Category",    "width": 180, "anchor": "w",      "stretch": True,  "minwidth": 150},
+                "description": {"heading": "📝 Description", "width": 300, "anchor": "w",      "stretch": True,  "minwidth": 200},
+                "income":      {"heading": "💰 Income",      "width": 120, "anchor": "e",      "stretch": False, "minwidth": 100},
+                "expense":     {"heading": "💸 Expense",     "width": 120, "anchor": "e",      "stretch": False, "minwidth": 100},
+                "balance":     {"heading": "💳 Balance",     "width": 140, "anchor": "e",      "stretch": False, "minwidth": 120},
+            },
+            height=15,
+            style="Grid.Treeview",
+            layout="grid",
+        )
+        tree_inner.grid(row=0, column=0, sticky="nsew")
 
         # Add alternating row colors for better grid visibility
         self.tree.tag_configure('oddrow', background='#ffffff')
         self.tree.tag_configure('evenrow', background='#f0f0f0')
-        self.tree.tag_configure('split', background='#e3f2fd')  # Light blue for split transactions
-        
-        # Scrollbars
-        v_scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=self.tree.yview)
-        h_scrollbar = ttk.Scrollbar(table_frame, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=v_scrollbar.set, xscrollcommand=h_scrollbar.set)
-        
-        # Pack treeview and scrollbars
-        self.tree.grid(row=0, column=0, sticky="nsew")
-        v_scrollbar.grid(row=0, column=1, sticky="ns")
-        h_scrollbar.grid(row=1, column=0, sticky="ew")
-        
-        # Configure grid weights
-        table_frame.grid_columnconfigure(0, weight=1)
-        table_frame.grid_rowconfigure(0, weight=1)
+        self.tree.tag_configure('split', background='#e3f2fd')
         
         # Bind double-click for editing
         self.tree.bind("<Double-1>", self.on_double_click)

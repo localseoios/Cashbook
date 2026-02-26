@@ -8,6 +8,7 @@ from model.journal_entry import JournalEntry
 from view.components.date_picker import DatePicker
 from view.journal_entry_frame import JournalEntryFrame
 from utils.responsive_utils import ResponsiveFrame
+from view.mixins.treeview_helpers import create_treeview
 from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
@@ -98,38 +99,20 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         tree_frame.pack(fill="both", expand=True)
 
         # Create treeview
-        columns = ("entry_number", "date", "description", "reference", "total_debits", "total_credits", "status", "created_by")
-        self.journal_tree = ttk.Treeview(tree_frame, columns=columns, show="headings")
-
-        # Define headings
-        self.journal_tree.heading("entry_number", text="Entry #")
-        self.journal_tree.heading("date", text="Date")
-        self.journal_tree.heading("description", text="Description")
-        self.journal_tree.heading("reference", text="Reference")
-        self.journal_tree.heading("total_debits", text="Total Debits")
-        self.journal_tree.heading("total_credits", text="Total Credits")
-        self.journal_tree.heading("status", text="Status")
-        self.journal_tree.heading("created_by", text="Created By")
-
-        # Define columns
-        self.journal_tree.column("entry_number", width=100, stretch=False)
-        self.journal_tree.column("date", width=100, stretch=False)
-        self.journal_tree.column("description", width=200, stretch=True)
-        self.journal_tree.column("reference", width=100, stretch=True)
-        self.journal_tree.column("total_debits", width=100, anchor="e")
-        self.journal_tree.column("total_credits", width=100, anchor="e")
-        self.journal_tree.column("status", width=80, anchor="center")
-        self.journal_tree.column("created_by", width=100)
-
-        # Add scrollbars
-        scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical", command=self.journal_tree.yview)
-        scrollbar_x = ttk.Scrollbar(tree_frame, orient="horizontal", command=self.journal_tree.xview)
-        self.journal_tree.configure(yscrollcommand=scrollbar_y.set, xscrollcommand=scrollbar_x.set)
-
-        # Pack treeview and scrollbars
-        self.journal_tree.pack(side="left", fill="both", expand=True)
-        scrollbar_y.pack(side="right", fill="y")
-        scrollbar_x.pack(side="bottom", fill="x")
+        self.journal_tree, inner_frame = create_treeview(
+            tree_frame,
+            columns={
+                "entry_number":  {"heading": "Entry #",       "width": 100, "stretch": False},
+                "date":          {"heading": "Date",          "width": 100, "stretch": False},
+                "description":   {"heading": "Description",   "width": 200, "stretch": True},
+                "reference":     {"heading": "Reference",     "width": 100, "stretch": True},
+                "total_debits":  {"heading": "Total Debits",  "width": 100, "anchor": "e"},
+                "total_credits": {"heading": "Total Credits", "width": 100, "anchor": "e"},
+                "status":        {"heading": "Status",        "width": 80,  "anchor": "center"},
+                "created_by":    {"heading": "Created By",    "width": 100},
+            },
+        )
+        inner_frame.pack(fill="both", expand=True)
 
         # Bind double-click to view details
         self.journal_tree.bind("<Double-1>", self.view_journal_entry_details)

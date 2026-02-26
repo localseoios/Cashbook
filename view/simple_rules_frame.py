@@ -8,6 +8,7 @@ logger = logging.getLogger(__name__)
 
 from model.category import Category
 from model.rules_engine import RulesEngine
+from view.mixins.treeview_helpers import create_treeview
 from model.transaction import TransactionManager
 from utils.db_utils import get_db_connection
 from view.mixins.context_menu_mixin import ContextMenuMixin
@@ -119,30 +120,21 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         rules_frame.grid_rowconfigure(0, weight=1)
         
         # Rules treeview with simplified columns
-        columns = ("status", "type", "name", "pattern", "category", "matches")
-        self.rules_tree = ttk.Treeview(rules_frame, columns=columns, show="headings", height=12)
-        
-        # Configure columns with user-friendly headers
-        self.rules_tree.heading("status", text="✅ Active", anchor="center")
-        self.rules_tree.heading("type", text="🤖 Type", anchor="center")
-        self.rules_tree.heading("name", text="📝 Rule Name", anchor="w")
-        self.rules_tree.heading("pattern", text="🔍 Looks For", anchor="w")
-        self.rules_tree.heading("category", text="📂 Assigns Category", anchor="w")
-        self.rules_tree.heading("matches", text="📊 Used", anchor="center")
-        
-        self.rules_tree.column("status", width=60, anchor="center", stretch=False)
-        self.rules_tree.column("type", width=50, anchor="center", stretch=False)
-        self.rules_tree.column("name", width=180, anchor="w", stretch=True)
-        self.rules_tree.column("pattern", width=200, anchor="w", stretch=True)
-        self.rules_tree.column("category", width=150, anchor="w", stretch=False)
-        self.rules_tree.column("matches", width=80, anchor="center", stretch=False)
-        
-        # Add scrollbars
-        v_scrollbar = ttk.Scrollbar(rules_frame, orient="vertical", command=self.rules_tree.yview)
-        self.rules_tree.configure(yscrollcommand=v_scrollbar.set)
-        
-        self.rules_tree.grid(row=0, column=0, sticky="nsew")
-        v_scrollbar.grid(row=0, column=1, sticky="ns")
+        self.rules_tree, rules_tree_frame = create_treeview(
+            rules_frame,
+            columns={
+                "status":   {"heading": "✅ Active",          "width": 60,  "anchor": "center", "stretch": False},
+                "type":     {"heading": "🤖 Type",            "width": 50,  "anchor": "center", "stretch": False},
+                "name":     {"heading": "📝 Rule Name",       "width": 180, "anchor": "w",      "stretch": True},
+                "pattern":  {"heading": "🔍 Looks For",       "width": 200, "anchor": "w",      "stretch": True},
+                "category": {"heading": "📂 Assigns Category", "width": 150, "anchor": "w",      "stretch": False},
+                "matches":  {"heading": "📊 Used",            "width": 80,  "anchor": "center", "stretch": False},
+            },
+            height=12,
+            layout="grid",
+            scrollbars="y",
+        )
+        rules_tree_frame.grid(row=0, column=0, sticky="nsew")
         
         # Bind events
         self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_select)

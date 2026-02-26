@@ -7,6 +7,7 @@ from ttkbootstrap.scrolled import ScrolledFrame
 
 from model.client import Client
 from view.mixins.context_menu_mixin import ContextMenuMixin
+from view.mixins.treeview_helpers import create_treeview
 
 
 class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
@@ -71,43 +72,17 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
         list_frame.pack(fill="both", expand=True)
         
         # Create treeview with scrollbars
-        tree_frame = ttk.Frame(list_frame)
-        tree_frame.pack(fill="both", expand=True)
-        
-        # Scrollbars
-        scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical")
-        scrollbar_x = ttk.Scrollbar(tree_frame, orient="horizontal")
-        
-        # Treeview
-        self.client_tree = ttk.Treeview(
-            tree_frame,
-            columns=("id", "name", "company", "email", "phone"),
-            show="headings",
-            yscrollcommand=scrollbar_y.set,
-            xscrollcommand=scrollbar_x.set
+        self.client_tree, tree_frame = create_treeview(
+            list_frame,
+            columns={
+                "id":      {"heading": "ID",      "width": 50,  "stretch": False},
+                "name":    {"heading": "Name",    "width": 150},
+                "company": {"heading": "Company", "width": 150},
+                "email":   {"heading": "Email",   "width": 200},
+                "phone":   {"heading": "Phone",   "width": 120},
+            },
         )
-        
-        # Configure scrollbars
-        scrollbar_y.configure(command=self.client_tree.yview)
-        scrollbar_x.configure(command=self.client_tree.xview)
-        
-        # Configure columns
-        self.client_tree.heading("id", text="ID")
-        self.client_tree.heading("name", text="Name")
-        self.client_tree.heading("company", text="Company")
-        self.client_tree.heading("email", text="Email")
-        self.client_tree.heading("phone", text="Phone")
-        
-        self.client_tree.column("id", width=50, stretch=False)
-        self.client_tree.column("name", width=150)
-        self.client_tree.column("company", width=150)
-        self.client_tree.column("email", width=200)
-        self.client_tree.column("phone", width=120)
-        
-        # Pack treeview and scrollbars
-        scrollbar_y.pack(side="right", fill="y")
-        scrollbar_x.pack(side="bottom", fill="x")
-        self.client_tree.pack(fill="both", expand=True)
+        tree_frame.pack(fill="both", expand=True)
         
         # Bind events
         self.client_tree.bind("<Double-1>", self.on_client_double_click)
