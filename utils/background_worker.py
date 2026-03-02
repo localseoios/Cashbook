@@ -131,15 +131,14 @@ class BackgroundWorker:
                 perf_logger.import_logger.error(f"ERROR in background task '{task_name}': {str(e)}", exc_info=True)
 
     def _schedule_callback(self, callback: Callable, arg: Any, is_error: bool):
-        """
-        Schedule callback to be executed on main thread.
-        Note: This requires Tkinter's after() method, so callback must be scheduled
-        by the caller using their UI framework's main thread scheduler.
-        """
-        # For now, just call directly - caller should handle thread safety
-        # In future, could integrate with Tkinter's after_idle()
+        """Schedule callback to be executed on the main tkinter thread via after_idle()."""
         try:
-            callback(arg)
+            import tkinter as tk
+            root = tk._default_root
+            if root:
+                root.after_idle(callback, arg)
+            else:
+                callback(arg)
         except Exception as e:
             perf_logger.log_error(e, context="Background worker callback error")
 
