@@ -10,20 +10,20 @@ class SplitTransaction(BaseModel):
     Model for managing split transactions
     A split transaction allows a single transaction to be divided across multiple categories or accounts
     """
-    
+
     def __init__(self, db_path):
         super().__init__(db_path)
         self._create_tables()
-    
+
     def table_name(self):
         return "split_transactions"
-    
+
     def fields(self):
         return [
             'id', 'parent_transaction_id', 'date', 'description', 'total_amount',
-            'account_id', 'type', 'created_date', 'created_by', 'notes'
+            'account_id', 'type', 'created_date', 'created_by', 'notes', 'original_amount'
         ]
-    
+
     def primary_key(self):
         return 'id'
 
@@ -95,7 +95,7 @@ class SplitTransaction(BaseModel):
             errors.append(f"Line {line_number}: Description cannot exceed 255 characters")
 
         return errors
-    
+
     def _create_tables(self):
         """Create split transaction tables if they don't exist"""
         try:
@@ -113,6 +113,7 @@ class SplitTransaction(BaseModel):
                         created_date TEXT NOT NULL,
                         created_by TEXT,
                         notes TEXT,
+                        original_amount REAL,
                         FOREIGN KEY (parent_transaction_id) REFERENCES transactions(id) ON DELETE CASCADE,
                         FOREIGN KEY (account_id) REFERENCES accounts(id)
                     )
@@ -126,6 +127,7 @@ class SplitTransaction(BaseModel):
                         category_id INTEGER,
                         account_id INTEGER,
                         amount REAL NOT NULL,
+                        type TEXT NOT NULL DEFAULT 'expense',
                         description TEXT,
                         percentage REAL,
                         line_order INTEGER DEFAULT 0,
@@ -134,6 +136,18 @@ class SplitTransaction(BaseModel):
                         FOREIGN KEY (account_id) REFERENCES accounts(id)
                     )
                 ''')
+
+                # Migrate: add type column to existing tables that don't have it
+                try:
+                    cursor.execute("SELECT type FROM split_transaction_lines LIMIT 1")
+                except sqlite3.OperationalError:
+                    cursor.execute("ALTER TABLE split_transaction_lines ADD COLUMN type TEXT NOT NULL DEFAULT 'expense'")
+
+                # Migrate: add original_amount column to track pre-split amount for restoration
+                try:
+                    cursor.execute("SELECT original_amount FROM split_transactions LIMIT 1")
+                except sqlite3.OperationalError:
+                    cursor.execute("ALTER TABLE split_transactions ADD COLUMN original_amount REAL")
 
                 # Create index for better performance
                 cursor.execute('''
@@ -150,7 +164,7 @@ class SplitTransaction(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error creating split transaction tables: {str(e)}")
-    
+
     def create_split_transaction(self, parent_transaction_id, date, description, total_amount,
                                 account_id, transaction_type, split_lines, created_by=None, notes=None):
         """
@@ -160,10 +174,10 @@ class SplitTransaction(BaseModel):
             parent_transaction_id: ID of the original transaction (can be None for new splits)
             date: Transaction date
             description: Transaction description
-            total_amount: Total amount of the transaction
+            total_amount: Total amount of the transaction (abs of net)
             account_id: Account ID
             transaction_type: Type of transaction (income/expense)
-            split_lines: List of split line dictionaries with keys: category_id, account_id, amount, description
+            split_lines: List of split line dictionaries with keys: category_id, account_id, amount, description, type
             created_by: User who created the split
             notes: Additional notes
 
@@ -177,7 +191,7 @@ class SplitTransaction(BaseModel):
             )
 
             with get_db_connection(self.db_path) as (conn, cursor):
-                # FIXED: Validate split lines NET amount equals transaction total (Income - Expense)
+                # Validate split lines NET amount equals transaction total (Income - Expense)
                 total_income = 0.0
                 total_expense = 0.0
 
@@ -209,27 +223,35 @@ class SplitTransaction(BaseModel):
 
                 split_transaction_id = cursor.lastrowid
 
-                # Create split transaction lines
+                # Create split transaction lines — now stores type per line
                 for i, line in enumerate(split_lines):
                     percentage = (line['amount'] / total_amount * 100) if total_amount != 0 else 0
+                    line_type = line.get('type', 'expense').lower()
 
                     cursor.execute('''
                         INSERT INTO split_transaction_lines
-                        (split_transaction_id, category_id, account_id, amount, description, percentage, line_order)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        (split_transaction_id, category_id, account_id, amount, type, description, percentage, line_order)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     ''', (split_transaction_id, line.get('category_id'), line.get('account_id'),
-                          line['amount'], line.get('description', ''), percentage, i))
+                          line['amount'], line_type, line.get('description', ''), percentage, i))
 
                 # Handle transaction creation/update based on whether this is a new split or splitting existing
                 if parent_transaction_id:
-                    # FIXED: For existing transactions, update amount to net amount and mark as split
+                    # Read and store the original transaction amount before overwriting
+                    cursor.execute('SELECT amount FROM transactions WHERE id = ?', (parent_transaction_id,))
+                    orig_row = cursor.fetchone()
+                    if orig_row:
+                        cursor.execute('UPDATE split_transactions SET original_amount = ? WHERE id = ?',
+                                       (orig_row[0], split_transaction_id))
+
+                    # For existing transactions, update amount to net amount and mark as split
                     cursor.execute('''
                         UPDATE transactions
                         SET amount = ?, description = description || ' (SPLIT)'
                         WHERE id = ? AND description NOT LIKE '%(SPLIT)%'
                     ''', (total_amount, parent_transaction_id))
                 else:
-                    # FIXED: For new split transactions, create a new transaction record in main transactions table
+                    # For new split transactions, create a new transaction record in main transactions table
                     cursor.execute('''
                         INSERT INTO transactions
                         (date, description, amount, type, account_id, category_id)
@@ -250,7 +272,7 @@ class SplitTransaction(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error creating split transaction: {str(e)}")
-    
+
     def get_split_transaction(self, split_transaction_id):
         """Get a split transaction with its lines"""
         try:
@@ -292,9 +314,9 @@ class SplitTransaction(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error getting split transaction: {str(e)}")
-    
+
     def get_all_split_transactions(self, account_id=None, start_date=None, end_date=None):
-        """Get all split transactions with optional filters"""
+        """Get all split transactions with optional filters — includes lines for each"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 query = '''
@@ -327,13 +349,15 @@ class SplitTransaction(BaseModel):
                 for row in cursor.fetchall():
                     columns = [desc[0] for desc in cursor.description]
                     split_data = dict(zip(columns, row))
+                    # Load lines for each split so callers can compute income/expense/balance
+                    split_data['lines'] = self._get_split_lines(split_data['id'])
                     split_transactions.append(split_data)
 
                 return split_transactions
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error getting split transactions: {str(e)}")
-    
+
     def update_split_transaction(self, split_transaction_id, date=None, description=None,
                                 total_amount=None, split_lines=None, notes=None):
         """Update an existing split transaction"""
@@ -374,33 +398,45 @@ class SplitTransaction(BaseModel):
 
                 # Update split lines if provided
                 if split_lines is not None:
-                    # Validate total if amount was updated
+                    # Validate: net of lines must match total
                     final_total = total_amount if total_amount is not None else current_split['total_amount']
-                    split_total = sum(line['amount'] for line in split_lines)
-                    if abs(split_total - final_total) > 0.01:
-                        raise ValueError(f"Split lines total ({split_total:.2f}) does not match transaction total ({final_total:.2f})")
+                    total_income = 0.0
+                    total_expense = 0.0
+                    for line in split_lines:
+                        line_type = line.get('type', 'expense').lower()
+                        amt = float(line.get('amount', 0))
+                        if line_type == 'income':
+                            total_income += amt
+                        else:
+                            total_expense += amt
+                    net_abs = abs(total_income - total_expense)
+                    if abs(net_abs - final_total) > 0.01:
+                        raise ValueError(
+                            f"Split lines net amount ({net_abs:.2f}) does not match transaction total ({final_total:.2f}). "
+                            f"Income: {total_income:.2f}, Expense: {total_expense:.2f}")
 
                     # Delete existing lines
                     cursor.execute('DELETE FROM split_transaction_lines WHERE split_transaction_id = ?',
                                  (split_transaction_id,))
 
-                    # Insert new lines
+                    # Insert new lines — now stores type per line
                     for i, line in enumerate(split_lines):
                         percentage = (line['amount'] / final_total * 100) if final_total != 0 else 0
+                        line_type = line.get('type', 'expense').lower()
 
                         cursor.execute('''
                             INSERT INTO split_transaction_lines
-                            (split_transaction_id, category_id, account_id, amount, description, percentage, line_order)
-                            VALUES (?, ?, ?, ?, ?, ?, ?)
+                            (split_transaction_id, category_id, account_id, amount, type, description, percentage, line_order)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         ''', (split_transaction_id, line.get('category_id'), line.get('account_id'),
-                              line['amount'], line.get('description', ''), percentage, i))
+                              line['amount'], line_type, line.get('description', ''), percentage, i))
 
                 conn.commit()
                 return True
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error updating split transaction: {str(e)}")
-    
+
     def delete_split_transaction(self, split_transaction_id):
         """Delete a split transaction and its lines"""
         try:
@@ -410,14 +446,16 @@ class SplitTransaction(BaseModel):
                 if not split_transaction:
                     raise ValueError("Split transaction not found")
 
-                # If this split has a parent transaction, restore it
+                # If this split has a parent transaction, restore it to pre-split state
                 if split_transaction['parent_transaction_id']:
+                    # Use original_amount if available, otherwise fall back to total_amount
+                    restore_amount = split_transaction.get('original_amount') or split_transaction['total_amount']
                     cursor.execute('''
                         UPDATE transactions
                         SET description = REPLACE(description, ' (SPLIT)', ''),
                             amount = ?
                         WHERE id = ?
-                    ''', (split_transaction['total_amount'], split_transaction['parent_transaction_id']))
+                    ''', (restore_amount, split_transaction['parent_transaction_id']))
 
                 # Delete split transaction (lines will be deleted by CASCADE)
                 cursor.execute('DELETE FROM split_transactions WHERE id = ?', (split_transaction_id,))
@@ -427,7 +465,7 @@ class SplitTransaction(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error deleting split transaction: {str(e)}")
-    
+
     def get_transaction_splits(self, transaction_id):
         """Get all splits for a specific transaction"""
         try:
@@ -453,7 +491,7 @@ class SplitTransaction(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error getting transaction splits: {str(e)}")
-    
+
     def _get_split_lines(self, split_transaction_id):
         """Helper method to get split lines"""
         try:

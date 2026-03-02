@@ -19,6 +19,7 @@ from utils.tooltip_utils import add_tooltip
 from utils.app_initialization import get_resource_path
 from view.processing_dialog import ProcessingDialog
 from view.mixins.context_menu_mixin import ContextMenuMixin
+from utils.treeview_grid import apply_grid_style
 
 
 class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame):
@@ -61,6 +62,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Clear any cached categories to ensure fresh load
         self._cached_categories = None
         self._category_id_cache = None
+
+        # Split detail hover popup state
+        self._split_popup = None
+        self._split_popup_after_id = None
+        self._split_details_cache_ref = {}
+        self._split_popup_current_item = None
 
         # === PHASE 2: Notification System ===
         # Initialize notification components
@@ -1032,29 +1039,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.sort_reverse = False
         self.original_data = []  # Cache for sorting
 
-        # Create a custom style for the treeview with modern styling
-        style = ttk.Style()
-
-        # Configure the custom Treeview style with striping and modern look
-        style.configure("Modern.Treeview",
-                        rowheight=28,
-                        fieldbackground="white",
-                        background="white",
-                        foreground="#333333",
-                        borderwidth=0)
-
-        # Configure the heading style
-        style.configure("Modern.Treeview.Heading",
-                        font=("TkDefaultFont", 10, "bold"),
-                        borderwidth=1,
-                        relief="solid",
-                        background="#f0f0f0",
-                        foreground="#333333")
-
-        # Configure selection colors
-        style.map("Modern.Treeview",
-                  background=[("selected", "#e6f2ff")],
-                  foreground=[("selected", "#000000")])
+        # Grid-like treeview style (bordercolor gives real grid lines on Windows)
+        apply_grid_style("Modern.Treeview", row_height=28)
 
         # Create the treeview with the modern style
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
@@ -1154,6 +1140,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.bind("<Double-1>", self.start_inline_edit)
         self.tree.bind("<Return>", self.start_inline_edit)
         self.tree.bind("<Down>", self._on_tree_down_arrow)
+
+        # Split detail hover popup
+        self.tree.bind("<Motion>", self._on_tree_motion)
+        self.tree.bind("<Leave>", lambda e: self._hide_split_popup())
 
         # Configure selection styling
         self.tree.tag_configure("selected_highlight", background="#e6f2ff", foreground="#000000")
@@ -1468,6 +1458,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 except Exception as e:
                     logger.error(f"Error pre-loading split details: {e}")
 
+            # Store cache reference for hover popup
+            self._split_details_cache_ref = split_details_cache
+
             # Hoist date format lookup outside the loop (avoid per-row DB query)
             _display_date_fmt = SettingsManager().get_date_format()
 
@@ -1530,23 +1523,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                                     if cat_name not in split_categories:
                                         split_categories.append(cat_name)
 
-                            # Calculate NET amount (Income - Expense) - FIXED: Same logic as split dialog
-                            net_split_amount = total_income - total_expense
+                            # Show BOTH income and expense columns for split transactions
+                            income_amount = self.format_currency(total_income) if total_income > 0 else ""
+                            expense_amount = self.format_currency(total_expense) if total_expense > 0 else ""
 
-                            # Override the amount with NET split amount (this fixes the balance calculation)
-                            amount = abs(net_split_amount)  # Use absolute value for display
-
-                            # Recalculate income/expense amounts with correct split total
+                            # Undo the pre-applied balance change from above, apply net impact
+                            net_impact = total_income - total_expense
                             if is_income_transaction:
-                                running_balance = running_balance - \
-                                    float(transaction.get('amount', 0)) + amount  # Adjust balance
-                                income_amount = self.format_currency(amount)
-                                expense_amount = ""
+                                running_balance = running_balance - amount + net_impact
                             elif is_expense_transaction:
-                                running_balance = running_balance + \
-                                    float(transaction.get('amount', 0)) - amount  # Adjust balance
-                                income_amount = ""
-                                expense_amount = self.format_currency(amount)
+                                running_balance = running_balance + amount + net_impact
 
                             # Update balance with corrected amount
                             balance = self.format_currency(running_balance)
@@ -1694,9 +1680,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         """Configure tree styling for better performance"""
         # Configure row colors for different transaction types and states
         self.tree.tag_configure("income", background="#f0fff0", foreground="#006400")
-        self.tree.tag_configure("income_alt", background="#e8f5e8", foreground="#006400")
+        self.tree.tag_configure("income_alt", background="#d8f0d8", foreground="#006400")
         self.tree.tag_configure("expense", background="#fff5f5", foreground="#8b0000")
-        self.tree.tag_configure("expense_alt", background="#f0e8e8", foreground="#8b0000")
+        self.tree.tag_configure("expense_alt", background="#f0dada", foreground="#8b0000")
 
         # Category status styling — no foreground override so income/expense colors are preserved
         self.tree.tag_configure("categorized")
@@ -2530,6 +2516,190 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         except Exception as e:
             logger.error(f"Error finding next uncategorized: {e}")
             return None
+
+    # --- Split detail hover popup methods ---
+
+    def _on_tree_motion(self, event):
+        """Detect when mouse hovers over a split row and schedule popup."""
+        row_id = self.tree.identify_row(event.y)
+        if not row_id:
+            self._hide_split_popup()
+            return
+
+        tags = self.tree.item(row_id, "tags")
+        is_split = any("_split" in str(t) for t in tags)
+
+        if not is_split:
+            self._hide_split_popup()
+            return
+
+        # Already showing popup for this item — keep it
+        if self._split_popup_current_item == row_id and self._split_popup:
+            try:
+                if self._split_popup.winfo_exists():
+                    return
+            except Exception:
+                pass
+
+        # Cancel pending, schedule new
+        if self._split_popup_after_id:
+            self.after_cancel(self._split_popup_after_id)
+        self._split_popup_after_id = self.after(350, lambda rid=row_id: self._show_split_popup(rid))
+
+    def _show_split_popup(self, item):
+        """Show a hover popup with split line breakdown."""
+        self._split_popup_after_id = None
+
+        if not self.tree.exists(item):
+            return
+
+        # Verify mouse is still over this item
+        try:
+            ptr_y = self.tree.winfo_pointery() - self.tree.winfo_rooty()
+            current_row = self.tree.identify_row(ptr_y)
+            if current_row != item:
+                return
+        except Exception:
+            pass
+
+        values = self.tree.item(item, "values")
+        if not values:
+            return
+
+        transaction_id = values[0]
+        try:
+            transaction_id = int(transaction_id)
+        except (ValueError, TypeError):
+            return
+
+        # Try cache first, fall back to DB query
+        splits = self._split_details_cache_ref.get(transaction_id)
+        if not splits:
+            try:
+                from model.split_transaction import SplitTransaction
+                split_model = SplitTransaction(self.transaction_manager.db_path)
+                splits = split_model.get_transaction_splits(transaction_id)
+                if splits:
+                    self._split_details_cache_ref[transaction_id] = splits
+            except Exception as e:
+                logger.error(f"Error loading split details: {e}")
+
+        if not splits:
+            return
+
+        self._hide_split_popup()
+        self._split_popup_current_item = item
+
+        # Create popup — withdraw first then deiconify for stable rendering in exe
+        popup = tk.Toplevel(self)
+        popup.withdraw()
+        popup.overrideredirect(True)
+        popup.attributes("-topmost", True)
+        self._split_popup = popup
+
+        outer = tk.Frame(popup, bg="#37474f", padx=1, pady=1)
+        outer.pack(fill="both", expand=True)
+        inner = tk.Frame(outer, bg="#ffffff", padx=10, pady=8)
+        inner.pack(fill="both", expand=True)
+
+        # Title
+        tk.Label(inner, text="Split Breakdown", font=("TkDefaultFont", 10, "bold"),
+                 bg="#ffffff", fg="#333333").pack(anchor="w")
+        tk.Frame(inner, bg="#cccccc", height=1).pack(fill="x", pady=(4, 6))
+
+        # Header row
+        hdr = tk.Frame(inner, bg="#f5f5f5")
+        hdr.pack(fill="x")
+        hdr_font = ("TkDefaultFont", 9, "bold")
+        tk.Label(hdr, text="Category", font=hdr_font, width=20, anchor="w", bg="#f5f5f5").pack(side="left")
+        tk.Label(hdr, text="Type", font=hdr_font, width=8, anchor="center", bg="#f5f5f5").pack(side="left")
+        tk.Label(hdr, text="Amount", font=hdr_font, width=12, anchor="e", bg="#f5f5f5").pack(side="left")
+
+        # Data rows with totals
+        total_income = 0.0
+        total_expense = 0.0
+        row_font = ("TkDefaultFont", 9)
+        alt = False
+
+        for split in splits:
+            for line in split.get('lines', []):
+                cat = line.get('category_name', 'Uncategorized')
+                line_type = line.get('type', 'expense').lower()
+                amt = float(line.get('amount', 0))
+                type_label = line_type.capitalize()
+
+                if line_type == 'income':
+                    total_income += amt
+                    fg = "#006400"
+                else:
+                    total_expense += amt
+                    fg = "#8b0000"
+
+                row_bg = "#ffffff" if not alt else "#f9f9f9"
+                alt = not alt
+
+                row = tk.Frame(inner, bg=row_bg)
+                row.pack(fill="x")
+                tk.Label(row, text=cat, font=row_font, width=20, anchor="w", bg=row_bg, fg="#333333").pack(side="left")
+                tk.Label(row, text=type_label, font=row_font, width=8, anchor="center", bg=row_bg, fg=fg).pack(side="left")
+                tk.Label(row, text=self.format_currency(amt), font=row_font, width=12, anchor="e", bg=row_bg, fg=fg).pack(side="left")
+
+        # Totals separator + row
+        tk.Frame(inner, bg="#cccccc", height=1).pack(fill="x", pady=(4, 3))
+        totals = tk.Frame(inner, bg="#ffffff")
+        totals.pack(fill="x")
+        total_font = ("TkDefaultFont", 9, "bold")
+
+        net = total_income - total_expense
+        net_color = "#006400" if net >= 0 else "#8b0000"
+
+        if total_income > 0:
+            tk.Label(totals, text=f"Income: {self.format_currency(total_income)}",
+                     font=total_font, bg="#ffffff", fg="#006400").pack(side="left", padx=(0, 10))
+        if total_expense > 0:
+            tk.Label(totals, text=f"Expense: {self.format_currency(total_expense)}",
+                     font=total_font, bg="#ffffff", fg="#8b0000").pack(side="left", padx=(0, 10))
+        tk.Label(totals, text=f"Net: {self.format_currency(abs(net))}",
+                 font=total_font, bg="#ffffff", fg=net_color).pack(side="left")
+
+        # Position below the row, clamped to screen
+        popup.update_idletasks()
+        pw = popup.winfo_reqwidth()
+        ph = popup.winfo_reqheight()
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+
+        bbox = self.tree.bbox(item)
+        if bbox:
+            x = self.tree.winfo_rootx() + bbox[0] + 30
+            y = self.tree.winfo_rooty() + bbox[1] + bbox[3] + 4
+        else:
+            x = self.tree.winfo_pointerx() + 10
+            y = self.tree.winfo_pointery() + 15
+
+        # Clamp to screen edges
+        if x + pw > screen_w - 10:
+            x = screen_w - pw - 10
+        if y + ph > screen_h - 40:
+            y = y - ph - (bbox[3] + 8 if bbox else 30)
+        x = max(5, x)
+        y = max(5, y)
+
+        popup.geometry(f"+{x}+{y}")
+        popup.deiconify()
+
+    def _hide_split_popup(self):
+        """Withdraw and destroy the split popup."""
+        if self._split_popup_after_id:
+            self.after_cancel(self._split_popup_after_id)
+            self._split_popup_after_id = None
+        if self._split_popup:
+            try:
+                self._split_popup.destroy()
+            except Exception:
+                pass
+            self._split_popup = None
+        self._split_popup_current_item = None
 
     def _on_tree_down_arrow(self, event):
         """Handle Down Arrow on treeview — jump to next uncategorized and open category editor"""
@@ -4158,33 +4328,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.filter_transactions()
 
     def add_column_separators(self):
-        """Add visual separators between columns in the treeview by styling"""
-        # Use ttk styling to create a more defined look for the treeview
-        style = ttk.Style()
-
-        # Configure the Modern Treeview to have better grid lines and spacing
-        style.configure("Modern.Treeview",
-                        rowheight=28,  # Increased row height for better readability
-                        fieldbackground="white",
-                        borderwidth=1,
-                        relief="solid",
-                        font=("TkDefaultFont", 9))
-
-        # Configure the heading style with modern borders and colors
-        style.configure("Modern.Treeview.Heading",
-                        font=("TkDefaultFont", 10, "bold"),
-                        borderwidth=1,
-                        relief="solid",
-                        background="#f8f9fa",
-                        foreground="#495057")
-
-        # Configure selection colors
-        style.map("Modern.Treeview",
-                  background=[("selected", "#e3f2fd")],
-                  foreground=[("selected", "#1976d2")])
-
-        # Enable the built-in display of grid lines in the treeview
-        self.tree["show"] = "headings"  # Only show column headings, not tree indicators
+        """Style already applied via apply_grid_style() at treeview creation."""
+        pass
 
     def open_reconciliation(self):
         """Open the bank reconciliation screen"""
@@ -4237,10 +4382,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         main_app.show_screen(split_mgmt_key)
 
     def return_to_company(self):
-        """Return to the company view from other screens"""
+        """Return to the company view from other screens and refresh data"""
         main_app = self.parent
         company_key = f"company_{self.company_name}"
         main_app.show_screen(company_key)
+        # Refresh transaction table so split changes (create/edit/delete) are visible
+        try:
+            self.load_transactions()
+            self.update_summary()
+        except Exception as e:
+            logger.error(f"Error refreshing after return: {e}")
 
     def refresh_transactions_after_import(self):
         """Refresh transactions view after import completion - Enhanced"""

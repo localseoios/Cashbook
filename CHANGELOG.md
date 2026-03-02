@@ -1,5 +1,43 @@
 # Cashbook Application Update Log
 
+## March 2, 2026 - Version 3.54.0 - Split Transaction Overhaul & UX Improvements
+
+### Split Transaction Entry Dialog
+- **Inline quick-add form** — add split lines directly below the table without opening a separate dialog; type category, amount, press Enter to add
+- **Category dropdown button** (▼) — click to browse all categories or type for fuzzy autocomplete, same as main transaction table
+- **Inline edit** — double-click a row to populate the form for editing, click "Update Line" to save
+- **Removed sub-dialog approach** — no more popup forms, success messageboxes, or totals rows cluttering the treeview
+- **GST column** — split lines show GST status per category
+- **"For" bar** — shows target account and live income/expense/net summary
+
+### Split Transaction Management
+- **Delete split restores original transaction** — deleting a split returns the parent transaction to its exact pre-split amount and description (stores `original_amount` in DB)
+- **Transaction table refreshes on close** — returning from split management now reloads the main transaction table automatically
+- **Removed View Details** — unnecessary detail dialog removed; hover popup provides the same info
+
+### Split Breakdown Hover Popup
+- **Color-coded lines** — income (green) and expense (red) for instant clarity
+- **Totals row** — shows income total, expense total, and net amount
+- **Alternating row backgrounds** — easy to read
+- **DB fallback on cache miss** — loads split details on demand if not pre-cached
+- **Screen edge clamping** — popup repositions to stay on screen
+- **exe-safe rendering** — withdraw/deiconify pattern prevents flicker in PyInstaller builds
+- **Mouse verification** — confirms cursor is still over the row before showing
+
+### Bug Fixes
+- **Split lines type stored in DB** — added `type` column to `split_transaction_lines`; income/expense types no longer silently lost on save
+- **Net-based validation** — split save validates `abs(income - expense) == total` instead of `sum(all amounts) == total`
+- **Split management loads line details** — `get_all_split_transactions()` now returns lines for income/expense/balance display
+
+### Visual Improvements
+- **Grid-style treeview** — `apply_grid_style()` configures `bordercolor` for real grid lines on Windows; stronger alternating row colours on macOS
+- **Stronger row banding** — income/expense alternating colours have more contrast for clear row separation
+
+### Testing
+- 172 tests passing, 0 failures
+
+---
+
 ## February 26, 2026 - Version 3.53.0 - Smart Categorization Fix, DRY Consolidation & UI Polish
 
 ### Critical Fixes

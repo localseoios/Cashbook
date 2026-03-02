@@ -34,12 +34,16 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         # Data storage
         self.split_lines = []
         self.categories = {}
+        self.category_gst = {}
         self.accounts = {}
 
         # UI variables
         self.date_var = tk.StringVar()
         self.ref_var = tk.StringVar()
         self.total_amount = 0.0
+
+        # Inline edit tracking
+        self._editing_item = None
 
         # Currency support
         self.currency_symbol = self.get_currency_symbol()
@@ -53,224 +57,387 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         elif self.transaction_data:
             self.load_from_transaction()
 
+    # ── grab-aware autocomplete overrides ─────────────────────────────
+
+    def show_autocomplete(self, matches, entry_widget, string_var=None, on_select=None):
+        """Release dialog grab so the popup Toplevel can receive events."""
+        try:
+            self.dialog.grab_release()
+        except Exception:
+            pass
+        super().show_autocomplete(matches, entry_widget, string_var, on_select)
+
+    def hide_autocomplete(self):
+        """Hide popup and re-grab the dialog."""
+        super().hide_autocomplete()
+        try:
+            if self.dialog.winfo_exists():
+                self.dialog.grab_set()
+        except Exception:
+            pass
+
+    # ── helpers ────────────────────────────────────────────────────────
+
     def get_currency_symbol(self):
         """Get currency symbol for this company"""
         try:
             from utils.currency_utils import get_currency_symbol
             return get_currency_symbol(self.db_path)
         except Exception:
-            return "$"  # Fallback
+            return "$"
+
+    def _get_gst_display(self, category_name):
+        """Get GST% display string for a category"""
+        gst = self.category_gst.get(category_name, 0)
+        if gst and gst > 0:
+            if gst == int(gst):
+                return f"{int(gst)}%"
+            return f"{gst:.1f}%"
+        return ""
+
+    # ── dialog creation ───────────────────────────────────────────────
 
     def create_dialog(self):
-        """Create the split transaction dialog with improved UX design"""
+        """Create the split transaction dialog — clean, simple layout"""
         self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Split Transaction Entry")
-
-        # Set minimum size to ensure all buttons are visible
-        self.dialog.minsize(900, 700)
-
+        self.dialog.title("Cashbook Split Entry")
+        self.dialog.minsize(850, 650)
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
         self.dialog.configure(bg='#f8f9fa')
 
-        # Set minimum size; let window manager size the dialog appropriately
-        self.dialog.minsize(900, 700)
-
-        # Center the dialog — position only, no fixed size
+        # Center
         self.dialog.update_idletasks()
-        screen_w = self.dialog.winfo_screenwidth()
-        screen_h = self.dialog.winfo_screenheight()
-        x = (screen_w // 2) - (min(1050, screen_w - 100) // 2)
-        y = (screen_h // 2) - (min(900, screen_h - 100) // 2)
+        sw = self.dialog.winfo_screenwidth()
+        sh = self.dialog.winfo_screenheight()
+        x = (sw // 2) - (min(950, sw - 100) // 2)
+        y = (sh // 2) - (min(750, sh - 100) // 2)
         self.dialog.geometry(f"+{x}+{y}")
 
-        # Main container with better padding
-        main_frame = ttk.Frame(self.dialog, padding=20)
-        main_frame.pack(fill="both", expand=True)
+        main = ttk.Frame(self.dialog, padding=15)
+        main.pack(fill="both", expand=True)
 
-        # Title section with visual hierarchy
-        title_frame = ttk.Frame(main_frame)
-        title_frame.pack(fill="x", pady=(0, 20))
+        # ── Top bar: Date, Ref, Amount, Help, Exit ──
+        top = ttk.Frame(main)
+        top.pack(fill="x", pady=(0, 10))
 
-        title_label = ttk.Label(title_frame, text="Split Transaction Entry",
-                                font=("TkDefaultFont", 16, "bold"), foreground="#2c3e50")
-        title_label.pack(side="left")
+        ttk.Label(top, text="Date", font=("TkDefaultFont", 10, "bold")).pack(side="left")
+        date_entry = ttk.Entry(top, textvariable=self.date_var, width=12, font=("TkDefaultFont", 10))
+        date_entry.pack(side="left", padx=(5, 15))
 
-        # Action buttons (top right) with better styling
-        action_frame = ttk.Frame(title_frame)
-        action_frame.pack(side="right")
+        ttk.Label(top, text="Ref.", font=("TkDefaultFont", 10, "bold")).pack(side="left")
+        ref_entry = ttk.Entry(top, textvariable=self.ref_var, width=15, font=("TkDefaultFont", 10))
+        ref_entry.pack(side="left", padx=(5, 15))
 
-        help_btn = ttk.Button(action_frame, text="Help", width=10,
-                              command=self.show_help, bootstyle="info-outline")
-        help_btn.pack(side="left", padx=(0, 10))
+        # Transaction Amount (from original transaction)
+        ttk.Label(top, text="Amount", font=("TkDefaultFont", 10, "bold")).pack(side="left")
+        self._amount_display_var = tk.StringVar(value=f"{self.currency_symbol}0.00")
+        ttk.Label(top, textvariable=self._amount_display_var,
+                  font=("TkDefaultFont", 11, "bold"), foreground="#2c3e50").pack(side="left", padx=(5, 0))
 
-        exit_btn = ttk.Button(action_frame, text="Close", width=10,
-                              command=self.close_dialog, bootstyle="danger-outline")
-        exit_btn.pack(side="left")
+        # Right side: Help & Exit
+        ttk.Button(top, text="Exit", command=self.close_dialog,
+                   bootstyle="danger-outline", width=6).pack(side="right", padx=(5, 0))
+        ttk.Button(top, text="Help", command=self.show_help,
+                   bootstyle="info-outline", width=6).pack(side="right")
 
-        # Transaction details section with improved layout
-        details_frame = ttk.Labelframe(main_frame, text="Transaction Details", padding=15)
-        details_frame.pack(fill="x", pady=(0, 20))
+        # ── Separator ──
+        ttk.Separator(main, orient="horizontal").pack(fill="x", pady=(0, 8))
 
-        # Configure grid for better alignment
-        details_frame.columnconfigure(1, weight=1)
-        details_frame.columnconfigure(3, weight=1)
+        # ── Treeview table ──
+        tree_frame = ttk.Frame(main)
+        tree_frame.pack(fill="both", expand=True, pady=(0, 5))
 
-        # Date field with better styling
-        ttk.Label(details_frame, text="Date:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=0, column=0, sticky="w", padx=(0, 10), pady=5)
-        date_entry = ttk.Entry(details_frame, textvariable=self.date_var, width=15, font=("TkDefaultFont", 10))
-        date_entry.grid(row=0, column=1, sticky="w", padx=(0, 30), pady=5)
+        columns = ("category", "notes", "income", "expense", "gst")
 
-        # Reference field with better styling
-        ttk.Label(details_frame, text="Reference:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=0, column=2, sticky="w", padx=(0, 10), pady=5)
-        ref_entry = ttk.Entry(details_frame, textvariable=self.ref_var, width=25, font=("TkDefaultFont", 10))
-        ref_entry.grid(row=0, column=3, sticky="ew", pady=5)
-
-        # Split lines section with improved design
-        split_frame = ttk.Labelframe(main_frame, text="Split Transaction Lines", padding=15)
-        split_frame.pack(fill="both", expand=True, pady=(0, 20))
-
-        # Create treeview with essential accounting columns and improved styling with grid lines
-        columns = ("category", "notes", "income", "expense")
-
-        # Configure style for grid lines
         style = ttk.Style()
-        style.configure("Grid.Treeview",
-                        rowheight=25,
-                        borderwidth=1,
-                        relief="solid")
-        style.configure("Grid.Treeview.Heading",
+        style.configure("Split.Treeview", rowheight=26, borderwidth=1, relief="solid")
+        style.configure("Split.Treeview.Heading",
                         font=("TkDefaultFont", 10, "bold"),
-                        background="#e0e0e0",
-                        foreground="#000000")
+                        background="#e0e0e0", foreground="#000000")
 
-        self.tree = ttk.Treeview(split_frame, columns=columns, show="headings", height=10,
-                                 style="Grid.Treeview")
+        self.tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=10,
+                                 style="Split.Treeview")
 
-        # Configure columns for essential accounting elements (removed GST as not needed yet)
         self.tree.heading("category", text="Category", anchor="w")
         self.tree.heading("notes", text="Notes", anchor="w")
         self.tree.heading("income", text="Income", anchor="e")
         self.tree.heading("expense", text="Expense", anchor="e")
+        self.tree.heading("gst", text="GST", anchor="center")
 
-        # Column widths (redistributed space from removed GST column)
-        self.tree.column("category", width=220, anchor="w", stretch=True, minwidth=180)
-        self.tree.column("notes", width=350, anchor="w", stretch=True, minwidth=250)
-        self.tree.column("income", width=150, anchor="e", stretch=False, minwidth=130)
-        self.tree.column("expense", width=150, anchor="e", stretch=False, minwidth=130)
+        self.tree.column("category", width=200, anchor="w", stretch=True, minwidth=150)
+        self.tree.column("notes", width=280, anchor="w", stretch=True, minwidth=200)
+        self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
+        self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
+        self.tree.column("gst", width=60, anchor="center", stretch=False, minwidth=50)
 
-        # Add alternating row colors for better grid visibility
         self.tree.tag_configure('oddrow', background='#ffffff')
         self.tree.tag_configure('evenrow', background='#f0f0f0')
 
-        # Scrollbar with better styling
-        scrollbar = ttk.Scrollbar(split_frame, orient="vertical", command=self.tree.yview)
+        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scrollbar.set)
 
-        # Pack treeview and scrollbar with improved layout
-        self.tree.pack(side="left", fill="both", expand=True, pady=(10, 0))
-        scrollbar.pack(side="right", fill="y", pady=(10, 0))
+        self.tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
 
-        # Enable double-click for inline editing
-        self.tree.bind("<Double-1>", self.on_double_click_edit)
+        self.tree.bind("<Double-1>", self._on_double_click_edit)
 
-        # Totals section with improved visual design - REDESIGNED for clarity
-        totals_frame = ttk.Labelframe(main_frame, text="Transaction Totals", padding=15)
-        totals_frame.pack(fill="x", pady=(0, 15))
+        # ── Totals row (below treeview) ──
+        totals_bar = ttk.Frame(main)
+        totals_bar.pack(fill="x", pady=(0, 8))
 
-        # Create totals grid with better alignment and spacing
-        totals_grid = ttk.Frame(totals_frame)
-        totals_grid.pack(expand=True, fill="x")
+        # Push totals to the right to align with Income/Expense columns
+        ttk.Label(totals_bar, text="Totals", font=("TkDefaultFont", 10, "bold")).pack(side="left")
+        spacer = ttk.Frame(totals_bar)
+        spacer.pack(side="left", fill="x", expand=True)
 
-        # Configure grid columns for proper alignment
-        totals_grid.columnconfigure(0, weight=0)  # Label
-        totals_grid.columnconfigure(1, weight=1)  # Value
-        totals_grid.columnconfigure(2, weight=0)  # Spacer
-        totals_grid.columnconfigure(3, weight=0)  # Label
-        totals_grid.columnconfigure(4, weight=1)  # Value
+        self.total_income_var = tk.StringVar(value="0.00")
+        self.total_expense_var = tk.StringVar(value="0.00")
 
-        # Income row - NO COLORS, clear alignment
-        ttk.Label(totals_grid, text="Income Total:",
-                  font=("TkDefaultFont", 11, "bold")).grid(row=0, column=0, sticky="e", padx=(0, 10), pady=5)
+        ttk.Label(totals_bar, textvariable=self.total_income_var,
+                  font=("TkDefaultFont", 10, "bold"), width=14, anchor="e").pack(side="left", padx=(0, 5))
+        ttk.Label(totals_bar, textvariable=self.total_expense_var,
+                  font=("TkDefaultFont", 10, "bold"), width=14, anchor="e").pack(side="left", padx=(0, 5))
+        # GST spacer
+        ttk.Label(totals_bar, text="", width=6).pack(side="left")
 
-        self.total_income_var = tk.StringVar(value="$0.00")
-        ttk.Label(totals_grid, textvariable=self.total_income_var,
-                  font=("TkDefaultFont", 12, "bold")).grid(row=0, column=1, sticky="w", pady=5)
+        # ── Quick Add Line form ──
+        self._build_inline_form(main)
 
-        # Spacer
-        ttk.Label(totals_grid, text="").grid(row=0, column=2, padx=30)
+        # ── "For" bar: account + income / expense / balance summary ──
+        for_bar = ttk.Frame(main, padding=(5, 8))
+        for_bar.pack(fill="x", pady=(0, 8))
 
-        # Expense row - NO COLORS, clear alignment
-        ttk.Label(totals_grid, text="Expense Total:",
-                  font=("TkDefaultFont", 11, "bold")).grid(row=0, column=3, sticky="e", padx=(0, 10), pady=5)
+        ttk.Label(for_bar, text="For", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
-        self.total_expense_var = tk.StringVar(value="$0.00")
-        ttk.Label(totals_grid, textvariable=self.total_expense_var,
-                  font=("TkDefaultFont", 12, "bold")).grid(row=0, column=4, sticky="w", pady=5)
+        # Account selector
+        self._for_account_var = tk.StringVar()
+        self._for_account_combo = ttk.Combobox(for_bar, textvariable=self._for_account_var,
+                                                width=18, state="readonly",
+                                                font=("TkDefaultFont", 10))
+        self._for_account_combo.pack(side="left", padx=(0, 15))
 
-        # Separator line
-        separator = ttk.Separator(totals_frame, orient="horizontal")
-        separator.pack(fill="x", pady=(10, 10))
+        # Net / balance display
+        self._net_amount_var = tk.StringVar(value=f"{self.currency_symbol}0.00")
+        self._net_label = ttk.Label(for_bar, textvariable=self._net_amount_var,
+                  font=("TkDefaultFont", 12, "bold"), foreground="#2c3e50")
+        self._net_label.pack(side="left", padx=(0, 15))
 
-        # Balance indicator - with color only for status
-        self.balance_var = tk.StringVar(value="Balanced ✓")
-        self.balance_label = ttk.Label(totals_frame, textvariable=self.balance_var,
-                                       font=("TkDefaultFont", 11, "bold"), foreground="#27ae60")
-        self.balance_label.pack(pady=(0, 5))
+        # Income / Expense / Balance summary
+        self._for_summary_var = tk.StringVar(value="")
+        ttk.Label(for_bar, textvariable=self._for_summary_var,
+                  font=("TkDefaultFont", 9), foreground="#555555").pack(side="left")
 
-        # Action buttons with improved design and layout
-        action_frame = ttk.Frame(main_frame)
-        action_frame.pack(fill="x", pady=(0, 10))
+        # ── Bottom action buttons ──
+        bottom = ttk.Frame(main)
+        bottom.pack(fill="x", pady=(5, 0))
 
-        # Left side buttons (line management)
-        left_buttons = ttk.Frame(action_frame)
-        left_buttons.pack(side="left")
+        ttk.Button(bottom, text="Remove Line", command=self.remove_split_line,
+                   bootstyle="warning", width=12).pack(side="left", padx=(0, 8))
+        ttk.Button(bottom, text="Duplicate", command=self.duplicate_split_line,
+                   bootstyle="secondary", width=10).pack(side="left")
 
-        add_btn = ttk.Button(left_buttons, text="Add Line", command=self.add_split_line,
-                             bootstyle="success", width=12)
-        add_btn.pack(side="left", padx=(0, 10))
+        ttk.Button(bottom, text="Save Split", command=self.save_split_transaction,
+                   bootstyle="primary", width=12).pack(side="right", padx=(8, 0))
+        ttk.Button(bottom, text="Cancel", command=self.close_dialog,
+                   bootstyle="secondary", width=10).pack(side="right")
 
-        remove_btn = ttk.Button(left_buttons, text="Remove Line", command=self.remove_split_line,
-                                bootstyle="warning", width=12)
-        remove_btn.pack(side="left", padx=(0, 10))
-
-        edit_btn = ttk.Button(left_buttons, text="Edit Line", command=self.edit_split_line,
-                              bootstyle="info", width=12)
-        edit_btn.pack(side="left", padx=(0, 10))
-
-        duplicate_btn = ttk.Button(left_buttons, text="Duplicate", command=self.duplicate_split_line,
-                                   bootstyle="secondary", width=12)
-        duplicate_btn.pack(side="left")
-
-        # Right side buttons (main actions)
-        right_buttons = ttk.Frame(action_frame)
-        right_buttons.pack(side="right")
-
-        cancel_btn = ttk.Button(right_buttons, text="Cancel", command=self.close_dialog,
-                                bootstyle="secondary", width=12)
-        cancel_btn.pack(side="left", padx=(0, 10))
-
-        save_btn = ttk.Button(right_buttons, text="Save Split", command=self.save_split_transaction,
-                              bootstyle="primary", width=12)
-        save_btn.pack(side="left")
-
-        # Setup keyboard shortcuts
         self._setup_keyboard_shortcuts()
 
+    def _build_inline_form(self, parent):
+        """Build the inline quick-add/edit form below the treeview"""
+        form_frame = ttk.Labelframe(parent, text="Quick Add Line", padding=10)
+        form_frame.pack(fill="x", pady=(0, 8))
+        self._inline_form_frame = form_frame
+
+        # Row 1: Type + Category + Amount
+        row1 = ttk.Frame(form_frame)
+        row1.pack(fill="x", pady=(0, 6))
+
+        self._inline_type_var = tk.StringVar(value="expense")
+        ttk.Radiobutton(row1, text="Expense", variable=self._inline_type_var,
+                        value="expense", command=self._on_inline_type_change).pack(side="left", padx=(0, 8))
+        ttk.Radiobutton(row1, text="Income", variable=self._inline_type_var,
+                        value="income", command=self._on_inline_type_change).pack(side="left", padx=(0, 15))
+
+        ttk.Label(row1, text="Category:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 5))
+        self._inline_category_var = tk.StringVar()
+        self._inline_category_entry = ttk.Entry(row1, textvariable=self._inline_category_var,
+                                                 font=("TkDefaultFont", 10), width=20)
+        self._inline_category_entry.pack(side="left", padx=(0, 2))
+
+        self._inline_category_entry.bind('<KeyRelease>',
+            lambda e: self._on_grouped_category_keypress(e, self._inline_category_entry))
+        self._inline_category_entry.bind('<Up>',
+            lambda e: self._on_grouped_category_arrow(e, self._inline_category_entry, self._inline_category_var))
+        self._inline_category_entry.bind('<Down>',
+            lambda e: self._on_grouped_category_arrow(e, self._inline_category_entry, self._inline_category_var))
+        self._inline_category_entry.bind('<Return>',
+            lambda e: self._on_inline_category_enter(e))
+
+        ttk.Button(row1, text="▼", width=2,
+                   command=self._toggle_category_dropdown,
+                   bootstyle="outline").pack(side="left", padx=(0, 3))
+
+        ttk.Button(row1, text="+ New", width=6,
+                   command=lambda: self.add_new_category(self._inline_category_var),
+                   bootstyle="outline").pack(side="left", padx=(0, 15))
+
+        ttk.Label(row1, text="Amount:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 5))
+        self._inline_amount_var = tk.StringVar()
+        self._inline_amount_entry = ttk.Entry(row1, textvariable=self._inline_amount_var,
+                                               font=("TkDefaultFont", 10), width=12, justify="right")
+        self._inline_amount_entry.pack(side="left")
+        self._inline_amount_entry.bind('<Return>', lambda e: self._inline_submit())
+
+        # Row 2: Notes + Buttons
+        row2 = ttk.Frame(form_frame)
+        row2.pack(fill="x")
+
+        ttk.Label(row2, text="Notes:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 5))
+        self._inline_notes_var = tk.StringVar()
+        self._inline_notes_entry = ttk.Entry(row2, textvariable=self._inline_notes_var,
+                                              font=("TkDefaultFont", 10), width=35)
+        self._inline_notes_entry.pack(side="left", padx=(0, 15), fill="x", expand=True)
+        self._inline_notes_entry.bind('<Return>', lambda e: self._inline_submit())
+
+        btn_frame = ttk.Frame(row2)
+        btn_frame.pack(side="right")
+
+        self._inline_add_btn = ttk.Button(btn_frame, text="+ Add Line", command=self._inline_submit,
+                                           bootstyle="success", width=12)
+        self._inline_add_btn.pack(side="left", padx=(0, 5))
+
+        self._inline_cancel_edit_btn = ttk.Button(btn_frame, text="Cancel Edit",
+                                                    command=self._cancel_inline_edit,
+                                                    bootstyle="secondary-outline", width=10)
+        self._inline_cancel_edit_btn.pack(side="left")
+        self._inline_cancel_edit_btn.pack_forget()
+
+    # ── inline form handlers ──────────────────────────────────────────
+
+    def _on_inline_type_change(self):
+        try:
+            self._inline_category_entry.delete(0, tk.END)
+            self.hide_autocomplete()
+            self._inline_category_entry.focus()
+        except Exception as e:
+            logger.error(f"Error on inline type change: {e}")
+
+    def _on_inline_category_enter(self, event):
+        result = self._on_grouped_category_enter(event, self._inline_category_entry, self._inline_category_var)
+        self._inline_amount_entry.focus()
+        self._inline_amount_entry.select_range(0, tk.END)
+        return "break"
+
+    def _inline_submit(self):
+        category = self._inline_category_var.get().strip()
+        notes = self._inline_notes_var.get().strip()
+        amount_str = self._inline_amount_var.get().strip()
+        transaction_type = self._inline_type_var.get()
+
+        errors = self.validate_split_line_data(category, notes, amount_str, transaction_type)
+        if errors:
+            messagebox.showerror("Validation Error",
+                                 "Please fix the following issues:\n\n• " + "\n• ".join(errors))
+            return
+
+        try:
+            amount_float = float(amount_str)
+            if amount_float <= 0:
+                messagebox.showerror("Invalid Amount", "Amount must be greater than zero.")
+                return
+        except ValueError:
+            messagebox.showerror("Invalid Amount", "Please enter a valid numeric amount (e.g., 123.45)")
+            return
+
+        income_amount = f"{amount_float:,.2f}" if transaction_type == "income" else ""
+        expense_amount = f"{amount_float:,.2f}" if transaction_type == "expense" else ""
+        gst_display = self._get_gst_display(category)
+
+        row_values = (
+            category or "Uncategorized",
+            notes,
+            income_amount,
+            expense_amount,
+            gst_display
+        )
+
+        if self._editing_item is not None:
+            self.tree.item(self._editing_item, values=row_values)
+            self._finish_inline_edit()
+        else:
+            self._insert_tree_row(row_values)
+
+        self.update_totals()
+        self._clear_inline_form()
+        self._inline_category_entry.focus()
+
+    def _clear_inline_form(self):
+        self._inline_category_var.set("")
+        self._inline_notes_var.set("")
+        self._inline_amount_var.set("")
+
+    def _start_inline_edit(self, item):
+        self._editing_item = item
+        values = self.tree.item(item, "values")
+
+        self._inline_category_var.set(values[0])
+        self._inline_notes_var.set(values[1])
+
+        income_val = values[2].strip().replace(",", "") if values[2] else ""
+        expense_val = values[3].strip().replace(",", "") if values[3] else ""
+
+        if income_val and float(income_val) > 0:
+            self._inline_amount_var.set(income_val)
+            self._inline_type_var.set("income")
+        elif expense_val and float(expense_val) > 0:
+            self._inline_amount_var.set(expense_val)
+            self._inline_type_var.set("expense")
+        else:
+            self._inline_amount_var.set("0.00")
+            self._inline_type_var.set("expense")
+
+        self._inline_add_btn.configure(text="Update Line")
+        self._inline_cancel_edit_btn.pack(side="left")
+        self.tree.selection_set(item)
+        self.tree.see(item)
+        self._inline_form_frame.configure(text="Edit Line")
+
+        self._inline_category_entry.focus()
+        self._inline_category_entry.select_range(0, tk.END)
+
+    def _finish_inline_edit(self):
+        self._editing_item = None
+        self._inline_add_btn.configure(text="+ Add Line")
+        self._inline_cancel_edit_btn.pack_forget()
+        self._inline_form_frame.configure(text="Quick Add Line")
+
+    def _cancel_inline_edit(self):
+        self._finish_inline_edit()
+        self._clear_inline_form()
+        self._inline_category_entry.focus()
+
+    def _on_double_click_edit(self, event):
+        selection = self.tree.selection()
+        if not selection:
+            return
+        self._start_inline_edit(selection[0])
+
+    # ── tree helpers ──────────────────────────────────────────────────
+
     def _insert_tree_row(self, values):
-        """Helper method to insert row with alternating colors"""
         row_count = len(self.tree.get_children())
         tag = 'evenrow' if row_count % 2 == 0 else 'oddrow'
         return self.tree.insert("", "end", values=values, tags=(tag,))
 
+    # ── data loading ──────────────────────────────────────────────────
+
     def load_data(self):
-        """Load categories and accounts with enhanced organization"""
         try:
-            # Load categories with type information - FIXED: use get_all_categories()
             categories = self.category_model.get_all_categories()
             self.categories = {}
+            self.category_gst = {}
             self.income_categories = []
             self.expense_categories = []
 
@@ -278,35 +445,34 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                 cat_name = cat['name']
                 cat_type = cat.get('type', 'Expense')
                 self.categories[cat_name] = cat['id']
+                self.category_gst[cat_name] = cat.get('gst_percentage', 0) or 0
 
-                # Organize by type for better UX
-                # Revenue type categories are income categories
                 if cat_type == 'Revenue':
                     self.income_categories.append(cat_name)
                 elif cat_type == 'Expense':
                     self.expense_categories.append(cat_name)
                 else:
-                    # Asset, Liability, Equity categories go to expense list by default
                     self.expense_categories.append(cat_name)
 
-            # Sort categories alphabetically
             self.income_categories.sort()
             self.expense_categories.sort()
-
-            # Create combined sorted list for general use
             self.all_categories = sorted(self.categories.keys())
 
-            # Load accounts
             accounts = self.account_model.get_all_accounts()
             self.accounts = {acc['name']: acc['id'] for acc in accounts}
 
-            # Build grouped category cache for enhanced selection
+            # Populate account combo
+            account_names = sorted(self.accounts.keys())
+            self._for_account_combo['values'] = account_names
+            if account_names:
+                self._for_account_var.set(account_names[0])
+
             self._build_grouped_category_cache()
 
         except Exception as e:
             logger.error(f"Error loading data: {e}")
-            # Fallback data
             self.categories = {"Uncategorized": 1}
+            self.category_gst = {"Uncategorized": 0}
             self.all_categories = ["Uncategorized"]
             self.income_categories = []
             self.expense_categories = ["Uncategorized"]
@@ -316,7 +482,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             self._cached_categories_grouped = {}
 
     def _build_grouped_category_cache(self):
-        """Build category cache grouped by type (Income, Expense, Balance Sheet)"""
         try:
             categories = self.category_model.get_all_categories()
             (self._cached_categories_flat,
@@ -328,22 +493,21 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             self._cached_categories_selectable = ["Uncategorized"]
             self._cached_categories_grouped = {}
 
+    def _toggle_category_dropdown(self):
+        """Toggle category dropdown — close if open, open if closed."""
+        if self._ac_popup and self._ac_popup.winfo_exists():
+            self.hide_autocomplete()
+        else:
+            categories = self._cached_categories_selectable or []
+            if categories:
+                self._inline_category_entry.focus_set()
+                self.show_autocomplete(categories, self._inline_category_entry,
+                                       self._inline_category_var)
+
     def _filter_categories_by_text(self, combo_widget, typed_text):
-        """Filter categories based on typed text using fuzzy matching"""
-        # Resolve the StringVar from the entry's textvariable
-        var = None
-        try:
-            var_name = combo_widget.cget('textvariable')
-            if var_name:
-                var = combo_widget.tk.globalgetvar(var_name)
-                # We need the actual StringVar object, not the value
-                var = None  # fall back — mixin will use direct entry manipulation
-        except Exception:
-            pass
         self.filter_and_show(typed_text, self._cached_categories_selectable, combo_widget)
 
     def _on_grouped_category_keypress(self, event, combo_widget):
-        """Handle keyboard input for grouped category search with fuzzy matching"""
         def _do_filter():
             try:
                 typed = combo_widget.get()
@@ -353,78 +517,84 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.autocomplete_keypress(event, combo_widget, _do_filter)
 
     def _on_grouped_category_arrow(self, event, combo_widget, category_var):
-        """Handle arrow key navigation in category autocomplete popup"""
         return self.autocomplete_arrow(event, combo_widget, category_var)
 
     def _on_grouped_category_enter(self, event, combo_widget, category_var):
-        """Handle Enter key in category field"""
         return self.autocomplete_enter(event, self._cached_categories_selectable,
                                        combo_widget, category_var)
 
+    # ── transaction loading ───────────────────────────────────────────
+
     def load_from_transaction(self):
-        """Load data from the original transaction with enhanced validation setup"""
         if self.transaction_data:
-            # Set date and reference
             self.date_var.set(self.transaction_data.get('date', ''))
             self.ref_var.set(self.transaction_data.get('description', '')[:20])
 
-            # Store original amount and type for balance validation
             self.original_amount = abs(float(self.transaction_data.get('amount', 0)))
             self.original_transaction_type = self.transaction_data.get('type', 'expense').lower()
-            self.is_balanced = False  # Initialize balance state
+            self._amount_display_var.set(f"{self.currency_symbol}{self.original_amount:,.2f}")
 
-            # Add original amount display to UI
-            if hasattr(self, 'dialog'):
-                self.add_original_amount_display()
+            # Set account if available
+            if self.transaction_data.get('account_name'):
+                self._for_account_var.set(self.transaction_data['account_name'])
+            elif self.transaction_data.get('account_id'):
+                for name, aid in self.accounts.items():
+                    if aid == self.transaction_data['account_id']:
+                        self._for_account_var.set(name)
+                        break
 
-    def add_initial_line(self):
-        """Add the first line with the original transaction amount"""
+            # Add original transaction as first line in the table
+            self._add_initial_line()
+
+    def _add_initial_line(self):
         if self.transaction_data:
             amount = abs(float(self.transaction_data.get('amount', 0)))
             transaction_type = self.transaction_data.get('type', 'expense').lower()
+            cat_name = self.transaction_data.get('category_name', 'Uncategorized')
 
-            # Determine if it's income or expense
-            income_amount = f"{amount:.2f}" if transaction_type == 'income' else ""
-            expense_amount = f"{amount:.2f}" if transaction_type == 'expense' else ""
+            income_amount = f"{amount:,.2f}" if transaction_type == 'income' else ""
+            expense_amount = f"{amount:,.2f}" if transaction_type == 'expense' else ""
+            gst_display = self._get_gst_display(cat_name)
 
-            # Add to tree with alternating row colors
             self._insert_tree_row((
-                self.transaction_data.get('category_name', 'Uncategorized'),
+                cat_name,
                 self.transaction_data.get('description', ''),
                 income_amount,
-                expense_amount
+                expense_amount,
+                gst_display
             ))
-
             self.update_totals()
 
+    def add_initial_line(self):
+        """Public API — add the first line with the original transaction amount"""
+        self._add_initial_line()
+
     def load_existing_split(self):
-        """Load data from an existing split transaction"""
         try:
             split_data = self.split_transaction_model.get_split_transaction(self.split_transaction_id)
             if not split_data:
                 messagebox.showerror("Error", "Split transaction not found")
                 return
 
-            # Set date and reference
             self.date_var.set(split_data.get('date', ''))
             self.ref_var.set(split_data.get('description', ''))
 
-            # Load split lines
             lines = split_data.get('lines', [])
             for line in lines:
                 amount = float(line.get('amount', 0))
                 line_type = line.get('type', 'expense')
+                cat_name = line.get('category_name', 'Uncategorized')
 
-                # Determine income/expense columns
-                income_amount = f"{amount:.2f}" if line_type == 'income' else ""
-                expense_amount = f"{amount:.2f}" if line_type == 'expense' else ""
+                income_amount = f"{amount:,.2f}" if line_type == 'income' else ""
+                expense_amount = f"{amount:,.2f}" if line_type == 'expense' else ""
+                gst_display = self._get_gst_display(cat_name)
 
-                # Add to tree with alternating row colors
                 self._insert_tree_row((
-                    line.get('category_name', 'Uncategorized'),
+                    cat_name,
                     line.get('description', ''),
                     income_amount,
-                    expense_amount
+                    expense_amount,
+                    gst_display
                 ))
 
             self.update_totals()
@@ -432,442 +602,129 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load split transaction: {str(e)}")
 
-    def _create_split_line_dialog(self, title, min_width=500, min_height=420):
-        """Create and position a split line sub-dialog. Returns (dialog, main_container)."""
-        line_dialog = tk.Toplevel(self.dialog)
-        line_dialog.title(title)
-        line_dialog.transient(self.dialog)
-        line_dialog.grab_set()
-        line_dialog.resizable(False, False)
-        line_dialog.configure(bg='#ffffff')
-
-        line_dialog.minsize(min_width, min_height)
-        line_dialog.update_idletasks()
-        x = (line_dialog.winfo_screenwidth() // 2) - ((min_width + 50) // 2)
-        y = (line_dialog.winfo_screenheight() // 2) - ((min_height + 40) // 2)
-        line_dialog.geometry(f"+{x}+{y}")
-
-        main_container = ttk.Frame(line_dialog, padding=20)
-        main_container.pack(fill="both", expand=True)
-        return line_dialog, main_container
-
-    def _build_split_line_form(self, parent_frame, category_var, notes_var, amount_var, type_var, show_header=True, header_text="Add New Split Line"):
-        """Build the shared form fields for add/edit split line dialogs. Returns (form_frame, amount_entry, category_combo)."""
-        if show_header:
-            header_frame = ttk.Frame(parent_frame)
-            header_frame.pack(fill="x", pady=(0, 15))
-            ttk.Label(header_frame, text=header_text,
-                      font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
-            ttk.Label(header_frame, text="Enter the details for this split transaction line",
-                      font=("TkDefaultFont", 9), foreground="gray").pack(anchor="w", pady=(3, 0))
-
-        form_frame = ttk.Labelframe(parent_frame, text="Transaction Details", padding=15)
-        form_frame.pack(fill="both", expand=True, pady=(0, 10))
-        form_frame.columnconfigure(1, weight=1)
-
-        # Row 0: Transaction Type
-        ttk.Label(form_frame, text="Type:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=0, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
-        type_frame = ttk.Frame(form_frame)
-        type_frame.grid(row=0, column=1, sticky="ew", pady=(0, 10))
-
-        # Category combo needed for type-change filter (created below but referenced here)
-        category_combo = None
-
-        def _on_type_change():
-            if category_combo:
-                self._update_category_filter_on_type_change(category_combo, type_var)
-
-        ttk.Radiobutton(type_frame, text="Income", variable=type_var,
-                        value="income", command=_on_type_change).pack(side="left", padx=(0, 15))
-        ttk.Radiobutton(type_frame, text="Expense", variable=type_var,
-                        value="expense", command=_on_type_change).pack(side="left")
-
-        # Row 1: Amount
-        ttk.Label(form_frame, text="Amount:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=1, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
-        amount_frame = ttk.Frame(form_frame)
-        amount_frame.grid(row=1, column=1, sticky="ew", pady=(0, 10))
-        amount_entry = ttk.Entry(amount_frame, textvariable=amount_var, font=("TkDefaultFont", 10),
-                                 width=20, justify="right")
-        amount_entry.pack(side="left")
-        ttk.Label(amount_frame, text="(e.g., 123.45)", font=("TkDefaultFont", 8),
-                  foreground="gray").pack(side="left", padx=(10, 0))
-
-        # Row 2: Category
-        ttk.Label(form_frame, text="Category:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=2, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
-        category_frame = ttk.Frame(form_frame)
-        category_frame.grid(row=2, column=1, sticky="ew", pady=(0, 10))
-        category_frame.columnconfigure(0, weight=1)
-
-        category_combo = ttk.Entry(category_frame, textvariable=category_var,
-                                   font=("TkDefaultFont", 10), width=30)
-        category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
-        category_combo.bind('<KeyRelease>', lambda e: self._on_grouped_category_keypress(e, category_combo))
-        category_combo.bind('<Up>', lambda e: self._on_grouped_category_arrow(e, category_combo, category_var))
-        category_combo.bind('<Down>', lambda e: self._on_grouped_category_arrow(e, category_combo, category_var))
-        category_combo.bind('<Return>', lambda e: self._on_grouped_category_enter(e, category_combo, category_var))
-
-        ttk.Label(category_frame, text="Type to search (grouped by type)",
-                  font=("TkDefaultFont", 8), foreground="#999999").grid(row=1, column=0, sticky="w", pady=(2, 0))
-        ttk.Button(category_frame, text="+ New", width=8,
-                   command=lambda: self.add_new_category(category_var),
-                   bootstyle="outline").grid(row=0, column=1)
-
-        # Row 3: Notes
-        ttk.Label(form_frame, text="Notes:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=3, column=0, sticky="w", pady=(0, 10), padx=(0, 10))
-        notes_frame = ttk.Frame(form_frame)
-        notes_frame.grid(row=3, column=1, sticky="ew", pady=(0, 10))
-        ttk.Entry(notes_frame, textvariable=notes_var, font=("TkDefaultFont", 10),
-                  width=30).pack(fill="x", expand=True)
-        ttk.Label(notes_frame, text="Optional description",
-                  font=("TkDefaultFont", 8), foreground="gray").pack(anchor="w", pady=(2, 0))
-
-        return form_frame, amount_entry, category_combo
-
-    def _do_add_split_line(self, line_dialog, category_var, notes_var, amount_var, type_var):
-        """Validate and add a new split line from dialog inputs."""
-        category = category_var.get().strip()
-        notes = notes_var.get().strip()
-        amount = amount_var.get().strip()
-        transaction_type = type_var.get()
-
-        errors = self.validate_split_line_data(category, notes, amount, transaction_type)
-        if errors:
-            messagebox.showerror("Validation Error",
-                                 "Please fix the following issues:\n\n\u2022 " + "\n\u2022 ".join(errors))
-            return
-
-        try:
-            amount_float = float(amount)
-            if amount_float <= 0:
-                messagebox.showerror("Invalid Amount", "Amount must be greater than zero.")
-                return
-
-            income_amount = f"{amount_float:.2f}" if transaction_type == "income" else ""
-            expense_amount = f"{amount_float:.2f}" if transaction_type == "expense" else ""
-
-            self._insert_tree_row((
-                category or "Uncategorized",
-                notes or f"{transaction_type.title()} transaction",
-                income_amount, expense_amount
-            ))
-            self.update_totals()
-            line_dialog.destroy()
-
-            messagebox.showinfo("Success",
-                                f"Split line added successfully!\n\n"
-                                f"Amount: ${amount_float:.2f}\n"
-                                f"Type: {transaction_type.title()}\n"
-                                f"Category: {category or 'Uncategorized'}")
-        except ValueError:
-            messagebox.showerror("Invalid Amount",
-                                 "Please enter a valid numeric amount (e.g., 123.45)")
+    # ── line operations ───────────────────────────────────────────────
 
     def add_split_line(self):
-        """Add a new split line with enhanced user-friendly interface"""
-        line_dialog, main_container = self._create_split_line_dialog("Add Split Line")
-
-        category_var = tk.StringVar()
-        notes_var = tk.StringVar()
-        amount_var = tk.StringVar()
-        type_var = tk.StringVar(value="expense")
-
-        _form, amount_entry, _combo = self._build_split_line_form(
-            main_container, category_var, notes_var, amount_var, type_var,
-            show_header=True, header_text="Add New Split Line"
-        )
-
-        # Action buttons
-        button_frame = ttk.Frame(main_container)
-        button_frame.pack(fill="x", pady=(15, 0))
-        btn_container = ttk.Frame(button_frame)
-        btn_container.pack(side="right")
-
-        def add_line():
-            self._do_add_split_line(line_dialog, category_var, notes_var, amount_var, type_var)
-
-        def cancel_dialog():
-            if any([category_var.get().strip(), notes_var.get().strip(), amount_var.get().strip()]):
-                if not messagebox.askyesno("Confirm Cancel",
-                                           "You have entered some data. Are you sure you want to cancel?"):
-                    return
-            line_dialog.destroy()
-
-        ttk.Button(btn_container, text="Add Split Line", command=add_line,
-                   bootstyle="success", width=15).pack(side="right", padx=(10, 0))
-        ttk.Button(btn_container, text="Cancel", command=cancel_dialog,
-                   bootstyle="secondary", width=10).pack(side="right")
-
-        line_dialog.bind('<Return>', lambda e: add_line())
-        line_dialog.bind('<Escape>', lambda e: cancel_dialog())
-
-        amount_entry.focus_set()
-        amount_entry.select_range(0, tk.END)
-
-        help_frame = ttk.Frame(main_container)
-        help_frame.pack(fill="x", pady=(8, 0))
-        ttk.Label(help_frame, text="Tip: Use Tab to navigate, Enter to add, Escape to cancel",
-                  font=("TkDefaultFont", 8), foreground="gray").pack(anchor="w")
+        if self._editing_item is not None:
+            self._cancel_inline_edit()
+        self._clear_inline_form()
+        self._inline_category_entry.focus()
 
     def remove_split_line(self):
-        """Remove selected split line"""
         selection = self.tree.selection()
         if not selection:
             messagebox.showwarning("Warning", "Please select a line to remove")
             return
-
-        # Check if selected item is a totals row - prevent deletion
         selected_item = selection[0]
-        values = self.tree.item(selected_item, "values")
-        if len(values) > 0 and values[0] in ["TOTAL:", "═══════"]:
-            messagebox.showwarning("Warning", "Cannot delete totals row. Please select a data row.")
-            return
-
+        if self._editing_item == selected_item:
+            self._cancel_inline_edit()
         self.tree.delete(selected_item)
         self.update_totals()
 
     def on_double_click_edit(self, event):
-        """Handle double-click for inline editing"""
-        self.edit_split_line()
+        self._on_double_click_edit(event)
 
     def edit_line(self, event):
-        """Enhanced edit functionality for split lines"""
         self.edit_split_line()
 
     def edit_split_line(self):
-        """Edit selected split line"""
         selection = self.tree.selection()
         if not selection:
             messagebox.showwarning("Warning", "Please select a line to edit")
             return
+        self._start_inline_edit(selection[0])
 
+    def duplicate_split_line(self):
+        selection = self.tree.selection()
+        if not selection:
+            messagebox.showwarning("Warning", "Please select a line to duplicate")
+            return
         item = selection[0]
         values = self.tree.item(item, "values")
+        self._insert_tree_row((
+            values[0],
+            f"{values[1]} (Copy)",
+            values[2],
+            values[3],
+            values[4] if len(values) > 4 else ""
+        ))
+        self.update_totals()
 
-        if len(values) > 0 and values[0] in ["TOTAL:", "═══════"]:
-            messagebox.showwarning("Warning", "Cannot edit totals row. Please select a data row.")
-            return
-
-        line_dialog, main_container = self._create_split_line_dialog("Edit Split Line", 500, 420)
-
-        # Variables with current values
-        category_var = tk.StringVar(value=values[0])
-        notes_var = tk.StringVar(value=values[1])
-        income_val = values[2] if values[2] else ""
-        expense_val = values[3] if values[3] else ""
-
-        if income_val and float(income_val) > 0:
-            amount_var = tk.StringVar(value=income_val)
-            type_var = tk.StringVar(value="income")
-        elif expense_val and float(expense_val) > 0:
-            amount_var = tk.StringVar(value=expense_val)
-            type_var = tk.StringVar(value="expense")
-        else:
-            amount_var = tk.StringVar(value="0.00")
-            type_var = tk.StringVar(value="expense")
-
-        _form, amount_entry, _combo = self._build_split_line_form(
-            main_container, category_var, notes_var, amount_var, type_var,
-            show_header=True, header_text="Edit Split Line"
-        )
-
-        # Buttons
-        button_frame = ttk.Frame(main_container)
-        button_frame.pack(fill="x", pady=(15, 0))
-        btn_container = ttk.Frame(button_frame)
-        btn_container.pack(side="right")
-
-        def update_line():
-            try:
-                amount = float(amount_var.get())
-                transaction_type = type_var.get()
-                income_amount = f"{amount:.2f}" if transaction_type == "income" else ""
-                expense_amount = f"{amount:.2f}" if transaction_type == "expense" else ""
-
-                self.tree.item(item, values=(
-                    category_var.get() or "Uncategorized",
-                    notes_var.get(), income_amount, expense_amount
-                ))
-                self.update_totals()
-                line_dialog.destroy()
-            except ValueError:
-                messagebox.showerror("Error", "Please enter a valid amount")
-
-        ttk.Button(btn_container, text="Update", command=update_line, bootstyle=SUCCESS).pack(side="right", padx=(10, 0))
-        ttk.Button(btn_container, text="Cancel", command=line_dialog.destroy, bootstyle=SECONDARY).pack(side="right")
+    # ── totals ────────────────────────────────────────────────────────
 
     def _calculate_tree_totals(self):
-        """Sum income and expense from tree data rows, skipping totals rows."""
         total_income = 0.0
         total_expense = 0.0
         for item in self.tree.get_children():
             values = self.tree.item(item, "values")
-            if len(values) > 0 and values[0] in ["TOTAL:", "═══════"]:
-                continue
             if values[2]:
                 try:
-                    total_income += float(values[2])
+                    total_income += float(values[2].replace(",", ""))
                 except ValueError:
                     pass
             if values[3]:
                 try:
-                    total_expense += float(values[3])
+                    total_expense += float(values[3].replace(",", ""))
                 except ValueError:
                     pass
         return total_income, total_expense
 
-    def _update_balance_display(self, total_income, total_expense, net_amount):
-        """Update the balance label text and color based on totals vs original amount."""
-        if not hasattr(self, 'balance_var'):
-            return
-
-        calc_display = f"{self.currency_symbol}{total_income:,.2f} - {self.currency_symbol}{total_expense:,.2f} = {self.currency_symbol}{net_amount:,.2f}"
-
-        if hasattr(self, 'original_amount') and self.original_amount > 0:
-            if hasattr(self, 'original_transaction_type'):
-                if self.original_transaction_type == 'income':
-                    expected_net = self.original_amount
-                else:
-                    expected_net = -self.original_amount
-            else:
-                expected_net = self.original_amount if net_amount >= 0 else -self.original_amount
-
-            difference = abs(net_amount - expected_net)
-            if difference < 0.01:
-                self.balance_var.set(f"Perfectly Balanced | {calc_display}")
-                self.is_balanced = True
-            else:
-                if abs(net_amount) > self.original_amount:
-                    self.balance_var.set(f"Net exceeds original by {self.currency_symbol}{difference:,.2f} | {calc_display}")
-                else:
-                    self.balance_var.set(f"Net is {self.currency_symbol}{difference:,.2f} short | {calc_display}")
-                self.is_balanced = False
-        else:
-            balance_diff = abs(total_income - total_expense)
-            if balance_diff < 0.01:
-                self.balance_var.set(f"Income and Expense Balanced | {calc_display}")
-                self.is_balanced = True
-            else:
-                if net_amount > 0:
-                    self.balance_var.set(f"Income exceeds Expense | {calc_display}")
-                else:
-                    self.balance_var.set(f"Expense exceeds Income | {calc_display}")
-                self.is_balanced = False
-
-        if hasattr(self, 'balance_label'):
-            color = "#27ae60" if self.is_balanced else "#e74c3c"
-            self.balance_label.configure(foreground=color)
-
     def update_totals(self):
-        """Update the totals display with enhanced formatting and balance validation"""
-        self._remove_totals_rows()
         total_income, total_expense = self._calculate_tree_totals()
-        self._add_totals_rows(total_income, total_expense)
-
-        self.total_income_var.set(f"{self.currency_symbol}{total_income:,.2f}")
-        self.total_expense_var.set(f"{self.currency_symbol}{total_expense:,.2f}")
+        self.total_income_var.set(f"{total_income:,.2f}")
+        self.total_expense_var.set(f"{total_expense:,.2f}")
 
         net_amount = total_income - total_expense
-        self._update_balance_display(total_income, total_expense, net_amount)
         self.current_net_amount = net_amount
+        self._net_amount_var.set(f"{self.currency_symbol}{abs(net_amount):,.2f}")
 
-    def _remove_totals_rows(self):
-        """Remove existing totals rows from the tree"""
-        items_to_remove = []
-        for item in self.tree.get_children():
-            values = self.tree.item(item, "values")
-            if len(values) > 0 and values[0] in ["TOTAL:", "═══════"]:
-                items_to_remove.append(item)
+        # Update the summary in the For bar
+        summary = f"Income: {self.currency_symbol}{total_income:,.2f}   Expense: {self.currency_symbol}{total_expense:,.2f}   Balance: {self.currency_symbol}{net_amount:,.2f}"
+        self._for_summary_var.set(summary)
 
-        for item in items_to_remove:
-            self.tree.delete(item)
+        # Color the net label based on sign
+        if net_amount >= 0:
+            self._net_label.configure(foreground="#2e7d32")
+        else:
+            self._net_label.configure(foreground="#c62828")
 
-    def _add_totals_rows(self, total_income, total_expense):
-        """Add totals rows directly under the Income and Expense columns"""
-        # Add separator line
-        separator_item = self.tree.insert("", "end", values=(
-            "═══════", "═══════", "═══════", "═══════"
-        ))
-        self.tree.set(separator_item, "category", "═══════")
-        self.tree.set(separator_item, "notes", "═══════")
-        self.tree.set(separator_item, "income", "═══════")
-        self.tree.set(separator_item, "expense", "═══════")
-
-        # Configure separator row style
-        self.tree.tag_configure('separator', background='#e0e0e0', font=("TkDefaultFont", 9, "bold"))
-        self.tree.item(separator_item, tags=('separator',))
-
-        # Add totals row
-        totals_item = self.tree.insert("", "end", values=(
-            "TOTAL:", "",
-            f"{total_income:,.2f}" if total_income > 0 else "",
-            f"{total_expense:,.2f}" if total_expense > 0 else ""
-        ))
-
-        # Configure totals row style
-        self.tree.tag_configure('totals', background='#f5f5f5', font=("TkDefaultFont", 10, "bold"))
-        self.tree.item(totals_item, tags=('totals',))
-
-    def _on_category_search(self, combo_widget, type_var):
-        """Legacy handler — no longer used with Entry-based editor"""
-        pass
-
-    def _on_category_dropdown_click(self, combo_widget, type_var):
-        """Legacy handler — no longer used with Entry-based editor"""
-        pass
+    # ── category management ───────────────────────────────────────────
 
     def _update_category_filter_on_type_change(self, combo_widget, type_var):
-        """Update category filter when transaction type is changed"""
         try:
-            # Clear current selection
             combo_widget.delete(0, tk.END)
             self.hide_autocomplete()
-
-            # Focus on category field for user convenience
             combo_widget.focus()
         except Exception as e:
             logger.error(f"Error updating category filter: {e}")
 
     def add_new_category(self, category_var):
-        """Add a new category on the fly with GST support and proper validation"""
-        # Create a professional dialog for adding new category
         cat_dialog = tk.Toplevel(self.dialog)
         cat_dialog.title("Add New Category")
         cat_dialog.transient(self.dialog)
         cat_dialog.grab_set()
         cat_dialog.resizable(False, False)
 
-        # Set minimum size; position at screen center without fixing exact size
         cat_dialog.minsize(450, 300)
         cat_dialog.update_idletasks()
         x = (cat_dialog.winfo_screenwidth() // 2) - (500 // 2)
         y = (cat_dialog.winfo_screenheight() // 2) - (340 // 2)
         cat_dialog.geometry(f"+{x}+{y}")
 
-        # Main frame with padding
         main_frame = ttk.Frame(cat_dialog, padding=30)
         main_frame.pack(fill="both", expand=True)
 
-        # Header
-        header_label = ttk.Label(main_frame, text="Create New Category",
-                                 font=("TkDefaultFont", 14, "bold"), foreground="#2c3e50")
-        header_label.pack(anchor="w", pady=(0, 20))
+        ttk.Label(main_frame, text="Create New Category",
+                  font=("TkDefaultFont", 14, "bold"), foreground="#2c3e50").pack(anchor="w", pady=(0, 20))
 
-        # Error message label
         error_var = tk.StringVar()
-        error_label = ttk.Label(main_frame, textvariable=error_var,
-                                foreground="red", font=("TkDefaultFont", 10, "bold"))
-        error_label.pack(anchor="w", pady=(0, 10))
+        ttk.Label(main_frame, textvariable=error_var,
+                  foreground="red", font=("TkDefaultFont", 10, "bold")).pack(anchor="w", pady=(0, 10))
 
-        # Form frame
         form_frame = ttk.Frame(main_frame)
         form_frame.pack(fill="x", pady=(0, 20))
         form_frame.columnconfigure(1, weight=1)
 
-        # Category name
         ttk.Label(form_frame, text="Category Name:", font=("TkDefaultFont", 11, "bold")).grid(
             row=0, column=0, sticky="w", pady=(0, 12), padx=(0, 15))
         name_var = tk.StringVar()
@@ -875,480 +732,110 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         name_entry.grid(row=0, column=1, sticky="ew", pady=(0, 12))
         name_entry.focus()
 
-        # Category type with all options
         ttk.Label(form_frame, text="Category Type:", font=("TkDefaultFont", 11, "bold")).grid(
             row=1, column=0, sticky="w", pady=(0, 12), padx=(0, 15))
         type_var = tk.StringVar(value="Expense")
-
         category_types = [
             "Current Asset", "Non-Current Asset", "Current Liability",
             "Current/Non-Current Liability", "Equity", "Revenue", "Expense"
         ]
-        type_combo = ttk.Combobox(form_frame, textvariable=type_var, values=category_types,
-                                  state="readonly", font=("TkDefaultFont", 11))
-        type_combo.grid(row=1, column=1, sticky="ew", pady=(0, 12))
+        ttk.Combobox(form_frame, textvariable=type_var, values=category_types,
+                     state="readonly", font=("TkDefaultFont", 11)).grid(
+            row=1, column=1, sticky="ew", pady=(0, 12))
 
-        # GST Percentage
         ttk.Label(form_frame, text="GST %:", font=("TkDefaultFont", 11, "bold")).grid(
             row=2, column=0, sticky="w", pady=(0, 12), padx=(0, 15))
         gst_var = tk.StringVar(value="0")
         gst_entry = ttk.Entry(form_frame, textvariable=gst_var, font=("TkDefaultFont", 11))
         gst_entry.grid(row=2, column=1, sticky="ew", pady=(0, 12))
 
-        # Help text for GST
-        help_text = ttk.Label(form_frame, text="Enter GST percentage (0-100)",
-                              font=("TkDefaultFont", 9), foreground="gray")
-        help_text.grid(row=3, column=1, sticky="w", pady=(0, 10))
-
-        # Buttons frame
         btn_frame = ttk.Frame(main_frame)
         btn_frame.pack(fill="x", pady=(10, 0))
 
         def save_category():
-            """Save the new category with GST validation"""
             error_var.set("")
             name = name_var.get().strip()
             category_type = type_var.get()
             gst_str = gst_var.get().strip()
 
-            # Validation
             if not name:
-                error_var.set("Category name is required")
-                name_entry.focus()
-                return
-
+                error_var.set("Category name is required"); name_entry.focus(); return
             if len(name) > 100:
-                error_var.set("Category name must be less than 100 characters")
-                return
-
-            # Check for duplicates (case-insensitive)
-            if any(cat.lower() == name.lower() for cat in self.categories.keys()):
-                error_var.set(f"Category '{name}' already exists")
-                name_entry.focus()
-                return
-
-            # Validate GST percentage
+                error_var.set("Category name must be less than 100 characters"); return
+            if any(c.lower() == name.lower() for c in self.categories.keys()):
+                error_var.set(f"Category '{name}' already exists"); name_entry.focus(); return
             try:
-                gst_percentage = float(gst_str) if gst_str else 0.0
-                if gst_percentage < 0 or gst_percentage > 100:
-                    error_var.set("GST percentage must be between 0 and 100")
-                    gst_entry.focus()
-                    return
+                gst_pct = float(gst_str) if gst_str else 0.0
+                if gst_pct < 0 or gst_pct > 100:
+                    error_var.set("GST percentage must be between 0 and 100"); gst_entry.focus(); return
             except ValueError:
-                error_var.set("GST percentage must be a valid number")
-                gst_entry.focus()
-                return
+                error_var.set("GST percentage must be a valid number"); gst_entry.focus(); return
 
             try:
-                # Create the category using the Category model with GST
-                cat_id = self.category_model.create_category(name, category_type, gst_percentage)
-
-                # Update local data structures
+                cat_id = self.category_model.create_category(name, category_type, gst_pct)
                 self.categories[name] = cat_id
+                self.category_gst[name] = gst_pct
 
-                # Add to appropriate category list based on type
                 if category_type == "Revenue":
                     self.income_categories.append(name)
                     self.income_categories.sort()
-                elif category_type == "Expense":
-                    self.expense_categories.append(name)
-                    self.expense_categories.sort()
                 else:
-                    # Asset, Liability, Equity go to expense list by default
                     self.expense_categories.append(name)
                     self.expense_categories.sort()
 
-                # Update all categories list
                 self.all_categories = sorted(self.categories.keys())
-
-                # Rebuild grouped category cache
                 self._build_grouped_category_cache()
-
-                # Set the new category as selected
                 category_var.set(name)
-
-                # Close dialog
                 cat_dialog.destroy()
-
-                # Show success message
-                messagebox.showinfo("Success",
-                                    f"Category '{name}' created successfully!\nType: {category_type}\nGST: {gst_percentage}%")
-
             except Exception as e:
                 error_var.set(f"Error creating category: {str(e)}")
                 logger.error(f"Category creation error: {e}")
 
-        def cancel_dialog():
-            """Cancel without saving"""
-            cat_dialog.destroy()
+        ttk.Button(btn_frame, text="Save", command=save_category,
+                   bootstyle="success", width=15).pack(side="right", padx=(8, 0))
+        ttk.Button(btn_frame, text="Cancel", command=cat_dialog.destroy,
+                   bootstyle="secondary", width=15).pack(side="right")
 
-        # Professional buttons
-        save_btn = ttk.Button(btn_frame, text="Save", command=save_category,
-                              bootstyle="success", width=15)
-        save_btn.pack(side="right", padx=(8, 0))
-
-        # Cancel button
-        cancel_btn = ttk.Button(btn_frame, text="Cancel", command=cancel_dialog,
-                                bootstyle="secondary", width=15)
-        cancel_btn.pack(side="right")
-
-        # Keyboard shortcuts
         cat_dialog.bind('<Return>', lambda e: save_category())
-        cat_dialog.bind('<Escape>', lambda e: cancel_dialog())
+        cat_dialog.bind('<Escape>', lambda e: cat_dialog.destroy())
+
+    # ── validation ────────────────────────────────────────────────────
 
     def validate_split_line_data(self, category, notes, amount, line_type):
-        """Validate split line data with enhanced checks"""
         errors = []
-
-        # Category validation
         if not category or category.strip() == "":
             errors.append("Category is required")
-
-        # Amount validation
         try:
             amount_float = float(amount)
             if amount_float <= 0:
                 errors.append("Amount must be greater than zero")
         except ValueError:
             errors.append("Amount must be a valid number")
-
-        # Type validation
         if line_type not in ["income", "expense"]:
             errors.append("Transaction type must be either income or expense")
-
         return errors
 
-    def duplicate_split_line(self):
-        """Duplicate selected split line for quick entry"""
-        selection = self.tree.selection()
-        if not selection:
-            messagebox.showwarning("Warning", "Please select a line to duplicate")
-            return
-
-        item = selection[0]
-        values = self.tree.item(item, "values")
-
-        # Check if selected item is a totals row - prevent duplication
-        if len(values) > 0 and values[0] in ["TOTAL:", "═══════"]:
-            messagebox.showwarning("Warning", "Cannot duplicate totals row. Please select a data row.")
-            return
-
-        # Create new line with same values but zero amount
-        self._insert_tree_row((
-            values[0],  # category
-            f"{values[1]} (Copy)",  # notes with copy indicator
-            "",  # income (empty)
-            "0.00"  # expense with zero amount for user to edit
-        ))
-
-        self.update_totals()
-        messagebox.showinfo("Success", "Line duplicated! Please edit the amount.")
+    # ── save logic ────────────────────────────────────────────────────
 
     def _determine_transaction_type(self, split_lines, original_type):
-        """Intelligently determine transaction type based on split lines - FIXED: Use split_lines data"""
-        total_income = 0.0
-        total_expense = 0.0
-
-        # FIXED: Use split_lines parameter instead of tree data
-        for line in split_lines:
-            line_type = line.get('type', 'expense').lower()
-            amount = float(line.get('amount', 0))
-
-            if line_type == 'income':
-                total_income += amount
-            else:  # expense
-                total_expense += amount
-
-        # Calculate net amount to determine overall transaction type
-        net_amount = total_income - total_expense
-
-        # Determine type based on net amount
-        if net_amount > 0:
-            return "income"  # Net positive = income transaction
-        elif net_amount < 0:
-            return "expense"  # Net negative = expense transaction
-        else:
-            # If net is zero, use original type
-            return original_type
-
-    def _validate_data_consistency(self, split_lines):
-        """Validate data consistency before saving"""
-        errors = []
-
-        # Check for duplicate categories (warning, not error)
-        categories = [line.get('category_id') for line in split_lines]
-        if len(categories) != len(set(categories)):
-            errors.append("Warning: Duplicate categories detected. This may be intentional.")
-
-        # Check for zero amounts
-        zero_amounts = [i for i, line in enumerate(split_lines) if line.get('amount', 0) == 0]
-        if zero_amounts:
-            errors.append(f"Error: Lines {', '.join(str(i+1) for i in zero_amounts)} have zero amounts")
-
-        # Check for missing descriptions on large amounts (warning)
-        large_amounts = [i for i, line in enumerate(split_lines)
-                         if line.get('amount', 0) > 1000 and not line.get('description', '').strip()]
-        if large_amounts:
-            errors.append(
-                f"Warning: Large amounts on lines {', '.join(str(i+1) for i in large_amounts)} have no description")
-
-        return errors
-
-    def _setup_keyboard_shortcuts(self):
-        """Setup keyboard shortcuts for better user experience"""
-        # Bind keyboard shortcuts to the dialog with event propagation control
-        # IMPORTANT: Return "break" to prevent event from propagating to parent (company_frame)
-
-        def handle_save(e):
-            self.save_split_transaction()
-            return "break"  # Stop propagation
-
-        def handle_add_line(e):
-            self.add_split_line()
-            return "break"  # Stop propagation - prevents opening "Add New Transaction" dialog
-
-        def handle_delete(e):
-            self.remove_split_line()
-            return "break"  # Stop propagation
-
-        def handle_edit(e):
-            self.edit_split_line()
-            return "break"  # Stop propagation
-
-        def handle_duplicate(e):
-            self.duplicate_split_line()
-            return "break"  # Stop propagation
-
-        def handle_close(e):
-            self.close_dialog()
-            return "break"  # Stop propagation
-
-        def handle_help(e):
-            self.show_help()
-            return "break"  # Stop propagation
-
-        # Bind with event handlers that stop propagation
-        self.dialog.bind('<Control-s>', handle_save)
-        self.dialog.bind('<Control-n>', handle_add_line)
-        self.dialog.bind('<Delete>', handle_delete)
-        self.dialog.bind('<F2>', handle_edit)
-        self.dialog.bind('<Control-d>', handle_duplicate)
-        self.dialog.bind('<Escape>', handle_close)
-        self.dialog.bind('<F1>', handle_help)
-
-        # Focus management
-        self.dialog.focus_set()
-
-    def _setup_tooltips(self):
-        """Setup tooltips for better user guidance"""
-        try:
-            for widget in self.dialog.winfo_children():
-                self._add_tooltips_recursive(widget)
-        except Exception as e:
-            logger.error(f"Error setting up tooltips: {e}")
-
-    def _add_tooltips_recursive(self, widget):
-        """Recursively add tooltips to widgets"""
-        try:
-            widget_text = ""
-            if hasattr(widget, 'cget'):
-                try:
-                    widget_text = widget.cget('text')
-                except Exception:
-                    pass
-
-            if "Add Line" in widget_text:
-                add_tooltip(widget, "Add a new split line (Ctrl+N)")
-            elif "Remove Line" in widget_text:
-                add_tooltip(widget, "Remove selected split line (Delete)")
-            elif "Edit Line" in widget_text:
-                add_tooltip(widget, "Edit selected split line (F2)")
-            elif "Duplicate" in widget_text:
-                add_tooltip(widget, "Duplicate selected split line (Ctrl+D)")
-            elif "Save Split" in widget_text:
-                add_tooltip(widget, "Save split transaction (Ctrl+S)")
-            elif "Help" in widget_text:
-                add_tooltip(widget, "Show help information (F1)")
-            elif "Close" in widget_text or "Cancel" in widget_text:
-                add_tooltip(widget, "Close dialog (Escape)")
-
-            for child in widget.winfo_children():
-                self._add_tooltips_recursive(child)
-
-        except Exception:
-            pass
-
-    def show_help(self):
-        """Show help dialog with user guidance"""
-        help_dialog = tk.Toplevel(self.dialog)
-        help_dialog.title("Split Transaction Help")
-        help_dialog.transient(self.dialog)
-        help_dialog.grab_set()
-
-        # Set minimum size; position at screen center without fixing exact size
-        help_dialog.minsize(500, 400)
-        help_dialog.update_idletasks()
-        x = (help_dialog.winfo_screenwidth() // 2) - (560 // 2)
-        y = (help_dialog.winfo_screenheight() // 2) - (460 // 2)
-        help_dialog.geometry(f"+{x}+{y}")
-
-        # Create scrollable text widget
-        main_frame = ttk.Frame(help_dialog, padding=20)
-        main_frame.pack(fill="both", expand=True)
-
-        # Title
-        title_label = ttk.Label(main_frame, text="Split Transaction Help",
-                                font=("TkDefaultFont", 16, "bold"))
-        title_label.pack(pady=(0, 20))
-
-        # Create text widget with scrollbar
-        text_frame = ttk.Frame(main_frame)
-        text_frame.pack(fill="both", expand=True)
-
-        text_widget = tk.Text(text_frame, wrap="word", font=("TkDefaultFont", 10),
-                              bg="#f8f9fa", relief="flat", padx=10, pady=10)
-        scrollbar = ttk.Scrollbar(text_frame, orient="vertical", command=text_widget.yview)
-        text_widget.configure(yscrollcommand=scrollbar.set)
-
-        # Help content
-        help_content = """
-WHAT IS A SPLIT TRANSACTION?
-A split transaction allows you to divide a single transaction across multiple categories. For example, a $100 grocery bill might be split into $70 for Food and $30 for Household Supplies.
-
-HOW TO USE:
-1. Fill in the Date and Reference fields
-2. Click "Add Line" to create split entries
-3. For each line:
-   - Select a category from the dropdown
-   - Add descriptive notes
-   - Enter the amount
-   - Choose Income or Expense type
-4. Ensure the total matches your original transaction
-5. Click "Save Split" when done
-
-KEYBOARD SHORTCUTS:
-- Ctrl+N: Add new split line
-- F2: Edit selected line
-- Delete: Remove selected line
-- Ctrl+D: Duplicate selected line
-- Ctrl+S: Save split transaction
-- F1: Show this help
-- Escape: Close dialog
-
-TIPS:
-- The balance indicator shows if your split totals match
-- Green means balanced, Red means unbalanced
-- Use the category filter buttons to find categories quickly
-- Add new categories on-the-fly with the [+] button
-- Double-click any line to edit it quickly
-- Use descriptive notes to remember what each split is for
-
-CATEGORY MANAGEMENT:
-- Income categories: For money coming in
-- Expense categories: For money going out
-- Click "All" to see all categories
-- Create new categories as needed
-
-BALANCE VALIDATION:
-- Your split lines should add up to the original transaction amount
-- The system will warn you if totals don't match
-- You can save unbalanced splits, but it's not recommended
-
-NEED MORE HELP?
-Contact your system administrator or refer to the user manual for additional assistance.
-        """
-
-        text_widget.insert("1.0", help_content.strip())
-        text_widget.config(state="disabled")  # Make read-only
-
-        text_widget.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-
-        # Close button
-        close_btn = ttk.Button(main_frame, text="Close",
-                               command=help_dialog.destroy, bootstyle="success")
-        close_btn.pack(pady=(20, 0))
-
-    def _add_visual_feedback(self):
-        """Add visual feedback for better user experience"""
-        # Add status bar for user guidance
-        status_frame = ttk.Frame(self.dialog)
-        status_frame.pack(fill="x", side="bottom", padx=20, pady=(0, 10))
-
-        self.status_var = tk.StringVar(value="Tip: Use Ctrl+N to add a new split line")
-        status_label = ttk.Label(status_frame, textvariable=self.status_var,
-                                 font=("TkDefaultFont", 9), foreground="#666666")
-        status_label.pack(side="left")
-
-        # Add progress indicator for balance
-        self.progress_var = tk.StringVar(value="Ready")
-        progress_label = ttk.Label(status_frame, textvariable=self.progress_var,
-                                   font=("TkDefaultFont", 9, "bold"))
-        progress_label.pack(side="right")
-
-    def update_status_message(self, message):
-        """Update status message for user guidance"""
-        if hasattr(self, 'status_var'):
-            self.status_var.set(message)
-
-    def update_progress_indicator(self, status, color="#666666"):
-        """Update progress indicator"""
-        if hasattr(self, 'progress_var'):
-            self.progress_var.set(status)
-
-    def add_original_amount_display(self):
-        """Add display of original transaction amount for reference"""
-        if hasattr(self, 'original_amount') and self.original_amount > 0:
-            # Find the totals frame and add original amount info
-            for widget in self.dialog.winfo_children():
-                if isinstance(widget, ttk.Frame):
-                    for child in widget.winfo_children():
-                        if isinstance(child, ttk.Labelframe) and "Transaction Totals" in child.cget('text'):
-                            # Add original amount display
-                            orig_frame = ttk.Frame(child)
-                            orig_frame.pack(fill="x", pady=(10, 0))
-
-                            ttk.Label(orig_frame, text="Original Transaction Amount:",
-                                      font=("TkDefaultFont", 10, "bold"), foreground="#3498db").pack(side="left")
-                            ttk.Label(orig_frame, text=f"{self.currency_symbol}{self.original_amount:,.2f}",
-                                      font=("TkDefaultFont", 12, "bold"), foreground="#3498db").pack(side="left", padx=(10, 0))
-                            break
-
-    def _validate_balance_before_save(self):
-        """Check balance and prompt user if unbalanced. Returns False to abort save."""
-        self.update_totals()
-        if not (hasattr(self, 'original_amount') and self.original_amount > 0):
-            return True
-        if self.is_balanced:
-            return True
-
-        type_label = "amount"
-        if hasattr(self, 'original_transaction_type'):
-            type_label = "income" if self.original_transaction_type == 'income' else "expense"
-
-        current_net = getattr(self, 'current_net_amount', 0)
-        return messagebox.askyesno(
-            "Balance Warning",
-            f"The system should check the net {type_label} is {self.currency_symbol}{self.original_amount:,.2f}\n\n"
-            f"Current net amount: {self.currency_symbol}{abs(current_net):,.2f}\n"
-            f"Expected: {self.currency_symbol}{self.original_amount:,.2f}\n\n"
-            "The split does not balance with the original transaction.\n"
-            "Do you want to save anyway?",
-            icon="warning"
-        )
+        total_income = sum(float(l.get('amount', 0)) for l in split_lines if l.get('type', 'expense') == 'income')
+        total_expense = sum(float(l.get('amount', 0)) for l in split_lines if l.get('type', 'expense') == 'expense')
+        net = total_income - total_expense
+        if net > 0:
+            return "income"
+        elif net < 0:
+            return "expense"
+        return original_type
 
     def _parse_date_to_iso(self, date_str):
-        """Parse date string to YYYY-MM-DD format. Returns parsed string or None on failure."""
-        for date_format in ['%Y-%m-%d', '%d/%m/%Y', '%m/%d/%Y', '%d-%m-%Y']:
+        for fmt in ['%Y-%m-%d', '%d/%m/%Y', '%m/%d/%Y', '%d-%m-%Y']:
             try:
-                parsed_date = datetime.strptime(date_str, date_format)
-                return parsed_date.strftime('%Y-%m-%d')
+                return datetime.strptime(date_str, fmt).strftime('%Y-%m-%d')
             except ValueError:
                 continue
         return None
 
     def _collect_split_lines_from_tree(self):
-        """Collect split lines from tree, skipping totals rows. Returns (split_lines, total_amount)."""
         split_lines = []
         total_income = 0.0
         total_expense = 0.0
@@ -1357,11 +844,8 @@ Contact your system administrator or refer to the user manual for additional ass
             values = self.tree.item(item, "values")
             category_name = values[0]
             notes = values[1]
-            income_str = values[2]
-            expense_str = values[3]
-
-            if category_name in ["TOTAL:", "═══════"]:
-                continue
+            income_str = values[2].replace(",", "") if values[2] else ""
+            expense_str = values[3].replace(",", "") if values[3] else ""
 
             try:
                 if income_str and income_str.strip():
@@ -1385,12 +869,10 @@ Contact your system administrator or refer to the user manual for additional ass
                 'type': line_type
             })
 
-        net_amount = total_income - total_expense
-        total_amount = abs(net_amount)
+        total_amount = abs(total_income - total_expense)
         return split_lines, total_amount
 
     def _persist_split_transaction(self, date_str, ref_str, split_lines, total_amount):
-        """Save or update the split transaction to DB. Returns True on success."""
         description = ref_str if ref_str.startswith("Split:") else f"Split: {ref_str}"
 
         if self.split_transaction_id:
@@ -1413,6 +895,11 @@ Contact your system administrator or refer to the user manual for additional ass
                 account_id = 1
                 original_type = 'expense'
 
+            # Use selected account if changed
+            selected_account = self._for_account_var.get()
+            if selected_account and selected_account in self.accounts:
+                account_id = self.accounts[selected_account]
+
             transaction_type = self._determine_transaction_type(split_lines, original_type)
             split_id = self.split_transaction_model.create_split_transaction(
                 parent_transaction_id=parent_id, date=date_str,
@@ -1428,13 +915,9 @@ Contact your system administrator or refer to the user manual for additional ass
             return bool(split_id)
 
     def save_split_transaction(self):
-        """Save the split transaction with enhanced validation"""
         try:
             if not self.tree.get_children():
                 messagebox.showerror("Error", "Please add at least one split line")
-                return
-
-            if not self._validate_balance_before_save():
                 return
 
             date_str = self.date_var.get()
@@ -1459,6 +942,113 @@ Contact your system administrator or refer to the user manual for additional ass
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save split transaction: {str(e)}")
 
+    # ── keyboard shortcuts ────────────────────────────────────────────
+
+    def _setup_keyboard_shortcuts(self):
+        def handle_save(e):
+            self.save_split_transaction()
+            return "break"
+
+        def handle_add_line(e):
+            self.add_split_line()
+            return "break"
+
+        def handle_delete(e):
+            self.remove_split_line()
+            return "break"
+
+        def handle_edit(e):
+            self.edit_split_line()
+            return "break"
+
+        def handle_duplicate(e):
+            self.duplicate_split_line()
+            return "break"
+
+        def handle_close(e):
+            self.close_dialog()
+            return "break"
+
+        def handle_help(e):
+            self.show_help()
+            return "break"
+
+        self.dialog.bind('<Control-s>', handle_save)
+        self.dialog.bind('<Control-n>', handle_add_line)
+        self.dialog.bind('<Delete>', handle_delete)
+        self.dialog.bind('<F2>', handle_edit)
+        self.dialog.bind('<Control-d>', handle_duplicate)
+        self.dialog.bind('<Escape>', handle_close)
+        self.dialog.bind('<F1>', handle_help)
+        self.dialog.focus_set()
+
+    # ── help dialog ───────────────────────────────────────────────────
+
+    def show_help(self):
+        help_dialog = tk.Toplevel(self.dialog)
+        help_dialog.title("Split Transaction Help")
+        help_dialog.transient(self.dialog)
+        help_dialog.grab_set()
+
+        help_dialog.minsize(500, 400)
+        help_dialog.update_idletasks()
+        x = (help_dialog.winfo_screenwidth() // 2) - (560 // 2)
+        y = (help_dialog.winfo_screenheight() // 2) - (460 // 2)
+        help_dialog.geometry(f"+{x}+{y}")
+
+        main_frame = ttk.Frame(help_dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        ttk.Label(main_frame, text="Split Transaction Help",
+                  font=("TkDefaultFont", 16, "bold")).pack(pady=(0, 20))
+
+        text_frame = ttk.Frame(main_frame)
+        text_frame.pack(fill="both", expand=True)
+
+        text_widget = tk.Text(text_frame, wrap="word", font=("TkDefaultFont", 10),
+                              bg="#f8f9fa", relief="flat", padx=10, pady=10)
+        scrollbar = ttk.Scrollbar(text_frame, orient="vertical", command=text_widget.yview)
+        text_widget.configure(yscrollcommand=scrollbar.set)
+
+        help_content = """WHAT IS A SPLIT TRANSACTION?
+A split transaction divides a single transaction across multiple categories. For example, a $100 grocery bill might be split into $70 for Food and $30 for Supplies.
+
+HOW TO USE:
+1. Fill in Date and Ref fields
+2. Use the Quick Add Line form:
+   - Select Expense or Income type
+   - Type a category (autocomplete helps)
+   - Enter the amount
+   - Add optional notes
+   - Press Enter or click "+ Add Line"
+3. Double-click any line to edit it
+4. Click "Save Split" when done
+
+KEYBOARD SHORTCUTS:
+- Enter: Add/update line (in quick-add form)
+- Ctrl+N: Focus quick-add form
+- F2: Edit selected line
+- Delete: Remove selected line
+- Ctrl+D: Duplicate selected line
+- Ctrl+S: Save split transaction
+- F1: Show this help
+- Escape: Close dialog
+
+TIPS:
+- Form clears after adding, ready for next line
+- Tab moves between fields
+- "+ New" creates categories on-the-fly
+- The "For" bar shows the net amount posted"""
+
+        text_widget.insert("1.0", help_content.strip())
+        text_widget.config(state="disabled")
+        text_widget.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        ttk.Button(main_frame, text="Close", command=help_dialog.destroy,
+                   bootstyle="success").pack(pady=(20, 0))
+
+    # ── close ─────────────────────────────────────────────────────────
+
     def close_dialog(self):
-        """Close the dialog"""
         self.dialog.destroy()

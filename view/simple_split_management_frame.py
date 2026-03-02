@@ -10,43 +10,44 @@ from model.split_transaction import SplitTransaction
 from model.account import Account
 from view.mixins.context_menu_mixin import ContextMenuMixin
 from view.mixins.treeview_helpers import create_treeview
+from utils.treeview_grid import apply_grid_style
 
 
 class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
     """
-    Simple split transaction management frame using the same table format as company frame
-    Shows split transactions in a clean, easy-to-understand table
+    Split transaction management frame with parent/child display layout.
+    Shows split transactions in a clean, easy-to-understand table.
     """
-    
+
     def __init__(self, parent, db_path, user_role="admin", close_callback=None):
         super().__init__(parent)
         self.db_path = db_path
         self.user_role = user_role
         self.parent = parent
         self.close_callback = close_callback
-        
+
         # Initialize models
         self.split_transaction_model = SplitTransaction(db_path)
         self.account_model = Account(db_path)
-        
+
         # Data storage
         self.accounts = {}
         self.current_splits = []
-        
+
         # Create widgets
         self.create_widgets()
         self.load_accounts()
         self.load_split_transactions()
-    
+
     def create_widgets(self):
         """Create the main UI widgets with simple table layout"""
         # Configure grid
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1)
-        
-        # Header frame with title and close button
+        self.grid_rowconfigure(2, weight=1)
+
+        # Header frame with title and buttons
         header_frame = ttk.Frame(self)
-        header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 20))
+        header_frame.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         header_frame.grid_columnconfigure(0, weight=1)
 
         title_label = ttk.Label(header_frame, text="Split Transactions",
@@ -56,31 +57,38 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         # Action buttons (right side of header)
         button_frame = ttk.Frame(header_frame)
         button_frame.grid(row=0, column=1, sticky="e")
-        
-        new_split_btn = ttk.Button(button_frame, text="New Split", 
+
+        new_split_btn = ttk.Button(button_frame, text="New Split",
                                   command=self.create_new_split, bootstyle=SUCCESS)
-        new_split_btn.pack(side="left", padx=(0, 10))
-        
+        new_split_btn.pack(side="left", padx=(0, 5))
+
+        delete_btn = ttk.Button(button_frame, text="Delete Split",
+                                command=self.delete_selected_split, bootstyle=DANGER)
+        delete_btn.pack(side="left", padx=(0, 5))
+
+        refresh_btn = ttk.Button(button_frame, text="⟳ Refresh",
+                                 command=self.load_split_transactions, bootstyle=SECONDARY)
+        refresh_btn.pack(side="left", padx=(0, 5))
+
         if self.close_callback:
             close_btn = ttk.Button(button_frame, text="✕ Close",
                                   command=self.close_callback, bootstyle=DANGER)
             close_btn.pack(side="left")
-        
-        # Main table frame (same style as company frame)
+
+        # Separator between header and table
+        sep = ttk.Separator(self, orient="horizontal")
+        sep.grid(row=1, column=0, sticky="ew", pady=(0, 10))
+
+        # Main table frame
         table_frame = ttk.Frame(self)
-        table_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 10))
+        table_frame.grid(row=2, column=0, sticky="nsew", pady=(0, 10))
         table_frame.grid_columnconfigure(0, weight=1)
         table_frame.grid_rowconfigure(0, weight=1)
-        
-        # Configure style for grid lines
-        style = ttk.Style()
-        style.configure("Grid.Treeview",
-                       rowheight=30, borderwidth=1, relief="solid")
-        style.configure("Grid.Treeview.Heading",
-                       font=("TkDefaultFont", 10, "bold"),
-                       background="#e0e0e0", foreground="#000000")
 
-        # Create treeview with same columns as company frame transaction table
+        # Grid-like treeview style (bordercolor gives real grid lines on Windows)
+        apply_grid_style("Grid.Treeview")
+
+        # Create treeview
         self.tree, tree_inner = create_treeview(
             table_frame,
             columns={
@@ -99,38 +107,42 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         )
         tree_inner.grid(row=0, column=0, sticky="nsew")
 
-        # Add alternating row colors for better grid visibility
+        # Row tags — strong alternating colours for clear horizontal separation
         self.tree.tag_configure('oddrow', background='#ffffff')
-        self.tree.tag_configure('evenrow', background='#f0f0f0')
+        self.tree.tag_configure('evenrow', background='#e8e8e8')
+        self.tree.tag_configure('split_header', background='#bbdefb', font=("TkDefaultFont", 10, "bold"))
+        self.tree.tag_configure('split_line', background='#e3f2fd')
         self.tree.tag_configure('split', background='#e3f2fd')
-        
+
         # Bind double-click for editing
         self.tree.bind("<Double-1>", self.on_double_click)
-        
+
+        # Keyboard shortcut for delete
+        self.tree.bind("<Delete>", lambda e: self.delete_selected_split())
+
         # Context menu
         self.create_context_menu()
         self.tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
-        
+
         # Status bar
         status_frame = ttk.Frame(self)
-        status_frame.grid(row=2, column=0, sticky="ew")
-        
+        status_frame.grid(row=3, column=0, sticky="ew")
+
         self.status_var = tk.StringVar(value="Ready")
         status_label = ttk.Label(status_frame, textvariable=self.status_var)
         status_label.pack(side="left", padx=(0, 10))
-    
+
     def create_context_menu(self):
         """Create context menu for split transactions"""
         self.context_menu = tk.Menu(self, tearoff=0)
         self.context_menu.add_command(label="Edit Split", command=self.edit_selected_split)
-        self.context_menu.add_command(label="View Details", command=self.view_split_details)
         self.context_menu.add_separator()
         self.context_menu.add_command(label="Delete Split", command=self.delete_selected_split)
-    
+
     def on_double_click(self, event):
         """Handle double-click to edit split"""
         self.edit_selected_split()
-    
+
     def load_accounts(self):
         """Load accounts for filtering"""
         try:
@@ -138,92 +150,89 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
             self.accounts = {acc['name']: acc['id'] for acc in accounts}
         except Exception as e:
             logger.error(f"Error loading accounts: {e}")
-    
+
     def load_split_transactions(self):
-        """Load split transactions and display them in the table"""
+        """Load split transactions and display as parent + child rows"""
         try:
-            # Clear existing items
             for item in self.tree.get_children():
                 self.tree.delete(item)
-            
-            # Get all split transactions
+
             splits = self.split_transaction_model.get_all_split_transactions()
-            
+            self.current_splits = splits or []
+
             if not splits:
                 self.status_var.set("No split transactions found")
                 return
-            
-            # Process each split transaction
+
+            row_index = 0
             for split in splits:
-                # Get split lines for detailed display
                 split_lines = split.get('lines', [])
-                
-                if not split_lines:
-                    # If no lines, show the split transaction itself
-                    self.add_split_to_tree(split)
-                else:
-                    # Show each split line as a separate row
-                    for i, line in enumerate(split_lines):
-                        self.add_split_line_to_tree(split, line, i)
-            
-            self.status_var.set(f"Loaded {len(splits)} split transactions")
-            
+
+                # Calculate totals from lines
+                total_income = 0
+                total_expense = 0
+                categories = []
+                for line in split_lines:
+                    amt = float(line.get('amount', 0))
+                    line_type = line.get('type', 'expense').lower()
+                    if line_type == 'income':
+                        total_income += amt
+                    else:
+                        total_expense += amt
+                    cat = line.get('category_name', 'Uncategorized')
+                    if cat not in categories:
+                        categories.append(cat)
+
+                # Parent row — split header with income/expense/balance
+                cat_display = ', '.join(categories[:3])
+                if len(categories) > 3:
+                    cat_display += f" (+{len(categories) - 3})"
+
+                income_display = f"${total_income:,.2f}" if total_income > 0 else ""
+                expense_display = f"${total_expense:,.2f}" if total_expense > 0 else ""
+                balance = total_income - total_expense
+                balance_display = f"${balance:,.2f}"
+
+                self.tree.insert("", "end", iid=f"split_{split['id']}", values=(
+                    f"S{split['id']}",
+                    split.get('date', ''),
+                    "► Split Transaction",
+                    cat_display or "Multiple Categories",
+                    split.get('description', ''),
+                    income_display,
+                    expense_display,
+                    balance_display
+                ), tags=("split_header",))
+                row_index += 1
+
+                # Child rows — individual lines
+                for i, line in enumerate(split_lines):
+                    amt = float(line.get('amount', 0))
+                    line_type = line.get('type', 'expense').lower()
+                    inc = f"${amt:,.2f}" if line_type == 'income' else ""
+                    exp = f"${amt:,.2f}" if line_type == 'expense' else ""
+
+                    row_tag = 'evenrow' if row_index % 2 == 0 else 'oddrow'
+                    desc = line.get('description', '')
+
+                    self.tree.insert("", "end", values=(
+                        f"  S{split['id']}.{i + 1}",
+                        "",
+                        line_type.capitalize(),
+                        line.get('category_name', 'Uncategorized'),
+                        f"    {desc}" if desc else "",
+                        inc,
+                        exp,
+                        ""
+                    ), tags=(row_tag, "split_line"))
+                    row_index += 1
+
+            self.status_var.set(f"Loaded {len(splits)} split transactions ({row_index} rows)")
+
         except Exception as e:
             logger.error(f"Error loading split transactions: {e}")
             messagebox.showerror("Error", f"Failed to load split transactions: {str(e)}")
-    
-    def add_split_to_tree(self, split):
-        """Add a split transaction to the tree (when no lines available)"""
-        amount = float(split.get('total_amount', 0))
-        transaction_type = split.get('type', 'expense').lower()
 
-        # Determine income/expense display
-        income_amount = f"${amount:.2f}" if transaction_type == 'income' else ""
-        expense_amount = f"${amount:.2f}" if transaction_type == 'expense' else ""
-
-        # Determine row tag for alternating colors
-        row_count = len(self.tree.get_children())
-        row_tag = 'evenrow' if row_count % 2 == 0 else 'oddrow'
-
-        # Insert into tree with alternating row colors
-        self.tree.insert("", "end", values=(
-            f"S{split['id']}",  # Prefix with S for Split
-            split['date'],
-            "Split Transaction",
-            "Multiple Categories",
-            split['description'],
-            income_amount,
-            expense_amount,
-            ""  # No balance for split transactions
-        ), tags=(row_tag, "split"))
-    
-    def add_split_line_to_tree(self, split, line, line_index):
-        """Add a split line to the tree"""
-        amount = float(line.get('amount', 0))
-
-        # Determine income/expense display
-        income_amount = f"${amount:.2f}" if amount > 0 else ""
-        expense_amount = f"${abs(amount):.2f}" if amount < 0 else ""
-
-        # Create description showing this is part of a split
-        description = f"Split {split['id']}.{line_index + 1}: {line.get('description', '')}"
-
-        # Determine row tag for alternating colors
-        row_count = len(self.tree.get_children())
-        row_tag = 'evenrow' if row_count % 2 == 0 else 'oddrow'
-
-        # Insert into tree with alternating row colors
-        self.tree.insert("", "end", values=(
-            f"S{split['id']}.{line_index + 1}",
-            split['date'],
-            "Split Line",
-            line.get('category_name', 'Uncategorized'),
-            description,
-            income_amount,
-            expense_amount,
-            ""  # No balance for split lines
-        ), tags=(row_tag, "split_line"))
-    
     def create_new_split(self):
         """Create a new split transaction"""
         from view.simple_split_dialog import SimpleSplitDialog
@@ -232,71 +241,53 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
             db_path=self.db_path,
             callback=self.load_split_transactions
         )
-    
+
+    def _get_selected_split_id(self):
+        """Extract split ID from current selection. Returns int or None."""
+        selection = self.tree.selection()
+        if not selection:
+            return None
+        item_id = str(self.tree.item(selection[0], "values")[0]).strip()
+        if item_id.startswith("S"):
+            return int(item_id[1:].split(".")[0])
+        return None
+
     def edit_selected_split(self):
         """Edit the selected split transaction"""
-        selection = self.tree.selection()
-        if not selection:
+        split_id = self._get_selected_split_id()
+        if split_id is None:
             messagebox.showwarning("Warning", "Please select a split transaction to edit")
             return
-        
-        # Get the split ID from the selected item
-        item_id = self.tree.item(selection[0], "values")[0]
-        
-        # Extract split ID (remove S prefix and line number if present)
-        if item_id.startswith("S"):
-            split_id = item_id[1:].split(".")[0]  # Remove S and get base ID
-            
-            try:
-                from view.simple_split_dialog import SimpleSplitDialog
-                dialog = SimpleSplitDialog(
-                    parent=self,
-                    db_path=self.db_path,
-                    split_transaction_id=int(split_id),
-                    callback=self.load_split_transactions
-                )
-            except Exception as e:
-                messagebox.showerror("Error", f"Failed to edit split transaction: {str(e)}")
-    
-    def view_split_details(self):
-        """View details of the selected split transaction"""
-        selection = self.tree.selection()
-        if not selection:
-            messagebox.showwarning("Warning", "Please select a split transaction to view")
-            return
-        
-        # Get the split ID from the selected item
-        item_id = self.tree.item(selection[0], "values")[0]
-        
-        if item_id.startswith("S"):
-            split_id = item_id[1:].split(".")[0]
-            messagebox.showinfo("Split Details", f"Viewing details for Split Transaction {split_id}\n\nThis feature will show detailed breakdown of the split.")
-    
+        try:
+            from view.simple_split_dialog import SimpleSplitDialog
+            SimpleSplitDialog(
+                parent=self,
+                db_path=self.db_path,
+                split_transaction_id=split_id,
+                callback=self.load_split_transactions
+            )
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to edit split transaction: {str(e)}")
+
     def delete_selected_split(self):
         """Delete the selected split transaction"""
-        selection = self.tree.selection()
-        if not selection:
+        split_id = self._get_selected_split_id()
+        if split_id is None:
             messagebox.showwarning("Warning", "Please select a split transaction to delete")
             return
-        
-        # Get the split ID from the selected item
-        item_id = self.tree.item(selection[0], "values")[0]
-        
-        if item_id.startswith("S"):
-            split_id = item_id[1:].split(".")[0]
-            
-            from model.application_settings import SettingsManager
-            result = not SettingsManager().should_confirm_delete() or messagebox.askyesno("Confirm Delete",
-                                       f"Are you sure you want to delete Split Transaction {split_id}?\n\nThis action cannot be undone.")
 
-            if result:
-                try:
-                    # Delete the split transaction
-                    success = self.split_transaction_model.delete_split_transaction(int(split_id))
-                    if success:
-                        messagebox.showinfo("Success", "Split transaction deleted successfully")
-                        self.load_split_transactions()
-                    else:
-                        messagebox.showerror("Error", "Failed to delete split transaction")
-                except Exception as e:
-                    messagebox.showerror("Error", f"Failed to delete split transaction: {str(e)}")
+        from model.application_settings import SettingsManager
+        result = not SettingsManager().should_confirm_delete() or messagebox.askyesno(
+            "Confirm Delete",
+            f"Are you sure you want to delete Split Transaction {split_id}?\n\nThis action cannot be undone.")
+
+        if result:
+            try:
+                success = self.split_transaction_model.delete_split_transaction(split_id)
+                if success:
+                    messagebox.showinfo("Success", "Split transaction deleted successfully")
+                    self.load_split_transactions()
+                else:
+                    messagebox.showerror("Error", "Failed to delete split transaction")
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to delete split transaction: {str(e)}")
