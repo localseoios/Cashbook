@@ -112,7 +112,7 @@ class TrialBalanceReport(IncomeExpenseReport):
                     AS credit
             FROM transactions t
             LEFT JOIN categories c ON t.category_id = c.id
-            WHERE c.type NOT IN ('income', 'expense')
+            WHERE COALESCE(c.type, 'other') NOT IN ('income', 'expense')
               AND t.date >= ? AND t.date <= ?
         """
         params = [self.date_from, self.date_to]

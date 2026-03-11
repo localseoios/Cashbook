@@ -1342,6 +1342,20 @@ class ReportsMainFrame(ttk.Frame):
         )
         self.report_text.insert("end", "\t\t═════════\t═════════\n", "separator")
 
+        # === BALANCE STATUS ===
+        is_balanced = results.get('is_balanced', False)
+        diff = abs(total_debits - total_credits)
+        if is_balanced:
+            self.report_text.insert(
+                "end", "\n\tBalance Status: BALANCED\n", "subtotal"
+            )
+        else:
+            self.report_text.insert(
+                "end",
+                f"\n\tBalance Status: OUT OF BALANCE by {diff:,.2f}\n",
+                "loss"
+            )
+
         # === FOOTER NOTE ===
         self.report_text.insert("end", "\n")
         self.report_text.insert(

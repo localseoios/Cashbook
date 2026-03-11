@@ -39,7 +39,7 @@ class GSTReturnReport(Report):
         self.set_parameter('date_from', date_from)
         self.set_parameter('date_to', date_to)
         self.set_parameter('return_period', return_period)
-        if account_id:
+        if account_id is not None:
             self.set_parameter('account_id', account_id)
 
     def _get_company_info(self) -> Dict:
@@ -65,7 +65,7 @@ class GSTReturnReport(Report):
 
     def _get_account_display(self) -> str:
         """Get account display name"""
-        if not self.account_id:
+        if self.account_id is None:
             return "*** ALL ***"
 
         try:
@@ -106,17 +106,20 @@ class GSTReturnReport(Report):
                 self.gst_manager._ensure_gst_view(conn)
 
                 # Query for detailed report (Page 2 format)
+                # Join categories to get raw gst_percentage for zero-rated classification
                 query = """
                     SELECT
-                        date, description, type, category_name,
-                        gross_amount, gst_percentage, gst_amount, net_amount
-                    FROM v_transaction_gst
-                    WHERE date >= ? AND date <= ?
+                        v.date, v.description, v.type, v.category_name,
+                        v.gross_amount, v.gst_percentage, v.gst_amount, v.net_amount,
+                        c.gst_percentage as raw_gst_percentage
+                    FROM v_transaction_gst v
+                    LEFT JOIN categories c ON v.category_id = c.id
+                    WHERE v.date >= ? AND v.date <= ?
                 """
                 params = [self.date_from, self.date_to]
 
-                if self.account_id:
-                    query += " AND account_id = ?"
+                if self.account_id is not None:
+                    query += " AND v.account_id = ?"
                     params.append(self.account_id)
 
                 query += " ORDER BY date, type, category_name"
@@ -142,7 +145,10 @@ class GSTReturnReport(Report):
 
                     income_gst = gst_amt if trans_type == 'income' else 0.0
                     expense_gst = gst_amt if trans_type == 'expense' else 0.0
-                    is_zero_rated = trans_type == 'income' and gst_rate == 0
+                    # Only truly zero-rated if category explicitly has gst_percentage=0
+                    raw_gst = row.get('raw_gst_percentage')
+                    is_zero_rated = (trans_type == 'income' and gst_rate == 0
+                                     and raw_gst is not None)
                     zero_rated = gross if is_zero_rated else 0.0
 
                     detailed_report_data.append({
@@ -171,7 +177,7 @@ class GSTReturnReport(Report):
                         SUM(net_amount) as total_net
                     FROM v_transaction_gst
                     WHERE date >= ? AND date <= ?
-                """ + (" AND account_id = ?" if self.account_id else "") + """
+                """ + (" AND account_id = ?" if self.account_id is not None else "") + """
                       AND category_name IS NOT NULL
                     GROUP BY category_name, type, gst_percentage
                     ORDER BY type, category_name

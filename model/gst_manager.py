@@ -70,15 +70,18 @@ class GSTManager:
             # Ensure the GST view exists
             self._ensure_gst_view(conn)
 
-            # Build query
+            # Build query - join categories to get raw gst_percentage
+            # (v_transaction_gst COALESCEs NULL to 0, masking exempt vs zero-rated)
             query = """
-                SELECT * FROM v_transaction_gst
-                WHERE date >= ? AND date <= ?
+                SELECT v.*, c.gst_percentage as raw_gst_percentage
+                FROM v_transaction_gst v
+                LEFT JOIN categories c ON v.category_id = c.id
+                WHERE v.date >= ? AND v.date <= ?
             """
             params = [date_from, date_to]
 
-            if account_id:
-                query += " AND account_id = ?"
+            if account_id is not None:
+                query += " AND v.account_id = ?"
                 params.append(account_id)
 
             cursor.execute(query, params)
@@ -109,7 +112,9 @@ class GSTManager:
                     income_gst += gst_amt
                     income_net += net_amt
                     income_gross += gross_amt
-                    if rate == 0:
+                    # Only truly zero-rated if category explicitly has gst_percentage=0
+                    # NULL gst_percentage means exempt (not subject to GST)
+                    if rate == 0 and row['raw_gst_percentage'] is not None:
                         zero_rated_income += gross_amt
                 elif trans_type == 'expense':
                     expense_gst += gst_amt
