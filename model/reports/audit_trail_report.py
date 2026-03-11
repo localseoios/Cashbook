@@ -92,17 +92,20 @@ class AuditTrailReport(StandardReport):
                 """
                 params = (self.date_from, self.account_id)
             else:
-                # For all accounts, sum opening balances
+                # For all accounts, sum per-account balances to avoid Cartesian product
                 query = """
-                    SELECT SUM(a.opening_balance) +
-                           COALESCE(SUM(CASE
-                               WHEN t.type = 'income' THEN t.amount
-                               WHEN t.type = 'expense' THEN -t.amount
-                               ELSE 0
-                           END), 0) AS opening_balance
-                    FROM accounts a
-                    LEFT JOIN transactions t
-                        ON t.account_id = a.id AND t.date < ?
+                    SELECT SUM(sub.bal) AS opening_balance FROM (
+                        SELECT a.opening_balance +
+                               COALESCE(SUM(CASE
+                                   WHEN t.type = 'income' THEN t.amount
+                                   WHEN t.type = 'expense' THEN -t.amount
+                                   ELSE 0
+                               END), 0) AS bal
+                        FROM accounts a
+                        LEFT JOIN transactions t
+                            ON t.account_id = a.id AND t.date < ?
+                        GROUP BY a.id, a.opening_balance
+                    ) sub
                 """
                 params = (self.date_from,)
 

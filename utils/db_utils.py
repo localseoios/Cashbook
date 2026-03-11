@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS split_transaction_lines (
     category_id INTEGER,
     account_id INTEGER,
     amount REAL NOT NULL,
+    type TEXT NOT NULL DEFAULT 'expense',
     description TEXT,
     percentage REAL,
     line_order INTEGER DEFAULT 0
@@ -75,7 +76,7 @@ SELECT
     st.date,
     stl.description as description,
     stl.amount as gross_amount,
-    st.type,
+    COALESCE(stl.type, st.type) as type,
     stl.category_id,
     c.name as category_name,
     COALESCE(c.gst_percentage, 0) as gst_percentage,
@@ -163,6 +164,9 @@ def ensure_gst_view(conn):
         stmt = stmt.strip()
         if stmt:
             cursor.execute(stmt)
+    # Ensure type column exists on older databases
+    add_column_if_not_exists(cursor, 'split_transaction_lines', 'type',
+                             "TEXT NOT NULL DEFAULT 'expense'")
     cursor.execute("DROP VIEW IF EXISTS v_transaction_gst")
     cursor.execute(GST_VIEW_SQL)
 
