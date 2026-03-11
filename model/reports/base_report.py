@@ -240,6 +240,10 @@ class IncomeExpenseReport(StandardReport):
     (Profit & Loss, Detailed Report, Trial Balance, etc.)
     """
 
+    # Exclude inter-account transfers from income/expense reports
+    TRANSFER_FILTER = (" AND v.description NOT LIKE 'Transfer (to %'"
+                       " AND v.description NOT LIKE 'Transfer (from %'")
+
     def query_income_by_category(self) -> List[Dict]:
         """Query income transactions grouped by category"""
         query = """
@@ -254,7 +258,7 @@ class IncomeExpenseReport(StandardReport):
             LEFT JOIN categories c ON v.category_id = c.id
             WHERE v.type = 'income'
               AND v.date >= ? AND v.date <= ?
-        """
+        """ + self.TRANSFER_FILTER
         params = [self.date_from, self.date_to]
 
         if self.account_id is not None:
@@ -279,7 +283,7 @@ class IncomeExpenseReport(StandardReport):
             LEFT JOIN categories c ON v.category_id = c.id
             WHERE v.type = 'expense'
               AND v.date >= ? AND v.date <= ?
-        """
+        """ + self.TRANSFER_FILTER
         params = [self.date_from, self.date_to]
 
         if self.account_id is not None:

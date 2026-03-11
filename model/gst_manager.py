@@ -72,11 +72,14 @@ class GSTManager:
 
             # Build query - join categories to get raw gst_percentage
             # (v_transaction_gst COALESCEs NULL to 0, masking exempt vs zero-rated)
+            # Exclude inter-account transfers (no GST on transfers)
             query = """
                 SELECT v.*, c.gst_percentage as raw_gst_percentage
                 FROM v_transaction_gst v
                 LEFT JOIN categories c ON v.category_id = c.id
                 WHERE v.date >= ? AND v.date <= ?
+                  AND v.description NOT LIKE 'Transfer (to %'
+                  AND v.description NOT LIKE 'Transfer (from %'
             """
             params = [date_from, date_to]
 

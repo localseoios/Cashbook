@@ -140,7 +140,8 @@ class ChartOfAccountsReport(StandardReport):
                 FROM (
                     SELECT t.category_id, t.amount
                     FROM transactions t
-                    WHERE t.description NOT LIKE '%%(SPLIT)%%'
+                    LEFT JOIN split_transactions sp ON t.id = sp.parent_transaction_id
+                    WHERE sp.id IS NULL
                         {date_filter_t} {account_filter_t}
                     UNION ALL
                     SELECT stl.category_id, stl.amount

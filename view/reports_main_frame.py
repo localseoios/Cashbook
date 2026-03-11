@@ -1414,6 +1414,7 @@ class ReportsMainFrame(ttk.Frame):
 
                 category_total = 0
                 category_gst = 0
+                category_gross = 0
 
                 for trans in transactions:
                     date = self._format_date(trans.get('date', ''))
@@ -1424,13 +1425,13 @@ class ReportsMainFrame(ttk.Frame):
 
                     category_total += net
                     category_gst += gst
+                    category_gross += gross
 
                     self.report_text.insert("end", f"  {date}\t{desc}\t{net:,.2f}\t{gst:,.2f}\t{gross:,.2f}\n", "data")
 
-                gross_total = category_total + category_gst
                 self.report_text.insert("end", f"  {'─' * 73}\n", "separator")
                 self.report_text.insert(
-                    "end", f"  Subtotal\t\t{category_total:,.2f}\t{category_gst:,.2f}\t{gross_total:,.2f}\n", "total")
+                    "end", f"  Subtotal\t\t{category_total:,.2f}\t{category_gst:,.2f}\t{category_gross:,.2f}\n", "total")
 
             self.report_text.insert("end", "\n")
 

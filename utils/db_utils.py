@@ -65,7 +65,8 @@ SELECT
     END as net_amount
 FROM transactions t
 LEFT JOIN categories c ON t.category_id = c.id
-WHERE t.description NOT LIKE '%(SPLIT)%'
+LEFT JOIN split_transactions sp ON t.id = sp.parent_transaction_id
+WHERE sp.id IS NULL
 
 UNION ALL
 
