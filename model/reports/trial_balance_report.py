@@ -126,20 +126,23 @@ class TrialBalanceReport(IncomeExpenseReport):
         return self._db_manager.execute_query(query, tuple(params))
 
     def _calculate_bank_movement(self) -> float:
-        """Calculate net bank movement for the period"""
+        """Calculate net bank movement for the period via v_transaction_gst.
+
+        Uses the GST view so split lines are correctly handled per-line type.
+        """
         query = """
             SELECT SUM(CASE
-                WHEN t.type = 'income' THEN t.amount
-                WHEN t.type = 'expense' THEN -t.amount
+                WHEN v.type = 'income' THEN v.gross_amount
+                WHEN v.type = 'expense' THEN -v.gross_amount
                 ELSE 0
             END) AS movement
-            FROM transactions t
-            WHERE t.date >= ? AND t.date <= ?
+            FROM v_transaction_gst v
+            WHERE v.date >= ? AND v.date <= ?
         """
         params = [self.date_from, self.date_to]
 
-        if self.account_id:
-            query += " AND t.account_id = ?"
+        if self.account_id is not None:
+            query += " AND v.account_id = ?"
             params.append(self.account_id)
 
         results = self._db_manager.execute_query(query, tuple(params))

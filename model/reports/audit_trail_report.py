@@ -119,37 +119,37 @@ class AuditTrailReport(StandardReport):
             return 0.0
 
     def _query_transactions_chronological(self) -> List[Dict]:
-        """Query transactions in chronological order with all details"""
-        # Ensure GST view exists
+        """Query transactions in chronological order with all details.
+
+        Uses v_transaction_gst directly so split transactions are correctly
+        represented as individual lines (avoids JOIN fan-out on split parents).
+        """
         self._ensure_gst_view()
 
         query = """
             SELECT
-                t.id,
-                t.date,
-                COALESCE(t.bank_reference, '') as ref,
-                c.name as category_name,
-                t.description as notes,
-                t.type,
-                t.amount as gross_amount,
-                CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END as income,
-                CASE WHEN t.type = 'expense'
-                    THEN t.amount ELSE 0 END as expense,
-                COALESCE(c.gst_percentage, 15) as gst_rate,
-                COALESCE(v.gst_amount, 0) as gst_amount,
-                COALESCE(v.net_amount, t.amount) as net_amount
-            FROM transactions t
-            LEFT JOIN categories c ON t.category_id = c.id
-            LEFT JOIN v_transaction_gst v ON v.transaction_id = t.id
-            WHERE t.date >= ? AND t.date <= ?
+                v.transaction_id as id,
+                v.date,
+                '' as ref,
+                v.category_name,
+                v.description as notes,
+                v.type,
+                v.gross_amount,
+                CASE WHEN v.type = 'income' THEN v.gross_amount ELSE 0 END as income,
+                CASE WHEN v.type = 'expense' THEN v.gross_amount ELSE 0 END as expense,
+                v.gst_percentage as gst_rate,
+                v.gst_amount,
+                v.net_amount
+            FROM v_transaction_gst v
+            WHERE v.date >= ? AND v.date <= ?
         """
         params = [self.date_from, self.date_to]
 
-        if self.account_id:
-            query += " AND t.account_id = ?"
+        if self.account_id is not None:
+            query += " AND v.account_id = ?"
             params.append(self.account_id)
 
-        query += " ORDER BY t.date, t.id"
+        query += " ORDER BY v.date, v.transaction_id"
 
         return self._db_manager.execute_query(query, tuple(params))
 

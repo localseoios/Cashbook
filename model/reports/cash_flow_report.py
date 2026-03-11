@@ -159,24 +159,28 @@ class CashFlowReport(StandardReport):
             return 0.0
 
     def _query_all_transactions(self) -> List[Dict]:
-        """Query all transactions in the period"""
+        """Query all transactions in the period via v_transaction_gst.
+
+        Uses the GST view so split transactions are correctly represented
+        as individual lines with per-line categories and amounts.
+        """
         query = """
             SELECT
-                t.id,
-                t.date,
-                t.description,
-                t.amount,
-                t.type,
-                c.name as category_name,
-                COALESCE(c.type, t.type) as category_type
-            FROM transactions t
-            LEFT JOIN categories c ON t.category_id = c.id
-            WHERE t.date >= ? AND t.date <= ?
+                v.transaction_id as id,
+                v.date,
+                v.description,
+                v.gross_amount as amount,
+                v.type,
+                v.category_name,
+                COALESCE(c.type, v.type) as category_type
+            FROM v_transaction_gst v
+            LEFT JOIN categories c ON v.category_id = c.id
+            WHERE v.date >= ? AND v.date <= ?
         """
         params = [self.date_from, self.date_to]
 
-        if self.account_id:
-            query += " AND t.account_id = ?"
+        if self.account_id is not None:
+            query += " AND v.account_id = ?"
             params.append(self.account_id)
 
         query += " ORDER BY t.date, t.id"
