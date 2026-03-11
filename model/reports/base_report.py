@@ -153,7 +153,7 @@ class StandardReport(BaseReport):
         # Set parameters for caching
         self.set_parameter('date_from', date_from)
         self.set_parameter('date_to', date_to)
-        if account_id:
+        if account_id is not None:
             self.set_parameter('account_id', account_id)
 
     def get_company_name(self) -> str:
@@ -187,7 +187,7 @@ class StandardReport(BaseReport):
 
     def get_account_name(self) -> str:
         """Get account name or return '*** ALL ***' for all accounts"""
-        if not self.account_id:
+        if self.account_id is None:
             return "*** ALL ***"
 
         try:
@@ -201,7 +201,7 @@ class StandardReport(BaseReport):
 
     def get_account_number(self) -> str:
         """Get account number or return '*** ALL ***' for all accounts"""
-        if not self.account_id:
+        if self.account_id is None:
             return "*** ALL ***"
 
         try:
@@ -257,7 +257,7 @@ class IncomeExpenseReport(StandardReport):
         """
         params = [self.date_from, self.date_to]
 
-        if self.account_id:
+        if self.account_id is not None:
             query += " AND v.account_id = ?"
             params.append(self.account_id)
 
@@ -282,7 +282,7 @@ class IncomeExpenseReport(StandardReport):
         """
         params = [self.date_from, self.date_to]
 
-        if self.account_id:
+        if self.account_id is not None:
             query += " AND v.account_id = ?"
             params.append(self.account_id)
 
@@ -305,7 +305,7 @@ class IncomeExpenseReport(StandardReport):
         """
         params = [self.date_from, self.date_to]
 
-        if self.account_id:
+        if self.account_id is not None:
             query += " AND t.account_id = ?"
             params.append(self.account_id)
 
@@ -334,7 +334,7 @@ class IncomeExpenseReport(StandardReport):
         """
         params = [self.date_from, self.date_to]
 
-        if self.account_id:
+        if self.account_id is not None:
             query += " AND v.account_id = ?"
             params.append(self.account_id)
 

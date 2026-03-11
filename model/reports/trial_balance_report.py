@@ -117,7 +117,7 @@ class TrialBalanceReport(IncomeExpenseReport):
         """
         params = [self.date_from, self.date_to]
 
-        if self.account_id:
+        if self.account_id is not None:
             query += " AND t.account_id = ?"
             params.append(self.account_id)
 

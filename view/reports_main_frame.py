@@ -2866,13 +2866,20 @@ class ReportsMainFrame(ttk.Frame):
 
         end_str = f"({abs(ending):,.2f})" if ending < 0 else f"{ending:,.2f}"
 
+        # GST Amt and Net Amt columns show income and expense on separate conceptual lines
+        # but in one row we show net totals: income_gst - expense_gst, income_net - expense_net
+        total_gst = income_gst - expense_gst
+        total_net = income_net - expense_net
+        gst_str = f"({abs(total_gst):,.2f})" if total_gst < 0 else f"{total_gst:,.2f}"
+        net_str = f"({abs(total_net):,.2f})" if total_net < 0 else f"{total_net:,.2f}"
+
         data.append([
             'Grand Totals', '', '', '',
             f"{total_income:,.2f}",
             f"{total_expense:,.2f}",
             '',
-            f"{income_gst:,.2f}",
-            f"{income_net:,.2f}",
+            gst_str,
+            net_str,
             end_str
         ])
 

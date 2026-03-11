@@ -77,7 +77,7 @@ class AuditTrailReport(StandardReport):
     def _get_opening_balance(self) -> float:
         """Get account balance before period start using db_manager"""
         try:
-            if self.account_id:
+            if self.account_id is not None:
                 query = """
                     SELECT a.opening_balance +
                            COALESCE(SUM(CASE
