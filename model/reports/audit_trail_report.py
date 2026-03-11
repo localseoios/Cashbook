@@ -137,7 +137,7 @@ class AuditTrailReport(StandardReport):
                 v.gross_amount,
                 CASE WHEN v.type = 'income' THEN v.gross_amount ELSE 0 END as income,
                 CASE WHEN v.type = 'expense' THEN v.gross_amount ELSE 0 END as expense,
-                v.gst_percentage as gst_rate,
+                COALESCE(v.gst_percentage, 0) as gst_rate,
                 v.gst_amount,
                 v.net_amount
             FROM v_transaction_gst v

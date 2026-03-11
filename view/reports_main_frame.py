@@ -1183,6 +1183,43 @@ class ReportsMainFrame(ttk.Frame):
             "footer"
         )
 
+        # === GST BY CATEGORY SECTION ===
+        by_category = results.get('by_category', [])
+        if by_category:
+            self.report_text.insert("end", "\n\n")
+            self.report_text.insert(
+                "end", "GST Breakdown by Category\n", "title"
+            )
+            self.report_text.insert("end", "\n")
+
+            self.report_text.configure(
+                tabs=('50', '250', '310', '380', '450', '520')
+            )
+            self.report_text.insert("end", "-" * 75 + "\n", "separator")
+            self.report_text.insert(
+                "end",
+                "Category\tType\tCount\tGross\tGST\tNet\n",
+                "column_header"
+            )
+            self.report_text.insert("end", "-" * 75 + "\n", "separator")
+
+            for cat in by_category:
+                cat_name = (cat.get('category_name') or 'Uncategorized')[:28]
+                cat_type = cat.get('type', '')
+                count = cat.get('transaction_count', 0) or 0
+                gross = cat.get('total_gross', 0) or 0
+                gst = cat.get('total_gst', 0) or 0
+                net = cat.get('total_net', 0) or 0
+
+                self.report_text.insert(
+                    "end",
+                    f"{cat_name}\t{cat_type}\t{count}\t"
+                    f"{gross:,.2f}\t{gst:,.2f}\t{net:,.2f}\n",
+                    "data"
+                )
+
+            self.report_text.insert("end", "=" * 75 + "\n", "separator")
+
         # === FOOTER ===
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "-" * 75 + "\n", "separator")

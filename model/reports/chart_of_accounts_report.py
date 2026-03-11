@@ -94,19 +94,31 @@ class ChartOfAccountsReport(StandardReport):
         return self.results
 
     def _query_categories_with_stats(self) -> List[Dict]:
-        """Query all categories with transaction statistics"""
-        # Build date filter for statistics
-        date_filter = ""
+        """Query all categories with transaction statistics.
+
+        Uses a UNION of regular transactions and split_transaction_lines
+        so that split line categories are counted correctly.
+        """
+        date_filter_t = ""
+        date_filter_st = ""
         params = []
+        params_split = []
 
         if self.date_from and self.date_to:
-            date_filter = "AND t.date >= ? AND t.date <= ?"
+            date_filter_t = "AND t.date >= ? AND t.date <= ?"
+            date_filter_st = "AND st.date >= ? AND st.date <= ?"
             params = [self.date_from, self.date_to]
+            params_split = [self.date_from, self.date_to]
 
-        account_filter = ""
-        if self.account_id:
-            account_filter = "AND t.account_id = ?"
+        account_filter_t = ""
+        account_filter_st = ""
+        if self.account_id is not None:
+            account_filter_t = "AND t.account_id = ?"
+            account_filter_st = "AND st.account_id = ?"
             params.append(self.account_id)
+            params_split.append(self.account_id)
+
+        all_params = params + params_split
 
         query = f"""
             SELECT
@@ -114,20 +126,35 @@ class ChartOfAccountsReport(StandardReport):
                 c.name,
                 c.type,
                 COALESCE(c.gst_percentage, 0.0) as gst_percentage,
-                COUNT(t.id) as transaction_count,
-                COALESCE(SUM(t.amount), 0) as total_amount,
+                COALESCE(txn.txn_count, 0) as transaction_count,
+                COALESCE(txn.total_amount, 0) as total_amount,
                 CASE
-                    WHEN COUNT(t.id) > 0 THEN 'Active'
+                    WHEN COALESCE(txn.txn_count, 0) > 0 THEN 'Active'
                     ELSE 'Inactive'
                 END as status
             FROM categories c
-            LEFT JOIN transactions t ON c.id = t.category_id
-                {date_filter} {account_filter}
+            LEFT JOIN (
+                SELECT category_id,
+                       COUNT(*) as txn_count,
+                       SUM(amount) as total_amount
+                FROM (
+                    SELECT t.category_id, t.amount
+                    FROM transactions t
+                    WHERE t.description NOT LIKE '%%(SPLIT)%%'
+                        {date_filter_t} {account_filter_t}
+                    UNION ALL
+                    SELECT stl.category_id, stl.amount
+                    FROM split_transaction_lines stl
+                    JOIN split_transactions st ON stl.split_transaction_id = st.id
+                    WHERE 1=1 {date_filter_st} {account_filter_st}
+                )
+                GROUP BY category_id
+            ) txn ON c.id = txn.category_id
             GROUP BY c.id, c.name, c.type, c.gst_percentage
             ORDER BY c.type, c.name
         """
 
-        return self._db_manager.execute_query(query, tuple(params))
+        return self._db_manager.execute_query(query, tuple(all_params))
 
     def _assign_account_codes(self, categories: List[Dict]):
         """Assign account codes based on category type and order"""
