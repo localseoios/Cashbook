@@ -36,6 +36,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.categories = {}
         self.category_gst = {}
         self.accounts = {}
+        self._parent_description = ''
 
         # UI variables
         self.date_var = tk.StringVar()
@@ -375,7 +376,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
     def _clear_inline_form(self):
         self._inline_category_var.set("")
-        self._inline_notes_var.set("")
+        # Pre-fill notes with parent transaction description so all lines inherit it
+        self._inline_notes_var.set(getattr(self, '_parent_description', ''))
         self._inline_amount_var.set("")
 
     def _start_inline_edit(self, item):
@@ -543,7 +545,10 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                         self._for_account_var.set(name)
                         break
 
-            # Add original transaction as first line in the table
+            # Store parent description so new split lines inherit it
+            self._parent_description = self.transaction_data.get('description', '')
+
+            # Add original transaction as first line and open it in edit mode
             self._add_initial_line()
 
     def _add_initial_line(self):
@@ -556,14 +561,18 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             expense_amount = f"{amount:,.2f}" if transaction_type == 'expense' else ""
             gst_display = self._get_gst_display(cat_name)
 
-            self._insert_tree_row((
+            item = self._insert_tree_row((
                 cat_name,
-                self.transaction_data.get('description', ''),
+                self._parent_description,
                 income_amount,
                 expense_amount,
                 gst_display
             ))
             self.update_totals()
+
+            # Open the first line in the inline edit form so user can modify it
+            if item:
+                self.dialog.after(100, lambda: self._start_inline_edit(item))
 
     def add_initial_line(self):
         """Public API — add the first line with the original transaction amount"""

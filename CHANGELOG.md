@@ -1,8 +1,14 @@
 # Cashbook Application Update Log
 
-## March 2, 2026 - Version 3.54.0 - Split Transaction Overhaul & UX Improvements
+## March 11, 2026 - Version 3.54.0 - Split Transaction Overhaul & UX Improvements
+
+### Smart Categorization (Post-Import)
+- **Fixed: categorization window not opening in exe** — background scan callbacks now capture all references (main_app, db_path, company_name) before import frame closes, with explicit `parent=main_app` on all messageboxes
+- **Return-to-company refreshes transactions** — closing categorization frame reloads the transaction table automatically
 
 ### Split Transaction Entry Dialog
+- **Selected transaction opens in edit mode** — the original transaction populates the inline form for immediate editing
+- **All split lines inherit parent notes** — new lines are pre-filled with the parent transaction's description
 - **Inline quick-add form** — add split lines directly below the table without opening a separate dialog; type category, amount, press Enter to add
 - **Category dropdown button** (▼) — click to browse all categories or type for fuzzy autocomplete, same as main transaction table
 - **Inline edit** — double-click a row to populate the form for editing, click "Update Line" to save

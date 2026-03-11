@@ -1844,28 +1844,33 @@ class ImportFrame(ResponsiveFrame):
             # === SIMPLIFIED: Show simple import completion message ===
             messagebox.showinfo("Import Complete", result_message)
 
-            # Close import frame first
-            self.close_callback()
+            # === PHASE 3: Trigger background categorization BEFORE closing ===
+            # Capture all references needed by the callback while import frame is still alive
+            _main_app = self.parent
+            _db_path = self.db_path
+            _company_name = self.company_name
+            _refresh_callback = self.refresh_callback
+            _close_callback = self.close_callback
 
-            # Then refresh parent view after a short delay to ensure UI is ready
-            if self.refresh_callback:
-                self.refresh_callback()
-
-            # === PHASE 3: Trigger background categorization ===
-            # IMPORTANT: Do this AFTER closing so parent is still available
+            bg_scan_started = False
             if imported_count > 0:
-                # Get uncategorized transaction IDs
                 transactions = self.transaction_manager.get_transactions()
                 uncategorized_ids = [t['id'] for t in transactions
                                      if not t.get('category_id') or t.get('category_id') == 1]
 
-                log.debug(f"DEBUG: Found {len(uncategorized_ids)} uncategorized transactions after import")
+                log.debug(f"Found {len(uncategorized_ids)} uncategorized transactions after import")
 
-                if uncategorized_ids and hasattr(self, 'parent'):
-                    # === SIMPLIFIED: Trigger background scan immediately ===
-                    log.debug(f"🔍 Starting similarity scan for {len(uncategorized_ids)} transactions...")
-                    log.debug("DEBUG: Triggering background categorization")
-                    self._trigger_background_categorization(uncategorized_ids)
+                if uncategorized_ids:
+                    bg_scan_started = True
+                    self._trigger_background_categorization_safe(
+                        uncategorized_ids, _main_app, _db_path,
+                        _company_name, _refresh_callback, _close_callback)
+
+            # Close import frame and refresh parent
+            self.close_callback()
+
+            if self.refresh_callback:
+                self.refresh_callback()
 
         except Exception as e:
             self.progress_bar.set_progress(0, status_text="Error")
@@ -1897,133 +1902,114 @@ class ImportFrame(ResponsiveFrame):
             messagebox.showerror("Import Error", error_msg)
 
     def _trigger_background_categorization(self, transaction_ids):
-        """
-        === PHASE 3: Background categorization with toast notifications ===
-        Trigger background similarity scan and show toast when complete
+        """Legacy method — delegates to safe version with captured references."""
+        self._trigger_background_categorization_safe(
+            transaction_ids, self.parent, self.db_path,
+            self.company_name, self.refresh_callback, self.close_callback)
+
+    def _trigger_background_categorization_safe(self, transaction_ids, main_app,
+                                                 db_path, company_name,
+                                                 refresh_callback, close_callback):
+        """Background categorization that does NOT depend on self.
+
+        All references (main_app, db_path, etc.) are captured by the caller
+        while the import frame is still alive so the callbacks work correctly
+        even after the import frame is destroyed (common in exe builds).
         """
         try:
-            log.debug(f"DEBUG: _trigger_background_categorization called with {len(transaction_ids)} transaction IDs")
-            log.debug(f"DEBUG: self.parent exists: {hasattr(self, 'parent')}")
-            log.debug(f"DEBUG: self.parent type: {type(self.parent) if hasattr(self, 'parent') else 'N/A'}")
-
             from utils.background_worker import run_in_background
             from model.smart_categorization_manager import get_smart_categorization_manager
 
-            log.debug(f"🔍 Starting background categorization scan for {len(transaction_ids)} transactions...")
+            log.info(f"Starting background categorization scan for {len(transaction_ids)} transactions...")
+            manager = get_smart_categorization_manager(db_path)
 
-            # Get smart categorization manager
-            manager = get_smart_categorization_manager(self.db_path)
-            log.debug(f"DEBUG: SmartCategorizationManager created successfully")
-
-            # Define background task
             def scan_task():
-                """Background task: Scan for similar transaction groups"""
                 groups, stats = manager.scan_for_similar_groups(transaction_ids)
                 return (groups, stats)
 
-            # Define success callback (runs on main thread)
             def on_scan_complete(result):
-                """Ask user and open categorization dialog when scan completes"""
                 try:
                     groups, stats = result
-
                     total_similar = stats.get('total_transactions_in_groups', 0)
                     group_count = stats.get('groups_found', 0)
 
-                    log.info(f"✓ Background scan complete: {group_count} groups, {total_similar} transactions")
+                    log.info(f"Background scan complete: {group_count} groups, {total_similar} transactions")
 
                     if group_count > 0 and total_similar > 0:
-                        # === ADDED: Ask user for confirmation ===
                         response = messagebox.askyesno(
                             "Smart Categorization",
                             f"Found {total_similar} similar transactions in {group_count} group(s)!\n\n"
                             f"Would you like to categorize them now?\n\n"
-                            f"This will help you quickly organize transactions with similar patterns."
-                        )
+                            f"This will help you quickly organize transactions with similar patterns.",
+                            parent=main_app)
 
                         if response:
-                            log.info(f"Opening smart categorization dialog for {group_count} groups...")
-                            self._open_categorization_for_groups(groups)
+                            _open_categorization(groups)
                         else:
                             log.info("User declined smart categorization")
                     else:
                         log.info("No similar transaction groups found")
-                        # Show simple messagebox
-                        messagebox.showinfo(
-                            "Smart Categorization",
-                            "No similar transactions found.\n\nAll transactions are unique or already categorized."
-                        )
 
                 except Exception as e:
                     log.error(f"Error in scan complete callback: {e}")
                     import traceback
                     traceback.print_exc()
 
-            # Define error callback
             def on_scan_error(error):
-                """Handle scan errors"""
                 log.error(f"Error during background categorization scan: {error}")
                 import traceback
                 traceback.print_exc()
-
-                # === SIMPLIFIED: Show simple error message ===
                 messagebox.showerror(
                     "Categorization Error",
-                    f"Background similarity scan failed:\n\n{str(error)[:200]}\n\nCheck console for details."
-                )
+                    f"Background similarity scan failed:\n\n{str(error)[:200]}",
+                    parent=main_app)
 
-            # Run scan in background
+            def _open_categorization(groups):
+                """Open smart categorization frame using captured references."""
+                try:
+                    from view.smart_categorization_frame import SmartCategorizationFrame
+                    categorization_key = "smart_categorization"
+
+                    if categorization_key in main_app.screens:
+                        main_app.remove_screen(categorization_key)
+
+                    def _return_to_company():
+                        company_key = f"company_{company_name}"
+                        if company_key in main_app.screens:
+                            main_app.show_screen(company_key)
+                            # Refresh transactions in company frame
+                            company_frame = main_app.screens.get(company_key)
+                            if company_frame and hasattr(company_frame, 'load_transactions'):
+                                try:
+                                    company_frame.load_transactions()
+                                    company_frame.update_summary()
+                                except Exception:
+                                    pass
+
+                    categorization_frame = SmartCategorizationFrame(
+                        parent=main_app,
+                        groups=groups,
+                        db_path=db_path,
+                        company_name=company_name,
+                        close_callback=_return_to_company,
+                        refresh_callback=refresh_callback)
+                    main_app.add_screen(categorization_key, categorization_frame)
+                    main_app.show_screen(categorization_key)
+
+                    log.info(f"Smart categorization frame opened with {len(groups)} groups")
+                except Exception as e:
+                    log.error(f"Error opening categorization frame: {e}")
+                    import traceback
+                    traceback.print_exc()
+
             run_in_background(
                 task=scan_task,
                 on_success=on_scan_complete,
                 on_error=on_scan_error,
-                name="similarity_scan_after_import"
-            )
+                name="similarity_scan_after_import")
 
         except Exception as e:
             log.error(f"Error triggering background categorization: {e}")
-            import traceback
-            traceback.print_exc()
-
-    def return_to_company(self):
-        """Return to company view from smart categorization"""
-        if self.close_callback:
-            self.close_callback()
-
-    def _open_categorization_for_groups(self, groups):
-        """Open smart categorization frame (like Import, Dashboard, etc.)"""
-        try:
-            log.info(f"Opening smart categorization frame for {len(groups)} groups...")
-
-            # Get the main application container (same pattern as import_transactions)
-            main_app = self.parent
-
-            # Create smart categorization frame
-            from view.smart_categorization_frame import SmartCategorizationFrame
-            categorization_key = "smart_categorization"
-
-            if categorization_key in main_app.screens:
-                # Remove existing frame
-                main_app.remove_screen(categorization_key)
-
-            # Create new smart categorization frame with ALL groups
-            categorization_frame = SmartCategorizationFrame(
-                parent=main_app,
-                groups=groups,
-                db_path=self.db_path,
-                company_name=self.company_name,
-                close_callback=self.return_to_company,
-                refresh_callback=self.refresh_callback
-            )
-            main_app.add_screen(categorization_key, categorization_frame)
-
-            # Show smart categorization frame
-            main_app.show_screen(categorization_key)
-
-            log.info(f"Smart categorization frame opened with {len(groups)} groups")
-
-        except Exception as e:
-            log.error(f"Error opening categorization frame: {e}")
             import traceback
             traceback.print_exc()
 
