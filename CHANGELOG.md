@@ -15,6 +15,13 @@
 - **Removed sub-dialog approach** — no more popup forms, success messageboxes, or totals rows cluttering the treeview
 - **GST column** — split lines show GST status per category
 - **"For" bar** — shows target account and live income/expense/net summary
+- **Auto-focus amount after category selection** — picking a category from the dropdown moves focus to the amount field
+- **Tab submits line** — Tab from amount field adds the line and returns to category for rapid entry
+- **"Use Remaining" button** — fills the amount field with the unallocated balance in one click
+- **Remaining balance indicator** — live display of unallocated amount with colour coding (green = balanced, orange = remaining, red = over-allocated)
+- **Line count indicator** — shows number of split lines in the form
+- **Right-click context menu** — Edit, Duplicate, Remove available via right-click on treeview rows
+- **Amount auto-select on focus** — clicking or tabbing into the amount field selects all text for easy replacement
 
 ### Split Transaction Management
 - **Delete split restores original transaction** — deleting a split returns the parent transaction to its exact pre-split amount and description (stores `original_amount` in DB)

@@ -182,6 +182,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         scrollbar.pack(side="right", fill="y")
 
         self.tree.bind("<Double-1>", self._on_double_click_edit)
+        self.tree.bind("<Button-2>", self._show_tree_context_menu)
+        self.tree.bind("<Button-3>", self._show_tree_context_menu)
 
         # ── Totals row (below treeview) ──
         totals_bar = ttk.Frame(main)
@@ -288,25 +290,46 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self._inline_amount_var = tk.StringVar()
         self._inline_amount_entry = ttk.Entry(row1, textvariable=self._inline_amount_var,
                                                font=("TkDefaultFont", 10), width=12, justify="right")
-        self._inline_amount_entry.pack(side="left")
+        self._inline_amount_entry.pack(side="left", padx=(0, 5))
         self._inline_amount_entry.bind('<Return>', lambda e: self._inline_submit())
+        # Select all on focus so user can type to replace
+        self._inline_amount_entry.bind('<FocusIn>', lambda e: e.widget.select_range(0, tk.END))
+        # Tab from amount submits the line (skip Notes for rapid entry)
+        self._inline_amount_entry.bind('<Tab>', lambda e: (self._inline_submit(), 'break')[-1])
 
-        # Row 2: Notes + Buttons
+        # "Use Remaining" button — fills amount with unallocated balance
+        self._use_remaining_btn = ttk.Button(row1, text="Use Remaining",
+                                              command=self._fill_remaining_amount,
+                                              bootstyle="info-outline", width=13)
+        self._use_remaining_btn.pack(side="left")
+
+        # Row 2: Notes + Remaining indicator + Buttons
         row2 = ttk.Frame(form_frame)
         row2.pack(fill="x")
 
         ttk.Label(row2, text="Notes:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 5))
         self._inline_notes_var = tk.StringVar()
         self._inline_notes_entry = ttk.Entry(row2, textvariable=self._inline_notes_var,
-                                              font=("TkDefaultFont", 10), width=35)
-        self._inline_notes_entry.pack(side="left", padx=(0, 15), fill="x", expand=True)
+                                              font=("TkDefaultFont", 10), width=25)
+        self._inline_notes_entry.pack(side="left", padx=(0, 10), fill="x", expand=True)
         self._inline_notes_entry.bind('<Return>', lambda e: self._inline_submit())
+
+        # Remaining balance + line count indicator
+        info_frame = ttk.Frame(row2)
+        info_frame.pack(side="left", padx=(0, 10))
+        self._remaining_var = tk.StringVar(value="")
+        self._remaining_label = ttk.Label(info_frame, textvariable=self._remaining_var,
+                                           font=("TkDefaultFont", 9, "bold"))
+        self._remaining_label.pack(side="left")
+        self._line_count_var = tk.StringVar(value="0 lines")
+        ttk.Label(info_frame, textvariable=self._line_count_var,
+                  font=("TkDefaultFont", 9), foreground="#666666").pack(side="left", padx=(8, 0))
 
         btn_frame = ttk.Frame(row2)
         btn_frame.pack(side="right")
 
-        self._inline_add_btn = ttk.Button(btn_frame, text="+ Add Line", command=self._inline_submit,
-                                           bootstyle="success", width=12)
+        self._inline_add_btn = ttk.Button(btn_frame, text="+ Add Line  ⏎", command=self._inline_submit,
+                                           bootstyle="success", width=14)
         self._inline_add_btn.pack(side="left", padx=(0, 5))
 
         self._inline_cancel_edit_btn = ttk.Button(btn_frame, text="Cancel Edit",
@@ -411,7 +434,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
     def _finish_inline_edit(self):
         self._editing_item = None
-        self._inline_add_btn.configure(text="+ Add Line")
+        self._inline_add_btn.configure(text="+ Add Line  \u23ce")
         self._inline_cancel_edit_btn.pack_forget()
         self._inline_form_frame.configure(text="Quick Add Line")
 
@@ -420,11 +443,47 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self._clear_inline_form()
         self._inline_category_entry.focus()
 
+    def _fill_remaining_amount(self):
+        """Fill the amount field with the unallocated remaining balance."""
+        original = getattr(self, 'original_amount', 0.0)
+        if original <= 0:
+            return
+        total_income, total_expense = self._calculate_tree_totals()
+        # If editing, subtract the current line's amount so it doesn't double-count
+        if self._editing_item:
+            values = self.tree.item(self._editing_item, "values")
+            for col in (2, 3):  # income, expense columns
+                if values[col]:
+                    try:
+                        total_income -= float(values[col].replace(",", "")) if col == 2 else 0
+                        total_expense -= float(values[col].replace(",", "")) if col == 3 else 0
+                    except ValueError:
+                        pass
+        allocated = total_income + total_expense
+        remaining = original - allocated
+        if remaining > 0:
+            self._inline_amount_var.set(f"{remaining:.2f}")
+            self._inline_amount_entry.focus()
+            self._inline_amount_entry.select_range(0, tk.END)
+
     def _on_double_click_edit(self, event):
         selection = self.tree.selection()
         if not selection:
             return
         self._start_inline_edit(selection[0])
+
+    def _show_tree_context_menu(self, event):
+        """Show right-click context menu on treeview rows."""
+        item = self.tree.identify_row(event.y)
+        if not item:
+            return
+        self.tree.selection_set(item)
+        menu = tk.Menu(self.tree, tearoff=0)
+        menu.add_command(label="Edit", command=lambda: self._start_inline_edit(item))
+        menu.add_command(label="Duplicate", command=self.duplicate_split_line)
+        menu.add_separator()
+        menu.add_command(label="Remove", command=self.remove_split_line)
+        menu.tk_popup(event.x_root, event.y_root)
 
     # ── tree helpers ──────────────────────────────────────────────────
 
@@ -495,6 +554,11 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             self._cached_categories_selectable = ["Uncategorized"]
             self._cached_categories_grouped = {}
 
+    def _on_category_selected(self, value):
+        """Called when a category is picked from autocomplete — move focus to amount."""
+        self._inline_amount_entry.focus()
+        self._inline_amount_entry.select_range(0, tk.END)
+
     def _toggle_category_dropdown(self):
         """Toggle category dropdown — close if open, open if closed."""
         if self._ac_popup and self._ac_popup.winfo_exists():
@@ -504,10 +568,12 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             if categories:
                 self._inline_category_entry.focus_set()
                 self.show_autocomplete(categories, self._inline_category_entry,
-                                       self._inline_category_var)
+                                       self._inline_category_var,
+                                       on_select=self._on_category_selected)
 
     def _filter_categories_by_text(self, combo_widget, typed_text):
-        self.filter_and_show(typed_text, self._cached_categories_selectable, combo_widget)
+        self.filter_and_show(typed_text, self._cached_categories_selectable, combo_widget,
+                             on_select=self._on_category_selected)
 
     def _on_grouped_category_keypress(self, event, combo_widget):
         def _do_filter():
@@ -696,6 +762,27 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             self._net_label.configure(foreground="#2e7d32")
         else:
             self._net_label.configure(foreground="#c62828")
+
+        # Update remaining balance indicator
+        original = getattr(self, 'original_amount', 0.0)
+        allocated = total_income + total_expense
+        remaining = original - allocated
+        if original > 0:
+            self._remaining_var.set(
+                f"Remaining: {self.currency_symbol}{remaining:,.2f}"
+            )
+            if abs(remaining) < 0.005:
+                self._remaining_label.configure(foreground="#2e7d32")
+            elif remaining < 0:
+                self._remaining_label.configure(foreground="#c62828")
+            else:
+                self._remaining_label.configure(foreground="#e65100")
+        else:
+            self._remaining_var.set("")
+
+        # Update line count
+        line_count = len(self.tree.get_children())
+        self._line_count_var.set(f"{line_count} line{'s' if line_count != 1 else ''}")
 
     # ── category management ───────────────────────────────────────────
 
