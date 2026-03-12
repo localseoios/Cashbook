@@ -1497,22 +1497,23 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Batch insert for better performance
             items_to_insert = []
 
-            # Pre-load split details for all split transactions to avoid per-row DB queries
+            # Pre-load split parent IDs from DB (not string matching) and batch-load details
             split_details_cache = {}
-            split_transaction_ids = [
-                t['id'] for t in display_transactions
-                if "(SPLIT)" in t.get('description', '') or t.get('description', '').startswith("Split:")
-            ]
-            if split_transaction_ids:
-                try:
-                    from model.split_transaction import SplitTransaction
-                    split_model = SplitTransaction(self.transaction_manager.db_path)
-                    for tid in split_transaction_ids:
+            split_parent_ids = set()
+            try:
+                from model.split_transaction import SplitTransaction
+                split_model = SplitTransaction(self.transaction_manager.db_path)
+                # Get all split parent IDs in one query
+                split_parent_ids = set(split_model.get_all_split_parent_ids())
+                # Batch load details for visible split transactions
+                visible_split_ids = [t['id'] for t in display_transactions if t['id'] in split_parent_ids]
+                if visible_split_ids:
+                    for tid in visible_split_ids:
                         splits = split_model.get_transaction_splits(tid)
                         if splits:
                             split_details_cache[tid] = splits
-                except Exception as e:
-                    logger.error(f"Error pre-loading split details: {e}")
+            except Exception as e:
+                logger.error(f"Error pre-loading split details: {e}")
 
             # Store cache reference for hover popup
             self._split_details_cache_ref = split_details_cache
@@ -1550,9 +1551,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 category = transaction.get('category_name', '')
                 description = transaction.get('description', '')
 
-                # Check if this is a split transaction and enhance display
-                # Check both patterns: "(SPLIT)" for edited transactions, "Split:" for new splits
-                if "(SPLIT)" in description or description.startswith("Split:"):
+                # Check if this is a split transaction using DB-sourced parent IDs
+                if transaction['id'] in split_parent_ids:
                     # Get split transaction details from pre-loaded cache
                     try:
                         splits = split_details_cache.get(transaction['id'])
@@ -1626,18 +1626,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
                 # Get description and clean it for display
                 description = transaction.get('description', '')
-                is_split_transaction = False
-                # Handle split markers - both "(SPLIT)" and "Split:" prefix
-                # Use ► unicode symbol for visual distinction
-                if "(SPLIT)" in description:
+                is_split_transaction = transaction['id'] in split_parent_ids
+                if is_split_transaction:
+                    # Clean description markers and add visual indicator
                     description = description.replace(" (SPLIT)", "").replace("(SPLIT)", "").strip()
+                    if description.startswith("Split:"):
+                        description = description[6:].strip()
                     description = f"► SPLIT: {description}"
-                    is_split_transaction = True
-                elif description.startswith("Split:"):
-                    # Remove "Split:" prefix and prepend "► SPLIT: " for consistent display
-                    description = description[6:].strip()  # Remove "Split:" (6 chars)
-                    description = f"► SPLIT: {description}"
-                    is_split_transaction = True
 
                 # Determine row tag for styling (alternating rows + transaction type)
                 base_tag = f"{transaction_type}"
@@ -2103,10 +2098,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self._show_error("Error", "Failed to load transaction details.", e)
             return
 
-        # Check if transaction is already split
-        if "(SPLIT)" in transaction.get('description', ''):
-            messagebox.showwarning("Warning", "This transaction has already been split")
-            return
+        # Check if transaction is already split (DB-based check)
+        try:
+            from model.split_transaction import SplitTransaction
+            split_model = SplitTransaction(self.transaction_manager.db_path)
+            existing_splits = split_model.get_split_lines(int(transaction_id))
+            if existing_splits:
+                messagebox.showwarning("Warning", "This transaction has already been split")
+                return
+        except Exception:
+            pass
 
         # Import new simplified split dialog
         try:
@@ -2955,15 +2956,24 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # No existing group, let's check if there are similar uncategorized transactions
                 def find_similar_task():
                     """Background: Find similar transactions"""
-                    # Get all uncategorized transactions
-                    transactions = self.transaction_manager.get_transactions()
-                    uncategorized_ids = [t['id'] for t in transactions
-                                         if (not t.get('category_id') or t.get('category_id') == 1)
-                                         and t['id'] != transaction_id]
+                    # Targeted SQL query instead of loading all transactions
+                    from utils.db_utils import get_db_connection
+                    uncategorized_ids = []
+                    try:
+                        with get_db_connection(self.transaction_manager.db_path) as (conn, cursor):
+                            cursor.execute(
+                                "SELECT id FROM transactions "
+                                "WHERE (category_id IS NULL OR category_id = 1) "
+                                "AND id != ? LIMIT 100",
+                                (transaction_id,)
+                            )
+                            uncategorized_ids = [row[0] for row in cursor.fetchall()]
+                    except Exception:
+                        pass
 
                     if uncategorized_ids:
                         # Quick scan for this specific transaction
-                        groups, stats = manager.scan_for_similar_groups([transaction_id] + uncategorized_ids[:100])
+                        groups, stats = manager.scan_for_similar_groups([transaction_id] + uncategorized_ids)
                         return (groups, stats)
                     return ([], {})
 
