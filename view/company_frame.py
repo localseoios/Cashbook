@@ -1502,26 +1502,19 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                         splits = split_details_cache.get(transaction['id'])
 
                         if splits:
-                            # Calculate NET amount from all split lines (Income - Expense) and collect categories
+                            # Calculate NET amount from all split lines (Income - Expense)
                             total_income = 0
                             total_expense = 0
-                            split_categories = []
 
                             for split in splits:
                                 for line in split.get('lines', []):
                                     line_amount = float(line.get('amount', 0))
                                     line_type = line.get('type', 'expense').lower()
 
-                                    # Calculate net amount correctly (same logic as split dialog)
                                     if line_type == 'income':
                                         total_income += line_amount
                                     else:  # expense
                                         total_expense += line_amount
-
-                                    # Collect unique categories
-                                    cat_name = line.get('category_name', 'Uncategorized')
-                                    if cat_name not in split_categories:
-                                        split_categories.append(cat_name)
 
                             # Show BOTH income and expense columns for split transactions
                             income_amount = self.format_currency(total_income) if total_income > 0 else ""
@@ -1537,13 +1530,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                             # Update balance with corrected amount
                             balance = self.format_currency(running_balance)
 
-                            # Show categories without "Split:" prefix - SPLIT indicator goes in notes
-                            if len(split_categories) == 1:
-                                category = split_categories[0]
-                            elif len(split_categories) <= 3:
-                                category = ', '.join(split_categories)
-                            else:
-                                category = f"{split_categories[0]}, {split_categories[1]}... (+{len(split_categories)-2} more)"
+                            # Show clean "- Split -" label; actual categories
+                            # visible in the split dialog when user clicks to view
+                            category = "- Split -"
                         else:
                             category = "(No Details)"
                     except Exception as e:
