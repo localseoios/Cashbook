@@ -25,6 +25,15 @@ from utils.treeview_grid import apply_grid_style
 class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame):
     """Company window as a frame instead of a standalone window"""
 
+    # Column name-to-index mapping for TreeView values tuple.
+    # Update this single dict when columns change — all code references it.
+    COL = {
+        'id': 0, 'date': 1, 'type': 2, 'category': 3,
+        'description': 4, 'income': 5, 'expense': 6, 'gst': 7, 'balance': 8,
+    }
+    # Reverse: index to column name
+    COL_NAME = {v: k for k, v in COL.items()}
+
     def __init__(self, parent, company_name, transaction_manager, close_callback):
         super().__init__(parent)
         self.parent = parent
@@ -32,8 +41,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.transaction_manager = transaction_manager
         self.close_callback = close_callback
 
-        # Initialize models
+        # Initialize models (cached — reuse everywhere, never re-instantiate)
         self.category_model = Category(transaction_manager.db_path)
+        self.account_model = Account(transaction_manager.db_path)
         self.title = f"Cashbook - {company_name}"
 
         # Initialize currency support
@@ -120,9 +130,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         """Load initial data asynchronously for better performance"""
         try:
             # Check if there's a default account set
-            from model.account import Account
-            account_model = Account(self.transaction_manager.db_path)
-            default_account_id = account_model.get_default_account()
+            default_account_id = self.account_model.get_default_account()
 
             if default_account_id:
                 # Load default account in the switcher
@@ -142,9 +150,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     def load_default_account(self, account_id):
         """Load the default account in the account switcher"""
         try:
-            from model.account import Account
-            account_model = Account(self.transaction_manager.db_path)
-            accounts = account_model.get_all_accounts()
+            accounts = self.account_model.get_all_accounts()
 
             # Find the account name for the default account ID
             default_account = next((a for a in accounts if a["id"] == account_id), None)
@@ -945,8 +951,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Get accounts from database
         from model.account import Account
-        account_model = Account(self.transaction_manager.db_path)
-        accounts = account_model.get_all_accounts()
+        accounts = self.account_model.get_all_accounts()
 
         # Create account dropdown
         self.account_filter_var = tk.StringVar()
@@ -987,8 +992,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.category_filter_var = tk.StringVar(value="All Categories")
 
         # Get categories for filter
-        category_model = Category(self.transaction_manager.db_path)
-        categories = category_model.get_all_categories()
+        categories = self.category_model.get_all_categories()
         category_names = ["All Categories"] + [cat["name"] for cat in categories]
 
         category_filter = ttk.Combobox(transaction_controls, textvariable=self.category_filter_var,
@@ -1013,8 +1017,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Get accounts for filter
         from model.account import Account
-        account_model = Account(self.transaction_manager.db_path)
-        accounts = account_model.get_all_accounts()
+        accounts = self.account_model.get_all_accounts()
 
         # Create account mapping
         self.quick_account_map = {"All Accounts": None}
@@ -1248,8 +1251,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # column 2 (display_type), because display_type can be a bank reference code
         # like "POS", "DD", "EFTPOS", etc., which does not contain "income"/"expense".
         # Column 5 = income_amount, column 6 = expense_amount.
-        income_val = str(values[5]).strip() if len(values) > 5 else ""
-        expense_val = str(values[6]).strip() if len(values) > 6 else ""
+        income_val = str(values[self.COL['income']]).strip() if len(values) > self.COL['income'] else ""
+        expense_val = str(values[self.COL['expense']]).strip() if len(values) > self.COL['expense'] else ""
         if income_val and income_val not in ("", "-", "0.00"):
             base_tag = "income"
         elif expense_val and expense_val not in ("", "-", "0.00"):
@@ -1269,11 +1272,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             base_tag = f"{base_tag}_alt"
 
         # Split transaction check from description (column 4)
-        description = str(values[4]) if len(values) > 4 else ""
+        description = str(values[self.COL['description']]) if len(values) > self.COL['description'] else ""
         is_split = "► SPLIT:" in description or "SPLIT:" in description
 
         # Category status from column 3
-        category = str(values[3]).strip() if len(values) > 3 else ""
+        category = str(values[self.COL['category']]).strip() if len(values) > 3 else ""
         if not category or category == "Uncategorized":
             category_status = "uncategorized"
         else:
@@ -1908,8 +1911,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         ttk.Label(frame, text="Category:", font=("TkDefaultFont", 11)).grid(row=4, column=0, sticky="w", pady=(0, 10))
 
         # Get categories from database
-        category_model = Category(self.transaction_manager.db_path)
-        categories = category_model.get_all_categories()
+        categories = self.category_model.get_all_categories()
 
         # Create a dictionary to map category names to IDs
         self.category_map = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
@@ -1926,8 +1928,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         ttk.Label(frame, text="Account:", font=("TkDefaultFont", 11)).grid(row=5, column=0, sticky="w", pady=(0, 10))
 
         # Get accounts from database
-        account_model = Account(self.transaction_manager.db_path)
-        accounts = account_model.get_all_accounts()
+        accounts = self.account_model.get_all_accounts()
 
         # Create a dictionary to map account names to IDs
         self.account_map = {f"{acc['name']} ({acc['type']})": acc['id'] for acc in accounts}
@@ -2101,13 +2102,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             else:
                 column = "#4"
 
-            # Updated column mapping after removing checkbox column
-            # New structure: id(#1), date(#2), type(#3), category(#4),
-            # description(#5), income(#6), expense(#7), balance(#8)
-            column_map = {
-                "#1": "id", "#2": "date", "#3": "type", "#4": "category",
-                "#5": "description", "#6": "income", "#7": "expense", "#8": "balance"
-            }
+            # Map treeview column identifiers (#1-based) to column names via COL
+            column_map = {f"#{i+1}": name for name, i in self.COL.items()}
             column_name = column_map.get(column, "category")
 
             # Only allow editing of category and type columns
@@ -2124,7 +2120,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 return
 
             if column_name == "category":
-                current_value = values[3] if len(values) > 3 else ""  # Category is now column 3
+                current_value = values[self.COL['category']] if len(values) > self.COL['category'] else ""  # Category is now column 3
             elif column_name == "type":
                 current_value = values[2] if len(values) > 2 else ""  # Type is now column 2
             else:
@@ -2201,7 +2197,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         """Build category cache grouped by type (Income, Expense, Balance Sheet)"""
         try:
             if not hasattr(self, 'category_model'):
-                self.category_model = Category(self.transaction_manager.db_path)
+                self.category_model = Category(self.transaction_manager.db_path)  # fallback only
             categories = self.category_model.get_all_categories()
             (self._cached_categories_flat,
              self._cached_categories_selectable,
@@ -2335,7 +2331,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             # Get current value based on column
             if self.editing_column == "category":
-                current_value = values[3] if len(values) > 3 else ""
+                current_value = values[self.COL['category']] if len(values) > self.COL['category'] else ""
             elif self.editing_column == "type":
                 current_value = values[2] if len(values) > 2 else ""
             else:
@@ -2353,7 +2349,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 return
 
             # Get transaction ID
-            transaction_id = values[0] if len(values) > 0 else None
+            transaction_id = values[self.COL['id']] if len(values) > 0 else None
             if not transaction_id:
                 messagebox.showerror("Error", "Could not identify transaction")
                 self.cancel_inline_edit()
@@ -2497,7 +2493,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             for item in search_order:
                 values = self.tree.item(item, "values")
                 if len(values) > 3:
-                    category = str(values[3]).strip()
+                    category = str(values[self.COL['category']]).strip()
                     if not category or category == "Uncategorized":
                         return item
 
@@ -2555,7 +2551,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         if not values:
             return
 
-        transaction_id = values[0]
+        transaction_id = values[self.COL['id']]
         try:
             transaction_id = int(transaction_id)
         except (ValueError, TypeError):
@@ -2739,7 +2735,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if not values:
                 return
 
-            current_value = values[3] if len(values) > 3 else ""
+            current_value = values[self.COL['category']] if len(values) > self.COL['category'] else ""
 
             # Get cell position for column #4 (category)
             bbox = self.tree.bbox(item, "#4")
@@ -2854,7 +2850,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
                     # Update tree item directly for immediate feedback
                     updated_values = list(values)
-                    updated_values[3] = new_value
+                    updated_values[self.COL['category']] = new_value
                     self.tree.item(self.editing_item, values=updated_values)
 
                     # Provide user feedback
@@ -3175,10 +3171,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             messagebox.showerror("Error", "Invalid transaction data")
             return
 
-        transaction_id = values[0]  # ID now in column 0
+        transaction_id = values[self.COL['id']]
         transaction_type = values[2]  # Type column (key field for rules)
-        category = values[3]   # Category column
-        description = values[4]  # Description column
+        category = values[self.COL['category']]
+        description = values[self.COL['description']]
 
         # Use description/notes as the primary pattern for rules
         pattern = description
@@ -3231,7 +3227,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Load categories
         try:
             if not hasattr(self, 'category_model'):
-                self.category_model = Category(self.transaction_manager.db_path)
+                self.category_model = Category(self.transaction_manager.db_path)  # fallback only
 
             categories = self.category_model.get_all_categories()
             category_names = [f"{cat['name']} ({cat['type']})" for cat in categories]
@@ -3543,8 +3539,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         ttk.Label(frame, text="Category:", font=("TkDefaultFont", 11)).grid(row=4, column=0, sticky="w", pady=(0, 10))
 
         # Get categories from database
-        category_model = Category(self.transaction_manager.db_path)
-        categories = category_model.get_all_categories()
+        categories = self.category_model.get_all_categories()
 
         # Create a dictionary to map category names to IDs
         self.category_map = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
@@ -3567,8 +3562,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         ttk.Label(frame, text="Account:", font=("TkDefaultFont", 11)).grid(row=5, column=0, sticky="w", pady=(0, 10))
 
         # Get accounts from database
-        account_model = Account(self.transaction_manager.db_path)
-        accounts = account_model.get_all_accounts()
+        accounts = self.account_model.get_all_accounts()
 
         # Create a dictionary to map account names to IDs
         self.account_map = {f"{acc['name']} ({acc['type']})": acc['id'] for acc in accounts}
@@ -3738,8 +3732,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             for item in selected_items:
                 values = self.tree.item(item, "values")
                 if len(values) > 4:
-                    transaction_id = values[0]  # ID now in column 0
-                    description = values[4]  # Description now in column 4
+                    transaction_id = values[self.COL['id']]
+                    description = values[self.COL['description']]
                     selected_transactions.append((transaction_id, description))
 
             if not selected_transactions:
@@ -3953,7 +3947,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     def get_transaction_data(self, item_id):
         """Get transaction data from the treeview item"""
         values = self.tree.item(item_id, "values")
-        transaction_id = values[0]  # ID is now in the first column (index 0)
+        transaction_id = values[self.COL['id']]
 
         # Get full transaction data from the database
         return self.transaction_manager.get_transaction(transaction_id)
@@ -4118,9 +4112,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     def refresh_account_switcher(self):
         """Refresh the account switcher dropdown with current accounts"""
         try:
-            from model.account import Account
-            account_model = Account(self.transaction_manager.db_path)
-            accounts = account_model.get_all_accounts()
+            accounts = self.account_model.get_all_accounts()
 
             # Update account mapping
             self.quick_account_map = {"All Accounts": None}
