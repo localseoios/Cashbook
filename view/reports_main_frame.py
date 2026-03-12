@@ -774,7 +774,9 @@ class ReportsMainFrame(ttk.Frame):
                 if self._render_pdf_preview(results):
                     return  # PDF preview successful
             except Exception as e:
+                import traceback
                 log.warning(f"PDF preview failed, falling back to text: {e}")
+                log.warning(traceback.format_exc())
 
         # Fallback to text display
         self._show_text_fallback()

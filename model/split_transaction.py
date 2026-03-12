@@ -315,6 +315,19 @@ class SplitTransaction(BaseModel):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error getting split transaction: {str(e)}")
 
+    def get_all_split_parent_ids(self):
+        """Get all parent_transaction_id values from split_transactions table.
+        Returns a list of integer IDs for quick set-based lookup."""
+        try:
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute(
+                    "SELECT DISTINCT parent_transaction_id FROM split_transactions "
+                    "WHERE parent_transaction_id IS NOT NULL"
+                )
+                return [row[0] for row in cursor.fetchall()]
+        except Exception:
+            return []
+
     def get_all_split_transactions(self, account_id=None, start_date=None, end_date=None):
         """Get all split transactions with optional filters — includes lines for each"""
         try:
