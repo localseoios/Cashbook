@@ -76,6 +76,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self._cached_categories = None
         self._category_id_cache = None
 
+        # Transaction query cache to avoid re-querying on Python-side filter changes
+        self._filter_cache_key = None
+        self._filter_cache_data = None
+
         # Split detail hover popup state
         self._split_popup = None
         self._split_popup_after_id = None
@@ -1264,23 +1268,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Sort by description/notes (column index 4)
                 data.sort(key=lambda x: str(x[1][4]).lower(), reverse=self.sort_reverse)
 
-            # Clear and repopulate treeview with sorted data
-            for item in self.tree.get_children():
-                self.tree.delete(item)
-
-            restored_item = None
-            for row_index, (_, values) in enumerate(data):
+            # Reorder in-place using tree.move() — avoids delete/re-insert overhead
+            for row_index, (item, values) in enumerate(data):
+                self.tree.move(item, "", row_index)
+                # Update row tag for alternating style
                 tag = self._compute_row_tag(values, row_index)
-                new_item = self.tree.insert("", "end", values=values, tags=(tag,))
-                # Track the new iid for the previously selected transaction
-                if selected_transaction_id is not None and values and str(values[0]) == str(selected_transaction_id):
-                    restored_item = new_item
+                self.tree.item(item, tags=(tag,))
 
-            # Restore previous selection so the user does not lose their place
-            if restored_item is not None:
+            # Restore selection visibility
+            if selected_transaction_id is not None and selected_items:
                 try:
-                    self.tree.selection_set(restored_item)
-                    self.tree.see(restored_item)
+                    self.tree.see(selected_items[0])
                 except Exception:
                     pass
 
@@ -1463,8 +1461,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def load_transactions(self):
         """Load transactions from the database (original method for compatibility)"""
-        # Invalidate category cache so fresh categories are picked up
+        # Invalidate caches so fresh data is picked up
         self.clear_category_cache()
+        self._filter_cache_key = None
+        self._filter_cache_data = None
 
         # Clear existing items
         for item in self.tree.get_children():
@@ -1508,8 +1508,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             categorized_count = 0
             uncategorized_count = 0
 
-            # === FIX: Show ALL transactions, no artificial limit ===
+            # Limit displayed transactions for performance (TreeView can't handle 50K+ rows)
+            MAX_DISPLAY = 5000
             display_transactions = transactions
+            truncated = False
+            if len(transactions) > MAX_DISPLAY:
+                display_transactions = transactions[:MAX_DISPLAY]
+                truncated = True
 
             # Batch insert for better performance
             items_to_insert = []
@@ -1720,8 +1725,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             if total_count > 0:
                 categorized_percentage = (categorized_count / displayed_count) * 100 if displayed_count > 0 else 0
-                # === FIX: Update status to show "Loaded X transactions" instead of "Showing X of Y" ===
                 status_text = f"Loaded {displayed_count} of {total_count} transactions"
+                if truncated:
+                    status_text += f" (limited to {displayed_count} for performance)"
                 status_text += f" | Categorized: {categorized_count} ({categorized_percentage:.1f}%) | Uncategorized: {uncategorized_count}"
                 self.status_var.set(status_text)
             else:
@@ -1820,13 +1826,21 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         if type_filter != "All Types":
             sql_type_name = type_filter.lower()
 
-        all_transactions = self.transaction_manager.get_transactions(
-            sort_by="date", sort_order="ASC",
-            date_from=from_date or None,
-            date_to=to_date or None,
-            account_id=sql_account_id,
-            type_name=sql_type_name
-        )
+        # Cache SQL results so Python-side filter changes (search, category, status)
+        # don't re-query the database
+        cache_key = (from_date or None, to_date or None, sql_account_id, sql_type_name)
+        if cache_key == self._filter_cache_key and self._filter_cache_data is not None:
+            all_transactions = self._filter_cache_data
+        else:
+            all_transactions = self.transaction_manager.get_transactions(
+                sort_by="date", sort_order="ASC",
+                date_from=from_date or None,
+                date_to=to_date or None,
+                account_id=sql_account_id,
+                type_name=sql_type_name
+            )
+            self._filter_cache_key = cache_key
+            self._filter_cache_data = all_transactions
 
         # Python-side filters: category, status, search text
         filtered_transactions = []
@@ -3021,6 +3035,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
                 def on_similar_found(result):
                     """Handle found similar transactions"""
+                    if not self.winfo_exists():
+                        return
                     groups, stats = result
                     if groups and len(groups) > 0:
                         first_group = groups[0]
