@@ -467,7 +467,7 @@ class AutoCategorizationService:
                 'priority': 7
             })
 
-        # Find prefix patterns
+        # Find prefix patterns (use wildcard mode, not regex)
         prefix_patterns = self._find_prefix_patterns(texts)
         for pattern in prefix_patterns:
             if len(pattern) >= 4:  # Minimum meaningful prefix
@@ -476,7 +476,7 @@ class AutoCategorizationService:
                     'name': f"Auto: {pattern}*",
                     'field_type': field_type,
                     'quality_score': 0.8,
-                    'is_regex': True,
+                    'is_regex': False,  # Use wildcard matching, not regex
                     'is_case_sensitive': False,
                     'priority': 6
                 })

@@ -36,6 +36,12 @@ class RulesEngine:
             except sqlite3.OperationalError:
                 pass  # Column already exists
 
+            # Migration: add is_active column if missing
+            try:
+                cursor.execute("ALTER TABLE import_rules ADD COLUMN is_active INTEGER DEFAULT 1")
+            except sqlite3.OperationalError:
+                pass  # Column already exists
+
             # Migration: convert all type/both rules to description-only
             try:
                 cursor.execute("UPDATE import_rules SET match_field = 'description' WHERE match_field IN ('type', 'both')")
@@ -131,11 +137,16 @@ class RulesEngine:
                 raise DatabaseError(f"Error getting rules: {str(e)}")
 
     def apply_rules(self, transaction_type, description="", amount=None):
-        """Apply rules to a transaction — matches on description only"""
+        """Apply rules to a transaction — matches on description only.
+        Only active rules are considered."""
         try:
             rules = self.get_all_rules()
 
             for rule in rules:
+                # Skip inactive rules
+                if not rule.get("is_active", 1):
+                    continue
+
                 pattern = rule["pattern"]
                 is_regex = bool(rule["is_regex"])
                 is_case_sensitive = bool(rule["is_case_sensitive"])
@@ -182,7 +193,7 @@ class RulesEngine:
                 """)
                 uncategorized = [dict(row) for row in cursor.fetchall()]
 
-                rules = self.get_all_rules()
+                rules = [r for r in self.get_all_rules() if r.get("is_active", 1)]
                 updated = 0
                 skipped = 0
 

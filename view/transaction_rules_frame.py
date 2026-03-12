@@ -508,7 +508,7 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             return
 
         try:
-            category_id = self.rules_engine.apply_rules(test_ref)
+            category_id = self.rules_engine.apply_rules("", test_ref)
 
             if category_id:
                 category = self.category_model.get_category(category_id)
@@ -532,9 +532,10 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
 
             updated_count = 0
             for transaction in transactions:
-                reference = transaction.get('bank_reference', '')
-                if reference:
-                    category_id = self.rules_engine.apply_rules(reference)
+                description = transaction.get('description', '')
+                transaction_type = transaction.get('type', '')
+                if description:
+                    category_id = self.rules_engine.apply_rules(transaction_type, description)
                     if category_id:
                         self.transaction_manager.update_transaction_category(
                             transaction['id'], category_id)
@@ -557,9 +558,10 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
 
             updated_count = 0
             for transaction in transactions:
-                reference = transaction.get('bank_reference', '')
-                if reference:
-                    category_id = self.rules_engine.apply_rules(reference)
+                description = transaction.get('description', '')
+                transaction_type = transaction.get('type', '')
+                if description:
+                    category_id = self.rules_engine.apply_rules(transaction_type, description)
                     if category_id:
                         self.transaction_manager.update_transaction_category(
                             transaction['id'], category_id)

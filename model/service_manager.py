@@ -56,11 +56,17 @@ class ServiceManager:
 
     def initialize(self, db_path, main_window=None):
         """Initialize the service manager with database path and main window"""
+        old_db_path = self._db_path
         self._db_path = db_path
         self._main_window = main_window
 
-        # Initialize auto-categorization service
-        if 'auto_categorization' not in self._services:
+        # Recreate service if db_path changed (company switch) or first init
+        if 'auto_categorization' not in self._services or old_db_path != db_path:
+            # Cleanup old service if exists
+            old_service = self._services.get('auto_categorization')
+            if old_service:
+                old_service.suggestion_callbacks.clear()
+
             auto_service = AutoCategorizationService(db_path)
             auto_service.register_suggestion_callback(self._handle_categorization_suggestion)
             self._services['auto_categorization'] = auto_service
@@ -199,13 +205,18 @@ class ServiceManager:
     
     def _process_next_suggestion(self):
         """Process the next suggestion in queue"""
-        if self._suggestion_queue:
+        with self._dialog_lock:
+            if not self._suggestion_queue:
+                return
+            # Cap queue to prevent dialog cascade after large imports
+            if len(self._suggestion_queue) > 10:
+                logger.warning(f"Suggestion queue too large ({len(self._suggestion_queue)}), trimming to 10")
+                self._suggestion_queue = self._suggestion_queue[:10]
             logger.debug(f"Processing next suggestion from queue (remaining: {len(self._suggestion_queue)})")
-            # Get next suggestion
             next_suggestion = self._suggestion_queue.pop(0)
-            # Schedule it to run after a short delay to allow UI to update
-            if self._main_window:
-                self._main_window.after(100, lambda: self._handle_categorization_suggestion(next_suggestion))
+        # Schedule it to run after a short delay to allow UI to update
+        if self._main_window:
+            self._main_window.after(100, lambda: self._handle_categorization_suggestion(next_suggestion))
 
     def _notify_categorization_applied(self, result):
         """Notify about successful categorization"""

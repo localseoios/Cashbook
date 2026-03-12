@@ -490,8 +490,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
             updated_count = 0
             for transaction in uncategorized:
                 description = transaction.get('description', '')
+                transaction_type = transaction.get('type', '')
 
-                category_id = self.rules_engine.apply_rules(description)
+                category_id = self.rules_engine.apply_rules(transaction_type, description)
                 if category_id:
                     self.transaction_manager.update_transaction_category(transaction['id'], category_id)
                     updated_count += 1
