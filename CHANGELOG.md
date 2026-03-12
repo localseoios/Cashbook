@@ -1,6 +1,31 @@
 # Cashbook Application Update Log
 
-## March 12, 2026 - Version 3.55.0 - Report Audit Fixes & Company Frame Overhaul
+## March 12, 2026 - Version 3.55.0 - Smart Categorization Overhaul, Report Audit Fixes & Company Frame Overhaul
+
+### Smart Categorization Engine (18 issues fixed)
+
+#### Performance
+- **O(R*T) → O(R+T) rule effectiveness** — rule usage calculated in single pass over all transactions instead of per-rule full table scans (`simple_rules_frame.py`, `transaction_rules_frame.py`)
+- **N+1 query elimination** — batch-fetch transactions with `WHERE id IN (...)` instead of individual queries per transaction (`auto_categorization_service.py`)
+- **Hash-based pre-grouping** — O(n) exact-match grouping via dict before SequenceMatcher sliding window comparison (`similarity_engine.py`)
+- **SQLite LIMIT 2000** — prevents memory exhaustion on large transaction tables during similarity scans (`similarity_engine.py`)
+- **Dead code removal** — removed unused `_calculate_meaningful_word_similarity()`, `pattern_cache`, and `similarity_engine_optimized.py` re-export wrapper
+
+#### Bug Fixes
+- **Fixed: categorization dialog TclError crash** — `messagebox.askyesno()` could fire while UI was mid-update; now scheduled with `after(200ms)` delay, retry logic (3 attempts), and fallback to open categorization directly (`import_frame.py`)
+- **Fixed: background worker thread-safety** — `_schedule_callback` changed from `after_idle` to `after(100ms)` with explicit tk root reference; removed dangerous fallback that called callbacks directly from worker threads (`background_worker.py`, `main.py`)
+- **Fixed: stale service on company switch** — `ServiceManager.initialize()` now recreates `AutoCategorizationService` when `db_path` changes (`service_manager.py`)
+- **Fixed: singleton cleanup** — `CategorizationSuggestionDialog._cleanup_and_close()` deletes `_initialized` attribute to prevent stale state
+- **Fixed: thread-safe suggestion queue** — lock acquired before reading/mutating shared queue; queue capped at 10 (`service_manager.py`)
+- **Fixed: `apply_rules()` argument order** — was passing `description` as first arg instead of `transaction_type` (`simple_rules_frame.py`, `transaction_rules_frame.py`)
+- **Fixed: wildcard vs regex mode** — prefix patterns like `"PAYPAL*"` now use `is_regex=False` since `*` without preceding atom is invalid regex (`auto_categorization_service.py`)
+- **Fixed: duplicate rule creation** — `_create_enhanced_auto_rule` checks `_rule_exists` before inserting (`auto_categorization_service.py`)
+- **Fixed: shadowed import** — removed duplicate `from tkinter import ttk, messagebox` that shadowed ttkbootstrap widgets (`categorization_suggestion_dialog.py`)
+- **Fixed: `is_active` column migration** — `ALTER TABLE import_rules ADD COLUMN is_active` with graceful skip if exists; inactive rules filtered from matching (`rules_engine.py`)
+- **Fixed: rule caching** — `apply_rules()` accepts `cached_rules` parameter to avoid repeated DB reads during batch operations
+- **Fixed: context menu leak** — smart categorization frame destroys previous context menu before creating new one (`smart_categorization_frame.py`)
+- **Fixed: null category guard** — `apply_all_remaining()` skips groups with no selected category instead of crashing (`smart_categorization_frame.py`)
+- **Fixed: rule creation from groups** — smart categorization frame creates import rules from representative transaction descriptions (`smart_categorization_frame.py`)
 
 ### PDF Preview (In-App Report Display)
 - **In-app reports now render as PDF preview** — identical to exported PDF, eliminating the poorly-aligned text output

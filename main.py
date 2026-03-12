@@ -81,7 +81,11 @@ except ImportError:
 class CashbookApp:
     def __init__(self, root):
         self.root = root
-        
+
+        # Register tk root with background worker for thread-safe callbacks
+        from utils.background_worker import get_background_worker
+        get_background_worker().set_tk_root(root)
+
         # Initialize font manager early
         self.font_manager = get_font_manager()
         

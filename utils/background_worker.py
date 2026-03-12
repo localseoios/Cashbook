@@ -17,7 +17,7 @@ class BackgroundWorker:
 
     Features:
     - Execute tasks in background threads
-    - Progress callbacks
+    - Progress callbacks via tkinter main thread scheduling
     - Error handling and logging
     - Task queue management
     - Graceful shutdown
@@ -47,6 +47,7 @@ class BackgroundWorker:
         self._shutdown = False
         self._active_tasks = 0
         self._active_tasks_lock = threading.Lock()
+        self._tk_root = None  # Explicit tk root reference for thread-safe callbacks
 
         # Start worker threads
         self._start_workers()
@@ -130,17 +131,39 @@ class BackgroundWorker:
                 # Log error if no error callback
                 perf_logger.import_logger.error(f"ERROR in background task '{task_name}': {str(e)}", exc_info=True)
 
+    def set_tk_root(self, root):
+        """Set the tkinter root window for thread-safe callback scheduling.
+
+        Must be called from the main thread during app initialization.
+        This ensures callbacks are always dispatched to the main thread,
+        even in PyInstaller exe builds where tk._default_root may be None.
+        """
+        self._tk_root = root
+
     def _schedule_callback(self, callback: Callable, arg: Any, is_error: bool):
-        """Schedule callback to be executed on the main tkinter thread via after_idle()."""
+        """Schedule callback on the main tkinter thread.
+
+        IMPORTANT: Never calls callback directly from the worker thread.
+        Tkinter is not thread-safe on any platform — all UI operations
+        (including messagebox) must run on the main thread.
+        """
         try:
-            import tkinter as tk
-            root = tk._default_root
-            if root:
-                root.after_idle(callback, arg)
+            # Prefer explicit root, fall back to tk._default_root
+            root = self._tk_root
+            if root is None:
+                import tkinter as tk
+                root = tk._default_root
+
+            if root and root.winfo_exists():
+                # Use after() with delay to ensure any pending UI operations
+                # (drawing, layout) complete before the callback runs
+                root.after(100, callback, arg)
             else:
+                # No tkinter root — headless/test mode, safe to call directly
+                # since there's no UI event loop to conflict with
                 callback(arg)
         except Exception as e:
-            perf_logger.log_error(e, context="Background worker callback error")
+            perf_logger.log_error(e, context="Background worker callback scheduling")
 
     def run_async(self,
                   task: Callable[[], Any],

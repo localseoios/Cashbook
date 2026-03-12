@@ -1936,17 +1936,40 @@ class ImportFrame(ResponsiveFrame):
                     log.info(f"Background scan complete: {group_count} groups, {total_similar} transactions")
 
                     if group_count > 0 and total_similar > 0:
-                        response = messagebox.askyesno(
-                            "Smart Categorization",
-                            f"Found {total_similar} similar transactions in {group_count} group(s)!\n\n"
-                            f"Would you like to categorize them now?\n\n"
-                            f"This will help you quickly organize transactions with similar patterns.",
-                            parent=main_app)
+                        # Show prompt with retry — tkinter is not thread-safe,
+                        # so even though BackgroundWorker schedules via after(),
+                        # the UI may still be mid-update when this fires
+                        def _show_prompt(retries=3):
+                            try:
+                                if not main_app.winfo_exists():
+                                    log.warning("Main app destroyed before categorization prompt")
+                                    return
+                                response = messagebox.askyesno(
+                                    "Smart Categorization",
+                                    f"Found {total_similar} similar transactions in {group_count} group(s)!\n\n"
+                                    f"Would you like to categorize them now?\n\n"
+                                    f"This will help you quickly organize transactions with similar patterns.",
+                                    parent=main_app)
 
-                        if response:
-                            _open_categorization(groups)
-                        else:
-                            log.info("User declined smart categorization")
+                                if response:
+                                    _open_categorization(groups)
+                                else:
+                                    log.info("User declined smart categorization")
+                            except Exception as e:
+                                if retries > 0:
+                                    log.warning(f"Messagebox TclError ({e}), retrying in 500ms...")
+                                    remaining = retries - 1
+                                    main_app.after(500, lambda: _show_prompt(remaining))
+                                else:
+                                    log.error(f"Messagebox failed after retries: {e}")
+                                    # Last resort: skip prompt and open categorization directly
+                                    try:
+                                        _open_categorization(groups)
+                                    except Exception:
+                                        pass
+
+                        # Extra safety delay ensures any pending UI updates complete
+                        main_app.after(200, _show_prompt)
                     else:
                         log.info("No similar transaction groups found")
 
@@ -1959,10 +1982,16 @@ class ImportFrame(ResponsiveFrame):
                 log.error(f"Error during background categorization scan: {error}")
                 import traceback
                 traceback.print_exc()
-                messagebox.showerror(
-                    "Categorization Error",
-                    f"Background similarity scan failed:\n\n{str(error)[:200]}",
-                    parent=main_app)
+                def _show_error():
+                    try:
+                        if main_app.winfo_exists():
+                            messagebox.showerror(
+                                "Categorization Error",
+                                f"Background similarity scan failed:\n\n{str(error)[:200]}",
+                                parent=main_app)
+                    except Exception:
+                        pass
+                main_app.after(300, _show_error)
 
             def _open_categorization(groups):
                 """Open smart categorization frame using captured references."""
