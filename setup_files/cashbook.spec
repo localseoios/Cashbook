@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Cashbook v3.52.0 - PyInstaller Spec File
+# Cashbook v3.55.0 - PyInstaller Spec File
 # Directory-mode build for fast startup
 
 import os
@@ -96,6 +96,8 @@ a = Analysis(
         'matplotlib.figure',
         'numpy',
         # PDF generation
+        'fitz',
+        'pymupdf',
         'reportlab',
         'reportlab.lib',
         'reportlab.lib.pagesizes',
@@ -164,7 +166,7 @@ a = Analysis(
         'model.client',
         'model.currency',
         'model.custom_report',
-        'model.data_visualization',
+
         'model.invoice',
         'model.invoice_complete',
         'model.invoice_payment',
@@ -260,7 +262,7 @@ a = Analysis(
         'utils.database_migration',
         'utils.bank_statement_importer',
         'utils.import_handlers',
-        'utils.export_handlers',
+
         'utils.font_manager',
         'utils.font_helper',
         'utils.activity_logger',
@@ -271,7 +273,7 @@ a = Analysis(
         'utils.duplicate_detector',
         'utils.email_distribution',
         'utils.email_service',
-        'utils.enhanced_export_handlers',
+
         'utils.error_handling',
         'utils.global_search',
         'utils.help_system',

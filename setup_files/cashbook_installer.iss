@@ -1,5 +1,5 @@
 #define MyAppName "Cashbook"
-#define MyAppVersion "3.48.0"
+#define MyAppVersion "3.55.0"
 #define MyAppPublisher "LocalSEO.lk"
 #define MyAppURL "https://localseo.lk"
 #define MyAppExeName "Cashbook.exe"
