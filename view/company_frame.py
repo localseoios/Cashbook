@@ -1133,9 +1133,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         scrollbar_x.pack(side="bottom", fill="x")
         self.tree.pack(fill="both", expand=True)
 
-        # Add visual separators between columns
-        self.add_column_separators()
-
         # Add transaction summary panel
         self.summary_panel = ttk.Frame(transaction_section, padding=5)
         self.summary_panel.pack(fill="x", pady=(5, 0))
@@ -1341,16 +1338,32 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return f"{base_tag} {category_status}"
 
     def _parse_date(self, date_str):
-        """Parse date string for sorting"""
+        """Parse date string for sorting, using admin date format as primary"""
         try:
             from datetime import datetime
-            # Handle various date formats
-            for fmt in ["%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"]:
+            # Use configured date format first to resolve dd/mm vs mm/dd ambiguity
+            try:
+                from model.application_settings import SettingsManager
+                admin_fmt = SettingsManager().get_date_format()
+            except Exception:
+                admin_fmt = None
+            formats = ["%Y-%m-%d"]
+            if admin_fmt and admin_fmt not in formats:
+                formats.insert(1, admin_fmt)
+            formats.extend(["%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"])
+            # Deduplicate while preserving order
+            seen = set()
+            unique_formats = []
+            for fmt in formats:
+                if fmt not in seen:
+                    seen.add(fmt)
+                    unique_formats.append(fmt)
+            for fmt in unique_formats:
                 try:
                     return datetime.strptime(str(date_str), fmt)
                 except ValueError:
                     continue
-            return datetime.min  # Default for unparseable dates
+            return datetime.min
         except Exception:
             return datetime.min
 
@@ -1450,6 +1463,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def load_transactions(self):
         """Load transactions from the database (original method for compatibility)"""
+        # Invalidate category cache so fresh categories are picked up
+        self.clear_category_cache()
+
         # Clear existing items
         for item in self.tree.get_children():
             self.tree.delete(item)
@@ -1459,16 +1475,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
             self.populate_tree_with_transactions(transactions, 0)
 
-    def populate_tree_with_transactions(self, transactions, start_index=0):
+    def populate_tree_with_transactions(self, transactions, start_index=0,
+                                         opening_balance=0.0):
         """Optimized method to populate tree with transactions - enhanced performance"""
         # Disable tree updates during population
         self.tree.configure(show="")
 
         try:
-            # Calculate running balance from start
-            running_balance = 0
-            if start_index > 0:
-                # Calculate balance up to start_index
+            # Use provided opening balance (accounts for prior transactions)
+            running_balance = opening_balance
+            if start_index > 0 and opening_balance == 0.0:
+                # Calculate balance up to start_index from full dataset
                 all_transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
                 for i in range(start_index):
                     if i < len(all_transactions):
@@ -1829,9 +1846,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 continue
 
             # Search text filter (most expensive, do last)
+            # Use any() with short-circuit to avoid building large concatenated string
             if search_text:
-                searchable_text = f"{transaction.get('id', '')} {transaction.get('date', '')} {transaction.get('description', '')} {transaction.get('amount', '')} {transaction.get('category_name', '')} {transaction.get('type', '')} {transaction.get('account_name', '')}".lower()
-                if search_text not in searchable_text:
+                if not any(
+                    search_text in str(transaction.get(f, '')).lower()
+                    for f in ('id', 'date', 'description', 'amount',
+                              'category_name', 'type', 'account_name')
+                ):
                     continue
 
             filtered_transactions.append(transaction)
@@ -1840,9 +1861,28 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         for item in self.tree.get_children():
             self.tree.delete(item)
 
+        # Calculate opening balance for date-filtered views
+        opening_balance = 0.0
+        if from_date:
+            try:
+                from utils.db_utils import get_db_connection
+                with get_db_connection(self.transaction_manager.db_path) as (conn, cursor):
+                    q = """SELECT COALESCE(SUM(CASE WHEN type='income' THEN amount
+                           WHEN type='expense' THEN -amount ELSE 0 END), 0)
+                           FROM transactions WHERE date < ?"""
+                    params = [from_date]
+                    if sql_account_id is not None:
+                        q += " AND account_id = ?"
+                        params.append(sql_account_id)
+                    cursor.execute(q, params)
+                    opening_balance = cursor.fetchone()[0] or 0.0
+            except Exception as e:
+                logger.warning(f"Could not calculate opening balance: {e}")
+
         # Populate tree with filtered transactions
         if filtered_transactions:
-            self.populate_tree_with_transactions(filtered_transactions, 0)
+            self.populate_tree_with_transactions(
+                filtered_transactions, 0, opening_balance=opening_balance)
 
         # Update status
         self.status_var.set(f"Showing {len(filtered_transactions)} of {len(all_transactions)} transactions")
@@ -2349,10 +2389,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.error(f"Error creating type editor: {e}")
             self.cancel_inline_edit()
 
-    def _on_category_selected(self, event=None):
-        """Legacy handler — no longer used with Entry-based editor"""
-        pass
-
     def finish_inline_edit(self):
         """Finish inline editing and save changes - enhanced with robust error handling"""
         # Initialise these before the try block so the finally clause can always
@@ -2624,6 +2660,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 split_model = SplitTransaction(self.transaction_manager.db_path)
                 splits = split_model.get_transaction_splits(transaction_id)
                 if splits:
+                    # Cap cache at 200 entries to prevent unbounded growth
+                    if len(self._split_details_cache_ref) >= 200:
+                        # Remove oldest ~half of entries
+                        keys = list(self._split_details_cache_ref.keys())
+                        for k in keys[:100]:
+                            del self._split_details_cache_ref[k]
                     self._split_details_cache_ref[transaction_id] = splits
             except Exception as e:
                 logger.error(f"Error loading split details: {e}")
@@ -4378,10 +4420,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Apply the filter
         self.filter_transactions()
-
-    def add_column_separators(self):
-        """Style already applied via apply_grid_style() at treeview creation."""
-        pass
 
     def open_reconciliation(self):
         """Open the bank reconciliation screen"""
