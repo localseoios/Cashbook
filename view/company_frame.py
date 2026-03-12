@@ -704,149 +704,119 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def create_widgets(self):
         # Main frame
-        main_frame = ttk.Frame(self, padding=20)
-        main_frame.pack(fill="both", expand=True)
+        self._main_frame = ttk.Frame(self, padding=20)
+        self._main_frame.pack(fill="both", expand=True)
 
-        # Header with company name and controls
-        header_frame = ttk.Frame(main_frame)
+        self._create_header(self._main_frame)
+        self._create_summary_cards(self._main_frame)
+        self._create_toolbar(self._main_frame)
+        self._create_search_and_filter(self._main_frame)
+        self._create_transaction_tree(self._main_frame)
+
+        # Status bar (status_var initialized in __init__)
+        status_bar = ttk.Label(self._main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
+        status_bar.pack(fill="x", pady=(5, 0))
+
+    def _create_header(self, parent):
+        """Create header with company name and control buttons."""
+        header_frame = ttk.Frame(parent)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        # Left side - company name
         company_label = ttk.Label(header_frame, text=self.company_name, font=("TkDefaultFont", 16, "bold"))
         company_label.pack(side="left")
 
-        # Right side - search, filter, and close buttons
         controls_frame = ttk.Frame(header_frame)
         controls_frame.pack(side="right")
 
-        # Create a custom style for transparent icon buttons
+        # Configure transparent icon button styles
         style = ttk.Style()
-
-        # Get the default background color from the parent frame
         bg_color = style.lookup("TFrame", "background")
 
-        # Configure a completely transparent button style
         style.configure("Transparent.TButton",
-                        background=bg_color,  # Match parent background
-                        foreground=bg_color,  # Match parent background
-                        borderwidth=0,        # No border
-                        focusthickness=0,     # No focus thickness
-                        focuscolor=bg_color,  # No focus color
-                        relief="flat",        # Flat appearance
-                        padding=4)            # Small padding
-
-        # Configure hover effect without changing background
+                        background=bg_color, foreground=bg_color,
+                        borderwidth=0, focusthickness=0, focuscolor=bg_color,
+                        relief="flat", padding=4)
         style.map("Transparent.TButton",
-                  background=[("active", bg_color)],  # Keep background on hover
-                  relief=[("active", "flat")])        # Keep flat on hover
+                  background=[("active", bg_color)],
+                  relief=[("active", "flat")])
 
-        # Configure icon button style — transparent, no background, theme-aware
         style.configure("ColoredIcon.TButton",
-                        background=bg_color,       # Match parent — no visible background
-                        borderwidth=0,             # No border
-                        focusthickness=0,          # No focus ring
-                        focuscolor=bg_color,       # No focus color
-                        relief="flat",             # Flat appearance
-                        padding=6)                 # Padding for icons
-
-        # Configure hover effects — subtle highlight
+                        background=bg_color, borderwidth=0, focusthickness=0,
+                        focuscolor=bg_color, relief="flat", padding=6)
         style.map("ColoredIcon.TButton",
                   background=[("active", style.lookup("TButton", "background"))],
-                  relief=[("active", "flat"),
-                          ("pressed", "flat")])
+                  relief=[("active", "flat"), ("pressed", "flat")])
 
-        # Load icons for search and filter
+        # Search and filter buttons
         search_icon = self.load_icon("resources/icons/icons8-search-48.png", (24, 24))
         filter_icon = self.load_icon("resources/icons/icons8-filter-48.png", (24, 24))
 
-        # Load icons for toolbar sections
         self.load_toolbar_icons()
 
-        # Get toolbar style setting
         try:
             self.settings_manager = SettingsManager()
             self.toolbar_style = self.settings_manager.get_toolbar_style()
         except Exception as e:
             logger.error(f"Error loading toolbar style: {e}")
-            self.toolbar_style = 'icons'  # Default to icons if settings fail
+            self.toolbar_style = 'icons'
 
-        # === NOTIFICATION BUTTON (Phase 2) ===
-        # Create notification button with badge
-        # === REMOVED: Notification button and badge (no longer needed) ===
-        # Smart categorization now opens directly after scan
-
-        # Create a frame with the same background color for each icon button
         search_frame = ttk.Frame(controls_frame, style="TFrame")
         search_frame.pack(side="left", padx=5)
-
-        # Search button with icon using transparent style
         search_button = ttk.Button(search_frame, image=search_icon, style="Transparent.TButton",
                                    command=self.toggle_search_panel)
-        search_button.image = search_icon  # Keep a reference to prevent garbage collection
+        search_button.image = search_icon
         search_button.pack(side="left")
         add_tooltip(search_button, "Search transactions")
 
-        # Create a frame for the filter button
         filter_frame = ttk.Frame(controls_frame, style="TFrame")
         filter_frame.pack(side="left", padx=5)
-
-        # Filter button with icon using transparent style
         filter_button = ttk.Button(filter_frame, image=filter_icon, style="Transparent.TButton",
                                    command=self.toggle_filter_panel)
-        filter_button.image = filter_icon  # Keep a reference to prevent garbage collection
+        filter_button.image = filter_icon
         filter_button.pack(side="left")
         add_tooltip(filter_button, "Filter transactions")
 
-        # Close company button
         close_button = ttk.Button(controls_frame, text="Close Company",
                                   command=self.close_callback, bootstyle=DANGER)
         close_button.pack(side="left", padx=5)
 
-        # Summary frame with responsive grid
-        self.summary_frame = ttk.Frame(main_frame)
+    def _create_summary_cards(self, parent):
+        """Create income/expense/balance summary cards."""
+        self.summary_frame = ttk.Frame(parent)
         self.summary_frame.pack(fill="x", pady=(0, 10))
 
-        # Configure responsive grid for summary
         self.summary_frame.grid_columnconfigure(0, weight=1)
         self.summary_frame.grid_columnconfigure(1, weight=1)
         self.summary_frame.grid_columnconfigure(2, weight=1)
 
-        # Income
         self.income_frame = ttk.Labelframe(self.summary_frame, text="Income", bootstyle=DEFAULT)
         self.income_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=2)
-
         self.income_label = ttk.Label(
             self.income_frame, text=self.format_currency(0), font=(
                 "TkDefaultFont", 14, "bold"), foreground="#006400")
         self.income_label.pack(pady=10)
 
-        # Expenses
         self.expenses_frame = ttk.Labelframe(self.summary_frame, text="Expenses", bootstyle=DEFAULT)
         self.expenses_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
-
         self.expenses_label = ttk.Label(
             self.expenses_frame, text=self.format_currency(0), font=(
                 "TkDefaultFont", 14, "bold"), foreground="#8b0000")
         self.expenses_label.pack(pady=10)
 
-        # Balance
         self.balance_frame = ttk.Labelframe(self.summary_frame, text="Balance", bootstyle=DEFAULT)
         self.balance_frame.grid(row=0, column=2, sticky="ew", padx=(5, 0), pady=2)
-
         self.balance_label = ttk.Label(self.balance_frame, text=self.format_currency(0), font=("TkDefaultFont", 14, "bold"))
         self.balance_label.pack(pady=10)
 
-        # Store summary components for responsive behavior
         self.summary_components = [self.income_frame, self.expenses_frame, self.balance_frame]
 
-        # Button toolbar frame with responsive grid
-        self.toolbar_frame = ttk.Frame(main_frame)
+    def _create_toolbar(self, parent):
+        """Create button toolbar with grouped actions."""
+        self.toolbar_frame = ttk.Frame(parent)
         self.toolbar_frame.pack(fill="x", pady=10)
 
-        # Configure responsive grid for toolbar
         self.setup_responsive_toolbar()
 
-        # Create button groups with responsive layout
         self.transaction_group = ttk.Labelframe(self.toolbar_frame, text="Transaction", padding=(5, 0, 5, 5))
         self.data_group = ttk.Labelframe(self.toolbar_frame, text="Data Management", padding=(5, 0, 5, 5))
         self.operations_group = ttk.Labelframe(self.toolbar_frame, text="Operations", padding=(5, 0, 5, 5))
@@ -854,99 +824,77 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.import_export_group = ttk.Labelframe(self.toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
         self.help_group = ttk.Labelframe(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
 
-        # Store groups for responsive layout
         self.toolbar_groups = [
-            self.transaction_group,
-            self.data_group,
-            self.operations_group,
-            self.analysis_group,
-            self.import_export_group,
-            self.help_group
+            self.transaction_group, self.data_group, self.operations_group,
+            self.analysis_group, self.import_export_group, self.help_group
         ]
 
-        # Apply initial responsive layout
         self.apply_responsive_toolbar_layout()
-
-        # Schedule an initial layout check after the UI is fully constructed
         self.after(100, self.check_toolbar_layout)
 
-        # Transaction Management Group
+        # Transaction Management
         self.create_toolbar_button(self.transaction_group, self.add_icon, "Add", self.add_transaction,
                                    "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
-
         self.create_toolbar_button(self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
                                    "Edit the selected transaction (Ctrl+U)")
-
         self.create_toolbar_button(self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
                                    "Delete the selected transaction (Del)", bootstyle=DANGER)
 
-        # Data Management Group
+        # Data Management
         self.create_toolbar_button(self.data_group, self.accounts_icon, "Accounts", self.manage_accounts,
                                    "Manage bank accounts and credit cards (Ctrl+3)")
-
         self.create_toolbar_button(self.data_group, self.categories_icon, "Categories", self.manage_categories,
                                    "Manage income and expense categories (Ctrl+4)")
-
         self.create_toolbar_button(self.data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
                                    "View account dashboard with balances and statistics (Ctrl+1)")
 
-        # Financial Operations Group
+        # Financial Operations
         self.create_toolbar_button(self.operations_group, self.journal_icon, "Journal", self.open_journal_entry,
                                    "Create journal entries for accounting adjustments")
-
         self.create_toolbar_button(self.operations_group, self.reconcile_icon, "Reconcile", self.open_reconciliation,
                                    "Reconcile accounts with bank statements")
-
         self.create_toolbar_button(self.operations_group, self.split_icon, "Splits", self.open_split_management,
                                    "Manage split transactions", bootstyle=INFO)
-
         self.create_toolbar_button(self.operations_group, self.bill_icon, "Bills", self.open_bills_dashboard,
                                    "Manage bills and recurring payments", bootstyle=WARNING)
-
         self.create_toolbar_button(self.operations_group, self.invoice_icon, "Invoices", self.open_invoice_dashboard,
                                    "Create and manage invoices", bootstyle=INFO)
-
         self.create_toolbar_button(self.operations_group, self.reminder_icon, "Reminders", self.open_reminder_settings,
                                    "Configure bill reminders and notifications")
 
-        # Data Analysis Group
+        # Data Analysis
         self.create_toolbar_button(self.analysis_group, self.report_icon, "Reports", self.open_reports,
                                    "Generate financial reports (Ctrl+5)", bootstyle=INFO)
-
         self.create_toolbar_button(self.analysis_group, self.chart_icon, "Charts", self.open_charts,
                                    "View financial charts and visualizations", bootstyle=INFO)
 
-        # Import/Export Group
+        # Import/Export
         self.create_toolbar_button(self.import_export_group, self.import_tx_icon, "Import Tx", self.open_import,
                                    "Import transactions from bank statements (Ctrl+6)")
-
         self.create_toolbar_button(self.import_export_group, self.share_icon, "Share", self.share_data,
                                    "Share transaction data")
-
-        # Add company-level export button
         self.create_toolbar_button(self.import_export_group, self.export_icon, "Export Co.", self.export_company,
                                    "Export complete company data for collaboration")
 
-        # Add Rules Management button with icon
         try:
             self.rules_icon = self.load_icon("resources/Import Export/icons8-rules-48.png", (32, 32))
         except Exception:
             self.rules_icon = None
-
         self.create_toolbar_button(self.import_export_group, self.rules_icon, "Rules", self.open_rules_management,
                                    "Manage transaction categorization rules", bootstyle=WARNING)
 
-        # Help Group
+        # Help
         self.create_toolbar_button(self.help_group, self.help_icon, "Help", self.show_help_menu,
                                    "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
 
-        # Search frame - initially hidden
-        self.search_frame = ttk.Frame(main_frame)
-        # Not packed initially - will be shown when search button is clicked
+    def _create_search_and_filter(self, parent):
+        """Create search bar and filter panel (both initially hidden)."""
+        # Search frame
+        self.search_frame = ttk.Frame(parent)
 
         search_icon_small = self.load_icon("resources/icons/icons8-search-48.png", (16, 16))
         search_label = ttk.Label(self.search_frame, image=search_icon_small, text="Search:", compound="left")
-        search_label.image = search_icon_small  # Keep a reference
+        search_label.image = search_icon_small
         search_label.pack(side="left", padx=5)
 
         self.search_var = tk.StringVar()
@@ -955,108 +903,78 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         search_entry = ttk.Entry(self.search_frame, textvariable=self.search_var)
         search_entry.pack(side="left", padx=5, fill="x", expand=True)
 
-        # Quick search buttons with responsive layout
         self.quick_search_frame = ttk.Frame(self.search_frame)
         self.quick_search_frame.pack(side="left", padx=10)
 
-        # Store quick search buttons for responsive behavior
         self.quick_search_buttons = []
-
-        quick_search_data = [
+        for text, command in [
             ("Today", lambda: self.quick_search("today")),
             ("This Week", lambda: self.quick_search("week")),
             ("This Month", lambda: self.quick_search("month"))
-        ]
-
-        for text, command in quick_search_data:
+        ]:
             btn = ttk.Button(self.quick_search_frame, text=text, command=command)
             btn.pack(side="left", padx=3)
             self.quick_search_buttons.append(btn)
 
-        # Filter frame - initially hidden
-        self.filter_frame = ttk.Labelframe(main_frame, text="Filters", padding=10)
-        # Not packed initially - will be shown when filter button is clicked
+        # Filter frame
+        self.filter_frame = ttk.Labelframe(parent, text="Filters", padding=10)
 
-        # Date range filter
         date_filter_frame = ttk.Frame(self.filter_frame)
         date_filter_frame.pack(side="left", padx=10)
-
-        # Configure grid weights
-        date_filter_frame.grid_columnconfigure(2, weight=1)  # From date entry
-        date_filter_frame.grid_columnconfigure(4, weight=1)  # To date entry
+        date_filter_frame.grid_columnconfigure(2, weight=1)
+        date_filter_frame.grid_columnconfigure(4, weight=1)
 
         ttk.Label(date_filter_frame, text="Date Range:").grid(row=0, column=0, padx=5, sticky="w")
-
-        # From date
         ttk.Label(date_filter_frame, text="From:").grid(row=0, column=1, padx=5, sticky="w")
         self.from_date_var = tk.StringVar()
-        from_date_entry = ttk.Entry(date_filter_frame, textvariable=self.from_date_var)
-        from_date_entry.grid(row=0, column=2, padx=5, sticky="ew")
-
-        # To date
+        ttk.Entry(date_filter_frame, textvariable=self.from_date_var).grid(row=0, column=2, padx=5, sticky="ew")
         ttk.Label(date_filter_frame, text="To:").grid(row=0, column=3, padx=5, sticky="w")
         self.to_date_var = tk.StringVar()
-        to_date_entry = ttk.Entry(date_filter_frame, textvariable=self.to_date_var)
-        to_date_entry.grid(row=0, column=4, padx=5, sticky="ew")
+        ttk.Entry(date_filter_frame, textvariable=self.to_date_var).grid(row=0, column=4, padx=5, sticky="ew")
 
-        # Account filter
         account_filter_frame = ttk.Frame(self.filter_frame)
         account_filter_frame.pack(side="left", padx=10)
-
         ttk.Label(account_filter_frame, text="Account:").grid(row=0, column=0, padx=5, sticky="w")
 
-        # Get accounts from database
         from model.account import Account
         accounts = self.account_model.get_all_accounts()
 
-        # Create account dropdown
         self.account_filter_var = tk.StringVar()
         account_names = ["All Accounts"] + [account["name"] for account in accounts]
         self.account_map_by_name = {account["name"]: account["id"] for account in accounts}
 
         account_combo = ttk.Combobox(account_filter_frame, textvariable=self.account_filter_var,
                                      values=account_names, width=15, state="readonly")
-        account_combo.current(0)  # Set to "All Accounts"
+        account_combo.current(0)
         account_combo.grid(row=0, column=1, padx=5)
 
-        # Apply filter button
-        apply_filter_button = ttk.Button(self.filter_frame, text="Apply", command=self.filter_transactions)
-        apply_filter_button.pack(side="left", padx=10)
+        ttk.Button(self.filter_frame, text="Apply", command=self.filter_transactions).pack(side="left", padx=10)
+        ttk.Button(self.filter_frame, text="Reset", command=self.reset_filters).pack(side="left", padx=5)
 
-        # Reset filter button
-        reset_filter_button = ttk.Button(self.filter_frame, text="Reset", command=self.reset_filters)
-        reset_filter_button.pack(side="left", padx=5)
-
-        # Transaction section with header and controls
-        transaction_section = ttk.Frame(main_frame)
+    def _create_transaction_tree(self, parent):
+        """Create transaction treeview with controls, context menu, and bindings."""
+        transaction_section = ttk.Frame(parent)
         transaction_section.pack(fill="both", expand=True, pady=5)
 
-        # Transaction header with title and controls
+        # Transaction header
         transaction_header = ttk.Frame(transaction_section)
         transaction_header.pack(fill="x", pady=(0, 5))
-
-        # Left side - title
         ttk.Label(transaction_header, text="Transactions",
                   font=("TkDefaultFont", 12, "bold")).pack(side="left")
 
-        # Right side - transaction controls
         transaction_controls = ttk.Frame(transaction_header)
         transaction_controls.pack(side="right")
 
         # Category filter
         ttk.Label(transaction_controls, text="Category:").pack(side="left", padx=(0, 5))
         self.category_filter_var = tk.StringVar(value="All Categories")
-
-        # Get categories for filter
         categories = self.category_model.get_all_categories()
         category_names = ["All Categories"] + [cat["name"] for cat in categories]
-
         category_filter = ttk.Combobox(transaction_controls, textvariable=self.category_filter_var,
                                        values=category_names, width=15, state="readonly")
         category_filter.pack(side="left", padx=(0, 10))
         category_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
 
-        # Type filter variable (kept for backwards compatibility but not shown)
         self.type_filter_var = tk.StringVar(value="All Types")
 
         # Status filter
@@ -1067,45 +985,33 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         status_filter.pack(side="left", padx=(0, 10))
         status_filter.bind("<<ComboboxSelected>>", lambda _: self.filter_transactions())
 
-        # Account filter (Change Account dropdown)
+        # Account filter
         ttk.Label(transaction_controls, text="Change Account:").pack(side="left", padx=(0, 5))
         self.quick_account_var = tk.StringVar(value="All Accounts")
-
-        # Get accounts for filter
         from model.account import Account
         accounts = self.account_model.get_all_accounts()
-
-        # Create account mapping
         self.quick_account_map = {"All Accounts": None}
         for account in accounts:
             self.quick_account_map[account["name"]] = account["id"]
-
         account_names = list(self.quick_account_map.keys())
         self.quick_account_combo = ttk.Combobox(transaction_controls, textvariable=self.quick_account_var,
                                                 values=account_names, width=18, state="readonly")
         self.quick_account_combo.pack(side="left")
         self.quick_account_combo.bind("<<ComboboxSelected>>", self.on_quick_account_change)
 
-        # Transaction list in a frame with padding
+        # Treeview
         transactions_frame = ttk.Frame(transaction_section, padding=5)
         transactions_frame.pack(fill="both", expand=True)
 
-        # Create a modern styled treeview for transactions (removed checkbox column for native selection)
         columns = ("id", "date", "type", "category", "description", "income", "expense", "gst", "balance")
-
-        # Initialize sorting state
         self.sort_column_name = "date"
         self.sort_reverse = False
-        self.original_data = []  # Cache for sorting
+        self.original_data = []
 
-        # Grid-like treeview style (bordercolor gives real grid lines on Windows)
         apply_grid_style("Modern.Treeview", row_height=28)
-
-        # Create the treeview with the modern style
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
                                  style="Modern.Treeview", selectmode="extended")
 
-        # Define modern headings with icons, better text, and sorting capabilities
         self.tree.heading("id", text="🆔 ID", anchor="center")
         self.tree.heading("date", text="📅 Date ↕", anchor="center", command=lambda: self.sort_column("date"))
         self.tree.heading("type", text="🔄 Type", anchor="center")
@@ -1116,7 +1022,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.heading("gst", text="GST", anchor="center")
         self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
 
-        # Define columns with optimized widths and alignment for modern clarity (removed selected column)
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
         self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
         self.tree.column("type", width=150, anchor="center", stretch=False, minwidth=120)
@@ -1127,40 +1032,32 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.column("gst", width=60, anchor="center", stretch=False, minwidth=50)
         self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
-        # Add scrollbars
         scrollbar_y = ttk.Scrollbar(transactions_frame, orient="vertical", command=self.tree.yview)
         scrollbar_x = ttk.Scrollbar(transactions_frame, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=scrollbar_y.set, xscrollcommand=scrollbar_x.set)
-
-        # Pack scrollbars and treeview
         scrollbar_y.pack(side="right", fill="y")
         scrollbar_x.pack(side="bottom", fill="x")
         self.tree.pack(fill="both", expand=True)
 
-        # Add transaction summary panel
+        # Summary panel
         self.summary_panel = ttk.Frame(transaction_section, padding=5)
         self.summary_panel.pack(fill="x", pady=(5, 0))
-
-        # Transaction counts
         counts_frame = ttk.Frame(self.summary_panel)
         counts_frame.pack(side="left")
 
         self.total_count_var = tk.StringVar(value="Total: 0")
         self.categorized_count_var = tk.StringVar(value="Categorized: 0")
         self.uncategorized_count_var = tk.StringVar(value="Uncategorized: 0")
-
         ttk.Label(counts_frame, textvariable=self.total_count_var).pack(side="left", padx=(0, 15))
         ttk.Label(counts_frame, textvariable=self.categorized_count_var).pack(side="left", padx=(0, 15))
         ttk.Label(counts_frame, textvariable=self.uncategorized_count_var).pack(side="left")
 
-        # Enhanced multi-selection with visual feedback
+        # Bindings
         self.tree.bind("<<TreeviewSelect>>", self.on_selection_change)
-
-        # Add keyboard shortcuts for enhanced selection
         self.tree.bind("<Control-a>", lambda _: self.select_all_transactions())
         self.tree.bind("<Delete>", lambda _: self.delete_selected_transactions())
 
-        # Context menu (created once in create_widgets, not per selection change)
+        # Context menu
         self.context_menu = tk.Menu(self, tearoff=0)
         self.context_menu.add_command(label="Edit Transaction", command=self.edit_transaction)
         self.context_menu.add_command(label="Split Transaction", command=self.split_transaction)
@@ -1187,33 +1084,25 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.context_menu.add_separator()
         self.context_menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
 
-        # Bind right-click to show context menu (cross-platform)
         self.tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
         self.tree.bind("<Button-2>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
         self.tree.bind("<Control-Button-1>", self.show_context_menu)
 
-        # Double-click for inline editing
         self.tree.bind("<Double-1>", self.start_inline_edit)
         self.tree.bind("<Return>", self.start_inline_edit)
         self.tree.bind("<Down>", self._on_tree_down_arrow)
 
-        # Split detail hover popup
         self.tree.bind("<Motion>", self._on_tree_motion)
         self.tree.bind("<Leave>", lambda e: self._hide_split_popup())
 
-        # Configure selection styling
         self.tree.tag_configure("selected_highlight", background="#e6f2ff", foreground="#000000")
 
-        # Variables for inline editing
+        # Inline editing state
         self.editing_item = None
         self.editing_column = None
         self.edit_widget = None
         self._continuous_categorization_mode = False
         self._scroll_bindings_active = False
-
-        # Status bar (status_var initialized in __init__)
-        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
-        status_bar.pack(fill="x", pady=(5, 0))
 
     def sort_column(self, column):
         """Sort the treeview by the specified column with visual feedback"""
