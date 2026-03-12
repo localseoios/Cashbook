@@ -9,6 +9,12 @@
 - **Automatic fallback** — gracefully falls back to text display if PyMuPDF is not installed
 - **Mousewheel scrolling** — smooth scrolling on all platforms (macOS, Windows, Linux)
 
+### Dead Code Cleanup (~1,600 lines removed)
+- **Removed `model/data_visualization.py`** (394 lines) — never imported, replaced by `utils/visualization.py`
+- **Removed `utils/export_handlers.py`** (626 lines) — never imported, replaced by in-class PDF/Excel export
+- **Removed `utils/enhanced_export_handlers.py`** — wrapper for above, also never imported
+- **Removed `model/reports/async_generator.py`** (295 lines) — exported in `__init__.py` but never called; reports generate synchronously
+
 ### Report Fixes
 - **Transfers excluded from P&L/GST** — inter-account transfers no longer inflate income/expense totals in Profit & Loss, GST Return, or Trial Balance reports
 - **Zero-rated GST classification** — categories with explicit `gst_percentage=0` correctly classified as zero-rated; NULL gst_percentage treated as exempt
