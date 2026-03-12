@@ -53,8 +53,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         try:
             from model.currency_manager import currency_service
             currency_service.clear_cache()
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug(f"Currency cache clear skipped: {e}")
 
         self.currency_symbol = self.get_company_currency_symbol()
         self.currency_code = self.get_company_currency_code()
@@ -146,23 +146,26 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         try:
             from utils.currency_utils import get_currency_symbol
             return get_currency_symbol(self.company_db_path)
-        except Exception:
-            return "$"  # Fallback to NZD symbol
+        except Exception as e:
+            logger.debug(f"Currency symbol fallback: {e}")
+            return "$"
 
     def get_company_currency_code(self):
-        """Get currency code for this company"""
+        """Get currency code for company"""
         try:
             from utils.currency_utils import get_currency_code
             return get_currency_code(self.company_db_path)
-        except Exception:
-            return "NZD"  # Fallback to NZD
+        except Exception as e:
+            logger.debug(f"Currency code fallback: {e}")
+            return "NZD"
 
     def format_currency(self, amount, show_symbol=True):
         """Format amount with company currency"""
         try:
             from utils.currency_utils import format_currency
             return format_currency(amount, self.company_db_path, show_symbol)
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Currency format fallback: {e}")
             # Fallback formatting
             if show_symbol:
                 return f"{self.currency_symbol}{amount:,.2f}"
@@ -1199,6 +1202,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.editing_column = None
         self.edit_widget = None
         self._continuous_categorization_mode = False
+        self._scroll_bindings_active = False
 
         # Status bar (status_var initialized in __init__)
         status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
@@ -1474,8 +1478,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 all_cats = self.category_model.get_all_categories()
                 for cat in all_cats:
                     gst_cache[cat['id']] = cat.get('gst_percentage', 0.0)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning(f"Failed to build GST cache: {e}")
 
             # Track categorization stats
             categorized_count = 0
@@ -2221,10 +2225,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.edit_widget.bind("<Up>", self._on_category_arrow)
             self.edit_widget.bind("<Down>", self._on_category_arrow)
 
-            # Bind scroll events to cancel editing
-            self.tree.bind("<MouseWheel>", self._on_tree_scroll_cancel_edit)
-            self.tree.bind("<Button-4>", self._on_tree_scroll_cancel_edit)  # Linux scroll up
-            self.tree.bind("<Button-5>", self._on_tree_scroll_cancel_edit)  # Linux scroll down
+            # Bind scroll events to cancel editing (only once per edit session)
+            if not self._scroll_bindings_active:
+                self.tree.bind("<MouseWheel>", self._on_tree_scroll_cancel_edit)
+                self.tree.bind("<Button-4>", self._on_tree_scroll_cancel_edit)
+                self.tree.bind("<Button-5>", self._on_tree_scroll_cancel_edit)
+                self._scroll_bindings_active = True
 
             # Focus the entry for typing
             self.edit_widget.focus_set()
@@ -2465,13 +2471,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self._continuous_categorization_mode = False
 
             # Unbind scroll events from tree first
-            if hasattr(self, 'tree') and self.tree is not None:
+            if self._scroll_bindings_active and hasattr(self, 'tree') and self.tree is not None:
                 try:
                     self.tree.unbind("<MouseWheel>")
                     self.tree.unbind("<Button-4>")
                     self.tree.unbind("<Button-5>")
                 except Exception:
-                    pass
+                    logger.debug("Failed to unbind scroll events")
+                self._scroll_bindings_active = False
 
             # Clean up edit widget
             if self.edit_widget is not None:
