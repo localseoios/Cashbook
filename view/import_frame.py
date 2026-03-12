@@ -1917,81 +1917,11 @@ class ImportFrame(ResponsiveFrame):
         even after the import frame is destroyed (common in exe builds).
         """
         try:
-            from utils.background_worker import run_in_background
+            import threading
             from model.smart_categorization_manager import get_smart_categorization_manager
 
             log.info(f"Starting background categorization scan for {len(transaction_ids)} transactions...")
             manager = get_smart_categorization_manager(db_path)
-
-            def scan_task():
-                groups, stats = manager.scan_for_similar_groups(transaction_ids)
-                return (groups, stats)
-
-            def on_scan_complete(result):
-                try:
-                    groups, stats = result
-                    total_similar = stats.get('total_transactions_in_groups', 0)
-                    group_count = stats.get('groups_found', 0)
-
-                    log.info(f"Background scan complete: {group_count} groups, {total_similar} transactions")
-
-                    if group_count > 0 and total_similar > 0:
-                        # Show prompt with retry — tkinter is not thread-safe,
-                        # so even though BackgroundWorker schedules via after(),
-                        # the UI may still be mid-update when this fires
-                        def _show_prompt(retries=3):
-                            try:
-                                if not main_app.winfo_exists():
-                                    log.warning("Main app destroyed before categorization prompt")
-                                    return
-                                response = messagebox.askyesno(
-                                    "Smart Categorization",
-                                    f"Found {total_similar} similar transactions in {group_count} group(s)!\n\n"
-                                    f"Would you like to categorize them now?\n\n"
-                                    f"This will help you quickly organize transactions with similar patterns.",
-                                    parent=main_app)
-
-                                if response:
-                                    _open_categorization(groups)
-                                else:
-                                    log.info("User declined smart categorization")
-                            except Exception as e:
-                                if retries > 0:
-                                    log.warning(f"Messagebox TclError ({e}), retrying in 500ms...")
-                                    remaining = retries - 1
-                                    main_app.after(500, lambda: _show_prompt(remaining))
-                                else:
-                                    log.error(f"Messagebox failed after retries: {e}")
-                                    # Last resort: skip prompt and open categorization directly
-                                    try:
-                                        _open_categorization(groups)
-                                    except Exception:
-                                        pass
-
-                        # Extra safety delay ensures any pending UI updates complete
-                        main_app.after(200, _show_prompt)
-                    else:
-                        log.info("No similar transaction groups found")
-
-                except Exception as e:
-                    log.error(f"Error in scan complete callback: {e}")
-                    import traceback
-                    traceback.print_exc()
-
-            def on_scan_error(error):
-                log.error(f"Error during background categorization scan: {error}")
-                import traceback
-                traceback.print_exc()
-                def _show_error():
-                    try:
-                        if main_app.winfo_exists():
-                            messagebox.showerror(
-                                "Categorization Error",
-                                f"Background similarity scan failed:\n\n{str(error)[:200]}",
-                                parent=main_app)
-                    except Exception:
-                        pass
-                main_app.after(300, _show_error)
 
             def _open_categorization(groups):
                 """Open smart categorization frame using captured references."""
@@ -2006,7 +1936,6 @@ class ImportFrame(ResponsiveFrame):
                         company_key = f"company_{company_name}"
                         if company_key in main_app.screens:
                             main_app.show_screen(company_key)
-                            # Refresh transactions in company frame
                             company_frame = main_app.screens.get(company_key)
                             if company_frame and hasattr(company_frame, 'load_transactions'):
                                 try:
@@ -2031,11 +1960,71 @@ class ImportFrame(ResponsiveFrame):
                     import traceback
                     traceback.print_exc()
 
-            run_in_background(
-                task=scan_task,
-                on_success=on_scan_complete,
-                on_error=on_scan_error,
-                name="similarity_scan_after_import")
+            def _show_prompt(groups, total_similar, group_count, retries=3):
+                """Show categorization prompt on main thread."""
+                try:
+                    if not main_app.winfo_exists():
+                        log.warning("Main app destroyed before categorization prompt")
+                        return
+                    response = messagebox.askyesno(
+                        "Smart Categorization",
+                        f"Found {total_similar} similar transactions in {group_count} group(s)!\n\n"
+                        f"Would you like to categorize them now?\n\n"
+                        f"This will help you quickly organize transactions with similar patterns.",
+                        parent=main_app)
+
+                    if response:
+                        _open_categorization(groups)
+                    else:
+                        log.info("User declined smart categorization")
+                except Exception as e:
+                    if retries > 0:
+                        log.warning(f"Messagebox failed ({e}), retrying in 500ms...")
+                        remaining = retries - 1
+                        main_app.after(500, lambda: _show_prompt(groups, total_similar, group_count, remaining))
+                    else:
+                        log.error(f"Messagebox failed after retries: {e}")
+                        try:
+                            _open_categorization(groups)
+                        except Exception:
+                            pass
+
+            def _scan_thread():
+                """Run scan in background thread, dispatch result to main thread."""
+                try:
+                    groups, stats = manager.scan_for_similar_groups(transaction_ids)
+                    total_similar = stats.get('total_transactions_in_groups', 0)
+                    group_count = stats.get('groups_found', 0)
+
+                    log.info(f"Background scan complete: {group_count} groups, {total_similar} transactions")
+
+                    if group_count > 0 and total_similar > 0:
+                        # Schedule UI prompt on main thread using main_app.after()
+                        # This bypasses BackgroundWorker's _schedule_callback which
+                        # can silently fail in PyInstaller exe builds
+                        main_app.after(300, lambda: _show_prompt(groups, total_similar, group_count))
+                    else:
+                        log.info("No similar transaction groups found")
+                except Exception as e:
+                    log.error(f"Error during background categorization scan: {e}")
+                    import traceback
+                    traceback.print_exc()
+                    def _show_error():
+                        try:
+                            if main_app.winfo_exists():
+                                messagebox.showerror(
+                                    "Categorization Error",
+                                    f"Background similarity scan failed:\n\n{str(e)[:200]}",
+                                    parent=main_app)
+                        except Exception:
+                            pass
+                    main_app.after(300, _show_error)
+
+            thread = threading.Thread(
+                target=_scan_thread,
+                name="SmartCatScan",
+                daemon=True)
+            thread.start()
 
         except Exception as e:
             log.error(f"Error triggering background categorization: {e}")
