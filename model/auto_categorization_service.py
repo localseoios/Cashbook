@@ -2,7 +2,7 @@ import logging
 import threading
 import time
 from typing import Dict, List, Optional, Callable
-from model.similarity_engine_optimized import OptimizedSimilarityEngine
+from model.similarity_engine import OptimizedSimilarityEngine
 from model.rules_engine import RulesEngine
 from model.category import Category
 from utils.db_utils import get_db_connection

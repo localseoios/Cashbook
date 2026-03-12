@@ -9,7 +9,7 @@ from typing import Dict, List, Optional, Callable, Tuple
 from collections import defaultdict
 
 from utils.db_utils import get_db_connection
-from model.similarity_engine_optimized import OptimizedSimilarityEngine
+from model.similarity_engine import OptimizedSimilarityEngine
 from model.rules_engine import RulesEngine
 from utils.performance_logger import logger as perf_logger
 

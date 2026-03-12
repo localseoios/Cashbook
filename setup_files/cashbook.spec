@@ -297,7 +297,6 @@ a = Analysis(
         'utils.chart_performance_optimizer',
         'utils.threaded_chart_generator',
         'utils.background_worker',
-        'model.similarity_engine_optimized',
         'model.smart_categorization_manager',
         'view.components.notification_system',
     ],

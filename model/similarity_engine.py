@@ -177,33 +177,6 @@ class SimilarityDetectionEngine:
 
         return 0.0  # No match — descriptions are different
 
-    def _calculate_meaningful_word_similarity(self, text1: str, text2: str) -> float:
-        """Calculate similarity based on meaningful words, not just any text"""
-
-        # Extract meaningful words (3+ characters, not common words)
-        stop_words = {'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'ltd', 'inc', 'co'}
-
-        words1 = set(word for word in re.findall(r'\b\w{3,}\b', text1.lower()) if word not in stop_words)
-        words2 = set(word for word in re.findall(r'\b\w{3,}\b', text2.lower()) if word not in stop_words)
-
-        if not words1 or not words2:
-            return 0.0
-
-        # Calculate Jaccard similarity
-        intersection = len(words1.intersection(words2))
-        union = len(words1.union(words2))
-
-        if union == 0:
-            return 0.0
-
-        jaccard_score = intersection / union
-
-        # Require at least one meaningful word in common
-        if intersection == 0:
-            return 0.0
-
-        return jaccard_score
-
     def group_similar_transactions(self, transactions: List[Dict]) -> Dict[str, List[Dict]]:
         """
         Group transactions by similarity.
@@ -319,7 +292,6 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
     def __init__(self, db_path):
         super().__init__(db_path)
         self.description_cache = {}  # Cache cleaned descriptions
-        self.pattern_cache = {}  # Cache common patterns
 
     @log_performance("similarity_engine")
     def find_similar_transactions_optimized(self, target_transaction: Dict,
