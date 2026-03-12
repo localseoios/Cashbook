@@ -324,15 +324,53 @@ class ReportsMainFrame(ttk.Frame):
         self.info_label.pack(anchor="w")
 
     def _create_report_display(self, parent):
-        """Create report display area"""
+        """Create report display area with PDF preview and text fallback"""
         display_frame = ttk.Labelframe(parent, text="Report Output", padding=10)
         display_frame.grid(row=2, column=0, sticky="nsew")
 
         display_frame.columnconfigure(0, weight=1)
         display_frame.rowconfigure(0, weight=1)
 
-        text_frame = ttk.Frame(display_frame)
-        text_frame.grid(row=0, column=0, sticky="nsew")
+        # Container for both display modes (PDF canvas + text fallback)
+        self._display_container = ttk.Frame(display_frame)
+        self._display_container.grid(row=0, column=0, sticky="nsew")
+        self._display_container.columnconfigure(0, weight=1)
+        self._display_container.rowconfigure(0, weight=1)
+
+        # --- PDF Preview Canvas (primary display) ---
+        self._pdf_frame = ttk.Frame(self._display_container)
+        self._pdf_frame.grid(row=0, column=0, sticky="nsew")
+        self._pdf_frame.columnconfigure(0, weight=1)
+        self._pdf_frame.rowconfigure(0, weight=1)
+
+        self._pdf_canvas = tk.Canvas(self._pdf_frame, bg="#e0e0e0", highlightthickness=0)
+        self._pdf_canvas.grid(row=0, column=0, sticky="nsew")
+
+        pdf_v_scroll = ttk.Scrollbar(self._pdf_frame, orient="vertical",
+                                      command=self._pdf_canvas.yview)
+        pdf_v_scroll.grid(row=0, column=1, sticky="ns")
+        self._pdf_canvas.configure(yscrollcommand=pdf_v_scroll.set)
+
+        # Mousewheel scrolling
+        self._pdf_canvas.bind("<MouseWheel>",
+                              lambda e: self._pdf_canvas.yview_scroll(-1 * (e.delta // 120), "units"))
+        self._pdf_canvas.bind("<Button-4>",
+                              lambda e: self._pdf_canvas.yview_scroll(-3, "units"))
+        self._pdf_canvas.bind("<Button-5>",
+                              lambda e: self._pdf_canvas.yview_scroll(3, "units"))
+
+        # Track page images to prevent garbage collection
+        self._pdf_page_images = []
+        self._pdf_available = False
+        try:
+            import fitz  # PyMuPDF
+            self._pdf_available = True
+        except ImportError:
+            pass
+
+        # --- Text Fallback (hidden by default when PDF is available) ---
+        text_frame = ttk.Frame(self._display_container)
+        self._text_frame = text_frame
 
         text_frame.columnconfigure(0, weight=1)
         text_frame.rowconfigure(0, weight=1)
@@ -350,6 +388,11 @@ class ReportsMainFrame(ttk.Frame):
 
         self.report_text.configure(yscrollcommand=v_scroll.set, xscrollcommand=h_scroll.set)
         self._configure_text_tags()
+
+        # Show PDF frame by default if available, text otherwise
+        if not self._pdf_available:
+            self._pdf_frame.grid_remove()
+            self._text_frame.grid(row=0, column=0, sticky="nsew")
 
     def _configure_text_tags(self):
         """Configure text styling tags"""
@@ -714,16 +757,29 @@ class ReportsMainFrame(ttk.Frame):
         return date_from.strftime('%Y-%m-%d'), date_to.strftime('%Y-%m-%d')
 
     def _display_report(self, results: dict):
-        """Display formatted report"""
-        self.report_text.configure(state="normal")
-        self.report_text.delete("1.0", "end")
-
+        """Display formatted report — PDF preview if available, text fallback otherwise"""
         if not results:
+            self._show_text_fallback()
+            self.report_text.configure(state="normal")
+            self.report_text.delete("1.0", "end")
             self.report_text.insert("end", "No data available for the selected period.")
             self.report_text.configure(state="disabled")
             self.info_label.configure(text="No transactions found for the selected date range.",
                                       foreground=self.colors['warning'])
             return
+
+        # Try PDF preview first (industry standard — identical to export)
+        if self._pdf_available:
+            try:
+                if self._render_pdf_preview(results):
+                    return  # PDF preview successful
+            except Exception as e:
+                log.warning(f"PDF preview failed, falling back to text: {e}")
+
+        # Fallback to text display
+        self._show_text_fallback()
+        self.report_text.configure(state="normal")
+        self.report_text.delete("1.0", "end")
 
         formatters = {
             'gst_return': self._format_gst_return,
@@ -739,6 +795,143 @@ class ReportsMainFrame(ttk.Frame):
         formatter(results)
 
         self.report_text.configure(state="disabled")
+
+    def _show_pdf_preview(self):
+        """Switch display to PDF preview mode"""
+        self._text_frame.grid_remove()
+        self._pdf_frame.grid(row=0, column=0, sticky="nsew")
+
+    def _show_text_fallback(self):
+        """Switch display to text fallback mode"""
+        self._pdf_frame.grid_remove()
+        self._text_frame.grid(row=0, column=0, sticky="nsew")
+
+    def _render_pdf_preview(self, results: dict) -> bool:
+        """Generate PDF in memory and render as image preview in the canvas.
+
+        Returns True on success, False if fallback should be used.
+        """
+        import io
+        import fitz  # PyMuPDF
+        from PIL import Image, ImageTk
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.units import mm
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.enums import TA_LEFT
+
+        # Generate PDF to memory buffer
+        pdf_buffer = io.BytesIO()
+
+        doc = SimpleDocTemplate(
+            pdf_buffer,
+            pagesize=A4,
+            leftMargin=15 * mm,
+            rightMargin=15 * mm,
+            topMargin=15 * mm,
+            bottomMargin=20 * mm
+        )
+
+        elements = []
+        styles = getSampleStyleSheet()
+
+        title_style = ParagraphStyle(
+            'CustomTitle', parent=styles['Heading1'],
+            fontSize=14, spaceAfter=6, alignment=TA_LEFT
+        )
+        header_style = ParagraphStyle(
+            'CustomHeader', parent=styles['Normal'],
+            fontSize=10, spaceAfter=3
+        )
+
+        # Route to the same PDF builders used for export
+        builders = {
+            'profit_loss': self._build_pdf_profit_loss,
+            'gst_return': self._build_pdf_gst_return,
+            'trial_balance': self._build_pdf_trial_balance,
+            'detailed': self._build_pdf_detailed,
+            'audit_trail': self._build_pdf_audit_trail,
+            'chart_of_accounts': self._build_pdf_chart_of_accounts,
+            'cash_flow': self._build_pdf_cash_flow,
+        }
+
+        builder = builders.get(self.current_report_id)
+        if not builder:
+            return False
+
+        elements = builder(results, elements, title_style, header_style, styles)
+
+        NumberedCanvas = self._create_numbered_canvas()
+        doc.build(elements, canvasmaker=NumberedCanvas)
+
+        # Render PDF pages to images
+        pdf_buffer.seek(0)
+        pdf_doc = fitz.open(stream=pdf_buffer.read(), filetype="pdf")
+
+        self._pdf_page_images.clear()
+        self._pdf_canvas.delete("all")
+
+        # Calculate scale to fit canvas width (DPI-aware)
+        canvas_width = self._pdf_canvas.winfo_width()
+        if canvas_width < 100:
+            canvas_width = 700  # Default before layout
+
+        # Render at 1.5x for crisp display
+        zoom = 1.5
+        mat = fitz.Matrix(zoom, zoom)
+
+        y_offset = 10  # Top padding
+        page_gap = 15  # Gap between pages
+
+        for page_num in range(len(pdf_doc)):
+            page = pdf_doc[page_num]
+            pix = page.get_pixmap(matrix=mat)
+
+            # Convert to PIL Image then to PhotoImage
+            img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+
+            # Scale to fit canvas width with padding
+            target_width = max(canvas_width - 40, 400)
+            if img.width > target_width:
+                ratio = target_width / img.width
+                new_height = int(img.height * ratio)
+                img = img.resize((target_width, new_height), Image.LANCZOS)
+
+            photo = ImageTk.PhotoImage(img)
+            self._pdf_page_images.append(photo)
+
+            # Center the image on canvas
+            x_center = max(canvas_width // 2, img.width // 2 + 20)
+
+            # Draw page shadow (subtle drop shadow effect)
+            self._pdf_canvas.create_rectangle(
+                x_center - img.width // 2 + 3, y_offset + 3,
+                x_center + img.width // 2 + 3, y_offset + img.height + 3,
+                fill="#cccccc", outline=""
+            )
+
+            # Draw white page background
+            self._pdf_canvas.create_rectangle(
+                x_center - img.width // 2, y_offset,
+                x_center + img.width // 2, y_offset + img.height,
+                fill="white", outline="#999999"
+            )
+
+            # Place page image
+            self._pdf_canvas.create_image(x_center, y_offset, anchor="n", image=photo)
+
+            y_offset += img.height + page_gap
+
+        pdf_doc.close()
+        pdf_buffer.close()
+
+        # Set scroll region
+        self._pdf_canvas.configure(scrollregion=(0, 0, canvas_width, y_offset + 20))
+
+        # Show PDF frame
+        self._show_pdf_preview()
+        return True
 
     def _format_date(self, date_str: str) -> str:
         """Format date from YYYY-MM-DD to admin-configured display format"""
