@@ -455,23 +455,42 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
         groups = defaultdict(list)
         processed = set()
         total_comparisons = 0
-        max_comparisons = len(transactions) * 100  # Limit total comparisons
 
-        # OPTIMIZATION 1: Pre-sort by description length for better grouping
-        sorted_transactions = sorted(
-            enumerate(transactions),
-            key=lambda x: len(str(x[1].get('description', '')))
-        )
+        # OPTIMIZATION 1: Hash-based pre-grouping for exact description matches (O(n))
+        # This catches the most common case without any SequenceMatcher calls
+        desc_groups = defaultdict(list)
+        for i, transaction in enumerate(transactions):
+            desc_clean = self._clean_text(str(transaction.get('description', '')))
+            desc_groups[desc_clean].append((i, transaction))
 
-        for idx, (i, transaction) in enumerate(sorted_transactions):
+        # Process exact-match groups first
+        for desc_key, members in desc_groups.items():
+            if len(members) >= 2:
+                group_key = f"group_{len(groups)}"
+                group = []
+                for i, transaction in members:
+                    if i not in processed:
+                        group.append(transaction)
+                        processed.add(i)
+                        if len(group) >= max_group_size:
+                            break
+                if len(group) >= 2:
+                    groups[group_key] = group
+
+        # OPTIMIZATION 2: Near-match grouping for remaining unprocessed transactions
+        remaining = [(i, t) for i, t in enumerate(transactions) if i not in processed]
+        max_comparisons = len(remaining) * 100
+
+        # Sort remaining by description length for better windowing
+        remaining.sort(key=lambda x: len(str(x[1].get('description', ''))))
+
+        for idx, (i, transaction) in enumerate(remaining):
             if i in processed:
                 continue
 
-            # Progress callback
             if progress_callback and idx % 10 == 0:
-                progress_callback(idx, len(transactions))
+                progress_callback(len(processed) + idx, len(transactions))
 
-            # Create new group
             group_key = f"group_{len(groups)}"
             group = [transaction]
             processed.add(i)
@@ -479,48 +498,37 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
             target_desc = str(transaction.get('description', '')).strip()
             target_amount = float(transaction.get('amount', 0))
 
-            # OPTIMIZATION 2: Only compare with next N transactions, not all
-            comparison_window = min(100, len(sorted_transactions) - idx - 1)
+            comparison_window = min(100, len(remaining) - idx - 1)
 
             for offset in range(1, comparison_window + 1):
                 if total_comparisons >= max_comparisons:
-                    perf_logger.import_logger.warning(
-                        f"Reached max comparisons limit ({max_comparisons})"
-                    )
                     break
 
                 j_idx = idx + offset
-                if j_idx >= len(sorted_transactions):
+                if j_idx >= len(remaining):
                     break
 
-                j, other_transaction = sorted_transactions[j_idx]
+                j, other_transaction = remaining[j_idx]
                 if j in processed:
                     continue
 
-                # Quick check: description length difference
                 other_desc = str(other_transaction.get('description', '')).strip()
                 if abs(len(target_desc) - len(other_desc)) > 50:
                     continue
 
-                # Calculate similarity
                 similarity = self._calculate_similarity(
                     target_desc, "", target_amount,
-                    other_desc,
-                    "",
+                    other_desc, "",
                     float(other_transaction.get('amount', 0))
                 )
-
                 total_comparisons += 1
 
                 if similarity >= self.similarity_threshold:
                     group.append(other_transaction)
                     processed.add(j)
-
-                    # Limit group size
                     if len(group) >= max_group_size:
                         break
 
-            # Only add groups with 2+ transactions
             if len(group) >= 2:
                 groups[group_key] = group
 

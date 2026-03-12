@@ -340,18 +340,23 @@ class AutoCategorizationService:
                     if keywords:
                         # Use the most significant keyword
                         main_keyword = keywords[0]
-                        rule_name = f"Auto-Rule: {main_keyword}"
-                        rule_id = self.rules_engine.add_rule(
-                            name=rule_name,
-                            pattern=main_keyword,
-                            category_id=category_id,
-                            is_regex=False,
-                            is_case_sensitive=False,
-                            priority=5  # Medium priority for description-based rules
-                        )
-                        if rule_id:
-                            rules_created.append(rule_id)
-                            logger.info(f"Created description-based rule: '{main_keyword}' -> category {category_id}")
+
+                        # Check for existing exact or covering rule before creating
+                        if not self._rule_exists(main_keyword):
+                            rule_name = f"Auto-Rule: {main_keyword}"
+                            rule_id = self.rules_engine.add_rule(
+                                name=rule_name,
+                                pattern=main_keyword,
+                                category_id=category_id,
+                                is_regex=False,
+                                is_case_sensitive=False,
+                                priority=5  # Medium priority for description-based rules
+                            )
+                            if rule_id:
+                                rules_created.append(rule_id)
+                                logger.info(f"Created description-based rule: '{main_keyword}' -> category {category_id}")
+                        else:
+                            logger.info(f"Rule already exists for pattern: '{main_keyword}'")
                 except Exception as e:
                     logger.error(f"Failed to create description-based rule: {e}")
 

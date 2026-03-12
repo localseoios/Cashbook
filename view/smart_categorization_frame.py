@@ -362,8 +362,11 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             if not item_data:
                 return
 
-            # Create context menu
-            context_menu = tk.Menu(self, tearoff=0)
+            # Destroy previous context menu if it exists
+            if hasattr(self, '_context_menu') and self._context_menu:
+                self._context_menu.destroy()
+            self._context_menu = tk.Menu(self, tearoff=0)
+            context_menu = self._context_menu
 
             if item_data['is_representative']:
                 context_menu.add_command(
@@ -462,6 +465,9 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             return
 
         category_id = self.category_map.get(category_name)
+        if not category_id:
+            messagebox.showerror("Error", "Invalid category selected.")
+            return
 
         # Apply to all remaining groups
         while self.current_group_index < len(self.groups):
@@ -482,16 +488,37 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
     def create_categorization_rule(self, group, category_id):
         """Create auto-categorization rule from group pattern"""
         try:
+            from model.rules_engine import RulesEngine
+            rules_engine = RulesEngine(self.db_path)
+
             # Extract pattern from representative transaction
-            description = group.representative.get('description', '')
+            description = group.representative.get('description', '').strip()
+            if not description:
+                return
 
-            # Simple pattern: use first 20 characters or first word
-            pattern = description[:20].strip() if len(description) > 20 else description.strip()
+            # Use the full description as pattern for exact matching
+            # Trim to 50 chars max for readability
+            pattern = description[:50].strip() if len(description) > 50 else description
 
-            # Create rule using transaction manager
-            # Note: You may need to add this method to TransactionManager or use a RuleManager
-            logger.info(f"Creating rule: '{pattern}' -> Category {category_id}")
-            # TODO: Implement rule creation
+            rule_name = f"Auto: {pattern[:30]}"
+
+            # Check if a similar rule already exists
+            existing_rules = rules_engine.get_all_rules()
+            pattern_lower = pattern.lower()
+            for rule in existing_rules:
+                if rule['pattern'].lower() == pattern_lower:
+                    logger.info(f"Rule already exists for pattern: '{pattern}'")
+                    return
+
+            rules_engine.add_rule(
+                name=rule_name,
+                pattern=pattern,
+                category_id=category_id,
+                is_regex=False,
+                is_case_sensitive=False,
+                priority=5
+            )
+            logger.info(f"Created rule: '{pattern}' -> Category {category_id}")
 
         except Exception as e:
             logger.error(f"Error creating rule: {e}")

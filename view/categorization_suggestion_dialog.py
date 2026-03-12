@@ -3,7 +3,7 @@ Smart Categorization Dialog - Redesigned for better UX
 Clean, efficient, and user-friendly interface for transaction categorization
 """
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 import logging
@@ -905,8 +905,12 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             CategorizationSuggestionDialog._instance = None
             CategorizationSuggestionDialog._dialog = None
 
+            # Reset initialized flag so a new instance can be properly created
+            if hasattr(self, '_initialized'):
+                del self._initialized
+
             # Destroy dialog
-            if self.dialog and self.dialog.winfo_exists():
+            if hasattr(self, 'dialog') and self.dialog and self.dialog.winfo_exists():
                 self.dialog.destroy()
         except Exception as e:
             logger.error(f"Error during dialog cleanup: {e}")
