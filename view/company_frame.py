@@ -66,6 +66,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Debounce timer for search
         self._search_after_id = None
 
+        # Track all pending after() callbacks for safe cancellation
+        self._pending_after_ids = []
+
         # Initialize status variable early to prevent errors
         self.status_var = tk.StringVar(value="Ready")
 
@@ -97,6 +100,46 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Setup responsive behavior for window resize
         self.bind("<Configure>", self.on_window_resize)
+
+    def _safe_after(self, ms, callback, *args):
+        """Schedule an after() callback and track it for safe cancellation."""
+        after_id = self.after(ms, self._run_tracked_callback, callback, *args)
+        self._pending_after_ids.append(after_id)
+        return after_id
+
+    def _run_tracked_callback(self, callback, *args):
+        """Execute a tracked callback if the widget still exists."""
+        try:
+            if self.winfo_exists():
+                callback(*args)
+        except Exception as e:
+            logger.debug(f"After callback skipped: {e}")
+
+    def _cancel_all_pending(self):
+        """Cancel all pending after() callbacks."""
+        for after_id in self._pending_after_ids:
+            try:
+                self.after_cancel(after_id)
+            except Exception:
+                pass
+        self._pending_after_ids.clear()
+        if self._search_after_id is not None:
+            try:
+                self.after_cancel(self._search_after_id)
+            except Exception:
+                pass
+            self._search_after_id = None
+        if self._split_popup_after_id is not None:
+            try:
+                self.after_cancel(self._split_popup_after_id)
+            except Exception:
+                pass
+            self._split_popup_after_id = None
+
+    def destroy(self):
+        """Clean up all pending callbacks before destroying the frame."""
+        self._cancel_all_pending()
+        super().destroy()
 
     def get_company_currency_symbol(self):
         """Get currency symbol for this company"""
@@ -2033,7 +2076,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return
 
         # Get transaction ID (now in column 0 after removing checkbox)
-        transaction_id = self.tree.item(selected[0], "values")[0]
+        values = self.tree.item(selected[0], "values")
+        if not values:
+            return
+        transaction_id = values[self.COL['id']]
 
         # Get transaction details
         transaction = None
@@ -2386,7 +2432,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.cancel_inline_edit()
             # Schedule advance to next uncategorized after cleanup
             if should_advance and current_item:
-                self.after(80, lambda: self._advance_to_next_uncategorized(current_item))
+                self._safe_after(80, lambda: self._advance_to_next_uncategorized(current_item))
 
     def clear_category_cache(self):
         """Clear cached categories when they are updated"""
@@ -2707,7 +2753,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self._continuous_categorization_mode = True
 
                 # Trigger category edit after UI updates
-                self.after(50, lambda: self._trigger_category_edit(next_item))
+                self._safe_after(50, lambda: self._trigger_category_edit(next_item))
             else:
                 self._continuous_categorization_mode = False
                 self.status_var.set("No more uncategorized transactions")
@@ -2808,7 +2854,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self.tree.selection_set(next_item)
                 self.tree.see(next_item)
                 self.tree.focus(next_item)
-                self.after(50, lambda: self._trigger_category_edit(next_item))
+                self._safe_after(50, lambda: self._trigger_category_edit(next_item))
             else:
                 self._continuous_categorization_mode = False
                 self.status_var.set("All transactions categorized!")
@@ -2937,7 +2983,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                                 )
 
                                 # Refresh transaction list to show updated categories
-                                self.after(500, self.load_transactions)
+                                self._safe_after(500, self.load_transactions)
 
                 # Run similarity check in background
                 run_in_background(
@@ -2964,7 +3010,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     )
 
                     # Refresh transaction list
-                    self.after(500, self.load_transactions)
+                    self._safe_after(500, self.load_transactions)
 
         except Exception as e:
             logger.error(f"Error in _check_and_apply_to_similar: {e}")
@@ -3088,7 +3134,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                         message=f"{removed_count} transaction(s) removed from '{category_name}'",
                         style="info"
                     )
-                    self.after(500, self.load_transactions)
+                    self._safe_after(500, self.load_transactions)
 
                 except Exception as e:
                     logger.error(f"Error removing transactions: {e}")
@@ -3424,7 +3470,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return
 
         # Get transaction ID (now in column 0 after removing checkbox)
-        transaction_id = self.tree.item(selected[0], "values")[0]
+        values = self.tree.item(selected[0], "values")
+        if not values:
+            return
+        transaction_id = values[self.COL['id']]
 
         # Get transaction details
         transaction = None
@@ -3673,7 +3722,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return
 
         # Get transaction ID and description (ID now in column 0, description in column 4)
-        transaction_id = self.tree.item(selected[0], "values")[0]
+        values = self.tree.item(selected[0], "values")
+        if not values:
+            return
+        transaction_id = values[self.COL['id']]
         description = self.tree.item(selected[0], "values")[4]
 
         # Confirm deletion
@@ -4034,7 +4086,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return
 
         # Get transaction ID (now in column 0 after removing checkbox)
-        transaction_id = self.tree.item(selected[0], "values")[0]
+        values = self.tree.item(selected[0], "values")
+        if not values:
+            return
+        transaction_id = values[self.COL['id']]
 
         try:
             # Mark as reconciled
@@ -4058,7 +4113,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return
 
         # Get transaction ID (now in column 0 after removing checkbox)
-        transaction_id = self.tree.item(selected[0], "values")[0]
+        values = self.tree.item(selected[0], "values")
+        if not values:
+            return
+        transaction_id = values[self.COL['id']]
 
         try:
             # Mark as unreconciled
