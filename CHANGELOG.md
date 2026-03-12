@@ -2,6 +2,13 @@
 
 ## March 12, 2026 - Version 3.55.0 - Report Audit Fixes & Company Frame Overhaul
 
+### PDF Preview (In-App Report Display)
+- **In-app reports now render as PDF preview** — identical to exported PDF, eliminating the poorly-aligned text output
+- **PyMuPDF rendering** — generates PDF in memory and displays as high-resolution page images in a scrollable canvas
+- **Document-like appearance** — white page backgrounds with subtle drop shadows on a neutral grey canvas
+- **Automatic fallback** — gracefully falls back to text display if PyMuPDF is not installed
+- **Mousewheel scrolling** — smooth scrolling on all platforms (macOS, Windows, Linux)
+
 ### Report Fixes
 - **Transfers excluded from P&L/GST** — inter-account transfers no longer inflate income/expense totals in Profit & Loss, GST Return, or Trial Balance reports
 - **Zero-rated GST classification** — categories with explicit `gst_percentage=0` correctly classified as zero-rated; NULL gst_percentage treated as exempt
