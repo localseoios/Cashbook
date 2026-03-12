@@ -1570,12 +1570,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                             income_amount = self.format_currency(total_income) if total_income > 0 else ""
                             expense_amount = self.format_currency(total_expense) if total_expense > 0 else ""
 
-                            # Undo the pre-applied balance change from above, apply net impact
+                            # Undo the pre-applied balance change, apply correct net impact
+                            # Regardless of original type, revert it and apply split reality
                             net_impact = total_income - total_expense
                             if is_income_transaction:
-                                running_balance = running_balance - amount + net_impact
+                                running_balance -= amount  # undo +amount
                             elif is_expense_transaction:
-                                running_balance = running_balance + amount + net_impact
+                                running_balance += amount  # undo -amount
+                            running_balance += net_impact
 
                             # Update balance with corrected amount
                             balance = self.format_currency(running_balance)
@@ -2085,18 +2087,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return
         transaction_id = values[self.COL['id']]
 
-        # Get transaction details
-        transaction = None
+        # Get transaction details via direct DB lookup
         try:
-            # Get transactions from manager
-            transactions = self.transaction_manager.get_transactions()
-
-            # Find the selected transaction
-            for t in transactions:
-                if str(t['id']) == str(transaction_id):
-                    transaction = t
-                    break
-
+            transaction = self.transaction_manager.get_transaction(int(transaction_id))
             if not transaction:
                 messagebox.showerror("Error", f"Transaction with ID {transaction_id} not found")
                 return
@@ -2562,7 +2555,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         row_id = self.tree.identify_row(event.y)
         if not row_id:
             self._hide_split_popup()
+            self._last_hover_row = None
             return
+
+        # Skip processing if still on the same row (60fps optimization)
+        if row_id == getattr(self, '_last_hover_row', None):
+            return
+        self._last_hover_row = row_id
 
         tags = self.tree.item(row_id, "tags")
         is_split = any("_split" in str(t) for t in tags)
@@ -3482,18 +3481,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return
         transaction_id = values[self.COL['id']]
 
-        # Get transaction details
-        transaction = None
+        # Get transaction details via direct DB lookup
         try:
-            # Get transactions from manager
-            transactions = self.transaction_manager.get_transactions()
-
-            # Find the selected transaction
-            for t in transactions:
-                if str(t['id']) == str(transaction_id):
-                    transaction = t
-                    break
-
+            transaction = self.transaction_manager.get_transaction(int(transaction_id))
             if not transaction:
                 messagebox.showerror("Error", f"Transaction with ID {transaction_id} not found")
                 return
