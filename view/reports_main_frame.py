@@ -1118,27 +1118,28 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "\n")
 
         # Configure tabs for detailed table
-        self.report_text.configure(tabs=('80', '300', '360', '420', '490', '560'))
+        self.report_text.configure(tabs=('80', '220', '360', '420', '490', '560', '640'))
 
         # Column headers for detailed report
-        self.report_text.insert("end", "-" * 75 + "\n", "separator")
+        self.report_text.insert("end", "-" * 85 + "\n", "separator")
         self.report_text.insert(
             "end",
-            "Date\tDetails\tGST\tIncome GST\tExpense GST\tZero Rated\n",
+            "Date\tDetails\tCategory\tGST\tIncome GST\tExpense GST\tZero Rated\n",
             "column_header"
         )
         self.report_text.insert(
             "end",
-            "\t\tRate\t(Box 8)\t(Box 12)\tInc (Box 6)\n",
+            "\t\t\tRate\t(Box 8)\t(Box 12)\tInc (Box 6)\n",
             "column_header"
         )
-        self.report_text.insert("end", "-" * 75 + "\n", "separator")
+        self.report_text.insert("end", "-" * 85 + "\n", "separator")
 
         # Transaction details
         detailed = results.get('detailed_report', [])
         for row in detailed:
             date_str = self._format_date(row.get('date', ''))
-            details = (row.get('details', '') or '')[:40]
+            details = (row.get('details', '') or '')[:30]
+            category = (row.get('category', '') or 'Uncategorized')[:20]
             gst_rate = row.get('gst_rate', '15%')
             income_gst = row.get('income_gst', 0)
             expense_gst = row.get('expense_gst', 0)
@@ -1150,13 +1151,13 @@ class ReportsMainFrame(ttk.Frame):
 
             self.report_text.insert(
                 "end",
-                f"{date_str}\t{details}\t{gst_rate}\t{inc_str}\t{exp_str}"
+                f"{date_str}\t{details}\t{category}\t{gst_rate}\t{inc_str}\t{exp_str}"
                 f"\t{zero_str}\n",
                 "data"
             )
 
         # Totals row
-        self.report_text.insert("end", "-" * 75 + "\n", "separator")
+        self.report_text.insert("end", "-" * 85 + "\n", "separator")
         totals = results.get('detailed_totals', {})
         t_income = totals.get('income_gst', b8)
         t_expense = totals.get('expense_gst', b12)
@@ -1164,7 +1165,7 @@ class ReportsMainFrame(ttk.Frame):
 
         self.report_text.insert(
             "end",
-            f"Totals\t\t\t{t_income:,.2f}\t{t_expense:,.2f}\t{t_zero:,.2f}\n",
+            f"Totals\t\t\t\t{t_income:,.2f}\t{t_expense:,.2f}\t{t_zero:,.2f}\n",
             "total"
         )
         self.report_text.insert("end", "=" * 75 + "\n", "separator")
@@ -2484,14 +2485,15 @@ class ReportsMainFrame(ttk.Frame):
 
         # Transaction detail table
         detail_data = [
-            ['Date', 'Details', 'GST\nRate', 'Income GST\n(Box 8)',
+            ['Date', 'Details', 'Category', 'GST\nRate', 'Income GST\n(Box 8)',
              'Expense GST\n(Box 12)', 'Zero Rated\nInc (Box 6)'],
         ]
 
         detailed = results.get('detailed_report', [])
         for row in detailed:
             date_str = self._format_date(row.get('date', ''))
-            details = (row.get('details', '') or '')[:35]
+            details = (row.get('details', '') or '')[:30]
+            category = (row.get('category', '') or 'Uncategorized')[:20]
             gst_rate = row.get('gst_rate', '15%')
             income_gst = row.get('income_gst', 0)
             expense_gst = row.get('expense_gst', 0)
@@ -2500,6 +2502,7 @@ class ReportsMainFrame(ttk.Frame):
             detail_data.append([
                 date_str,
                 details,
+                category,
                 gst_rate,
                 f"${income_gst:,.2f}" if income_gst else "",
                 f"${expense_gst:,.2f}" if expense_gst else "",
@@ -2513,19 +2516,19 @@ class ReportsMainFrame(ttk.Frame):
         t_zero = totals.get('zero_rated', b6)
 
         detail_data.append([
-            'Totals', '', '',
+            'Totals', '', '', '',
             f"${t_income:,.2f}",
             f"${t_expense:,.2f}",
             f"${t_zero:,.2f}",
         ])
 
-        detail_table = Table(detail_data, colWidths=[65, 150, 40, 75, 75, 75])
+        detail_table = Table(detail_data, colWidths=[55, 120, 85, 35, 70, 70, 70])
         detail_style = [
             ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
             ('FONTNAME', (0, 1), (-1, -2), 'Helvetica'),
             ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (-1, -1), 8),
-            ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
+            ('ALIGN', (3, 0), (-1, -1), 'RIGHT'),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.9, 0.9, 0.9)),
             ('BACKGROUND', (0, -1), (-1, -1), colors.Color(0.95, 0.95, 0.95)),

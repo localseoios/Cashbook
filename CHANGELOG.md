@@ -1,5 +1,48 @@
 # Cashbook Application Update Log
 
+## March 12, 2026 - Version 3.55.0 - Report Audit Fixes & Company Frame Overhaul
+
+### Report Fixes
+- **Transfers excluded from P&L/GST** — inter-account transfers no longer inflate income/expense totals in Profit & Loss, GST Return, or Trial Balance reports
+- **Zero-rated GST classification** — categories with explicit `gst_percentage=0` correctly classified as zero-rated; NULL gst_percentage treated as exempt
+- **Trial Balance NULL category type** — `COALESCE(c.type, 'other')` prevents NULL category types from being excluded
+- **PDF audit trail GST totals** — grand totals now show net GST (collected - claimed) instead of sum
+- **Chart of Accounts split detection** — uses LEFT JOIN instead of string-based `(SPLIT)` matching
+- **Decimal rounding consistency** — GSTCalculator uses `Decimal ROUND_HALF_UP` matching SQL view calculations
+- **Cash Flow report fixed** — corrected `ORDER BY t.date` to `ORDER BY v.date` (was referencing wrong alias causing OperationalError)
+- **GST Return detailed report** — added Category column to both text and PDF output for better transaction identification
+- **Account ID falsy checks** — replaced `if account_id:` with `if account_id is not None:` across all reports (account_id=0 was being ignored)
+
+### Company Frame Performance & Reliability
+- **COL column index map** — replaced 20+ magic numbers with `COL` class-level dict for column references
+- **Cached model instances** — removed 13 duplicate `Account(db_path)` instantiations per frame
+- **DB-based split detection** — replaced fragile `(SPLIT)` string matching with `get_all_split_parent_ids()` DB lookup
+- **N+1 query elimination** — batch-loads all split parent IDs and details in two queries instead of per-row
+- **Sort uses tree.move()** — column sort reorders items in-place instead of delete/re-insert (eliminates 3 full tree traversals)
+- **Filter query caching** — SQL results cached by filter key; search/category/status changes reuse cached data without re-querying
+- **Search short-circuit** — replaced large string concatenation with `any()` short-circuit across fields
+- **Split details cache bounded** — capped at 200 entries with eviction to prevent unbounded memory growth
+- **5000-row display limit** — prevents TreeView freeze on large datasets with truncation indicator
+- **Opening balance in filtered views** — calculates correct opening balance via SQL SUM for date-filtered views
+- **WAL journal mode** — enabled WAL mode for concurrent reader/writer support across multiple windows
+- **Background task race guard** — all background callbacks guarded with `winfo_exists()` check
+- **Safe callback tracking** — `_safe_after()` and `_cancel_all_pending()` prevent callbacks firing after frame destroyed
+- **Date parsing locale-aware** — uses admin SettingsManager date format as primary parser to resolve dd/mm vs mm/dd ambiguity
+- **Category cache freshness** — invalidated on `load_transactions()` for cross-window consistency
+- **Dead code removed** — removed unused `_on_category_selected()` and `add_column_separators()` methods
+- **Targeted uncategorized scan** — SQL `SELECT id FROM transactions WHERE category_id IS NULL LIMIT 100` replaces full table load
+- **Direct transaction lookup** — replaced linear search through all transactions with `get_transaction(id)` direct DB call
+- **create_widgets() decomposed** — split 500-line monolith into `_create_header()`, `_create_summary_cards()`, `_create_toolbar()`, `_create_search_and_filter()`, `_create_transaction_tree()`
+- **Error helper** — `_show_error()` shows user-friendly messages while logging full stack traces
+- **Scroll binding leak fix** — `_scroll_bindings_active` flag prevents accumulating event handlers on each inline edit
+- **Motion event debounce** — `_last_hover_row` cache prevents redundant hover popup processing
+
+### Split Transaction Display
+- **"- Split -" in category column** — split transactions show clean "- Split -" label instead of listing all categories; actual categories visible in the split dialog
+
+### Testing
+- 172 tests passing, 0 failures
+
 ## March 11, 2026 - Version 3.54.0 - Split Transaction Overhaul & UX Improvements
 
 ### Smart Categorization (Post-Import)
