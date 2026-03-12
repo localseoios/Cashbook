@@ -141,6 +141,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self._cancel_all_pending()
         super().destroy()
 
+    def _show_error(self, title, user_message, exception=None):
+        """Show user-friendly error and log technical details."""
+        if exception:
+            logger.error(f"{user_message}: {exception}", exc_info=True)
+        messagebox.showerror(title, user_message)
+
     def get_company_currency_symbol(self):
         """Get currency symbol for this company"""
         try:
@@ -2094,7 +2100,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 messagebox.showerror("Error", f"Transaction with ID {transaction_id} not found")
                 return
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to get transaction details: {str(e)}")
+            self._show_error("Error", "Failed to load transaction details.", e)
             return
 
         # Check if transaction is already split
@@ -2419,7 +2425,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             except Exception as e:
                 logger.error(f"Error updating transaction: {e}")
-                messagebox.showerror("Error", f"Failed to update transaction: {str(e)}")
+                self._show_error("Error", "Failed to update transaction.", e)
                 should_advance = False
 
         except Exception as e:
@@ -3488,7 +3494,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 messagebox.showerror("Error", f"Transaction with ID {transaction_id} not found")
                 return
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to get transaction details: {str(e)}")
+            self._show_error("Error", "Failed to load transaction details.", e)
             return
 
         try:
@@ -3742,7 +3748,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.status_var.set(f"Deleted transaction {transaction_id}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete transaction: {str(e)}")
+            self._show_error("Error", "Failed to delete transaction. Please try again.", e)
 
     def handle_ctrl_a(self):
         """Handle Ctrl+A - select all transactions if tree has focus, otherwise add transaction"""
@@ -3937,7 +3943,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The export functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror("Export Error", f"An error occurred during export:\n{str(e)}")
+            self._show_error("Export Error", "An error occurred during export. Please try again.", e)
 
     def cut_transaction(self):
         """Cut the selected transaction to clipboard"""
