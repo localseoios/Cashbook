@@ -236,13 +236,17 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
         result_label.pack(side="right")
     
     def load_rules(self):
-        """Load rules into the treeview with enhanced information"""
+        """Load rules into the treeview. Effectiveness calculated in single pass."""
         # Clear existing items
         for item in self.rules_tree.get_children():
             self.rules_tree.delete(item)
 
         try:
             rules = self.rules_engine.get_all_rules()
+
+            # Calculate effectiveness for ALL rules in a single pass
+            usage_counts = self._calculate_all_rule_effectiveness(rules)
+
             for rule in rules:
                 # Get category name
                 category_name = "Unknown"
@@ -254,8 +258,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                 # Determine rule type
                 rule_type = "Auto" if rule['name'].startswith('Auto:') else "Manual"
 
-                # Calculate effectiveness
-                effectiveness = self._calculate_rule_effectiveness(rule)
+                # Get pre-computed effectiveness
+                matches = usage_counts.get(rule['id'], 0)
+                effectiveness = f"{matches} matches" if matches > 0 else "0%"
 
                 status = "Active" if rule.get('is_active', 1) else "Inactive"
 
@@ -283,36 +288,30 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load rules: {str(e)}")
 
-    def _calculate_rule_effectiveness(self, rule):
-        """Calculate how effective a rule is based on usage"""
+    def _calculate_all_rule_effectiveness(self, rules):
+        """Calculate effectiveness for all rules in a single pass over transactions.
+        Returns dict of {rule_id: match_count}."""
+        usage = {rule['id']: 0 for rule in rules}
         try:
-            # Count transactions that match this rule
             transactions = self.transaction_manager.get_transactions()
-            matches = 0
-
             for transaction in transactions:
                 description = transaction.get('description', '')
-
-                # Test if this rule matches description
-                is_match = self.rules_engine.test_rule(
-                    pattern=rule['pattern'],
-                    description=description,
-                    is_regex=rule['is_regex'],
-                    is_case_sensitive=rule['is_case_sensitive']
-                )
-
-                if is_match:
-                    matches += 1
-
-            if matches == 0:
-                return "0%"
-            elif matches < 5:
-                return f"{matches} matches"
-            else:
-                return f"{matches} matches"
-
+                if not description:
+                    continue
+                for rule in rules:
+                    try:
+                        if self.rules_engine.test_rule(
+                            pattern=rule['pattern'],
+                            description=description,
+                            is_regex=rule['is_regex'],
+                            is_case_sensitive=rule['is_case_sensitive']
+                        ):
+                            usage[rule['id']] += 1
+                    except Exception:
+                        pass
         except Exception:
-            return "Unknown"
+            pass
+        return usage
     
     def load_categories(self):
         """Load categories into the combobox"""

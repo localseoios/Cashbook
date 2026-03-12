@@ -221,14 +221,17 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         self.context_menu.add_command(label="🗑️ Delete Rule", command=self.delete_selected_rule)
     
     def load_rules(self):
-        """Load rules with simplified display"""
+        """Load rules with simplified display. Usage counts calculated in single pass."""
         # Clear existing items
         for item in self.rules_tree.get_children():
             self.rules_tree.delete(item)
-        
+
         try:
             rules = self.rules_engine.get_all_rules()
-            
+
+            # Calculate usage for ALL rules in a single pass over transactions
+            usage_counts = self._calculate_all_rule_usage(rules)
+
             for rule in rules:
                 # Get category name
                 category_name = "Unknown"
@@ -236,29 +239,30 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
                     category = self.category_model.get_category(rule['category_id'])
                     if category:
                         category_name = category['name']
-                
+
                 # Determine rule type and status
                 rule_type = "🤖" if rule['name'].startswith('Auto:') else "👤"
                 status = "✅" if rule.get('is_active', 1) else "❌"
-                
-                # Calculate usage
-                matches = self._calculate_rule_usage(rule)
-                
+
+                # Get pre-computed usage
+                match_count = usage_counts.get(rule['id'], 0)
+                matches = f"{match_count} times" if match_count > 0 else "Not used"
+
                 # Simplify rule name for display
                 display_name = rule['name']
                 if display_name.startswith('Auto:'):
                     display_name = display_name[5:].strip()  # Remove "Auto:" prefix
-                
+
                 # Color coding
                 tags = [str(rule['id'])]
                 if rule['name'].startswith('Auto:'):
                     tags.append('auto_rule')
                 else:
                     tags.append('manual_rule')
-                
+
                 if not rule.get('is_active', 1):
                     tags.append('disabled_rule')
-                
+
                 self.rules_tree.insert("", "end", values=(
                     status,
                     rule_type,
@@ -267,42 +271,42 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
                     category_name,
                     matches
                 ), tags=tuple(tags))
-            
+
             # Configure visual styling
             self.rules_tree.tag_configure('auto_rule', background='#e8f5e8')
             self.rules_tree.tag_configure('manual_rule', background='#f0f8ff')
             self.rules_tree.tag_configure('disabled_rule', foreground='gray')
-            
+
             # Update statistics
             self.update_statistics()
-                
+
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load rules: {str(e)}")
-    
-    def _calculate_rule_usage(self, rule):
-        """Calculate how many transactions use this rule"""
+
+    def _calculate_all_rule_usage(self, rules):
+        """Calculate usage for all rules in a single pass over transactions.
+        Returns dict of {rule_id: match_count}."""
+        usage = {rule['id']: 0 for rule in rules}
         try:
             transactions = self.transaction_manager.get_transactions()
-            matches = 0
-            
             for transaction in transactions:
                 description = transaction.get('description', '')
-
-                # Test if this rule matches description
-                is_match = self.rules_engine.test_rule(
-                    pattern=rule['pattern'],
-                    description=description,
-                    is_regex=rule['is_regex'],
-                    is_case_sensitive=rule['is_case_sensitive']
-                )
-                
-                if is_match:
-                    matches += 1
-            
-            return f"{matches} times" if matches > 0 else "Not used"
-                
+                if not description:
+                    continue
+                for rule in rules:
+                    try:
+                        if self.rules_engine.test_rule(
+                            pattern=rule['pattern'],
+                            description=description,
+                            is_regex=rule['is_regex'],
+                            is_case_sensitive=rule['is_case_sensitive']
+                        ):
+                            usage[rule['id']] += 1
+                    except Exception:
+                        pass
         except Exception:
-            return "Unknown"
+            pass
+        return usage
 
     def load_categories(self):
         """Load categories for dropdowns"""

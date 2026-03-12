@@ -53,6 +53,9 @@ class SimilarityDetectionEngine:
                 cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='categories'")
                 has_categories = cursor.fetchone() is not None
 
+                # Limit candidates to most recent 2000 to prevent memory issues
+                max_candidates = 2000
+
                 if has_categories:
                     if target_id:
                         cursor.execute("""
@@ -61,14 +64,16 @@ class SimilarityDetectionEngine:
                             LEFT JOIN categories c ON t.category_id = c.id
                             WHERE t.id != ?
                             ORDER BY t.date DESC
-                        """, (target_id,))
+                            LIMIT ?
+                        """, (target_id, max_candidates))
                     else:
                         cursor.execute("""
                             SELECT t.*, c.name as category_name
                             FROM transactions t
                             LEFT JOIN categories c ON t.category_id = c.id
                             ORDER BY t.date DESC
-                        """)
+                            LIMIT ?
+                        """, (max_candidates,))
                 else:
                     # Fallback for databases without categories table
                     if target_id:
@@ -77,13 +82,15 @@ class SimilarityDetectionEngine:
                             FROM transactions t
                             WHERE t.id != ?
                             ORDER BY t.date DESC
-                        """, (target_id,))
+                            LIMIT ?
+                        """, (target_id, max_candidates))
                     else:
                         cursor.execute("""
                             SELECT t.*, NULL as category_name
                             FROM transactions t
                             ORDER BY t.date DESC
-                        """)
+                            LIMIT ?
+                        """, (max_candidates,))
 
                 all_transactions = [dict(row) for row in cursor.fetchall()]
 

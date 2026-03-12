@@ -104,16 +104,12 @@ class AutoCategorizationService:
             return
 
         try:
-            # Get all transactions
-            transactions = []
-            for idx, tid in enumerate(transaction_ids):
-                transaction_data = self._get_transaction_by_id(tid)
-                if transaction_data and not transaction_data.get('category_id'):
-                    transactions.append(transaction_data)
+            # Batch-fetch all transactions in a single query instead of N+1
+            transactions = self._get_transactions_by_ids(transaction_ids)
+            transactions = [t for t in transactions if not t.get('category_id')]
 
-                # Report progress during data loading (first 20% of work)
-                if progress_callback and idx % 10 == 0:
-                    progress_callback(idx, len(transaction_ids) * 5)  # Loading is ~20% of total work
+            if progress_callback:
+                progress_callback(len(transaction_ids), len(transaction_ids) * 5)
 
             if not transactions:
                 return
@@ -177,15 +173,17 @@ class AutoCategorizationService:
         except Exception as e:
             logger.error(f"Error in batch auto-categorization: {str(e)}")
     
-    def _apply_existing_rules(self, transaction_data: Dict) -> Optional[int]:
-        """Apply existing rules to a transaction"""
+    def _apply_existing_rules(self, transaction_data: Dict, cached_rules=None) -> Optional[int]:
+        """Apply existing rules to a transaction.
+        Pass cached_rules for batch operations to avoid re-fetching per transaction."""
         try:
             transaction_type = str(transaction_data.get('type', ''))
             description = str(transaction_data.get('description', ''))
             amount = transaction_data.get('amount', 0)
-            
-            return self.rules_engine.apply_rules(transaction_type, description, amount)
-            
+
+            return self.rules_engine.apply_rules(transaction_type, description, amount,
+                                                  cached_rules=cached_rules)
+
         except Exception:
             return None
     
@@ -231,7 +229,8 @@ class AutoCategorizationService:
                 target_id = target_transaction.get('id')
                 if target_id:
                     self._update_transaction_category(target_id, category_id)
-                    self._create_auto_rule(target_transaction, category_id)
+                    # Pass similar_transactions to avoid redundant full-table scan
+                    self._create_auto_rule(target_transaction, category_id, similar_transactions)
                 return
         
         # Trigger suggestion dialog for user input
@@ -384,16 +383,19 @@ class AutoCategorizationService:
         except Exception:
             return []
 
-    def _create_auto_rule(self, transaction_data: Dict, category_id: int):
-        """Create an intelligent automatic rule based on transaction data"""
+    def _create_auto_rule(self, transaction_data: Dict, category_id: int,
+                          similar_transactions: List[Dict] = None):
+        """Create an intelligent automatic rule based on transaction data.
+        Accepts pre-computed similar_transactions to avoid redundant full-table scan."""
         try:
             description = str(transaction_data.get('description', '')).strip()
             transaction_type = str(transaction_data.get('type', '')).strip()
 
-            # Get similar transactions to analyze patterns
-            similar_transactions = self.similarity_engine.find_similar_transactions(
-                transaction_data, limit=10
-            )
+            # Use pre-computed similar transactions if available, otherwise fetch
+            if similar_transactions is None:
+                similar_transactions = self.similarity_engine.find_similar_transactions(
+                    transaction_data, limit=10
+                )
 
             # Add the target transaction to the analysis
             all_transactions = [transaction_data] + similar_transactions
@@ -640,6 +642,29 @@ class AutoCategorizationService:
         except Exception as e:
             logger.error(f"Error creating custom rule: {str(e)}")
     
+    def _get_transactions_by_ids(self, transaction_ids: List[int]) -> List[Dict]:
+        """Batch-fetch transactions by IDs in a single query"""
+        if not transaction_ids:
+            return []
+        try:
+            results = []
+            # Process in chunks of 500 to avoid SQLite variable limit
+            chunk_size = 500
+            for i in range(0, len(transaction_ids), chunk_size):
+                chunk = transaction_ids[i:i + chunk_size]
+                placeholders = ','.join('?' * len(chunk))
+                with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                    cursor.execute(f"""
+                        SELECT t.*, c.name as category_name
+                        FROM transactions t
+                        LEFT JOIN categories c ON t.category_id = c.id
+                        WHERE t.id IN ({placeholders})
+                    """, chunk)
+                    results.extend(dict(row) for row in cursor.fetchall())
+            return results
+        except Exception:
+            return []
+
     def _get_transaction_by_id(self, transaction_id: int) -> Optional[Dict]:
         """Get transaction data by ID"""
         try:

@@ -136,11 +136,12 @@ class RulesEngine:
             except sqlite3.Error as e:
                 raise DatabaseError(f"Error getting rules: {str(e)}")
 
-    def apply_rules(self, transaction_type, description="", amount=None):
+    def apply_rules(self, transaction_type, description="", amount=None, cached_rules=None):
         """Apply rules to a transaction — matches on description only.
-        Only active rules are considered."""
+        Only active rules are considered.
+        Pass cached_rules for batch operations to avoid re-fetching per transaction."""
         try:
-            rules = self.get_all_rules()
+            rules = cached_rules if cached_rules is not None else self.get_all_rules()
 
             for rule in rules:
                 # Skip inactive rules
