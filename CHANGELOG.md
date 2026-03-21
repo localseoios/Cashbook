@@ -11,8 +11,13 @@
 - **SQLite LIMIT 2000** — prevents memory exhaustion on large transaction tables during similarity scans (`similarity_engine.py`)
 - **Dead code removal** — removed unused `_calculate_meaningful_word_similarity()`, `pattern_cache`, and `similarity_engine_optimized.py` re-export wrapper
 
+#### New: Silent Auto-Categorization
+- **Exact-match auto-categorization** — after import, transactions whose descriptions exactly match already-categorized transactions are automatically assigned the same category without user interaction (`smart_categorization_manager.py`)
+- **Summary notification** — if all groups are auto-categorized, shows info message with count; if some remain, the prompt includes how many were auto-categorized
+
 #### Bug Fixes
-- **Fixed: categorization dialog TclError crash** — `messagebox.askyesno()` could fire while UI was mid-update; now scheduled with `after(200ms)` delay, retry logic (3 attempts), and fallback to open categorization directly (`import_frame.py`)
+- **Fixed: categorization frame not opening in exe** — replaced `main_app.after()` from background thread with queue-polling pattern for bulletproof thread-to-UI communication; errors now shown via messagebox instead of being silently logged (`import_frame.py`)
+- **Fixed: emoji crash in exe** — removed Unicode emoji characters from SmartCategorizationFrame labels that could cause TclError on Windows tkinter in PyInstaller builds (`smart_categorization_frame.py`)
 - **Fixed: background worker thread-safety** — `_schedule_callback` changed from `after_idle` to `after(100ms)` with explicit tk root reference; removed dangerous fallback that called callbacks directly from worker threads (`background_worker.py`, `main.py`)
 - **Fixed: stale service on company switch** — `ServiceManager.initialize()` now recreates `AutoCategorizationService` when `db_path` changes (`service_manager.py`)
 - **Fixed: singleton cleanup** — `CategorizationSuggestionDialog._cleanup_and_close()` deletes `_initialized` attribute to prevent stale state
@@ -26,6 +31,10 @@
 - **Fixed: context menu leak** — smart categorization frame destroys previous context menu before creating new one (`smart_categorization_frame.py`)
 - **Fixed: null category guard** — `apply_all_remaining()` skips groups with no selected category instead of crashing (`smart_categorization_frame.py`)
 - **Fixed: rule creation from groups** — smart categorization frame creates import rules from representative transaction descriptions (`smart_categorization_frame.py`)
+
+### Transaction Table UX
+- **Right-click preserves multi-selection** — right-clicking on an already-selected row keeps the full selection intact, matching Excel/VS Code behavior (`context_menu_mixin.py`)
+- **Context-aware right-click menu** — single-select shows edit/split/cut/copy/delete; multi-select shows bulk delete with count, merge, deselect all (`company_frame.py`)
 
 ### PDF Preview (In-App Report Display)
 - **In-app reports now render as PDF preview** — identical to exported PDF, eliminating the poorly-aligned text output

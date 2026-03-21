@@ -203,6 +203,71 @@ class SmartCategorizationManager:
             perf_logger.log_error(e, context="SmartCategorizationManager.scan_for_similar_groups")
             return ([], {'error': str(e)})
 
+    def auto_categorize_exact_matches(self, groups: List[SimilarityGroup]) -> Tuple[List[SimilarityGroup], int]:
+        """Auto-categorize groups whose description exactly matches already-categorized transactions.
+
+        Looks up all categorized transactions in the database and builds a
+        description->category_id map. For each group, if the representative
+        description matches exactly (case-insensitive, trimmed), the entire
+        group is silently assigned that category.
+
+        Args:
+            groups: List of SimilarityGroup objects from scan_for_similar_groups
+
+        Returns:
+            Tuple of (remaining groups that need manual review, count of auto-categorized transactions)
+        """
+        if not groups:
+            return ([], 0)
+
+        try:
+            # Build lookup: cleaned_description -> category_id from existing categorized transactions
+            desc_to_category = {}
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute("""
+                    SELECT LOWER(TRIM(description)) as desc_clean, category_id
+                    FROM transactions
+                    WHERE category_id IS NOT NULL AND category_id != 1
+                      AND description IS NOT NULL AND TRIM(description) != ''
+                    GROUP BY desc_clean, category_id
+                """)
+                for row in cursor.fetchall():
+                    desc_to_category[row['desc_clean']] = row['category_id']
+
+            if not desc_to_category:
+                perf_logger.import_logger.info("No categorized transactions found for auto-matching")
+                return (groups, 0)
+
+            remaining = []
+            auto_count = 0
+
+            for group in groups:
+                rep_desc = group.representative.get('description', '').strip().lower()
+                matched_category = desc_to_category.get(rep_desc)
+
+                if matched_category:
+                    # Auto-apply category to all transactions in this group
+                    transaction_ids = group.get_transaction_ids()
+                    updated = self._bulk_update_categories(transaction_ids, matched_category)
+                    auto_count += updated
+                    group.status = 'categorized'
+                    group.category_id = matched_category
+                    perf_logger.import_logger.info(
+                        f"Auto-categorized {updated} transactions: '{rep_desc[:40]}' -> category {matched_category}"
+                    )
+                else:
+                    remaining.append(group)
+
+            perf_logger.import_logger.info(
+                f"Auto-categorization: {auto_count} transactions categorized, "
+                f"{len(remaining)} groups remaining for manual review"
+            )
+            return (remaining, auto_count)
+
+        except Exception as e:
+            perf_logger.log_error(e, context="auto_categorize_exact_matches")
+            return (groups, 0)
+
     def find_similar_to_transaction(self, transaction_id: int) -> Optional[SimilarityGroup]:
         """
         Find if a transaction belongs to a similarity group.

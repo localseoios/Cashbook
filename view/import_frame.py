@@ -1915,13 +1915,22 @@ class ImportFrame(ResponsiveFrame):
         All references (main_app, db_path, etc.) are captured by the caller
         while the import frame is still alive so the callbacks work correctly
         even after the import frame is destroyed (common in exe builds).
+
+        Uses queue-polling for thread-safe UI communication — the background
+        thread puts results into a queue, and a main-thread polling loop
+        reads them. This avoids all tkinter threading issues across platforms.
         """
+        import threading
+        import queue as queue_mod
+
         try:
-            import threading
             from model.smart_categorization_manager import get_smart_categorization_manager
 
             log.info(f"Starting background categorization scan for {len(transaction_ids)} transactions...")
             manager = get_smart_categorization_manager(db_path)
+            result_queue = queue_mod.Queue()
+
+            # -- Main-thread handlers (called from _poll_result) --
 
             def _open_categorization(groups):
                 """Open smart categorization frame using captured references."""
@@ -1944,6 +1953,7 @@ class ImportFrame(ResponsiveFrame):
                                 except Exception:
                                     pass
 
+                    log.info(f"Creating SmartCategorizationFrame with {len(groups)} groups...")
                     categorization_frame = SmartCategorizationFrame(
                         parent=main_app,
                         groups=groups,
@@ -1951,24 +1961,38 @@ class ImportFrame(ResponsiveFrame):
                         company_name=company_name,
                         close_callback=_return_to_company,
                         refresh_callback=refresh_callback)
+
                     main_app.add_screen(categorization_key, categorization_frame)
                     main_app.show_screen(categorization_key)
+                    log.info("Smart categorization frame opened successfully")
 
-                    log.info(f"Smart categorization frame opened with {len(groups)} groups")
                 except Exception as e:
+                    # Show error visibly — in exe builds log.error goes nowhere
                     log.error(f"Error opening categorization frame: {e}")
                     import traceback
-                    traceback.print_exc()
+                    log.error(traceback.format_exc())
+                    try:
+                        messagebox.showerror(
+                            "Smart Categorization Error",
+                            f"Failed to open categorization screen:\n\n{str(e)[:300]}",
+                            parent=main_app)
+                    except Exception:
+                        pass
 
-            def _show_prompt(groups, total_similar, group_count, retries=3):
+            def _show_prompt(groups, total_similar, group_count, auto_count=0):
                 """Show categorization prompt on main thread."""
                 try:
                     if not main_app.winfo_exists():
                         log.warning("Main app destroyed before categorization prompt")
                         return
+
+                    auto_msg = ""
+                    if auto_count > 0:
+                        auto_msg = f"\n\n{auto_count} transactions were auto-categorized based on existing patterns."
+
                     response = messagebox.askyesno(
                         "Smart Categorization",
-                        f"Found {total_similar} similar transactions in {group_count} group(s)!\n\n"
+                        f"Found {total_similar} similar transactions in {group_count} group(s)!{auto_msg}\n\n"
                         f"Would you like to categorize them now?\n\n"
                         f"This will help you quickly organize transactions with similar patterns.",
                         parent=main_app)
@@ -1978,19 +2002,53 @@ class ImportFrame(ResponsiveFrame):
                     else:
                         log.info("User declined smart categorization")
                 except Exception as e:
-                    if retries > 0:
-                        log.warning(f"Messagebox failed ({e}), retrying in 500ms...")
-                        remaining = retries - 1
-                        main_app.after(500, lambda: _show_prompt(groups, total_similar, group_count, remaining))
-                    else:
-                        log.error(f"Messagebox failed after retries: {e}")
-                        try:
-                            _open_categorization(groups)
-                        except Exception:
-                            pass
+                    log.error(f"Prompt failed: {e}")
+                    # Try opening directly if messagebox fails
+                    try:
+                        _open_categorization(groups)
+                    except Exception:
+                        pass
+
+            def _poll_result():
+                """Poll the result queue from the main thread."""
+                try:
+                    msg = result_queue.get_nowait()
+                except queue_mod.Empty:
+                    # Keep polling if main app still exists
+                    if main_app.winfo_exists():
+                        main_app.after(200, _poll_result)
+                    return
+
+                msg_type = msg[0]
+                if msg_type == 'prompt':
+                    _, groups, total_similar, group_count, auto_count = msg
+                    _show_prompt(groups, total_similar, group_count, auto_count)
+                elif msg_type == 'auto_only':
+                    _, auto_count = msg
+                    try:
+                        if main_app.winfo_exists():
+                            messagebox.showinfo(
+                                "Smart Categorization",
+                                f"{auto_count} transactions were auto-categorized based on existing patterns.",
+                                parent=main_app)
+                            if refresh_callback:
+                                refresh_callback()
+                    except Exception:
+                        pass
+                elif msg_type == 'error':
+                    try:
+                        if main_app.winfo_exists():
+                            messagebox.showerror(
+                                "Categorization Error",
+                                f"Background similarity scan failed:\n\n{msg[1][:200]}",
+                                parent=main_app)
+                    except Exception:
+                        pass
+
+            # -- Background thread --
 
             def _scan_thread():
-                """Run scan in background thread, dispatch result to main thread."""
+                """Run scan in background thread, put results into queue."""
                 try:
                     groups, stats = manager.scan_for_similar_groups(transaction_ids)
                     total_similar = stats.get('total_transactions_in_groups', 0)
@@ -1998,27 +2056,28 @@ class ImportFrame(ResponsiveFrame):
 
                     log.info(f"Background scan complete: {group_count} groups, {total_similar} transactions")
 
+                    # Auto-categorize exact description matches silently
+                    auto_count = 0
+                    if group_count > 0:
+                        groups, auto_count = manager.auto_categorize_exact_matches(groups)
+                        group_count = len(groups)
+                        total_similar = sum(g.get_total_count() for g in groups)
+
                     if group_count > 0 and total_similar > 0:
-                        # Schedule UI prompt on main thread using main_app.after()
-                        # This bypasses BackgroundWorker's _schedule_callback which
-                        # can silently fail in PyInstaller exe builds
-                        main_app.after(300, lambda: _show_prompt(groups, total_similar, group_count))
+                        result_queue.put(('prompt', groups, total_similar, group_count, auto_count))
+                    elif auto_count > 0:
+                        result_queue.put(('auto_only', auto_count))
                     else:
                         log.info("No similar transaction groups found")
+
                 except Exception as e:
                     log.error(f"Error during background categorization scan: {e}")
                     import traceback
                     traceback.print_exc()
-                    def _show_error():
-                        try:
-                            if main_app.winfo_exists():
-                                messagebox.showerror(
-                                    "Categorization Error",
-                                    f"Background similarity scan failed:\n\n{str(e)[:200]}",
-                                    parent=main_app)
-                        except Exception:
-                            pass
-                    main_app.after(300, _show_error)
+                    result_queue.put(('error', str(e)))
+
+            # Start polling on main thread FIRST, then launch background scan
+            main_app.after(200, _poll_result)
 
             thread = threading.Thread(
                 target=_scan_thread,

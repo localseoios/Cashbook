@@ -53,14 +53,14 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         ttk.Label(
             header_frame,
-            text="🎯 Smart Categorization",
+            text="Smart Categorization",
             font=("TkDefaultFont", 20, "bold")
         ).pack(side="left")
 
         # Close button
         ttk.Button(
             header_frame,
-            text="✕ Close",
+            text="Close",
             command=self.close_frame,
             style="danger.TButton"
         ).pack(side="right")
@@ -170,7 +170,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         ttk.Button(
             button_frame,
-            text="✓ Apply & Next",
+            text="Apply & Next",
             command=self.apply_and_next,
             style="success.TButton",
             width=20
@@ -178,7 +178,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         ttk.Button(
             button_frame,
-            text="→ Skip Group",
+            text="Skip Group",
             command=self.skip_group,
             style="secondary.TButton",
             width=20
@@ -186,7 +186,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         ttk.Button(
             button_frame,
-            text="✓ Apply All Remaining",
+            text="Apply All Remaining",
             command=self.apply_all_remaining,
             style="info.TButton",
             width=20
@@ -530,8 +530,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         messagebox.showinfo(
             "Smart Categorization Complete",
             f"Finished processing {total_processed} groups!\n\n"
-            f"✓ Applied: {self.applied_count} groups\n"
-            f"→ Skipped: {self.skipped_count} groups\n\n"
+            f"Applied: {self.applied_count} groups\n"
+            f"Skipped: {self.skipped_count} groups\n\n"
             "Transactions have been updated."
         )
 
