@@ -19,6 +19,16 @@
 #### Bug Fixes
 - **Fixed: categorization frame not opening in exe** — replaced `main_app.after()` from background thread with queue-polling pattern for bulletproof thread-to-UI communication; errors now shown via messagebox instead of being silently logged (`import_frame.py`)
 - **Fixed: emoji crash in exe** — removed Unicode emoji characters from SmartCategorizationFrame labels that could cause TclError on Windows tkinter in PyInstaller builds (`smart_categorization_frame.py`)
+- **Fixed: infinite polling leak** — `_poll_result` kept scheduling every 200ms forever when no similarity groups found; added `('done',)` sentinel to stop polling (`import_frame.py`)
+- **Fixed: emoji in error toast** — removed remaining emoji character from import failure toast message that could crash Windows exe (`import_frame.py`)
+- **Fixed: KeyError on missing transaction id** — `apply_and_next()` now uses `.get('id')` with None filtering instead of direct dict access (`smart_categorization_frame.py`)
+- **Fixed: float crash on non-numeric amount** — amount parsing in `load_current_group()` wrapped in try/except, defaults to 0.0 (`smart_categorization_frame.py`)
+- **Fixed: ambiguous auto-categorization SQL** — same description with multiple categories now picks the most frequently used one via `ROW_NUMBER() OVER (... ORDER BY COUNT(*) DESC)` (`smart_categorization_manager.py`)
+- **Fixed: apply_all_remaining ignoring removals** — uses `group.get_transaction_ids()` with None guard instead of direct dict key access (`smart_categorization_frame.py`)
+- **Fixed: stale widget in _on_escape** — added TclError guard for destroyed `_ac_popup` widget reference (`smart_categorization_frame.py`)
+- **Fixed: scroll position lost after auto-apply** — tree refresh now preserves scroll position, selection, and focus item (`company_frame.py`)
+- **Fixed: uncapped IN-clause** — `_bulk_update_categories` now chunks to 500-item batches to avoid SQLite variable limits (`smart_categorization_manager.py`)
+- **Fixed: context menu dismiss on Linux** — replaced `menu.post()` with `menu.tk_popup()` for cross-platform auto-dismiss (`context_menu_mixin.py`, `smart_categorization_frame.py`, `company_frame.py`)
 - **Fixed: background worker thread-safety** — `_schedule_callback` changed from `after_idle` to `after(100ms)` with explicit tk root reference; removed dangerous fallback that called callbacks directly from worker threads (`background_worker.py`, `main.py`)
 - **Fixed: stale service on company switch** — `ServiceManager.initialize()` now recreates `AutoCategorizationService` when `db_path` changes (`service_manager.py`)
 - **Fixed: singleton cleanup** — `CategorizationSuggestionDialog._cleanup_and_close()` deletes `_initialized` attribute to prevent stale state

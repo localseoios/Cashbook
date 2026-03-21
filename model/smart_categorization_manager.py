@@ -225,11 +225,15 @@ class SmartCategorizationManager:
             desc_to_category = {}
             with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
                 cursor.execute("""
-                    SELECT LOWER(TRIM(description)) as desc_clean, category_id
-                    FROM transactions
-                    WHERE category_id IS NOT NULL AND category_id != 1
-                      AND description IS NOT NULL AND TRIM(description) != ''
-                    GROUP BY desc_clean, category_id
+                    SELECT desc_clean, category_id FROM (
+                        SELECT LOWER(TRIM(description)) as desc_clean, category_id,
+                               COUNT(*) as cnt,
+                               ROW_NUMBER() OVER (PARTITION BY LOWER(TRIM(description)) ORDER BY COUNT(*) DESC) as rn
+                        FROM transactions
+                        WHERE category_id IS NOT NULL AND category_id != 1
+                          AND description IS NOT NULL AND TRIM(description) != ''
+                        GROUP BY desc_clean, category_id
+                    ) WHERE rn = 1
                 """)
                 for row in cursor.fetchall():
                     desc_to_category[row['desc_clean']] = row['category_id']
@@ -418,28 +422,27 @@ class SmartCategorizationManager:
             return []
 
     def _bulk_update_categories(self, transaction_ids: List[int], category_id: int) -> int:
-        """Bulk update transaction categories"""
+        """Bulk update transaction categories in chunks to avoid SQLite variable limits."""
         if not transaction_ids:
             return 0
 
+        CHUNK_SIZE = 500
+        total_count = 0
+
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                # Build placeholders
-                placeholders = ','.join('?' * len(transaction_ids))
-
-                query = f"""
-                    UPDATE transactions
-                    SET category_id = ?
-                    WHERE id IN ({placeholders})
-                """
-
-                params = [category_id] + transaction_ids
-                cursor.execute(query, params)
-                count = cursor.rowcount
+                for i in range(0, len(transaction_ids), CHUNK_SIZE):
+                    chunk = transaction_ids[i:i + CHUNK_SIZE]
+                    placeholders = ','.join('?' * len(chunk))
+                    cursor.execute(
+                        f"UPDATE transactions SET category_id = ? WHERE id IN ({placeholders})",
+                        [category_id] + chunk
+                    )
+                    total_count += cursor.rowcount
 
                 conn.commit()
 
-                return count
+            return total_count
 
         except Exception as e:
             perf_logger.log_error(e, context="_bulk_update_categories")

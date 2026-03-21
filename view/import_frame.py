@@ -1887,7 +1887,7 @@ class ImportFrame(ResponsiveFrame):
             if hasattr(self.parent, 'show_toast'):
                 error_summary = str(e)[:100]  # Truncate long errors
                 self.parent.show_toast(
-                    message=f"❌ Import failed: {error_summary}",
+                    message=f"Import failed: {error_summary}",
                     style="danger",
                     duration=7000,
                     add_to_panel=True
@@ -2044,6 +2044,8 @@ class ImportFrame(ResponsiveFrame):
                                 parent=main_app)
                     except Exception:
                         pass
+                # 'done' — no groups found, stop polling
+                # (any unrecognized type also stops polling naturally)
 
             # -- Background thread --
 
@@ -2069,6 +2071,7 @@ class ImportFrame(ResponsiveFrame):
                         result_queue.put(('auto_only', auto_count))
                     else:
                         log.info("No similar transaction groups found")
+                        result_queue.put(('done',))
 
                 except Exception as e:
                     log.error(f"Error during background categorization scan: {e}")

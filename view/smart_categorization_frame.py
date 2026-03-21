@@ -151,6 +151,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.category_combo.bind("<Up>", self._on_category_arrow)
         self.category_combo.bind("<Down>", self._on_category_arrow)
         self.category_combo.bind("<Return>", self._on_category_enter)
+        self.category_combo.bind("<Escape>", lambda e: self._on_escape())
 
         # Load grouped categories
         self.load_categories()
@@ -237,12 +238,22 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             text=f"Group {self.current_group_index + 1} of {len(self.groups)}"
         )
 
-        # Reset category selection for new group
+        # Reset category selection and autocomplete state for new group
         self.category_var.set("")
         self.hide_autocomplete()
+        # Reset internal autocomplete state so it doesn't interfere
+        self._ac_entry = None
+        self._ac_arrow_original = None
 
-        # Focus the combobox for immediate typing
-        self.after(100, lambda: self.category_combo.focus_set())
+        # Re-focus category entry — use after() to let tkinter finish layout
+        def _restore_focus():
+            try:
+                if self.winfo_exists() and self.category_combo.winfo_exists():
+                    self.category_combo.focus_set()
+                    self.category_combo.icursor("end")
+            except Exception:
+                pass
+        self.after(150, _restore_focus)
 
         # Clear transaction tree
         for item in self.transaction_tree.get_children():
@@ -255,7 +266,10 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         rep = group.representative
         transaction_type = self._determine_transaction_type(rep)
         # Format amount with padding for right-alignment (Treeview doesn't support cell alignment)
-        amount = float(rep.get('amount', 0))
+        try:
+            amount = float(rep.get('amount', 0))
+        except (ValueError, TypeError):
+            amount = 0.0
         amount_str = f"${amount:,.2f}".rjust(12)  # Right-pad to 12 characters
 
         item_id = self.transaction_tree.insert(
@@ -279,7 +293,10 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         for t in group.similar_transactions:
             transaction_type = self._determine_transaction_type(t)
             # Format amount with padding for right-alignment
-            amount = float(t.get('amount', 0))
+            try:
+                amount = float(t.get('amount', 0))
+            except (ValueError, TypeError):
+                amount = 0.0
             amount_str = f"${amount:,.2f}".rjust(12)  # Right-pad to 12 characters
 
             item_id = self.transaction_tree.insert(
@@ -342,9 +359,27 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         return self.autocomplete_arrow(event, self.category_combo, self.category_var)
 
     def _on_category_enter(self, event):
-        """Handle Enter key in category editor"""
-        return self.autocomplete_enter(event, self._cached_categories_selectable,
-                                       self.category_combo, self.category_var)
+        """Handle Enter key — select from autocomplete, then apply & next."""
+        # First let autocomplete handle popup selection / fuzzy match
+        self.autocomplete_enter(event, self._cached_categories_selectable,
+                                self.category_combo, self.category_var)
+        # If a valid category is now selected, auto-trigger Apply & Next
+        category_name = self.category_var.get().strip()
+        if category_name and not category_name.startswith("──"):
+            category_id = self.category_map.get(category_name)
+            if category_id:
+                self.after(50, self.apply_and_next)
+        return "break"
+
+    def _on_escape(self):
+        """Escape key — dismiss autocomplete popup if open, otherwise skip group."""
+        try:
+            if hasattr(self, '_ac_popup') and self._ac_popup and self._ac_popup.winfo_exists():
+                self.hide_autocomplete()
+                return
+        except (tk.TclError, Exception):
+            pass
+        self.skip_group()
 
     def _show_transaction_context_menu(self, event):
         """Show context menu for removing transactions from group"""
@@ -379,7 +414,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     command=lambda: self._remove_transaction_from_group(item)
                 )
 
-            context_menu.post(event.x_root, event.y_root)
+            context_menu.tk_popup(event.x_root, event.y_root)
 
         except Exception as e:
             logger.error(f"Error showing context menu: {e}")
@@ -424,7 +459,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             return
 
         # Apply category to all transactions currently in the group (after any removals)
-        transaction_ids = [t['transaction']['id'] for t in self.current_group_transactions]
+        transaction_ids = [t['transaction'].get('id') for t in self.current_group_transactions if t['transaction'].get('id') is not None]
 
         # Update transactions
         for tid in transaction_ids:
@@ -472,10 +507,11 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         # Apply to all remaining groups
         while self.current_group_index < len(self.groups):
             group = self.groups[self.current_group_index]
-            transaction_ids = [group.representative['id']] + [t['id'] for t in group.similar_transactions]
+            transaction_ids = group.get_transaction_ids()
 
             for tid in transaction_ids:
-                self.transaction_manager.update_transaction_category(tid, category_id)
+                if tid is not None:
+                    self.transaction_manager.update_transaction_category(tid, category_id)
 
             if self.create_rule_var.get():
                 self.create_categorization_rule(group, category_id)

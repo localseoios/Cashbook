@@ -49,4 +49,4 @@ class ContextMenuMixin:
             tree.selection_set(item)
 
         tree.focus(item)
-        menu.post(event.x_root, event.y_root)
+        menu.tk_popup(event.x_root, event.y_root)

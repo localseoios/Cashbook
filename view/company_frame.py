@@ -1363,7 +1363,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             menu.add_separator()
             menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
 
-        menu.post(event.x_root, event.y_root)
+        menu.tk_popup(event.x_root, event.y_root)
 
     def load_transactions_optimized(self):
         """Load all transactions into the tree"""
@@ -2950,8 +2950,23 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             if count > 0:
                 logger.info(f"Auto-applied '{category_name}' to {count} matching transactions")
-                # Refresh the tree to show updated categories
-                self.after(100, self.load_transactions)
+                # Refresh tree preserving scroll position and selection
+                def _refresh_preserving_state():
+                    try:
+                        tree = self.transaction_tree
+                        yview = tree.yview()
+                        selection = tree.selection()
+                        focus_item = tree.focus()
+                        self.load_transactions()
+                        tree.yview_moveto(yview[0])
+                        for item in selection:
+                            if tree.exists(item):
+                                tree.selection_add(item)
+                        if focus_item and tree.exists(focus_item):
+                            tree.focus(focus_item)
+                    except Exception:
+                        self.load_transactions()
+                self.after(100, _refresh_preserving_state)
             return count
         except Exception as e:
             logger.error(f"Error in auto-apply: {e}")
