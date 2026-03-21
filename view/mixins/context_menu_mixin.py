@@ -14,19 +14,39 @@ Usage:
 class ContextMenuMixin:
     """Provides a standard show_context_menu for treeview right-click menus."""
 
-    def show_context_menu(self, event, tree, menu):
-        """Select the row under cursor and post the context menu.
+    def show_context_menu(self, event, tree=None, menu=None):
+        """Show context menu, preserving multi-selection when appropriate.
+
+        Follows the standard behavior of professional applications:
+        - If right-clicking on an already-selected item, keep the full selection
+        - If right-clicking on an unselected item, select only that item
+        - If right-clicking on empty space, do nothing
 
         Parameters
         ----------
         event : tk.Event
             The right-click event.
-        tree : ttk.Treeview
-            The treeview widget to select the item in.
-        menu : tk.Menu
-            The context menu to display.
+        tree : ttk.Treeview, optional
+            The treeview widget. Falls back to self.tree if not provided.
+        menu : tk.Menu, optional
+            The context menu. Falls back to self.context_menu if not provided.
         """
+        if tree is None:
+            tree = getattr(self, 'tree', None)
+        if menu is None:
+            menu = getattr(self, 'context_menu', None)
+        if tree is None or menu is None:
+            return
+
         item = tree.identify_row(event.y)
-        if item:
+        if not item:
+            return
+
+        current_selection = tree.selection()
+
+        # Only change selection if clicking outside current selection
+        if item not in current_selection:
             tree.selection_set(item)
-            menu.post(event.x_root, event.y_root)
+
+        tree.focus(item)
+        menu.post(event.x_root, event.y_root)

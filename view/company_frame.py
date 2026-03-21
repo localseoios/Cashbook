@@ -1059,34 +1059,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Context menu
         self.context_menu = tk.Menu(self, tearoff=0)
-        self.context_menu.add_command(label="Edit Transaction", command=self.edit_transaction)
-        self.context_menu.add_command(label="Split Transaction", command=self.split_transaction)
-        self.context_menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
-        self.context_menu.add_separator()
-        self.context_menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X")
-        self.context_menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
-        self.context_menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V")
-        self.context_menu.add_separator()
-        self.context_menu.add_command(label="Insert Line", command=self.insert_line)
-        self.context_menu.add_command(label="Delete Line", command=self.delete_transaction)
-        self.context_menu.add_command(label="Undo Line", command=self.undo_line)
-        self.context_menu.add_separator()
-        self.context_menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
-        self.context_menu.add_command(
-            label="Delete Selected",
-            command=self.delete_selected_transactions,
-            accelerator="Delete")
-        self.context_menu.add_separator()
-        self.context_menu.add_command(label="Spell Check", command=self.spell_check)
-        self.context_menu.add_command(label="Sort A - Z", command=self.sort_transactions)
-        self.context_menu.add_command(label="Find", command=self.find_transaction, accelerator="Ctrl+F")
-        self.context_menu.add_command(label="Merge With", command=self.merge_transactions)
-        self.context_menu.add_separator()
-        self.context_menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
 
-        self.tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
-        self.tree.bind("<Button-2>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
-        self.tree.bind("<Control-Button-1>", self.show_context_menu)
+        self.tree.bind("<Button-3>", self._show_transaction_context_menu)
+        self.tree.bind("<Button-2>", self._show_transaction_context_menu)
+        self.tree.bind("<Control-Button-1>", self._show_transaction_context_menu)
 
         self.tree.bind("<Double-1>", self.start_inline_edit)
         self.tree.bind("<Return>", self.start_inline_edit)
@@ -1327,6 +1303,67 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         except Exception as e:
             logger.error(f"Error in selection change: {e}")
+
+    def _show_transaction_context_menu(self, event):
+        """Build and show a context-aware right-click menu.
+
+        Adapts menu items based on selection count:
+        - Single selection: full edit/split/cut/copy/delete options
+        - Multi selection: bulk operations (delete selected, merge)
+        - Single-item operations are disabled in multi-select mode
+        """
+        # Preserve multi-selection (same logic as ContextMenuMixin)
+        item = self.tree.identify_row(event.y)
+        if not item:
+            return
+
+        current_selection = self.tree.selection()
+        if item not in current_selection:
+            self.tree.selection_set(item)
+
+        self.tree.focus(item)
+
+        selected_count = len(self.tree.selection())
+        menu = self.context_menu
+        menu.delete(0, "end")
+
+        if selected_count <= 1:
+            # === Single transaction context menu ===
+            menu.add_command(label="Edit Transaction", command=self.edit_transaction)
+            menu.add_command(label="Split Transaction", command=self.split_transaction)
+            menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
+            menu.add_separator()
+            menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X")
+            menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
+            menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V")
+            menu.add_separator()
+            menu.add_command(label="Insert Line", command=self.insert_line)
+            menu.add_command(label="Delete Line", command=self.delete_transaction)
+            menu.add_command(label="Undo Line", command=self.undo_line)
+            menu.add_separator()
+            menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
+            menu.add_separator()
+            menu.add_command(label="Spell Check", command=self.spell_check)
+            menu.add_command(label="Sort A - Z", command=self.sort_transactions)
+            menu.add_command(label="Find", command=self.find_transaction, accelerator="Ctrl+F")
+            menu.add_separator()
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+        else:
+            # === Multi-selection context menu ===
+            menu.add_command(
+                label=f"Delete {selected_count} Selected",
+                command=self.delete_selected_transactions,
+                accelerator="Delete")
+            menu.add_separator()
+            menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
+            menu.add_command(label="Merge Selected", command=self.merge_transactions)
+            menu.add_separator()
+            menu.add_command(label="Deselect All", command=lambda: self.tree.selection_remove(*self.tree.selection()))
+            menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
+            menu.add_separator()
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+
+        menu.post(event.x_root, event.y_root)
 
     def load_transactions_optimized(self):
         """Load all transactions into the tree"""
