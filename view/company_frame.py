@@ -2894,11 +2894,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     updated_values[self.COL['category']] = new_value
                     self.tree.item(self.editing_item, values=updated_values)
 
-                    # Provide user feedback
-                    self.status_var.set(f"✓ Category updated to '{new_value}'")
+                    # Auto-apply to uncategorized transactions with exact same description
+                    description = str(values[self.COL['description']]).strip()
+                    auto_count = self._auto_apply_category_to_matching(
+                        transaction_id, description, category_id, new_value)
 
-                    # Auto-apply to similar transactions disabled — client requires
-                    # manual review via Smart Categorization for each transaction
+                    if auto_count > 0:
+                        self.status_var.set(
+                            f"Category updated to '{new_value}' (+{auto_count} matching)")
+                    else:
+                        self.status_var.set(f"Category updated to '{new_value}'")
 
                 except Exception as update_error:
                     logger.error(f"Error updating category in database: {update_error}")
@@ -2918,6 +2923,39 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if hasattr(self, '_category_id_cache'):
                 self._category_id_cache = None
             raise e
+
+    def _auto_apply_category_to_matching(self, source_id, description, category_id, category_name):
+        """Silently apply category to all uncategorized transactions with the exact same description.
+
+        This runs a single SQL UPDATE — no background threads, no similarity engine.
+        Only exact matches (case-insensitive, trimmed) are affected.
+
+        Returns:
+            Number of additional transactions updated.
+        """
+        if not description:
+            return 0
+        try:
+            from utils.db_utils import get_db_connection
+            with get_db_connection(self.transaction_manager.db_path) as (conn, cursor):
+                cursor.execute("""
+                    UPDATE transactions
+                    SET category_id = ?
+                    WHERE id != ?
+                      AND (category_id IS NULL OR category_id = 1)
+                      AND LOWER(TRIM(description)) = LOWER(TRIM(?))
+                """, (category_id, source_id, description))
+                count = cursor.rowcount
+                conn.commit()
+
+            if count > 0:
+                logger.info(f"Auto-applied '{category_name}' to {count} matching transactions")
+                # Refresh the tree to show updated categories
+                self.after(100, self.load_transactions)
+            return count
+        except Exception as e:
+            logger.error(f"Error in auto-apply: {e}")
+            return 0
 
     def _check_and_apply_to_similar(self, transaction_id, category_id, category_name):
         """

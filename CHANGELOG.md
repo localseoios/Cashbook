@@ -12,7 +12,8 @@
 - **Dead code removal** — removed unused `_calculate_meaningful_word_similarity()`, `pattern_cache`, and `similarity_engine_optimized.py` re-export wrapper
 
 #### New: Silent Auto-Categorization
-- **Exact-match auto-categorization** — after import, transactions whose descriptions exactly match already-categorized transactions are automatically assigned the same category without user interaction (`smart_categorization_manager.py`)
+- **Exact-match auto-categorization (post-import)** — after import, transactions whose descriptions exactly match already-categorized transactions are automatically assigned the same category without user interaction (`smart_categorization_manager.py`)
+- **Exact-match auto-categorization (inline edit)** — when a user categorizes a transaction in the main table, all uncategorized transactions with the exact same description are silently assigned the same category; status bar shows "+N matching" (`company_frame.py`)
 - **Summary notification** — if all groups are auto-categorized, shows info message with count; if some remain, the prompt includes how many were auto-categorized
 
 #### Bug Fixes
