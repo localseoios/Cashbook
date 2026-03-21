@@ -1088,10 +1088,10 @@ class UserEditDialog:
 
                 # Update password if provided
                 if new_password:
-                    import hashlib
-                    hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
-                    cursor.execute("UPDATE users SET password = ? WHERE username = ?",
-                                   (hashed_password, self.username))
+                    from model.user import _hash_password_pbkdf2
+                    hashed_password, salt = _hash_password_pbkdf2(new_password)
+                    cursor.execute("UPDATE users SET password = ?, salt = ? WHERE username = ?",
+                                   (hashed_password, salt, self.username))
 
                 conn.commit()
 

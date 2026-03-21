@@ -1456,10 +1456,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Batch load details for visible split transactions
                 visible_split_ids = [t['id'] for t in display_transactions if t['id'] in split_parent_ids]
                 if visible_split_ids:
-                    for tid in visible_split_ids:
-                        splits = split_model.get_transaction_splits(tid)
-                        if splits:
-                            split_details_cache[tid] = splits
+                    split_details_cache = split_model.get_splits_for_ids(visible_split_ids)
             except Exception as e:
                 logger.error(f"Error pre-loading split details: {e}")
 

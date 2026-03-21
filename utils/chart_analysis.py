@@ -41,7 +41,9 @@ class AnalysisCharts:
                 query += " AND t.account_id = ?"
                 params.append(account_id)
 
-            query += f" GROUP BY category ORDER BY total DESC LIMIT {limit}"
+            limit = int(limit)
+            query += " GROUP BY category ORDER BY total DESC LIMIT ?"
+            params.append(limit)
 
             cursor.execute(query, params)
             results = cursor.fetchall()
@@ -108,7 +110,9 @@ class AnalysisCharts:
                 query += " AND t.account_id = ?"
                 params.append(account_id)
 
-            query += f" GROUP BY category ORDER BY total DESC LIMIT {limit}"
+            limit = int(limit)
+            query += " GROUP BY category ORDER BY total DESC LIMIT ?"
+            params.append(limit)
 
             cursor.execute(query, params)
             results = cursor.fetchall()

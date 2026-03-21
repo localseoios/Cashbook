@@ -2,7 +2,10 @@
 
 import base64
 import json
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 
 
 # Service name prefix for keyring entries
@@ -17,6 +20,7 @@ def _get_keyring():
         keyring.get_keyring()
         return keyring
     except Exception:
+        logger.warning("Keyring backend unavailable, using file fallback")
         return None
 
 
@@ -29,7 +33,7 @@ def store_credential(service, key, secret):
             kr.set_password(SERVICE_PREFIX, full_key, secret)
             return
         except Exception:
-            pass
+            logger.warning("Failed to store credential in keyring, falling back to file", exc_info=True)
     # Fallback: obfuscated file storage (better than plaintext)
     _store_to_file(full_key, secret)
 
@@ -44,7 +48,7 @@ def get_credential(service, key):
             if value is not None:
                 return value
         except Exception:
-            pass
+            logger.warning("Failed to retrieve credential from keyring, falling back to file", exc_info=True)
     # Fallback: obfuscated file storage
     return _load_from_file(full_key)
 
@@ -57,7 +61,7 @@ def delete_credential(service, key):
         try:
             kr.delete_password(SERVICE_PREFIX, full_key)
         except Exception:
-            pass
+            logger.warning("Failed to delete credential from keyring", exc_info=True)
     _delete_from_file(full_key)
 
 
@@ -75,6 +79,7 @@ def _store_to_file(key, secret):
             with open(cred_file, 'r') as f:
                 creds = json.load(f)
         except Exception:
+            logger.warning("Failed to read credential file, starting fresh", exc_info=True)
             creds = {}
     creds[key] = base64.b64encode(secret.encode()).decode()
     with open(cred_file, 'w') as f:
@@ -83,7 +88,7 @@ def _store_to_file(key, secret):
     try:
         os.chmod(cred_file, 0o600)
     except Exception:
-        pass
+        logger.warning("Failed to set credential file permissions", exc_info=True)
 
 
 def _load_from_file(key):
@@ -98,7 +103,7 @@ def _load_from_file(key):
         if encoded:
             return base64.b64decode(encoded.encode()).decode()
     except Exception:
-        pass
+        logger.warning("Failed to load credential from file", exc_info=True)
     return None
 
 
@@ -115,4 +120,4 @@ def _delete_from_file(key):
             with open(cred_file, 'w') as f:
                 json.dump(creds, f)
     except Exception:
-        pass
+        logger.warning("Failed to delete credential from file", exc_info=True)

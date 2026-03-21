@@ -197,6 +197,7 @@ class RulesEngine:
                 rules = [r for r in self.get_all_rules() if r.get("is_active", 1)]
                 updated = 0
                 skipped = 0
+                batch_updates = []
 
                 for txn in uncategorized:
                     matched_category = None
@@ -212,14 +213,16 @@ class RulesEngine:
                             break
 
                     if matched_category:
-                        cursor.execute(
-                            "UPDATE transactions SET category_id = ? WHERE id = ?",
-                            (matched_category, txn["id"])
-                        )
+                        batch_updates.append((matched_category, txn["id"]))
                         updated += 1
                     else:
                         skipped += 1
 
+                if batch_updates:
+                    cursor.executemany(
+                        "UPDATE transactions SET category_id = ? WHERE id = ?",
+                        batch_updates
+                    )
                 conn.commit()
                 return {"updated": updated, "skipped": skipped}
 

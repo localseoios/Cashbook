@@ -1756,10 +1756,15 @@ class ImportFrame(ResponsiveFrame):
             imported_count = 0
             error_count = 0
 
+            # Prepare batch data
+            batch_data = []
+            ref_types = []  # (index, qif_ref_type) for post-insert reference updates
+            account_id = self._selected_account_id
+
             for i, transaction in enumerate(clean_transactions):
                 try:
                     # Update progress with percentage
-                    self.progress_bar.set_progress(i + 1, status_text="Importing")
+                    self.progress_bar.set_progress(i + 1, status_text="Preparing")
 
                     # Update UI every 10 transactions for responsiveness
                     if i % 10 == 0:
@@ -1780,9 +1785,6 @@ class ImportFrame(ResponsiveFrame):
                         if transaction_row:
                             transaction_type = transaction_row[3]  # type
 
-                    # Use the account ID selected at the beginning
-                    account_id = self._selected_account_id
-
                     # Determine actual income/expense type based on original amount sign
                     actual_type = "income" if original_amount > 0 else "expense"
                     qif_ref_type = transaction_type if transaction_type not in [
@@ -1796,30 +1798,43 @@ class ImportFrame(ResponsiveFrame):
                         account_id
                     )
 
-                    # Add transaction with proper type and import hash (amount is already absolute)
-                    transaction_id = self.transaction_manager.add_transaction(
-                        date=normalized_date,
-                        amount=amount,
-                        account_id=account_id,
-                        description=description,
-                        category_id=None,  # Use None for uncategorized
-                        type_name=actual_type,
-                        import_hash=import_hash,
-                        skip_auto_categorize=True
-                    )
+                    batch_data.append({
+                        'date': normalized_date,
+                        'amount': amount,
+                        'description': description,
+                        'category_id': None,
+                        'type_name': actual_type,
+                        'import_hash': import_hash,
+                    })
 
-                    # If we have a QIF reference type, store it in bank_reference for display
-                    if qif_ref_type and transaction_id:
-                        try:
-                            self.transaction_manager.update_transaction_reference(transaction_id, qif_ref_type)
-                        except Exception as e:
-                            log.error(f"Error updating bank_reference: {e}")
+                    if qif_ref_type:
+                        ref_types.append((len(batch_data) - 1, qif_ref_type))
 
                     imported_count += 1
 
                 except Exception as e:
                     log.error(f"Error processing transaction {i}: {e}")
                     error_count += 1
+
+            # Batch insert all transactions at once
+            if batch_data:
+                try:
+                    self.progress_bar.set_progress(0, maximum=total_transactions, status_text="Inserting")
+                    self.update_idletasks()
+                    transaction_ids = self.transaction_manager.add_transactions_batch(batch_data, account_id)
+
+                    # Update bank references for transactions that need them
+                    for idx, qif_ref_type in ref_types:
+                        if idx < len(transaction_ids) and transaction_ids[idx]:
+                            try:
+                                self.transaction_manager.update_transaction_reference(transaction_ids[idx], qif_ref_type)
+                            except Exception as e:
+                                log.error(f"Error updating bank_reference: {e}")
+
+                except Exception as e:
+                    log.error(f"Error in batch insert: {e}")
+                    imported_count = 0
+                    error_count = len(batch_data)
 
             # Complete progress and show results
             self.progress_bar.set_progress(total_transactions, status_text="Complete")

@@ -528,3 +528,57 @@ class SplitTransaction(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error getting split lines: {str(e)}")
+
+    def get_splits_for_ids(self, parent_ids):
+        """Batch-fetch split details for multiple parent transaction IDs.
+        Returns a dict mapping parent_transaction_id -> list of split dicts (with lines)."""
+        if not parent_ids:
+            return {}
+        result = {}
+        try:
+            with get_db_connection(self.db_path) as (conn, cursor):
+                placeholders = ','.join('?' * len(parent_ids))
+                cursor.execute(f'''
+                    SELECT st.*, a.name as account_name
+                    FROM split_transactions st
+                    LEFT JOIN accounts a ON st.account_id = a.id
+                    WHERE st.parent_transaction_id IN ({placeholders})
+                    ORDER BY st.created_date DESC
+                ''', list(parent_ids))
+
+                splits_by_parent = {}
+                split_ids = []
+                split_rows = []
+                for row in cursor.fetchall():
+                    columns = [desc[0] for desc in cursor.description]
+                    split_data = dict(zip(columns, row))
+                    split_ids.append(split_data['id'])
+                    split_rows.append(split_data)
+                    pid = split_data['parent_transaction_id']
+                    splits_by_parent.setdefault(pid, []).append(split_data)
+
+                if split_ids:
+                    placeholders2 = ','.join('?' * len(split_ids))
+                    cursor.execute(f'''
+                        SELECT stl.*, c.name as category_name, a.name as account_name
+                        FROM split_transaction_lines stl
+                        LEFT JOIN categories c ON stl.category_id = c.id
+                        LEFT JOIN accounts a ON stl.account_id = a.id
+                        WHERE stl.split_transaction_id IN ({placeholders2})
+                        ORDER BY stl.line_order
+                    ''', split_ids)
+
+                    lines_by_split = {}
+                    for row in cursor.fetchall():
+                        columns = [desc[0] for desc in cursor.description]
+                        line_data = dict(zip(columns, row))
+                        sid = line_data['split_transaction_id']
+                        lines_by_split.setdefault(sid, []).append(line_data)
+
+                    for split_data in split_rows:
+                        split_data['lines'] = lines_by_split.get(split_data['id'], [])
+
+                result = splits_by_parent
+        except sqlite3.Error as e:
+            raise DatabaseError(f"Error batch-fetching splits: {str(e)}")
+        return result

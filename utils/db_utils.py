@@ -7,6 +7,9 @@ and shared schema definitions.
 import sqlite3
 from contextlib import contextmanager
 
+# Track db_paths that have already had WAL mode set (persists for process lifetime)
+_wal_initialized_paths = set()
+
 
 # ---------------------------------------------------------------------------
 # Shared GST view SQL — single source of truth for v_transaction_gst
@@ -206,7 +209,9 @@ def get_db_connection(db_path, timeout=30, row_factory=False):
         conn.row_factory = sqlite3.Row
     try:
         cursor = conn.cursor()
-        cursor.execute("PRAGMA journal_mode = WAL")
+        if db_path not in _wal_initialized_paths:
+            cursor.execute("PRAGMA journal_mode = WAL")
+            _wal_initialized_paths.add(db_path)
         cursor.execute("PRAGMA busy_timeout = 10000")
         cursor.execute("PRAGMA foreign_keys = ON")
         yield conn, cursor

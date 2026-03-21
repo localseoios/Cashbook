@@ -314,6 +314,6 @@ class EmailHistoryFrame(ttk.Frame):
         item = self.history_tree.identify_row(event.y)
         if item:
             self.history_tree.selection_set(item)
-            self.context_menu.post(event.x_root, event.y_root)
+            self.context_menu.tk_popup(event.x_root, event.y_root)
         else:
             self.context_menu.unpost()

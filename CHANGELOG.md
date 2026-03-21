@@ -1,5 +1,25 @@
 # Cashbook Application Update Log
 
+## March 21, 2026 - Version 3.56.0 - Performance, Security & Reliability Hardening
+
+### Performance
+- **Batch transaction import** — import now collects all transactions and inserts via `add_transactions_batch()` in a single operation instead of individual INSERT per row (`import_frame.py`)
+- **Rules engine batch UPDATE** — `apply_all_rules()` collects matched (category_id, transaction_id) pairs and applies via single `executemany()` instead of per-transaction UPDATE (`rules_engine.py`)
+- **N+1 split detail queries eliminated** — added `get_splits_for_ids()` to batch-fetch all split details in two queries instead of one per visible split parent (`split_transaction.py`, `company_frame.py`)
+- **WAL pragma deduplication** — `PRAGMA journal_mode = WAL` now executes once per database file instead of on every connection (`db_utils.py`)
+- **Composite indexes added** — `(date, category_id)`, `(import_hash, account_id)`, `(description)` indexes for faster filtered queries and duplicate detection (`database.py`)
+
+### Security
+- **LIMIT injection fixed** — replaced f-string `LIMIT {limit}` with parameterized `LIMIT ?` in chart_analysis.py and base_model.py
+- **PBKDF2 password hashing** — migrated from raw SHA-256 to PBKDF2-HMAC-SHA256 with random salt; legacy SHA-256 hashes auto-migrate on successful login (`user.py`, `dialogs.py`)
+- **Credential manager logging** — replaced 7 silent `except: pass` blocks with `logger.warning()` calls so credential storage failures are logged (`credential_manager.py`)
+- **Cross-platform context menus** — replaced `menu.post()` with `menu.tk_popup()` in remaining views for proper auto-dismiss (`invoice_dashboard_frame.py`, `email_history_frame.py`)
+
+### Testing
+- 172 tests passing, 0 failures
+
+---
+
 ## March 12, 2026 - Version 3.55.0 - Smart Categorization Overhaul, Report Audit Fixes & Company Frame Overhaul
 
 ### Smart Categorization Engine (18 issues fixed)

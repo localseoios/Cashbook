@@ -215,7 +215,8 @@ class BaseModel(ABC):
 
         # Add LIMIT clause if provided
         if limit and isinstance(limit, int) and limit > 0:
-            sql += f" LIMIT {limit}"
+            sql += " LIMIT ?"
+            values.append(limit)
 
         try:
             with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):

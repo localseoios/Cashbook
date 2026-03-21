@@ -1,8 +1,17 @@
 import hashlib
+import secrets
 import sqlite3
 
 from model.base_model import BaseModel
 from utils.error_handling import DatabaseError
+
+
+def _hash_password_pbkdf2(password, salt=None):
+    """Hash password with PBKDF2-HMAC-SHA256 and a random salt."""
+    if salt is None:
+        salt = secrets.token_hex(16)
+    hashed = hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100000).hex()
+    return hashed, salt
 
 
 class User(BaseModel):
@@ -20,7 +29,7 @@ class User(BaseModel):
         return "users"
 
     def fields(self):
-        return ["id", "username", "password", "role"]
+        return ["id", "username", "password", "role", "salt"]
 
     def primary_key(self):
         return "id"
@@ -58,9 +67,10 @@ class User(BaseModel):
 
         # Hash the password if it's not already hashed
         if self.password and not self.id:
-            hashed_password = hashlib.sha256(self.password.encode()).hexdigest()
+            hashed_password, salt = _hash_password_pbkdf2(self.password)
         else:
             hashed_password = self.password
+            salt = None
 
         data = {
             "username": self.username,
@@ -69,6 +79,8 @@ class User(BaseModel):
 
         if hashed_password:
             data["password"] = hashed_password
+            if salt:
+                data["salt"] = salt
 
         if self.id:
             # Update existing user
@@ -86,9 +98,9 @@ class User(BaseModel):
         if not new_password:
             raise ValueError("New password is required")
 
-        hashed_password = hashlib.sha256(new_password.encode()).hexdigest()
+        hashed_password, salt = _hash_password_pbkdf2(new_password)
 
-        return self.update(self.id, {"password": hashed_password})
+        return self.update(self.id, {"password": hashed_password, "salt": salt})
 
     def delete(self):
         """Delete the user, with special handling for admin users"""
@@ -139,25 +151,35 @@ class User(BaseModel):
             conn = model._get_connection()
             cursor = conn.cursor()
 
-            # Hash the password
-            hashed_password = hashlib.sha256(password.encode()).hexdigest()
-
             cursor.execute(
-                "SELECT id, username, role FROM users WHERE username = ? AND password = ?",
-                (username, hashed_password)
+                "SELECT id, username, role, password, salt FROM users WHERE username = ?",
+                (username,)
             )
 
             result = cursor.fetchone()
 
             if result:
-                # Create and return a user object
-                user = cls(
-                    db_path,
-                    id=result[0],
-                    username=result[1],
-                    role=result[2]
-                )
-                return user
+                user_id, uname, role, stored_hash, salt = result
+
+                # Verify password: PBKDF2 if salt exists, legacy SHA-256 otherwise
+                if salt:
+                    candidate = hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100000).hex()
+                    match = (candidate == stored_hash)
+                else:
+                    legacy_hash = hashlib.sha256(password.encode()).hexdigest()
+                    match = (legacy_hash == stored_hash)
+
+                if match:
+                    # Migrate legacy SHA-256 hash to PBKDF2 on successful login
+                    if not salt:
+                        new_hash, new_salt = _hash_password_pbkdf2(password)
+                        cursor.execute(
+                            "UPDATE users SET password = ?, salt = ? WHERE id = ?",
+                            (new_hash, new_salt, user_id)
+                        )
+                        conn.commit()
+
+                    return cls(db_path, id=user_id, username=uname, role=role)
 
             return None
         except sqlite3.Error as e:

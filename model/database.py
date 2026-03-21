@@ -206,6 +206,9 @@ class Database:
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_reconciled ON transactions(reconciled)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash ON transactions(import_hash)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_account ON transactions(date, account_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_category ON transactions(date, category_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash_account ON transactions(import_hash, account_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_description ON transactions(description)')
 
                 # Create bank format templates table
                 cursor.execute('''
