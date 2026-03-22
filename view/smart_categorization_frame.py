@@ -37,15 +37,21 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.applied_count = 0
         self.skipped_count = 0
 
-        # Create UI
-        self.create_widgets()
-        self.load_current_group()
+        # Create UI — any unhandled error here surfaces clearly in exe
+        try:
+            self.create_widgets()
+            self.load_current_group()
+        except Exception as e:
+            logger.error(f"SmartCategorizationFrame init failed: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            raise
 
     def create_widgets(self):
         """Create the frame UI"""
         # Main container
-        main_frame = ttk.Frame(self, padding=20)
-        main_frame.pack(fill="both", expand=True)
+        main_frame = ttk.Frame(self)
+        main_frame.pack(fill="both", expand=True, padx=20, pady=20)
 
         # Header
         header_frame = ttk.Frame(main_frame)
@@ -78,15 +84,19 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         content_frame.pack(fill="both", expand=True)
 
         # Left: Transaction details
-        left_frame = ttk.LabelFrame(content_frame, text="Similar Transactions", padding=15)
-        left_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        left_frame = ttk.LabelFrame(content_frame, text="Similar Transactions")
+        left_frame.pack(side="left", fill="both", expand=True, padx=(0, 10), ipadx=15, ipady=15)
 
         # Transaction list with Type column
         tree_scroll = ttk.Scrollbar(left_frame, orient="vertical")
 
         # Create style for the treeview
-        style = ttk.Style()
-        style.configure("Smart.Treeview", rowheight=25)
+        try:
+            style = ttk.Style()
+            style.configure("Smart.Treeview", rowheight=25)
+            tree_style = "Smart.Treeview"
+        except Exception:
+            tree_style = "Treeview"
 
         self.transaction_tree = ttk.Treeview(
             left_frame,
@@ -94,7 +104,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             show="headings",
             height=15,
             yscrollcommand=tree_scroll.set,
-            style="Smart.Treeview"
+            style=tree_style
         )
         tree_scroll.config(command=self.transaction_tree.yview)
 
@@ -122,8 +132,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.current_group_transactions = []
 
         # Right: Categorization
-        right_frame = ttk.LabelFrame(content_frame, text="Categorization", padding=15)
-        right_frame.pack(side="right", fill="both", padx=(10, 0))
+        right_frame = ttk.LabelFrame(content_frame, text="Categorization")
+        right_frame.pack(side="right", fill="both", padx=(10, 0), ipadx=15, ipady=15)
 
         # Category selection with white background and grouped categories
         ttk.Label(
@@ -335,7 +345,10 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             return "Expense"
 
         # Fallback: check amount (negative = expense, positive = income)
-        amount = float(transaction.get('amount', 0))
+        try:
+            amount = float(transaction.get('amount', 0))
+        except (ValueError, TypeError):
+            amount = 0.0
         if amount < 0:
             return "Expense"
         else:

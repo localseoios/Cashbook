@@ -9,6 +9,11 @@
 - **WAL pragma deduplication** — `PRAGMA journal_mode = WAL` now executes once per database file instead of on every connection (`db_utils.py`)
 - **Composite indexes added** — `(date, category_id)`, `(import_hash, account_id)`, `(description)` indexes for faster filtered queries and duplicate detection (`database.py`)
 
+### Bug Fixes
+- **Fixed: "unknown option -padding" crash in exe** — removed `padding=` constructor argument from SmartCategorizationFrame widgets; uses `padx/pady/ipadx/ipady` on pack() instead, which is universally supported across all tkinter/ttkbootstrap versions on Windows (`smart_categorization_frame.py`)
+- **Fixed: Treeview style crash in exe** — wrapped `ttk.Style().configure()` in try/except with fallback to default Treeview style (`smart_categorization_frame.py`)
+- **Fixed: float crash in transaction type detection** — `_determine_transaction_type()` now handles non-numeric amount values (`smart_categorization_frame.py`)
+
 ### Security
 - **LIMIT injection fixed** — replaced f-string `LIMIT {limit}` with parameterized `LIMIT ?` in chart_analysis.py and base_model.py
 - **PBKDF2 password hashing** — migrated from raw SHA-256 to PBKDF2-HMAC-SHA256 with random salt; legacy SHA-256 hashes auto-migrate on successful login (`user.py`, `dialogs.py`)
