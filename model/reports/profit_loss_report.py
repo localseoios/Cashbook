@@ -50,15 +50,17 @@ class ProfitLossReport(IncomeExpenseReport):
 
         # Calculate percentages for income categories
         for row in income_data:
-            if income_total > 0:
-                row['percentage'] = (row['net_income'] / income_total) * 100
+            net = row.get('net_income') or 0
+            if income_total > 0 and net:
+                row['percentage'] = round((net / income_total) * 100, 2)
             else:
                 row['percentage'] = 0
 
         # Calculate percentages for expense categories
         for row in expense_data:
-            if expense_total > 0:
-                row['percentage'] = (row['net_expense'] / expense_total) * 100
+            net = row.get('net_expense') or 0
+            if expense_total > 0 and net:
+                row['percentage'] = round((net / expense_total) * 100, 2)
             else:
                 row['percentage'] = 0
 

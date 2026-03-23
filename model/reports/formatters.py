@@ -270,8 +270,10 @@ class GSTCalculator:
         if gst_percentage <= 0:
             return net_amount
 
-        gross = net_amount * (1 + gst_percentage / 100)
-        return round(gross, 2)
+        net = Decimal(str(net_amount))
+        rate = Decimal(str(gst_percentage))
+        gross = net * (Decimal('1') + rate / Decimal('100'))
+        return float(gross.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
 
     @staticmethod
     def calculate_gst_from_net(net_amount: float,
@@ -291,8 +293,10 @@ class GSTCalculator:
         if gst_percentage <= 0:
             return 0.0
 
-        gst = net_amount * (gst_percentage / 100)
-        return round(gst, 2)
+        net = Decimal(str(net_amount))
+        rate = Decimal(str(gst_percentage))
+        gst = net * (rate / Decimal('100'))
+        return float(gst.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
 
 
 # Convenience functions for backward compatibility
