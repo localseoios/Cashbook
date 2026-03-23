@@ -146,8 +146,12 @@ class StandardReport(BaseReport):
                  description: str = ""):
         super().__init__(db_path, report_name, description)
 
-        self.date_from = date_from
-        self.date_to = date_to
+        # Validate and normalize date range
+        if date_from and date_to and date_from > date_to:
+            date_from, date_to = date_to, date_from
+
+        self.date_from = date_from or ''
+        self.date_to = date_to or ''
         self.account_id = account_id
 
         # Set parameters for caching
