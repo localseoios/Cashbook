@@ -206,7 +206,10 @@ class GSTReturnReport(Report):
 
         except Exception as e:
             logger.error(f"Error generating GST report: {e}")
-            return {}
+            import traceback
+            logger.error(traceback.format_exc())
+            # Return error info so the UI can display it
+            return {'error': str(e)}
 
     def get_summary_boxes(self) -> Dict:
         """Get NZ GST Return boxes"""

@@ -641,6 +641,9 @@ class ReportsMainFrame(ttk.Frame):
             )
 
             results = self.current_report.generate()
+            # Ensure results are stored on the report object for export
+            if results and not self.current_report.results:
+                self.current_report.results = results
             self._display_report(results)
 
             # Log successful completion
@@ -758,14 +761,20 @@ class ReportsMainFrame(ttk.Frame):
 
     def _display_report(self, results: dict):
         """Display formatted report — PDF preview if available, text fallback otherwise"""
-        if not results:
+        if not results or (isinstance(results, dict) and 'error' in results and len(results) == 1):
             self._show_text_fallback()
             self.report_text.configure(state="normal")
             self.report_text.delete("1.0", "end")
-            self.report_text.insert("end", "No data available for the selected period.")
+            error_msg = results.get('error', '') if isinstance(results, dict) else ''
+            if error_msg:
+                self.report_text.insert("end", f"Error generating report:\n\n{error_msg}")
+                self.info_label.configure(text=f"Report generation failed: {error_msg[:100]}",
+                                          foreground=self.colors['danger'])
+            else:
+                self.report_text.insert("end", "No data available for the selected period.")
+                self.info_label.configure(text="No transactions found for the selected date range.",
+                                          foreground=self.colors['warning'])
             self.report_text.configure(state="disabled")
-            self.info_label.configure(text="No transactions found for the selected date range.",
-                                      foreground=self.colors['warning'])
             return
 
         # Try PDF preview first (industry standard — identical to export)
@@ -2180,8 +2189,8 @@ class ReportsMainFrame(ttk.Frame):
         report_name = report_names.get(self.current_report_id, 'Report')
 
         # Get company name from report results
-        results = self.current_report.results if self.current_report else {}
-        company_info = results.get('company_info', {})
+        results = (self.current_report.results or {}) if self.current_report else {}
+        company_info = results.get('company_info', {}) if isinstance(results, dict) else {}
         company_name = company_info.get('company_name', '')
 
         # Clean company name for filename (remove special chars, replace spaces)
@@ -2226,7 +2235,7 @@ class ReportsMainFrame(ttk.Frame):
 
     def _export_report(self, format: str):
         """Export current report with auto-generated filename"""
-        if not self.current_report:
+        if not self.current_report or not self.current_report.results:
             messagebox.showwarning("Warning", "Please generate a report first.")
             return
 

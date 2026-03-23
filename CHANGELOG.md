@@ -1,5 +1,15 @@
 # Cashbook Application Update Log
 
+## March 23, 2026 - Version 3.56.2 - Report Export & Smart Categorization Fixes
+
+### Bug Fixes
+- **Fixed: Export crash when report not yet generated** — clicking Export > Print/PDF before generating a report crashed with `NoneType has no attribute 'get'`; now shows "Please generate a report first" warning (`reports_main_frame.py`)
+- **Fixed: GST report error not surfaced** — when GST report generation fails (e.g., missing data), error is now displayed in the report area instead of silently showing "No data" (`gst_report.py`, `reports_main_frame.py`)
+- **Fixed: report results not synced** — `generate()` return value now stored on report object so export always has access to results (`reports_main_frame.py`)
+- **Fixed: Smart Categorization "unknown option -padding" crash in exe** — removed `padding=` constructor argument from frame widgets; uses pack `padx/pady/ipadx/ipady` instead (`smart_categorization_frame.py`)
+
+---
+
 ## March 21, 2026 - Version 3.56.0 - Performance, Security & Reliability Hardening
 
 ### Performance
