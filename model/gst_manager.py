@@ -100,11 +100,11 @@ class GSTManager:
             by_category = {}
 
             for row in transactions:
-                gst_amt = row['gst_amount']
-                net_amt = row['net_amount']
-                gross_amt = row['gross_amount']
-                rate = row['gst_percentage']
-                trans_type = row['type']
+                gst_amt = row['gst_amount'] or 0
+                net_amt = row['net_amount'] or 0
+                gross_amt = row['gross_amount'] or 0
+                rate = row['gst_percentage'] or 0
+                trans_type = row['type'] or 'expense'
                 cat_name = row['category_name'] or 'Uncategorized'
 
                 # Aggregate by type
