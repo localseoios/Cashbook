@@ -62,7 +62,7 @@ class DetailedTransactionReport(IncomeExpenseReport):
             query += " AND v.account_id = ?"
             params.append(self.account_id)
 
-        query += " ORDER BY v.type, v.category_name, v.date"
+        query += " ORDER BY v.type, v.category_name, v.date LIMIT 50000"
 
         return self._db_manager.execute_query(query, tuple(params))
 

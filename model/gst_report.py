@@ -122,7 +122,7 @@ class GSTReturnReport(Report):
                     query += " AND v.account_id = ?"
                     params.append(self.account_id)
 
-                query += " ORDER BY date, type, category_name"
+                query += " ORDER BY date, type, category_name LIMIT 50000"
 
                 cursor.execute(query, params)
                 details = [dict(row) for row in cursor.fetchall()]

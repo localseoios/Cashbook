@@ -149,7 +149,7 @@ class AuditTrailReport(StandardReport):
             query += " AND v.account_id = ?"
             params.append(self.account_id)
 
-        query += " ORDER BY v.date, v.transaction_id"
+        query += " ORDER BY v.date, v.transaction_id LIMIT 50000"
 
         return self._db_manager.execute_query(query, tuple(params))
 
