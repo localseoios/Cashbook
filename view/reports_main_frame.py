@@ -936,6 +936,7 @@ class ReportsMainFrame(ttk.Frame):
 
         pdf_doc.close()
         pdf_buffer.close()
+        del elements  # Release reportlab objects
 
         # Set scroll region
         self._pdf_canvas.configure(scrollregion=(0, 0, canvas_width, y_offset + 20))
