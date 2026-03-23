@@ -89,10 +89,6 @@ class GSTReturnReport(Report):
             return self.results
 
         try:
-            # Get company info
-            company_info = self._get_company_info()
-            account_display = self._get_account_display()
-
             # Get period summary with NZ boxes
             summary = self.gst_manager.calculate_period_gst(
                 self.date_from,
@@ -100,10 +96,32 @@ class GSTReturnReport(Report):
                 self.account_id
             )
 
-            # Get detailed transactions for Page 2
+            # Single connection for company info, account display, and detailed transactions
             with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
                 # Ensure the GST view exists
                 self.gst_manager._ensure_gst_view(conn)
+
+                # Get company info (reuse connection)
+                cursor.execute("SELECT key, value FROM metadata")
+                metadata = {row['key']: row['value'] for row in cursor.fetchall()}
+                company_info = {
+                    'company_name': metadata.get('company_name', 'Company Name'),
+                    'gst_number': metadata.get('company_trd_no', ''),
+                    'address': metadata.get('company_address', ''),
+                    'gst_basis': metadata.get('gst_basis', 'Payments')
+                }
+
+                # Get account display (reuse connection)
+                account_display = "*** ALL ***"
+                if self.account_id is not None:
+                    cursor.execute(
+                        "SELECT account_number, name FROM accounts WHERE id = ?",
+                        (self.account_id,))
+                    acct_row = cursor.fetchone()
+                    if acct_row and acct_row['account_number']:
+                        account_display = acct_row['account_number']
+                    elif acct_row:
+                        account_display = acct_row['name']
 
                 # Query for detailed report (Page 2 format)
                 # Join categories to get raw gst_percentage for zero-rated classification
