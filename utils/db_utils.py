@@ -157,12 +157,19 @@ def recalculate_account_balance(cursor, account_id):
     return new_balance
 
 
-def ensure_gst_view(conn):
-    """Create (or recreate) the v_transaction_gst view with split support.
+_gst_view_ensured_paths: set = set()
 
-    Safe to call multiple times — uses DROP VIEW IF EXISTS + CREATE VIEW IF NOT EXISTS.
+
+def ensure_gst_view(conn, db_path: str = None):
+    """Create the v_transaction_gst view with split support (idempotent).
+
+    Safe to call multiple times — uses CREATE VIEW IF NOT EXISTS.
+    Skips entirely if already ensured for this db_path in this process.
     Also ensures the split_transactions tables exist for older databases.
     """
+    # Skip if already ensured for this database
+    if db_path and db_path in _gst_view_ensured_paths:
+        return
     cursor = conn.cursor()
     for stmt in _GST_VIEW_SPLIT_TABLES.strip().split(';'):
         stmt = stmt.strip()
@@ -171,8 +178,9 @@ def ensure_gst_view(conn):
     # Ensure type column exists on older databases
     add_column_if_not_exists(cursor, 'split_transaction_lines', 'type',
                              "TEXT NOT NULL DEFAULT 'expense'")
-    cursor.execute("DROP VIEW IF EXISTS v_transaction_gst")
     cursor.execute(GST_VIEW_SQL)
+    if db_path:
+        _gst_view_ensured_paths.add(db_path)
 
 
 @contextmanager

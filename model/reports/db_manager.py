@@ -87,7 +87,7 @@ class ReportDatabaseManager:
 
     def _ensure_gst_view(self, cursor: sqlite3.Cursor):
         """Create v_transaction_gst view if it doesn't exist"""
-        ensure_gst_view(cursor.connection)
+        ensure_gst_view(cursor.connection, db_path=self._db_path)
 
     def execute_query(self, query: str, params: tuple = None,
                       fetch_all: bool = True) -> list:

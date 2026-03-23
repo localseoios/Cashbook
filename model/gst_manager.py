@@ -20,10 +20,7 @@ class GSTManager:
 
     def _ensure_gst_view(self, conn):
         """Ensure v_transaction_gst view exists with split transaction support"""
-        if self.db_path in GSTManager._view_ensured_for:
-            return
-        ensure_gst_view(conn)
-        GSTManager._view_ensured_for.add(self.db_path)
+        ensure_gst_view(conn, db_path=self.db_path)
 
     def calculate_transaction_gst(self, transaction_id: int,
                                  use_cache: bool = True) -> Optional[Dict]:
