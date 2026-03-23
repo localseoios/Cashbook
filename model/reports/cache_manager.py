@@ -250,13 +250,19 @@ class ReportCacheManager:
                         )
 
                         if datetime.now() > expires_at:
-                            os.remove(cache_path)
-                            cleared += 1
+                            try:
+                                os.remove(cache_path)
+                                cleared += 1
+                            except FileNotFoundError:
+                                pass
 
                     except (json.JSONDecodeError, ValueError):
                         # Invalid cache file, remove it
-                        os.remove(cache_path)
-                        cleared += 1
+                        try:
+                            os.remove(cache_path)
+                            cleared += 1
+                        except FileNotFoundError:
+                            pass
 
             return cleared
         except Exception as e:
