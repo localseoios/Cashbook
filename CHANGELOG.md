@@ -1,5 +1,26 @@
 # Cashbook Application Update Log
 
+## March 23, 2026 - Version 3.56.3 - Report Engine Hardening (10 issues fixed)
+
+### Performance
+- **GST view creation cached** — `ensure_gst_view()` now uses process-level tracking to skip redundant view creation; removed unnecessary `DROP VIEW` before `CREATE VIEW IF NOT EXISTS` (#276)
+- **Report query safety caps** — added `LIMIT 50000` to unbounded transaction queries in GST, Audit Trail, Cash Flow, and Detailed reports to prevent OOM on large datasets (#277)
+- **GST report single connection** — consolidated 3 separate DB connections (company info, account display, detailed transactions) into 1 (#285)
+- **PDF memory cleanup** — explicit `del elements` after PDF build releases reportlab objects between generations (#280)
+
+### Bug Fixes
+- **Decimal precision for financial math** — `calculate_gross_from_net()` and `calculate_gst_from_net()` now use `Decimal` with `ROUND_HALF_UP` instead of float `round()` (#278)
+- **Null-safe GST calculations** — all `gst_amount`, `net_amount`, `gross_amount`, `gst_percentage` fields guarded with `or 0` fallback (#279)
+- **Profit/loss percentage null guard** — percentage calculations guard against None numerator values (#283)
+- **Date range auto-correction** — `StandardReport` auto-swaps inverted date ranges instead of returning empty results (#281)
+- **DB manager company switch** — singleton properly resets view state when `db_path` changes (#282)
+- **Cache TOCTOU race fix** — `clear_expired()` guards `os.remove()` against `FileNotFoundError` from concurrent access (#284)
+
+### Testing
+- 172 tests passing, 0 failures
+
+---
+
 ## March 23, 2026 - Version 3.56.2 - Report Export & Smart Categorization Fixes
 
 ### Bug Fixes
