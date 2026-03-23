@@ -29,9 +29,10 @@ class ReportDatabaseManager:
         return cls._instance
 
     def __init__(self, db_path: str = None):
-        if self._initialized and db_path == self._db_path:
+        if self._initialized and self._db_path == db_path:
             return
 
+        # Reset state when db_path changes (company switch)
         self._db_path = db_path
         self._local = threading.local()
         self._view_created = False
