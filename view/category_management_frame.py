@@ -294,6 +294,9 @@ class CategoryDialog(tk.Toplevel):
         y = (self.winfo_screenheight() // 2) - (height // 2)
         self.geometry(f'{width}x{height}+{x}+{y}')
 
+        self.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.bind("<Escape>", lambda e: self.cancel())
+
         # Create widgets
         self.create_widgets()
 
@@ -430,6 +433,7 @@ class CategoryDialog(tk.Toplevel):
                 messagebox.showinfo("Success", f"Added new category: {name}")
 
             self.result = True
+            self.master.focus_set()
             self.destroy()
 
         except Exception as e:
@@ -438,4 +442,5 @@ class CategoryDialog(tk.Toplevel):
     def cancel(self):
         """Cancel the dialog"""
         self.result = False
+        self.master.focus_set()
         self.destroy()

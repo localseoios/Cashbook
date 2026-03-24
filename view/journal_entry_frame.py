@@ -1006,6 +1006,13 @@ class JournalEntryFrame(ttk.Frame):
         dialog.transient(self)
         dialog.grab_set()
 
+        def _close_tmpl():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_tmpl)
+        dialog.bind("<Escape>", lambda e: _close_tmpl())
+
         frame = ttk.Frame(dialog, padding=20)
         frame.pack(fill="both", expand=True)
 
@@ -1016,9 +1023,8 @@ class JournalEntryFrame(ttk.Frame):
         ).pack(anchor="w")
 
         name_var = tk.StringVar()
-        ttk.Entry(frame, textvariable=name_var, width=40).pack(
-            fill="x", pady=(5, 10)
-        )
+        name_entry = ttk.Entry(frame, textvariable=name_var, width=40)
+        name_entry.pack(fill="x", pady=(5, 10))
 
         ttk.Label(
             frame,
@@ -1061,6 +1067,7 @@ class JournalEntryFrame(ttk.Frame):
                 self._load_templates()
 
                 messagebox.showinfo("Success", f"Template '{name}' saved!")
+                self.focus_set()
                 dialog.destroy()
 
             except Exception as e:
@@ -1079,9 +1086,11 @@ class JournalEntryFrame(ttk.Frame):
         ttk.Button(
             btn_frame,
             text="Cancel",
-            command=dialog.destroy,
+            command=_close_tmpl,
             bootstyle=SECONDARY
         ).pack(side="left")
+
+        name_entry.focus_set()
 
     def clear_form(self):
         """Clear the form"""
@@ -1142,6 +1151,13 @@ TIPS:
         dialog.geometry("500x500")
         dialog.transient(self)
 
+        def _close_help():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_help)
+        dialog.bind("<Escape>", lambda e: _close_help())
+
         text = tk.Text(dialog, wrap="word", padx=20, pady=20)
         text.insert("1.0", help_text.strip())
         text.configure(state="disabled")
@@ -1150,6 +1166,6 @@ TIPS:
         ttk.Button(
             dialog,
             text="Close",
-            command=dialog.destroy,
+            command=_close_help,
             bootstyle=SECONDARY
         ).pack(pady=10)

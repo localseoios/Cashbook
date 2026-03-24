@@ -121,6 +121,13 @@ class CashbookApp:
         error_window.title("Error")
         error_window.geometry("500x300")
 
+        def _close_err():
+            self.root.focus_set()
+            error_window.destroy()
+
+        error_window.protocol("WM_DELETE_WINDOW", _close_err)
+        error_window.bind("<Escape>", lambda e: _close_err())
+
         error_label = ttk.Label(error_window, text="An error occurred:", font=("Helvetica", 12, "bold"))
         error_label.pack(pady=(10, 5))
 
@@ -129,7 +136,7 @@ class CashbookApp:
         error_text.config(state="disabled")
         error_text.pack(padx=10, pady=5, fill="both", expand=True)
 
-        close_button = ttk.Button(error_window, text="Close", bootstyle=DANGER, command=error_window.destroy)
+        close_button = ttk.Button(error_window, text="Close", bootstyle=DANGER, command=_close_err)
         close_button.pack(pady=10)
 
         print(f"Error: {error_message}", file=sys.stderr)
@@ -285,6 +292,13 @@ class CashbookApp:
         create_window.grab_set()
         create_window.resizable(False, False)
 
+        def _close_create():
+            self.root.focus_set()
+            create_window.destroy()
+
+        create_window.protocol("WM_DELETE_WINDOW", _close_create)
+        create_window.bind("<Escape>", lambda e: _close_create())
+
         # Center the dialog
         create_window.update_idletasks()
         x = (create_window.winfo_screenwidth() // 2) - (create_window.winfo_width() // 2)
@@ -438,6 +452,7 @@ class CashbookApp:
             progress_dialog.resizable(False, False)
             progress_dialog.transient(create_window)
             progress_dialog.grab_set()
+            progress_dialog.protocol("WM_DELETE_WINDOW", lambda: None)
 
             # Center the dialog
             progress_dialog.update_idletasks()
@@ -562,6 +577,7 @@ class CashbookApp:
                 # Close progress dialog
                 progress_dialog.destroy()
 
+                self.root.focus_set()
                 create_window.destroy()
                 messagebox.showinfo("Success", f"Company '{company_name}' created successfully!")
 
@@ -576,7 +592,7 @@ class CashbookApp:
 
         # Cancel button
         cancel_btn = ttk.Button(button_frame, text="Cancel",
-                               command=create_window.destroy, bootstyle="secondary",
+                               command=_close_create, bootstyle="secondary",
                                width=15)
         cancel_btn.pack(side="right", padx=(15, 0), pady=5)
 

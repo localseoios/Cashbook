@@ -119,8 +119,15 @@ class DatePicker(ttk.Frame):
         top.title("Select Date")
         top.geometry("300x250")
         top.resizable(False, False)
-        top.transient(self)  # Set to be on top of the parent window
-        top.grab_set()  # Modal
+        top.transient(self)
+        top.grab_set()
+
+        def _close_cal():
+            self.focus_set()
+            top.destroy()
+
+        top.protocol("WM_DELETE_WINDOW", _close_cal)
+        top.bind("<Escape>", lambda e: _close_cal())
 
         # Get the current date components
         year = self.selected_date.year
@@ -239,6 +246,7 @@ class DatePicker(ttk.Frame):
         if self.command:
             self.command(self.selected_date)
 
+        self.focus_set()
         parent.destroy()
 
     def get_date(self):

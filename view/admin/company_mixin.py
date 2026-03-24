@@ -1097,9 +1097,7 @@ class CompanyManagementMixin:
             self.hide_loading_indicator()
 
         except Exception as e:
-            logger.error(f"Error in load_companies_optimized: {str(e)}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error in load_companies_optimized")
             self.hide_loading_indicator()
             # Ensure we show something even if there's an error
             if hasattr(self, 'filtered_companies'):
@@ -1144,9 +1142,7 @@ class CompanyManagementMixin:
             return companies
 
         except Exception as e:
-            logger.error(f"Error getting companies with metadata: {e}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error getting companies with metadata")
             return []
 
     def get_enhanced_company_metadata(self, company, db_file):
@@ -3007,7 +3003,11 @@ class CompanyManagementMixin:
                 dashboard_window.attributes('-zoomed', True)
 
             def close_callback():
+                self.focus_set()
                 dashboard_window.destroy()
+
+            dashboard_window.protocol("WM_DELETE_WINDOW", close_callback)
+            dashboard_window.bind("<Escape>", lambda e: close_callback())
 
             company_frame = CompanyFrame(dashboard_window, company_name, transaction_manager, close_callback)
             company_frame.pack(fill="both", expand=True)
@@ -3423,9 +3423,12 @@ class CompanyManagementMixin:
             dashboard_window.title(f"Company Dashboard - {company_name}")
             dashboard_window.geometry("1200x800")
 
-            # Define close callback
             def close_callback():
+                self.focus_set()
                 dashboard_window.destroy()
+
+            dashboard_window.protocol("WM_DELETE_WINDOW", close_callback)
+            dashboard_window.bind("<Escape>", lambda e: close_callback())
 
             # Create company frame
             company_frame = CompanyFrame(dashboard_window, company_name, transaction_manager, close_callback)

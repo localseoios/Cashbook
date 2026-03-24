@@ -33,6 +33,8 @@ class ProcessingDialog:
         self.dialog.title(title)
         self.dialog.transient(parent)
         self.dialog.resizable(False, False)
+        self.dialog.protocol("WM_DELETE_WINDOW", self.close)
+        self.dialog.bind("<Escape>", lambda e: self.close())
 
         # Set size
         width, height = 400, 150
@@ -115,6 +117,7 @@ class ProcessingDialog:
             self.progress.stop()
             if self.dialog and self.dialog.winfo_exists():
                 self.dialog.grab_release()
+                self.parent.focus_set()
                 self.dialog.destroy()
         except Exception as e:
             logger.error(f"Error closing processing dialog: {e}")

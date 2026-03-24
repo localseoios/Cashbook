@@ -891,6 +891,13 @@ class InvoiceDashboardFrame(DashboardBase):
         dialog.transient(self)
         dialog.grab_set()
 
+        def _close_payments():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_payments)
+        dialog.bind("<Escape>", lambda e: _close_payments())
+
         # Create main frame
         main_frame = ttk.Frame(dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
@@ -1027,7 +1034,7 @@ class InvoiceDashboardFrame(DashboardBase):
         close_button = ttk.Button(
             button_frame,
             text="Close",
-            command=dialog.destroy
+            command=_close_payments
         )
         close_button.pack(side="right", padx=5)
 

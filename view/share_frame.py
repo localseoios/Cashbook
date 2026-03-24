@@ -922,6 +922,13 @@ class ShareFrame(ttk.Frame):
         dialog.transient(self)
         dialog.grab_set()
 
+        def _close_upload():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_upload)
+        dialog.bind("<Escape>", lambda e: _close_upload())
+
         # Center dialog
         dialog.update_idletasks()
         x = (dialog.winfo_screenwidth() // 2) - 260
@@ -981,7 +988,7 @@ class ShareFrame(ttk.Frame):
         ttk.Button(
             main_frame,
             text="Close",
-            command=dialog.destroy,
+            command=_close_upload,
             bootstyle=SECONDARY,
             width=15
         ).pack(pady=(10, 0))
@@ -1186,6 +1193,13 @@ class ShareFrame(ttk.Frame):
             dialog.transient(self)
             dialog.grab_set()
 
+            def _close_details():
+                self.focus_set()
+                dialog.destroy()
+
+            dialog.protocol("WM_DELETE_WINDOW", _close_details)
+            dialog.bind("<Escape>", lambda e: _close_details())
+
             # Center dialog
             dialog.update_idletasks()
             x = (dialog.winfo_screenwidth() // 2) - 250
@@ -1252,7 +1266,7 @@ class ShareFrame(ttk.Frame):
             ttk.Button(
                 main_frame,
                 text="Close",
-                command=dialog.destroy,
+                command=_close_details,
                 bootstyle=SECONDARY,
                 width=12
             ).pack(pady=(15, 0))
@@ -1626,6 +1640,13 @@ For support, contact your system administrator."""
         dialog.geometry("550x500")
         dialog.transient(self)
 
+        def _close_share_help():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_share_help)
+        dialog.bind("<Escape>", lambda e: _close_share_help())
+
         # Center dialog
         dialog.update_idletasks()
         x = (dialog.winfo_screenwidth() // 2) - 275
@@ -1651,7 +1672,7 @@ For support, contact your system administrator."""
         ttk.Button(
             main_frame,
             text="Close",
-            command=dialog.destroy,
+            command=_close_share_help,
             bootstyle=SECONDARY,
             width=12
         ).pack(pady=(15, 0))

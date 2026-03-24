@@ -715,6 +715,13 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
         dialog.transient(self)
         dialog.grab_set()
 
+        def _close_stats():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_stats)
+        dialog.bind("<Escape>", lambda e: _close_stats())
+
         # Main frame
         main_frame = ttk.Frame(dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
@@ -745,7 +752,7 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                 ttk.Label(matches_frame, text=match_text, font=("TkDefaultFont", 9)).pack(anchor="w")
 
         # Close button
-        ttk.Button(main_frame, text="Close", command=dialog.destroy).pack(pady=(20, 0))
+        ttk.Button(main_frame, text="Close", command=_close_stats).pack(pady=(20, 0))
 
     def test_selected_rule(self):
         """Test selected rule with custom input"""

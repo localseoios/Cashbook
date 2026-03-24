@@ -1872,8 +1872,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         add_window = tk.Toplevel(self)
         add_window.title("Add Transaction")
         add_window.geometry("500x450")
-        add_window.transient(self)  # Set to be on top of the main window
-        add_window.grab_set()  # Modal
+        add_window.transient(self)
+        add_window.grab_set()
+
+        def _close_add():
+            self.focus_set()
+            add_window.destroy()
+
+        add_window.protocol("WM_DELETE_WINDOW", _close_add)
+        add_window.bind("<Escape>", lambda e: _close_add())
 
         # Create a frame with padding
         frame = ttk.Frame(add_window, padding=20)
@@ -2030,6 +2037,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 )
 
                 # Close window and refresh
+                self.focus_set()
                 add_window.destroy()
                 self.load_transactions()
                 self.update_summary()
@@ -2042,7 +2050,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         save_button = ttk.Button(button_frame, text="Save", command=save_transaction, bootstyle=SUCCESS)
         save_button.pack(side="left", padx=(0, 10))
 
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=add_window.destroy, bootstyle=DANGER)
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=_close_add, bootstyle=DANGER)
         cancel_button.pack(side="left")
 
         # Configure grid column weights
@@ -3069,9 +3077,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     self._safe_after(500, self.load_transactions)
 
         except Exception as e:
-            logger.error(f"Error in _check_and_apply_to_similar: {e}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error in _check_and_apply_to_similar")
 
     def _show_applied_transactions(self, group, category_name=""):
         """Show a detailed review dialog of transactions that had category applied"""
@@ -3087,6 +3093,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             dialog.grab_set()
             dialog.focus_force()
             dialog.resizable(True, True)
+
+            def _close_applied():
+                self.focus_set()
+                dialog.destroy()
+
+            dialog.protocol("WM_DELETE_WINDOW", _close_applied)
+            dialog.bind("<Escape>", lambda e: _close_applied())
 
             # Center on parent window
             self.winfo_toplevel().update_idletasks()
@@ -3198,13 +3211,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             remove_btn = ttk.Button(btn_frame, text="Remove Selected", command=remove_selected, bootstyle="danger-outline", width=16)
             remove_btn.pack(side="left")
 
-            close_btn = ttk.Button(btn_frame, text="Close", command=dialog.destroy, width=10)
+            close_btn = ttk.Button(btn_frame, text="Close", command=_close_applied, width=10)
             close_btn.pack(side="right")
 
         except Exception as e:
-            logger.error(f"Error showing applied transactions: {e}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error showing applied transactions")
 
     def _undo_category_application(self, group, source_transaction_id):
         """Undo category application to similar transactions"""
@@ -3298,6 +3309,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         rule_dialog.geometry("500x500")
         rule_dialog.transient(self)
         rule_dialog.grab_set()
+
+        def _close_rule():
+            self.focus_set()
+            rule_dialog.destroy()
+
+        rule_dialog.protocol("WM_DELETE_WINDOW", _close_rule)
+        rule_dialog.bind("<Escape>", lambda e: _close_rule())
 
         main_frame = ttk.Frame(rule_dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
@@ -3400,6 +3418,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
                 if rule_id:
                     messagebox.showinfo("Success", f"Rule '{name}' created successfully!")
+                    self.focus_set()
                     rule_dialog.destroy()
 
                     # Ask if user wants to apply the rule now
@@ -3414,8 +3433,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         ttk.Button(button_frame, text="💾 Save Rule", command=save_rule,
                    bootstyle=SUCCESS).pack(side="right", padx=(10, 0))
-        ttk.Button(button_frame, text="❌ Cancel", command=rule_dialog.destroy,
+        ttk.Button(button_frame, text="❌ Cancel", command=_close_rule,
                    bootstyle=SECONDARY).pack(side="right")
+
+        name_entry.focus_set()
 
     def apply_single_rule(self, rule_id, rules_engine):
         """Apply a single rule to existing transactions"""
@@ -3578,8 +3599,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         edit_window = tk.Toplevel(self)
         edit_window.title("Edit Transaction")
         edit_window.geometry("500x450")
-        edit_window.transient(self)  # Set to be on top of the main window
-        edit_window.grab_set()  # Modal
+        edit_window.transient(self)
+        edit_window.grab_set()
+
+        def _close_edit():
+            self.focus_set()
+            edit_window.destroy()
+
+        edit_window.protocol("WM_DELETE_WINDOW", _close_edit)
+        edit_window.bind("<Escape>", lambda e: _close_edit())
 
         # Create a frame with padding
         frame = ttk.Frame(edit_window, padding=20)
@@ -3739,6 +3767,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 )
 
                 # Close window and refresh
+                self.focus_set()
                 edit_window.destroy()
                 self.load_transactions()
                 self.update_summary()
@@ -3751,7 +3780,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         save_button = ttk.Button(button_frame, text="Save", command=save_transaction, bootstyle=SUCCESS)
         save_button.pack(side="left", padx=(0, 10))
 
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=edit_window.destroy, bootstyle=DANGER)
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=_close_edit, bootstyle=DANGER)
         cancel_button.pack(side="left")
 
         # Configure grid column weights
@@ -4510,9 +4539,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.info("Transactions refresh completed")
 
         except Exception as e:
-            logger.error(f"Error refreshing transactions after import: {str(e)}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error refreshing transactions after import")
             self.status_var.set("Error refreshing transactions")
 
     def reconfigure_tree_columns(self):

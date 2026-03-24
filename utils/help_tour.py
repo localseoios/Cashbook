@@ -54,6 +54,8 @@ class GuidedTour:
         self.tour_window.geometry(f"{window_width}x{window_height}")
         self.tour_window.resizable(False, False)
         self.tour_window.attributes('-topmost', True)
+        self.tour_window.protocol("WM_DELETE_WINDOW", self.end_tour)
+        self.tour_window.bind("<Escape>", lambda e: self.end_tour())
 
         # Position based on step
         self.position_tour_window(step.get('position', 'center'))
@@ -365,6 +367,7 @@ class GuidedTour:
 
         # Clean up tour window
         if self.tour_window:
+            self.parent.focus_set()
             self.tour_window.destroy()
             self.tour_window = None
 

@@ -488,6 +488,13 @@ class GlobalSearchWidget(ttk.Frame):
         history_dialog.transient(self)
         history_dialog.grab_set()
 
+        def _close_history():
+            self.focus_set()
+            history_dialog.destroy()
+
+        history_dialog.protocol("WM_DELETE_WINDOW", _close_history)
+        history_dialog.bind("<Escape>", lambda e: _close_history())
+
         # History listbox
         listbox = tk.Listbox(history_dialog, font=("TkDefaultFont", 10))
         listbox.pack(fill="both", expand=True, padx=10, pady=10)
@@ -504,13 +511,15 @@ class GlobalSearchWidget(ttk.Frame):
             if selection:
                 selected_query = listbox.get(selection[0])
                 self.search_var.set(selected_query)
+                self.focus_set()
                 history_dialog.destroy()
                 self.perform_search()
 
         ttk.Button(btn_frame, text="Use Selected", command=use_selected).pack(side="left")
-        ttk.Button(btn_frame, text="Close", command=history_dialog.destroy).pack(side="right")
+        ttk.Button(btn_frame, text="Close", command=_close_history).pack(side="right")
 
         listbox.bind("<Double-Button-1>", lambda e: use_selected())
+        listbox.focus_set()
 
     def show_result_context_menu(self, event):
         """Show context menu for search results"""

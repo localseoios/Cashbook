@@ -38,6 +38,9 @@ class HelpMenuManager:
         y = (dialog.winfo_screenheight() // 2) - (400 // 2)
         dialog.geometry(f"500x400+{x}+{y}")
 
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog.bind("<Escape>", lambda e: dialog.destroy())
+
         # Main frame
         main_frame = ttk.Frame(dialog, padding=20)
         main_frame.pack(fill="both", expand=True)

@@ -47,6 +47,7 @@ class HelpDialog:
             dialog.destroy()
 
         dialog.protocol("WM_DELETE_WINDOW", on_close)
+        dialog.bind("<Escape>", lambda e: on_close())
 
         # Center the dialog
         dialog.update_idletasks()
@@ -144,6 +145,7 @@ class HelpDialog:
             dialog.destroy()
 
         dialog.protocol("WM_DELETE_WINDOW", on_close)
+        dialog.bind("<Escape>", lambda e: on_close())
 
         # Center the dialog
         dialog.update_idletasks()

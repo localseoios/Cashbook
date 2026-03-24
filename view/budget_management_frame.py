@@ -424,9 +424,13 @@ class BudgetEntryDialog:
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
         self.dialog.geometry("400x300")
+        self.parent = parent
         self.dialog.transient(parent)
         self.dialog.grab_set()
-        
+
+        self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_clicked)
+        self.dialog.bind("<Escape>", lambda e: self.cancel_clicked())
+
         # Center the dialog
         self.dialog.geometry("+%d+%d" % (parent.winfo_rootx() + 50, parent.winfo_rooty() + 50))
         
@@ -479,7 +483,9 @@ class BudgetEntryDialog:
         # Set defaults
         self.category_var.set("Expense")
         self.account_var.set("General")
-        
+
+        category_combo.focus_set()
+
         # Wait for dialog to close
         self.dialog.wait_window()
     
@@ -499,9 +505,11 @@ class BudgetEntryDialog:
             'amount': self.amount_var.get(),
             'description': self.description_var.get()
         }
-        
+
+        self.parent.focus_set()
         self.dialog.destroy()
-    
+
     def cancel_clicked(self):
         """Handle Cancel button click"""
+        self.parent.focus_set()
         self.dialog.destroy()

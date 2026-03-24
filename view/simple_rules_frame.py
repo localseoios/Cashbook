@@ -591,6 +591,9 @@ class SimpleRuleDialog:
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
 
+        self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.dialog.bind("<Escape>", lambda e: self.cancel())
+
         # Center dialog
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (500 // 2)
@@ -684,9 +687,11 @@ class SimpleRuleDialog:
             'category_id': category_id
         }
 
+        self.parent.focus_set()
         self.dialog.destroy()
 
     def cancel(self):
         """Cancel the dialog"""
         self.result = None
+        self.parent.focus_set()
         self.dialog.destroy()

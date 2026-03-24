@@ -2089,9 +2089,7 @@ class ImportFrame(ResponsiveFrame):
                         result_queue.put(('done',))
 
                 except Exception as e:
-                    log.error(f"Error during background categorization scan: {e}")
-                    import traceback
-                    traceback.print_exc()
+                    log.exception("Error during background categorization scan")
                     result_queue.put(('error', str(e)))
 
             # Start polling on main thread FIRST, then launch background scan
@@ -2104,9 +2102,7 @@ class ImportFrame(ResponsiveFrame):
             thread.start()
 
         except Exception as e:
-            log.error(f"Error triggering background categorization: {e}")
-            import traceback
-            traceback.print_exc()
+            log.exception("Error triggering background categorization")
 
     def _trigger_manual_auto_categorization(self):
         """OLD METHOD - Kept for backward compatibility but not used in Phase 3+"""
@@ -2245,6 +2241,12 @@ class ImportFrame(ResponsiveFrame):
         dialog.grab_set()
         dialog.resizable(False, False)
 
+        def _close_acct():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_acct)
+
         # Center the dialog
         dialog.update_idletasks()
         x = (dialog.winfo_screenwidth() // 2) - (500 // 2)
@@ -2322,6 +2324,7 @@ class ImportFrame(ResponsiveFrame):
                 account_id = account_id_map.get(item)
                 if account_id is not None:
                     selected_account_id[0] = account_id
+                    self.focus_set()
                     dialog.destroy()
 
         def on_key_press(event):
@@ -2332,9 +2335,10 @@ class ImportFrame(ResponsiveFrame):
                     account_id = account_id_map.get(item)
                     if account_id is not None:
                         selected_account_id[0] = account_id
+                        self.focus_set()
                         dialog.destroy()
             elif event.keysym == 'Escape':
-                dialog.destroy()
+                _close_acct()
 
         # Bind events
         account_tree.bind("<Double-1>", on_double_click)
@@ -2411,6 +2415,9 @@ class DuplicateReviewDialog:
         self.dialog.geometry("1100x600")
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
+
+        self.dialog.protocol("WM_DELETE_WINDOW", self._skip_all)
+        self.dialog.bind("<Escape>", lambda e: self._skip_all())
 
         # Center dialog
         self.dialog.update_idletasks()
@@ -2671,6 +2678,7 @@ class DuplicateReviewDialog:
         """Skip all duplicates and proceed with clean transactions only"""
         self.removed_from_duplicates = []
         self.result = 'skip_all'
+        self.parent.focus_set()
         self.dialog.destroy()
 
     def _import_selected(self):
@@ -2680,6 +2688,7 @@ class DuplicateReviewDialog:
             dup['transaction'] for dup in self.all_duplicates if dup['selected']
         ]
         self.result = 'import_selected'
+        self.parent.focus_set()
         self.dialog.destroy()
 
     def get_transactions_to_import(self):

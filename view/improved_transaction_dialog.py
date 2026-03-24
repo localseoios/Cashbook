@@ -71,7 +71,10 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         x = parent_x + (parent_w - dialog_w) // 2
         y = parent_y + (parent_h - dialog_h) // 2
         self.dialog.geometry(f"+{x}+{y}")
-        
+
+        self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.dialog.bind("<Escape>", lambda e: self.cancel())
+
         # Main frame with less padding to fit more content
         main_frame = ttk.Frame(self.dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
@@ -89,7 +92,9 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         self.error_var = tk.StringVar()
         error_label = ttk.Label(main_frame, textvariable=self.error_var, foreground="red", wraplength=600)
         error_label.pack(pady=(5, 5))
-    
+
+        self.date_entry.focus_set()
+
     def create_header(self, parent):
         """Create header section"""
         header_frame = ttk.Frame(parent)
@@ -129,8 +134,8 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         ttk.Label(form_frame, text="📅 Date:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
-        date_entry = ttk.Entry(form_frame, textvariable=self.date_var, width=20)
-        date_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        self.date_entry = ttk.Entry(form_frame, textvariable=self.date_var, width=20)
+        self.date_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
 
         # Add date format hint
         ttk.Label(form_frame, text="(YYYY-MM-DD)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -278,9 +283,6 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             width=20
         )
         save_btn.pack(side="right")
-
-        # Focus on save button
-        save_btn.focus_set()
     
     def load_data(self):
         """Load categories and accounts"""
@@ -438,8 +440,9 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                 }
             
             # Close dialog
+            self.parent.focus_set()
             self.dialog.destroy()
-            
+
         except ValueError as e:
             self.error_var.set(str(e))
         except Exception as e:
@@ -518,6 +521,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
     def cancel(self):
         """Cancel the dialog"""
         self.result = None
+        self.parent.focus_set()
         self.dialog.destroy()
     
     def show(self):

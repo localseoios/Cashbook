@@ -413,7 +413,10 @@ class ErrorRecoveryDialog:
         self.dialog.geometry("600x400")
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
-        
+
+        self.dialog.protocol("WM_DELETE_WINDOW", self._close)
+        self.dialog.bind("<Escape>", lambda e: self._close())
+
         # Center the dialog
         self.dialog.update_idletasks()
         x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
@@ -484,7 +487,7 @@ class ErrorRecoveryDialog:
         tk.Button(
             button_frame,
             text="Close",
-            command=self.dialog.destroy,
+            command=self._close,
             width=10
         ).pack(side="right")
         
@@ -495,11 +498,16 @@ class ErrorRecoveryDialog:
             width=10
         ).pack(side="right", padx=(0, 10))
     
+    def _close(self):
+        self.parent.focus_set()
+        self.dialog.destroy()
+
     def select_option(self, option: Dict[str, Any]):
         """Handle recovery option selection"""
         self.result = option
         if 'callback' in option:
             option['callback']()
+        self.parent.focus_set()
         self.dialog.destroy()
     
     def copy_error(self):

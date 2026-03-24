@@ -30,6 +30,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         self.setup_dialog()
         self.setup_ui()
         self.load_filter_options()
+        self.search_entry.focus_set()
 
     def setup_dialog(self):
         """Setup dialog properties"""
@@ -38,6 +39,9 @@ class AdvancedSearchDialog(ttk.Toplevel):
         self.resizable(True, True)
         self.transient(self.master)
         self.grab_set()
+
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.bind("<Escape>", lambda e: self._close())
 
         # Center the dialog
         self.update_idletasks()
@@ -83,8 +87,8 @@ class AdvancedSearchDialog(ttk.Toplevel):
 
         ttk.Label(text_frame, text="Search for:").grid(row=0, column=0, sticky="w", pady=5)
         self.search_text_var = tk.StringVar()
-        search_entry = ttk.Entry(text_frame, textvariable=self.search_text_var, width=50)
-        search_entry.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=5)
+        self.search_entry = ttk.Entry(text_frame, textvariable=self.search_text_var, width=50)
+        self.search_entry.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=5)
         text_frame.columnconfigure(1, weight=1)
 
         # Search options
@@ -415,7 +419,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         ttk.Button(
             right_frame,
             text="Cancel",
-            command=self.destroy,
+            command=self._close,
             bootstyle="secondary"
         ).pack(side="right", padx=(5, 0))
 
@@ -643,10 +647,15 @@ class AdvancedSearchDialog(ttk.Toplevel):
                 self.on_search_complete(results, criteria)
 
             # Close dialog
+            self.master.focus_set()
             self.destroy()
 
         except Exception as e:
             messagebox.showerror("Search Error", f"An error occurred during search:\n{str(e)}")
+
+    def _close(self):
+        self.master.focus_set()
+        self.destroy()
 
     def save_search_criteria(self):
         """Save current search criteria"""

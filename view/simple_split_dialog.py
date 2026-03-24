@@ -107,6 +107,9 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.dialog.grab_set()
         self.dialog.configure(bg='#f8f9fa')
 
+        self.dialog.protocol("WM_DELETE_WINDOW", self.close_dialog)
+        self.dialog.bind("<Escape>", lambda e: self.close_dialog())
+
         # Center
         self.dialog.update_idletasks()
         sw = self.dialog.winfo_screenwidth()
@@ -801,6 +804,12 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         cat_dialog.grab_set()
         cat_dialog.resizable(False, False)
 
+        def _close_cat():
+            self.dialog.focus_set()
+            cat_dialog.destroy()
+
+        cat_dialog.protocol("WM_DELETE_WINDOW", _close_cat)
+
         cat_dialog.minsize(450, 300)
         cat_dialog.update_idletasks()
         x = (cat_dialog.winfo_screenwidth() // 2) - (500 // 2)
@@ -882,6 +891,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                 self.all_categories = sorted(self.categories.keys())
                 self._build_grouped_category_cache()
                 category_var.set(name)
+                self.dialog.focus_set()
                 cat_dialog.destroy()
             except Exception as e:
                 error_var.set(f"Error creating category: {str(e)}")
@@ -889,11 +899,11 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
         ttk.Button(btn_frame, text="Save", command=save_category,
                    bootstyle="success", width=15).pack(side="right", padx=(8, 0))
-        ttk.Button(btn_frame, text="Cancel", command=cat_dialog.destroy,
+        ttk.Button(btn_frame, text="Cancel", command=_close_cat,
                    bootstyle="secondary", width=15).pack(side="right")
 
         cat_dialog.bind('<Return>', lambda e: save_category())
-        cat_dialog.bind('<Escape>', lambda e: cat_dialog.destroy())
+        cat_dialog.bind('<Escape>', lambda e: _close_cat())
 
     # ── validation ────────────────────────────────────────────────────
 
@@ -1086,6 +1096,13 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         help_dialog.transient(self.dialog)
         help_dialog.grab_set()
 
+        def _close_split_help():
+            self.dialog.focus_set()
+            help_dialog.destroy()
+
+        help_dialog.protocol("WM_DELETE_WINDOW", _close_split_help)
+        help_dialog.bind("<Escape>", lambda e: _close_split_help())
+
         help_dialog.minsize(500, 400)
         help_dialog.update_idletasks()
         x = (help_dialog.winfo_screenwidth() // 2) - (560 // 2)
@@ -1141,10 +1158,11 @@ TIPS:
         text_widget.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        ttk.Button(main_frame, text="Close", command=help_dialog.destroy,
+        ttk.Button(main_frame, text="Close", command=_close_split_help,
                    bootstyle="success").pack(pady=(20, 0))
 
     # ── close ─────────────────────────────────────────────────────────
 
     def close_dialog(self):
+        self.parent.focus_set()
         self.dialog.destroy()

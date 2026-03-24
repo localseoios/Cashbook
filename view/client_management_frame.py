@@ -245,7 +245,10 @@ class ClientEntryDialog(tk.Toplevel):
         self.resizable(False, False)
         self.transient(parent)
         self.grab_set()
-        
+
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.bind("<Escape>", lambda e: self._close())
+
         # Create UI
         self.create_widgets()
         
@@ -270,8 +273,8 @@ class ClientEntryDialog(tk.Toplevel):
         
         ttk.Label(name_frame, text="Name*:", width=15).pack(side="left")
         self.name_var = tk.StringVar()
-        name_entry = ttk.Entry(name_frame, textvariable=self.name_var)
-        name_entry.pack(side="left", fill="x", expand=True)
+        self.name_entry = ttk.Entry(name_frame, textvariable=self.name_var)
+        self.name_entry.pack(side="left", fill="x", expand=True)
         
         # Company name
         company_frame = ttk.Frame(form_frame)
@@ -375,8 +378,10 @@ class ClientEntryDialog(tk.Toplevel):
         save_button = ttk.Button(button_frame, text="Save", command=self.save_client, bootstyle=SUCCESS)
         save_button.pack(side="left", padx=(0, 10))
         
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=self.destroy, bootstyle=SECONDARY)
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=self._close, bootstyle=SECONDARY)
         cancel_button.pack(side="left")
+
+        self.name_entry.focus_set()
     
     def load_client_data(self):
         """Load client data if editing"""
@@ -435,6 +440,11 @@ class ClientEntryDialog(tk.Toplevel):
             self.callback()
             
             # Close dialog
+            self.master.focus_set()
             self.destroy()
         except Exception as e:
             self.error_var.set(f"Error: {str(e)}")
+
+    def _close(self):
+        self.master.focus_set()
+        self.destroy()

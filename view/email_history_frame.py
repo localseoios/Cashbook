@@ -221,6 +221,13 @@ class EmailHistoryFrame(ttk.Frame):
         details_dialog.transient(self)
         details_dialog.grab_set()
 
+        def _close_details():
+            self.focus_set()
+            details_dialog.destroy()
+
+        details_dialog.protocol("WM_DELETE_WINDOW", _close_details)
+        details_dialog.bind("<Escape>", lambda e: _close_details())
+
         # Create widgets
         details_frame = ttk.Frame(details_dialog, padding=20)
         details_frame.pack(fill="both", expand=True)
@@ -276,8 +283,8 @@ class EmailHistoryFrame(ttk.Frame):
         body_text.config(yscrollcommand=body_scrollbar.set)
 
         # Close button
-        close_button = ttk.Button(details_frame, text="Close", 
-                                command=details_dialog.destroy, bootstyle=SECONDARY)
+        close_button = ttk.Button(details_frame, text="Close",
+                                command=_close_details, bootstyle=SECONDARY)
         close_button.pack(pady=(10, 0))
 
     def resend_selected_email(self):

@@ -389,6 +389,13 @@ class SplitTransactionFrame(ttk.Frame):
             details_dialog.transient(self)
             details_dialog.grab_set()
 
+            def _close_details():
+                self.focus_set()
+                details_dialog.destroy()
+
+            details_dialog.protocol("WM_DELETE_WINDOW", _close_details)
+            details_dialog.bind("<Escape>", lambda e: _close_details())
+
             main_frame = ttk.Frame(details_dialog, padding=20)
             main_frame.pack(fill="both", expand=True)
 
@@ -400,7 +407,7 @@ class SplitTransactionFrame(ttk.Frame):
                       font=("TkDefaultFont", 14, "bold")).pack(side="left")
 
             close_btn = ttk.Button(header_frame, text="Close",
-                                   command=details_dialog.destroy, bootstyle=DANGER)
+                                   command=_close_details, bootstyle=DANGER)
             close_btn.pack(side="right")
 
             # Transaction details in a modern layout
@@ -608,6 +615,13 @@ class SplitTransactionFrame(ttk.Frame):
             split_dialog.geometry("1400x800")
             split_dialog.transient(self)
 
+            def _close_split():
+                self.focus_set()
+                split_dialog.destroy()
+
+            split_dialog.protocol("WM_DELETE_WINDOW", _close_split)
+            split_dialog.bind("<Escape>", lambda e: _close_split())
+
             main_frame = ttk.Frame(split_dialog, padding=10)
             main_frame.pack(fill="both", expand=True)
 
@@ -619,7 +633,7 @@ class SplitTransactionFrame(ttk.Frame):
                       font=("TkDefaultFont", 14, "bold")).pack(side="left")
 
             close_btn = ttk.Button(header_frame, text="Close",
-                                   command=split_dialog.destroy, bootstyle=DANGER)
+                                   command=_close_split, bootstyle=DANGER)
             close_btn.pack(side="right")
 
             # Split transactions table

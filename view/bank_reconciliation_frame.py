@@ -1592,6 +1592,13 @@ class BankReconciliationFrame(ttk.Frame):
             dialog.transient(self)
             dialog.grab_set()
 
+            def _close_match():
+                self.focus_set()
+                dialog.destroy()
+
+            dialog.protocol("WM_DELETE_WINDOW", _close_match)
+            dialog.bind("<Escape>", lambda e: _close_match())
+
             ttk.Label(
                 dialog,
                 text="Select a book transaction to match:",
@@ -1659,6 +1666,7 @@ class BankReconciliationFrame(ttk.Frame):
                         bank_transaction_id,
                         book_id
                     )
+                    self.focus_set()
                     dialog.destroy()
                     self._refresh_workspace()
                 except Exception as e:
@@ -1675,7 +1683,7 @@ class BankReconciliationFrame(ttk.Frame):
             ttk.Button(
                 btn_frame,
                 text="Cancel",
-                command=dialog.destroy,
+                command=_close_match,
                 bootstyle=SECONDARY,
                 width=10
             ).pack(side="left", padx=10)
@@ -1874,6 +1882,13 @@ class BankReconciliationFrame(ttk.Frame):
             report_win.title("Outstanding Items Report")
             report_win.geometry("800x600")
 
+            def _close_outstanding():
+                self.focus_set()
+                report_win.destroy()
+
+            report_win.protocol("WM_DELETE_WINDOW", _close_outstanding)
+            report_win.bind("<Escape>", lambda e: _close_outstanding())
+
             text = tk.Text(report_win, wrap="word", padx=20, pady=20)
             text.pack(fill="both", expand=True)
 
@@ -1905,7 +1920,7 @@ AGING ANALYSIS
             ttk.Button(
                 report_win,
                 text="Close",
-                command=report_win.destroy,
+                command=_close_outstanding,
                 width=10
             ).pack(pady=10)
 
@@ -2042,6 +2057,13 @@ AGING ANALYSIS
             report_win.title(f"Reconciliation Report - Session #{session_id}")
             report_win.geometry("900x700")
 
+            def _close_recon_report():
+                self.focus_set()
+                report_win.destroy()
+
+            report_win.protocol("WM_DELETE_WINDOW", _close_recon_report)
+            report_win.bind("<Escape>", lambda e: _close_recon_report())
+
             # Notebook for report sections
             notebook = ttk.Notebook(report_win)
             notebook.pack(fill="both", expand=True, padx=10, pady=10)
@@ -2094,7 +2116,7 @@ Status: {'✓ RECONCILED' if recon['is_reconciled'] else '✗ NOT RECONCILED'}
             ttk.Button(
                 report_win,
                 text="Close",
-                command=report_win.destroy,
+                command=_close_recon_report,
                 width=10
             ).pack(pady=10)
 
@@ -2167,6 +2189,13 @@ TIPS
         dialog.geometry("600x600")
         dialog.transient(self)
 
+        def _close_help():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_help)
+        dialog.bind("<Escape>", lambda e: _close_help())
+
         text = tk.Text(dialog, wrap="word", padx=20, pady=20)
         text.pack(fill="both", expand=True)
         text.insert("1.0", help_text.strip())
@@ -2175,5 +2204,5 @@ TIPS
         ttk.Button(
             dialog,
             text="Close",
-            command=dialog.destroy
+            command=_close_help
         ).pack(pady=10)

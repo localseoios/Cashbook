@@ -346,6 +346,13 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         details_window.transient(self)
         details_window.grab_set()
 
+        def _close_details():
+            self.focus_set()
+            details_window.destroy()
+
+        details_window.protocol("WM_DELETE_WINDOW", _close_details)
+        details_window.bind("<Escape>", lambda e: _close_details())
+
         # Main frame
         main_frame = ttk.Frame(details_window, padding=20)
         main_frame.pack(fill="both", expand=True)
@@ -409,7 +416,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         ttk.Label(totals_frame, text=f"Total Credits: ${entry['total_credits']:.2f}", font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Close button
-        close_button = ttk.Button(main_frame, text="Close", command=details_window.destroy, bootstyle=SECONDARY)
+        close_button = ttk.Button(main_frame, text="Close", command=_close_details, bootstyle=SECONDARY)
         close_button.pack(pady=10)
 
     def validate_selected_entry(self):
@@ -538,8 +545,12 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         edit_window.grab_set()
 
         def on_close():
+            self.focus_set()
             edit_window.destroy()
-            self.load_journal_entries()  # Refresh list after editing
+            self.load_journal_entries()
+
+        edit_window.protocol("WM_DELETE_WINDOW", on_close)
+        edit_window.bind("<Escape>", lambda e: on_close())
 
         # Create journal entry frame in edit mode
         edit_frame = JournalEntryFrame(
