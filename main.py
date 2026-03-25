@@ -892,6 +892,8 @@ if __name__ == "__main__":
 
     # Save window geometry on exit so position is restored next launch
     def _on_closing():
+        if not messagebox.askokcancel("Quit", "Are you sure you want to exit?"):
+            return
         try:
             _settings.save_window_geometry(root.geometry())
         except Exception:

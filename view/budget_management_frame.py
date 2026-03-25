@@ -46,7 +46,7 @@ class BudgetManagementFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text=self.title,
-            font=("TkDefaultFont", 16, "bold")
+            font=("TkDefaultFont", 18, "bold")
         )
         title_label.pack(side="left")
 
@@ -300,7 +300,8 @@ class BudgetManagementFrame(ttk.Frame):
                 
                 if entry_id:
                     self.load_budget_data()
-                    messagebox.showinfo("Success", "Budget entry added successfully")
+                    from view.components.notification_system import NotificationManager
+                    NotificationManager().show_toast(self.winfo_toplevel(), "Budget entry added successfully", style="success")
                 else:
                     messagebox.showerror("Error", "Failed to add budget entry")
                     
@@ -313,7 +314,7 @@ class BudgetManagementFrame(ttk.Frame):
         """Edit the selected budget entry"""
         selection = self.budget_tree.selection()
         if not selection:
-            messagebox.showwarning("Warning", "Please select a budget entry to edit")
+            messagebox.showwarning("No Selection", "Please select a budget entry to edit")
             return
         
         # Get budget ID from tags
@@ -335,7 +336,8 @@ class BudgetManagementFrame(ttk.Frame):
             try:
                 if self.budget_model.update_budget(budget_id, new_amount, new_description or ""):
                     self.load_budget_data()
-                    messagebox.showinfo("Success", "Budget entry updated successfully")
+                    from view.components.notification_system import NotificationManager
+                    NotificationManager().show_toast(self.winfo_toplevel(), "Budget entry updated successfully", style="success")
                 else:
                     messagebox.showerror("Error", "Failed to update budget entry")
                     
@@ -348,7 +350,7 @@ class BudgetManagementFrame(ttk.Frame):
         """Delete the selected budget entry"""
         selection = self.budget_tree.selection()
         if not selection:
-            messagebox.showwarning("Warning", "Please select a budget entry to delete")
+            messagebox.showwarning("No Selection", "Please select a budget entry to delete")
             return
         
         from model.application_settings import SettingsManager
@@ -359,7 +361,8 @@ class BudgetManagementFrame(ttk.Frame):
                 
                 if self.budget_model.delete_budget(budget_id):
                     self.load_budget_data()
-                    messagebox.showinfo("Success", "Budget entry deleted successfully")
+                    from view.components.notification_system import NotificationManager
+                    NotificationManager().show_toast(self.winfo_toplevel(), "Budget entry deleted successfully", style="success")
                 else:
                     messagebox.showerror("Error", "Failed to delete budget entry")
                     
@@ -513,13 +516,13 @@ class BudgetEntryDialog:
         
         # Buttons
         button_frame = ttk.Frame(main_frame)
-        button_frame.grid(row=4, column=0, columnspan=2, pady=20)
-        
-        self.ok_btn = ttk.Button(button_frame, text="OK", command=self.ok_clicked, bootstyle=PRIMARY)
-        self.ok_btn.pack(side="left", padx=5)
-        
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=self.cancel_clicked, bootstyle=SECONDARY)
-        cancel_button.pack(side="left", padx=5)
+        button_frame.grid(row=4, column=0, columnspan=2, pady=(10, 0))
+
+        self.ok_btn = ttk.Button(button_frame, text="OK", command=self.ok_clicked, bootstyle=PRIMARY, width=10)
+        self.ok_btn.pack(side="left", padx=5, pady=5)
+
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=self.cancel_clicked, bootstyle=SECONDARY, width=10)
+        cancel_button.pack(side="left", padx=5, pady=5)
         
         # Configure grid weights
         main_frame.columnconfigure(1, weight=1)

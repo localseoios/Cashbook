@@ -41,7 +41,7 @@ class CategoryManagementFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 15))
 
         # Left side - Title
-        title_label = ttk.Label(header_frame, text="Cashbook Categories", font=("TkDefaultFont", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Cashbook Categories", font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left")
 
         # Right side - Buttons
@@ -279,7 +279,7 @@ class CategoryManagementFrame(ResponsiveFrame):
 
             # Confirm deletion
             from model.application_settings import SettingsManager
-            if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm", f"Are you sure you want to delete category '{category_name}'?"):
+            if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Delete", f"Are you sure you want to delete category '{category_name}'?"):
                 return
 
             # Delete category
@@ -292,7 +292,8 @@ class CategoryManagementFrame(ResponsiveFrame):
             # Refresh category list
             self.load_categories()
 
-            messagebox.showinfo("Success", f"Deleted category '{category_name}'")
+            from view.components.notification_system import NotificationManager
+            NotificationManager().show_toast(self.winfo_toplevel(), f"Deleted category '{category_name}'", style="success")
 
         except Exception as e:
             logger.exception("Failed to delete category")
@@ -398,14 +399,12 @@ class CategoryDialog(tk.Toplevel):
 
         # Buttons with professional styling
         button_frame = ttk.Frame(main_frame)
-        button_frame.grid(row=5, column=0, columnspan=2, pady=20)
+        button_frame.grid(row=5, column=0, columnspan=2, pady=(10, 0))
 
-        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=15)
-        self.save_btn.pack(
-            side="left", padx=8
-        )
-        ttk.Button(button_frame, text="Cancel", command=self.cancel, bootstyle=SECONDARY, width=15).pack(
-            side="left", padx=5
+        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=10)
+        self.save_btn.pack(side="left", padx=5, pady=5)
+        ttk.Button(button_frame, text="Cancel", command=self.cancel, bootstyle=SECONDARY, width=10).pack(
+            side="left", padx=5, pady=5
         )
 
         # Configure grid
@@ -467,7 +466,8 @@ class CategoryDialog(tk.Toplevel):
                     category_type=category_type,
                     gst_percentage=gst_percentage
                 )
-                messagebox.showinfo("Success", f"Updated category: {name}")
+                from view.components.notification_system import NotificationManager
+                NotificationManager().show_toast(self.winfo_toplevel(), f"Updated category: {name}", style="success")
             else:
                 # Create new category
                 self.category_model.create_category(
@@ -475,7 +475,8 @@ class CategoryDialog(tk.Toplevel):
                     category_type=category_type,
                     gst_percentage=gst_percentage
                 )
-                messagebox.showinfo("Success", f"Added new category: {name}")
+                from view.components.notification_system import NotificationManager
+                NotificationManager().show_toast(self.winfo_toplevel(), f"Added new category: {name}", style="success")
 
             self.result = True
             self.master.focus_set()
