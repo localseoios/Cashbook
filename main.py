@@ -803,6 +803,14 @@ if __name__ == "__main__":
     root.geometry(f"{_win_w}x{_win_h}")
     root.minsize(800, 600)  # Set minimum window size
 
+    # Restore saved window geometry (position + size) from last session
+    _saved_geometry = _settings.get_window_geometry()
+    if _saved_geometry:
+        try:
+            root.geometry(_saved_geometry)
+        except Exception:
+            pass  # Fall back to default size if saved geometry is invalid
+
     # Maximize window on startup if configured
     if _settings.should_maximize_on_startup():
         if sys.platform == "win32":
@@ -881,6 +889,16 @@ if __name__ == "__main__":
 
     # Log system startup
     log_system_startup(app.db.users_db)
+
+    # Save window geometry on exit so position is restored next launch
+    def _on_closing():
+        try:
+            _settings.save_window_geometry(root.geometry())
+        except Exception:
+            pass
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", _on_closing)
 
     # Close splash screen and show main window
     splash.destroy()
