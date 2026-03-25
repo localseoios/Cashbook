@@ -103,13 +103,13 @@ class ChartOfAccountsFrame(ResponsiveFrame):
         self.chart_tree.heading("status", text="Status")
 
         # Define columns
-        self.chart_tree.column("#0", width=200)
-        self.chart_tree.column("number", width=80, stretch=False)
-        self.chart_tree.column("name", width=150, stretch=True)
-        self.chart_tree.column("classification", width=100)
-        self.chart_tree.column("type", width=120)
-        self.chart_tree.column("balance", width=100, anchor="e")
-        self.chart_tree.column("status", width=80, anchor="center")
+        self.chart_tree.column("#0", width=200, minwidth=80)
+        self.chart_tree.column("number", width=80, minwidth=50, stretch=False)
+        self.chart_tree.column("name", width=150, minwidth=50, stretch=True)
+        self.chart_tree.column("classification", width=100, minwidth=50, stretch=False)
+        self.chart_tree.column("type", width=120, minwidth=50, stretch=False)
+        self.chart_tree.column("balance", width=100, minwidth=50, anchor="e", stretch=False)
+        self.chart_tree.column("status", width=80, minwidth=50, anchor="center", stretch=False)
 
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical", command=self.chart_tree.yview)
@@ -124,6 +124,9 @@ class ChartOfAccountsFrame(ResponsiveFrame):
         # Alternating row colors
         self.chart_tree.tag_configure("oddrow", background="#f9f9f9")
         self.chart_tree.tag_configure("evenrow", background="#ffffff")
+
+        # Double-click to view account details
+        self.chart_tree.bind("<Double-1>", lambda e: self.show_account_details())
 
         # Status bar
         self.status_var = tk.StringVar(value="Ready")
@@ -222,6 +225,38 @@ class ChartOfAccountsFrame(ResponsiveFrame):
 
             messagebox.showerror("Error", "Could not load chart of accounts. Please try again.")
             self.status_var.set("Error loading chart")
+
+    def show_account_details(self):
+        """Show details for the selected account"""
+        selection = self.chart_tree.selection()
+        if not selection:
+            return
+
+        item = self.chart_tree.item(selection[0])
+        values = item.get("values", [])
+        text = item.get("text", "")
+
+        # Skip header rows (no account number)
+        if not values or not values[0]:
+            return
+
+        number = values[0]
+        name = values[1]
+        classification = values[2]
+        acc_type = values[3]
+        balance = values[4]
+        status = values[5]
+
+        detail_msg = (
+            f"Account Number: {number}\n"
+            f"Account Name: {name}\n"
+            f"Classification: {classification}\n"
+            f"Type: {acc_type}\n"
+            f"Balance: {balance}\n"
+            f"Status: {status}"
+        )
+
+        messagebox.showinfo("Account Details", detail_msg)
 
     def initialize_standard_chart(self):
         """Initialize the standard chart of accounts"""

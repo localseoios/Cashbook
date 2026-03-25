@@ -201,13 +201,13 @@ class InvoiceDashboardFrame(DashboardBase):
         treeview.heading("status", text="Status")
         treeview.heading("total_amount", text="Total")
 
-        treeview.column("id", width=50, stretch=False)
-        treeview.column("invoice_number", width=100, stretch=False)
-        treeview.column("client", width=200, stretch=True)
-        treeview.column("issue_date", width=100, stretch=False)
-        treeview.column("due_date", width=100, stretch=False)
-        treeview.column("status", width=100, stretch=False)
-        treeview.column("total_amount", width=100, anchor="e", stretch=False)
+        treeview.column("id", width=50, minwidth=30, stretch=False)
+        treeview.column("invoice_number", width=100, minwidth=50, stretch=False)
+        treeview.column("client", width=200, minwidth=80, stretch=True)
+        treeview.column("issue_date", width=100, minwidth=50, stretch=False)
+        treeview.column("due_date", width=100, minwidth=50, stretch=False)
+        treeview.column("status", width=100, minwidth=50, stretch=False)
+        treeview.column("total_amount", width=100, minwidth=50, anchor="e", stretch=False)
 
         # Pack treeview and scrollbars
         scrollbar_y.pack(side="right", fill="y")
@@ -1050,12 +1050,12 @@ class InvoiceDashboardFrame(DashboardBase):
         payments_tree.heading("notes", text="Notes")
         payments_tree.heading("transaction", text="Transaction")
 
-        payments_tree.column("id", width=50, stretch=False)
-        payments_tree.column("date", width=100, stretch=False)
-        payments_tree.column("amount", width=100, anchor="e", stretch=False)
-        payments_tree.column("method", width=100, stretch=False)
-        payments_tree.column("notes", width=200, stretch=True)
-        payments_tree.column("transaction", width=100, stretch=False)
+        payments_tree.column("id", width=50, minwidth=30, stretch=False)
+        payments_tree.column("date", width=100, minwidth=50, stretch=False)
+        payments_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
+        payments_tree.column("method", width=100, minwidth=50, stretch=False)
+        payments_tree.column("notes", width=200, minwidth=80, stretch=True)
+        payments_tree.column("transaction", width=100, minwidth=50, stretch=False)
 
         # Add payments to treeview
         if not payments:

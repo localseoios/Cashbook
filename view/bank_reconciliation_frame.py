@@ -535,10 +535,10 @@ class BankReconciliationFrame(ttk.Frame):
         self.bank_tree.heading("description", text="Description")
         self.bank_tree.heading("amount", text="Amount")
 
-        self.bank_tree.column("status", width=30, stretch=False)
-        self.bank_tree.column("date", width=90, stretch=False)
-        self.bank_tree.column("description", width=200, stretch=True)
-        self.bank_tree.column("amount", width=100, anchor="e", stretch=False)
+        self.bank_tree.column("status", width=30, minwidth=30, stretch=False)
+        self.bank_tree.column("date", width=90, minwidth=50, stretch=False)
+        self.bank_tree.column("description", width=200, minwidth=80, stretch=True)
+        self.bank_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
 
         # Scrollbar
         bank_scroll = ttk.Scrollbar(
@@ -602,11 +602,11 @@ class BankReconciliationFrame(ttk.Frame):
         self.book_tree.heading("amount", text="Amount")
         self.book_tree.heading("type", text="Type")
 
-        self.book_tree.column("status", width=30, stretch=False)
-        self.book_tree.column("date", width=90, stretch=False)
-        self.book_tree.column("description", width=180, stretch=True)
-        self.book_tree.column("amount", width=100, anchor="e", stretch=False)
-        self.book_tree.column("type", width=70, anchor="center", stretch=False)
+        self.book_tree.column("status", width=30, minwidth=30, stretch=False)
+        self.book_tree.column("date", width=90, minwidth=50, stretch=False)
+        self.book_tree.column("description", width=180, minwidth=80, stretch=True)
+        self.book_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
+        self.book_tree.column("type", width=70, minwidth=50, anchor="center", stretch=False)
 
         # Scrollbar
         book_scroll = ttk.Scrollbar(
@@ -824,10 +824,10 @@ class BankReconciliationFrame(ttk.Frame):
         self.adj_tree.heading("amount", text="Amount")
         self.adj_tree.heading("date", text="Date")
 
-        self.adj_tree.column("type", width=150)
-        self.adj_tree.column("description", width=250, stretch=True)
-        self.adj_tree.column("amount", width=100, anchor="e")
-        self.adj_tree.column("date", width=100)
+        self.adj_tree.column("type", width=150, minwidth=50, stretch=False)
+        self.adj_tree.column("description", width=250, minwidth=80, stretch=True)
+        self.adj_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
+        self.adj_tree.column("date", width=100, minwidth=50, stretch=False)
 
         adj_scroll = ttk.Scrollbar(
             list_frame,
@@ -936,12 +936,12 @@ class BankReconciliationFrame(ttk.Frame):
         self.outstanding_tree.heading("days", text="Days Out")
         self.outstanding_tree.heading("reference", text="Reference")
 
-        self.outstanding_tree.column("type", width=130)
-        self.outstanding_tree.column("date", width=100)
-        self.outstanding_tree.column("description", width=250, stretch=True)
-        self.outstanding_tree.column("amount", width=100, anchor="e")
-        self.outstanding_tree.column("days", width=80, anchor="center")
-        self.outstanding_tree.column("reference", width=100)
+        self.outstanding_tree.column("type", width=130, minwidth=50, stretch=False)
+        self.outstanding_tree.column("date", width=100, minwidth=50, stretch=False)
+        self.outstanding_tree.column("description", width=250, minwidth=80, stretch=True)
+        self.outstanding_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
+        self.outstanding_tree.column("days", width=80, minwidth=50, anchor="center", stretch=False)
+        self.outstanding_tree.column("reference", width=100, minwidth=50, stretch=False)
 
         out_scroll = ttk.Scrollbar(
             list_frame,
@@ -1031,13 +1031,13 @@ class BankReconciliationFrame(ttk.Frame):
         self.history_tree.heading("created", text="Created")
         self.history_tree.heading("completed", text="Completed")
 
-        self.history_tree.column("account", width=150)
-        self.history_tree.column("date", width=100)
-        self.history_tree.column("stmt_balance", width=100, anchor="e")
-        self.history_tree.column("difference", width=100, anchor="e")
-        self.history_tree.column("status", width=100, anchor="center")
-        self.history_tree.column("created", width=120)
-        self.history_tree.column("completed", width=120)
+        self.history_tree.column("account", width=150, minwidth=50, stretch=True)
+        self.history_tree.column("date", width=100, minwidth=50, stretch=False)
+        self.history_tree.column("stmt_balance", width=100, minwidth=50, anchor="e", stretch=False)
+        self.history_tree.column("difference", width=100, minwidth=50, anchor="e", stretch=False)
+        self.history_tree.column("status", width=100, minwidth=50, anchor="center", stretch=False)
+        self.history_tree.column("created", width=120, minwidth=50, stretch=False)
+        self.history_tree.column("completed", width=120, minwidth=50, stretch=False)
 
         history_scroll = ttk.Scrollbar(
             list_frame,
@@ -1721,10 +1721,10 @@ class BankReconciliationFrame(ttk.Frame):
             match_tree.heading("description", text="Description")
             match_tree.heading("amount", text="Amount")
 
-            match_tree.column("confidence", width=80, anchor="center")
-            match_tree.column("date", width=100)
-            match_tree.column("description", width=300, stretch=True)
-            match_tree.column("amount", width=100, anchor="e")
+            match_tree.column("confidence", width=80, minwidth=50, anchor="center", stretch=False)
+            match_tree.column("date", width=100, minwidth=50, stretch=False)
+            match_tree.column("description", width=300, minwidth=80, stretch=True)
+            match_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
 
             scroll = ttk.Scrollbar(
                 tree_frame,

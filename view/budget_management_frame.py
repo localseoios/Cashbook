@@ -151,10 +151,10 @@ class BudgetManagementFrame(ttk.Frame):
         self.budget_tree.heading("description", text="Description")
 
         # Define columns
-        self.budget_tree.column("category", width=150)
-        self.budget_tree.column("account", width=200)
-        self.budget_tree.column("budgeted_amount", width=120, anchor="e")
-        self.budget_tree.column("description", width=200)
+        self.budget_tree.column("category", width=150, minwidth=50, stretch=False)
+        self.budget_tree.column("account", width=200, minwidth=50, stretch=False)
+        self.budget_tree.column("budgeted_amount", width=120, minwidth=50, anchor="e", stretch=False)
+        self.budget_tree.column("description", width=200, minwidth=50, stretch=True)
 
         # Add scrollbar
         budget_scrollbar = ttk.Scrollbar(self.entries_frame, orient="vertical", command=self.budget_tree.yview)
@@ -205,11 +205,11 @@ class BudgetManagementFrame(ttk.Frame):
         self.comparison_tree.heading("variance_pct", text="Variance %")
 
         # Define columns
-        self.comparison_tree.column("category", width=150)
-        self.comparison_tree.column("budget", width=120, anchor="e")
-        self.comparison_tree.column("actual", width=120, anchor="e")
-        self.comparison_tree.column("variance", width=120, anchor="e")
-        self.comparison_tree.column("variance_pct", width=100, anchor="e")
+        self.comparison_tree.column("category", width=150, minwidth=50, stretch=True)
+        self.comparison_tree.column("budget", width=120, minwidth=50, anchor="e", stretch=False)
+        self.comparison_tree.column("actual", width=120, minwidth=50, anchor="e", stretch=False)
+        self.comparison_tree.column("variance", width=120, minwidth=50, anchor="e", stretch=False)
+        self.comparison_tree.column("variance_pct", width=100, minwidth=50, anchor="e", stretch=False)
 
         # Add scrollbar
         comp_scrollbar = ttk.Scrollbar(self.comparison_frame, orient="vertical", command=self.comparison_tree.yview)
