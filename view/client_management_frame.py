@@ -254,7 +254,8 @@ class ClientEntryDialog(tk.Toplevel):
         # Configure dialog
         self.title("Add Client" if not client_id else "Edit Client")
         self.geometry("500x500")
-        self.resizable(False, False)
+        self.minsize(400, 400)
+        self.resizable(True, True)
         self.transient(parent)
         self.grab_set()
 

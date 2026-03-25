@@ -238,7 +238,8 @@ class EmailHistoryFrame(ttk.Frame):
         details_dialog = tk.Toplevel(self)
         details_dialog.title("Email Details")
         details_dialog.geometry("600x500")
-        details_dialog.resizable(False, False)
+        details_dialog.minsize(400, 300)
+        details_dialog.resizable(True, True)
         details_dialog.transient(self)
         details_dialog.grab_set()
 

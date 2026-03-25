@@ -30,7 +30,8 @@ class InvoiceEmailDialog(tk.Toplevel):
         # Set dialog properties
         self.title("Send Invoice Email")
         self.geometry("600x700")
-        self.resizable(False, False)
+        self.minsize(500, 500)
+        self.resizable(True, True)
         self.transient(parent)
         self.grab_set()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
