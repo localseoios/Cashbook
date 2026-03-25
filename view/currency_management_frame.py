@@ -102,6 +102,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
         self.currency_tree.tag_configure("evenrow", background="#ffffff")
 
         self.currency_tree.bind("<<TreeviewSelect>>", self.on_currency_select)
+        self.currency_tree.bind("<Double-1>", lambda e: self.edit_currency())
 
         # Currency buttons
         currency_buttons_frame = ttk.Frame(left_frame)

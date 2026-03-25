@@ -142,7 +142,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
 
         # Bind events
         self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_select)
-        self.rules_tree.bind("<Double-1>", self.toggle_rule_status)
+        self.rules_tree.bind("<Double-1>", lambda e: self.edit_selected_rule())
         self.rules_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.rules_tree, self.context_menu))
         
         # Create context menu
@@ -580,7 +580,7 @@ WHAT ARE SMART RULES?
 Smart Rules automatically categorize your transactions based on patterns you define.
 
 HOW TO USE:
-• Double-click a rule to enable/disable it
+• Double-click a rule to edit it
 • Right-click for more options
 • Green background = Automatic rules
 • Blue background = Manual rules

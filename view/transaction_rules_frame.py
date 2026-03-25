@@ -123,7 +123,7 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
 
         # Bind selection and double-click
         self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_select)
-        self.rules_tree.bind("<Double-1>", self.toggle_rule_status)
+        self.rules_tree.bind("<Double-1>", lambda e: self.edit_rule())
 
         # Add context menu
         self.create_context_menu()
