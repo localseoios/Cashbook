@@ -1013,14 +1013,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                                  style="Modern.Treeview", selectmode="extended")
 
         self.tree.heading("id", text="ID", anchor="center")
-        self.tree.heading("date", text="Date ↕", anchor="center", command=lambda: self.sort_column("date"))
+        self.tree.heading("date", text="Date", anchor="center", command=lambda: self.sort_column("date"))
         self.tree.heading("type", text="Type", anchor="center")
         self.tree.heading("category", text="Category", anchor="w")
-        self.tree.heading("description", text="Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
-        self.tree.heading("income", text="Income ↕", anchor="e", command=lambda: self.sort_column("income"))
-        self.tree.heading("expense", text="Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
+        self.tree.heading("description", text="Notes", anchor="w", command=lambda: self.sort_column("description"))
+        self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
+        self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
         self.tree.heading("gst", text="GST", anchor="center")
-        self.tree.heading("balance", text="Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
+        self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
 
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
         self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
@@ -1151,7 +1151,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self._update_sort_indicators()
 
             # Update status
-            direction = "↓" if self.sort_reverse else "↑"
+            direction = "▼" if self.sort_reverse else "▲"
             self.status_var.set(f"Sorted by {column.title()} {direction}")
 
         except Exception as e:
@@ -1265,28 +1265,28 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def _update_sort_indicators(self):
         """Update column headers with sort direction indicators"""
-        # Reset all headers
+        # Reset all headers (no arrows when not sorted)
         self.tree.heading("id", text="ID")
-        self.tree.heading("date", text="Date ↕")
+        self.tree.heading("date", text="Date")
         self.tree.heading("type", text="Type")
         self.tree.heading("category", text="Category")
-        self.tree.heading("description", text="Notes ↕")
-        self.tree.heading("income", text="Income ↕")
-        self.tree.heading("expense", text="Expense ↕")
-        self.tree.heading("balance", text="Balance ↕")
+        self.tree.heading("description", text="Notes")
+        self.tree.heading("income", text="Income")
+        self.tree.heading("expense", text="Expense")
+        self.tree.heading("balance", text="Balance")
 
         # Add sort indicator to current column
-        direction = " ↓" if self.sort_reverse else " ↑"
+        arrow = " ▼" if self.sort_reverse else " ▲"
         if self.sort_column_name == "date":
-            self.tree.heading("date", text="Date" + direction)
+            self.tree.heading("date", text="Date" + arrow)
         elif self.sort_column_name == "description":
-            self.tree.heading("description", text="Notes" + direction)
+            self.tree.heading("description", text="Notes" + arrow)
         elif self.sort_column_name == "income":
-            self.tree.heading("income", text="Income" + direction)
+            self.tree.heading("income", text="Income" + arrow)
         elif self.sort_column_name == "expense":
-            self.tree.heading("expense", text="Expense" + direction)
+            self.tree.heading("expense", text="Expense" + arrow)
         elif self.sort_column_name == "balance":
-            self.tree.heading("balance", text="Balance" + direction)
+            self.tree.heading("balance", text="Balance" + arrow)
 
     def on_selection_change(self, event=None):
         """Handle selection changes with enhanced visual feedback"""
@@ -1363,7 +1363,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             menu.add_separator()
             menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
 
-        menu.tk_popup(event.x_root, event.y_root)
+        # Clamp to screen bounds
+        x, y = event.x_root, event.y_root
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
 
     def load_transactions_optimized(self):
         """Load all transactions into the tree"""
@@ -4594,14 +4603,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             # Ensure headings are properly configured (removed selected column)
             self.tree.heading("id", text="ID", anchor="center")
-            self.tree.heading("date", text="Date ↕", anchor="center", command=lambda: self.sort_column("date"))
+            self.tree.heading("date", text="Date", anchor="center", command=lambda: self.sort_column("date"))
             self.tree.heading("type", text="Type", anchor="center")
             self.tree.heading("category", text="Category", anchor="w")
-            self.tree.heading("description", text="Notes ↕", anchor="w",
+            self.tree.heading("description", text="Notes", anchor="w",
                               command=lambda: self.sort_column("description"))
-            self.tree.heading("income", text="Income ↕", anchor="e", command=lambda: self.sort_column("income"))
-            self.tree.heading("expense", text="Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
-            self.tree.heading("balance", text="Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
+            self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
+            self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
+            self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
 
         except Exception as e:
             logger.error(f"Error reconfiguring tree columns: {e}")
