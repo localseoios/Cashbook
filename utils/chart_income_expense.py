@@ -91,8 +91,8 @@ class IncomeExpenseCharts:
         x = np.arange(len(months))
         width = 0.35
 
-        income_bars = ax.bar(x - width/2, income, width, label='Income', color='green', alpha=0.7)
-        expense_bars = ax.bar(x + width/2, expenses, width, label='Expenses', color='red', alpha=0.7)
+        income_bars = ax.bar(x - width/2, income, width, label='Income', color='#0072B2', alpha=0.7)
+        expense_bars = ax.bar(x + width/2, expenses, width, label='Expenses', color='#D55E00', alpha=0.7)
 
         # Add net income/expense line
         net = [inc - exp for inc, exp in zip(income, expenses)]
@@ -266,15 +266,15 @@ class IncomeExpenseCharts:
         # Create line chart
         ax = self.figure.add_subplot(111)
 
-        ax.plot(months, income, 'o-', color='green', label='Income', linewidth=2)
-        ax.plot(months, expenses, 'o-', color='red', label='Expenses', linewidth=2)
+        ax.plot(months, income, 'o-', color='#0072B2', label='Income', linewidth=2)
+        ax.plot(months, expenses, 'o-', color='#D55E00', label='Expenses', linewidth=2)
         ax.plot(months, net, 'o-', color='blue', label='Net', linewidth=2)
 
         # Fill between income and expenses
         ax.fill_between(months, income, expenses, where=[i > e for i, e in zip(income, expenses)],
-                        color='green', alpha=0.2, interpolate=True)
+                        color='#0072B2', alpha=0.2, interpolate=True)
         ax.fill_between(months, income, expenses, where=[i <= e for i, e in zip(income, expenses)],
-                        color='red', alpha=0.2, interpolate=True)
+                        color='#D55E00', alpha=0.2, interpolate=True)
 
         # Format x-axis to show month and year
         ax.xaxis.set_major_formatter(mdates.DateFormatter('%b %Y'))

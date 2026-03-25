@@ -19,8 +19,8 @@ class VisualizationManager:
         self.colors = {
             'primary': '#0078D4',  # Windows Blue
             'secondary': '#EFF6FC',  # Light Blue
-            'accent': '#006400',  # Green (for income/positive)
-            'destructive': '#8b0000',  # Red (for expenses/negative)
+            'accent': '#0072B2',  # Blue (colorblind-safe for income/positive)
+            'destructive': '#D55E00',  # Orange (colorblind-safe for expenses/negative)
             'warning': '#FFB900',  # Yellow
             'text_primary': '#1C1C1C',  # Near Black
             'text_secondary': '#5E5E5E',  # Dark Gray
@@ -167,22 +167,33 @@ class VisualizationManager:
                 values = [4500, 100, 200, 300]
         
         # Create pie chart
+        # Colorblind-safe Okabe-Ito palette for pie/multi-category charts
+        COLORBLIND_PALETTE = [
+            '#0072B2',  # blue
+            '#D55E00',  # vermillion/orange
+            '#009E73',  # bluish green
+            '#F0E442',  # yellow
+            '#56B4E9',  # sky blue
+            '#E69F00',  # orange
+            '#CC79A7',  # reddish purple
+            '#000000',  # black
+        ]
+
         if chart_type == "expense":
             title = "Expense Categories"
-            color_map = plt.cm.Reds
         else:
             title = "Income Categories"
-            color_map = plt.cm.Greens
-            
+
         # Only create pie chart if we have data
         if sum(values) > 0:
+            pie_colors = [COLORBLIND_PALETTE[i % len(COLORBLIND_PALETTE)] for i in range(len(values))]
             wedges, texts, autotexts = ax.pie(
-                values, 
+                values,
                 labels=None,  # We'll add a legend instead
                 autopct='%1.1f%%',
                 startangle=90,
                 shadow=False,
-                colors=[color_map(i/len(values)) for i in range(len(values))],
+                colors=pie_colors,
                 wedgeprops={'edgecolor': 'white', 'linewidth': 1}
             )
             

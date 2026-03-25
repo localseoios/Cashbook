@@ -701,8 +701,8 @@ class FinancialDashboard:
         expense_data = [item['expenses'] for item in data]
         
         chart.set_data(labels, [])
-        chart.add_dataset("Income", income_data, "#006400", "#006400")
-        chart.add_dataset("Expenses", expense_data, "#8b0000", "#8b0000")
+        chart.add_dataset("Income", income_data, "#0072B2", "#0072B2")
+        chart.add_dataset("Expenses", expense_data, "#D55E00", "#D55E00")
         
         # Customize options
         chart.set_options({

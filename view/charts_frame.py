@@ -618,7 +618,7 @@ class ChartsFrame(ttk.Frame):
                     stats_container,
                     text=f"Income: ${income:,.2f}",
                     font=("TkDefaultFont", 9, "bold"),
-                    foreground="#006400"
+                    foreground="#0072B2"
                 )
                 income_label.pack(side="left", padx=(0, 20))
 
@@ -627,12 +627,12 @@ class ChartsFrame(ttk.Frame):
                     stats_container,
                     text=f"Expenses: ${expense:,.2f}",
                     font=("TkDefaultFont", 9, "bold"),
-                    foreground="#8b0000"
+                    foreground="#D55E00"
                 )
                 expense_label.pack(side="left", padx=(0, 20))
 
                 # Net
-                net_color = "#006400" if net >= 0 else "#8b0000"
+                net_color = "#0072B2" if net >= 0 else "#D55E00"
                 net_label = ttk.Label(
                     stats_container,
                     text=f"Net: ${net:,.2f}",
