@@ -370,8 +370,16 @@ class UserWizardDialog:
 
         ttk.Label(password_frame, text="Password:").pack(anchor="w")
         self.password_var = tk.StringVar()
-        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*")
-        password_entry.pack(fill="x", pady=(5, 0))
+        password_input_frame = ttk.Frame(password_frame)
+        password_input_frame.pack(fill="x", pady=(5, 0))
+        password_entry = ttk.Entry(password_input_frame, textvariable=self.password_var, show="*")
+        password_entry.pack(side="left", fill="x", expand=True)
+        self._pw_visible = False
+        self._pw_toggle_btn = ttk.Button(
+            password_input_frame, text="Show", width=5,
+            command=lambda: self._toggle_password(password_entry, self._pw_toggle_btn)
+        )
+        self._pw_toggle_btn.pack(side="left", padx=(5, 0))
 
         # Role
         role_frame = ttk.Frame(form_card)
@@ -435,6 +443,12 @@ class UserWizardDialog:
             logger.exception("Failed to create user")
 
             messagebox.showerror("Error", "Could not create user. Please try again.")
+
+    def _toggle_password(self, entry, btn):
+        """Toggle password field visibility"""
+        self._pw_visible = not self._pw_visible
+        entry.configure(show="" if self._pw_visible else "*")
+        btn.configure(text="Hide" if self._pw_visible else "Show")
 
     def cancel(self):
         """Cancel dialog"""
@@ -1050,8 +1064,16 @@ class UserEditDialog:
 
         ttk.Label(password_frame, text="New Password (leave blank to keep current):").pack(anchor="w")
         self.password_var = tk.StringVar()
-        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*")
-        password_entry.pack(fill="x", pady=(5, 0))
+        password_input_frame = ttk.Frame(password_frame)
+        password_input_frame.pack(fill="x", pady=(5, 0))
+        password_entry = ttk.Entry(password_input_frame, textvariable=self.password_var, show="*")
+        password_entry.pack(side="left", fill="x", expand=True)
+        self._pw_visible = False
+        self._pw_toggle_btn = ttk.Button(
+            password_input_frame, text="Show", width=5,
+            command=lambda: self._toggle_password(password_entry, self._pw_toggle_btn)
+        )
+        self._pw_toggle_btn.pack(side="left", padx=(5, 0))
 
         # Role
         role_frame = ttk.Frame(form_card)
@@ -1117,6 +1139,12 @@ class UserEditDialog:
             logger.exception("Failed to update user")
 
             messagebox.showerror("Error", "Could not update user. Please try again.")
+
+    def _toggle_password(self, entry, btn):
+        """Toggle password field visibility"""
+        self._pw_visible = not self._pw_visible
+        entry.configure(show="" if self._pw_visible else "*")
+        btn.configure(text="Hide" if self._pw_visible else "Show")
 
     def cancel(self):
         """Cancel dialog"""
