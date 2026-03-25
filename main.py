@@ -805,11 +805,13 @@ if __name__ == "__main__":
 
     # Maximize window on startup if configured
     if _settings.should_maximize_on_startup():
-        try:
-            root.state('zoomed')
-        except tk.TclError:
-            # 'zoomed' not available on all platforms
-            root.attributes('-zoomed', True)
+        if sys.platform == "win32":
+            root.state("zoomed")
+        else:
+            try:
+                root.attributes("-zoomed", True)
+            except tk.TclError:
+                root.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
 
     # Keep root hidden while initializing
     root.withdraw()
