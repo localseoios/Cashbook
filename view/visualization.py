@@ -19,8 +19,8 @@ class VisualizationManager:
         self.colors = {
             'primary': '#0078D4',  # Windows Blue
             'secondary': '#EFF6FC',  # Light Blue
-            'accent': '#107C10',  # Green (for income/positive)
-            'destructive': '#D83B01',  # Red/Orange (for expenses/negative)
+            'accent': '#006400',  # Green (for income/positive)
+            'destructive': '#8b0000',  # Red (for expenses/negative)
             'warning': '#FFB900',  # Yellow
             'text_primary': '#1C1C1C',  # Near Black
             'text_secondary': '#5E5E5E',  # Dark Gray

@@ -48,7 +48,7 @@ class ReportsMainFrame(ttk.Frame):
             'success': '#198754',
             'info': '#0dcaf0',
             'warning': '#ffc107',
-            'danger': '#dc3545',
+            'danger': '#8b0000',
             'dark': '#212529',
             'secondary': '#6c757d',
             'light': '#f8f9fa',
