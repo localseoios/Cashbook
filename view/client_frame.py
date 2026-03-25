@@ -349,6 +349,9 @@ class ClientFrame(ttk.Frame):
 
         # Bind hover events to the card frame and all its children
         def bind_hover_recursive(widget):
+            # Unbind previous events first to prevent accumulation
+            widget.unbind("<Enter>")
+            widget.unbind("<Leave>")
             widget.bind("<Enter>", on_enter)
             widget.bind("<Leave>", on_leave)
             for child in widget.winfo_children():
