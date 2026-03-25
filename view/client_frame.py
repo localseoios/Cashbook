@@ -439,7 +439,9 @@ class ClientFrame(ttk.Frame):
             messagebox.showinfo("Company Statistics", stats_text)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load statistics: {str(e)}")
+            logger.exception("Failed to load statistics")
+
+            messagebox.showerror("Error", "Could not load data. Please try again.")
 
     def import_company(self):
         """Import complete company data from another user"""
@@ -527,7 +529,9 @@ class ClientFrame(ttk.Frame):
                 "The import functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror("Import Error", f"An error occurred during import:\n{str(e)}")
+            logger.exception("An error occurred during import")
+
+            messagebox.showerror("Import Error", "Could not import data. Please check the file and try again.")
 
     def create_company(self):
         """Call the create company callback"""

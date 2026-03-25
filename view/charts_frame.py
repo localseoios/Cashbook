@@ -663,5 +663,7 @@ class ChartsFrame(ttk.Frame):
                 self.status_var.set("Chart save cancelled")
 
         except Exception as e:
-            messagebox.showerror("Save Error", f"Failed to save chart: {str(e)}")
+            log.exception("Failed to save chart")
+
+            messagebox.showerror("Save Error", "Could not save. Please try again.")
             self.status_var.set(f"Save error: {str(e)}")

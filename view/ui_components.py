@@ -1,3 +1,4 @@
+import logging
 import tkinter as tk
 from tkinter import ttk
 import ttkbootstrap as ttk
@@ -6,6 +7,8 @@ from ttkbootstrap.toast import ToastNotification
 from ttkbootstrap.scrolled import ScrolledFrame
 from PIL import Image, ImageTk, ImageDraw
 import os
+
+logger = logging.getLogger(__name__)
 
 
 class ModernUI:
@@ -124,7 +127,8 @@ class ModernUI:
                 hover_color = ttk.Style().lookup("TFrame", "background", default="#E5E5E5")
                 # Slightly darken the theme background for hover effect
                 hover_color = "#E0E0E0"
-            except Exception:
+            except Exception as e:
+                logger.debug(f"Suppressed: {e}")
                 hover_color = "#E0E0E0"
             frame.configure(background=hover_color)
             for child in frame.winfo_children():

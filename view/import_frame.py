@@ -551,7 +551,9 @@ class ImportFrame(ResponsiveFrame):
                 else:
                     messagebox.showerror("Error", f"File not found: {file_path}")
             except Exception as e:
-                messagebox.showerror("Error", f"Error processing dropped file: {str(e)}")
+                log.exception("Error processing dropped file")
+
+                messagebox.showerror("Error", "Could not process the dropped file. Please check the file and try again.")
 
         # Bind drag and drop events
         self.drop_frame.bind("<Enter>", on_enter)
@@ -568,7 +570,8 @@ class ImportFrame(ResponsiveFrame):
             try:
                 root_window.tk.call('package', 'require', 'tkdnd')
                 tkdnd_available = True
-            except Exception:
+            except Exception as e:
+                log.debug(f"Suppressed: {e}")
                 tkdnd_available = False
 
             if tkdnd_available:
@@ -585,8 +588,9 @@ class ImportFrame(ResponsiveFrame):
             # tkinterdnd2 not installed - use click-to-browse instead (normal behavior)
             self.drag_drop_enabled = False
             self.setup_clipboard_monitoring()
-        except Exception:
+        except Exception as e:
             # tkdnd package not available - fall back to click-to-browse (expected on most systems)
+            log.debug(f"Suppressed: {e}")
             self.drag_drop_enabled = False
             self.setup_clipboard_monitoring()
 
@@ -625,8 +629,9 @@ class ImportFrame(ResponsiveFrame):
             self.drop_frame.dnd_bind('<<Drop>>', self.handle_alternative_drop)
 
             self.drag_drop_enabled = True
-        except Exception:
+        except Exception as e:
             # Alternative drag and drop not available
+            log.debug(f"Suppressed: {e}")
             raise
 
     def handle_alternative_drop(self, event):
@@ -655,7 +660,9 @@ class ImportFrame(ResponsiveFrame):
             else:
                 messagebox.showerror("Error", f"File not found: {file_path}")
         except Exception as e:
-            messagebox.showerror("Error", f"Error processing dropped file: {str(e)}")
+            log.exception("Error processing dropped file")
+
+            messagebox.showerror("Error", "Could not process the dropped file. Please check the file and try again.")
 
     def setup_clipboard_monitoring(self):
         """Setup basic clipboard monitoring as fallback for drag and drop"""
@@ -784,7 +791,7 @@ class ImportFrame(ResponsiveFrame):
         except Exception as e:
             log.error(f"Error in auto_detect_and_preview: {e}")
             self.status_label.config(text="Error loading file")
-            messagebox.showerror("Error", f"Error reading file: {str(e)}")
+            messagebox.showerror("Error", "Could not read file. Please check the file format and try again.")
 
     def load_csv_preview(self):
         """Load CSV file preview - Enhanced with better error handling"""
@@ -853,7 +860,7 @@ class ImportFrame(ResponsiveFrame):
 
         except Exception as e:
             log.error(f"Error in load_csv_preview: {e}")
-            messagebox.showerror("Error", f"Error reading CSV file: {str(e)}")
+            messagebox.showerror("Error", "Could not read CSV file. Please check the file format and try again.")
             return False
 
     def load_qif_preview(self):
@@ -985,7 +992,7 @@ class ImportFrame(ResponsiveFrame):
 
         except Exception as e:
             log.error(f"Error in load_qif_preview: {e}")
-            messagebox.showerror("Error", f"Error reading QIF file: {str(e)}")
+            messagebox.showerror("Error", "Could not read QIF file. Please check the file format and try again.")
             return False
 
     def load_excel_preview(self):
@@ -1013,7 +1020,7 @@ class ImportFrame(ResponsiveFrame):
             return False
         except Exception as e:
             log.error(f"Error in load_excel_preview: {e}")
-            messagebox.showerror("Error", f"Error reading Excel file: {str(e)}")
+            messagebox.showerror("Error", "Could not read Excel file. Please check the file format and try again.")
             return False
 
     def update_preview_display(self):
@@ -1403,7 +1410,8 @@ class ImportFrame(ResponsiveFrame):
             # If all parsing fails, return original
             return str(date_str)
 
-        except Exception:
+        except Exception as e:
+            log.debug(f"Suppressed: {e}")
             return str(date_str)
 
     def format_date(self, date_str):
@@ -1424,8 +1432,9 @@ class ImportFrame(ResponsiveFrame):
                     output_format = '%m/%d/%Y'
                 else:
                     output_format = '%Y-%m-%d'
-            except Exception:
+            except Exception as e:
                 # Default to DD/MM/YYYY for international users
+                log.debug(f"Suppressed: {e}")
                 output_format = '%d/%m/%Y'
 
             # Already in preferred format
@@ -1456,7 +1465,8 @@ class ImportFrame(ResponsiveFrame):
             # If all parsing fails, return original
             return str(date_str)
 
-        except Exception:
+        except Exception as e:
+            log.debug(f"Suppressed: {e}")
             return str(date_str)
 
     def next_step(self):
@@ -1610,7 +1620,9 @@ class ImportFrame(ResponsiveFrame):
             thread.start()
 
         except Exception as e:
-            messagebox.showerror("Import Error", f"Failed to start import: {str(e)}")
+            log.exception("Failed to start import")
+
+            messagebox.showerror("Import Error", "Could not import data. Please check the file and try again.")
 
     def _import_prepare_worker(self, account_id, total_rows):
         """Background worker for import preparation and duplicate detection"""
@@ -1663,7 +1675,8 @@ class ImportFrame(ResponsiveFrame):
             self.after(0, lambda: self._import_continue(clean_transactions, duplicate_report, account_id))
 
         except Exception as e:
-            self.after(0, lambda: messagebox.showerror("Import Error", f"Failed during preparation: {str(e)}"))
+            log.exception("Failed during preparation")
+            self.after(0, lambda: messagebox.showerror("Import Error", "Import preparation failed. Please try again."))
 
     def _import_continue(self, clean_transactions, duplicate_report, account_id):
         """Continue the import process on the main thread after duplicate detection"""
@@ -1965,8 +1978,8 @@ class ImportFrame(ResponsiveFrame):
                                 try:
                                     company_frame.load_transactions()
                                     company_frame.update_summary()
-                                except Exception:
-                                    pass
+                                except Exception as e:
+                                    log.debug(f"Suppressed: {e}")
 
                     log.info(f"Creating SmartCategorizationFrame with {len(groups)} groups...")
                     categorization_frame = SmartCategorizationFrame(
@@ -1991,8 +2004,8 @@ class ImportFrame(ResponsiveFrame):
                             "Smart Categorization Error",
                             f"Failed to open categorization screen:\n\n{str(e)[:300]}",
                             parent=main_app)
-                    except Exception:
-                        pass
+                    except Exception as e2:
+                        log.debug(f"Suppressed: {e2}")
 
             def _show_prompt(groups, total_similar, group_count, auto_count=0):
                 """Show categorization prompt on main thread."""
@@ -2021,8 +2034,8 @@ class ImportFrame(ResponsiveFrame):
                     # Try opening directly if messagebox fails
                     try:
                         _open_categorization(groups)
-                    except Exception:
-                        pass
+                    except Exception as e2:
+                        log.debug(f"Suppressed: {e2}")
 
             def _poll_result():
                 """Poll the result queue from the main thread."""
@@ -2048,8 +2061,8 @@ class ImportFrame(ResponsiveFrame):
                                 parent=main_app)
                             if refresh_callback:
                                 refresh_callback()
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        log.debug(f"Suppressed: {e}")
                 elif msg_type == 'error':
                     try:
                         if main_app.winfo_exists():
@@ -2057,8 +2070,8 @@ class ImportFrame(ResponsiveFrame):
                                 "Categorization Error",
                                 f"Background similarity scan failed:\n\n{msg[1][:200]}",
                                 parent=main_app)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        log.debug(f"Suppressed: {e}")
                 # 'done' — no groups found, stop polling
                 # (any unrecognized type also stops polling naturally)
 
@@ -2215,7 +2228,7 @@ class ImportFrame(ResponsiveFrame):
 
         except Exception as e:
             log.error(f"Error getting account for import: {e}")
-            messagebox.showerror("Error", f"Failed to get account information: {str(e)}")
+            messagebox.showerror("Error", "Could not get account information. Please try again.")
             return None
 
     def get_company_currency(self):

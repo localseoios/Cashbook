@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime, timedelta
@@ -299,7 +301,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
             self.status_var.set(f"Loaded {len(entries)} journal entries")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load journal entries: {str(e)}")
+            logger.exception("Failed to load journal entries")
+
+            messagebox.showerror("Error", "Could not load journal entries. Please try again.")
             self.status_var.set("Error loading journal entries")
 
     def view_journal_entry_details(self, event=None):
@@ -335,7 +339,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to load entry details")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to view entry details: {str(e)}")
+            logger.exception("Failed to view entry details")
+
+            messagebox.showerror("Error", "Could not view entry details. Please try again.")
 
     def show_entry_details_dialog(self, entry):
         """Show a dialog with journal entry details"""
@@ -452,7 +458,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showwarning("Validation Result", f"✗ {message}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to validate entry: {str(e)}")
+            logger.exception("Failed to validate entry")
+
+            messagebox.showerror("Error", "Could not validate entry. Please try again.")
 
     def delete_selected_entry(self):
         """Delete the selected journal entry"""
@@ -492,7 +500,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to delete journal entry")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete entry: {str(e)}")
+            logger.exception("Failed to delete entry")
+
+            messagebox.showerror("Error", "Could not delete entry. Please try again.")
 
     def edit_selected_entry(self):
         """Edit the selected journal entry"""
@@ -533,7 +543,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
             self._open_edit_frame(selected_entry['id'])
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to edit entry: {str(e)}")
+            logger.exception("Failed to edit entry")
+
+            messagebox.showerror("Error", "Could not edit entry. Please try again.")
 
     def _open_edit_frame(self, entry_id):
         """Open the journal entry frame for editing"""
@@ -619,7 +631,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to duplicate entry")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to duplicate entry: {str(e)}")
+            logger.exception("Failed to duplicate entry")
+
+            messagebox.showerror("Error", "Could not duplicate entry. Please try again.")
 
     def reverse_selected_entry(self):
         """Create a reversal entry for the selected journal entry"""
@@ -695,4 +709,6 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to create reversal entry")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to reverse entry: {str(e)}")
+            logger.exception("Failed to reverse entry")
+
+            messagebox.showerror("Error", "Could not reverse entry. Please try again.")

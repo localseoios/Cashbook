@@ -4,6 +4,7 @@ Share Frame - Central hub for sharing company data
 Professional implementation with database-backed history and cloud integration
 """
 
+import logging
 import tkinter as tk
 from tkinter import messagebox, filedialog
 import ttkbootstrap as ttk
@@ -13,6 +14,8 @@ import datetime
 import os
 import hashlib
 from typing import Dict, Any, Optional
+
+logger = logging.getLogger(__name__)
 
 from utils.cloud_storage import CloudStorageManager
 from model.share_history import ShareHistory
@@ -715,7 +718,9 @@ class ShareFrame(ttk.Frame):
 
         except Exception as e:
             self.status_var.set("Connection error")
-            messagebox.showerror("Connection Error", f"Failed to connect: {str(e)}")
+            logger.exception("Failed to connect")
+
+            messagebox.showerror("Connection Error", "Could not connect. Please check your connection settings.")
 
     def _build_credentials(self, provider: str, settings: Dict[str, Any]) -> Dict[str, Any]:
         """Build credentials dictionary based on provider"""
@@ -780,8 +785,8 @@ class ShareFrame(ttk.Frame):
                     self.status_var.set(f"{provider_display} is not configured by administrator")
             else:
                 self.status_var.set("Cloud storage not configured by administrator")
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
 
     def update_cloud_status(self):
         """Update cloud connection status display"""
@@ -858,8 +863,8 @@ class ShareFrame(ttk.Frame):
 
             try:
                 os.unlink(temp_export_path)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Suppressed: {e}")
 
             if upload_result['success']:
                 self.after(0, lambda: self.update_progress(100, "Upload completed!"))
@@ -1073,7 +1078,9 @@ class ShareFrame(ttk.Frame):
 
         except Exception as e:
             self.status_var.set("Export error")
-            messagebox.showerror("Export Error", f"An error occurred: {str(e)}")
+            logger.exception("An error occurred")
+
+            messagebox.showerror("Export Error", "An unexpected error occurred. Please try again.")
 
     def load_share_history(self):
         """Load share history from database"""
@@ -1109,7 +1116,8 @@ class ShareFrame(ttk.Frame):
                     try:
                         dt = datetime.datetime.fromisoformat(created_at)
                         date_str = dt.strftime("%Y-%m-%d %H:%M")
-                    except Exception:
+                    except Exception as e:
+                        logger.debug(f"Suppressed: {e}")
                         date_str = created_at[:16] if len(created_at) > 16 else created_at
                 else:
                     date_str = "N/A"
@@ -1120,7 +1128,8 @@ class ShareFrame(ttk.Frame):
                     try:
                         dt = datetime.datetime.fromisoformat(expires_at)
                         expires_str = dt.strftime("%Y-%m-%d")
-                    except Exception:
+                    except Exception as e:
+                        logger.debug(f"Suppressed: {e}")
                         expires_str = "N/A"
                 else:
                     expires_str = "N/A"
@@ -1160,7 +1169,9 @@ class ShareFrame(ttk.Frame):
 
         except Exception as e:
             self.status_var.set("Error loading history")
-            messagebox.showerror("Error", f"Failed to load share history: {str(e)}")
+            logger.exception("Failed to load share history")
+
+            messagebox.showerror("Error", "Could not load share history. Please try again.")
 
     def show_share_details(self, event):
         """Show detailed information about selected share"""
@@ -1272,7 +1283,9 @@ class ShareFrame(ttk.Frame):
             ).pack(pady=(15, 0))
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load share details: {str(e)}")
+            logger.exception("Failed to load share details")
+
+            messagebox.showerror("Error", "Could not load share details. Please try again.")
 
     def copy_share_link(self):
         """Copy the share link of selected item"""
@@ -1300,7 +1313,9 @@ class ShareFrame(ttk.Frame):
                 messagebox.showwarning("No Link", "This share record does not have a share link.")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to copy link: {str(e)}")
+            logger.exception("Failed to copy link")
+
+            messagebox.showerror("Error", "Could not copy link. Please try again.")
 
     def revoke_share_access(self):
         """Revoke access to a shared file"""
@@ -1337,7 +1352,9 @@ class ShareFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to revoke share. It may already be revoked or expired.")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to revoke share: {str(e)}")
+            logger.exception("Failed to revoke share")
+
+            messagebox.showerror("Error", "Could not revoke share. Please try again.")
 
     # Backup methods
     def load_backup_settings(self):
@@ -1357,7 +1374,8 @@ class ShareFrame(ttk.Frame):
                             text=f"Last backup: {dt.strftime('%Y-%m-%d %H:%M')}",
                             foreground="black"
                         )
-                    except Exception:
+                    except Exception as e:
+                        logger.debug(f"Suppressed: {e}")
                         self.last_backup_label.configure(text=f"Last backup: {last_backup[:16]}")
 
                 next_backup = schedule.get('next_backup_at')
@@ -1368,7 +1386,8 @@ class ShareFrame(ttk.Frame):
                             text=f"Next scheduled backup: {dt.strftime('%Y-%m-%d %H:%M')}",
                             foreground="blue"
                         )
-                    except Exception:
+                    except Exception as e:
+                        logger.debug(f"Suppressed: {e}")
                         self.next_backup_label.configure(text=f"Next scheduled backup: {next_backup[:16]}")
                 else:
                     self.next_backup_label.configure(
@@ -1421,7 +1440,9 @@ class ShareFrame(ttk.Frame):
             messagebox.showinfo("Success", "Backup settings saved successfully.")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save backup settings: {str(e)}")
+            logger.exception("Failed to save backup settings")
+
+            messagebox.showerror("Error", "Could not save backup settings. Please try again.")
 
     def toggle_backup_settings(self):
         """Toggle backup settings based on checkbox"""
@@ -1501,8 +1522,8 @@ class ShareFrame(ttk.Frame):
             # Cleanup
             try:
                 os.unlink(temp_export_path)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Suppressed: {e}")
 
             if upload_result['success']:
                 self.backup_progress['value'] = 100
@@ -1547,7 +1568,9 @@ class ShareFrame(ttk.Frame):
 
         except Exception as e:
             self.status_var.set("Backup failed")
-            messagebox.showerror("Backup Error", f"Backup failed: {str(e)}")
+            logger.exception("Backup failed")
+
+            messagebox.showerror("Backup Error", "Backup failed. Please try again.")
 
         finally:
             self.manual_backup_button.configure(state="normal")

@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import re
 import tkinter as tk
 from tkinter import messagebox, simpledialog
@@ -242,7 +244,9 @@ class RulesFrame(ttk.Frame):
             self.status_var.set(f"Loaded {len(rules)} rules")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load rules: {str(e)}")
+            logger.exception("Failed to load rules")
+
+            messagebox.showerror("Error", "Could not load rules. Please try again.")
             self.status_var.set("Error loading rules")
 
     def on_rule_selected(self, event):
@@ -319,7 +323,9 @@ class RulesFrame(ttk.Frame):
             self.status_var.set(f"Editing rule {rule['name']}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load rule: {str(e)}")
+            logger.exception("Failed to load rule")
+
+            messagebox.showerror("Error", "Could not load rule details. Please try again.")
             self.status_var.set("Error loading rule")
 
     def delete_rule(self):
@@ -348,7 +354,9 @@ class RulesFrame(ttk.Frame):
             self.status_var.set("Rule deleted")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete rule: {str(e)}")
+            logger.exception("Failed to delete rule")
+
+            messagebox.showerror("Error", "Could not delete rule. Please try again.")
             self.status_var.set("Error deleting rule")
 
     def save_rule(self):
@@ -409,7 +417,9 @@ class RulesFrame(ttk.Frame):
             messagebox.showinfo("Success", success_message)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save rule: {str(e)}")
+            logger.exception("Failed to save rule")
+
+            messagebox.showerror("Error", "Could not save rule. Please try again.")
             self.status_var.set("Error saving rule")
 
     def cancel_edit(self):
@@ -463,7 +473,9 @@ class RulesFrame(ttk.Frame):
                 self.status_var.set("Rule does not match the test description")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to test rule: {str(e)}")
+            logger.exception("Failed to test rule")
+
+            messagebox.showerror("Error", "Could not test rule. Please try again.")
             self.status_var.set("Error testing rule")
 
     def enable_form(self, enabled):

@@ -341,7 +341,9 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                 self.status_var.set(f"Loaded {len(accounts)} accounts")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load accounts: {str(e)}")
+            logger.exception("Failed to load accounts")
+
+            messagebox.showerror("Error", "Could not load accounts. Please try again.")
             self.status_var.set("Error loading accounts")
 
     def add_account(self):
@@ -413,7 +415,9 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
             self.current_account_id = account_id
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to get account details: {str(e)}")
+            logger.exception("Failed to get account details")
+
+            messagebox.showerror("Error", "Could not get account details. Please try again.")
 
     def delete_account(self):
         """Delete the selected account with cascade delete of transactions"""
@@ -435,7 +439,9 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                 cursor.execute("SELECT COUNT(*) FROM transactions WHERE account_id = ?", (account_id,))
                 transaction_count = cursor.fetchone()[0]
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to check transactions: {str(e)}")
+            logger.exception("Failed to check transactions")
+
+            messagebox.showerror("Error", "Could not check transactions. Please try again.")
             return
 
         # Confirm deletion with transaction count
@@ -468,7 +474,9 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                 self.status_var.set(f"Deleted account '{account_name}'")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete account: {str(e)}")
+            logger.exception("Failed to delete account")
+
+            messagebox.showerror("Error", "Could not delete account. Please try again.")
 
     def save_account(self):
         """Save the current account (add or edit)"""
@@ -612,7 +620,9 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
             self.status_var.set(f"Set '{account_name}' as default account")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to set default account: {str(e)}")
+            logger.exception("Failed to set default account")
+
+            messagebox.showerror("Error", "Could not set default account. Please try again.")
 
     def clear_default_account(self):
         """Clear the default account setting"""
@@ -629,4 +639,6 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
             self.status_var.set("Cleared default account setting")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to clear default account: {str(e)}")
+            logger.exception("Failed to clear default account")
+
+            messagebox.showerror("Error", "Could not clear default account. Please try again.")

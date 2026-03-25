@@ -107,7 +107,9 @@ class SettingsMixin:
 
             messagebox.showinfo("Theme Changed", f"Theme changed to {new_theme}.")
         except Exception as e:
-            messagebox.showerror("Theme Error", f"Failed to apply theme: {str(e)}")
+            logger.exception("Failed to apply theme")
+
+            messagebox.showerror("Theme Error", "Could not apply theme. Please try again.")
 
     def _rebuild_admin_ui(self):
         """Rebuild the admin UI after a theme change to apply new colors"""
@@ -181,7 +183,9 @@ class SettingsMixin:
             thread.start()
 
         except Exception as e:
-            messagebox.showerror("Optimization Error", f"Failed to optimize databases: {str(e)}")
+            logger.exception("Failed to optimize databases")
+
+            messagebox.showerror("Optimization Error", "Could not optimize databases. Please try again.")
 
     def _on_optimize_complete(self, optimized_count, total_count):
         """Handle optimization completion on main thread"""
@@ -247,7 +251,9 @@ class SettingsMixin:
             thread.start()
 
         except Exception as e:
-            messagebox.showerror("Vacuum Error", f"Failed to vacuum databases: {str(e)}")
+            logger.exception("Failed to vacuum databases")
+
+            messagebox.showerror("Vacuum Error", "Could not vacuum databases. Please try again.")
 
     def _on_vacuum_complete(self, vacuumed_count, total_count, total_space_saved):
         """Handle vacuum completion on main thread"""
@@ -328,7 +334,9 @@ class SettingsMixin:
             thread.start()
 
         except Exception as e:
-            messagebox.showerror("Repair Error", f"Failed to repair databases: {str(e)}")
+            logger.exception("Failed to repair databases")
+
+            messagebox.showerror("Repair Error", "Could not repair databases. Please try again.")
 
     def _on_repair_complete(self, repaired_count, issues_found, total_count):
         """Handle repair completion on main thread"""
@@ -542,7 +550,9 @@ class SettingsMixin:
             messagebox.showinfo("Settings Saved", "All settings have been saved successfully to settings.db!")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save settings: {str(e)}")
+            logger.exception("Failed to save settings")
+
+            messagebox.showerror("Error", "Could not save settings. Please try again.")
 
     def reset_to_defaults(self):
         """Reset all settings to default values"""
@@ -616,7 +626,9 @@ class SettingsMixin:
                 self.save_all_settings()
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to reset settings: {str(e)}")
+                logger.exception("Failed to reset settings")
+
+                messagebox.showerror("Error", "Could not reset settings. Please try again.")
 
     def load_saved_settings(self):
         """Load saved settings from settings.db database"""

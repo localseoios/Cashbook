@@ -1864,7 +1864,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Fallback to original dialog if import fails
             self._add_transaction_fallback()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open add transaction dialog: {str(e)}")
+            logger.exception("Failed to open add transaction dialog")
+
+            messagebox.showerror("Error", "Could not add transaction. Please try again.")
 
     def _add_transaction_fallback(self):
         """Fallback add transaction dialog (original implementation)"""
@@ -2106,9 +2108,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 callback=self.refresh_after_split
             )
         except ImportError as e:
-            messagebox.showerror("Error", f"Split transaction feature not available: {str(e)}")
+            logger.exception("Split transaction feature not available")
+
+            messagebox.showerror("Error", "Split transaction feature is not available.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open split transaction dialog: {str(e)}")
+            logger.exception("Failed to open split transaction dialog")
+
+            messagebox.showerror("Error", "Could not open the split transaction dialog. Please try again.")
 
     def refresh_after_split(self):
         """Refresh the transaction list after splitting"""
@@ -2227,7 +2233,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         except Exception as e:
             logger.error(f"Error creating category editor: {e}")
-            messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+            messagebox.showerror("Error", "Could not load categories. Please try again.")
             self.cancel_inline_edit()
 
     def _build_grouped_category_cache(self):
@@ -3353,7 +3359,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             category_names = [f"{cat['name']} ({cat['type']})" for cat in categories]
             category_map = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+            logger.exception("Failed to load categories")
+
+            messagebox.showerror("Error", "Could not load categories. Please try again.")
             rule_dialog.destroy()
             return
 
@@ -3429,7 +3437,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     messagebox.showerror("Error", "Failed to create rule")
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to create rule: {str(e)}")
+                logger.exception("Failed to create rule")
+
+                messagebox.showerror("Error", "Could not create rule. Please try again.")
 
         ttk.Button(button_frame, text="💾 Save Rule", command=save_rule,
                    bootstyle=SUCCESS).pack(side="right", padx=(10, 0))
@@ -3475,7 +3485,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 messagebox.showinfo("Info", "No transactions matched this rule")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply rule: {str(e)}")
+            logger.exception("Failed to apply rule")
+
+            messagebox.showerror("Error", "Could not apply rule. Please try again.")
 
     def apply_all_rules(self):
         """Apply all rules to uncategorized transactions"""
@@ -3497,7 +3509,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                                     f"No transactions matched any rule. ({skipped} uncategorized transactions checked)")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply rules: {str(e)}")
+            logger.exception("Failed to apply rules")
+
+            messagebox.showerror("Error", "Could not apply rule. Please try again.")
 
     def open_rules_management(self):
         """Open the rules management interface"""
@@ -3527,9 +3541,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             main_app.show_screen(rules_mgmt_key)
 
         except ImportError as e:
-            messagebox.showerror("Error", f"Rules management feature not available: {str(e)}")
+            logger.exception("Rules management feature not available")
+
+            messagebox.showerror("Error", "Rules management feature is not available.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open rules management: {str(e)}")
+            logger.exception("Failed to open rules management")
+
+            messagebox.showerror("Error", "Could not open rules management. Please try again.")
 
     def return_to_company(self):
         """Return to company view from rules management"""
@@ -3588,7 +3606,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Fallback to original dialog if import fails
             self._edit_transaction_fallback(transaction)
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open edit transaction dialog: {str(e)}")
+            logger.exception("Failed to open edit transaction dialog")
+
+            messagebox.showerror("Error", "Could not open the edit transaction dialog. Please try again.")
 
     def _edit_transaction_fallback(self, transaction):
         """Fallback edit transaction dialog (original implementation)"""
@@ -3848,7 +3868,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.status_var.set(f"Selected all {selected_count} transactions")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to select all transactions: {str(e)}")
+            logger.exception("Failed to select all transactions")
+
+            messagebox.showerror("Error", "Could not select all transactions. Please try again.")
 
     def delete_selected_transactions(self):
         """Delete all transactions that are marked as selected (checked)"""
@@ -3926,7 +3948,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 duration=5000,
                 add_to_panel=True
             )
-            messagebox.showerror("Error", f"Failed to delete selected transactions: {str(e)}")
+            logger.exception("Failed to delete selected transactions")
+
+            messagebox.showerror("Error", "Could not delete selected transactions. Please try again.")
 
     def share_data(self):
         """Open the Share Frame for company data sharing"""
@@ -3959,10 +3983,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The share functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open share screen: {str(e)}"
-            )
+            logger.exception("Failed to open share scree")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def export_company(self):
         """Export complete company data for collaboration"""
@@ -4178,7 +4201,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.status_var.set(f"Marked transaction {transaction_id} as reconciled")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to mark transaction as reconciled: {str(e)}")
+            logger.exception("Failed to mark transaction as reconciled")
+
+            messagebox.showerror("Error", "Could not mark transaction as reconciled. Please try again.")
 
     def mark_as_unreconciled(self):
         """Mark the selected transaction as unreconciled"""
@@ -4205,7 +4230,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.status_var.set(f"Marked transaction {transaction_id} as unreconciled")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to mark transaction as unreconciled: {str(e)}")
+            logger.exception("Failed to mark transaction as unreconciled")
+
+            messagebox.showerror("Error", "Could not mark transaction as unreconciled. Please try again.")
 
     def manage_accounts(self):
         """Open the account management screen"""
@@ -4238,10 +4265,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The account management functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open account management screen: {str(e)}"
-            )
+            logger.exception("Failed to open account management scree")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def refresh_account_switcher(self):
         """Refresh the account switcher dropdown with current accounts"""
@@ -4311,10 +4337,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The category management functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open category management screen: {str(e)}"
-            )
+            logger.exception("Failed to open category management scree")
+
+            messagebox.showerror("Error", "Could not open category management. Please try again.")
 
     def open_account_dashboard(self):
         """Open the account dashboard"""
@@ -4348,10 +4373,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The account dashboard functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open account dashboard: {str(e)}"
-            )
+            logger.exception("Failed to open account dashboard")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def open_journal_entry(self):
         """Open the journal entry screen"""
@@ -4384,10 +4408,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The journal entry functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open journal entry screen: {str(e)}"
-            )
+            logger.exception("Failed to open journal entry scree")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def filter_by_account(self, _, account_name):
         """Filter transactions by account and return to company view"""
@@ -4601,10 +4624,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The import functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open import screen: {str(e)}"
-            )
+            logger.exception("Failed to open import scree")
+
+            messagebox.showerror("Error", "Could not import data. Please check the file and try again.")
 
     def open_charts(self):
         """Open the charts screen"""
@@ -4687,10 +4709,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The invoice dashboard functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open invoice dashboard: {str(e)}"
-            )
+            logger.exception("Failed to open invoice dashboard")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def open_reminder_settings(self):
         """Open the reminder settings screen"""
@@ -4752,10 +4773,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The reports functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open reports screen: {str(e)}"
-            )
+            logger.exception("Failed to open reports scree")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def setup_keyboard_shortcuts(self):
         """Setup keyboard shortcuts for the application"""
@@ -4871,10 +4891,9 @@ Quick Tips:
                 "The help system is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open help menu: {str(e)}"
-            )
+            logger.exception("Failed to open help menu")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def start_guided_tour(self):
         """Start the guided tour for new users"""

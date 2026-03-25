@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 import ttkbootstrap as ttk
@@ -286,7 +288,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             self.rules_tree.tag_configure('manual_rule', background='#f0f8ff')
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load rules: {str(e)}")
+            logger.exception("Failed to load rules")
+
+            messagebox.showerror("Error", "Could not load rules. Please try again.")
 
     def _calculate_all_rule_effectiveness(self, rules):
         """Calculate effectiveness for all rules in a single pass over transactions.
@@ -324,7 +328,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             self.category_map = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+            logger.exception("Failed to load categories")
+
+            messagebox.showerror("Error", "Could not load categories. Please try again.")
     
     def on_rule_select(self, event=None):
         """Handle rule selection"""
@@ -367,7 +373,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                 self.clear_form()
                 self.result_var.set("Rule deleted successfully")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete rule: {str(e)}")
+                logger.exception("Failed to delete rule")
+
+                messagebox.showerror("Error", "Could not delete rule. Please try again.")
 
     def save_rule(self):
         """Save the current rule"""
@@ -425,7 +433,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             self.clear_form()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save rule: {str(e)}")
+            logger.exception("Failed to save rule")
+
+            messagebox.showerror("Error", "Could not save rule. Please try again.")
 
     def cancel_edit(self):
         """Cancel editing"""
@@ -469,7 +479,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                         self.category_var.set(category_name)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load rule: {str(e)}")
+            logger.exception("Failed to load rule")
+
+            messagebox.showerror("Error", "Could not load rule details. Please try again.")
 
     def test_pattern(self):
         """Test the current pattern"""
@@ -496,7 +508,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             self.result_var.set(f"Test Result: {result}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to test pattern: {str(e)}")
+            logger.exception("Failed to test patter")
+
+            messagebox.showerror("Error", "Could not test pattern. Please try again.")
 
     def test_all_rules(self):
         """Test all rules against the test reference"""
@@ -517,7 +531,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                 self.result_var.set("No matching rule found")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to test rules: {str(e)}")
+            logger.exception("Failed to test rules")
+
+            messagebox.showerror("Error", "Could not test rule. Please try again.")
 
     def apply_rules_to_uncategorized(self):
         """Apply rules to uncategorized transactions"""
@@ -544,7 +560,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             messagebox.showinfo("Success", f"Applied rules to {updated_count} transactions")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply rules: {str(e)}")
+            logger.exception("Failed to apply rules")
+
+            messagebox.showerror("Error", "Could not apply rule. Please try again.")
 
     def apply_all_rules(self):
         """Apply rules to all transactions"""
@@ -570,7 +588,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             messagebox.showinfo("Success", f"Applied rules to {updated_count} transactions")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply rules: {str(e)}")
+            logger.exception("Failed to apply rules")
+
+            messagebox.showerror("Error", "Could not apply rule. Please try again.")
 
     def create_context_menu(self):
         """Create context menu for rules"""
@@ -610,7 +630,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             self.load_rules()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to toggle rule status: {str(e)}")
+            logger.exception("Failed to toggle rule status")
+
+            messagebox.showerror("Error", "Could not toggle rule status. Please try again.")
 
     def enable_selected_rule(self):
         """Enable selected rule"""
@@ -638,7 +660,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             messagebox.showinfo("Success", f"Rule {status_text} successfully")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update rule status: {str(e)}")
+            logger.exception("Failed to update rule status")
+
+            messagebox.showerror("Error", "Could not update rule status. Please try again.")
 
     def _update_rule_status(self, rule_id, status):
         """Update rule status in database"""
@@ -673,7 +697,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             self._show_statistics_dialog(rule_name, stats)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to get rule statistics: {str(e)}")
+            logger.exception("Failed to get rule statistics")
+
+            messagebox.showerror("Error", "Could not retrieve rule statistics. Please try again.")
 
     def _get_detailed_rule_statistics(self, rule_id, pattern):
         """Get detailed statistics for a rule"""
@@ -786,7 +812,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                 messagebox.showinfo("Test Result", f"Pattern: {pattern}\nInput: {test_input}\n\nResult: {result}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to test rule: {str(e)}")
+            logger.exception("Failed to test rule")
+
+            messagebox.showerror("Error", "Could not test rule. Please try again.")
 
     def delete_selected_rule(self):
         """Delete selected rule"""
@@ -808,7 +836,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                 messagebox.showinfo("Success", "Rule deleted successfully")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete rule: {str(e)}")
+            logger.exception("Failed to delete rule")
+
+            messagebox.showerror("Error", "Could not delete rule. Please try again.")
 
     def close_frame(self):
         """Close the rules frame"""

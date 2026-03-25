@@ -2,6 +2,8 @@
 Search Results Manager for Cashbook Application
 Provides result highlighting, navigation, and jump-to functionality
 """
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import ttk, messagebox
 import ttkbootstrap as ttk
@@ -506,7 +508,9 @@ Raw Data:
             messagebox.showinfo("Bookmark", "Result bookmarked successfully")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to bookmark result: {str(e)}")
+            logger.exception("Failed to bookmark result")
+
+            messagebox.showerror("Error", "Could not bookmark result. Please try again.")
 
     def show_context_menu(self, event):
         """Show context menu for results"""
@@ -604,7 +608,9 @@ Raw Data:
             messagebox.showinfo("Export Complete", f"Results exported to {filename}")
 
         except Exception as e:
-            messagebox.showerror("Export Error", f"Failed to export results: {str(e)}")
+            logger.exception("Failed to export results")
+
+            messagebox.showerror("Export Error", "Could not export results. Please try again.")
 
     def clear_results(self):
         """Clear all search results"""

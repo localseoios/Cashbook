@@ -213,7 +213,9 @@ class SplitTransactionFrame(ttk.Frame):
             self.account_filter_var.set("All Accounts")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load accounts: {str(e)}")
+            logger.exception("Failed to load accounts")
+
+            messagebox.showerror("Error", "Could not load accounts. Please try again.")
 
     def load_split_transactions(self):
         """Load split transactions with current filters"""
@@ -287,7 +289,9 @@ class SplitTransactionFrame(ttk.Frame):
             self.summary_var.set(f"Total Amount: ${total_amount:.2f}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load split transactions: {str(e)}")
+            logger.exception("Failed to load split transactions")
+
+            messagebox.showerror("Error", "Could not load split transaction details. Please try again.")
             self.status_var.set("Error loading split transactions")
 
     def apply_filters(self):
@@ -338,7 +342,9 @@ class SplitTransactionFrame(ttk.Frame):
             )
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to edit split transaction: {str(e)}")
+            logger.exception("Failed to edit split transactio")
+
+            messagebox.showerror("Error", "Could not edit split transaction. Please try again.")
 
     def delete_selected_split(self):
         """Delete the selected split transaction"""
@@ -365,7 +371,9 @@ class SplitTransactionFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to delete split transaction")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete split transaction: {str(e)}")
+            logger.exception("Failed to delete split transactio")
+
+            messagebox.showerror("Error", "Could not delete split transaction. Please try again.")
 
     def view_split_details(self):
         """View details of the selected split transaction"""
@@ -585,7 +593,9 @@ class SplitTransactionFrame(ttk.Frame):
             close_btn.pack(side="right")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load split transaction details: {str(e)}")
+            logger.exception("Failed to load split transaction details")
+
+            messagebox.showerror("Error", "Could not load split transaction details. Please try again.")
 
     def edit_split_from_details(self, split_id, details_dialog):
         """Edit split transaction from details view"""
@@ -604,7 +614,9 @@ class SplitTransactionFrame(ttk.Frame):
             import subprocess
             subprocess.Popen("calc.exe")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open calculator: {str(e)}")
+            logger.exception("Failed to open calculator")
+
+            messagebox.showerror("Error", "Could not open calculator. Please try again.")
 
     def view_split_transactions_table(self):
         """View split transactions in a detailed table format"""
@@ -683,7 +695,9 @@ class SplitTransactionFrame(ttk.Frame):
             self.load_split_transactions_into_table(split_tree)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open split transactions table: {str(e)}")
+            logger.exception("Failed to open split transactions table")
+
+            messagebox.showerror("Error", "Could not open split transactions table. Please try again.")
 
     def load_split_transactions_into_table(self, tree):
         """Load split transactions into the detailed table view"""

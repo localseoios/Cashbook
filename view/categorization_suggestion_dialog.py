@@ -755,7 +755,8 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
                                     parent=self.dialog)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to create category: {str(e)}",
+            logger.exception("Failed to create category")
+            messagebox.showerror("Error", "Could not create category. Please try again.",
                                  parent=self.dialog)
 
     def _create_buttons(self, parent):
@@ -881,7 +882,8 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             self._cleanup_and_close()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply categorization: {str(e)}",
+            logger.exception("Failed to apply categorization")
+            messagebox.showerror("Error", "Could not apply categorization. Please try again.",
                                  parent=self.dialog)
 
     def skip_categorization(self):

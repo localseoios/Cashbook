@@ -1105,7 +1105,9 @@ class BankReconciliationFrame(ttk.Frame):
                 self._on_account_selected(None)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load accounts: {e}")
+            logger.exception("Failed to load accounts")
+
+            messagebox.showerror("Error", "Could not load accounts. Please try again.")
 
     def _load_templates(self):
         """Load bank statement templates"""
@@ -1250,7 +1252,9 @@ class BankReconciliationFrame(ttk.Frame):
             )
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to start reconciliation: {e}")
+            logger.exception("Failed to start reconciliatio")
+
+            messagebox.showerror("Error", "Could not start reconciliation. Please try again.")
 
     def _refresh_workspace(self):
         """Refresh workspace data"""
@@ -1324,7 +1328,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._load_adjustments()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to refresh: {e}")
+            logger.exception("Failed to refresh")
+
+            messagebox.showerror("Error", "Could not refresh data. Please try again.")
 
     def _update_bank_transactions(self, transactions):
         """Update bank transactions treeview"""
@@ -1454,7 +1460,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Auto match failed: {e}")
+            logger.exception("Auto match failed")
+
+            messagebox.showerror("Error", "Auto-matching failed. Please try again.")
 
     def _match_selected(self):
         """Match selected bank and book transactions"""
@@ -1492,7 +1500,9 @@ class BankReconciliationFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to create match")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Match failed: {e}")
+            logger.exception("Match failed")
+
+            messagebox.showerror("Error", "Could not match transactions. Please try again.")
 
     def _mark_cleared(self):
         """Mark selected book transactions as cleared"""
@@ -1512,7 +1522,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to mark cleared: {e}")
+            logger.exception("Failed to mark cleared")
+
+            messagebox.showerror("Error", "Could not mark as cleared. Please try again.")
 
     def _unmatch_selected(self):
         """Unmatch selected transactions"""
@@ -1532,7 +1544,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to unmatch: {e}")
+            logger.exception("Failed to unmatch")
+
+            messagebox.showerror("Error", "Could not unmatch transactions. Please try again.")
 
     def _on_bank_double_click(self, event):
         """Handle double-click on bank transaction"""
@@ -1568,7 +1582,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to toggle status: {e}")
+            logger.exception("Failed to toggle status")
+
+            messagebox.showerror("Error", "Could not toggle status. Please try again.")
 
     def _show_match_dialog(self, bank_transaction_id):
         """Show dialog for selecting a matching book transaction"""
@@ -1670,7 +1686,9 @@ class BankReconciliationFrame(ttk.Frame):
                     dialog.destroy()
                     self._refresh_workspace()
                 except Exception as e:
-                    messagebox.showerror("Error", f"Match failed: {e}")
+                    logger.exception("Match failed")
+
+                    messagebox.showerror("Error", "Could not match transactions. Please try again.")
 
             ttk.Button(
                 btn_frame,
@@ -1689,7 +1707,9 @@ class BankReconciliationFrame(ttk.Frame):
             ).pack(side="left", padx=10)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to find matches: {e}")
+            logger.exception("Failed to find matches")
+
+            messagebox.showerror("Error", "Could not find matches. Please try again.")
 
     # ==================== ADJUSTMENTS ====================
 
@@ -1741,7 +1761,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to add adjustment: {e}")
+            logger.exception("Failed to add adjustment")
+
+            messagebox.showerror("Error", "Could not add adjustment. Please try again.")
 
     def _load_adjustments(self):
         """Load adjustments for current session"""
@@ -1799,7 +1821,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete: {e}")
+            logger.exception("Failed to delete")
+
+            messagebox.showerror("Error", "Could not delete item. Please try again.")
 
     # ==================== OUTSTANDING ITEMS ====================
 
@@ -1925,7 +1949,9 @@ AGING ANALYSIS
             ).pack(pady=10)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate report: {e}")
+            logger.exception("Failed to generate report")
+
+            messagebox.showerror("Error", "Could not generate report. Please try again.")
 
     # ==================== COMPLETION ====================
 
@@ -1971,7 +1997,9 @@ AGING ANALYSIS
             self._load_history()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to complete: {e}")
+            logger.exception("Failed to complete")
+
+            messagebox.showerror("Error", "Could not complete reconciliation. Please try again.")
 
     def _cancel_reconciliation(self):
         """Cancel the current reconciliation"""
@@ -1998,7 +2026,9 @@ AGING ANALYSIS
             self.status_var.set("Reconciliation cancelled")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to cancel: {e}")
+            logger.exception("Failed to cancel")
+
+            messagebox.showerror("Error", "Could not cancel reconciliation. Please try again.")
 
     # ==================== HISTORY & REPORTS ====================
 
@@ -2121,7 +2151,9 @@ Status: {'✓ RECONCILED' if recon['is_reconciled'] else '✗ NOT RECONCILED'}
             ).pack(pady=10)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load report: {e}")
+            logger.exception("Failed to load report")
+
+            messagebox.showerror("Error", "Could not load report. Please try again.")
 
     def _print_reconciliation_statement(self):
         """Print formal reconciliation statement"""

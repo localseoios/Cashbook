@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from datetime import datetime, timedelta
 from tkinter import messagebox
@@ -159,7 +161,9 @@ class BillsDashboardFrame(DashboardBase):
             self.status_var.set(f"Loaded {len(all_bills)} bills ({len(upcoming_bills)} upcoming, {len(overdue_bills)} overdue)")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load bills: {str(e)}")
+            logger.exception("Failed to load bills")
+
+            messagebox.showerror("Error", "Could not load bills. Please try again.")
             self.status_var.set("Error loading bills")
 
     def display_bills(self, parent_frame, bills, empty_message):
@@ -336,7 +340,9 @@ class BillsDashboardFrame(DashboardBase):
             self.bills_notebook.select(2)  # Index 2 is the All Bills tab
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply filters: {str(e)}")
+            logger.exception("Failed to apply filters")
+
+            messagebox.showerror("Error", "Could not apply filters. Please try again.")
             self.status_var.set("Error applying filters")
 
     def add_bill(self):
@@ -378,7 +384,9 @@ class BillsDashboardFrame(DashboardBase):
             else:
                 messagebox.showerror("Error", "Failed to delete bill")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete bill: {str(e)}")
+            logger.exception("Failed to delete bill")
+
+            messagebox.showerror("Error", "Could not delete bill. Please try again.")
 
     @property
     def dashboard_key(self):

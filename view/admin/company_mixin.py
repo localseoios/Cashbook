@@ -1883,7 +1883,9 @@ class CompanyManagementMixin:
             self.load_companies_optimized()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company: {str(e)}")
+            logger.exception("Failed to open company")
+
+            messagebox.showerror("Error", "Could not open company. Please try again.")
 
     def refresh_company_list_optimized(self):
         """Refresh company list with current settings"""
@@ -2097,7 +2099,9 @@ class CompanyManagementMixin:
             self.load_simple_company_list()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company: {str(e)}")
+            logger.exception("Failed to open company")
+
+            messagebox.showerror("Error", "Could not open company. Please try again.")
 
     def update_company_last_accessed(self, db_filename):
         """Update the last accessed time for a company"""
@@ -2221,7 +2225,9 @@ class CompanyManagementMixin:
             main_app.show_screen(category_key)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open category management: {str(e)}")
+            logger.exception("Failed to open category management")
+
+            messagebox.showerror("Error", "Could not open category management. Please try again.")
 
     def create_company_summary(self):
         """Create company summary section"""
@@ -2451,7 +2457,9 @@ class CompanyManagementMixin:
                         row += 1
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load companies: {str(e)}")
+            logger.exception("Failed to load companies")
+
+            messagebox.showerror("Error", "Could not load companies. Please try again.")
 
     def _filter_company_cards(self):
         """Filter displayed company cards based on the company card search entry."""
@@ -2510,7 +2518,9 @@ class CompanyManagementMixin:
                 no_results.grid(row=0, column=0, pady=20)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to filter companies: {str(e)}")
+            logger.exception("Failed to filter companies")
+
+            messagebox.showerror("Error", "Could not filter companies. Please try again.")
 
     def create_company_card(self, company_name, created_date, db_size, tx_count, row, col,
                            company_status=None):
@@ -2800,7 +2810,7 @@ class CompanyManagementMixin:
 
         except Exception as e:
             logger.error(f"Error applying filters: {e}")
-            messagebox.showerror("Error", f"Failed to apply filters: {str(e)}")
+            messagebox.showerror("Error", "Could not apply filters. Please try again.")
 
     def _load_companies_with_filters(self):
         """Load companies with current filters applied"""
@@ -3013,7 +3023,9 @@ class CompanyManagementMixin:
             company_frame.pack(fill="both", expand=True)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company dashboard: {str(e)}")
+            logger.exception("Failed to open company dashboard")
+
+            messagebox.showerror("Error", "Could not open company dashboard. Please try again.")
 
     def edit_company_by_name(self, company_name):
         """Edit company by name"""
@@ -3080,7 +3092,9 @@ class CompanyManagementMixin:
                 self.update_sidebar_stats()
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
+                logger.exception("Failed to delete company")
+
+                messagebox.showerror("Error", "Could not delete company. Please try again.")
 
     def show_company_context_menu_by_name(self, event, company_name):
         """Show context menu for specific company"""
@@ -3199,7 +3213,9 @@ class CompanyManagementMixin:
                 "The import functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror("Import Error", f"An error occurred during import:\n{str(e)}")
+            logger.exception("An error occurred during import")
+
+            messagebox.showerror("Import Error", "Could not import data. Please check the file and try again.")
 
     def archive_companies(self):
         """Archive old companies"""
@@ -3310,7 +3326,9 @@ class CompanyManagementMixin:
             self.load_companies()
 
         except Exception as e:
-            messagebox.showerror("Archive Error", f"Failed to archive companies: {str(e)}")
+            logger.exception("Failed to archive companies")
+
+            messagebox.showerror("Archive Error", "Could not archive companies. Please try again.")
 
     def export_database_for_debugging(self, company_name):
         """Export company database for debugging purposes"""
@@ -3356,7 +3374,9 @@ class CompanyManagementMixin:
                 )
 
         except Exception as e:
-            messagebox.showerror("Export Error", f"Failed to export database: {str(e)}")
+            logger.exception("Failed to export database")
+
+            messagebox.showerror("Export Error", "Could not export database. Please try again.")
 
     def export_database_selected_company(self):
         """Export database for selected company from context menu"""
@@ -3435,7 +3455,9 @@ class CompanyManagementMixin:
             company_frame.pack(fill="both", expand=True)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company dashboard: {str(e)}")
+            logger.exception("Failed to open company dashboard")
+
+            messagebox.showerror("Error", "Could not open company dashboard. Please try again.")
 
     def edit_selected_company(self):
         """Edit selected company"""
@@ -3488,7 +3510,9 @@ class CompanyManagementMixin:
                     messagebox.showwarning("Warning", f"Company database file not found: {company_db_filename}")
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
+                logger.exception("Failed to delete company")
+
+                messagebox.showerror("Error", "Could not delete company. Please try again.")
 
     def backup_selected_company(self):
         """Backup selected company"""

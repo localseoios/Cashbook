@@ -651,7 +651,9 @@ class AdvancedSearchDialog(ttk.Toplevel):
             self.destroy()
 
         except Exception as e:
-            messagebox.showerror("Search Error", f"An error occurred during search:\n{str(e)}")
+            logger.exception("An error occurred during search")
+
+            messagebox.showerror("Search Error", "Search failed. Please try again.")
 
     def _close(self):
         self.master.focus_set()
@@ -671,7 +673,9 @@ class AdvancedSearchDialog(ttk.Toplevel):
                 json.dump(criteria, f, indent=2)
             messagebox.showinfo("Success", "Search criteria saved successfully.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save search criteria:\n{str(e)}")
+            logger.exception("Failed to save search criteria")
+
+            messagebox.showerror("Error", "Could not save search criteria. Please try again.")
 
     def load_search_criteria(self):
         """Load saved search criteria"""
@@ -686,7 +690,9 @@ class AdvancedSearchDialog(ttk.Toplevel):
         except FileNotFoundError:
             messagebox.showwarning("Warning", "No saved search criteria found.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load search criteria:\n{str(e)}")
+            logger.exception("Failed to load search criteria")
+
+            messagebox.showerror("Error", "Could not load search criteria. Please try again.")
 
     def apply_search_criteria(self, criteria: Dict[str, Any]):
         """Apply search criteria to form fields"""

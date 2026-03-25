@@ -2276,7 +2276,9 @@ class ReportsMainFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to export report.")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Export failed: {str(e)}")
+            log.exception("Export failed")
+
+            messagebox.showerror("Error", "Could not export. Please try again.")
 
     def _create_numbered_canvas(self):
         """Create a canvas class that tracks total pages for 'Page X of Y' format"""

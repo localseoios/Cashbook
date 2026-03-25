@@ -674,7 +674,9 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
             try:
                 self.save_all_settings()
             except Exception as e:
-                messagebox.showerror("Save Error", f"Failed to save settings: {e}")
+                logger.exception("Failed to save settings")
+
+                messagebox.showerror("Save Error", "Could not save settings. Please try again.")
                 return False
         return True
 

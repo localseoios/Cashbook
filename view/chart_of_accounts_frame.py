@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 import ttkbootstrap as ttk
@@ -193,7 +195,9 @@ class ChartOfAccountsFrame(ResponsiveFrame):
             self.status_var.set(f"Loaded {len(chart_accounts)} accounts")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load chart of accounts: {str(e)}")
+            logger.exception("Failed to load chart of accounts")
+
+            messagebox.showerror("Error", "Could not load chart of accounts. Please try again.")
             self.status_var.set("Error loading chart")
 
     def initialize_standard_chart(self):
@@ -205,7 +209,9 @@ class ChartOfAccountsFrame(ResponsiveFrame):
                 messagebox.showinfo("Success", "Standard chart of accounts created successfully!")
                 self.status_var.set("Standard chart of accounts initialized")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to initialize chart: {str(e)}")
+                logger.exception("Failed to initialize chart")
+
+                messagebox.showerror("Error", "Could not initialize chart of accounts. Please try again.")
 
     def validate_accounting_equation(self):
         """Validate the accounting equation"""
@@ -230,7 +236,9 @@ class ChartOfAccountsFrame(ResponsiveFrame):
             self.status_var.set(f"Equation {'balanced' if validation['is_balanced'] else 'unbalanced'}")
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to validate equation: {str(e)}")
+            logger.exception("Failed to validate equatio")
+
+            messagebox.showerror("Error", "Could not validate accounting equation. Please try again.")
 
     def export_chart(self):
         """Export the chart of accounts"""
@@ -249,4 +257,6 @@ class ChartOfAccountsFrame(ResponsiveFrame):
                 messagebox.showinfo("Success", f"Chart of accounts exported to {file_path}")
                 self.status_var.set("Chart exported successfully")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to export chart: {str(e)}")
+                logger.exception("Failed to export chart")
+
+                messagebox.showerror("Error", "Could not export chart. Please try again.")

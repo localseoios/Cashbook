@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox, ttk as tkinter_ttk
 import ttkbootstrap as ttk
@@ -331,7 +333,9 @@ class CurrencyManagementFrame(ResponsiveFrame):
                     self.rates_tree.insert("", "end", values=row)
 
         except sqlite3.Error as e:
-            messagebox.showerror("Error", f"Failed to load exchange rates: {str(e)}")
+            logger.exception("Failed to load exchange rates")
+
+            messagebox.showerror("Error", "Could not load exchange rates. Please try again.")
 
     def load_gains_losses(self):
         """Load gains/losses into the treeview"""
@@ -366,7 +370,9 @@ class CurrencyManagementFrame(ResponsiveFrame):
                     self.gains_tree.insert("", "end", values=formatted_row)
 
         except sqlite3.Error as e:
-            messagebox.showerror("Error", f"Failed to load gains/losses: {str(e)}")
+            logger.exception("Failed to load gains/losses")
+
+            messagebox.showerror("Error", "Could not load gains/losses data. Please try again.")
 
     def on_currency_select(self, event):
         """Handle currency selection"""
@@ -425,7 +431,9 @@ class CurrencyManagementFrame(ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to save currency")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save currency: {str(e)}")
+            logger.exception("Failed to save currency")
+
+            messagebox.showerror("Error", "Could not save currency. Please try again.")
 
     def clear_currency_form(self):
         """Clear currency form"""
@@ -482,7 +490,9 @@ class CurrencyManagementFrame(ResponsiveFrame):
         except ValueError:
             messagebox.showerror("Error", "Invalid date format. Use YYYY-MM-DD")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to add exchange rate: {str(e)}")
+            logger.exception("Failed to add exchange rate")
+
+            messagebox.showerror("Error", "Could not add exchange rate. Please try again.")
 
     def delete_exchange_rate(self):
         """Delete selected exchange rate"""
@@ -513,7 +523,9 @@ class CurrencyManagementFrame(ResponsiveFrame):
             self.conv_result_var.set(formatted_result)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Conversion failed: {str(e)}")
+            logger.exception("Conversion failed")
+
+            messagebox.showerror("Error", "Currency conversion failed. Please try again.")
 
     def calculate_unrealized_gains(self):
         """Calculate unrealized gains/losses"""
@@ -522,4 +534,6 @@ class CurrencyManagementFrame(ResponsiveFrame):
             messagebox.showinfo("Success", f"Unrealized gains/losses calculated. Total: {total_gain_loss:.2f}")
             self.load_gains_losses()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to calculate gains/losses: {str(e)}")
+            logger.exception("Failed to calculate gains/losses")
+
+            messagebox.showerror("Error", "Could not calculate gains/losses. Please try again.")

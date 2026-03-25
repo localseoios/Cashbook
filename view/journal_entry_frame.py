@@ -6,6 +6,8 @@ Enhanced Journal Entry Frame with professional accounting features:
 - Account numbers and type hints
 - Duplicate and Reversal entries
 """
+import logging
+logger = logging.getLogger(__name__)
 import datetime
 import tkinter as tk
 from tkinter import messagebox
@@ -826,7 +828,9 @@ class JournalEntryFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to save journal entry")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save: {str(e)}")
+            logger.exception("Failed to save")
+
+            messagebox.showerror("Error", "Could not save. Please try again.")
 
     def _update_entry(self):
         """Update an existing journal entry"""
@@ -863,7 +867,9 @@ class JournalEntryFrame(ttk.Frame):
             self.status_var.set(f"Entry {entry_number} updated")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update: {str(e)}")
+            logger.exception("Failed to update")
+
+            messagebox.showerror("Error", "Could not update. Please try again.")
 
     def _post_entry(self):
         """Post a draft entry"""
@@ -887,7 +893,9 @@ class JournalEntryFrame(ttk.Frame):
             )
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to post: {str(e)}")
+            logger.exception("Failed to post")
+
+            messagebox.showerror("Error", "Could not post entry. Please try again.")
 
     def _load_existing_entry(self):
         """Load an existing entry for editing"""
@@ -1071,7 +1079,9 @@ class JournalEntryFrame(ttk.Frame):
                 dialog.destroy()
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to save template: {str(e)}")
+                logger.exception("Failed to save template")
+
+                messagebox.showerror("Error", "Could not save template. Please try again.")
 
         btn_frame = ttk.Frame(frame)
         btn_frame.pack(fill="x", pady=10)

@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox, ttk as tkinter_ttk
 import ttkbootstrap as ttk
@@ -255,7 +257,9 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
                 self.calculate_base_amount()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to get exchange rate: {str(e)}")
+            logger.exception("Failed to get exchange rate")
+
+            messagebox.showerror("Error", "Could not get exchange rate. Please try again.")
 
     def calculate_base_amount(self):
         """Calculate base amount from transaction amount and exchange rate"""
@@ -352,7 +356,9 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to add transaction")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to add transaction: {str(e)}")
+            logger.exception("Failed to add transactio")
+
+            messagebox.showerror("Error", "Could not add transaction. Please try again.")
 
     def clear_form(self):
         """Clear the form"""

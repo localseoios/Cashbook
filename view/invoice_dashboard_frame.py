@@ -564,7 +564,9 @@ class InvoiceDashboardFrame(DashboardBase):
             # Reload invoices
             self.load_invoices()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update invoice status: {str(e)}")
+            logger.exception("Failed to update invoice status")
+
+            messagebox.showerror("Error", "Could not update invoice status. Please try again.")
 
     def mark_as_sent(self, status):
         """Mark the selected invoice as sent"""
@@ -706,12 +708,15 @@ class InvoiceDashboardFrame(DashboardBase):
                     pdf_path = pdf_generator.generate_pdf()
                     self.after(0, lambda: self._on_pdf_generated(pdf_path))
                 except Exception as e:
-                    self.after(0, lambda: messagebox.showerror("PDF Error", f"Failed to generate PDF: {str(e)}"))
+                    logger.exception("Failed to generate PDF")
+                    self.after(0, lambda: messagebox.showerror("PDF Error", "Could not generate PDF. Please try again."))
 
             thread = threading.Thread(target=_generate_pdf_worker, daemon=True)
             thread.start()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate PDF: {str(e)}")
+            logger.exception("Failed to generate PDF")
+
+            messagebox.showerror("Error", "Could not generate PDF. Please try again.")
 
     def _on_pdf_generated(self, pdf_path):
         """Handle PDF generation completion on main thread"""
@@ -812,7 +817,9 @@ class InvoiceDashboardFrame(DashboardBase):
             self.load_invoices()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to duplicate invoice: {str(e)}")
+            logger.exception("Failed to duplicate invoice")
+
+            messagebox.showerror("Error", "Could not duplicate invoice. Please try again.")
 
     def send_invoice_email(self, status):
         """Send an email for the selected invoice"""

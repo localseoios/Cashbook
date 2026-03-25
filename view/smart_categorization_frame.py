@@ -95,7 +95,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             style = ttk.Style()
             style.configure("Smart.Treeview", rowheight=25)
             tree_style = "Smart.Treeview"
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
             tree_style = "Treeview"
 
         self.transaction_tree = ttk.Treeview(
@@ -261,8 +262,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 if self.winfo_exists() and self.category_combo.winfo_exists():
                     self.category_combo.focus_set()
                     self.category_combo.icursor("end")
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Suppressed: {e}")
         self.after(150, _restore_focus)
 
         # Clear transaction tree
@@ -362,7 +363,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         """Filter categories based on current text using fuzzy matching"""
         try:
             typed_text = self.category_combo.get()
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
             typed_text = self.category_var.get()
         self.filter_and_show(typed_text, self._cached_categories_selectable,
                              self.category_combo, self.category_var)
@@ -452,7 +454,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         except Exception as e:
             logger.error(f"Error removing transaction: {e}")
-            messagebox.showerror("Error", f"Failed to remove transaction: {str(e)}")
+            messagebox.showerror("Error", "Could not remove transaction. Please try again.")
 
     def apply_and_next(self):
         """Apply category to current group and move to next"""

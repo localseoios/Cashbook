@@ -307,7 +307,9 @@ class UserManagementMixin:
                     row += 1
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load users: {str(e)}")
+            logger.exception("Failed to load users")
+
+            messagebox.showerror("Error", "Could not load users. Please try again.")
 
     def _filter_user_cards(self):
         """Filter displayed user cards based on the user search entry."""
@@ -468,7 +470,9 @@ class UserManagementMixin:
                 else:
                     messagebox.showerror("Error", f"User '{username}' not found")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
+                logger.exception("Failed to delete user")
+
+                messagebox.showerror("Error", "Could not delete user. Please try again.")
 
     def change_user_role_by_name(self, username, current_role):
         """Change user role by username"""
@@ -551,7 +555,9 @@ class UserManagementMixin:
             else:
                 messagebox.showerror("Error", f"User '{username}' not found")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to reset password: {str(e)}")
+            logger.exception("Failed to reset password")
+
+            messagebox.showerror("Error", "Could not reset password. Please try again.")
 
     # Quick action methods
     def quick_add_user(self):
@@ -666,7 +672,9 @@ class UserManagementMixin:
                 self.show_section("users")
 
         except Exception as e:
-            messagebox.showerror("Import Error", f"Failed to import users: {str(e)}")
+            logger.exception("Failed to import users")
+
+            messagebox.showerror("Import Error", "Could not import users. Please try again.")
 
     def export_users(self):
         """Export all users to a CSV file."""
@@ -703,4 +711,6 @@ class UserManagementMixin:
             )
 
         except Exception as e:
-            messagebox.showerror("Export Error", f"Failed to export users: {str(e)}")
+            logger.exception("Failed to export users")
+
+            messagebox.showerror("Export Error", "Could not export users. Please try again.")

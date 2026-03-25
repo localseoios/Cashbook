@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
@@ -204,7 +206,9 @@ class TrialBalanceFrame(ttk.Frame):
             self.status_var.set(f"Trial balance as of {trial_balance['as_of_date']} - {balance_status}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate trial balance: {str(e)}")
+            logger.exception("Failed to generate trial balance")
+
+            messagebox.showerror("Error", "Could not generate trial balance. Please try again.")
             self.status_var.set("Error generating trial balance")
 
     def validate_trial_balance(self):
@@ -235,7 +239,9 @@ class TrialBalanceFrame(ttk.Frame):
                 messagebox.showwarning("Validation Result", message)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to validate trial balance: {str(e)}")
+            logger.exception("Failed to validate trial balance")
+
+            messagebox.showerror("Error", "Could not validate trial balance. Please try again.")
 
     def export_trial_balance(self):
         """Export trial balance to CSV"""
@@ -262,4 +268,6 @@ class TrialBalanceFrame(ttk.Frame):
                 messagebox.showinfo("Success", f"Trial balance exported to {file_path}")
                 self.status_var.set("Trial balance exported successfully")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to export trial balance: {str(e)}")
+                logger.exception("Failed to export trial balance")
+
+                messagebox.showerror("Error", "Could not export trial balance. Please try again.")

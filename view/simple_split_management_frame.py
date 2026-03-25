@@ -231,7 +231,7 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
 
         except Exception as e:
             logger.error(f"Error loading split transactions: {e}")
-            messagebox.showerror("Error", f"Failed to load split transactions: {str(e)}")
+            messagebox.showerror("Error", "Could not load split transaction details. Please try again.")
 
     def create_new_split(self):
         """Create a new split transaction"""
@@ -267,7 +267,9 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
                 callback=self.load_split_transactions
             )
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to edit split transaction: {str(e)}")
+            logger.exception("Failed to edit split transactio")
+
+            messagebox.showerror("Error", "Could not edit split transaction. Please try again.")
 
     def delete_selected_split(self):
         """Delete the selected split transaction"""
@@ -290,4 +292,6 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
                 else:
                     messagebox.showerror("Error", "Failed to delete split transaction")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete split transaction: {str(e)}")
+                logger.exception("Failed to delete split transactio")
+
+                messagebox.showerror("Error", "Could not delete split transaction. Please try again.")

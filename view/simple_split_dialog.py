@@ -678,7 +678,9 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             self.update_totals()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load split transaction: {str(e)}")
+            logger.exception("Failed to load split transactio")
+
+            messagebox.showerror("Error", "Could not load split transaction details. Please try again.")
 
     # ── line operations ───────────────────────────────────────────────
 
@@ -1046,7 +1048,9 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                 self.close_dialog()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save split transaction: {str(e)}")
+            logger.exception("Failed to save split transactio")
+
+            messagebox.showerror("Error", "Could not save split transaction. Please try again.")
 
     # ── keyboard shortcuts ────────────────────────────────────────────
 

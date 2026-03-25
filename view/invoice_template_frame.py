@@ -449,7 +449,9 @@ class InvoiceTemplateFrame(ResponsiveFrame):
             # Clear form
             self.add_template()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete template: {str(e)}")
+            logger.exception("Failed to delete template")
+
+            messagebox.showerror("Error", "Could not delete template. Please try again.")
 
     def save_template(self):
         """Save the template"""

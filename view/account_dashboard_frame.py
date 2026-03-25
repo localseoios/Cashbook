@@ -1,3 +1,4 @@
+import logging
 import tkinter as tk
 from tkinter import messagebox
 import datetime
@@ -8,6 +9,8 @@ from ttkbootstrap.constants import *
 from model.account import Account
 from model.transaction import TransactionManager
 from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
+
+logger = logging.getLogger(__name__)
 
 
 class AccountDashboardFrame(ResponsiveFrame):
@@ -142,7 +145,9 @@ class AccountDashboardFrame(ResponsiveFrame):
             self.status_var.set(f"Loaded {len(accounts)} accounts")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load accounts: {str(e)}")
+            logger.exception("Failed to load accounts")
+
+            messagebox.showerror("Error", "Could not load accounts. Please try again.")
             self.status_var.set("Error loading accounts")
 
     def create_account_card(self, account, index):
@@ -265,7 +270,8 @@ class AccountDashboardFrame(ResponsiveFrame):
 
             return net_change
 
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
             return 0
 
     def load_recent_transactions(self):
@@ -310,5 +316,7 @@ class AccountDashboardFrame(ResponsiveFrame):
             self.status_var.set(f"Loaded {len(transactions)} recent transactions")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load transactions: {str(e)}")
+            logger.exception("Failed to load transactions")
+
+            messagebox.showerror("Error", "Could not load transactions. Please try again.")
             self.status_var.set("Error loading transactions")
