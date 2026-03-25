@@ -2528,7 +2528,7 @@ class CompanyManagementMixin:
         """Create a company card widget.
         
         company_status: optional tuple (status_text: str, color: str).
-        If None, defaults to ("Active", "#28a745").
+        If None, defaults to ("Active", "#006400").
         """
         # Get company currency
         company_currency = self.get_company_currency(company_name)
@@ -2606,7 +2606,7 @@ class CompanyManagementMixin:
 
         # Status — use provided status tuple or default to Active (DB file is accessible)
         _comp_status_text, _comp_status_color = (company_status if company_status
-                                                 else ("Active", "#28a745"))
+                                                 else ("Active", "#006400"))
         status_label = ttk.Label(info_frame, text=f"Status: {_comp_status_text}",
                                  font=("TkDefaultFont", 10), foreground=_comp_status_color,
                                  style=label_style)
@@ -2944,7 +2944,7 @@ class CompanyManagementMixin:
             except Exception:
                 _db_accessible = False
 
-            _company_status = ("Active", "#28a745") if _db_accessible else ("DB Error", "#e74c3c")
+            _company_status = ("Active", "#006400") if _db_accessible else ("DB Error", "#8b0000")
 
             self.create_company_card(company['name'], created_date,
                                      db_size, tx_count, row, col,

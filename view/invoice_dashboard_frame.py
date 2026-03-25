@@ -248,7 +248,7 @@ class InvoiceDashboardFrame(DashboardBase):
         # Payment options
         context_menu.add_command(label="Record Payment",
                                  command=lambda s=status: self.record_payment(s),
-                                 foreground="green")
+                                 foreground="#006400")
         context_menu.add_command(label="View Payment History",
                                  command=lambda s=status: self.view_payment_history(s))
         context_menu.add_separator()
@@ -441,7 +441,7 @@ class InvoiceDashboardFrame(DashboardBase):
 
             # Set tag for overdue invoices
             if invoice["status"] == Invoice.STATUS_OVERDUE:
-                self.invoice_tree_all.tag_configure("overdue", foreground="red")
+                self.invoice_tree_all.tag_configure("overdue", foreground="#8b0000")
                 self.invoice_tree_all.item(item_id, tags=(all_row_tag, "overdue"))
 
             # Add to status-specific treeview if applicable
@@ -470,7 +470,7 @@ class InvoiceDashboardFrame(DashboardBase):
                 overdue_row_tag = "evenrow" if row_counters[Invoice.STATUS_OVERDUE] % 2 == 0 else "oddrow"
                 row_counters[Invoice.STATUS_OVERDUE] += 1
                 item_id = self.invoice_tree_overdue.insert("", "end", values=values, tags=(overdue_row_tag,))
-                self.invoice_tree_overdue.tag_configure("overdue", foreground="red")
+                self.invoice_tree_overdue.tag_configure("overdue", foreground="#8b0000")
                 self.invoice_tree_overdue.item(item_id, tags=(overdue_row_tag, "overdue"))
 
         self._update_tab_counts()
@@ -1033,7 +1033,7 @@ class InvoiceDashboardFrame(DashboardBase):
         ttk.Label(
             details_frame,
             text=f"${total_paid:.2f}",
-            foreground="green").grid(
+            foreground="#006400").grid(
             row=1,
             column=3,
             sticky="w",
@@ -1042,7 +1042,7 @@ class InvoiceDashboardFrame(DashboardBase):
 
         ttk.Label(details_frame, text="Remaining:").grid(row=2, column=2, sticky="w", padx=5, pady=2)
         ttk.Label(details_frame, text=f"${remaining:.2f}",
-                  foreground="red" if remaining > 0 else "green").grid(row=2, column=3, sticky="w", padx=5, pady=2)
+                  foreground="#8b0000" if remaining > 0 else "#006400").grid(row=2, column=3, sticky="w", padx=5, pady=2)
 
         # Payments list
         payments_frame = ttk.Labelframe(main_frame, text="Payment History", padding=10)
