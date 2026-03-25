@@ -384,7 +384,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
     def _set_rule_status(self, status):
         """Set rule status"""
         if not self.selected_rule_id:
-            messagebox.showwarning("Warning", "Please select a rule first")
+            messagebox.showwarning("No Selection", "Please select a rule first")
             return
 
         try:
@@ -430,7 +430,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
     def edit_selected_rule(self):
         """Edit selected rule"""
         if not self.selected_rule_id:
-            messagebox.showwarning("Warning", "Please select a rule to edit")
+            messagebox.showwarning("No Selection", "Please select a rule to edit")
             return
 
         try:
@@ -466,7 +466,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
     def delete_selected_rule(self):
         """Delete selected rule"""
         if not self.selected_rule_id:
-            messagebox.showwarning("Warning", "Please select a rule to delete")
+            messagebox.showwarning("No Selection", "Please select a rule to delete")
             return
 
         try:
@@ -489,7 +489,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
     def show_rule_statistics(self):
         """Show statistics for selected rule"""
         if not self.selected_rule_id:
-            messagebox.showwarning("Warning", "Please select a rule first")
+            messagebox.showwarning("No Selection", "Please select a rule first")
             return
 
         try:
@@ -697,11 +697,11 @@ class SimpleRuleDialog:
 
         # Buttons
         button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x")
+        button_frame.pack(fill="x", pady=(10, 0))
 
-        ttk.Button(button_frame, text="Cancel", command=self.cancel).pack(side="right", padx=(10, 0))
-        self.save_btn = ttk.Button(button_frame, text="Save Rule", command=self.save, bootstyle=SUCCESS)
-        self.save_btn.pack(side="right")
+        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=10)
+        self.save_btn.pack(side="right", padx=5, pady=5)
+        ttk.Button(button_frame, text="Cancel", command=self.cancel, width=10).pack(side="right", padx=5, pady=5)
 
         # Focus on name entry
         name_entry.focus_set()

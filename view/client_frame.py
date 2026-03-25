@@ -39,7 +39,7 @@ class ClientFrame(ttk.Frame):
         welcome_frame.pack(side="left")
 
         welcome_label = ttk.Label(welcome_frame, text=f"Welcome back, {self.username}!",
-                                font=("TkDefaultFont", 20, "bold"))
+                                font=("TkDefaultFont", 18, "bold"))
         welcome_label.pack(anchor="w")
 
         subtitle_label = ttk.Label(welcome_frame, text="Manage your companies and access your financial data",

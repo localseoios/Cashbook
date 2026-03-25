@@ -55,7 +55,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
 
-        title_label = ttk.Label(header_frame, text="Account Dashboard", font=("TkDefaultFont", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Account Dashboard", font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left")
 
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)

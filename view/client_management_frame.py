@@ -42,7 +42,7 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
         
-        title_label = ttk.Label(header_frame, text="Client Management", font=("TkDefaultFont", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Client Management", font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left")
         
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -194,7 +194,7 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
         
         # Confirm deletion
         from model.application_settings import SettingsManager
-        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion",
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Delete",
                                   f"Are you sure you want to delete client '{client_name}'?\n\n"
                                   "This action cannot be undone."):
             return
@@ -388,13 +388,13 @@ class ClientEntryDialog(tk.Toplevel):
         
         # Buttons
         button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x", pady=10)
-        
-        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save_client, bootstyle=SUCCESS)
-        self.save_btn.pack(side="left", padx=(0, 10))
-        
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=self._close, bootstyle=SECONDARY)
-        cancel_button.pack(side="left")
+        button_frame.pack(fill="x", pady=(10, 0))
+
+        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save_client, bootstyle=SUCCESS, width=10)
+        self.save_btn.pack(side="left", padx=5, pady=5)
+
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=self._close, bootstyle=SECONDARY, width=10)
+        cancel_button.pack(side="left", padx=5, pady=5)
 
         self.name_entry.focus_set()
     
