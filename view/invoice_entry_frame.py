@@ -153,7 +153,9 @@ class InvoiceEntryFrame(ResponsiveFrame):
         number_frame.pack(fill="x", pady=5)
         
         ttk.Label(number_frame, text="Invoice Number:", width=15).pack(side="left")
-        number_entry = ttk.Entry(number_frame, textvariable=self.invoice_number_var)
+        number_state = "readonly" if self.invoice_id else "normal"
+        number_entry = ttk.Entry(number_frame, textvariable=self.invoice_number_var,
+                                 state=number_state)
         number_entry.pack(side="left", fill="x", expand=True)
         
         # Client selection

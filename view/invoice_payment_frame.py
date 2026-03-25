@@ -144,7 +144,8 @@ class InvoicePaymentFrame(ttk.Frame):
             method_frame,
             textvariable=self.payment_method_var,
             values=payment_methods,
-            width=15
+            width=15,
+            state="readonly"
         )
         self.payment_method_combo.pack(side="left", padx=5)
         self.payment_method_combo.current(0)
@@ -165,7 +166,8 @@ class InvoicePaymentFrame(ttk.Frame):
             account_frame,
             textvariable=self.account_var,
             values=account_names,
-            width=20
+            width=20,
+            state="readonly"
         )
         self.account_combo.pack(side="left", padx=5)
         if account_names:
