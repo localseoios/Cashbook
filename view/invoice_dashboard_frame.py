@@ -562,7 +562,16 @@ class InvoiceDashboardFrame(DashboardBase):
         item = treeview.identify_row(event.y)
         if item:
             treeview.selection_set(item)
-            context_menu.tk_popup(event.x_root, event.y_root)
+            # Clamp to screen bounds
+            x, y = event.x_root, event.y_root
+            screen_w = self.winfo_screenwidth()
+            screen_h = self.winfo_screenheight()
+            menu_w, menu_h = 200, 200
+            if x + menu_w > screen_w:
+                x = screen_w - menu_w
+            if y + menu_h > screen_h:
+                y = screen_h - menu_h
+            context_menu.tk_popup(x, y)
 
     def update_invoice_status(self, status, new_status):
         """Update the status of the selected invoice"""

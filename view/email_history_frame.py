@@ -343,6 +343,15 @@ class EmailHistoryFrame(ttk.Frame):
         item = self.history_tree.identify_row(event.y)
         if item:
             self.history_tree.selection_set(item)
-            self.context_menu.tk_popup(event.x_root, event.y_root)
+            # Clamp to screen bounds
+            x, y = event.x_root, event.y_root
+            screen_w = self.winfo_screenwidth()
+            screen_h = self.winfo_screenheight()
+            menu_w, menu_h = 200, 200
+            if x + menu_w > screen_w:
+                x = screen_w - menu_w
+            if y + menu_h > screen_h:
+                y = screen_h - menu_h
+            self.context_menu.tk_popup(x, y)
         else:
             self.context_menu.unpost()
