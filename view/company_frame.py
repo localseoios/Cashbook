@@ -1457,6 +1457,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     def load_transactions_optimized(self):
         """Load all transactions into the tree"""
         try:
+            # Save current selection before refresh
+            selected = self.tree.selection()
+            selected_ids = []
+            for s in selected:
+                try:
+                    selected_ids.append(self.tree.item(s, 'values')[0])
+                except Exception:
+                    pass
+
             # Clear existing items
             for item in self.tree.get_children():
                 self.tree.delete(item)
@@ -1466,6 +1475,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             # Load all transactions into tree
             self.populate_tree_with_transactions(all_transactions, 0)
+
+            # Restore selection after refresh
+            if selected_ids:
+                for item in self.tree.get_children():
+                    try:
+                        if str(self.tree.item(item, 'values')[0]) in [str(sid) for sid in selected_ids]:
+                            self.tree.selection_add(item)
+                    except Exception:
+                        pass
 
             # Update status
             self.status_var.set(f"Showing {len(all_transactions)} transactions")
@@ -1481,6 +1499,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self._filter_cache_key = None
         self._filter_cache_data = None
 
+        # Save current selection before refresh
+        selected = self.tree.selection()
+        selected_ids = []
+        for s in selected:
+            try:
+                selected_ids.append(self.tree.item(s, 'values')[0])
+            except Exception:
+                pass
+
         # Clear existing items
         for item in self.tree.get_children():
             self.tree.delete(item)
@@ -1489,6 +1516,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         if self.transaction_manager:
             transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
             self.populate_tree_with_transactions(transactions, 0)
+
+        # Restore selection after refresh
+        if selected_ids:
+            for item in self.tree.get_children():
+                try:
+                    if str(self.tree.item(item, 'values')[0]) in [str(sid) for sid in selected_ids]:
+                        self.tree.selection_add(item)
+                except Exception:
+                    pass
 
     def populate_tree_with_transactions(self, transactions, start_index=0,
                                          opening_balance=0.0):
