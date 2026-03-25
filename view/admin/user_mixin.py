@@ -433,7 +433,7 @@ class UserManagementMixin:
 
         # Role button — use a neutral icon instead of the refresh icon to avoid
         # implying this button reloads data; it actually changes the user's role.
-        role_btn = ttk.Button(button_frame, text="\u2699 Role",
+        role_btn = ttk.Button(button_frame, text="Role",
                               command=lambda: self.change_user_role_by_name(username, role),
                               bootstyle="warning-outline", width=8)
         role_btn.pack(side="left")

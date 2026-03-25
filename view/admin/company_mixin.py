@@ -82,7 +82,7 @@ class CompanyManagementMixin:
         # Total companies stat
         total_frame = ttk.Frame(inner_stats)
         total_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(total_frame, text="\u2302", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(total_frame, text="#", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             total_frame,
             text="Total Companies",
@@ -111,7 +111,7 @@ class CompanyManagementMixin:
         # Active companies stat
         active_frame = ttk.Frame(inner_stats)
         active_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(active_frame, text="\u26a1", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(active_frame, text="*", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             active_frame,
             text="Active (30 days)",
@@ -140,7 +140,7 @@ class CompanyManagementMixin:
         # Recent companies stat
         recent_frame = ttk.Frame(inner_stats)
         recent_frame.pack(side="left")
-        ttk.Label(recent_frame, text="\u231a", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="~", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             recent_frame,
             text="Recent (7 days)",
@@ -177,7 +177,7 @@ class CompanyManagementMixin:
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
 
-        ttk.Label(search_container, text="\u2315", font=("TkDefaultFont", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="Search:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
         if not hasattr(self, 'search_var'):
             self.search_var = tk.StringVar()
@@ -265,7 +265,7 @@ class CompanyManagementMixin:
 
         self.first_btn = ttk.Button(
             nav_frame,
-            text="\u23ee",
+            text="<<",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3)
@@ -273,7 +273,7 @@ class CompanyManagementMixin:
 
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="\u25c0",
+            text="<",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3)
@@ -284,7 +284,7 @@ class CompanyManagementMixin:
 
         self.next_btn = ttk.Button(
             nav_frame,
-            text="\u25b6",
+            text=">",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3)
@@ -292,7 +292,7 @@ class CompanyManagementMixin:
 
         self.last_btn = ttk.Button(
             nav_frame,
-            text="\u23ed",
+            text=">>",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3)
@@ -319,7 +319,7 @@ class CompanyManagementMixin:
         # Total companies
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(total_frame, text="\u2302", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(total_frame, text="#", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             total_frame,
             text="Total Companies",
@@ -348,7 +348,7 @@ class CompanyManagementMixin:
         # Active companies
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(active_frame, text="\u26a1", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(active_frame, text="*", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             active_frame,
             text="Active (30 days)",
@@ -377,7 +377,7 @@ class CompanyManagementMixin:
         # Recent companies
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
-        ttk.Label(recent_frame, text="\u231a", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="~", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             recent_frame,
             text="Recent (7 days)",
@@ -415,7 +415,7 @@ class CompanyManagementMixin:
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
 
-        ttk.Label(search_container, text="\u2315", font=("TkDefaultFont", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="Search:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
         # Initialize search variable if not exists
         if not hasattr(self, 'search_var'):
@@ -505,7 +505,7 @@ class CompanyManagementMixin:
         # Navigation buttons
         self.first_btn = ttk.Button(
             nav_frame,
-            text="\u23ee",
+            text="<<",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3)
@@ -513,7 +513,7 @@ class CompanyManagementMixin:
 
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="\u25c0",
+            text="<",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3)
@@ -524,7 +524,7 @@ class CompanyManagementMixin:
 
         self.next_btn = ttk.Button(
             nav_frame,
-            text="\u25b6",
+            text=">",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3)
@@ -532,7 +532,7 @@ class CompanyManagementMixin:
 
         self.last_btn = ttk.Button(
             nav_frame,
-            text="\u23ed",
+            text=">>",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3)
@@ -581,7 +581,7 @@ class CompanyManagementMixin:
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
 
-        ttk.Label(total_frame, text="\u2302", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(total_frame, text="#", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             total_frame,
             text="Total Companies",
@@ -611,7 +611,7 @@ class CompanyManagementMixin:
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
 
-        ttk.Label(active_frame, text="\u26a1", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(active_frame, text="*", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             active_frame,
             text="Active (30 days)",
@@ -641,7 +641,7 @@ class CompanyManagementMixin:
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
 
-        ttk.Label(recent_frame, text="\u231a", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="~", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             recent_frame,
             text="Recent (7 days)",
@@ -680,7 +680,7 @@ class CompanyManagementMixin:
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
 
-        ttk.Label(search_container, text="\u2315", font=("TkDefaultFont", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="Search:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(
@@ -749,7 +749,7 @@ class CompanyManagementMixin:
         # First page
         self.first_btn = ttk.Button(
             nav_frame,
-            text="\u23ee",
+            text="<<",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3
@@ -759,7 +759,7 @@ class CompanyManagementMixin:
         # Previous page
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="\u25c0",
+            text="<",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3
@@ -773,7 +773,7 @@ class CompanyManagementMixin:
         # Next page
         self.next_btn = ttk.Button(
             nav_frame,
-            text="\u25b6",
+            text=">",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3
@@ -783,7 +783,7 @@ class CompanyManagementMixin:
         # Last page
         self.last_btn = ttk.Button(
             nav_frame,
-            text="\u23ed",
+            text=">>",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3
@@ -808,7 +808,7 @@ class CompanyManagementMixin:
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
 
-        ttk.Label(total_frame, text="\u2302", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(total_frame, text="#", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             total_frame,
             text="Total Companies",
@@ -838,7 +838,7 @@ class CompanyManagementMixin:
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
 
-        ttk.Label(active_frame, text="\u26a1", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(active_frame, text="*", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             active_frame,
             text="Active (30 days)",
@@ -868,7 +868,7 @@ class CompanyManagementMixin:
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
 
-        ttk.Label(recent_frame, text="\u231a", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="~", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             recent_frame,
             text="Recent (7 days)",
@@ -907,7 +907,7 @@ class CompanyManagementMixin:
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
 
-        ttk.Label(search_container, text="\u2315", font=("TkDefaultFont", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="Search:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(
@@ -1013,7 +1013,7 @@ class CompanyManagementMixin:
         # First page
         self.first_btn = ttk.Button(
             nav_frame,
-            text="\u23ee",
+            text="<<",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3
@@ -1023,7 +1023,7 @@ class CompanyManagementMixin:
         # Previous page
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="\u25c0",
+            text="<",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3
@@ -1037,7 +1037,7 @@ class CompanyManagementMixin:
         # Next page
         self.next_btn = ttk.Button(
             nav_frame,
-            text="\u25b6",
+            text=">",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3
@@ -1047,7 +1047,7 @@ class CompanyManagementMixin:
         # Last page
         self.last_btn = ttk.Button(
             nav_frame,
-            text="\u23ed",
+            text=">>",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3
@@ -1635,22 +1635,22 @@ class CompanyManagementMixin:
         try:
             last_accessed = company['last_accessed']
             if last_accessed == '1900-01-01':
-                return "\u2605"  # Star (New)
+                return "*"  # New
 
             last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
             days_ago = (datetime.now() - last_dt).days
 
             if days_ago == 0:
-                return "\u25cf"  # Filled circle (Today - green)
+                return "o"  # Today - green
             elif days_ago <= 7:
-                return "\u25cf"  # Filled circle (This week - yellow)
+                return "o"  # This week - yellow
             elif days_ago <= 30:
-                return "\u25cf"  # Filled circle (This month - orange)
+                return "o"  # This month - orange
             else:
-                return "\u25cf"  # Filled circle (Older - red)
+                return "o"  # Older - red
 
         except Exception:
-            return "\u2605"  # Star (New)
+            return "*"  # New
 
     def format_last_accessed(self, last_accessed):
         """Format last accessed time for display"""
@@ -1698,8 +1698,8 @@ class CompanyManagementMixin:
 
         ttk.Label(
             loading_frame,
-            text="\u231b",
-            font=("TkDefaultFont", 24)
+            text="Loading...",
+            font=("TkDefaultFont", 14)
         ).pack()
 
         ttk.Label(
@@ -1730,8 +1730,8 @@ class CompanyManagementMixin:
         # Icon
         ttk.Label(
             center_frame,
-            text="\u2315",
-            font=("TkDefaultFont", 48)
+            text="No Results",
+            font=("TkDefaultFont", 18, "bold")
         ).pack()
 
         # Check if there are any companies in registry vs filtered
@@ -2133,8 +2133,8 @@ class CompanyManagementMixin:
         # Icon
         ttk.Label(
             center_frame,
-            text="\u2630",
-            font=("TkDefaultFont", 48)
+            text="--",
+            font=("TkDefaultFont", 24, "bold")
         ).pack(pady=(0, 20))
 
         # Message
@@ -2577,7 +2577,7 @@ class CompanyManagementMixin:
             icon_label = ttk.Label(icon_frame, image=company_icon, style=label_style)
             icon_label.image = company_icon
         else:
-            icon_label = ttk.Label(icon_frame, text="\u2302", font=("TkDefaultFont", 24), style=label_style)
+            icon_label = ttk.Label(icon_frame, text="Co", font=("TkDefaultFont", 16, "bold"), style=label_style)
         icon_label.pack()
 
         # Category color indicator (small circle) - now more prominent since card has subtle background
@@ -2635,7 +2635,7 @@ class CompanyManagementMixin:
         size_frame = ttk.Frame(stats_grid, style=inner_style)
         size_frame.grid(row=0, column=0, sticky="w")
 
-        ttk.Label(size_frame, text="\u25a0", font=("TkDefaultFont", 12), style=label_style).pack(side="left")
+        ttk.Label(size_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
         ttk.Label(size_frame, text=f"Size: {db_size}",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
@@ -2643,7 +2643,7 @@ class CompanyManagementMixin:
         tx_frame = ttk.Frame(stats_grid, style=inner_style)
         tx_frame.grid(row=0, column=1, sticky="w")
 
-        ttk.Label(tx_frame, text="\u2261", font=("TkDefaultFont", 12), style=label_style).pack(side="left")
+        ttk.Label(tx_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
         ttk.Label(tx_frame, text=f"Transactions: {tx_count}",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
@@ -2651,7 +2651,7 @@ class CompanyManagementMixin:
         currency_frame = ttk.Frame(stats_grid, style=inner_style)
         currency_frame.grid(row=0, column=2, sticky="w")
 
-        ttk.Label(currency_frame, text="\u00a4", font=("TkDefaultFont", 12), style=label_style).pack(side="left")
+        ttk.Label(currency_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
         ttk.Label(currency_frame, text=f"Currency: {company_currency}",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
@@ -2659,7 +2659,7 @@ class CompanyManagementMixin:
         access_frame = ttk.Frame(stats_grid, style=inner_style)
         access_frame.grid(row=0, column=3, sticky="w")
 
-        ttk.Label(access_frame, text="\u231a", font=("TkDefaultFont", 12), style=label_style).pack(side="left")
+        ttk.Label(access_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
         ttk.Label(access_frame, text="Last: Recent",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
