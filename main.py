@@ -17,8 +17,9 @@ def _safe_setlocale(category, locale_str=None):
         # If setting locale fails, use 'C' locale
         try:
             return _original_setlocale(category, 'C')
-        except Exception:
+        except Exception as e:
             # If even 'C' fails, return current locale without changing
+            logger.debug(f"Suppressed: {e}")
             return _original_setlocale(category, None)
 
 # Apply monkey-patch
@@ -28,12 +29,14 @@ locale.setlocale = _safe_setlocale
 try:
     _original_setlocale(locale.LC_ALL, 'en_US.UTF-8')
     _original_setlocale(locale.LC_TIME, 'en_US.UTF-8')
-except Exception:
+except Exception as e:
+    logger.debug(f"Suppressed: {e}")
     try:
         _original_setlocale(locale.LC_ALL, 'C')
         _original_setlocale(locale.LC_TIME, 'C')
-    except Exception:
+    except Exception as e:
         # Last resort - set environment variable
+        logger.debug(f"Suppressed: {e}")
         os.environ['LC_ALL'] = 'C'
         os.environ['LC_TIME'] = 'C'
 
@@ -784,8 +787,8 @@ if __name__ == "__main__":
             sys.stderr = open(_log_path, 'a', encoding='utf-8')
             # Also set CWD to the EXE directory so relative paths resolve correctly
             os.chdir(_app_dir)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
 
     # Load admin settings
     from model.application_settings import SettingsManager
@@ -860,8 +863,8 @@ if __name__ == "__main__":
             try:
                 f = tkfont.nametofont(font_name)
                 f.configure(family=_font_family, size=_font_size)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Suppressed: {e}")
         # Also force ttkbootstrap style to use the configured font
         style = root.style
         style.configure(".", font=(_font_family, _font_size))

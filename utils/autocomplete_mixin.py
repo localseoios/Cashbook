@@ -45,7 +45,8 @@ class CategoryAutocompleteMixin:
         """Return the currently focused widget."""
         try:
             return entry_widget.winfo_toplevel().focus_get()
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
             return None
 
     # ── theme detection ──────────────────────────────────────────────
@@ -63,7 +64,8 @@ class CategoryAutocompleteMixin:
             return string_var.get()
         try:
             return entry_widget.get()
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
             return ""
 
     @staticmethod

@@ -72,8 +72,8 @@ class RecurringJournalEntry:
                         "CREATE INDEX IF NOT EXISTS idx_recurring_lines_recurring_id "
                         "ON recurring_journal_lines (recurring_id)"
                     )
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"Suppressed: {e}")
 
                 conn.commit()
         except sqlite3.Error as e:
