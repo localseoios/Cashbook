@@ -145,11 +145,13 @@ class EmailHistoryFrame(ttk.Frame):
         # Get email history
         history = self.email_service.get_email_history(self.invoice_id)
 
-        # Get invoice mapping
+        # Get invoice id-to-number mapping with a lightweight query
         invoice_mapping = {}
-        invoices = self.invoice_model.get_all_invoices()
-        for inv in invoices:
-            invoice_mapping[inv['id']] = inv['invoice_number']
+        rows = self.invoice_model.execute_query(
+            "SELECT id, invoice_number FROM invoices"
+        )
+        for row in rows:
+            invoice_mapping[row['id']] = row['invoice_number']
 
         # Add history to treeview
         row_counter = 0
@@ -321,13 +323,12 @@ class EmailHistoryFrame(ttk.Frame):
         email_id = values[0]
         invoice_number = values[1]
 
-        # Get invoice ID from invoice number
-        invoice_id = None
-        invoices = self.invoice_model.get_all_invoices()
-        for inv in invoices:
-            if inv['invoice_number'] == invoice_number:
-                invoice_id = inv['id']
-                break
+        # Get invoice ID from invoice number via direct lookup
+        invoice = self.invoice_model.get_invoice_by_number(invoice_number)
+        if not invoice:
+            invoice_id = None
+        else:
+            invoice_id = invoice['id']
 
         if not invoice_id:
             messagebox.showerror("Error", f"Invoice {invoice_number} not found")
