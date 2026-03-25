@@ -695,6 +695,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         if not selection:
             messagebox.showwarning("Warning", "Please select a line to remove")
             return
+        if not messagebox.askyesno("Confirm Delete", "Are you sure you want to delete this split line?"):
+            return
         selected_item = selection[0]
         if self._editing_item == selected_item:
             self._cancel_inline_edit()
