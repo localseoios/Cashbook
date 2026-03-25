@@ -368,6 +368,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         details_window = tk.Toplevel(self)
         details_window.title(f"Journal Entry Details - {entry['entry_number']}")
         details_window.geometry("800x600")
+        details_window.minsize(600, 400)
         details_window.transient(self)
         details_window.grab_set()
 
@@ -578,6 +579,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         edit_window = tk.Toplevel(self)
         edit_window.title(f"Edit Journal Entry - {self.company_name}")
         edit_window.geometry("1000x700")
+        edit_window.minsize(600, 400)
         edit_window.transient(self)
         edit_window.grab_set()
 
