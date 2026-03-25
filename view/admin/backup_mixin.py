@@ -74,7 +74,7 @@ class BackupMixin:
 
     def cleanup_old_backups(self):
         """Clean up old backups based on retention setting"""
-        backup_location = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else "./backups"
+        backup_location = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else os.path.join(".", "backups")
         if not os.path.exists(backup_location):
             messagebox.showinfo("No Backups", "No backup directory found.")
             return
@@ -131,7 +131,7 @@ class BackupMixin:
             status_grid.grid_columnconfigure(i, weight=1)
 
         # Last backup — scan backup directory for most recent file
-        backup_dir = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else "./backups"
+        backup_dir = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else os.path.join(".", "backups")
         last_backup = "Never"
         backup_size = "0 B"
         try:

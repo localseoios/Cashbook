@@ -587,7 +587,7 @@ class SettingsMixin:
                 self.backup_auto_enabled_var.set(True)
                 self.backup_frequency_var.set("Daily")
                 self.backup_retention_var.set("30 days")
-                self.backup_location_var.set("./backups")
+                self.backup_location_var.set(os.path.join(".", "backups"))
 
                 # Database settings
                 self.auto_optimize_var.set(True)

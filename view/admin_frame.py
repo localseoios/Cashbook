@@ -129,7 +129,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         self.backup_auto_enabled_var = tk.BooleanVar(value=True)
         self.backup_frequency_var = tk.StringVar(value="Daily")
         self.backup_retention_var = tk.StringVar(value="30 days")
-        self.backup_location_var = tk.StringVar(value="./backups")
+        self.backup_location_var = tk.StringVar(value=os.path.join(".", "backups"))
 
         # Database settings
         self.auto_optimize_var = tk.BooleanVar(value=True)
