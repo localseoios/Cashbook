@@ -296,7 +296,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
                         self.current_category_id = category["id"]
 
                         # Show form for editing
-                        self.show_form("edit")
+                        self.show_form("Edit Category")
             except Exception as e:
                 logger.error(f"Error selecting category: {e}")
                 self.error_var.set(f"Error loading category: {str(e)}")
