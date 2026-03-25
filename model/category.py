@@ -226,18 +226,26 @@ class Category(BaseModel):
         """Delete a category (only if it's not used in transactions)"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
-                # Check if there are transactions using this category
-                cursor.execute("SELECT COUNT(*) FROM transactions WHERE category_id = ?", (category_id,))
-                count = cursor.fetchone()[0]
+                cursor.execute("BEGIN IMMEDIATE")
+                try:
+                    # Check if there are transactions using this category
+                    cursor.execute("SELECT COUNT(*) FROM transactions WHERE category_id = ?", (category_id,))
+                    count = cursor.fetchone()[0]
 
-                if count > 0:
-                    raise ValueError("Cannot delete category that is used in transactions")
+                    if count > 0:
+                        conn.rollback()
+                        raise ValueError("Cannot delete category that is used in transactions")
 
-                # Delete the category
-                cursor.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+                    # Delete the category
+                    cursor.execute("DELETE FROM categories WHERE id = ?", (category_id,))
 
-                conn.commit()
-                return True
+                    conn.commit()
+                    return True
+                except ValueError:
+                    raise
+                except Exception:
+                    conn.rollback()
+                    raise
 
         except sqlite3.Error as e:
             logger.error(f"Database error: {e}")
