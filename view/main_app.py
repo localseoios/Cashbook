@@ -33,23 +33,32 @@ class MainApplication(ttk.Frame):
         if self.current_screen == new_screen:
             return
 
-        # Disable updates during transition to prevent flicker
-        self.update_idletasks()
+        # Show loading cursor during view switch
+        self.root.configure(cursor="watch")
+        self.root.update_idletasks()
 
-        # Hide current screen if exists
-        if self.current_screen:
-            self.current_screen.pack_forget()
+        try:
+            # Disable updates during transition to prevent flicker
+            self.update_idletasks()
 
-        # Show new screen
-        new_screen.pack(fill="both", expand=True)
-        self.current_screen = new_screen
+            # Hide current screen if exists
+            if self.current_screen:
+                self.current_screen.pack_forget()
 
-        # Update window title based on screen
-        if hasattr(new_screen, "title"):
-            self.root.title(new_screen.title)
+            # Show new screen
+            new_screen.pack(fill="both", expand=True)
+            self.current_screen = new_screen
 
-        # Force update to complete the transition
-        self.update_idletasks()
+            # Update window title based on screen
+            if hasattr(new_screen, "title"):
+                self.root.title(new_screen.title)
+
+            # Force update to complete the transition
+            self.update_idletasks()
+        finally:
+            # Restore default cursor
+            self.root.configure(cursor="")
+            self.root.update_idletasks()
         
     def remove_screen(self, name):
         """Remove a screen from the application"""
