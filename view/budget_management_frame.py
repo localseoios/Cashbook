@@ -468,8 +468,9 @@ class BudgetEntryDialog:
         # Amount
         ttk.Label(main_frame, text="Budgeted Amount:").grid(row=2, column=0, sticky="w", pady=5)
         self.amount_var = tk.DoubleVar()
-        amount_entry = ttk.Entry(main_frame, textvariable=self.amount_var)
-        amount_entry.grid(row=2, column=1, sticky="ew", pady=5)
+        self.amount_entry = ttk.Entry(main_frame, textvariable=self.amount_var)
+        self.amount_entry.grid(row=2, column=1, sticky="ew", pady=5)
+        self.amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.amount_entry, "Budgeted Amount"))
         
         # Description
         ttk.Label(main_frame, text="Description:").grid(row=3, column=0, sticky="w", pady=5)
@@ -499,6 +500,18 @@ class BudgetEntryDialog:
         # Wait for dialog to close
         self.dialog.wait_window()
     
+    def _validate_numeric(self, entry, field_name="Value"):
+        """Validate that entry contains a valid number on focus out."""
+        val = entry.get().strip()
+        if val and val != "":
+            try:
+                float(val.replace(",", ""))
+                entry.configure(bootstyle="default")
+            except ValueError:
+                entry.configure(bootstyle="danger")
+        else:
+            entry.configure(bootstyle="default")
+
     def ok_clicked(self):
         """Handle OK button click"""
         self.ok_btn.config(state="disabled")

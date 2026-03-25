@@ -64,12 +64,13 @@ class InvoiceItemEntry(ttk.Frame):
         quantity_frame.pack(side="left", padx=(0, 5))
         
         self.quantity_entry = ttk.Entry(
-            quantity_frame, 
+            quantity_frame,
             textvariable=self.quantity_var,
             width=8,
             justify="right"
         )
         self.quantity_entry.pack()
+        self.quantity_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.quantity_entry, "Quantity"))
         self.quantity_var.trace("w", lambda *args: self.calculate_amount())
         
         # Unit price
@@ -77,12 +78,13 @@ class InvoiceItemEntry(ttk.Frame):
         unit_price_frame.pack(side="left", padx=(0, 5))
         
         self.unit_price_entry = ttk.Entry(
-            unit_price_frame, 
+            unit_price_frame,
             textvariable=self.unit_price_var,
             width=10,
             justify="right"
         )
         self.unit_price_entry.pack()
+        self.unit_price_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.unit_price_entry, "Unit Price"))
         self.unit_price_var.trace("w", lambda *args: self.calculate_amount())
         
         # Tax rate
@@ -90,12 +92,13 @@ class InvoiceItemEntry(ttk.Frame):
         tax_rate_frame.pack(side="left", padx=(0, 5))
         
         self.tax_rate_entry = ttk.Entry(
-            tax_rate_frame, 
+            tax_rate_frame,
             textvariable=self.tax_rate_var,
             width=6,
             justify="right"
         )
         self.tax_rate_entry.pack()
+        self.tax_rate_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.tax_rate_entry, "Tax Rate"))
         self.tax_rate_var.trace("w", lambda *args: self.calculate_amount())
         
         # Amount (calculated)
@@ -121,6 +124,18 @@ class InvoiceItemEntry(ttk.Frame):
             )
             delete_button.pack(side="left")
     
+    def _validate_numeric(self, entry, field_name="Value"):
+        """Validate that entry contains a valid number on focus out."""
+        val = entry.get().strip()
+        if val and val != "":
+            try:
+                float(val.replace(",", ""))
+                entry.configure(bootstyle="default")
+            except ValueError:
+                entry.configure(bootstyle="danger")
+        else:
+            entry.configure(bootstyle="default")
+
     def calculate_amount(self):
         """Calculate the line amount based on quantity, unit price, and tax rate"""
         try:

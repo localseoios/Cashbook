@@ -147,8 +147,9 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         ttk.Label(form_frame, text="💰 Amount:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
-        amount_entry = ttk.Entry(form_frame, textvariable=self.amount_var, width=20)
-        amount_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        self.amount_entry = ttk.Entry(form_frame, textvariable=self.amount_var, width=20)
+        self.amount_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        self.amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.amount_entry, "Amount"))
 
         # Add amount hint
         ttk.Label(form_frame, text="(Enter positive amount)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -523,12 +524,24 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         """Legacy handler — no longer used with Entry-based editor"""
         pass
 
+    def _validate_numeric(self, entry, field_name="Value"):
+        """Validate that entry contains a valid number on focus out."""
+        val = entry.get().strip()
+        if val and val != "":
+            try:
+                float(val.replace(",", ""))
+                entry.configure(bootstyle="default")
+            except ValueError:
+                entry.configure(bootstyle="danger")
+        else:
+            entry.configure(bootstyle="default")
+
     def cancel(self):
         """Cancel the dialog"""
         self.result = None
         self.parent.focus_set()
         self.dialog.destroy()
-    
+
     def show(self):
         """Show the dialog and return result"""
         self.dialog.wait_window()
