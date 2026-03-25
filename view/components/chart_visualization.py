@@ -513,7 +513,7 @@ class ChartWidget(ttk.Frame):
 
         title_label = ttk.Label(
             header_frame,
-            text="📊 Interactive Charts & Analytics",
+            text="Interactive Charts & Analytics",
             font=("TkDefaultFont", 14, "bold")
         )
         title_label.pack(side="left")
@@ -528,35 +528,35 @@ class ChartWidget(ttk.Frame):
 
         ttk.Button(
             buttons_frame,
-            text="📊 Income vs Expenses",
+            text="Income vs Expenses",
             command=self.show_income_expense_chart,
             bootstyle="primary"
         ).pack(side="left", padx=2)
 
         ttk.Button(
             buttons_frame,
-            text="🥧 Category Breakdown",
+            text="Category Breakdown",
             command=self.show_category_breakdown,
             bootstyle="info"
         ).pack(side="left", padx=2)
 
         ttk.Button(
             buttons_frame,
-            text="📈 Cash Flow Trend",
+            text="Cash Flow Trend",
             command=self.show_cash_flow_trend,
             bootstyle="success"
         ).pack(side="left", padx=2)
 
         ttk.Button(
             buttons_frame,
-            text="🎯 KPI Dashboard",
+            text="KPI Dashboard",
             command=self.show_kpi_dashboard,
             bootstyle="warning"
         ).pack(side="left", padx=2)
 
         ttk.Button(
             buttons_frame,
-            text="📋 Full Dashboard",
+            text="Full Dashboard",
             command=self.show_full_dashboard,
             bootstyle="secondary"
         ).pack(side="right", padx=2)
@@ -894,16 +894,16 @@ class FinancialDashboard:
         </head>
         <body>
             <div class="dashboard-header">
-                <h1>📊 Financial Dashboard</h1>
+                <h1>Financial Dashboard</h1>
                 <p>Interactive financial analytics and key performance indicators</p>
                 <p><strong>Generated on:</strong> """ + datetime.now().strftime('%Y-%m-%d %H:%M:%S') + """</p>
             </div>
             
             <div class="controls">
-                <button onclick="refreshAllCharts()">🔄 Refresh All</button>
-                <button onclick="exportDashboard()">📤 Export Dashboard</button>
-                <button onclick="printDashboard()">🖨️ Print</button>
-                <button onclick="toggleFullscreen()">⛶ Fullscreen</button>
+                <button onclick="refreshAllCharts()">Refresh All</button>
+                <button onclick="exportDashboard()">Export Dashboard</button>
+                <button onclick="printDashboard()">Print</button>
+                <button onclick="toggleFullscreen()">Fullscreen</button>
             </div>
             
             <div class="dashboard-grid">

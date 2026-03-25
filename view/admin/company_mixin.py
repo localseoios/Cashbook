@@ -1,5 +1,6 @@
 """Company Management mixin for AdminFrame — extracted from admin_frame.py lines 1850-5328."""
 import os
+import sys
 import shutil
 import logging
 import tkinter as tk
@@ -2684,7 +2685,7 @@ class CompanyManagementMixin:
 
         # Edit button with icon
         edit_btn = ttk.Button(icon_btn_frame, image=edit_icon if edit_icon else None,
-                              text="" if edit_icon else "✏",
+                              text="" if edit_icon else "Edit",
                               command=lambda: self.edit_company_by_name(company_name),
                               bootstyle="info-outline", width=3)
         if edit_icon:
@@ -2694,7 +2695,7 @@ class CompanyManagementMixin:
 
         # Backup button with icon
         backup_btn = ttk.Button(icon_btn_frame, image=backup_icon if backup_icon else None,
-                                text="" if backup_icon else "💾",
+                                text="" if backup_icon else "Save",
                                 command=lambda: self.backup_company_by_name(company_name),
                                 bootstyle="warning-outline", width=3)
         if backup_icon:
@@ -2704,7 +2705,7 @@ class CompanyManagementMixin:
 
         # Export button with icon
         export_btn = ttk.Button(icon_btn_frame, image=export_icon if export_icon else None,
-                                text="" if export_icon else "📤",
+                                text="" if export_icon else "Export",
                                 command=lambda: self.export_database_for_debugging(company_name),
                                 bootstyle="secondary-outline", width=3)
         if export_icon:
@@ -2714,7 +2715,7 @@ class CompanyManagementMixin:
 
         # Delete button with icon
         delete_btn = ttk.Button(icon_btn_frame, image=delete_icon if delete_icon else None,
-                                text="" if delete_icon else "🗑",
+                                text="" if delete_icon else "Del",
                                 command=lambda: self.delete_company_by_name(company_name),
                                 bootstyle="danger-outline", width=3)
         if delete_icon:
@@ -3002,15 +3003,16 @@ class CompanyManagementMixin:
 
             dashboard_window = tk.Toplevel(self)
             dashboard_window.title(f"Company Dashboard - {company_name}")
-            dashboard_window.geometry("1200x800")
+            dashboard_window.geometry("1024x700")
+            dashboard_window.minsize(600, 400)
             # Maximize window (platform-safe)
-            import platform as _plat
-            if _plat.system() == 'Darwin':
-                dashboard_window.state('zoom')
-            elif _plat.system() == 'Windows':
-                dashboard_window.state('zoomed')
+            if sys.platform == "win32":
+                dashboard_window.state("zoomed")
             else:
-                dashboard_window.attributes('-zoomed', True)
+                try:
+                    dashboard_window.attributes("-zoomed", True)
+                except tk.TclError:
+                    dashboard_window.geometry(f"{dashboard_window.winfo_screenwidth()}x{dashboard_window.winfo_screenheight()}+0+0")
 
             def close_callback():
                 self.focus_set()
@@ -3441,7 +3443,8 @@ class CompanyManagementMixin:
             # Create new window for company dashboard
             dashboard_window = tk.Toplevel(self)
             dashboard_window.title(f"Company Dashboard - {company_name}")
-            dashboard_window.geometry("1200x800")
+            dashboard_window.geometry("1024x700")
+            dashboard_window.minsize(600, 400)
 
             def close_callback():
                 self.focus_set()

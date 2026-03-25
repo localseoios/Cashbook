@@ -680,7 +680,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if scanning:
                 # Show scanning indicator
                 self.notification_badge.configure(
-                    text="🔍",
+                    text="Search",
                     background="#3498db"  # Blue for scanning
                 )
                 self.notification_badge.place(in_=self.notification_button,
@@ -1012,15 +1012,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
                                  style="Modern.Treeview", selectmode="extended")
 
-        self.tree.heading("id", text="🆔 ID", anchor="center")
-        self.tree.heading("date", text="📅 Date ↕", anchor="center", command=lambda: self.sort_column("date"))
-        self.tree.heading("type", text="🔄 Type", anchor="center")
-        self.tree.heading("category", text="📂 Category", anchor="w")
-        self.tree.heading("description", text="📝 Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
-        self.tree.heading("income", text="💰 Income ↕", anchor="e", command=lambda: self.sort_column("income"))
-        self.tree.heading("expense", text="💸 Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
+        self.tree.heading("id", text="ID", anchor="center")
+        self.tree.heading("date", text="Date ↕", anchor="center", command=lambda: self.sort_column("date"))
+        self.tree.heading("type", text="Type", anchor="center")
+        self.tree.heading("category", text="Category", anchor="w")
+        self.tree.heading("description", text="Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
+        self.tree.heading("income", text="Income ↕", anchor="e", command=lambda: self.sort_column("income"))
+        self.tree.heading("expense", text="Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
         self.tree.heading("gst", text="GST", anchor="center")
-        self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
+        self.tree.heading("balance", text="Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
 
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
         self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
@@ -1266,27 +1266,27 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     def _update_sort_indicators(self):
         """Update column headers with sort direction indicators"""
         # Reset all headers
-        self.tree.heading("id", text="🆔 ID")
-        self.tree.heading("date", text="📅 Date ↕")
-        self.tree.heading("type", text="🔄 Type")
-        self.tree.heading("category", text="📂 Category")
-        self.tree.heading("description", text="📝 Notes ↕")
-        self.tree.heading("income", text="💰 Income ↕")
-        self.tree.heading("expense", text="💸 Expense ↕")
-        self.tree.heading("balance", text="💳 Balance ↕")
+        self.tree.heading("id", text="ID")
+        self.tree.heading("date", text="Date ↕")
+        self.tree.heading("type", text="Type")
+        self.tree.heading("category", text="Category")
+        self.tree.heading("description", text="Notes ↕")
+        self.tree.heading("income", text="Income ↕")
+        self.tree.heading("expense", text="Expense ↕")
+        self.tree.heading("balance", text="Balance ↕")
 
         # Add sort indicator to current column
         direction = " ↓" if self.sort_reverse else " ↑"
         if self.sort_column_name == "date":
-            self.tree.heading("date", text="📅 Date" + direction)
+            self.tree.heading("date", text="Date" + direction)
         elif self.sort_column_name == "description":
-            self.tree.heading("description", text="📝 Notes" + direction)
+            self.tree.heading("description", text="Notes" + direction)
         elif self.sort_column_name == "income":
-            self.tree.heading("income", text="💰 Income" + direction)
+            self.tree.heading("income", text="Income" + direction)
         elif self.sort_column_name == "expense":
-            self.tree.heading("expense", text="💸 Expense" + direction)
+            self.tree.heading("expense", text="Expense" + direction)
         elif self.sort_column_name == "balance":
-            self.tree.heading("balance", text="💳 Balance" + direction)
+            self.tree.heading("balance", text="Balance" + direction)
 
     def on_selection_change(self, event=None):
         """Handle selection changes with enhanced visual feedback"""
@@ -1867,12 +1867,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Show success message
                 transaction_id = result['transaction_id']
                 data = result['data']
-                self.status_var.set(f"✅ Added new {data['type']} transaction (ID: {transaction_id})")
+                self.status_var.set(f"Added new {data['type']} transaction (ID: {transaction_id})")
 
                 # If no category was assigned, mention auto-categorization
                 if not data['category_id']:
                     self.status_var.set(
-                        f"✅ Added transaction (ID: {transaction_id}) - Auto-categorization may suggest categories")
+                        f"Added transaction (ID: {transaction_id}) - Auto-categorization may suggest categories")
 
         except ImportError:
             # Fallback to original dialog if import fails
@@ -3455,9 +3455,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
                 messagebox.showerror("Error", "Could not create rule. Please try again.")
 
-        ttk.Button(button_frame, text="💾 Save Rule", command=save_rule,
+        ttk.Button(button_frame, text="Save Rule", command=save_rule,
                    bootstyle=SUCCESS).pack(side="right", padx=(10, 0))
-        ttk.Button(button_frame, text="❌ Cancel", command=_close_rule,
+        ttk.Button(button_frame, text="Cancel", command=_close_rule,
                    bootstyle=SECONDARY).pack(side="right")
 
         name_entry.focus_set()
@@ -3614,7 +3614,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Show success message
                 updated_id = result['transaction_id']
                 data = result['data']
-                self.status_var.set(f"✅ Updated transaction {updated_id} ({data['type']})")
+                self.status_var.set(f"Updated transaction {updated_id} ({data['type']})")
 
         except ImportError:
             # Fallback to original dialog if import fails
@@ -4593,15 +4593,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
             # Ensure headings are properly configured (removed selected column)
-            self.tree.heading("id", text="🆔 ID", anchor="center")
-            self.tree.heading("date", text="📅 Date ↕", anchor="center", command=lambda: self.sort_column("date"))
-            self.tree.heading("type", text="🔄 Type", anchor="center")
-            self.tree.heading("category", text="📂 Category", anchor="w")
-            self.tree.heading("description", text="📝 Notes ↕", anchor="w",
+            self.tree.heading("id", text="ID", anchor="center")
+            self.tree.heading("date", text="Date ↕", anchor="center", command=lambda: self.sort_column("date"))
+            self.tree.heading("type", text="Type", anchor="center")
+            self.tree.heading("category", text="Category", anchor="w")
+            self.tree.heading("description", text="Notes ↕", anchor="w",
                               command=lambda: self.sort_column("description"))
-            self.tree.heading("income", text="💰 Income ↕", anchor="e", command=lambda: self.sort_column("income"))
-            self.tree.heading("expense", text="💸 Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
-            self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
+            self.tree.heading("income", text="Income ↕", anchor="e", command=lambda: self.sort_column("income"))
+            self.tree.heading("expense", text="Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
+            self.tree.heading("balance", text="Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
 
         except Exception as e:
             logger.error(f"Error reconfiguring tree columns: {e}")

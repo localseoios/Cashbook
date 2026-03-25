@@ -1687,6 +1687,7 @@ class BankReconciliationFrame(ttk.Frame):
             dialog = tk.Toplevel(self)
             dialog.title("Select Match")
             dialog.geometry("700x450")
+            dialog.minsize(400, 300)
             dialog.transient(self)
             dialog.grab_set()
 
@@ -1990,6 +1991,7 @@ class BankReconciliationFrame(ttk.Frame):
             report_win = tk.Toplevel(self)
             report_win.title("Outstanding Items Report")
             report_win.geometry("800x600")
+            report_win.minsize(600, 400)
 
             def _close_outstanding():
                 self.focus_set()
@@ -2172,6 +2174,7 @@ AGING ANALYSIS
             report_win = tk.Toplevel(self)
             report_win.title(f"Reconciliation Report - Session #{session_id}")
             report_win.geometry("900x700")
+            report_win.minsize(600, 400)
 
             def _close_recon_report():
                 self.focus_set()
@@ -2305,6 +2308,7 @@ TIPS
         dialog = tk.Toplevel(self)
         dialog.title("Bank Reconciliation Help")
         dialog.geometry("600x600")
+        dialog.minsize(400, 300)
         dialog.transient(self)
 
         def _close_help():

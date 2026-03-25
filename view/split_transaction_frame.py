@@ -399,6 +399,7 @@ class SplitTransactionFrame(ttk.Frame):
             details_dialog = tk.Toplevel(self)
             details_dialog.title(f"Split Transaction Details - ID {split_id}")
             details_dialog.geometry("800x700")
+            details_dialog.minsize(600, 400)
             details_dialog.transient(self)
             details_dialog.grab_set()
 
@@ -614,10 +615,23 @@ class SplitTransactionFrame(ttk.Frame):
                 break
 
     def open_calculator(self):
-        """Open Windows calculator for easy calculations"""
+        """Open platform-appropriate calculator application"""
         try:
-            import subprocess
-            subprocess.Popen("calc.exe")
+            import sys, subprocess
+            if sys.platform == "win32":
+                subprocess.Popen("calc.exe")
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", "-a", "Calculator"])
+            else:
+                for calc in ["gnome-calculator", "kcalc", "xcalc"]:
+                    try:
+                        subprocess.Popen([calc])
+                        break
+                    except FileNotFoundError:
+                        continue
+                else:
+                    messagebox.showerror("Error", "No calculator application found.")
+                    return
         except Exception as e:
             logger.exception("Failed to open calculator")
 
@@ -629,7 +643,8 @@ class SplitTransactionFrame(ttk.Frame):
             # Create split transactions table dialog
             split_dialog = tk.Toplevel(self)
             split_dialog.title("Split Transactions - Detailed Table View")
-            split_dialog.geometry("1400x800")
+            split_dialog.geometry("1024x700")
+            split_dialog.minsize(600, 400)
             split_dialog.transient(self)
 
             def _close_split():

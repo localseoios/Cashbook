@@ -49,7 +49,7 @@ class GlobalSearchWidget(ttk.Frame):
 
     def setup_search_input(self, parent):
         """Setup search input with suggestions"""
-        search_frame = ttk.Labelframe(parent, text="🔍 Global Search", padding=10)
+        search_frame = ttk.Labelframe(parent, text="Global Search", padding=10)
         search_frame.pack(fill="x", pady=(0, 10))
 
         # Search entry with autocomplete
@@ -57,7 +57,7 @@ class GlobalSearchWidget(ttk.Frame):
         input_frame.pack(fill="x")
 
         # Search icon
-        search_icon = ttk.Label(input_frame, text="🔍", font=("TkDefaultFont", 12))
+        search_icon = ttk.Label(input_frame, text="Search", font=("TkDefaultFont", 10))
         search_icon.pack(side="left", padx=(0, 5))
 
         # Search entry
@@ -118,12 +118,12 @@ class GlobalSearchWidget(ttk.Frame):
         }
 
         type_labels = {
-            'transactions': '💰 Transactions',
-            'clients': '👥 Clients',
-            'accounts': '🏦 Accounts',
-            'categories': '📂 Categories',
-            'invoices': '📄 Invoices',
-            'bills': '📋 Bills'
+            'transactions': 'Transactions',
+            'clients': 'Clients',
+            'accounts': 'Accounts',
+            'categories': 'Categories',
+            'invoices': 'Invoices',
+            'bills': 'Bills'
         }
 
         for search_type, var in self.search_types.items():

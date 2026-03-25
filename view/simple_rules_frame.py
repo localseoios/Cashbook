@@ -79,7 +79,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         # Title
         title_label = ttk.Label(
             header_frame, 
-            text="🤖 Smart Rules Manager", 
+            text="Smart Rules Manager",
             font=("TkDefaultFont", 18, "bold")
         )
         title_label.pack(side="left")
@@ -87,7 +87,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         # Help button
         help_btn = ttk.Button(
             header_frame, 
-            text="❓ Help", 
+            text="Help",
             command=self.show_help,
             bootstyle=INFO
         )
@@ -95,13 +95,13 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
     
     def create_info_panel(self, parent):
         """Create information panel"""
-        info_frame = ttk.Labelframe(parent, text="ℹ️ What are Smart Rules?", padding=15)
+        info_frame = ttk.Labelframe(parent, text="What are Smart Rules?", padding=15)
         info_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         
         info_text = (
             "Smart Rules automatically categorize your transactions based on patterns. "
             "For example, a rule can categorize all transactions containing 'VILLA FONTAINE' as 'Travel'. "
-            "Rules with 🤖 are created automatically, rules with 👤 are created manually."
+            "Rules marked 'Auto' are created automatically, rules marked 'Manual' are created manually."
         )
         
         info_label = ttk.Label(
@@ -114,7 +114,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
     
     def create_rules_list(self, parent):
         """Create simplified rules list"""
-        rules_frame = ttk.Labelframe(parent, text="📋 Your Smart Rules", padding=15)
+        rules_frame = ttk.Labelframe(parent, text="Your Smart Rules", padding=15)
         rules_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 15))
         rules_frame.grid_columnconfigure(0, weight=1)
         rules_frame.grid_rowconfigure(0, weight=1)
@@ -123,12 +123,12 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         self.rules_tree, rules_tree_frame = create_treeview(
             rules_frame,
             columns={
-                "status":   {"heading": "✅ Active",          "width": 60,  "anchor": "center", "stretch": False},
-                "type":     {"heading": "🤖 Type",            "width": 50,  "anchor": "center", "stretch": False},
-                "name":     {"heading": "📝 Rule Name",       "width": 180, "anchor": "w",      "stretch": True},
-                "pattern":  {"heading": "🔍 Looks For",       "width": 200, "anchor": "w",      "stretch": True},
-                "category": {"heading": "📂 Assigns Category", "width": 150, "anchor": "w",      "stretch": False},
-                "matches":  {"heading": "📊 Used",            "width": 80,  "anchor": "center", "stretch": False},
+                "status":   {"heading": "Active",            "width": 60,  "anchor": "center", "stretch": False},
+                "type":     {"heading": "Type",              "width": 50,  "anchor": "center", "stretch": False},
+                "name":     {"heading": "Rule Name",         "width": 180, "anchor": "w",      "stretch": True},
+                "pattern":  {"heading": "Looks For",         "width": 200, "anchor": "w",      "stretch": True},
+                "category": {"heading": "Assigns Category",  "width": 150, "anchor": "w",      "stretch": False},
+                "matches":  {"heading": "Used",              "width": 80,  "anchor": "center", "stretch": False},
             },
             height=12,
             layout="grid",
@@ -159,21 +159,21 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         
         ttk.Button(
             left_buttons, 
-            text="➕ Create New Rule", 
+            text="Create New Rule",
             command=self.create_new_rule,
             bootstyle=SUCCESS
         ).pack(side="left", padx=(0, 10))
         
         ttk.Button(
             left_buttons, 
-            text="✏️ Edit Selected", 
+            text="Edit Selected",
             command=self.edit_selected_rule,
             bootstyle=PRIMARY
         ).pack(side="left", padx=(0, 10))
         
         ttk.Button(
             left_buttons, 
-            text="🗑️ Delete Selected", 
+            text="Delete Selected",
             command=self.delete_selected_rule,
             bootstyle=DANGER
         ).pack(side="left", padx=(0, 10))
@@ -184,14 +184,14 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         
         ttk.Button(
             right_buttons, 
-            text="🚀 Apply All Rules", 
+            text="Apply All Rules",
             command=self.apply_all_rules,
             bootstyle=WARNING
         ).pack(side="left", padx=(10, 0))
     
     def create_bottom_panel(self, parent):
         """Create bottom panel with statistics"""
-        bottom_frame = ttk.Labelframe(parent, text="📊 Statistics", padding=15)
+        bottom_frame = ttk.Labelframe(parent, text="Statistics", padding=15)
         bottom_frame.pack(fill="x", pady=(20, 0))
         
         # Statistics labels
@@ -208,7 +208,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         # Refresh button
         ttk.Button(
             stats_frame, 
-            text="🔄 Refresh", 
+            text="Refresh",
             command=self.refresh_all,
             bootstyle=SECONDARY
         ).pack(side="right")
@@ -216,13 +216,13 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
     def create_context_menu(self):
         """Create right-click context menu"""
         self.context_menu = tk.Menu(self, tearoff=0)
-        self.context_menu.add_command(label="✅ Enable Rule", command=self.enable_selected_rule)
-        self.context_menu.add_command(label="❌ Disable Rule", command=self.disable_selected_rule)
+        self.context_menu.add_command(label="Enable Rule", command=self.enable_selected_rule)
+        self.context_menu.add_command(label="Disable Rule", command=self.disable_selected_rule)
         self.context_menu.add_separator()
-        self.context_menu.add_command(label="✏️ Edit Rule", command=self.edit_selected_rule)
-        self.context_menu.add_command(label="📊 View Statistics", command=self.show_rule_statistics)
+        self.context_menu.add_command(label="Edit Rule", command=self.edit_selected_rule)
+        self.context_menu.add_command(label="View Statistics", command=self.show_rule_statistics)
         self.context_menu.add_separator()
-        self.context_menu.add_command(label="🗑️ Delete Rule", command=self.delete_selected_rule)
+        self.context_menu.add_command(label="Delete Rule", command=self.delete_selected_rule)
     
     def load_rules(self):
         """Load rules with simplified display. Usage counts calculated in single pass."""
@@ -245,8 +245,8 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
                         category_name = category['name']
 
                 # Determine rule type and status
-                rule_type = "🤖" if rule['name'].startswith('Auto:') else "👤"
-                status = "✅" if rule.get('is_active', 1) else "❌"
+                rule_type = "Auto" if rule['name'].startswith('Auto:') else "Manual"
+                status = "Yes" if rule.get('is_active', 1) else "No"
 
                 # Get pre-computed usage
                 match_count = usage_counts.get(rule['id'], 0)
@@ -359,7 +359,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
             current_status = values[0]  # Status column
 
             # Toggle status
-            new_status = 0 if current_status == "✅" else 1
+            new_status = 0 if current_status == "Yes" else 1
             self._update_rule_status(rule_id, new_status)
             self.load_rules()
 
@@ -555,8 +555,8 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
             total_transactions = len(transactions)
             categorized = len([t for t in transactions if t.get('category_id')])
 
-            stats_text = f"📊 {total_rules} total rules ({active_rules} active, {auto_rules} automatic) • "
-            stats_text += f"📋 {categorized}/{total_transactions} transactions categorized"
+            stats_text = f"{total_rules} total rules ({active_rules} active, {auto_rules} automatic) | "
+            stats_text += f"{categorized}/{total_transactions} transactions categorized"
 
             if total_transactions > 0:
                 percentage = (categorized / total_transactions) * 100
@@ -574,7 +574,7 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
 
     def show_help(self):
         """Show help dialog"""
-        help_text = """🤖 Smart Rules Help
+        help_text = """Smart Rules Help
 
 WHAT ARE SMART RULES?
 Smart Rules automatically categorize your transactions based on patterns you define.
@@ -582,8 +582,8 @@ Smart Rules automatically categorize your transactions based on patterns you def
 HOW TO USE:
 • Double-click a rule to enable/disable it
 • Right-click for more options
-• Green background = Automatic rules (🤖)
-• Blue background = Manual rules (👤)
+• Green background = Automatic rules
+• Blue background = Manual rules
 
 CREATING RULES:
 1. Click "Create New Rule"
@@ -667,7 +667,7 @@ class SimpleRuleDialog:
         category_combo.pack(fill="x", pady=(5, 15))
 
         # Example
-        example_frame = ttk.Labelframe(form_frame, text="💡 Example", padding=10)
+        example_frame = ttk.Labelframe(form_frame, text="Example", padding=10)
         example_frame.pack(fill="x", pady=(10, 0))
 
         example_text = ("Example: If you enter 'VILLA FONTAINE' as the pattern, "

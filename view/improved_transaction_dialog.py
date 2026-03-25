@@ -122,7 +122,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
     
     def create_form(self, parent):
         """Create form fields"""
-        form_frame = ttk.Labelframe(parent, text="📋 Transaction Details", padding=20)
+        form_frame = ttk.Labelframe(parent, text="Transaction Details", padding=20)
         form_frame.pack(fill="x", pady=(0, 20))
         
         # Configure grid
@@ -131,7 +131,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         row = 0
         
         # Date field
-        ttk.Label(form_frame, text="📅 Date:", font=("TkDefaultFont", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Date:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
         self.date_entry = ttk.Entry(form_frame, textvariable=self.date_var, width=20)
@@ -144,7 +144,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         row += 1
 
         # Amount field
-        ttk.Label(form_frame, text="💰 Amount:", font=("TkDefaultFont", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Amount:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
         self.amount_entry = ttk.Entry(form_frame, textvariable=self.amount_var, width=20)

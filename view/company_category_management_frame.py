@@ -45,7 +45,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
                              bootstyle="secondary", width=10)
         back_btn.pack(side="left")
 
-        title_label = ttk.Label(title_frame, text="🏷️ Manage Categories",
+        title_label = ttk.Label(title_frame, text="Manage Categories",
                                font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left", padx=(20, 0))
 
@@ -62,20 +62,20 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         action_header = ttk.Frame(main_frame)
         action_header.pack(fill="x", pady=(0, 20))
 
-        add_btn = ttk.Button(action_header, text="➕ Add New Category", command=self.add_category,
+        add_btn = ttk.Button(action_header, text="Add New Category", command=self.add_category,
                             bootstyle="success", width=20)
         add_btn.pack(side="left", padx=(0, 10))
 
-        edit_btn = ttk.Button(action_header, text="✏️ Edit Selected", command=self.edit_category,
+        edit_btn = ttk.Button(action_header, text="Edit Selected", command=self.edit_category,
                              bootstyle="primary", width=18)
         edit_btn.pack(side="left", padx=(0, 10))
 
-        delete_btn = ttk.Button(action_header, text="🗑️ Delete Selected", command=self.delete_category,
+        delete_btn = ttk.Button(action_header, text="Delete Selected", command=self.delete_category,
                                bootstyle="danger", width=18)
         delete_btn.pack(side="left")
 
         # Categories display area
-        categories_frame = ttk.Labelframe(main_frame, text="📋 Your Categories", padding=15)
+        categories_frame = ttk.Labelframe(main_frame, text="Your Categories", padding=15)
         categories_frame.pack(fill="both", expand=True, pady=(0, 10))
 
         # Category list with simplified view
@@ -115,7 +115,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         self.category_tree.bind("<<TreeviewSelect>>", self.on_category_select)
         
         # Form panel - only show when adding/editing
-        self.form_panel = ttk.Labelframe(main_frame, text="✏️ Category Form", padding=20)
+        self.form_panel = ttk.Labelframe(main_frame, text="Category Form", padding=20)
         # Don't pack initially - will be shown when needed
 
         # Form fields with better spacing
@@ -126,7 +126,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         name_frame = ttk.Frame(form_frame)
         name_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(name_frame, text="📝 Category Name:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(name_frame, text="Category Name:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
         self.name_var = tk.StringVar()
         self.name_entry = ttk.Entry(name_frame, textvariable=self.name_var, font=("TkDefaultFont", 11))
         self.name_entry.pack(fill="x", pady=(0, 5))
@@ -137,7 +137,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         desc_frame = ttk.Frame(form_frame)
         desc_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(desc_frame, text="📄 Description:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(desc_frame, text="Description:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
         self.description_var = tk.StringVar()
         self.description_entry = ttk.Entry(desc_frame, textvariable=self.description_var, font=("TkDefaultFont", 11))
         self.description_entry.pack(fill="x", pady=(0, 5))
@@ -148,7 +148,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         color_frame = ttk.Frame(form_frame)
         color_frame.pack(fill="x", pady=(0, 20))
 
-        ttk.Label(color_frame, text="🎨 Color:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
+        ttk.Label(color_frame, text="Color:", font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=(0, 5))
 
         color_select_frame = ttk.Frame(color_frame)
         color_select_frame.pack(fill="x")
@@ -182,11 +182,11 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         spacer = ttk.Frame(button_frame)
         spacer.pack(side="left", fill="x", expand=True)
 
-        self.save_btn = ttk.Button(button_frame, text="💾 Save Category", command=self.save_category,
+        self.save_btn = ttk.Button(button_frame, text="Save Category", command=self.save_category,
                                   bootstyle="success", width=15)
         self.save_btn.pack(side="right", padx=(10, 0))
 
-        self.cancel_btn = ttk.Button(button_frame, text="❌ Cancel", command=self.cancel_operation,
+        self.cancel_btn = ttk.Button(button_frame, text="Cancel", command=self.cancel_operation,
                                     bootstyle="secondary", width=12)
         self.cancel_btn.pack(side="right")
 
@@ -267,14 +267,14 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
             if len(categories) == 0:
                 self.status_var.set("No categories found. Click 'Add New Category' to create one.")
             else:
-                self.status_var.set(f"📊 {len(categories)} categories loaded")
+                self.status_var.set(f"{len(categories)} categories loaded")
             self.error_var.set("")
 
             # Force update the display
             self.category_tree.update_idletasks()
 
         except Exception as e:
-            self.error_var.set(f"❌ Error loading categories: {str(e)}")
+            self.error_var.set(f"Error loading categories: {str(e)}")
             self.status_var.set("")
     
     def on_category_select(self, event):
@@ -307,7 +307,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         self.current_category_id = None
 
         # Show form
-        self.show_form("➕ Add New Category")
+        self.show_form("Add New Category")
 
         # Clear form
         self.name_var.set("")
@@ -318,13 +318,13 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         self.name_entry.focus()
 
         self.error_var.set("")
-        self.status_var.set("💡 Fill in the details below to create a new category")
+        self.status_var.set("Fill in the details below to create a new category")
     
     def edit_category(self):
         """Start editing selected category"""
         selection = self.category_tree.selection()
         if not selection:
-            self.error_var.set("❌ Please select a category to edit")
+            self.error_var.set("Please select a category to edit")
             return
 
         # Get selected category data
@@ -335,14 +335,14 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         try:
             category = self.category_model.get_category_by_id(int(category_id))
             if not category:
-                self.error_var.set("❌ Category not found")
+                self.error_var.set("Category not found")
                 return
 
             self.current_operation = "edit"
             self.current_category_id = category["id"]
 
             # Show form with edit title
-            self.show_form("✏️ Edit Category")
+            self.show_form("Edit Category")
 
             # Load category data into form
             self.name_var.set(category["name"])
@@ -353,10 +353,10 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
             self.name_entry.focus()
 
             self.error_var.set("")
-            self.status_var.set("💡 Make your changes and click 'Save Category'")
+            self.status_var.set("Make your changes and click 'Save Category'")
 
         except Exception as e:
-            self.error_var.set(f"❌ Error loading category: {str(e)}")
+            self.error_var.set(f"Error loading category: {str(e)}")
     
     def delete_category(self):
         """Delete selected category"""
@@ -467,7 +467,7 @@ class CompanyCategoryManagementFrame(ResponsiveFrame):
         self.color_var.set("#3498db")
 
         self.error_var.set("")
-        self.status_var.set("✅ Ready - Select a category or add a new one")
+        self.status_var.set("Ready - Select a category or add a new one")
 
 
 

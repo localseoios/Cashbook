@@ -50,7 +50,7 @@ class SearchResultsManager(ttk.Frame):
         
         self.export_btn = ttk.Button(
             actions_frame,
-            text="📤 Export",
+            text="Export",
             command=self.export_results,
             bootstyle="info-outline",
             state="disabled"
@@ -59,7 +59,7 @@ class SearchResultsManager(ttk.Frame):
 
         self.clear_btn = ttk.Button(
             actions_frame,
-            text="🗑️ Clear",
+            text="Clear",
             command=self.clear_results,
             bootstyle="warning-outline",
             state="disabled"

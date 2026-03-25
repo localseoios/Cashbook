@@ -36,6 +36,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         """Setup dialog properties"""
         self.title("Advanced Search")
         self.geometry("800x700")
+        self.minsize(600, 400)
         self.resizable(True, True)
         self.transient(self.master)
         self.grab_set()
@@ -58,7 +59,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         # Title
         title_label = ttk.Label(
             main_frame,
-            text="🔍 Advanced Search",
+            text="Advanced Search",
             font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(pady=(0, 20))
@@ -130,12 +131,12 @@ class AdvancedSearchDialog(ttk.Toplevel):
         }
 
         type_labels = {
-            'transactions': '💰 Transactions',
-            'clients': '👥 Clients',
-            'accounts': '🏦 Accounts',
-            'categories': '📂 Categories',
-            'invoices': '📄 Invoices',
-            'bills': '📋 Bills'
+            'transactions': 'Transactions',
+            'clients': 'Clients',
+            'accounts': 'Accounts',
+            'categories': 'Categories',
+            'invoices': 'Invoices',
+            'bills': 'Bills'
         }
 
         row = 0
