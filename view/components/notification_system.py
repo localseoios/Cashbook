@@ -13,6 +13,16 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+# Duration (ms) per severity — shorter for success, longer for errors
+TOAST_DURATIONS = {
+    "success": 3000,
+    "info": 4000,
+    "warning": 6000,
+    "error": 8000,
+    "danger": 8000,  # alias used by style_config
+}
+
+
 class ToastNotification:
     """
     Slim toast notification bar at bottom of parent window.
@@ -441,8 +451,12 @@ class NotificationManager:
                    action_text: Optional[str] = None,
                    action_callback: Optional[Callable] = None,
                    style: str = "info",
-                   duration: int = 5000,
+                   duration: Optional[int] = None,
                    add_to_panel: bool = True) -> ToastNotification:
+        # Use severity-based duration when caller doesn't specify one
+        if duration is None:
+            duration = TOAST_DURATIONS.get(style, 5000)
+
         toast = ToastNotification(
             parent=parent,
             message=message,
