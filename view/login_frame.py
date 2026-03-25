@@ -161,7 +161,10 @@ class LoginFrame(ttk.Frame):
                 logo_label.pack(pady=(0, 20))
 
             except Exception as e:
-                logger.error(f"Error loading/processing logo: {e}")
+                logger.debug(f"Could not load image: {logo_path}")
+                # Fallback: show app name as text label
+                fallback = ttk.Label(self.frame, text="Cashbook", font=("Segoe UI", 18, "bold"), style='TLabel')
+                fallback.pack(pady=(0, 20))
         else:
             logger.info(f"Logo file not found at {logo_path}")
             # Try alternative paths
@@ -186,8 +189,11 @@ class LoginFrame(ttk.Frame):
                         logo_label.pack(pady=(0, 20))
                         return
                     except Exception as e:
-                        logger.error(f"Error loading logo from {alt_path}: {e}")
+                        logger.debug(f"Could not load image: {alt_path}")
                         continue
+            # All paths failed — show text fallback
+            fallback = ttk.Label(self.frame, text="Cashbook", font=("Segoe UI", 18, "bold"), style='TLabel')
+            fallback.pack(pady=(0, 20))
 
     def handle_login(self):
         """Handle login attempt"""

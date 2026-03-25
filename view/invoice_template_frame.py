@@ -528,8 +528,8 @@ class InvoiceTemplateFrame(ResponsiveFrame):
                 # Update the preview label
                 self.logo_preview_label.configure(image=self.logo_image)
             except Exception as e:
-                logger.error(f"Error loading logo: {e}")
-                self.logo_preview_label.configure(image='')
+                logger.debug(f"Could not load image: {self.logo_path}")
+                self.logo_preview_label.configure(image='', text="(logo)")
         else:
             self.logo_preview_label.configure(image='')
 

@@ -284,7 +284,10 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                 logo_label.pack(pady=(0, 10))
 
             except Exception as e:
-                logger.error(f"Error loading/processing admin logo: {e}")
+                logger.debug(f"Could not load image: {logo_path}")
+                # Fallback: show app name as text label
+                fallback = ttk.Label(parent_frame, text="Cashbook", font=("Segoe UI", 14, "bold"))
+                fallback.pack(pady=(0, 10))
         else:
             # Try alternative paths
             alt_paths = [
@@ -307,8 +310,11 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                         logo_label.pack(pady=(0, 10))
                         return
                     except Exception as e:
-                        logger.error(f"Error loading admin logo from {alt_path}: {e}")
+                        logger.debug(f"Could not load image: {alt_path}")
                         continue
+            # All paths failed — show text fallback
+            fallback = ttk.Label(parent_frame, text="Cashbook", font=("Segoe UI", 14, "bold"))
+            fallback.pack(pady=(0, 10))
 
     def get_company_currency(self, company_name):
         """Get the currency for a specific company"""

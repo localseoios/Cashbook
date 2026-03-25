@@ -234,7 +234,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 img = img.resize(size, Image.LANCZOS)
             return ImageTk.PhotoImage(img)
         except Exception as e:
-            logger.error(f"Error loading icon {path}: {e}")
+            logger.debug(f"Could not load image: {path}")
             return None
 
     def load_toolbar_icons(self):

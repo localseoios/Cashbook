@@ -849,7 +849,7 @@ if __name__ == "__main__":
             if os.path.exists(ico_path):
                 root.iconbitmap(ico_path)
     except Exception as e:
-        print(f"Could not set application icon: {e}")
+        logger.debug(f"Could not load image for app icon: {e}")
 
     app = CashbookApp(root)
 
