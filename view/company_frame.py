@@ -835,10 +835,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Transaction Management
         self.create_toolbar_button(self.transaction_group, self.add_icon, "Add", self.add_transaction,
                                    "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
-        self.create_toolbar_button(self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
-                                   "Edit the selected transaction (Ctrl+U)")
-        self.create_toolbar_button(self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
-                                   "Delete the selected transaction (Del)", bootstyle=DANGER)
+        self.edit_btn, self.edit_btn_frame = self.create_toolbar_button(
+            self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
+            "Edit the selected transaction (Ctrl+U)")
+        self.delete_btn, self.delete_btn_frame = self.create_toolbar_button(
+            self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
+            "Delete the selected transaction (Del)", bootstyle=DANGER)
+        # Start with selection-dependent buttons disabled
+        self.edit_btn.configure(state="disabled")
+        self.delete_btn.configure(state="disabled")
 
         # Data Management
         self.create_toolbar_button(self.data_group, self.accounts_icon, "Accounts", self.manage_accounts,
@@ -1289,7 +1294,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.heading("balance", text="Balance" + arrow)
 
     def on_selection_change(self, event=None):
-        """Handle selection changes with enhanced visual feedback"""
+        """Handle selection changes with enhanced visual feedback.
+        Also enables/disables toolbar buttons that require a selection (#327)."""
         try:
             selected_items = self.tree.selection()
             count = len(selected_items)
@@ -1300,6 +1306,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self.status_var.set(f"1 transaction selected")
             else:
                 self.status_var.set(f"{count} transactions selected")
+
+            # Enable/disable selection-dependent toolbar buttons
+            state = "normal" if count > 0 else "disabled"
+            if hasattr(self, 'edit_btn'):
+                self.edit_btn.configure(state=state)
+            if hasattr(self, 'delete_btn'):
+                self.delete_btn.configure(state=state)
 
         except Exception as e:
             logger.error(f"Error in selection change: {e}")
@@ -2568,7 +2581,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     # --- Split detail hover popup methods ---
 
     def _on_tree_motion(self, event):
-        """Detect when mouse hovers over a split row and schedule popup."""
+        """Detect when mouse hovers over a split row and schedule popup.
+        Also shows hand cursor on sortable column headings (#324)."""
+        # Show hand cursor when hovering over sortable column headings
+        region = self.tree.identify_region(event.x, event.y)
+        if region == "heading":
+            self.tree.configure(cursor="hand2")
+        else:
+            self.tree.configure(cursor="")
+
         row_id = self.tree.identify_row(event.y)
         if not row_id:
             self._hide_split_popup()
