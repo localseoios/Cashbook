@@ -51,7 +51,7 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         header_frame.grid_columnconfigure(0, weight=1)
 
         title_label = ttk.Label(header_frame, text="Split Transactions",
-                               font=("Arial", 16, "bold"))
+                               font=("TkDefaultFont", 16, "bold"))
         title_label.grid(row=0, column=0, sticky="w")
 
         # Action buttons (right side of header)

@@ -36,7 +36,7 @@ class EmailHistoryFrame(ttk.Frame):
         main_frame.pack(fill="both", expand=True, padx=20, pady=20)
 
         # Title
-        title_label = ttk.Label(main_frame, text="Email History", font=("Helvetica", 16, "bold"))
+        title_label = ttk.Label(main_frame, text="Email History", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(pady=(0, 20), anchor="w")
 
         # Filter frame
@@ -257,7 +257,7 @@ class EmailHistoryFrame(ttk.Frame):
         details_frame.pack(fill="both", expand=True)
 
         # Email details
-        ttk.Label(details_frame, text="Email Details", font=("Helvetica", 14, "bold")).pack(anchor="w", pady=(0, 10))
+        ttk.Label(details_frame, text="Email Details", font=("TkDefaultFont", 14, "bold")).pack(anchor="w", pady=(0, 10))
 
         # Subject
         subject_frame = ttk.Frame(details_frame)

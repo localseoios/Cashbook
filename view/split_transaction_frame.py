@@ -56,7 +56,7 @@ class SplitTransactionFrame(ttk.Frame):
         header_frame.grid_columnconfigure(0, weight=1)
 
         title_label = ttk.Label(header_frame, text="Split Transaction Management",
-                                font=("Arial", 16, "bold"))
+                                font=("TkDefaultFont", 16, "bold"))
         title_label.grid(row=0, column=0, sticky="w")
 
         # Close button
@@ -203,7 +203,7 @@ class SplitTransactionFrame(ttk.Frame):
 
         # Summary on the right
         self.summary_var = tk.StringVar()
-        summary_label = ttk.Label(status_frame, textvariable=self.summary_var, font=("Arial", 9, "bold"))
+        summary_label = ttk.Label(status_frame, textvariable=self.summary_var, font=("TkDefaultFont", 9, "bold"))
         summary_label.pack(side="right")
 
     def load_accounts(self):

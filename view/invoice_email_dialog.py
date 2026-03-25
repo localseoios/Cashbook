@@ -100,7 +100,7 @@ class InvoiceEmailDialog(tk.Toplevel):
         main_frame.pack(fill="both", expand=True)
 
         # Title
-        title_label = ttk.Label(main_frame, text="Send Invoice Email", font=("Helvetica", 16, "bold"))
+        title_label = ttk.Label(main_frame, text="Send Invoice Email", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(pady=(0, 20), anchor="w")
 
         # Error message
