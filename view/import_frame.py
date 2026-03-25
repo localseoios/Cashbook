@@ -225,11 +225,27 @@ class ImportFrame(ResponsiveFrame):
         self.current_step = 0
         self.total_steps = 3
 
+        # Pending after() callback IDs for cleanup on destroy
+        self._poll_id = None
+        self._poll_main_app = None  # reference to widget owning the poll
+
         # Create widgets
         self.create_widgets()
 
         # Initialize bank templates
         self.load_bank_templates()
+
+    def destroy(self):
+        """Cancel any pending after() polling callbacks before destroying."""
+        if self._poll_id is not None:
+            target = self._poll_main_app or self
+            try:
+                target.after_cancel(self._poll_id)
+            except Exception:
+                pass
+            self._poll_id = None
+            self._poll_main_app = None
+        super().destroy()
 
     def create_widgets(self):
         """Create modern, user-friendly interface with full screen support"""
@@ -2064,8 +2080,13 @@ class ImportFrame(ResponsiveFrame):
                 except queue_mod.Empty:
                     # Keep polling if main app still exists
                     if main_app.winfo_exists():
-                        main_app.after(200, _poll_result)
+                        self._poll_id = main_app.after(200, _poll_result)
+                    else:
+                        self._poll_id = None
                     return
+
+                # Message received — polling stops, clear the callback ID
+                self._poll_id = None
 
                 msg_type = msg[0]
                 if msg_type == 'prompt':
@@ -2126,7 +2147,8 @@ class ImportFrame(ResponsiveFrame):
                     result_queue.put(('error', str(e)))
 
             # Start polling on main thread FIRST, then launch background scan
-            main_app.after(200, _poll_result)
+            self._poll_main_app = main_app
+            self._poll_id = main_app.after(200, _poll_result)
 
             thread = threading.Thread(
                 target=_scan_thread,
