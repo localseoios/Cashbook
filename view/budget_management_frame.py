@@ -254,7 +254,9 @@ class BudgetManagementFrame(ttk.Frame):
             self.status_var.set(f"Loaded {len(budget_entries)} budget entries for {period} {year}")
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load budget data: {str(e)}")
+            logger.exception("Failed to load budget data")
+
+            messagebox.showerror("Error", "Could not load budget data. Please try again.")
             self.status_var.set("Error loading budget data")
 
     def add_budget_entry(self):
@@ -280,7 +282,9 @@ class BudgetManagementFrame(ttk.Frame):
                     messagebox.showerror("Error", "Failed to add budget entry")
                     
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to add budget entry: {str(e)}")
+                logger.exception("Failed to add budget entry")
+
+                messagebox.showerror("Error", "Could not add budget entry. Please try again.")
 
     def edit_budget_entry(self):
         """Edit the selected budget entry"""
@@ -313,7 +317,9 @@ class BudgetManagementFrame(ttk.Frame):
                     messagebox.showerror("Error", "Failed to update budget entry")
                     
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to update budget entry: {str(e)}")
+                logger.exception("Failed to update budget entry")
+
+                messagebox.showerror("Error", "Could not update budget entry. Please try again.")
 
     def delete_budget_entry(self):
         """Delete the selected budget entry"""
@@ -335,7 +341,9 @@ class BudgetManagementFrame(ttk.Frame):
                     messagebox.showerror("Error", "Failed to delete budget entry")
                     
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete budget entry: {str(e)}")
+                logger.exception("Failed to delete budget entry")
+
+                messagebox.showerror("Error", "Could not delete budget entry. Please try again.")
 
     def create_new_budget(self):
         """Create a new budget for a different period"""
@@ -384,7 +392,9 @@ class BudgetManagementFrame(ttk.Frame):
             self.status_var.set(f"Generated budget vs actual comparison for {len(comparison_data)} categories")
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate comparison: {str(e)}")
+            logger.exception("Failed to generate compariso")
+
+            messagebox.showerror("Error", "Could not generate comparison. Please check your data and try again.")
 
     def update_summary(self):
         """Update the budget summary"""
@@ -471,8 +481,8 @@ class BudgetEntryDialog:
         button_frame = ttk.Frame(main_frame)
         button_frame.grid(row=4, column=0, columnspan=2, pady=20)
         
-        ok_button = ttk.Button(button_frame, text="OK", command=self.ok_clicked, bootstyle=PRIMARY)
-        ok_button.pack(side="left", padx=5)
+        self.ok_btn = ttk.Button(button_frame, text="OK", command=self.ok_clicked, bootstyle=PRIMARY)
+        self.ok_btn.pack(side="left", padx=5)
         
         cancel_button = ttk.Button(button_frame, text="Cancel", command=self.cancel_clicked, bootstyle=SECONDARY)
         cancel_button.pack(side="left", padx=5)
@@ -491,14 +501,17 @@ class BudgetEntryDialog:
     
     def ok_clicked(self):
         """Handle OK button click"""
+        self.ok_btn.config(state="disabled")
         if not self.category_var.get():
             messagebox.showerror("Error", "Please select a category")
+            self.ok_btn.config(state="normal")
             return
-        
+
         if self.amount_var.get() <= 0:
             messagebox.showerror("Error", "Please enter a valid amount")
+            self.ok_btn.config(state="normal")
             return
-        
+
         self.result = {
             'category': self.category_var.get(),
             'account_id': self.account_map.get(self.account_var.get()),

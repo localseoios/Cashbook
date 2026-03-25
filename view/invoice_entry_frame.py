@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime, timedelta
@@ -127,8 +129,8 @@ class InvoiceEntryFrame(ResponsiveFrame):
         button_frame = ttk.Frame(main_frame)
         button_frame.pack(fill="x")
         
-        save_button = ttk.Button(button_frame, text="Save Invoice", command=self.save_invoice, bootstyle=SUCCESS)
-        save_button.pack(side="left", padx=(0, 10))
+        self.save_btn = ttk.Button(button_frame, text="Save Invoice", command=self.save_invoice, bootstyle=SUCCESS)
+        self.save_btn.pack(side="left", padx=(0, 10))
         
         if self.invoice_id:
             # Additional buttons for existing invoices
@@ -374,15 +376,18 @@ class InvoiceEntryFrame(ResponsiveFrame):
     
     def save_invoice(self):
         """Save the invoice"""
+        self.save_btn.config(state="disabled")
         # Validate required fields
         if not self.client_id_var.get():
             messagebox.showwarning("Missing Client", "Please select a client for this invoice.")
+            self.save_btn.config(state="normal")
             return
-        
+
         if not self.invoice_items:
             messagebox.showwarning("No Items", "Please add at least one item to the invoice.")
+            self.save_btn.config(state="normal")
             return
-        
+
         # Prepare invoice data
         invoice_data = {
             "invoice_number": self.invoice_number_var.get(),
@@ -396,13 +401,13 @@ class InvoiceEntryFrame(ResponsiveFrame):
             "notes": self.notes_var.get(),
             "terms": self.terms_var.get()
         }
-        
+
         # Prepare items data
         items_data = []
         for item_entry in self.invoice_items:
             item_data = item_entry.get_item_data()
             items_data.append(item_data)
-        
+
         try:
             if self.invoice_id:
                 # Update existing invoice
@@ -412,11 +417,15 @@ class InvoiceEntryFrame(ResponsiveFrame):
                 # Add new invoice
                 self.invoice_model.add_invoice(invoice_data, items_data)
                 messagebox.showinfo("Success", "Invoice created successfully")
-            
+
             # Return to previous screen
             self.close_callback()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save invoice: {str(e)}")
+            logger.exception("Failed to save invoice")
+
+            messagebox.showerror("Error", "Could not save invoice. Please try again.")
+            if self.winfo_exists():
+                self.save_btn.config(state="normal")
     
     def update_status(self, status):
         """Update the invoice status"""
@@ -437,4 +446,6 @@ class InvoiceEntryFrame(ResponsiveFrame):
             self.create_widgets()
             self.load_invoice_data()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update invoice status: {str(e)}")
+            logger.exception("Failed to update invoice status")
+
+            messagebox.showerror("Error", "Could not update invoice status. Please try again.")

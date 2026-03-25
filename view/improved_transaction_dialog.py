@@ -275,14 +275,14 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
 
         # Save button
         save_text = "Update Transaction" if self.mode == "edit" else "Add Transaction"
-        save_btn = ttk.Button(
+        self.save_btn = ttk.Button(
             button_frame,
             text=save_text,
             command=self.save_transaction,
             bootstyle=SUCCESS,
             width=20
         )
-        save_btn.pack(side="right")
+        self.save_btn.pack(side="right")
     
     def load_data(self):
         """Load categories and accounts"""
@@ -395,13 +395,14 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
     
     def save_transaction(self):
         """Save the transaction"""
+        self.save_btn.config(state="disabled")
         try:
             # Clear previous errors
             self.error_var.set("")
-            
+
             # Validate input
             data = self.validate_input()
-            
+
             if self.mode == "edit":
                 # Update existing transaction
                 transaction_id = self.transaction_data['id']
@@ -414,13 +415,13 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                     category_id=data['category_id'],
                     type_name=data['type']
                 )
-                
+
                 self.result = {
                     'action': 'updated',
                     'transaction_id': transaction_id,
                     'data': data
                 }
-                
+
             else:
                 # Add new transaction
                 transaction_id = self.transaction_manager.add_transaction(
@@ -432,21 +433,25 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                     type_name=data['type'],
                     reconciled=data['reconciled']
                 )
-                
+
                 self.result = {
                     'action': 'added',
                     'transaction_id': transaction_id,
                     'data': data
                 }
-            
+
             # Close dialog
             self.parent.focus_set()
             self.dialog.destroy()
 
         except ValueError as e:
             self.error_var.set(str(e))
+            if self.dialog.winfo_exists():
+                self.save_btn.config(state="normal")
         except Exception as e:
             self.error_var.set(f"Failed to save transaction: {str(e)}")
+            if self.dialog.winfo_exists():
+                self.save_btn.config(state="normal")
 
     def _on_type_change(self):
         """Handle transaction type change - update category list"""

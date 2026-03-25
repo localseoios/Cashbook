@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 
@@ -193,7 +195,9 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
             self.load_clients()
             messagebox.showinfo("Success", f"Client '{client_name}' deleted successfully.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete client: {str(e)}")
+            logger.exception("Failed to delete client")
+
+            messagebox.showerror("Error", "Could not delete client. Please try again.")
     
     def select_client(self):
         """Select the client and return to the invoice form"""
@@ -375,8 +379,8 @@ class ClientEntryDialog(tk.Toplevel):
         button_frame = ttk.Frame(main_frame)
         button_frame.pack(fill="x", pady=10)
         
-        save_button = ttk.Button(button_frame, text="Save", command=self.save_client, bootstyle=SUCCESS)
-        save_button.pack(side="left", padx=(0, 10))
+        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save_client, bootstyle=SUCCESS)
+        self.save_btn.pack(side="left", padx=(0, 10))
         
         cancel_button = ttk.Button(button_frame, text="Cancel", command=self._close, bootstyle=SECONDARY)
         cancel_button.pack(side="left")
@@ -406,11 +410,13 @@ class ClientEntryDialog(tk.Toplevel):
     
     def save_client(self):
         """Save the client data"""
+        self.save_btn.config(state="disabled")
         # Validate required fields
         if not self.name_var.get():
             self.error_var.set("Client name is required")
+            self.save_btn.config(state="normal")
             return
-        
+
         # Prepare client data
         client_data = {
             "name": self.name_var.get(),
@@ -425,7 +431,7 @@ class ClientEntryDialog(tk.Toplevel):
             "tax_id": self.tax_id_var.get(),
             "notes": self.notes_var.get()
         }
-        
+
         try:
             if self.client_id:
                 # Update existing client
@@ -435,15 +441,17 @@ class ClientEntryDialog(tk.Toplevel):
                 # Add new client
                 self.client_model.add_client(client_data)
                 messagebox.showinfo("Success", "Client added successfully")
-            
+
             # Refresh client list
             self.callback()
-            
+
             # Close dialog
             self.master.focus_set()
             self.destroy()
         except Exception as e:
             self.error_var.set(f"Error: {str(e)}")
+            if self.winfo_exists():
+                self.save_btn.config(state="normal")
 
     def _close(self):
         self.master.focus_set()

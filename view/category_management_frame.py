@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 
@@ -204,7 +206,9 @@ class CategoryManagementFrame(ResponsiveFrame):
                 ))
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+            logger.exception("Failed to load categories")
+
+            messagebox.showerror("Error", "Could not load categories. Please try again.")
 
     def add_category(self):
         """Show popup dialog to add a new category"""
@@ -264,7 +268,9 @@ class CategoryManagementFrame(ResponsiveFrame):
             messagebox.showinfo("Success", f"Deleted category '{category_name}'")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete category: {str(e)}")
+            logger.exception("Failed to delete category")
+
+            messagebox.showerror("Error", "Could not delete item. Please try again.")
 
 
 class CategoryDialog(tk.Toplevel):
@@ -363,7 +369,8 @@ class CategoryDialog(tk.Toplevel):
         button_frame = ttk.Frame(main_frame)
         button_frame.grid(row=5, column=0, columnspan=2, pady=20)
 
-        ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=15).pack(
+        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=15)
+        self.save_btn.pack(
             side="left", padx=8
         )
         ttk.Button(button_frame, text="Cancel", command=self.cancel, bootstyle=SECONDARY, width=15).pack(
@@ -382,11 +389,14 @@ class CategoryDialog(tk.Toplevel):
                 self.type_var.set(category["type"])
                 self.gst_var.set(str(category.get("gst_percentage", 0.0)))
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load category: {str(e)}")
+            logger.exception("Failed to load category")
+
+            messagebox.showerror("Error", "Could not load category details. Please try again.")
             self.destroy()
 
     def save(self):
         """Save the category"""
+        self.save_btn.config(state="disabled")
         # Clear error
         self.error_var.set("")
 
@@ -397,10 +407,12 @@ class CategoryDialog(tk.Toplevel):
 
         if not name:
             self.error_var.set("Category name is required")
+            self.save_btn.config(state="normal")
             return
 
         if not category_type:
             self.error_var.set("Category type is required")
+            self.save_btn.config(state="normal")
             return
 
         # Validate GST percentage
@@ -408,9 +420,11 @@ class CategoryDialog(tk.Toplevel):
             gst_percentage = float(gst_str) if gst_str else 0.0
             if gst_percentage < 0 or gst_percentage > 100:
                 self.error_var.set("GST percentage must be between 0 and 100")
+                self.save_btn.config(state="normal")
                 return
         except ValueError:
             self.error_var.set("GST percentage must be a valid number")
+            self.save_btn.config(state="normal")
             return
 
         try:
@@ -438,6 +452,8 @@ class CategoryDialog(tk.Toplevel):
 
         except Exception as e:
             self.error_var.set(f"Error: {str(e)}")
+            if self.winfo_exists():
+                self.save_btn.config(state="normal")
 
     def cancel(self):
         """Cancel the dialog"""

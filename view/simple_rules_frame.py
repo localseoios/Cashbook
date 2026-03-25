@@ -281,7 +281,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
             self.update_statistics()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load rules: {str(e)}")
+            logger.exception("Failed to load rules")
+
+            messagebox.showerror("Error", "Could not load rules. Please try again.")
 
     def _calculate_all_rule_usage(self, rules):
         """Calculate usage for all rules in a single pass over transactions.
@@ -302,10 +304,10 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
                             is_case_sensitive=rule['is_case_sensitive']
                         ):
                             usage[rule['id']] += 1
-                    except Exception:
-                        pass
-        except Exception:
-            pass
+                    except Exception as e:
+                        logger.debug(f"Suppressed: {e}")
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
         return usage
 
     def load_categories(self):
@@ -346,7 +348,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
             messagebox.showinfo("Success", f"Rule {status_text} successfully!")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to toggle rule: {str(e)}")
+            logger.exception("Failed to toggle rule")
+
+            messagebox.showerror("Error", "Could not toggle rule status. Please try again.")
 
     def enable_selected_rule(self):
         """Enable selected rule"""
@@ -370,7 +374,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
             messagebox.showinfo("Success", f"Rule {status_text} successfully!")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update rule: {str(e)}")
+            logger.exception("Failed to update rule")
+
+            messagebox.showerror("Error", "Could not update. Please try again.")
 
     def _update_rule_status(self, rule_id, status):
         """Update rule status in database"""
@@ -396,7 +402,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
                 self.load_rules()
                 messagebox.showinfo("Success", "Rule created successfully!")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to create rule: {str(e)}")
+                logger.exception("Failed to create rule")
+
+                messagebox.showerror("Error", "Could not create rule. Please try again.")
 
     def edit_selected_rule(self):
         """Edit selected rule"""
@@ -430,7 +438,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
                 messagebox.showinfo("Success", "Rule updated successfully!")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to edit rule: {str(e)}")
+            logger.exception("Failed to edit rule")
+
+            messagebox.showerror("Error", "Could not edit rule. Please try again.")
 
     def delete_selected_rule(self):
         """Delete selected rule"""
@@ -451,7 +461,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
                     messagebox.showinfo("Success", "Rule deleted successfully!")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete rule: {str(e)}")
+            logger.exception("Failed to delete rule")
+
+            messagebox.showerror("Error", "Could not delete rule. Please try again.")
 
     def show_rule_statistics(self):
         """Show statistics for selected rule"""
@@ -475,7 +487,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
                 messagebox.showinfo("Rule Statistics", stats_text)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to show statistics: {str(e)}")
+            logger.exception("Failed to show statistics")
+
+            messagebox.showerror("Error", "Could not show statistics. Please try again.")
 
     def apply_all_rules(self):
         """Apply all rules to uncategorized transactions"""
@@ -505,7 +519,9 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
             self.load_rules()  # Refresh to update usage counts
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply rules: {str(e)}")
+            logger.exception("Failed to apply rules")
+
+            messagebox.showerror("Error", "Could not apply rule. Please try again.")
 
     def update_statistics(self):
         """Update statistics display"""
@@ -657,7 +673,8 @@ class SimpleRuleDialog:
         button_frame.pack(fill="x")
 
         ttk.Button(button_frame, text="Cancel", command=self.cancel).pack(side="right", padx=(10, 0))
-        ttk.Button(button_frame, text="Save Rule", command=self.save, bootstyle=SUCCESS).pack(side="right")
+        self.save_btn = ttk.Button(button_frame, text="Save Rule", command=self.save, bootstyle=SUCCESS)
+        self.save_btn.pack(side="right")
 
         # Focus on name entry
         name_entry.focus_set()
@@ -668,17 +685,20 @@ class SimpleRuleDialog:
 
     def save(self):
         """Save the rule"""
+        self.save_btn.config(state="disabled")
         name = self.name_var.get().strip()
         pattern = self.pattern_var.get().strip()
         category_name = self.category_var.get()
 
         if not name or not pattern or not category_name:
             messagebox.showerror("Error", "Please fill in all fields")
+            self.save_btn.config(state="normal")
             return
 
         category_id = self.categories.get(category_name)
         if not category_id:
             messagebox.showerror("Error", "Please select a valid category")
+            self.save_btn.config(state="normal")
             return
 
         self.result = {

@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
@@ -68,13 +70,13 @@ class ApplicationSettingsFrame(ttk.Frame):
         button_frame.pack(fill="x")
 
         # Save button
-        save_button = ttk.Button(
+        self.save_btn = ttk.Button(
             button_frame,
             text="Save Settings",
             command=self.save_settings,
             bootstyle=PRIMARY
         )
-        save_button.pack(side="left", padx=(0, 10))
+        self.save_btn.pack(side="left", padx=(0, 10))
 
         # Reset to defaults button
         reset_button = ttk.Button(
@@ -410,10 +412,13 @@ class ApplicationSettingsFrame(ttk.Frame):
             self.status_var.set("Settings loaded")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load settings: {str(e)}")
+            logger.exception("Failed to load settings")
+
+            messagebox.showerror("Error", "Could not load settings. Please try again.")
 
     def save_settings(self):
         """Save current settings"""
+        self.save_btn.config(state="disabled")
         try:
             for key, var in self.setting_vars.items():
                 value = var.get()
@@ -432,7 +437,12 @@ class ApplicationSettingsFrame(ttk.Frame):
             self.status_var.set("Settings saved")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save settings: {str(e)}")
+            logger.exception("Failed to save settings")
+
+            messagebox.showerror("Error", "Could not save settings. Please try again.")
+        finally:
+            if self.winfo_exists():
+                self.save_btn.config(state="normal")
 
     def reset_to_defaults(self):
         """Reset all settings to default values"""
@@ -444,7 +454,9 @@ class ApplicationSettingsFrame(ttk.Frame):
                 self.status_var.set("Settings reset to defaults")
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to reset settings: {str(e)}")
+                logger.exception("Failed to reset settings")
+
+                messagebox.showerror("Error", "Could not reset settings. Please try again.")
 
     def export_settings(self):
         """Export settings to a file"""
@@ -463,7 +475,9 @@ class ApplicationSettingsFrame(ttk.Frame):
                     messagebox.showerror("Error", "Failed to export settings")
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to export settings: {str(e)}")
+                logger.exception("Failed to export settings")
+
+                messagebox.showerror("Error", "Could not export settings. Please try again.")
 
     def import_settings(self):
         """Import settings from a file"""
@@ -483,4 +497,6 @@ class ApplicationSettingsFrame(ttk.Frame):
                         messagebox.showerror("Error", "Failed to import settings")
 
                 except Exception as e:
-                    messagebox.showerror("Error", f"Failed to import settings: {str(e)}")
+                    logger.exception("Failed to import settings")
+
+                    messagebox.showerror("Error", "Could not import settings. Please try again.")

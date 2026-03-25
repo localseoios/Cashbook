@@ -161,9 +161,9 @@ class EmailSettingsFrame(ttk.Frame):
                                command=self.test_connection, bootstyle=INFO)
         test_button.pack(side="left", padx=(0, 10))
 
-        save_button = ttk.Button(button_frame, text="Save Settings", 
+        self.save_btn = ttk.Button(button_frame, text="Save Settings",
                                command=self.save_settings, bootstyle=SUCCESS)
-        save_button.pack(side="left", padx=(0, 10))
+        self.save_btn.pack(side="left", padx=(0, 10))
 
         cancel_button = ttk.Button(button_frame, text="Cancel", 
                                  command=self.close_callback, bootstyle=SECONDARY)
@@ -171,8 +171,10 @@ class EmailSettingsFrame(ttk.Frame):
 
     def save_settings(self):
         """Save email settings"""
+        self.save_btn.config(state="disabled")
         # Validate settings
         if not self.validate_settings():
+            self.save_btn.config(state="normal")
             return
 
         # Prepare settings data
@@ -193,6 +195,8 @@ class EmailSettingsFrame(ttk.Frame):
             self.close_callback()
         except Exception as e:
             self.error_var.set(f"Error saving settings: {str(e)}")
+            if self.winfo_exists():
+                self.save_btn.config(state="normal")
 
     def validate_settings(self):
         """Validate email settings"""
