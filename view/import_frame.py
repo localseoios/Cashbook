@@ -706,10 +706,10 @@ class ImportFrame(ResponsiveFrame):
     def browse_file(self):
         """Browse for file to import"""
         file_types = [
-            ("All Supported", "*.csv;*.qif;*.xlsx;*.xls"),
+            ("All Supported", "*.csv *.qif *.xlsx *.xls"),
             ("CSV files", "*.csv"),
             ("QIF files", "*.qif"),
-            ("Excel files", "*.xlsx;*.xls"),
+            ("Excel files", "*.xlsx *.xls"),
             ("All files", "*.*")
         ]
 
@@ -2450,7 +2450,8 @@ class DuplicateReviewDialog:
         """Create the duplicate review dialog"""
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Review Duplicate Transactions")
-        self.dialog.geometry("1100x600")
+        self.dialog.geometry("1024x600")
+        self.dialog.minsize(600, 400)
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
 
@@ -2459,7 +2460,7 @@ class DuplicateReviewDialog:
 
         # Center dialog
         self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (1100 // 2)
+        x = (self.dialog.winfo_screenwidth() // 2) - (1024 // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (600 // 2)
         self.dialog.geometry(f"+{x}+{y}")
 
