@@ -123,6 +123,8 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         # Context menu
         self.create_context_menu()
         self.tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
+        self.tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.tree, self.context_menu))
+        self.tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.tree, self.context_menu))
 
         # Status bar
         status_frame = ttk.Frame(self)

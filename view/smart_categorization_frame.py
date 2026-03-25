@@ -132,6 +132,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.transaction_tree.bind("<Button-3>", self._show_transaction_context_menu)  # Right-click (Windows/Linux)
         self.transaction_tree.bind("<Button-2>", self._show_transaction_context_menu)  # Middle-click (Mac)
         self.transaction_tree.bind("<Control-Button-1>", self._show_transaction_context_menu)  # Ctrl+Click (Mac)
+        self.transaction_tree.bind("<Shift-F10>", self._show_transaction_context_menu_keyboard)
+        self.transaction_tree.bind("<Menu>", self._show_transaction_context_menu_keyboard)
 
         # Store transactions for current group
         self.current_group_transactions = []
@@ -462,6 +464,57 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         except Exception as e:
             logger.error(f"Error showing context menu: {e}")
+
+    def _show_transaction_context_menu_keyboard(self, event=None):
+        """Show transaction context menu via keyboard (Shift+F10 / Menu key)."""
+        try:
+            selection = self.transaction_tree.selection()
+            if not selection:
+                return "break"
+
+            item = selection[0]
+            self.transaction_tree.focus(item)
+
+            item_data = next((t for t in self.current_group_transactions if t['item_id'] == item), None)
+            if not item_data:
+                return "break"
+
+            if hasattr(self, '_context_menu') and self._context_menu:
+                self._context_menu.destroy()
+            self._context_menu = tk.Menu(self, tearoff=0)
+            context_menu = self._context_menu
+
+            if item_data['is_representative']:
+                context_menu.add_command(
+                    label="Cannot remove representative transaction",
+                    state="disabled"
+                )
+            else:
+                context_menu.add_command(
+                    label="Remove from group",
+                    command=lambda: self._remove_transaction_from_group(item)
+                )
+
+            bbox = self.transaction_tree.bbox(item)
+            if bbox:
+                x = self.transaction_tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+                y = self.transaction_tree.winfo_rooty() + bbox[1] + bbox[3]
+            else:
+                x = self.transaction_tree.winfo_rootx() + 40
+                y = self.transaction_tree.winfo_rooty() + 40
+
+            # Clamp to screen bounds
+            screen_w = self.winfo_screenwidth()
+            screen_h = self.winfo_screenheight()
+            menu_w, menu_h = 200, 200
+            if x + menu_w > screen_w:
+                x = screen_w - menu_w
+            if y + menu_h > screen_h:
+                y = screen_h - menu_h
+            context_menu.tk_popup(x, y)
+        except Exception as e:
+            logger.error(f"Error showing context menu via keyboard: {e}")
+        return "break"
 
     def _remove_transaction_from_group(self, item_id):
         """Remove a transaction from the current group"""

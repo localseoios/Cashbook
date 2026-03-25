@@ -187,6 +187,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.tree.bind("<Double-1>", self._on_double_click_edit)
         self.tree.bind("<Button-2>", self._show_tree_context_menu)
         self.tree.bind("<Button-3>", self._show_tree_context_menu)
+        self.tree.bind("<Shift-F10>", self._show_tree_context_menu_keyboard)
+        self.tree.bind("<Menu>", self._show_tree_context_menu_keyboard)
 
         # ── Totals row (below treeview) ──
         totals_bar = ttk.Frame(main)
@@ -496,6 +498,37 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         if y + menu_h > screen_h:
             y = screen_h - menu_h
         menu.tk_popup(x, y)
+
+    def _show_tree_context_menu_keyboard(self, event=None):
+        """Show tree context menu via keyboard (Shift+F10 / Menu key)."""
+        selection = self.tree.selection()
+        if not selection:
+            return "break"
+        item = selection[0]
+        menu = tk.Menu(self.tree, tearoff=0)
+        menu.add_command(label="Edit", command=lambda: self._start_inline_edit(item))
+        menu.add_command(label="Duplicate", command=self.duplicate_split_line)
+        menu.add_separator()
+        menu.add_command(label="Remove", command=self.remove_split_line)
+
+        bbox = self.tree.bbox(item)
+        if bbox:
+            x = self.tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = self.tree.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = self.tree.winfo_rootx() + 40
+            y = self.tree.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
+        return "break"
 
     # ── tree helpers ──────────────────────────────────────────────────
 

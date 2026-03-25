@@ -1068,6 +1068,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.bind("<Button-3>", self._show_transaction_context_menu)
         self.tree.bind("<Button-2>", self._show_transaction_context_menu)
         self.tree.bind("<Control-Button-1>", self._show_transaction_context_menu)
+        self.tree.bind("<Shift-F10>", self._show_transaction_context_menu_keyboard)
+        self.tree.bind("<Menu>", self._show_transaction_context_menu_keyboard)
 
         self.tree.bind("<Double-1>", self.start_inline_edit)
         self.tree.bind("<Return>", self.start_inline_edit)
@@ -1386,6 +1388,71 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         if y + menu_h > screen_h:
             y = screen_h - menu_h
         menu.tk_popup(x, y)
+
+    def _show_transaction_context_menu_keyboard(self, event=None):
+        """Show transaction context menu via keyboard (Shift+F10 / Menu key)."""
+        selection = self.tree.selection()
+        if not selection:
+            return "break"
+
+        # Build the menu using the same logic as mouse right-click
+        selected_count = len(selection)
+        menu = self.context_menu
+        menu.delete(0, "end")
+
+        if selected_count <= 1:
+            menu.add_command(label="Edit Transaction", command=self.edit_transaction)
+            menu.add_command(label="Split Transaction", command=self.split_transaction)
+            menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
+            menu.add_separator()
+            menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X")
+            menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
+            menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V")
+            menu.add_separator()
+            menu.add_command(label="Insert Line", command=self.insert_line)
+            menu.add_command(label="Delete Line", command=self.delete_transaction)
+            menu.add_command(label="Undo Line", command=self.undo_line)
+            menu.add_separator()
+            menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
+            menu.add_separator()
+            menu.add_command(label="Spell Check", command=self.spell_check)
+            menu.add_command(label="Sort A - Z", command=self.sort_transactions)
+            menu.add_command(label="Find", command=self.find_transaction, accelerator="Ctrl+F")
+            menu.add_separator()
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+        else:
+            menu.add_command(
+                label=f"Delete {selected_count} Selected",
+                command=self.delete_selected_transactions,
+                accelerator="Delete")
+            menu.add_separator()
+            menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
+            menu.add_command(label="Merge Selected", command=self.merge_transactions)
+            menu.add_separator()
+            menu.add_command(label="Deselect All", command=lambda: self.tree.selection_remove(*self.tree.selection()))
+            menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
+            menu.add_separator()
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+
+        # Position at the selected item
+        bbox = self.tree.bbox(selection[0])
+        if bbox:
+            x = self.tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = self.tree.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = self.tree.winfo_rootx() + 40
+            y = self.tree.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
+        return "break"
 
     def load_transactions_optimized(self):
         """Load all transactions into the tree"""

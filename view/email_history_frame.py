@@ -126,6 +126,8 @@ class EmailHistoryFrame(ttk.Frame):
 
         # Bind right-click to show context menu
         self.history_tree.bind("<Button-3>", self.show_context_menu)
+        self.history_tree.bind("<Shift-F10>", self.show_context_menu_keyboard)
+        self.history_tree.bind("<Menu>", self.show_context_menu_keyboard)
 
         # Buttons
         button_frame = ttk.Frame(main_frame)
@@ -356,3 +358,28 @@ class EmailHistoryFrame(ttk.Frame):
             self.context_menu.tk_popup(x, y)
         else:
             self.context_menu.unpost()
+
+    def show_context_menu_keyboard(self, event=None):
+        """Show context menu via keyboard (Shift+F10 / Menu key)."""
+        selection = self.history_tree.selection()
+        if not selection:
+            return "break"
+
+        bbox = self.history_tree.bbox(selection[0])
+        if bbox:
+            x = self.history_tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = self.history_tree.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = self.history_tree.winfo_rootx() + 40
+            y = self.history_tree.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        self.context_menu.tk_popup(x, y)
+        return "break"

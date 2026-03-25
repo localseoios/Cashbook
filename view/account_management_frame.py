@@ -157,6 +157,8 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
 
         # Bind right-click to show context menu
         self.account_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.account_tree, self.context_menu))
+        self.account_tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.account_tree, self.context_menu))
+        self.account_tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.account_tree, self.context_menu))
 
         # Double-click to edit
         self.account_tree.bind("<Double-1>", lambda event: self.edit_account())

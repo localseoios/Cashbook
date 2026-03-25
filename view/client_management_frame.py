@@ -103,6 +103,8 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
             self.context_menu.add_command(label="Select Client", command=self.select_client)
         
         self.client_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.client_tree, self.context_menu))
+        self.client_tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.client_tree, self.context_menu))
+        self.client_tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.client_tree, self.context_menu))
     
     def load_clients(self):
         """Load clients into the treeview"""

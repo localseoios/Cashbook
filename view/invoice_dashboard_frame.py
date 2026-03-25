@@ -269,6 +269,8 @@ class InvoiceDashboardFrame(DashboardBase):
 
         # Bind right-click event
         treeview.bind("<Button-3>", lambda e, s=status: self.show_context_menu(e, s))
+        treeview.bind("<Shift-F10>", lambda e, s=status: self.show_context_menu_keyboard(s))
+        treeview.bind("<Menu>", lambda e, s=status: self.show_context_menu_keyboard(s))
 
     def load_invoices(self):
         """Load invoices into the treeviews"""
@@ -572,6 +574,34 @@ class InvoiceDashboardFrame(DashboardBase):
             if y + menu_h > screen_h:
                 y = screen_h - menu_h
             context_menu.tk_popup(x, y)
+
+    def show_context_menu_keyboard(self, status):
+        """Show context menu via keyboard (Shift+F10 / Menu key)."""
+        treeview = getattr(self, f"invoice_tree_{status}")
+        context_menu = getattr(self, f"context_menu_{status}")
+
+        selection = treeview.selection()
+        if not selection:
+            return "break"
+
+        bbox = treeview.bbox(selection[0])
+        if bbox:
+            x = treeview.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = treeview.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = treeview.winfo_rootx() + 40
+            y = treeview.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        context_menu.tk_popup(x, y)
+        return "break"
 
     def update_invoice_status(self, status, new_status):
         """Update the status of the selected invoice"""

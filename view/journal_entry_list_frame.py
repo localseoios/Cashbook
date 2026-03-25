@@ -231,6 +231,8 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
 
         # Bind right-click to show context menu
         self.journal_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.journal_tree, self.context_menu))
+        self.journal_tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.journal_tree, self.context_menu))
+        self.journal_tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.journal_tree, self.context_menu))
 
     def clear_filters(self):
         """Clear all filters"""

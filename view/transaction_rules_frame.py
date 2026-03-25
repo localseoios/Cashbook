@@ -624,6 +624,8 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
 
         # Bind right-click
         self.rules_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.rules_tree, self.context_menu))
+        self.rules_tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.rules_tree, self.context_menu))
+        self.rules_tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.rules_tree, self.context_menu))
 
     def toggle_rule_status(self, event=None):
         """Toggle rule active/inactive status on double-click"""
