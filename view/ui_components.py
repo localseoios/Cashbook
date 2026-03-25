@@ -60,17 +60,32 @@ class ModernUI:
                         foreground=self.colors['primary'],
                         font=("TkDefaultFont", 11, "bold"))
 
+        # Focus indicator styles
+        style.configure("SidebarItemFocused.TFrame",
+                        background=self.colors['background_subtle'],
+                        borderwidth=2,
+                        relief="solid")
+        style.configure("SidebarItemTextFocused.TLabel",
+                        background=self.colors['background_subtle'],
+                        foreground=self.colors['primary'],
+                        font=("TkDefaultFont", 11))
+
         # Set sidebar background
         sidebar_frame.configure(style="Sidebar.TFrame")
 
         # Store active item
         self.active_sidebar_item = None
         self.sidebar_items = {}
+        self._sidebar_item_order = []
+        self._sidebar_callback = callback
 
         # Create sidebar items
-        for item in items:
+        for idx, item in enumerate(items):
             item_frame = ttk.Frame(sidebar_frame, style="SidebarItem.TFrame", cursor="hand2")
             item_frame.pack(fill="x", pady=2)
+
+            # Make item focusable for keyboard navigation
+            item_frame.configure(takefocus=True)
 
             # Create horizontal layout for icon and text
             icon_label = ttk.Label(item_frame, text=item.get('icon', '•'),
@@ -89,11 +104,24 @@ class ModernUI:
                 'icon_label': icon_label,
                 'text_label': text_label
             }
+            self._sidebar_item_order.append(item['id'])
 
             # Bind click event
             item_frame.bind("<Button-1>", lambda e, id=item['id']: self._on_sidebar_item_click(id, callback))
             icon_label.bind("<Button-1>", lambda e, id=item['id']: self._on_sidebar_item_click(id, callback))
             text_label.bind("<Button-1>", lambda e, id=item['id']: self._on_sidebar_item_click(id, callback))
+
+            # Keyboard bindings: activate on Return/Space
+            item_frame.bind("<Return>", lambda e, id=item['id']: self._on_sidebar_item_click(id, callback))
+            item_frame.bind("<space>", lambda e, id=item['id']: self._on_sidebar_item_click(id, callback))
+
+            # Keyboard bindings: navigate with Up/Down arrows
+            item_frame.bind("<Up>", lambda e, i=idx: self._focus_prev_sidebar_item(i))
+            item_frame.bind("<Down>", lambda e, i=idx: self._focus_next_sidebar_item(i))
+
+            # Visual focus indicator
+            item_frame.bind("<FocusIn>", lambda e, id=item['id']: self._on_sidebar_item_focus_in(id))
+            item_frame.bind("<FocusOut>", lambda e, id=item['id']: self._on_sidebar_item_focus_out(id))
 
             # Add hover effect
             item_frame.bind("<Enter>", lambda e, f=item_frame: self._on_sidebar_item_enter(f))
@@ -137,9 +165,45 @@ class ModernUI:
     def _on_sidebar_item_leave(self, frame, item_id):
         """Handle sidebar item hover leave"""
         if item_id != self.active_sidebar_item:
+            # Preserve focus style if the item currently has keyboard focus
+            try:
+                if frame.focus_displayof() and frame == frame.focus_get():
+                    return
+            except Exception:
+                pass
             frame.configure(style="SidebarItem.TFrame")
             for child in frame.winfo_children():
                 child.configure(style="SidebarItemText.TLabel")
+
+    def _focus_prev_sidebar_item(self, current_idx):
+        """Move keyboard focus to the previous sidebar item"""
+        if current_idx > 0:
+            prev_id = self._sidebar_item_order[current_idx - 1]
+            self.sidebar_items[prev_id]['frame'].focus_set()
+        return "break"
+
+    def _focus_next_sidebar_item(self, current_idx):
+        """Move keyboard focus to the next sidebar item"""
+        if current_idx < len(self._sidebar_item_order) - 1:
+            next_id = self._sidebar_item_order[current_idx + 1]
+            self.sidebar_items[next_id]['frame'].focus_set()
+        return "break"
+
+    def _on_sidebar_item_focus_in(self, item_id):
+        """Show visual focus indicator on sidebar item"""
+        if item_id != self.active_sidebar_item:
+            item = self.sidebar_items[item_id]
+            item['frame'].configure(style="SidebarItemFocused.TFrame")
+            item['icon_label'].configure(style="SidebarItemTextFocused.TLabel")
+            item['text_label'].configure(style="SidebarItemTextFocused.TLabel")
+
+    def _on_sidebar_item_focus_out(self, item_id):
+        """Remove visual focus indicator from sidebar item"""
+        if item_id != self.active_sidebar_item:
+            item = self.sidebar_items[item_id]
+            item['frame'].configure(style="SidebarItem.TFrame")
+            item['icon_label'].configure(style="SidebarItemText.TLabel")
+            item['text_label'].configure(style="SidebarItemText.TLabel")
 
     def create_card(self, parent, title, content=None, footer=None, width=None, height=None):
         """
