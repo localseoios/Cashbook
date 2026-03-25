@@ -465,8 +465,17 @@ class BudgetEntryDialog:
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_clicked)
         self.dialog.bind("<Escape>", lambda e: self.cancel_clicked())
 
-        # Center the dialog
-        self.dialog.geometry("+%d+%d" % (parent.winfo_rootx() + 50, parent.winfo_rooty() + 50))
+        # Center the dialog on parent window
+        self.dialog.update_idletasks()
+        parent_x = parent.winfo_rootx()
+        parent_y = parent.winfo_rooty()
+        parent_w = parent.winfo_width()
+        parent_h = parent.winfo_height()
+        dialog_w = self.dialog.winfo_width()
+        dialog_h = self.dialog.winfo_height()
+        x = parent_x + (parent_w - dialog_w) // 2
+        y = parent_y + (parent_h - dialog_h) // 2
+        self.dialog.geometry(f"+{x}+{y}")
         
         # Create form
         main_frame = ttk.Frame(self.dialog, padding=20)

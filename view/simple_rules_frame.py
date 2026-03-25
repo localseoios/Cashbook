@@ -144,6 +144,8 @@ class SimpleRulesFrame(ContextMenuMixin, ttk.Frame):
         self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_select)
         self.rules_tree.bind("<Double-1>", lambda e: self.edit_selected_rule())
         self.rules_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.rules_tree, self.context_menu))
+        self.rules_tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.rules_tree, self.context_menu))
+        self.rules_tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.rules_tree, self.context_menu))
         
         # Create context menu
         self.create_context_menu()
@@ -629,11 +631,17 @@ class SimpleRuleDialog:
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda e: self.cancel())
 
-        # Center dialog
+        # Center dialog on parent window
         self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (500 // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (400 // 2)
-        self.dialog.geometry(f"500x400+{x}+{y}")
+        parent_x = self.parent.winfo_rootx()
+        parent_y = self.parent.winfo_rooty()
+        parent_w = self.parent.winfo_width()
+        parent_h = self.parent.winfo_height()
+        dialog_w = self.dialog.winfo_width()
+        dialog_h = self.dialog.winfo_height()
+        x = parent_x + (parent_w - dialog_w) // 2
+        y = parent_y + (parent_h - dialog_h) // 2
+        self.dialog.geometry(f"+{x}+{y}")
 
         # Main frame
         main_frame = ttk.Frame(self.dialog, padding=20)
