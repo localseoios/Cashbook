@@ -132,6 +132,10 @@ class CategoryManagementFrame(ResponsiveFrame):
         tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
+        # Alternating row colors
+        tree.tag_configure("oddrow", background="#f9f9f9")
+        tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind selection event
         tree.bind("<<TreeviewSelect>>", lambda e: self.on_category_select(tree, category_filter))
         tree.bind("<Double-1>", lambda e: self.edit_category())
@@ -179,31 +183,54 @@ class CategoryManagementFrame(ResponsiveFrame):
             balance_categories.sort(key=lambda x: x["name"])
 
             # Populate Income Categories
-            for category in income_categories:
+            for i, category in enumerate(income_categories):
                 gst_text = f"{category.get('gst_percentage', 0.0):.0f}%"
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.income_tree.insert("", "end", values=(
                     category["id"],
                     category["name"],
                     gst_text
-                ))
+                ), tags=(row_tag,))
 
             # Populate Expense Categories
-            for category in expense_categories:
+            for i, category in enumerate(expense_categories):
                 gst_text = f"{category.get('gst_percentage', 0.0):.0f}%"
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.expense_tree.insert("", "end", values=(
                     category["id"],
                     category["name"],
                     gst_text
-                ))
+                ), tags=(row_tag,))
 
             # Populate Balance Sheet Categories
-            for category in balance_categories:
+            for i, category in enumerate(balance_categories):
                 gst_text = f"{category.get('gst_percentage', 0.0):.0f}%"
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.balance_tree.insert("", "end", values=(
                     category["id"],
                     category["name"],
                     gst_text
-                ))
+                ), tags=(row_tag,))
+
+            # Show/hide empty state for each tree
+            for tree, attr, msg in [
+                (self.income_tree, '_empty_label_income', "No categories defined"),
+                (self.expense_tree, '_empty_label_expense', "No categories defined"),
+                (self.balance_tree, '_empty_label_balance', "No categories defined"),
+            ]:
+                if not tree.get_children():
+                    if not hasattr(self, attr) or not getattr(self, attr):
+                        label = ttk.Label(
+                            tree.master,
+                            text=msg,
+                            font=("", 11),
+                            foreground="gray"
+                        )
+                        setattr(self, attr, label)
+                    getattr(self, attr).place(relx=0.5, rely=0.5, anchor="center")
+                else:
+                    if hasattr(self, attr) and getattr(self, attr):
+                        getattr(self, attr).place_forget()
 
         except Exception as e:
             logger.exception("Failed to load categories")

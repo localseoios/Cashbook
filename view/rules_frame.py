@@ -94,6 +94,10 @@ class RulesFrame(ttk.Frame):
         scrollbar_x.pack(side="bottom", fill="x")
         self.rules_tree.pack(fill="both", expand=True)
 
+        # Alternating row colors
+        self.rules_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.rules_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind selection event
         self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_selected)
 
@@ -228,7 +232,8 @@ class RulesFrame(ttk.Frame):
             rules = self.rules_engine.get_all_rules()
 
             # Add to treeview
-            for rule in rules:
+            for i, rule in enumerate(rules):
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.rules_tree.insert(
                     "", "end",
                     values=(
@@ -237,11 +242,26 @@ class RulesFrame(ttk.Frame):
                         rule["pattern"],
                         rule.get("category_name", "None"),
                         rule["priority"]
-                    )
+                    ),
+                    tags=(row_tag,)
                 )
 
             # Update status
             self.status_var.set(f"Loaded {len(rules)} rules")
+
+            # Show/hide empty state
+            if not self.rules_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.rules_tree.master,
+                        text="No rules defined",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
 
         except Exception as e:
             logger.exception("Failed to load rules")

@@ -121,6 +121,10 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.transaction_tree.column("description", width=350, anchor="w", stretch=True, minwidth=250)
         self.transaction_tree.column("amount", width=120, anchor="e", stretch=False, minwidth=100)
 
+        # Alternating row colors
+        self.transaction_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.transaction_tree.tag_configure("evenrow", background="#ffffff")
+
         self.transaction_tree.pack(side="left", fill="both", expand=True)
         tree_scroll.pack(side="right", fill="y")
 
@@ -292,7 +296,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 "  " + rep.get('description', ''),  # Left-pad description for left alignment
                 amount_str
             ),
-            tags=("representative",)
+            tags=("evenrow", "representative",)
         )
         self.current_group_transactions.append({
             'item_id': item_id,
@@ -301,7 +305,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         })
 
         # Add similar transactions
-        for t in group.similar_transactions:
+        for si, t in enumerate(group.similar_transactions):
             transaction_type = self._determine_transaction_type(t)
             # Format amount with padding for right-alignment
             try:
@@ -310,6 +314,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 amount = 0.0
             amount_str = f"${amount:,.2f}".rjust(12)  # Right-pad to 12 characters
 
+            row_tag = "evenrow" if (si + 1) % 2 == 0 else "oddrow"
             item_id = self.transaction_tree.insert(
                 "",
                 "end",
@@ -318,7 +323,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     transaction_type,
                     "  " + t.get('description', ''),  # Left-pad description for left alignment
                     amount_str
-                )
+                ),
+                tags=(row_tag,)
             )
             self.current_group_transactions.append({
                 'item_id': item_id,
@@ -328,6 +334,20 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         # Highlight representative
         self.transaction_tree.tag_configure("representative", background="#e8f5e9")
+
+        # Show/hide empty state
+        if not self.transaction_tree.get_children():
+            if not hasattr(self, '_empty_label') or not self._empty_label:
+                self._empty_label = ttk.Label(
+                    self.transaction_tree.master,
+                    text="No suggestions",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label') and self._empty_label:
+                self._empty_label.place_forget()
 
         # Update stats
         total_transactions = len(self.current_group_transactions)

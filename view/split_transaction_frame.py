@@ -175,6 +175,10 @@ class SplitTransactionFrame(ttk.Frame):
         self.splits_tree.column("lines", width=60, stretch=False)
         self.splits_tree.column("created_date", width=100, stretch=False)
 
+        # Alternating row colors
+        self.splits_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.splits_tree.tag_configure("evenrow", background="#ffffff")
+
         self.splits_tree.grid(row=0, column=0, sticky="nsew")
 
         # Scrollbars
@@ -261,7 +265,7 @@ class SplitTransactionFrame(ttk.Frame):
 
             # Populate treeview
             total_amount = 0
-            for split in self.current_splits:
+            for i, split in enumerate(self.current_splits):
                 total_amount += split['total_amount']
 
                 # Format created date
@@ -273,6 +277,7 @@ class SplitTransactionFrame(ttk.Frame):
                     except Exception:
                         pass
 
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.splits_tree.insert("", "end", values=(
                     split['id'],
                     split['date'],
@@ -282,7 +287,7 @@ class SplitTransactionFrame(ttk.Frame):
                     split['type'].title(),
                     split.get('line_count', 0),
                     created_date
-                ))
+                ), tags=(row_tag,))
 
             # Update status and summary
             self.status_var.set(f"Loaded {len(self.current_splits)} split transactions")
@@ -686,6 +691,10 @@ class SplitTransactionFrame(ttk.Frame):
             h_scrollbar = ttk.Scrollbar(table_frame, orient="horizontal", command=split_tree.xview)
             split_tree.configure(yscrollcommand=v_scrollbar.set, xscrollcommand=h_scrollbar.set)
 
+            # Alternating row colors
+            split_tree.tag_configure("oddrow", background="#f9f9f9")
+            split_tree.tag_configure("evenrow", background="#ffffff")
+
             # Pack table and scrollbars
             split_tree.pack(side="left", fill="both", expand=True)
             v_scrollbar.pack(side="right", fill="y")
@@ -705,7 +714,7 @@ class SplitTransactionFrame(ttk.Frame):
             # Get all split transactions
             splits = self.split_transaction_model.get_all_split_transactions()
 
-            for split in splits:
+            for i, split in enumerate(splits):
                 # Get split lines to extract categories
                 lines = split.get('lines', [])
                 categories_list = []
@@ -731,6 +740,7 @@ class SplitTransactionFrame(ttk.Frame):
                     status = "Linked"
 
                 # Insert into tree
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 tree.insert("", "end", values=(
                     split['id'],
                     split['date'],
@@ -742,7 +752,7 @@ class SplitTransactionFrame(ttk.Frame):
                     categories_str[:40] + "..." if len(categories_str) > 40 else categories_str,
                     created_date,
                     status
-                ))
+                ), tags=(row_tag,))
 
         except Exception as e:
             logger.error(f"Error loading split transactions: {e}")

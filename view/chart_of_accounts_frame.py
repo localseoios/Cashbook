@@ -121,6 +121,10 @@ class ChartOfAccountsFrame(ResponsiveFrame):
         scrollbar_y.pack(side="right", fill="y")
         scrollbar_x.pack(side="bottom", fill="x")
 
+        # Alternating row colors
+        self.chart_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.chart_tree.tag_configure("evenrow", background="#ffffff")
+
         # Status bar
         self.status_var = tk.StringVar(value="Ready")
         status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
@@ -152,6 +156,7 @@ class ChartOfAccountsFrame(ResponsiveFrame):
                 classifications[classification].append(account)
 
             # Insert accounts by classification
+            row_counter = 0
             for classification in ['Asset', 'Liability', 'Equity', 'Revenue', 'Expense']:
                 if classification in classifications:
                     # Create classification header
@@ -178,6 +183,9 @@ class ChartOfAccountsFrame(ResponsiveFrame):
                                     parent = item_data
                                     break
 
+                        row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
+                        row_counter += 1
+
                         item = self.chart_tree.insert(
                             parent, "end",
                             text=account['account_name'],
@@ -188,11 +196,26 @@ class ChartOfAccountsFrame(ResponsiveFrame):
                                 account['account_type'],
                                 f"${balance:.2f}",
                                 status
-                            )
+                            ),
+                            tags=(row_tag,)
                         )
                         parent_items[f"{account['id']}_{account_number}"] = item
 
             self.status_var.set(f"Loaded {len(chart_accounts)} accounts")
+
+            # Show/hide empty state
+            if not self.chart_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.chart_tree.master,
+                        text="No accounts found",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
 
         except Exception as e:
             logger.exception("Failed to load chart of accounts")

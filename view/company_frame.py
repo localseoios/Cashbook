@@ -1664,6 +1664,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Re-enable tree display (headings only, no tree lines)
             self.tree.configure(show="headings")
 
+            # Show/hide empty state
+            if not self.tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.tree.master,
+                        text="No transactions to display",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
     def configure_tree_styling(self):
         """Configure tree styling for better performance"""
         # Configure row colors for different transaction types and states

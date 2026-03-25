@@ -451,6 +451,10 @@ class ImportFrame(ResponsiveFrame):
         self.preview_tree.configure(yscrollcommand=v_scrollbar.set,
                                     xscrollcommand=h_scrollbar.set)
 
+        # Alternating row colors
+        self.preview_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.preview_tree.tag_configure("evenrow", background="#ffffff")
+
         # Pack widgets
         v_scrollbar.pack(side="right", fill="y")
         h_scrollbar.pack(side="bottom", fill="x")
@@ -1074,10 +1078,11 @@ class ImportFrame(ResponsiveFrame):
             for i, row_data in enumerate(preview_rows):
                 try:
                     # Determine row styling based on transaction type
+                    row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                     if len(row_data) > 3 and row_data[3] == "Income":  # type column
-                        tags = ("income_row",)
+                        tags = (row_tag, "income_row",)
                     else:
-                        tags = ("expense_row",)
+                        tags = (row_tag, "expense_row",)
 
                     item_id = self.preview_tree.insert("", "end", values=row_data, tags=tags)
                 except Exception as e:
@@ -1094,6 +1099,21 @@ class ImportFrame(ResponsiveFrame):
             )
 
             log.info(f"Preview updated: {len(preview_rows)} transactions displayed")
+
+            # Show/hide empty state
+            if not self.preview_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.preview_tree.master,
+                        text="No data to preview",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
             return len(preview_rows) > 0
 
         except Exception as e:
@@ -2308,19 +2328,24 @@ class ImportFrame(ResponsiveFrame):
         account_tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
+        # Alternating row colors
+        account_tree.tag_configure("oddrow", background="#f9f9f9")
+        account_tree.tag_configure("evenrow", background="#ffffff")
+
         # Populate accounts
         # Store account ID mapping
         account_id_map = {}
-        for account in accounts:
+        for i, account in enumerate(accounts):
             balance = account.get('current_balance', account.get('balance', 0.0))
             balance_str = f"${balance:,.2f}" if balance else "$0.00"
 
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             item = account_tree.insert("", "end", values=(
                 account['name'],
                 account['type'],
                 account.get('currency', 'USD'),
                 balance_str
-            ))
+            ), tags=(row_tag,))
             # Store account ID in a mapping dictionary
             account_id_map[item] = account['id']
 
@@ -2518,6 +2543,10 @@ class DuplicateReviewDialog:
         y_scrollbar.grid(row=0, column=1, sticky="ns")
         x_scrollbar.grid(row=1, column=0, sticky="ew")
 
+        # Alternating row colors
+        self.tree.tag_configure("oddrow", background="#f9f9f9")
+        self.tree.tag_configure("evenrow", background="#ffffff")
+
         # Tags for styling
         self.tree.tag_configure("selected", background="#e6ffe6")
         self.tree.tag_configure("exact", background="#fff5f5")
@@ -2603,12 +2632,13 @@ class DuplicateReviewDialog:
 
             # Determine tag
             tag = dup['type']
+            row_tag = "evenrow" if idx % 2 == 0 else "oddrow"
 
             # Insert row
             item_id = self.tree.insert("", "end", values=(
                 select_str, date_str, description, amount_str,
                 trans_type, reason, existing_info
-            ), tags=(tag,))
+            ), tags=(row_tag, tag,))
 
             # Store mapping
             dup['item_id'] = item_id

@@ -116,6 +116,10 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         )
         inner_frame.pack(fill="both", expand=True)
 
+        # Alternating row colors
+        self.journal_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.journal_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind double-click to view details
         self.journal_tree.bind("<Double-1>", self.view_journal_entry_details)
 
@@ -259,7 +263,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
             )
 
             # Add entries to treeview
-            for entry in entries:
+            for i, entry in enumerate(entries):
                 # Show entry status (Draft, Posted, Reversed)
                 entry_status = entry.get('status', 'posted')
                 if entry_status == 'draft':
@@ -277,6 +281,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                     status_display += " ⚠"
                     tag = "unbalanced"
 
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.journal_tree.insert(
                     "", "end",
                     values=(
@@ -289,7 +294,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                         status_display,
                         entry['created_by'] or ""
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag,)
                 )
 
             # Configure row colors for different statuses
@@ -299,6 +304,20 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
             self.journal_tree.tag_configure("unbalanced", background="#ffe6e6")
 
             self.status_var.set(f"Loaded {len(entries)} journal entries")
+
+            # Show/hide empty state
+            if not self.journal_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.journal_tree.master,
+                        text="No journal entries",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
 
         except Exception as e:
             logger.exception("Failed to load journal entries")
@@ -396,11 +415,16 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         lines_tree.column("debit", width=100, anchor="e")
         lines_tree.column("credit", width=100, anchor="e")
 
+        # Alternating row colors
+        lines_tree.tag_configure("oddrow", background="#f9f9f9")
+        lines_tree.tag_configure("evenrow", background="#ffffff")
+
         # Add lines to treeview
-        for line in entry['lines']:
+        for i, line in enumerate(entry['lines']):
             debit_str = f"${line['debit_amount']:.2f}" if line['debit_amount'] > 0 else ""
             credit_str = f"${line['credit_amount']:.2f}" if line['credit_amount'] > 0 else ""
-            
+
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             lines_tree.insert(
                 "", "end",
                 values=(
@@ -409,7 +433,8 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                     line['description'] or "",
                     debit_str,
                     credit_str
-                )
+                ),
+                tags=(row_tag,)
             )
 
         lines_tree.pack(fill="both", expand=True)

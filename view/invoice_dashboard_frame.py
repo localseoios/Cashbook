@@ -214,6 +214,10 @@ class InvoiceDashboardFrame(DashboardBase):
         scrollbar_x.pack(side="bottom", fill="x")
         treeview.pack(fill="both", expand=True)
 
+        # Alternating row colors
+        treeview.tag_configure("oddrow", background="#f9f9f9")
+        treeview.tag_configure("evenrow", background="#ffffff")
+
         # Store treeview reference
         setattr(self, f"invoice_tree_{status}", treeview)
 
@@ -344,15 +348,35 @@ class InvoiceDashboardFrame(DashboardBase):
             for item in treeview.get_children():
                 treeview.delete(item)
 
-        # Show message if no invoices found
-        if not invoices:
+        # Show/hide empty state labels for all invoice treeviews
+        def _update_invoice_empty_states():
             for status in ["all", Invoice.STATUS_DRAFT, Invoice.STATUS_SENT, Invoice.STATUS_OVERDUE]:
                 treeview = getattr(self, f"invoice_tree_{status}")
-                treeview.insert("", "end", values=("", "No invoices found", "", "", "", "", ""))
+                attr = f'_empty_label_{status}'
+                if not treeview.get_children():
+                    if not hasattr(self, attr) or not getattr(self, attr):
+                        label = ttk.Label(
+                            treeview.master,
+                            text="No invoices found",
+                            font=("", 11),
+                            foreground="gray"
+                        )
+                        setattr(self, attr, label)
+                    getattr(self, attr).place(relx=0.5, rely=0.5, anchor="center")
+                else:
+                    if hasattr(self, attr) and getattr(self, attr):
+                        getattr(self, attr).place_forget()
+
+        # Show message if no invoices found
+        if not invoices:
+            _update_invoice_empty_states()
             self._update_tab_counts()
             return
 
         # Add invoices to appropriate treeviews
+        # Track row counters per treeview for alternating colors
+        row_counters = {"all": 0, Invoice.STATUS_DRAFT: 0, Invoice.STATUS_SENT: 0, Invoice.STATUS_OVERDUE: 0}
+
         for invoice in invoices:
             # Format values
             client_name = invoice.get("client_name", "")
@@ -409,18 +433,24 @@ class InvoiceDashboardFrame(DashboardBase):
             )
 
             # Add to all invoices treeview
-            item_id = self.invoice_tree_all.insert("", "end", values=values)
+            all_row_tag = "evenrow" if row_counters["all"] % 2 == 0 else "oddrow"
+            row_counters["all"] += 1
+            item_id = self.invoice_tree_all.insert("", "end", values=values, tags=(all_row_tag,))
 
             # Set tag for overdue invoices
             if invoice["status"] == Invoice.STATUS_OVERDUE:
                 self.invoice_tree_all.tag_configure("overdue", foreground="red")
-                self.invoice_tree_all.item(item_id, tags=("overdue",))
+                self.invoice_tree_all.item(item_id, tags=(all_row_tag, "overdue"))
 
             # Add to status-specific treeview if applicable
             if invoice["status"] == Invoice.STATUS_DRAFT:
-                self.invoice_tree_draft.insert("", "end", values=values)
+                draft_row_tag = "evenrow" if row_counters[Invoice.STATUS_DRAFT] % 2 == 0 else "oddrow"
+                row_counters[Invoice.STATUS_DRAFT] += 1
+                self.invoice_tree_draft.insert("", "end", values=values, tags=(draft_row_tag,))
             elif invoice["status"] == Invoice.STATUS_SENT:
-                item_id = self.invoice_tree_sent.insert("", "end", values=values)
+                sent_row_tag = "evenrow" if row_counters[Invoice.STATUS_SENT] % 2 == 0 else "oddrow"
+                row_counters[Invoice.STATUS_SENT] += 1
+                item_id = self.invoice_tree_sent.insert("", "end", values=values, tags=(sent_row_tag,))
 
                 # Check if due date is approaching (within 7 days)
                 try:
@@ -430,16 +460,19 @@ class InvoiceDashboardFrame(DashboardBase):
 
                     if 0 < days_until_due <= 7:
                         self.invoice_tree_sent.tag_configure("approaching", foreground="orange")
-                        self.invoice_tree_sent.item(item_id, tags=("approaching",))
+                        self.invoice_tree_sent.item(item_id, tags=(sent_row_tag, "approaching"))
                 except Exception:
                     pass
 
             elif invoice["status"] == Invoice.STATUS_OVERDUE:
-                item_id = self.invoice_tree_overdue.insert("", "end", values=values)
+                overdue_row_tag = "evenrow" if row_counters[Invoice.STATUS_OVERDUE] % 2 == 0 else "oddrow"
+                row_counters[Invoice.STATUS_OVERDUE] += 1
+                item_id = self.invoice_tree_overdue.insert("", "end", values=values, tags=(overdue_row_tag,))
                 self.invoice_tree_overdue.tag_configure("overdue", foreground="red")
-                self.invoice_tree_overdue.item(item_id, tags=("overdue",))
+                self.invoice_tree_overdue.item(item_id, tags=(overdue_row_tag, "overdue"))
 
         self._update_tab_counts()
+        _update_invoice_empty_states()
 
     def _update_tab_counts(self):
         """Update tab labels with item counts"""

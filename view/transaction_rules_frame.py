@@ -116,7 +116,11 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
         
         self.rules_tree.pack(side="left", fill="both", expand=True)
         v_scrollbar.pack(side="right", fill="y")
-        
+
+        # Alternating row colors
+        self.rules_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.rules_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind selection and double-click
         self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_select)
         self.rules_tree.bind("<Double-1>", self.toggle_rule_status)
@@ -249,7 +253,7 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             # Calculate effectiveness for ALL rules in a single pass
             usage_counts = self._calculate_all_rule_effectiveness(rules)
 
-            for rule in rules:
+            for i, rule in enumerate(rules):
                 # Get category name
                 category_name = "Unknown"
                 if rule['category_id']:
@@ -267,7 +271,8 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                 status = "Active" if rule.get('is_active', 1) else "Inactive"
 
                 # Color coding for different rule types
-                tags = [str(rule['id'])]
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
+                tags = [str(rule['id']), row_tag]
                 if rule['name'].startswith('Auto:'):
                     tags.append('auto_rule')
                 else:
@@ -283,9 +288,23 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                     effectiveness
                 ), tags=tuple(tags))
 
-            # Configure tags for visual distinction
+            # Configure tags for visual distinction (after row colors so they override)
             self.rules_tree.tag_configure('auto_rule', background='#e8f5e8')
             self.rules_tree.tag_configure('manual_rule', background='#f0f8ff')
+
+            # Show/hide empty state
+            if not self.rules_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.rules_tree.master,
+                        text="No transaction rules",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
 
         except Exception as e:
             logger.exception("Failed to load rules")

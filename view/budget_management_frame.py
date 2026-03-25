@@ -163,6 +163,10 @@ class BudgetManagementFrame(ttk.Frame):
         self.budget_tree.pack(side="left", fill="both", expand=True)
         budget_scrollbar.pack(side="right", fill="y")
 
+        # Alternating row colors
+        self.budget_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.budget_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind double-click to edit
         self.budget_tree.bind("<Double-1>", lambda e: self.edit_budget_entry())
 
@@ -214,6 +218,10 @@ class BudgetManagementFrame(ttk.Frame):
         self.comparison_tree.pack(side="left", fill="both", expand=True)
         comp_scrollbar.pack(side="right", fill="y")
 
+        # Alternating row colors
+        self.comparison_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.comparison_tree.tag_configure("evenrow", background="#ffffff")
+
     def create_summary_widgets(self):
         """Create widgets for budget summary"""
         self.summary_text = tk.Text(self.summary_frame, wrap=tk.WORD, font=("Consolas", 10))
@@ -236,7 +244,8 @@ class BudgetManagementFrame(ttk.Frame):
             # Load budget entries
             budget_entries = self.budget_model.get_budget_by_period(year, period)
             
-            for entry in budget_entries:
+            for i, entry in enumerate(budget_entries):
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.budget_tree.insert(
                     "", "end",
                     values=(
@@ -245,14 +254,28 @@ class BudgetManagementFrame(ttk.Frame):
                         f"${entry['budgeted_amount']:,.2f}",
                         entry['description'] or ""
                     ),
-                    tags=(str(entry['id']),)
+                    tags=(str(entry['id']), row_tag)
                 )
             
             # Update summary
             self.update_summary()
-            
+
             self.status_var.set(f"Loaded {len(budget_entries)} budget entries for {period} {year}")
-            
+
+            # Show/hide empty state
+            if not self.budget_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.budget_tree.master,
+                        text="No budget entries",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
         except Exception as e:
             logger.exception("Failed to load budget data")
 
@@ -370,9 +393,10 @@ class BudgetManagementFrame(ttk.Frame):
             # Get comparison data
             comparison_data = self.budget_model.get_budget_vs_actual_data(year, period, start_date, end_date)
             
-            for item in comparison_data:
+            for i, item in enumerate(comparison_data):
                 variance_color = "red" if item['variance'] < 0 else "green"
-                
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
+
                 self.comparison_tree.insert(
                     "", "end",
                     values=(
@@ -382,10 +406,10 @@ class BudgetManagementFrame(ttk.Frame):
                         f"${item['variance']:,.2f}",
                         f"{item['variance_percentage']:,.1f}%"
                     ),
-                    tags=(variance_color,)
+                    tags=(row_tag, variance_color)
                 )
-            
-            # Configure colors
+
+            # Configure colors (after row colors so they override background)
             self.comparison_tree.tag_configure("red", foreground="red")
             self.comparison_tree.tag_configure("green", foreground="green")
             

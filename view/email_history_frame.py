@@ -112,6 +112,10 @@ class EmailHistoryFrame(ttk.Frame):
         self.history_tree.column("status", width=80, stretch=False)
         self.history_tree.column("sent_at", width=150, stretch=False)
 
+        # Alternating row colors
+        self.history_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.history_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind double-click to view details
         self.history_tree.bind("<Double-1>", self.view_email_details)
 
@@ -148,6 +152,7 @@ class EmailHistoryFrame(ttk.Frame):
             invoice_mapping[inv['id']] = inv['invoice_number']
 
         # Add history to treeview
+        row_counter = 0
         for email in history:
             # Apply filters
             if hasattr(self, 'invoice_var') and self.invoice_var.get() != "All Invoices":
@@ -171,6 +176,8 @@ class EmailHistoryFrame(ttk.Frame):
             invoice_number = invoice_mapping.get(email['invoice_id'], f"ID: {email['invoice_id']}")
 
             # Add to treeview
+            row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
+            row_counter += 1
             self.history_tree.insert("", "end", values=(
                 email['id'],
                 invoice_number,
@@ -178,7 +185,21 @@ class EmailHistoryFrame(ttk.Frame):
                 email['subject'],
                 email['status'],
                 sent_at
-            ))
+            ), tags=(row_tag,))
+
+        # Show/hide empty state
+        if not self.history_tree.get_children():
+            if not hasattr(self, '_empty_label') or not self._empty_label:
+                self._empty_label = ttk.Label(
+                    self.history_tree.master,
+                    text="No email history",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label') and self._empty_label:
+                self._empty_label.place_forget()
 
     def filter_history(self, event=None):
         """Filter email history based on selected filters"""

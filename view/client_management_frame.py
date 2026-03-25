@@ -85,7 +85,11 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
             },
         )
         tree_frame.pack(fill="both", expand=True)
-        
+
+        # Alternating row colors
+        self.client_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.client_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind events
         self.client_tree.bind("<Double-1>", self.on_client_double_click)
         self.client_tree.bind("<Return>", self.on_client_double_click)
@@ -110,7 +114,8 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
         clients = self.client_model.get_all_clients()
         
         # Add clients to treeview
-        for client in clients:
+        for i, client in enumerate(clients):
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             self.client_tree.insert(
                 "",
                 "end",
@@ -120,27 +125,29 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
                     client.get("company_name", ""),
                     client.get("email", ""),
                     client.get("phone", "")
-                )
+                ),
+                tags=(row_tag,)
             )
-    
+
     def search_clients(self):
         """Search clients based on search term"""
         search_term = self.search_var.get()
-        
+
         # If search term is empty, load all clients
         if not search_term:
             self.load_clients()
             return
-        
+
         # Clear existing items
         for item in self.client_tree.get_children():
             self.client_tree.delete(item)
-        
+
         # Search clients
         clients = self.client_model.search_clients(search_term)
-        
+
         # Add clients to treeview
-        for client in clients:
+        for i, client in enumerate(clients):
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             self.client_tree.insert(
                 "",
                 "end",
@@ -150,7 +157,8 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
                     client.get("company_name", ""),
                     client.get("email", ""),
                     client.get("phone", "")
-                )
+                ),
+                tags=(row_tag,)
             )
     
     def add_client(self):

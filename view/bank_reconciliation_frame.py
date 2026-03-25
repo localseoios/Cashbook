@@ -626,7 +626,13 @@ class BankReconciliationFrame(ttk.Frame):
         )
         self.book_summary.grid(row=2, column=0, sticky="w", pady=(5, 0))
 
-        # Configure tag colors
+        # Alternating row colors
+        self.bank_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.bank_tree.tag_configure("evenrow", background="#ffffff")
+        self.book_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.book_tree.tag_configure("evenrow", background="#ffffff")
+
+        # Configure tag colors (after row colors so foreground overrides)
         self.bank_tree.tag_configure("matched", foreground=self.COLORS['matched'])
         self.bank_tree.tag_configure("unmatched", foreground=self.COLORS['exception'])
         self.bank_tree.tag_configure("pending", foreground=self.COLORS['pending'])
@@ -831,6 +837,10 @@ class BankReconciliationFrame(ttk.Frame):
         adj_scroll.grid(row=0, column=1, sticky="ns")
         self.adj_tree.configure(yscrollcommand=adj_scroll.set)
 
+        # Alternating row colors
+        self.adj_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.adj_tree.tag_configure("evenrow", background="#ffffff")
+
         # Total and delete button
         adj_footer = ttk.Frame(list_frame)
         adj_footer.grid(row=1, column=0, sticky="ew", pady=(10, 0))
@@ -952,6 +962,10 @@ class BankReconciliationFrame(ttk.Frame):
         )
         self.outstanding_summary.pack(side="left")
 
+        # Alternating row colors
+        self.outstanding_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.outstanding_tree.tag_configure("evenrow", background="#ffffff")
+
         # Color code by age
         self.outstanding_tree.tag_configure("current", foreground="black")
         self.outstanding_tree.tag_configure("aged30", foreground=self.COLORS['pending'])
@@ -1032,6 +1046,10 @@ class BankReconciliationFrame(ttk.Frame):
         )
         history_scroll.grid(row=0, column=1, sticky="ns")
         self.history_tree.configure(yscrollcommand=history_scroll.set)
+
+        # Alternating row colors
+        self.history_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.history_tree.tag_configure("evenrow", background="#ffffff")
 
         # Status colors
         self.history_tree.tag_configure(
@@ -1339,9 +1357,10 @@ class BankReconciliationFrame(ttk.Frame):
 
         self.bank_transactions = transactions
 
-        for trans in transactions:
+        for i, trans in enumerate(transactions):
             status = "●" if trans.get('match_status') == 'matched' else "○"
             tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
             self.bank_tree.insert(
                 "", "end",
@@ -1352,8 +1371,22 @@ class BankReconciliationFrame(ttk.Frame):
                     trans['description'][:40],
                     f"${trans['amount']:,.2f}"
                 ),
-                tags=(tag,)
+                tags=(row_tag, tag)
             )
+
+        # Show/hide empty state
+        if not self.bank_tree.get_children():
+            if not hasattr(self, '_empty_label_bank') or not self._empty_label_bank:
+                self._empty_label_bank = ttk.Label(
+                    self.bank_tree.master,
+                    text="No transactions to reconcile",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_bank.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_bank') and self._empty_label_bank:
+                self._empty_label_bank.place_forget()
 
     def _update_book_transactions(self, transactions):
         """Update book transactions treeview"""
@@ -1362,10 +1395,11 @@ class BankReconciliationFrame(ttk.Frame):
 
         self.book_transactions = transactions
 
-        for trans in transactions:
+        for i, trans in enumerate(transactions):
             status_code = trans.get('clearance_status', 'outstanding')
             status = "●" if status_code == 'cleared' else "○"
             tag = "cleared" if status_code == 'cleared' else "outstanding"
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
             trans_type = "Income" if trans['type'] == 'income' else "Expense"
 
@@ -1379,8 +1413,22 @@ class BankReconciliationFrame(ttk.Frame):
                     f"${trans['amount']:,.2f}",
                     trans_type
                 ),
-                tags=(tag,)
+                tags=(row_tag, tag)
             )
+
+        # Show/hide empty state
+        if not self.book_tree.get_children():
+            if not hasattr(self, '_empty_label_book') or not self._empty_label_book:
+                self._empty_label_book = ttk.Label(
+                    self.book_tree.master,
+                    text="No transactions to reconcile",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_book.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_book') and self._empty_label_book:
+                self._empty_label_book.place_forget()
 
     def _filter_bank_transactions(self, *args):
         """Filter bank transactions by search term"""
@@ -1389,6 +1437,7 @@ class BankReconciliationFrame(ttk.Frame):
         for item in self.bank_tree.get_children():
             self.bank_tree.delete(item)
 
+        row_counter = 0
         for trans in self.bank_transactions:
             if (search in trans['description'].lower() or
                 search in str(trans['amount']) or
@@ -1396,6 +1445,8 @@ class BankReconciliationFrame(ttk.Frame):
 
                 status = "●" if trans.get('match_status') == 'matched' else "○"
                 tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
+                row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
+                row_counter += 1
 
                 self.bank_tree.insert(
                     "", "end",
@@ -1406,8 +1457,22 @@ class BankReconciliationFrame(ttk.Frame):
                         trans['description'][:40],
                         f"${trans['amount']:,.2f}"
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag)
                 )
+
+        # Show/hide empty state
+        if not self.bank_tree.get_children():
+            if not hasattr(self, '_empty_label_bank') or not self._empty_label_bank:
+                self._empty_label_bank = ttk.Label(
+                    self.bank_tree.master,
+                    text="No transactions to reconcile",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_bank.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_bank') and self._empty_label_bank:
+                self._empty_label_bank.place_forget()
 
     def _filter_book_transactions(self, *args):
         """Filter book transactions by search term"""
@@ -1416,6 +1481,7 @@ class BankReconciliationFrame(ttk.Frame):
         for item in self.book_tree.get_children():
             self.book_tree.delete(item)
 
+        row_counter = 0
         for trans in self.book_transactions:
             if (search in trans['description'].lower() or
                 search in str(trans['amount']) or
@@ -1424,6 +1490,8 @@ class BankReconciliationFrame(ttk.Frame):
                 status_code = trans.get('clearance_status', 'outstanding')
                 status = "●" if status_code == 'cleared' else "○"
                 tag = "cleared" if status_code == 'cleared' else "outstanding"
+                row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
+                row_counter += 1
 
                 trans_type = "Income" if trans['type'] == 'income' else "Expense"
 
@@ -1437,8 +1505,22 @@ class BankReconciliationFrame(ttk.Frame):
                         f"${trans['amount']:,.2f}",
                         trans_type
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag)
                 )
+
+        # Show/hide empty state
+        if not self.book_tree.get_children():
+            if not hasattr(self, '_empty_label_book') or not self._empty_label_book:
+                self._empty_label_book = ttk.Label(
+                    self.book_tree.master,
+                    text="No transactions to reconcile",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_book.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_book') and self._empty_label_book:
+                self._empty_label_book.place_forget()
 
     # ==================== MATCHING OPERATIONS ====================
 
@@ -1779,7 +1861,8 @@ class BankReconciliationFrame(ttk.Frame):
             )
 
             total = 0
-            for adj in adjustments:
+            for i, adj in enumerate(adjustments):
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.adj_tree.insert(
                     "", "end",
                     iid=str(adj['id']),
@@ -1788,7 +1871,8 @@ class BankReconciliationFrame(ttk.Frame):
                         adj['description'],
                         f"${adj['amount']:,.2f}",
                         adj['date']
-                    )
+                    ),
+                    tags=(row_tag,)
                 )
                 total += adj['amount']
 
@@ -1849,7 +1933,7 @@ class BankReconciliationFrame(ttk.Frame):
             check_total = 0
             deposit_total = 0
 
-            for item in items:
+            for i, item in enumerate(items):
                 days = item['days_outstanding']
                 if days <= 30:
                     tag = "current"
@@ -1861,6 +1945,7 @@ class BankReconciliationFrame(ttk.Frame):
                     tag = "aged90"
 
                 item_type = item['item_type']
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
                 self.outstanding_tree.insert(
                     "", "end",
@@ -1873,7 +1958,7 @@ class BankReconciliationFrame(ttk.Frame):
                         f"{days} days",
                         item.get('reference', '')
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag)
                 )
 
                 if item['type'] == 'expense':
@@ -2040,9 +2125,10 @@ AGING ANALYSIS
 
             sessions = self.reconciliation_session.get_all_reconciliation_sessions()
 
-            for session in sessions:
+            for i, session in enumerate(sessions):
                 status = session['status']
                 tag = status if status in ('completed', 'locked', 'pending', 'cancelled') else 'pending'
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
                 self.history_tree.insert(
                     "", "end",
@@ -2056,7 +2142,7 @@ AGING ANALYSIS
                         session['created_date'][:16] if session['created_date'] else '',
                         session.get('completed_date', '')[:16] if session.get('completed_date') else ''
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag)
                 )
 
         except Exception as e:
