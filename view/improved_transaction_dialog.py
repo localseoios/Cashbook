@@ -604,8 +604,28 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             except ValueError:
                 pass
 
+    def _has_unsaved_changes(self):
+        """Check if form has been modified from initial state"""
+        if self.mode == "add":
+            if self.amount_var.get().strip() and self.amount_var.get().strip() != "0":
+                return True
+            desc = self.description_text.get("1.0", "end-1c").strip()
+            if desc and desc != "Enter transaction description...":
+                return True
+            return False
+        return True
+
     def cancel(self):
-        """Cancel the dialog"""
+        """Cancel the dialog, prompting if unsaved changes exist"""
+        if self._has_unsaved_changes():
+            from tkinter import messagebox
+            result = messagebox.askyesno(
+                "Unsaved Changes",
+                "You have unsaved changes. Discard and close?",
+                parent=self.dialog
+            )
+            if not result:
+                return
         self.result = None
         self.parent.focus_set()
         self.dialog.destroy()
