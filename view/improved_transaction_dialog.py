@@ -10,6 +10,7 @@ from model.category import Category
 from model.account import Account
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from view.components.date_picker import DatePicker
+from utils.tooltip_utils import add_tooltip
 
 
 class ImprovedTransactionDialog(CategoryAutocompleteMixin):
@@ -143,6 +144,8 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         date_btn = ttk.Button(date_frame, text="...", width=3,
                               command=lambda: self._open_date_picker())
         date_btn.pack(side="left", padx=(2, 0))
+        add_tooltip(self.date_entry, "Transaction date (YYYY-MM-DD)")
+        add_tooltip(date_btn, "Open date picker")
 
         # Add date format hint
         ttk.Label(form_frame, text="(YYYY-MM-DD)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -158,6 +161,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         self.amount_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
         self.amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.amount_entry, "Amount"))
         self.amount_entry.bind("<FocusOut>", self._format_amount, add="+")
+        add_tooltip(self.amount_entry, "Transaction amount")
 
         # Add amount hint
         ttk.Label(form_frame, text="(Enter positive amount)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -178,6 +182,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         )
         type_combo.grid(row=row, column=1, sticky="w", pady=(0, 10))
         type_combo.bind('<<ComboboxSelected>>', lambda e: self._on_type_change())
+        add_tooltip(type_combo, "Select income, expense, or transfer")
         row += 1
 
         # Account selection
@@ -191,6 +196,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             width=30
         )
         self.account_combo.grid(row=row, column=1, sticky="ew", pady=(0, 10))
+        add_tooltip(self.account_combo, "Select the bank account")
         row += 1
 
         # Category selection with search capability
@@ -209,6 +215,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             font=("TkDefaultFont", 10)
         )
         self.category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
+        add_tooltip(self.category_combo, "Type to search categories")
 
         # Bind events for case-insensitive search
         self.category_combo.bind('<KeyRelease>', self._on_category_keyrelease)
@@ -239,6 +246,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
 
         self.description_text.grid(row=0, column=0, sticky="nsew")
         desc_scrollbar.grid(row=0, column=1, sticky="ns")
+        add_tooltip(self.description_text, "Transaction description or notes")
 
         # Add placeholder text for new transactions
         if self.mode == "add":
@@ -270,6 +278,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             variable=self.reconciled_var
         )
         reconciled_check.pack(side="left")
+        add_tooltip(reconciled_check, "Mark transaction as bank-reconciled")
 
         # Auto-categorization info
         if self.mode == "add":
@@ -302,6 +311,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             width=15
         )
         cancel_btn.pack(side="right", padx=(10, 0))
+        add_tooltip(cancel_btn, "Discard changes and close (Escape)")
 
         # Save button
         save_text = "Update Transaction" if self.mode == "edit" else "Add Transaction"
@@ -313,7 +323,8 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             width=20
         )
         self.save_btn.pack(side="right")
-    
+        add_tooltip(self.save_btn, "Save transaction (Ctrl+S)")
+
     def load_data(self):
         """Load categories and accounts"""
         try:

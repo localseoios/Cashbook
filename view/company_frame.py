@@ -907,11 +907,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         search_entry = ttk.Entry(self.search_frame, textvariable=self.search_var)
         search_entry.pack(side="left", padx=5, fill="x", expand=True)
+        add_tooltip(search_entry, "Search transactions (Ctrl+F)")
 
         self.quick_search_frame = ttk.Frame(self.search_frame)
         self.quick_search_frame.pack(side="left", padx=10)
 
         self.quick_search_buttons = []
+        quick_search_tooltips = {
+            "Today": "Show today's transactions",
+            "This Week": "Show this week's transactions",
+            "This Month": "Show this month's transactions",
+        }
         for text, command in [
             ("Today", lambda: self.quick_search("today")),
             ("This Week", lambda: self.quick_search("week")),
@@ -919,6 +925,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         ]:
             btn = ttk.Button(self.quick_search_frame, text=text, command=command)
             btn.pack(side="left", padx=3)
+            add_tooltip(btn, quick_search_tooltips[text])
             self.quick_search_buttons.append(btn)
 
         # Filter frame
@@ -952,9 +959,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                                      values=account_names, width=15, state="readonly")
         account_combo.current(0)
         account_combo.grid(row=0, column=1, padx=5)
+        add_tooltip(account_combo, "Filter by account")
 
-        ttk.Button(self.filter_frame, text="Apply", command=self.filter_transactions).pack(side="left", padx=10)
-        ttk.Button(self.filter_frame, text="Reset", command=self.reset_filters).pack(side="left", padx=5)
+        apply_btn = ttk.Button(self.filter_frame, text="Apply", command=self.filter_transactions)
+        apply_btn.pack(side="left", padx=10)
+        add_tooltip(apply_btn, "Apply date and account filters")
+        reset_btn = ttk.Button(self.filter_frame, text="Reset", command=self.reset_filters)
+        reset_btn.pack(side="left", padx=5)
+        add_tooltip(reset_btn, "Reset all filters")
 
     def _create_transaction_tree(self, parent):
         """Create transaction treeview with controls, context menu, and bindings."""

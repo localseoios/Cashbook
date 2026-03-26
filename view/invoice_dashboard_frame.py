@@ -24,6 +24,7 @@ from view.invoice_payment_frame import InvoicePaymentFrame
 from view.invoice_template_frame import InvoiceTemplateFrame
 from utils.responsive_utils import responsive_grid, responsive_pack
 from view.dashboard_base import DashboardBase
+from utils.tooltip_utils import add_tooltip
 
 
 class InvoiceDashboardFrame(DashboardBase):
@@ -65,10 +66,12 @@ class InvoiceDashboardFrame(DashboardBase):
         new_invoice_button = ttk.Button(action_frame, text="Create New Invoice",
                                         command=self.create_invoice, bootstyle=SUCCESS)
         new_invoice_button.pack(side="left", padx=(0, 10))
+        add_tooltip(new_invoice_button, "Create a new invoice")
 
         templates_button = ttk.Button(action_frame, text="Templates",
                                       command=self.manage_templates, bootstyle=INFO)
         templates_button.pack(side="left", padx=(0, 10))
+        add_tooltip(templates_button, "Manage invoice templates")
 
         # Email actions grouped in a menubutton
         email_mb = ttk.Menubutton(action_frame, text="Email ▾", bootstyle="info-outline")
@@ -78,6 +81,7 @@ class InvoiceDashboardFrame(DashboardBase):
         email_menu.add_command(label="Email History", command=self.open_email_history)
         email_mb["menu"] = email_menu
         email_mb.pack(side="left", padx=(0, 10))
+        add_tooltip(email_mb, "Email settings, templates, and history")
 
         # Row 2: Search and filters
         search_filter_frame = ttk.Frame(main_frame)
@@ -93,6 +97,7 @@ class InvoiceDashboardFrame(DashboardBase):
         search_button = ttk.Button(search_filter_frame, text="Search",
                                    command=self.search_invoices, bootstyle=INFO)
         search_button.pack(side="left", padx=(0, 15))
+        add_tooltip(search_button, "Search invoices by client or number")
 
         # Status filter
         ttk.Label(search_filter_frame, text="Status:").pack(side="left", padx=(0, 5))
@@ -124,10 +129,12 @@ class InvoiceDashboardFrame(DashboardBase):
         apply_filter_button = ttk.Button(search_filter_frame, text="Apply",
                                          command=self.load_invoices, bootstyle=INFO)
         apply_filter_button.pack(side="left", padx=(0, 5))
+        add_tooltip(apply_filter_button, "Apply status and date filters")
 
         reset_filter_button = ttk.Button(search_filter_frame, text="Reset",
                                          command=self.reset_filters, bootstyle=SECONDARY)
         reset_filter_button.pack(side="left")
+        add_tooltip(reset_filter_button, "Reset all filters")
 
         # Create notebook for different invoice views
         self.invoice_notebook = ttk.Notebook(main_frame)
@@ -1116,6 +1123,7 @@ class InvoiceDashboardFrame(DashboardBase):
             command=_close_payments
         )
         close_button.pack(side="right", padx=5)
+        add_tooltip(close_button, "Close payment history")
 
         record_button = ttk.Button(
             button_frame,
@@ -1123,6 +1131,7 @@ class InvoiceDashboardFrame(DashboardBase):
             command=lambda: [dialog.destroy(), self.open_payment_form(invoice['id'])],
             bootstyle=SUCCESS
         )
+        add_tooltip(record_button, "Record a new payment for this invoice")
 
         # Only show record button if there's a remaining balance
         if remaining > 0:

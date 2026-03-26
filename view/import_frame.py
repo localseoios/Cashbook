@@ -21,6 +21,7 @@ from utils.intelligent_qif_parser import IntelligentQIFParser
 from utils.optimized_import_manager import get_import_manager
 from utils.performance_logger import logger
 from utils.error_handling import CashbookError
+from utils.tooltip_utils import add_tooltip
 
 
 class GradientProgressBar(tk.Canvas):
@@ -291,6 +292,7 @@ class ImportFrame(ResponsiveFrame):
         close_button = ttk.Button(header_frame, text="Close",
                                   command=self.close_callback, bootstyle=DANGER, width=10)
         close_button.grid(row=0, column=2, sticky="e")
+        add_tooltip(close_button, "Close import view")
 
         # Content section with notebook for better organization
         self.notebook = ttk.Notebook(self)
@@ -325,16 +327,19 @@ class ImportFrame(ResponsiveFrame):
         self.back_button = ttk.Button(button_frame, text="← Back",
                                       command=self.previous_step, state="disabled")
         self.back_button.pack(side="left")
+        add_tooltip(self.back_button, "Go to previous step")
 
         # Next/Import button
         self.next_button = ttk.Button(button_frame, text="Select File",
                                       command=self.next_step, bootstyle="primary")
         self.next_button.pack(side="right")
+        add_tooltip(self.next_button, "Proceed to next step")
 
         # Cancel button
         cancel_button = ttk.Button(button_frame, text="Cancel",
                                    command=self.close_callback, bootstyle="secondary")
         cancel_button.pack(side="right", padx=(0, 10))
+        add_tooltip(cancel_button, "Cancel import and close")
 
     def create_file_selection_tab(self):
         """Create file selection tab with drag & drop"""
@@ -375,6 +380,7 @@ class ImportFrame(ResponsiveFrame):
                                 command=self.browse_file, bootstyle="primary",
                                 style="Large.TButton")
         browse_btn.pack()
+        add_tooltip(browse_btn, "Browse for CSV, QIF, or Excel files")
 
         # File info section
         self.file_info_frame = ttk.Frame(content_frame)
@@ -711,6 +717,7 @@ class ImportFrame(ResponsiveFrame):
         paste_btn = ttk.Button(paste_frame, text="Paste File Path",
                                command=self.paste_file_path, bootstyle="secondary")
         paste_btn.pack()
+        add_tooltip(paste_btn, "Paste a copied file path from clipboard")
 
         # Add instruction
         paste_label = ttk.Label(paste_frame,
@@ -2598,10 +2605,12 @@ class DuplicateReviewDialog:
         select_all_btn = ttk.Button(left_buttons, text="Select All",
                                     command=self._select_all, bootstyle="info-outline")
         select_all_btn.pack(side="left", padx=(0, 5))
+        add_tooltip(select_all_btn, "Select all transactions for import")
 
         deselect_all_btn = ttk.Button(left_buttons, text="Deselect All",
                                       command=self._deselect_all, bootstyle="secondary-outline")
         deselect_all_btn.pack(side="left", padx=(0, 5))
+        add_tooltip(deselect_all_btn, "Deselect all transactions")
 
         # Selection count label
         self.selection_label = ttk.Label(left_buttons, text="0 selected for import",
@@ -2615,10 +2624,12 @@ class DuplicateReviewDialog:
         skip_all_btn = ttk.Button(right_buttons, text="Skip All Duplicates",
                                   command=self._skip_all, bootstyle="warning")
         skip_all_btn.pack(side="left", padx=(0, 10))
+        add_tooltip(skip_all_btn, "Skip all detected duplicate transactions")
 
         import_btn = ttk.Button(right_buttons, text="Import Selected",
                                 command=self._import_selected, bootstyle="success")
         import_btn.pack(side="left")
+        add_tooltip(import_btn, "Import selected transactions")
 
     def _populate_treeview(self):
         """Populate the treeview with duplicate transactions"""

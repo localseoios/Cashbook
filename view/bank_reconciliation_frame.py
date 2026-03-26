@@ -33,6 +33,7 @@ from model.account import Account
 from model.bank_format_template import BankFormatTemplate
 from model.bank_reconciliation import BankReconciliationSession
 from utils.bank_reconciliation_manager import BankReconciliationManager
+from utils.tooltip_utils import add_tooltip
 
 
 class BankReconciliationFrame(ttk.Frame):
@@ -129,22 +130,26 @@ class BankReconciliationFrame(ttk.Frame):
         btn_frame = ttk.Frame(header)
         btn_frame.grid(row=0, column=2, sticky="e")
 
-        ttk.Button(
+        help_btn = ttk.Button(
             btn_frame,
             text="Help",
             command=self._show_help,
             bootstyle="info-outline",
             width=8
-        ).pack(side="left", padx=5)
+        )
+        help_btn.pack(side="left", padx=5)
+        add_tooltip(help_btn, "View reconciliation help (F1)")
 
         if self.close_callback:
-            ttk.Button(
+            close_btn = ttk.Button(
                 btn_frame,
                 text="Close",
                 command=self.close_callback,
                 bootstyle=DANGER,
                 width=8
-            ).pack(side="left")
+            )
+            close_btn.pack(side="left")
+            add_tooltip(close_btn, "Close reconciliation view")
 
     def _create_main_content(self):
         """Create main content with tabbed interface"""
@@ -333,13 +338,15 @@ class BankReconciliationFrame(ttk.Frame):
             state="readonly"
         ).grid(row=0, column=0, sticky="ew")
 
-        ttk.Button(
+        browse_btn = ttk.Button(
             file_frame,
             text="Browse...",
             command=self._browse_file,
             bootstyle="outline",
             width=10
-        ).grid(row=0, column=1, padx=(5, 0))
+        )
+        browse_btn.grid(row=0, column=1, padx=(5, 0))
+        add_tooltip(browse_btn, "Browse for bank statement file")
 
         # Action buttons
         btn_frame = ttk.Frame(self.start_frame)
@@ -353,14 +360,17 @@ class BankReconciliationFrame(ttk.Frame):
             width=20
         )
         self.start_btn.pack(side="left", padx=5)
+        add_tooltip(self.start_btn, "Begin reconciliation with selected account")
 
-        ttk.Button(
+        clear_form_btn = ttk.Button(
             btn_frame,
             text="Clear Form",
             command=self._clear_start_form,
             bootstyle="secondary-outline",
             width=12
-        ).pack(side="left", padx=5)
+        )
+        clear_form_btn.pack(side="left", padx=5)
+        add_tooltip(clear_form_btn, "Reset all form fields")
 
     def _create_workspace_tab(self):
         """Create the main reconciliation workspace"""
@@ -654,65 +664,79 @@ class BankReconciliationFrame(ttk.Frame):
         left_btns = ttk.Frame(toolbar)
         left_btns.pack(side="left")
 
-        ttk.Button(
+        auto_match_btn = ttk.Button(
             left_btns,
             text="Auto Match",
             command=self._auto_match,
             bootstyle=SUCCESS,
             width=12
-        ).pack(side="left", padx=(0, 5))
+        )
+        auto_match_btn.pack(side="left", padx=(0, 5))
+        add_tooltip(auto_match_btn, "Automatically match transactions (Ctrl+M)")
 
-        ttk.Button(
+        match_sel_btn = ttk.Button(
             left_btns,
             text="Match Selected",
             command=self._match_selected,
             bootstyle=PRIMARY,
             width=14
-        ).pack(side="left", padx=5)
+        )
+        match_sel_btn.pack(side="left", padx=5)
+        add_tooltip(match_sel_btn, "Match selected bank and book entries")
 
-        ttk.Button(
+        clear_sel_btn = ttk.Button(
             left_btns,
             text="Clear Selected",
             command=self._mark_cleared,
             bootstyle="info-outline",
             width=14
-        ).pack(side="left", padx=5)
+        )
+        clear_sel_btn.pack(side="left", padx=5)
+        add_tooltip(clear_sel_btn, "Mark selected items as cleared")
 
-        ttk.Button(
+        unmatch_btn = ttk.Button(
             left_btns,
             text="Unmatch",
             command=self._unmatch_selected,
             bootstyle="warning-outline",
             width=10
-        ).pack(side="left", padx=5)
+        )
+        unmatch_btn.pack(side="left", padx=5)
+        add_tooltip(unmatch_btn, "Unmatch selected paired transactions")
 
-        ttk.Button(
+        refresh_btn = ttk.Button(
             left_btns,
             text="Refresh",
             command=self._refresh_workspace,
             bootstyle="secondary-outline",
             width=10
-        ).pack(side="left", padx=5)
+        )
+        refresh_btn.pack(side="left", padx=5)
+        add_tooltip(refresh_btn, "Refresh transaction lists")
 
         # Right side actions
         right_btns = ttk.Frame(toolbar)
         right_btns.pack(side="right")
 
-        ttk.Button(
+        cancel_btn = ttk.Button(
             right_btns,
             text="Cancel",
             command=self._cancel_reconciliation,
             bootstyle=DANGER,
             width=10
-        ).pack(side="right", padx=(5, 0))
+        )
+        cancel_btn.pack(side="right", padx=(5, 0))
+        add_tooltip(cancel_btn, "Cancel current reconciliation")
 
-        ttk.Button(
+        complete_btn = ttk.Button(
             right_btns,
             text="Complete",
             command=self._complete_reconciliation,
             bootstyle=SUCCESS,
             width=12
-        ).pack(side="right", padx=5)
+        )
+        complete_btn.pack(side="right", padx=5)
+        add_tooltip(complete_btn, "Complete and save reconciliation")
 
     def _create_adjustments_tab(self):
         """Create the adjustments tab"""
@@ -794,13 +818,15 @@ class BankReconciliationFrame(ttk.Frame):
         ).grid(row=3, column=1, sticky="w", pady=5, padx=(10, 0))
 
         # Add button
-        ttk.Button(
+        add_adj_btn = ttk.Button(
             add_frame,
             text="Add Adjustment",
             command=self._add_adjustment,
             bootstyle=SUCCESS,
             width=15
-        ).grid(row=4, column=1, sticky="w", pady=(10, 0), padx=(10, 0))
+        )
+        add_adj_btn.grid(row=4, column=1, sticky="w", pady=(10, 0), padx=(10, 0))
+        add_tooltip(add_adj_btn, "Add a reconciliation adjustment entry")
 
         # Adjustments list
         list_frame = ttk.Labelframe(
@@ -852,13 +878,15 @@ class BankReconciliationFrame(ttk.Frame):
         )
         self.adj_total_label.pack(side="left")
 
-        ttk.Button(
+        del_adj_btn = ttk.Button(
             adj_footer,
             text="Delete Selected",
             command=self._delete_adjustment,
             bootstyle="danger-outline",
             width=15
-        ).pack(side="right")
+        )
+        del_adj_btn.pack(side="right")
+        add_tooltip(del_adj_btn, "Delete selected adjustment")
 
     def _create_outstanding_tab(self):
         """Create the outstanding items tab"""
@@ -896,21 +924,25 @@ class BankReconciliationFrame(ttk.Frame):
             command=self._load_outstanding_items
         ).pack(side="left", padx=10)
 
-        ttk.Button(
+        out_refresh_btn = ttk.Button(
             filter_frame,
             text="Refresh",
             command=self._load_outstanding_items,
             bootstyle="secondary-outline",
             width=10
-        ).pack(side="right")
+        )
+        out_refresh_btn.pack(side="right")
+        add_tooltip(out_refresh_btn, "Refresh outstanding items list")
 
-        ttk.Button(
+        print_report_btn = ttk.Button(
             filter_frame,
             text="Print Report",
             command=self._print_outstanding_report,
             bootstyle="info-outline",
             width=12
-        ).pack(side="right", padx=10)
+        )
+        print_report_btn.pack(side="right", padx=10)
+        add_tooltip(print_report_btn, "Print outstanding items report")
 
         # Outstanding items list
         list_frame = ttk.Labelframe(
@@ -981,29 +1013,35 @@ class BankReconciliationFrame(ttk.Frame):
         controls = ttk.Frame(self.history_frame)
         controls.grid(row=0, column=0, sticky="ew", pady=(0, 10))
 
-        ttk.Button(
+        hist_refresh_btn = ttk.Button(
             controls,
             text="Refresh",
             command=self._load_history,
             bootstyle="secondary-outline",
             width=10
-        ).pack(side="left")
+        )
+        hist_refresh_btn.pack(side="left")
+        add_tooltip(hist_refresh_btn, "Refresh reconciliation history")
 
-        ttk.Button(
+        view_report_btn = ttk.Button(
             controls,
             text="View Report",
             command=self._view_reconciliation_report,
             bootstyle="info-outline",
             width=12
-        ).pack(side="left", padx=10)
+        )
+        view_report_btn.pack(side="left", padx=10)
+        add_tooltip(view_report_btn, "View selected reconciliation report")
 
-        ttk.Button(
+        print_stmt_btn = ttk.Button(
             controls,
             text="Print Statement",
             command=self._print_reconciliation_statement,
             bootstyle="primary-outline",
             width=14
-        ).pack(side="left", padx=5)
+        )
+        print_stmt_btn.pack(side="left", padx=5)
+        add_tooltip(print_stmt_btn, "Print reconciliation statement")
 
         # History list
         list_frame = ttk.Labelframe(
