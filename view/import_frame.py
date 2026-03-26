@@ -1,4 +1,5 @@
 import csv
+import concurrent.futures
 import datetime
 import json
 import os
@@ -229,6 +230,9 @@ class ImportFrame(ResponsiveFrame):
         self._poll_id = None
         self._poll_main_app = None  # reference to widget owning the poll
 
+        # Thread pool for background operations (reused across imports)
+        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+
         # Create widgets
         self.create_widgets()
 
@@ -236,7 +240,7 @@ class ImportFrame(ResponsiveFrame):
         self.load_bank_templates()
 
     def destroy(self):
-        """Cancel any pending after() polling callbacks before destroying."""
+        """Cancel any pending after() polling callbacks and shut down thread pool before destroying."""
         if self._poll_id is not None:
             target = self._poll_main_app or self
             try:
@@ -245,6 +249,9 @@ class ImportFrame(ResponsiveFrame):
                 pass
             self._poll_id = None
             self._poll_main_app = None
+        if hasattr(self, '_executor') and self._executor is not None:
+            self._executor.shutdown(wait=False)
+            self._executor = None
         super().destroy()
 
     def create_widgets(self):
@@ -1647,13 +1654,7 @@ class ImportFrame(ResponsiveFrame):
             self.progress_bar.set_progress(0, maximum=total_rows, status_text="Preparing")
             self.update_idletasks()
 
-            import threading
-            thread = threading.Thread(
-                target=self._import_prepare_worker,
-                args=(account_id, total_rows),
-                daemon=True
-            )
-            thread.start()
+            self._executor.submit(self._import_prepare_worker, account_id, total_rows)
 
         except Exception as e:
             log.exception("Failed to start import")
@@ -1984,7 +1985,6 @@ class ImportFrame(ResponsiveFrame):
         thread puts results into a queue, and a main-thread polling loop
         reads them. This avoids all tkinter threading issues across platforms.
         """
-        import threading
         import queue as queue_mod
 
         try:
@@ -2150,11 +2150,7 @@ class ImportFrame(ResponsiveFrame):
             self._poll_main_app = main_app
             self._poll_id = main_app.after(200, _poll_result)
 
-            thread = threading.Thread(
-                target=_scan_thread,
-                name="SmartCatScan",
-                daemon=True)
-            thread.start()
+            self._executor.submit(_scan_thread)
 
         except Exception as e:
             log.exception("Error triggering background categorization")

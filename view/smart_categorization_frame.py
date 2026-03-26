@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+from ttkbootstrap.scrolled import ScrolledFrame
 from utils.responsive_utils import ResponsiveFrame
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from model.category import Category
@@ -138,13 +139,16 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         # Store transactions for current group
         self.current_group_transactions = []
 
-        # Right: Categorization
+        # Right: Categorization (scrollable for small screens)
         right_frame = ttk.LabelFrame(content_frame, text="Categorization")
-        right_frame.pack(side="right", fill="both", padx=(10, 0), ipadx=15, ipady=15)
+        right_frame.pack(side="right", fill="both", expand=True, padx=(10, 0), ipadx=15, ipady=15)
+
+        right_scrolled = ScrolledFrame(right_frame, autohide=True)
+        right_scrolled.pack(fill="both", expand=True)
 
         # Category selection with white background and grouped categories
         ttk.Label(
-            right_frame,
+            right_scrolled,
             text="Select Category:",
             font=(
                 "TkDefaultFont",
@@ -157,7 +161,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         self.category_var = tk.StringVar()
         self.category_combo = ttk.Entry(
-            right_frame,
+            right_scrolled,
             textvariable=self.category_var,
             width=28
         )
@@ -176,14 +180,14 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         # Create rule checkbox
         self.create_rule_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(
-            right_frame,
+            right_scrolled,
             text="Create auto-rule for future imports",
             variable=self.create_rule_var,
             style="success.TCheckbutton"
         ).pack(anchor="w", pady=(0, 20))
 
         # Action buttons
-        button_frame = ttk.Frame(right_frame)
+        button_frame = ttk.Frame(right_scrolled)
         button_frame.pack(fill="x", pady=(10, 0))
 
         ttk.Button(
