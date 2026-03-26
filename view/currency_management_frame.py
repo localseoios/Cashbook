@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox, ttk as tkinter_ttk
 import ttkbootstrap as ttk
@@ -94,7 +96,13 @@ class CurrencyManagementFrame(ResponsiveFrame):
         self.currency_tree.pack(side="left", fill="both", expand=True)
         currency_scrollbar_y.pack(side="right", fill="y")
         currency_scrollbar_x.pack(side="bottom", fill="x")
+
+        # Alternating row colors
+        self.currency_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.currency_tree.tag_configure("evenrow", background="#ffffff")
+
         self.currency_tree.bind("<<TreeviewSelect>>", self.on_currency_select)
+        self.currency_tree.bind("<Double-1>", lambda e: self.edit_currency())
 
         # Currency buttons
         currency_buttons_frame = ttk.Frame(left_frame)
@@ -203,6 +211,11 @@ class CurrencyManagementFrame(ResponsiveFrame):
         self.rates_tree.pack(side="left", fill="both", expand=True)
         rates_scrollbar_y.pack(side="right", fill="y")
         rates_scrollbar_x.pack(side="bottom", fill="x")
+
+        # Alternating row colors
+        self.rates_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.rates_tree.tag_configure("evenrow", background="#ffffff")
+
         self.rates_tree.bind("<<TreeviewSelect>>", self.on_rate_select)
 
         # Rate buttons
@@ -283,6 +296,10 @@ class CurrencyManagementFrame(ResponsiveFrame):
         gains_scrollbar_y.pack(side="right", fill="y")
         gains_scrollbar_x.pack(side="bottom", fill="x")
 
+        # Alternating row colors
+        self.gains_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.gains_tree.tag_configure("evenrow", background="#ffffff")
+
     def load_currencies(self):
         """Load currencies into the treeview"""
         # Clear existing items
@@ -291,7 +308,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
 
         # Load currencies
         currencies = self.currency_model.get_all_currencies(active_only=False)
-        for currency in currencies:
+        for i, currency in enumerate(currencies):
             values = (
                 currency['code'],
                 currency['name'],
@@ -300,11 +317,26 @@ class CurrencyManagementFrame(ResponsiveFrame):
                 "Yes" if currency['is_base_currency'] else "No",
                 "Yes" if currency['is_active'] else "No"
             )
-            self.currency_tree.insert("", "end", values=values)
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
+            self.currency_tree.insert("", "end", values=values, tags=(row_tag,))
+
+        # Show/hide empty state
+        if not self.currency_tree.get_children():
+            if not hasattr(self, '_empty_label_currencies') or not self._empty_label_currencies:
+                self._empty_label_currencies = ttk.Label(
+                    self.currency_tree.master,
+                    text="No currencies",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_currencies.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_currencies') and self._empty_label_currencies:
+                self._empty_label_currencies.place_forget()
 
         # Update combo boxes
         active_currencies = [c['code'] for c in currencies if c['is_active']]
-        
+
         if hasattr(self, 'from_currency_combo'):
             self.from_currency_combo['values'] = active_currencies
             self.to_currency_combo['values'] = active_currencies
@@ -327,11 +359,28 @@ class CurrencyManagementFrame(ResponsiveFrame):
                     ORDER BY rate_date DESC, from_currency_code, to_currency_code
                 ''')
 
-                for row in cursor.fetchall():
-                    self.rates_tree.insert("", "end", values=row)
+                for i, row in enumerate(cursor.fetchall()):
+                    row_tag = "evenrow" if i % 2 == 0 else "oddrow"
+                    self.rates_tree.insert("", "end", values=row, tags=(row_tag,))
 
         except sqlite3.Error as e:
-            messagebox.showerror("Error", f"Failed to load exchange rates: {str(e)}")
+            logger.exception("Failed to load exchange rates")
+
+            messagebox.showerror("Error", "Could not load exchange rates. Please try again.")
+
+        # Show/hide empty state
+        if not self.rates_tree.get_children():
+            if not hasattr(self, '_empty_label_rates') or not self._empty_label_rates:
+                self._empty_label_rates = ttk.Label(
+                    self.rates_tree.master,
+                    text="No exchange rates",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_rates.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_rates') and self._empty_label_rates:
+                self._empty_label_rates.place_forget()
 
     def load_gains_losses(self):
         """Load gains/losses into the treeview"""
@@ -351,7 +400,7 @@ class CurrencyManagementFrame(ResponsiveFrame):
                     ORDER BY cgl.calculation_date DESC
                 ''')
 
-                for row in cursor.fetchall():
+                for i, row in enumerate(cursor.fetchall()):
                     # Format the values for display
                     formatted_row = (
                         row[0],  # Account name
@@ -363,10 +412,27 @@ class CurrencyManagementFrame(ResponsiveFrame):
                         row[6],  # Type
                         row[7]   # Date
                     )
-                    self.gains_tree.insert("", "end", values=formatted_row)
+                    row_tag = "evenrow" if i % 2 == 0 else "oddrow"
+                    self.gains_tree.insert("", "end", values=formatted_row, tags=(row_tag,))
 
         except sqlite3.Error as e:
-            messagebox.showerror("Error", f"Failed to load gains/losses: {str(e)}")
+            logger.exception("Failed to load gains/losses")
+
+            messagebox.showerror("Error", "Could not load gains/losses data. Please try again.")
+
+        # Show/hide empty state
+        if not self.gains_tree.get_children():
+            if not hasattr(self, '_empty_label_gains') or not self._empty_label_gains:
+                self._empty_label_gains = ttk.Label(
+                    self.gains_tree.master,
+                    text="No gains/losses",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_gains.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_gains') and self._empty_label_gains:
+                self._empty_label_gains.place_forget()
 
     def on_currency_select(self, event):
         """Handle currency selection"""
@@ -425,7 +491,9 @@ class CurrencyManagementFrame(ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to save currency")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save currency: {str(e)}")
+            logger.exception("Failed to save currency")
+
+            messagebox.showerror("Error", "Could not save currency. Please try again.")
 
     def clear_currency_form(self):
         """Clear currency form"""
@@ -482,7 +550,9 @@ class CurrencyManagementFrame(ResponsiveFrame):
         except ValueError:
             messagebox.showerror("Error", "Invalid date format. Use YYYY-MM-DD")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to add exchange rate: {str(e)}")
+            logger.exception("Failed to add exchange rate")
+
+            messagebox.showerror("Error", "Could not add exchange rate. Please try again.")
 
     def delete_exchange_rate(self):
         """Delete selected exchange rate"""
@@ -513,7 +583,9 @@ class CurrencyManagementFrame(ResponsiveFrame):
             self.conv_result_var.set(formatted_result)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Conversion failed: {str(e)}")
+            logger.exception("Conversion failed")
+
+            messagebox.showerror("Error", "Currency conversion failed. Please try again.")
 
     def calculate_unrealized_gains(self):
         """Calculate unrealized gains/losses"""
@@ -522,4 +594,6 @@ class CurrencyManagementFrame(ResponsiveFrame):
             messagebox.showinfo("Success", f"Unrealized gains/losses calculated. Total: {total_gain_loss:.2f}")
             self.load_gains_losses()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to calculate gains/losses: {str(e)}")
+            logger.exception("Failed to calculate gains/losses")
+
+            messagebox.showerror("Error", "Could not calculate gains/losses. Please try again.")

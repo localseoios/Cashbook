@@ -71,7 +71,8 @@ class AdvancedAnalytics:
                 this_year_start = today.replace(month=_fy_month, day=_fy_day)
                 if this_year_start > today:
                     this_year_start = this_year_start.replace(year=today.year - 1)
-            except Exception:
+            except Exception as e:
+                logger.debug(f"Suppressed: {e}")
                 this_year_start = today.replace(month=1, day=1)
             
             # Get transaction data

@@ -16,7 +16,7 @@ class ProcessingDialog:
     Does not block UI thread - shows progress while work happens in background.
     """
 
-    def __init__(self, parent, title="Processing", message="Please wait..."):
+    def __init__(self, parent, title="Processing", message="Please wait...", timeout=120):
         """
         Create processing dialog.
 
@@ -24,18 +24,23 @@ class ProcessingDialog:
             parent: Parent window
             title: Dialog title
             message: Message to display
+            timeout: Auto-close timeout in seconds (default 120, 0 to disable)
         """
         self.parent = parent
         self.result = None
+        self.cancelled = False
+        self._timeout_id = None
 
         # Create minimal dialog
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
         self.dialog.transient(parent)
         self.dialog.resizable(False, False)
+        self.dialog.protocol("WM_DELETE_WINDOW", self._on_cancel)
+        self.dialog.bind("<Escape>", lambda e: self._on_cancel())
 
         # Set size
-        width, height = 400, 150
+        width, height = 400, 200
         self.dialog.geometry(f"{width}x{height}")
 
         # Center on parent
@@ -71,6 +76,22 @@ class ProcessingDialog:
             foreground="#333333"
         )
         self.status_label.pack()
+
+        # Cancel button
+        self.cancel_button = ttk.Button(
+            main_frame,
+            text="Cancel",
+            command=self._on_cancel,
+            bootstyle="danger-outline",
+            width=10
+        )
+        self.cancel_button.pack(pady=(10, 0))
+
+        # Schedule auto-close timeout
+        if timeout and timeout > 0:
+            self._timeout_id = self.dialog.after(
+                timeout * 1000, self._on_timeout
+            )
 
         # Set modal grab
         self.dialog.grab_set()
@@ -109,12 +130,42 @@ class ProcessingDialog:
         self.status_label.config(text=message)
         self.dialog.update_idletasks()
 
+    def _on_cancel(self):
+        """Handle cancel button click or window close."""
+        self.cancelled = True
+        logger.info("Processing cancelled by user")
+        self.close()
+
+    def _on_timeout(self):
+        """Handle auto-close after timeout expires."""
+        self.cancelled = True
+        logger.warning("Processing dialog timed out — auto-closing")
+        try:
+            if self.dialog and self.dialog.winfo_exists():
+                from tkinter import messagebox
+                messagebox.showwarning(
+                    "Operation Timed Out",
+                    "The operation took too long and was automatically cancelled.",
+                    parent=self.dialog
+                )
+        except Exception:
+            pass
+        self.close()
+
     def close(self):
         """Close the dialog"""
         try:
+            # Cancel pending timeout if any
+            if self._timeout_id is not None:
+                try:
+                    self.dialog.after_cancel(self._timeout_id)
+                except Exception:
+                    pass
+                self._timeout_id = None
             self.progress.stop()
             if self.dialog and self.dialog.winfo_exists():
                 self.dialog.grab_release()
+                self.parent.focus_set()
                 self.dialog.destroy()
         except Exception as e:
             logger.error(f"Error closing processing dialog: {e}")

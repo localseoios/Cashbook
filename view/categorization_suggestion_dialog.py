@@ -22,6 +22,7 @@ class NewCategoryDialog(tk.Toplevel):
         # Make dialog modal
         self.transient(parent)
         self.grab_set()
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
 
         # Set size
         self.geometry("560x420")
@@ -158,6 +159,7 @@ class NewCategoryDialog(tk.Toplevel):
                 'type': category_type,
                 'gst_percentage': gst_percentage
             }
+            self.master.focus_set()
             self.destroy()
 
         except Exception as e:
@@ -166,6 +168,7 @@ class NewCategoryDialog(tk.Toplevel):
     def _cancel(self):
         """Cancel the dialog"""
         self.result = None
+        self.master.focus_set()
         self.destroy()
 
 
@@ -331,9 +334,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             logger.debug("DEBUG: Dialog creation completed successfully!")
 
         except Exception as e:
-            logger.error(f"CRITICAL ERROR during dialog creation: {e}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Critical error during dialog creation")
             # Cleanup and re-raise
             self._cleanup_and_close()
             raise
@@ -754,7 +755,8 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
                                     parent=self.dialog)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to create category: {str(e)}",
+            logger.exception("Failed to create category")
+            messagebox.showerror("Error", "Could not create category. Please try again.",
                                  parent=self.dialog)
 
     def _create_buttons(self, parent):
@@ -880,7 +882,8 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             self._cleanup_and_close()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply categorization: {str(e)}",
+            logger.exception("Failed to apply categorization")
+            messagebox.showerror("Error", "Could not apply categorization. Please try again.",
                                  parent=self.dialog)
 
     def skip_categorization(self):
@@ -911,6 +914,8 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
 
             # Destroy dialog
             if hasattr(self, 'dialog') and self.dialog and self.dialog.winfo_exists():
+                if hasattr(self, 'parent') and self.parent:
+                    self.parent.focus_set()
                 self.dialog.destroy()
         except Exception as e:
             logger.error(f"Error during dialog cleanup: {e}")

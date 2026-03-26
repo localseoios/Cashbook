@@ -36,7 +36,7 @@ class EmailHistoryFrame(ttk.Frame):
         main_frame.pack(fill="both", expand=True, padx=20, pady=20)
 
         # Title
-        title_label = ttk.Label(main_frame, text="Email History", font=("Helvetica", 16, "bold"))
+        title_label = ttk.Label(main_frame, text="Email History", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(pady=(0, 20), anchor="w")
 
         # Filter frame
@@ -112,6 +112,10 @@ class EmailHistoryFrame(ttk.Frame):
         self.history_tree.column("status", width=80, stretch=False)
         self.history_tree.column("sent_at", width=150, stretch=False)
 
+        # Alternating row colors
+        self.history_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.history_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind double-click to view details
         self.history_tree.bind("<Double-1>", self.view_email_details)
 
@@ -122,6 +126,8 @@ class EmailHistoryFrame(ttk.Frame):
 
         # Bind right-click to show context menu
         self.history_tree.bind("<Button-3>", self.show_context_menu)
+        self.history_tree.bind("<Shift-F10>", self.show_context_menu_keyboard)
+        self.history_tree.bind("<Menu>", self.show_context_menu_keyboard)
 
         # Buttons
         button_frame = ttk.Frame(main_frame)
@@ -141,13 +147,16 @@ class EmailHistoryFrame(ttk.Frame):
         # Get email history
         history = self.email_service.get_email_history(self.invoice_id)
 
-        # Get invoice mapping
+        # Get invoice id-to-number mapping with a lightweight query
         invoice_mapping = {}
-        invoices = self.invoice_model.get_all_invoices()
-        for inv in invoices:
-            invoice_mapping[inv['id']] = inv['invoice_number']
+        rows = self.invoice_model.execute_query(
+            "SELECT id, invoice_number FROM invoices"
+        )
+        for row in rows:
+            invoice_mapping[row['id']] = row['invoice_number']
 
         # Add history to treeview
+        row_counter = 0
         for email in history:
             # Apply filters
             if hasattr(self, 'invoice_var') and self.invoice_var.get() != "All Invoices":
@@ -171,6 +180,8 @@ class EmailHistoryFrame(ttk.Frame):
             invoice_number = invoice_mapping.get(email['invoice_id'], f"ID: {email['invoice_id']}")
 
             # Add to treeview
+            row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
+            row_counter += 1
             self.history_tree.insert("", "end", values=(
                 email['id'],
                 invoice_number,
@@ -178,7 +189,21 @@ class EmailHistoryFrame(ttk.Frame):
                 email['subject'],
                 email['status'],
                 sent_at
-            ))
+            ), tags=(row_tag,))
+
+        # Show/hide empty state
+        if not self.history_tree.get_children():
+            if not hasattr(self, '_empty_label') or not self._empty_label:
+                self._empty_label = ttk.Label(
+                    self.history_tree.master,
+                    text="No email history",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label') and self._empty_label:
+                self._empty_label.place_forget()
 
     def filter_history(self, event=None):
         """Filter email history based on selected filters"""
@@ -217,16 +242,24 @@ class EmailHistoryFrame(ttk.Frame):
         details_dialog = tk.Toplevel(self)
         details_dialog.title("Email Details")
         details_dialog.geometry("600x500")
-        details_dialog.resizable(False, False)
+        details_dialog.minsize(400, 300)
+        details_dialog.resizable(True, True)
         details_dialog.transient(self)
         details_dialog.grab_set()
+
+        def _close_details():
+            self.focus_set()
+            details_dialog.destroy()
+
+        details_dialog.protocol("WM_DELETE_WINDOW", _close_details)
+        details_dialog.bind("<Escape>", lambda e: _close_details())
 
         # Create widgets
         details_frame = ttk.Frame(details_dialog, padding=20)
         details_frame.pack(fill="both", expand=True)
 
         # Email details
-        ttk.Label(details_frame, text="Email Details", font=("Helvetica", 14, "bold")).pack(anchor="w", pady=(0, 10))
+        ttk.Label(details_frame, text="Email Details", font=("TkDefaultFont", 14, "bold")).pack(anchor="w", pady=(0, 10))
 
         # Subject
         subject_frame = ttk.Frame(details_frame)
@@ -276,8 +309,8 @@ class EmailHistoryFrame(ttk.Frame):
         body_text.config(yscrollcommand=body_scrollbar.set)
 
         # Close button
-        close_button = ttk.Button(details_frame, text="Close", 
-                                command=details_dialog.destroy, bootstyle=SECONDARY)
+        close_button = ttk.Button(details_frame, text="Close",
+                                command=_close_details, bootstyle=SECONDARY)
         close_button.pack(pady=(10, 0))
 
     def resend_selected_email(self):
@@ -292,13 +325,12 @@ class EmailHistoryFrame(ttk.Frame):
         email_id = values[0]
         invoice_number = values[1]
 
-        # Get invoice ID from invoice number
-        invoice_id = None
-        invoices = self.invoice_model.get_all_invoices()
-        for inv in invoices:
-            if inv['invoice_number'] == invoice_number:
-                invoice_id = inv['id']
-                break
+        # Get invoice ID from invoice number via direct lookup
+        invoice = self.invoice_model.get_invoice_by_number(invoice_number)
+        if not invoice:
+            invoice_id = None
+        else:
+            invoice_id = invoice['id']
 
         if not invoice_id:
             messagebox.showerror("Error", f"Invoice {invoice_number} not found")
@@ -314,6 +346,40 @@ class EmailHistoryFrame(ttk.Frame):
         item = self.history_tree.identify_row(event.y)
         if item:
             self.history_tree.selection_set(item)
-            self.context_menu.tk_popup(event.x_root, event.y_root)
+            # Clamp to screen bounds
+            x, y = event.x_root, event.y_root
+            screen_w = self.winfo_screenwidth()
+            screen_h = self.winfo_screenheight()
+            menu_w, menu_h = 200, 200
+            if x + menu_w > screen_w:
+                x = screen_w - menu_w
+            if y + menu_h > screen_h:
+                y = screen_h - menu_h
+            self.context_menu.tk_popup(x, y)
         else:
             self.context_menu.unpost()
+
+    def show_context_menu_keyboard(self, event=None):
+        """Show context menu via keyboard (Shift+F10 / Menu key)."""
+        selection = self.history_tree.selection()
+        if not selection:
+            return "break"
+
+        bbox = self.history_tree.bbox(selection[0])
+        if bbox:
+            x = self.history_tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = self.history_tree.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = self.history_tree.winfo_rootx() + 40
+            y = self.history_tree.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        self.context_menu.tk_popup(x, y)
+        return "break"

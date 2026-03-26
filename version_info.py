@@ -4,8 +4,11 @@ Centralized Version Information for Cashbook Application
 Single source of truth for version, build date, authors, and copyright details
 """
 
+import logging
 import datetime
 from typing import Dict, Any
+
+logger = logging.getLogger(__name__)
 
 # Version Information
 VERSION_MAJOR = 3
@@ -218,7 +221,8 @@ Developed with ❤️ for better financial management.
                     return False
 
             return len(current_parts) > len(other_parts)
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
             return False
 
     @staticmethod

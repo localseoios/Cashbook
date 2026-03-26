@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
@@ -120,6 +122,10 @@ class TrialBalanceFrame(ttk.Frame):
         scrollbar_y.pack(side="right", fill="y")
         scrollbar_x.pack(side="bottom", fill="x")
 
+        # Alternating row colors
+        self.trial_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.trial_tree.tag_configure("evenrow", background="#ffffff")
+
         # Summary frame
         summary_frame = ttk.Labelframe(main_frame, text="Summary", padding=10)
         summary_frame.pack(fill="x", pady=(10, 0))
@@ -156,6 +162,7 @@ class TrialBalanceFrame(ttk.Frame):
             trial_balance = self.trial_balance_model.generate_trial_balance(as_of_date_str)
 
             # Add accounts to treeview
+            row_counter = 0
             for account in trial_balance['accounts']:
                 if account['account_name'] == 'TOTALS':
                     # Add totals row with different styling
@@ -174,7 +181,9 @@ class TrialBalanceFrame(ttk.Frame):
                     # Add regular account row
                     debit_str = f"${account['debit_balance']:.2f}" if account['debit_balance'] > 0 else ""
                     credit_str = f"${account['credit_balance']:.2f}" if account['credit_balance'] > 0 else ""
-                    
+                    row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
+                    row_counter += 1
+
                     self.trial_tree.insert(
                         "", "end",
                         values=(
@@ -183,7 +192,8 @@ class TrialBalanceFrame(ttk.Frame):
                             account['classification'],
                             debit_str,
                             credit_str
-                        )
+                        ),
+                        tags=(row_tag,)
                     )
 
             # Configure totals row styling
@@ -203,8 +213,24 @@ class TrialBalanceFrame(ttk.Frame):
             balance_status = "balanced" if trial_balance['is_balanced'] else "out of balance"
             self.status_var.set(f"Trial balance as of {trial_balance['as_of_date']} - {balance_status}")
 
+            # Show/hide empty state
+            if not self.trial_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.trial_tree.master,
+                        text="No trial balance data",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate trial balance: {str(e)}")
+            logger.exception("Failed to generate trial balance")
+
+            messagebox.showerror("Error", "Could not generate trial balance. Please try again.")
             self.status_var.set("Error generating trial balance")
 
     def validate_trial_balance(self):
@@ -235,7 +261,9 @@ class TrialBalanceFrame(ttk.Frame):
                 messagebox.showwarning("Validation Result", message)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to validate trial balance: {str(e)}")
+            logger.exception("Failed to validate trial balance")
+
+            messagebox.showerror("Error", "Could not validate trial balance. Please try again.")
 
     def export_trial_balance(self):
         """Export trial balance to CSV"""
@@ -262,4 +290,6 @@ class TrialBalanceFrame(ttk.Frame):
                 messagebox.showinfo("Success", f"Trial balance exported to {file_path}")
                 self.status_var.set("Trial balance exported successfully")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to export trial balance: {str(e)}")
+                logger.exception("Failed to export trial balance")
+
+                messagebox.showerror("Error", "Could not export trial balance. Please try again.")

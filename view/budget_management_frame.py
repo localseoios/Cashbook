@@ -46,7 +46,7 @@ class BudgetManagementFrame(ttk.Frame):
         title_label = ttk.Label(
             header_frame,
             text=self.title,
-            font=("TkDefaultFont", 16, "bold")
+            font=("TkDefaultFont", 18, "bold")
         )
         title_label.pack(side="left")
 
@@ -151,10 +151,10 @@ class BudgetManagementFrame(ttk.Frame):
         self.budget_tree.heading("description", text="Description")
 
         # Define columns
-        self.budget_tree.column("category", width=150)
-        self.budget_tree.column("account", width=200)
-        self.budget_tree.column("budgeted_amount", width=120, anchor="e")
-        self.budget_tree.column("description", width=200)
+        self.budget_tree.column("category", width=150, minwidth=50, stretch=False)
+        self.budget_tree.column("account", width=200, minwidth=50, stretch=False)
+        self.budget_tree.column("budgeted_amount", width=120, minwidth=50, anchor="e", stretch=False)
+        self.budget_tree.column("description", width=200, minwidth=50, stretch=True)
 
         # Add scrollbar
         budget_scrollbar = ttk.Scrollbar(self.entries_frame, orient="vertical", command=self.budget_tree.yview)
@@ -162,6 +162,10 @@ class BudgetManagementFrame(ttk.Frame):
 
         self.budget_tree.pack(side="left", fill="both", expand=True)
         budget_scrollbar.pack(side="right", fill="y")
+
+        # Alternating row colors
+        self.budget_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.budget_tree.tag_configure("evenrow", background="#ffffff")
 
         # Bind double-click to edit
         self.budget_tree.bind("<Double-1>", lambda e: self.edit_budget_entry())
@@ -201,11 +205,11 @@ class BudgetManagementFrame(ttk.Frame):
         self.comparison_tree.heading("variance_pct", text="Variance %")
 
         # Define columns
-        self.comparison_tree.column("category", width=150)
-        self.comparison_tree.column("budget", width=120, anchor="e")
-        self.comparison_tree.column("actual", width=120, anchor="e")
-        self.comparison_tree.column("variance", width=120, anchor="e")
-        self.comparison_tree.column("variance_pct", width=100, anchor="e")
+        self.comparison_tree.column("category", width=150, minwidth=50, stretch=True)
+        self.comparison_tree.column("budget", width=120, minwidth=50, anchor="e", stretch=False)
+        self.comparison_tree.column("actual", width=120, minwidth=50, anchor="e", stretch=False)
+        self.comparison_tree.column("variance", width=120, minwidth=50, anchor="e", stretch=False)
+        self.comparison_tree.column("variance_pct", width=100, minwidth=50, anchor="e", stretch=False)
 
         # Add scrollbar
         comp_scrollbar = ttk.Scrollbar(self.comparison_frame, orient="vertical", command=self.comparison_tree.yview)
@@ -213,6 +217,10 @@ class BudgetManagementFrame(ttk.Frame):
 
         self.comparison_tree.pack(side="left", fill="both", expand=True)
         comp_scrollbar.pack(side="right", fill="y")
+
+        # Alternating row colors
+        self.comparison_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.comparison_tree.tag_configure("evenrow", background="#ffffff")
 
     def create_summary_widgets(self):
         """Create widgets for budget summary"""
@@ -236,7 +244,8 @@ class BudgetManagementFrame(ttk.Frame):
             # Load budget entries
             budget_entries = self.budget_model.get_budget_by_period(year, period)
             
-            for entry in budget_entries:
+            for i, entry in enumerate(budget_entries):
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.budget_tree.insert(
                     "", "end",
                     values=(
@@ -245,16 +254,32 @@ class BudgetManagementFrame(ttk.Frame):
                         f"${entry['budgeted_amount']:,.2f}",
                         entry['description'] or ""
                     ),
-                    tags=(str(entry['id']),)
+                    tags=(str(entry['id']), row_tag)
                 )
             
             # Update summary
             self.update_summary()
-            
+
             self.status_var.set(f"Loaded {len(budget_entries)} budget entries for {period} {year}")
-            
+
+            # Show/hide empty state
+            if not self.budget_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.budget_tree.master,
+                        text="No budget entries",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load budget data: {str(e)}")
+            logger.exception("Failed to load budget data")
+
+            messagebox.showerror("Error", "Could not load budget data. Please try again.")
             self.status_var.set("Error loading budget data")
 
     def add_budget_entry(self):
@@ -275,18 +300,21 @@ class BudgetManagementFrame(ttk.Frame):
                 
                 if entry_id:
                     self.load_budget_data()
-                    messagebox.showinfo("Success", "Budget entry added successfully")
+                    from view.components.notification_system import NotificationManager
+                    NotificationManager().show_toast(self.winfo_toplevel(), "Budget entry added successfully", style="success")
                 else:
                     messagebox.showerror("Error", "Failed to add budget entry")
                     
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to add budget entry: {str(e)}")
+                logger.exception("Failed to add budget entry")
+
+                messagebox.showerror("Error", "Could not add budget entry. Please try again.")
 
     def edit_budget_entry(self):
         """Edit the selected budget entry"""
         selection = self.budget_tree.selection()
         if not selection:
-            messagebox.showwarning("Warning", "Please select a budget entry to edit")
+            messagebox.showwarning("No Selection", "Please select a budget entry to edit")
             return
         
         # Get budget ID from tags
@@ -308,18 +336,21 @@ class BudgetManagementFrame(ttk.Frame):
             try:
                 if self.budget_model.update_budget(budget_id, new_amount, new_description or ""):
                     self.load_budget_data()
-                    messagebox.showinfo("Success", "Budget entry updated successfully")
+                    from view.components.notification_system import NotificationManager
+                    NotificationManager().show_toast(self.winfo_toplevel(), "Budget entry updated successfully", style="success")
                 else:
                     messagebox.showerror("Error", "Failed to update budget entry")
                     
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to update budget entry: {str(e)}")
+                logger.exception("Failed to update budget entry")
+
+                messagebox.showerror("Error", "Could not update budget entry. Please try again.")
 
     def delete_budget_entry(self):
         """Delete the selected budget entry"""
         selection = self.budget_tree.selection()
         if not selection:
-            messagebox.showwarning("Warning", "Please select a budget entry to delete")
+            messagebox.showwarning("No Selection", "Please select a budget entry to delete")
             return
         
         from model.application_settings import SettingsManager
@@ -330,12 +361,15 @@ class BudgetManagementFrame(ttk.Frame):
                 
                 if self.budget_model.delete_budget(budget_id):
                     self.load_budget_data()
-                    messagebox.showinfo("Success", "Budget entry deleted successfully")
+                    from view.components.notification_system import NotificationManager
+                    NotificationManager().show_toast(self.winfo_toplevel(), "Budget entry deleted successfully", style="success")
                 else:
                     messagebox.showerror("Error", "Failed to delete budget entry")
                     
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete budget entry: {str(e)}")
+                logger.exception("Failed to delete budget entry")
+
+                messagebox.showerror("Error", "Could not delete budget entry. Please try again.")
 
     def create_new_budget(self):
         """Create a new budget for a different period"""
@@ -362,9 +396,10 @@ class BudgetManagementFrame(ttk.Frame):
             # Get comparison data
             comparison_data = self.budget_model.get_budget_vs_actual_data(year, period, start_date, end_date)
             
-            for item in comparison_data:
+            for i, item in enumerate(comparison_data):
                 variance_color = "red" if item['variance'] < 0 else "green"
-                
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
+
                 self.comparison_tree.insert(
                     "", "end",
                     values=(
@@ -374,17 +409,19 @@ class BudgetManagementFrame(ttk.Frame):
                         f"${item['variance']:,.2f}",
                         f"{item['variance_percentage']:,.1f}%"
                     ),
-                    tags=(variance_color,)
+                    tags=(row_tag, variance_color)
                 )
-            
-            # Configure colors
+
+            # Configure colors (after row colors so they override background)
             self.comparison_tree.tag_configure("red", foreground="red")
             self.comparison_tree.tag_configure("green", foreground="green")
             
             self.status_var.set(f"Generated budget vs actual comparison for {len(comparison_data)} categories")
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate comparison: {str(e)}")
+            logger.exception("Failed to generate compariso")
+
+            messagebox.showerror("Error", "Could not generate comparison. Please check your data and try again.")
 
     def update_summary(self):
         """Update the budget summary"""
@@ -424,11 +461,24 @@ class BudgetEntryDialog:
         self.dialog = tk.Toplevel(parent)
         self.dialog.title(title)
         self.dialog.geometry("400x300")
+        self.parent = parent
         self.dialog.transient(parent)
         self.dialog.grab_set()
-        
-        # Center the dialog
-        self.dialog.geometry("+%d+%d" % (parent.winfo_rootx() + 50, parent.winfo_rooty() + 50))
+
+        self.dialog.protocol("WM_DELETE_WINDOW", self.cancel_clicked)
+        self.dialog.bind("<Escape>", lambda e: self.cancel_clicked())
+
+        # Center the dialog on parent window
+        self.dialog.update_idletasks()
+        parent_x = parent.winfo_rootx()
+        parent_y = parent.winfo_rooty()
+        parent_w = parent.winfo_width()
+        parent_h = parent.winfo_height()
+        dialog_w = self.dialog.winfo_width()
+        dialog_h = self.dialog.winfo_height()
+        x = parent_x + (parent_w - dialog_w) // 2
+        y = parent_y + (parent_h - dialog_h) // 2
+        self.dialog.geometry(f"+{x}+{y}")
         
         # Create form
         main_frame = ttk.Frame(self.dialog, padding=20)
@@ -454,8 +504,9 @@ class BudgetEntryDialog:
         # Amount
         ttk.Label(main_frame, text="Budgeted Amount:").grid(row=2, column=0, sticky="w", pady=5)
         self.amount_var = tk.DoubleVar()
-        amount_entry = ttk.Entry(main_frame, textvariable=self.amount_var)
-        amount_entry.grid(row=2, column=1, sticky="ew", pady=5)
+        self.amount_entry = ttk.Entry(main_frame, textvariable=self.amount_var)
+        self.amount_entry.grid(row=2, column=1, sticky="ew", pady=5)
+        self.amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.amount_entry, "Budgeted Amount"))
         
         # Description
         ttk.Label(main_frame, text="Description:").grid(row=3, column=0, sticky="w", pady=5)
@@ -465,13 +516,13 @@ class BudgetEntryDialog:
         
         # Buttons
         button_frame = ttk.Frame(main_frame)
-        button_frame.grid(row=4, column=0, columnspan=2, pady=20)
-        
-        ok_button = ttk.Button(button_frame, text="OK", command=self.ok_clicked, bootstyle=PRIMARY)
-        ok_button.pack(side="left", padx=5)
-        
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=self.cancel_clicked, bootstyle=SECONDARY)
-        cancel_button.pack(side="left", padx=5)
+        button_frame.grid(row=4, column=0, columnspan=2, pady=(10, 0))
+
+        self.ok_btn = ttk.Button(button_frame, text="OK", command=self.ok_clicked, bootstyle=PRIMARY, width=10)
+        self.ok_btn.pack(side="left", padx=5, pady=5)
+
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=self.cancel_clicked, bootstyle=SECONDARY, width=10)
+        cancel_button.pack(side="left", padx=5, pady=5)
         
         # Configure grid weights
         main_frame.columnconfigure(1, weight=1)
@@ -479,29 +530,48 @@ class BudgetEntryDialog:
         # Set defaults
         self.category_var.set("Expense")
         self.account_var.set("General")
-        
+
+        category_combo.focus_set()
+
         # Wait for dialog to close
         self.dialog.wait_window()
     
+    def _validate_numeric(self, entry, field_name="Value"):
+        """Validate that entry contains a valid number on focus out."""
+        val = entry.get().strip()
+        if val and val != "":
+            try:
+                float(val.replace(",", ""))
+                entry.configure(bootstyle="default")
+            except ValueError:
+                entry.configure(bootstyle="danger")
+        else:
+            entry.configure(bootstyle="default")
+
     def ok_clicked(self):
         """Handle OK button click"""
+        self.ok_btn.config(state="disabled")
         if not self.category_var.get():
             messagebox.showerror("Error", "Please select a category")
+            self.ok_btn.config(state="normal")
             return
-        
+
         if self.amount_var.get() <= 0:
             messagebox.showerror("Error", "Please enter a valid amount")
+            self.ok_btn.config(state="normal")
             return
-        
+
         self.result = {
             'category': self.category_var.get(),
             'account_id': self.account_map.get(self.account_var.get()),
             'amount': self.amount_var.get(),
             'description': self.description_var.get()
         }
-        
+
+        self.parent.focus_set()
         self.dialog.destroy()
-    
+
     def cancel_clicked(self):
         """Handle Cancel button click"""
+        self.parent.focus_set()
         self.dialog.destroy()

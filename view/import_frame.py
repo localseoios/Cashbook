@@ -1,4 +1,5 @@
 import csv
+import concurrent.futures
 import datetime
 import json
 import os
@@ -225,11 +226,33 @@ class ImportFrame(ResponsiveFrame):
         self.current_step = 0
         self.total_steps = 3
 
+        # Pending after() callback IDs for cleanup on destroy
+        self._poll_id = None
+        self._poll_main_app = None  # reference to widget owning the poll
+
+        # Thread pool for background operations (reused across imports)
+        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+
         # Create widgets
         self.create_widgets()
 
         # Initialize bank templates
         self.load_bank_templates()
+
+    def destroy(self):
+        """Cancel any pending after() polling callbacks and shut down thread pool before destroying."""
+        if self._poll_id is not None:
+            target = self._poll_main_app or self
+            try:
+                target.after_cancel(self._poll_id)
+            except Exception:
+                pass
+            self._poll_id = None
+            self._poll_main_app = None
+        if hasattr(self, '_executor') and self._executor is not None:
+            self._executor.shutdown(wait=False)
+            self._executor = None
+        super().destroy()
 
     def create_widgets(self):
         """Create modern, user-friendly interface with full screen support"""
@@ -451,6 +474,10 @@ class ImportFrame(ResponsiveFrame):
         self.preview_tree.configure(yscrollcommand=v_scrollbar.set,
                                     xscrollcommand=h_scrollbar.set)
 
+        # Alternating row colors
+        self.preview_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.preview_tree.tag_configure("evenrow", background="#ffffff")
+
         # Pack widgets
         v_scrollbar.pack(side="right", fill="y")
         h_scrollbar.pack(side="bottom", fill="x")
@@ -551,7 +578,9 @@ class ImportFrame(ResponsiveFrame):
                 else:
                     messagebox.showerror("Error", f"File not found: {file_path}")
             except Exception as e:
-                messagebox.showerror("Error", f"Error processing dropped file: {str(e)}")
+                log.exception("Error processing dropped file")
+
+                messagebox.showerror("Error", "Could not process the dropped file. Please check the file and try again.")
 
         # Bind drag and drop events
         self.drop_frame.bind("<Enter>", on_enter)
@@ -568,7 +597,8 @@ class ImportFrame(ResponsiveFrame):
             try:
                 root_window.tk.call('package', 'require', 'tkdnd')
                 tkdnd_available = True
-            except Exception:
+            except Exception as e:
+                log.debug(f"Suppressed: {e}")
                 tkdnd_available = False
 
             if tkdnd_available:
@@ -585,8 +615,9 @@ class ImportFrame(ResponsiveFrame):
             # tkinterdnd2 not installed - use click-to-browse instead (normal behavior)
             self.drag_drop_enabled = False
             self.setup_clipboard_monitoring()
-        except Exception:
+        except Exception as e:
             # tkdnd package not available - fall back to click-to-browse (expected on most systems)
+            log.debug(f"Suppressed: {e}")
             self.drag_drop_enabled = False
             self.setup_clipboard_monitoring()
 
@@ -625,8 +656,9 @@ class ImportFrame(ResponsiveFrame):
             self.drop_frame.dnd_bind('<<Drop>>', self.handle_alternative_drop)
 
             self.drag_drop_enabled = True
-        except Exception:
+        except Exception as e:
             # Alternative drag and drop not available
+            log.debug(f"Suppressed: {e}")
             raise
 
     def handle_alternative_drop(self, event):
@@ -655,7 +687,9 @@ class ImportFrame(ResponsiveFrame):
             else:
                 messagebox.showerror("Error", f"File not found: {file_path}")
         except Exception as e:
-            messagebox.showerror("Error", f"Error processing dropped file: {str(e)}")
+            log.exception("Error processing dropped file")
+
+            messagebox.showerror("Error", "Could not process the dropped file. Please check the file and try again.")
 
     def setup_clipboard_monitoring(self):
         """Setup basic clipboard monitoring as fallback for drag and drop"""
@@ -695,10 +729,10 @@ class ImportFrame(ResponsiveFrame):
     def browse_file(self):
         """Browse for file to import"""
         file_types = [
-            ("All Supported", "*.csv;*.qif;*.xlsx;*.xls"),
+            ("All Supported", "*.csv *.qif *.xlsx *.xls"),
             ("CSV files", "*.csv"),
             ("QIF files", "*.qif"),
-            ("Excel files", "*.xlsx;*.xls"),
+            ("Excel files", "*.xlsx *.xls"),
             ("All files", "*.*")
         ]
 
@@ -784,7 +818,7 @@ class ImportFrame(ResponsiveFrame):
         except Exception as e:
             log.error(f"Error in auto_detect_and_preview: {e}")
             self.status_label.config(text="Error loading file")
-            messagebox.showerror("Error", f"Error reading file: {str(e)}")
+            messagebox.showerror("Error", "Could not read file. Please check the file format and try again.")
 
     def load_csv_preview(self):
         """Load CSV file preview - Enhanced with better error handling"""
@@ -853,7 +887,7 @@ class ImportFrame(ResponsiveFrame):
 
         except Exception as e:
             log.error(f"Error in load_csv_preview: {e}")
-            messagebox.showerror("Error", f"Error reading CSV file: {str(e)}")
+            messagebox.showerror("Error", "Could not read CSV file. Please check the file format and try again.")
             return False
 
     def load_qif_preview(self):
@@ -985,7 +1019,7 @@ class ImportFrame(ResponsiveFrame):
 
         except Exception as e:
             log.error(f"Error in load_qif_preview: {e}")
-            messagebox.showerror("Error", f"Error reading QIF file: {str(e)}")
+            messagebox.showerror("Error", "Could not read QIF file. Please check the file format and try again.")
             return False
 
     def load_excel_preview(self):
@@ -1013,7 +1047,7 @@ class ImportFrame(ResponsiveFrame):
             return False
         except Exception as e:
             log.error(f"Error in load_excel_preview: {e}")
-            messagebox.showerror("Error", f"Error reading Excel file: {str(e)}")
+            messagebox.showerror("Error", "Could not read Excel file. Please check the file format and try again.")
             return False
 
     def update_preview_display(self):
@@ -1067,10 +1101,11 @@ class ImportFrame(ResponsiveFrame):
             for i, row_data in enumerate(preview_rows):
                 try:
                     # Determine row styling based on transaction type
+                    row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                     if len(row_data) > 3 and row_data[3] == "Income":  # type column
-                        tags = ("income_row",)
+                        tags = (row_tag, "income_row",)
                     else:
-                        tags = ("expense_row",)
+                        tags = (row_tag, "expense_row",)
 
                     item_id = self.preview_tree.insert("", "end", values=row_data, tags=tags)
                 except Exception as e:
@@ -1087,6 +1122,21 @@ class ImportFrame(ResponsiveFrame):
             )
 
             log.info(f"Preview updated: {len(preview_rows)} transactions displayed")
+
+            # Show/hide empty state
+            if not self.preview_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.preview_tree.master,
+                        text="No data to preview",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
             return len(preview_rows) > 0
 
         except Exception as e:
@@ -1403,7 +1453,8 @@ class ImportFrame(ResponsiveFrame):
             # If all parsing fails, return original
             return str(date_str)
 
-        except Exception:
+        except Exception as e:
+            log.debug(f"Suppressed: {e}")
             return str(date_str)
 
     def format_date(self, date_str):
@@ -1424,8 +1475,9 @@ class ImportFrame(ResponsiveFrame):
                     output_format = '%m/%d/%Y'
                 else:
                     output_format = '%Y-%m-%d'
-            except Exception:
+            except Exception as e:
                 # Default to DD/MM/YYYY for international users
+                log.debug(f"Suppressed: {e}")
                 output_format = '%d/%m/%Y'
 
             # Already in preferred format
@@ -1456,7 +1508,8 @@ class ImportFrame(ResponsiveFrame):
             # If all parsing fails, return original
             return str(date_str)
 
-        except Exception:
+        except Exception as e:
+            log.debug(f"Suppressed: {e}")
             return str(date_str)
 
     def next_step(self):
@@ -1601,16 +1654,12 @@ class ImportFrame(ResponsiveFrame):
             self.progress_bar.set_progress(0, maximum=total_rows, status_text="Preparing")
             self.update_idletasks()
 
-            import threading
-            thread = threading.Thread(
-                target=self._import_prepare_worker,
-                args=(account_id, total_rows),
-                daemon=True
-            )
-            thread.start()
+            self._executor.submit(self._import_prepare_worker, account_id, total_rows)
 
         except Exception as e:
-            messagebox.showerror("Import Error", f"Failed to start import: {str(e)}")
+            log.exception("Failed to start import")
+
+            messagebox.showerror("Import Error", "Could not import data. Please check the file and try again.")
 
     def _import_prepare_worker(self, account_id, total_rows):
         """Background worker for import preparation and duplicate detection"""
@@ -1663,7 +1712,8 @@ class ImportFrame(ResponsiveFrame):
             self.after(0, lambda: self._import_continue(clean_transactions, duplicate_report, account_id))
 
         except Exception as e:
-            self.after(0, lambda: messagebox.showerror("Import Error", f"Failed during preparation: {str(e)}"))
+            log.exception("Failed during preparation")
+            self.after(0, lambda: messagebox.showerror("Import Error", "Import preparation failed. Please try again."))
 
     def _import_continue(self, clean_transactions, duplicate_report, account_id):
         """Continue the import process on the main thread after duplicate detection"""
@@ -1935,7 +1985,6 @@ class ImportFrame(ResponsiveFrame):
         thread puts results into a queue, and a main-thread polling loop
         reads them. This avoids all tkinter threading issues across platforms.
         """
-        import threading
         import queue as queue_mod
 
         try:
@@ -1965,8 +2014,8 @@ class ImportFrame(ResponsiveFrame):
                                 try:
                                     company_frame.load_transactions()
                                     company_frame.update_summary()
-                                except Exception:
-                                    pass
+                                except Exception as e:
+                                    log.debug(f"Suppressed: {e}")
 
                     log.info(f"Creating SmartCategorizationFrame with {len(groups)} groups...")
                     categorization_frame = SmartCategorizationFrame(
@@ -1991,8 +2040,8 @@ class ImportFrame(ResponsiveFrame):
                             "Smart Categorization Error",
                             f"Failed to open categorization screen:\n\n{str(e)[:300]}",
                             parent=main_app)
-                    except Exception:
-                        pass
+                    except Exception as e2:
+                        log.debug(f"Suppressed: {e2}")
 
             def _show_prompt(groups, total_similar, group_count, auto_count=0):
                 """Show categorization prompt on main thread."""
@@ -2021,8 +2070,8 @@ class ImportFrame(ResponsiveFrame):
                     # Try opening directly if messagebox fails
                     try:
                         _open_categorization(groups)
-                    except Exception:
-                        pass
+                    except Exception as e2:
+                        log.debug(f"Suppressed: {e2}")
 
             def _poll_result():
                 """Poll the result queue from the main thread."""
@@ -2031,8 +2080,13 @@ class ImportFrame(ResponsiveFrame):
                 except queue_mod.Empty:
                     # Keep polling if main app still exists
                     if main_app.winfo_exists():
-                        main_app.after(200, _poll_result)
+                        self._poll_id = main_app.after(200, _poll_result)
+                    else:
+                        self._poll_id = None
                     return
+
+                # Message received — polling stops, clear the callback ID
+                self._poll_id = None
 
                 msg_type = msg[0]
                 if msg_type == 'prompt':
@@ -2048,8 +2102,8 @@ class ImportFrame(ResponsiveFrame):
                                 parent=main_app)
                             if refresh_callback:
                                 refresh_callback()
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        log.debug(f"Suppressed: {e}")
                 elif msg_type == 'error':
                     try:
                         if main_app.winfo_exists():
@@ -2057,8 +2111,8 @@ class ImportFrame(ResponsiveFrame):
                                 "Categorization Error",
                                 f"Background similarity scan failed:\n\n{msg[1][:200]}",
                                 parent=main_app)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        log.debug(f"Suppressed: {e}")
                 # 'done' — no groups found, stop polling
                 # (any unrecognized type also stops polling naturally)
 
@@ -2089,24 +2143,17 @@ class ImportFrame(ResponsiveFrame):
                         result_queue.put(('done',))
 
                 except Exception as e:
-                    log.error(f"Error during background categorization scan: {e}")
-                    import traceback
-                    traceback.print_exc()
+                    log.exception("Error during background categorization scan")
                     result_queue.put(('error', str(e)))
 
             # Start polling on main thread FIRST, then launch background scan
-            main_app.after(200, _poll_result)
+            self._poll_main_app = main_app
+            self._poll_id = main_app.after(200, _poll_result)
 
-            thread = threading.Thread(
-                target=_scan_thread,
-                name="SmartCatScan",
-                daemon=True)
-            thread.start()
+            self._executor.submit(_scan_thread)
 
         except Exception as e:
-            log.error(f"Error triggering background categorization: {e}")
-            import traceback
-            traceback.print_exc()
+            log.exception("Error triggering background categorization")
 
     def _trigger_manual_auto_categorization(self):
         """OLD METHOD - Kept for backward compatibility but not used in Phase 3+"""
@@ -2219,7 +2266,7 @@ class ImportFrame(ResponsiveFrame):
 
         except Exception as e:
             log.error(f"Error getting account for import: {e}")
-            messagebox.showerror("Error", f"Failed to get account information: {str(e)}")
+            messagebox.showerror("Error", "Could not get account information. Please try again.")
             return None
 
     def get_company_currency(self):
@@ -2244,6 +2291,12 @@ class ImportFrame(ResponsiveFrame):
         dialog.transient(self)
         dialog.grab_set()
         dialog.resizable(False, False)
+
+        def _close_acct():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_acct)
 
         # Center the dialog
         dialog.update_idletasks()
@@ -2293,19 +2346,24 @@ class ImportFrame(ResponsiveFrame):
         account_tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
+        # Alternating row colors
+        account_tree.tag_configure("oddrow", background="#f9f9f9")
+        account_tree.tag_configure("evenrow", background="#ffffff")
+
         # Populate accounts
         # Store account ID mapping
         account_id_map = {}
-        for account in accounts:
+        for i, account in enumerate(accounts):
             balance = account.get('current_balance', account.get('balance', 0.0))
             balance_str = f"${balance:,.2f}" if balance else "$0.00"
 
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             item = account_tree.insert("", "end", values=(
                 account['name'],
                 account['type'],
                 account.get('currency', 'USD'),
                 balance_str
-            ))
+            ), tags=(row_tag,))
             # Store account ID in a mapping dictionary
             account_id_map[item] = account['id']
 
@@ -2322,6 +2380,7 @@ class ImportFrame(ResponsiveFrame):
                 account_id = account_id_map.get(item)
                 if account_id is not None:
                     selected_account_id[0] = account_id
+                    self.focus_set()
                     dialog.destroy()
 
         def on_key_press(event):
@@ -2332,9 +2391,10 @@ class ImportFrame(ResponsiveFrame):
                     account_id = account_id_map.get(item)
                     if account_id is not None:
                         selected_account_id[0] = account_id
+                        self.focus_set()
                         dialog.destroy()
             elif event.keysym == 'Escape':
-                dialog.destroy()
+                _close_acct()
 
         # Bind events
         account_tree.bind("<Double-1>", on_double_click)
@@ -2408,13 +2468,17 @@ class DuplicateReviewDialog:
         """Create the duplicate review dialog"""
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Review Duplicate Transactions")
-        self.dialog.geometry("1100x600")
+        self.dialog.geometry("1024x600")
+        self.dialog.minsize(600, 400)
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
 
+        self.dialog.protocol("WM_DELETE_WINDOW", self._skip_all)
+        self.dialog.bind("<Escape>", lambda e: self._skip_all())
+
         # Center dialog
         self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (1100 // 2)
+        x = (self.dialog.winfo_screenwidth() // 2) - (1024 // 2)
         y = (self.dialog.winfo_screenheight() // 2) - (600 // 2)
         self.dialog.geometry(f"+{x}+{y}")
 
@@ -2497,6 +2561,10 @@ class DuplicateReviewDialog:
         self.tree.grid(row=0, column=0, sticky="nsew")
         y_scrollbar.grid(row=0, column=1, sticky="ns")
         x_scrollbar.grid(row=1, column=0, sticky="ew")
+
+        # Alternating row colors
+        self.tree.tag_configure("oddrow", background="#f9f9f9")
+        self.tree.tag_configure("evenrow", background="#ffffff")
 
         # Tags for styling
         self.tree.tag_configure("selected", background="#e6ffe6")
@@ -2583,12 +2651,13 @@ class DuplicateReviewDialog:
 
             # Determine tag
             tag = dup['type']
+            row_tag = "evenrow" if idx % 2 == 0 else "oddrow"
 
             # Insert row
             item_id = self.tree.insert("", "end", values=(
                 select_str, date_str, description, amount_str,
                 trans_type, reason, existing_info
-            ), tags=(tag,))
+            ), tags=(row_tag, tag,))
 
             # Store mapping
             dup['item_id'] = item_id
@@ -2671,6 +2740,7 @@ class DuplicateReviewDialog:
         """Skip all duplicates and proceed with clean transactions only"""
         self.removed_from_duplicates = []
         self.result = 'skip_all'
+        self.parent.focus_set()
         self.dialog.destroy()
 
     def _import_selected(self):
@@ -2680,6 +2750,7 @@ class DuplicateReviewDialog:
             dup['transaction'] for dup in self.all_duplicates if dup['selected']
         ]
         self.result = 'import_selected'
+        self.parent.focus_set()
         self.dialog.destroy()
 
     def get_transactions_to_import(self):

@@ -28,8 +28,7 @@ class BillReminder:
                         reminder_time TEXT DEFAULT '09:00',
                         enabled INTEGER DEFAULT 1,
                         notification_type TEXT DEFAULT 'popup',
-                        last_check TEXT,
-                        FOREIGN KEY (user_id) REFERENCES users(id)
+                        last_check TEXT
                     )
                 """)
 

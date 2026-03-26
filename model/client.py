@@ -1,7 +1,11 @@
+import logging
 import sqlite3  # Needed for catching OperationalError
 from datetime import datetime
 
 from model.base_model import BaseModel
+from utils.db_utils import get_db_connection
+
+logger = logging.getLogger(__name__)
 
 
 class Client(BaseModel):
@@ -152,27 +156,39 @@ class Client(BaseModel):
         Returns:
             bool: True if the deletion was successful, False otherwise
         """
-        # Check if client has invoices
-        query = '''
-        SELECT COUNT(*) as count FROM invoices WHERE client_id = ?
-        '''
-        try:
-            result = self.execute_query(query, [client_id])
-            if result and len(result) > 0:
-                count = result[0]['count']
-                if count > 0:
-                    raise ValueError(f"Cannot delete client with ID {client_id} because it has {count} invoices")
-        except sqlite3.OperationalError:
-            # Invoices table might not exist yet
-            pass
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+            cursor.execute("BEGIN IMMEDIATE")
+            try:
+                # Check if client has invoices
+                try:
+                    cursor.execute(
+                        "SELECT COUNT(*) as count FROM invoices WHERE client_id = ?",
+                        [client_id]
+                    )
+                    row = cursor.fetchone()
+                    if row and dict(row).get('count', 0) > 0:
+                        conn.rollback()
+                        raise ValueError(
+                            f"Cannot delete client with ID {client_id} "
+                            f"because it has {dict(row)['count']} invoices"
+                        )
+                except sqlite3.OperationalError as e:
+                    # Invoices table might not exist yet
+                    logger.debug(f"Suppressed: {e}")
 
-        # Delete the client
-        query = f'''
-        DELETE FROM {self.table_name()} WHERE id = ?
-        '''
-        result = self.execute_query(query, [client_id])
-        # For DELETE queries, execute_query returns the number of affected rows
-        return result > 0 if isinstance(result, int) else False
+                # Delete the client
+                cursor.execute(
+                    f"DELETE FROM {self.table_name()} WHERE id = ?",
+                    [client_id]
+                )
+                success = cursor.rowcount > 0
+                conn.commit()
+                return success
+            except ValueError:
+                raise
+            except Exception:
+                conn.rollback()
+                raise
 
     def get_client(self, client_id):
         """Get a client by ID

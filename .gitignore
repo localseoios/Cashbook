@@ -81,3 +81,9 @@ archived_companies/
 
 # Refactoring session files
 refactor/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# CHANGELOG local edits tracked separately
+

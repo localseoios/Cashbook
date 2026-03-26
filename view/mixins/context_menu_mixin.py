@@ -49,4 +49,58 @@ class ContextMenuMixin:
             tree.selection_set(item)
 
         tree.focus(item)
-        menu.tk_popup(event.x_root, event.y_root)
+        # Clamp to screen bounds
+        x, y = event.x_root, event.y_root
+        screen_w = tree.winfo_screenwidth()
+        screen_h = tree.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
+
+    def show_context_menu_keyboard(self, event=None, tree=None, menu=None):
+        """Show context menu via keyboard (Shift+F10 / Menu key).
+
+        Positions the menu at the selected treeview item instead of the
+        mouse cursor.
+
+        Parameters
+        ----------
+        event : tk.Event, optional
+            The keyboard event.
+        tree : ttk.Treeview, optional
+            The treeview widget. Falls back to self.tree if not provided.
+        menu : tk.Menu, optional
+            The context menu. Falls back to self.context_menu if not provided.
+        """
+        if tree is None:
+            tree = getattr(self, 'tree', None)
+        if menu is None:
+            menu = getattr(self, 'context_menu', None)
+        if tree is None or menu is None:
+            return "break"
+
+        selection = tree.selection()
+        if not selection:
+            return "break"
+
+        bbox = tree.bbox(selection[0])
+        if bbox:
+            x = tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = tree.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = tree.winfo_rootx() + 40
+            y = tree.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = tree.winfo_screenwidth()
+        screen_h = tree.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
+        return "break"

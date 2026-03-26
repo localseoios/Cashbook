@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime, timedelta
@@ -114,6 +116,10 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         )
         inner_frame.pack(fill="both", expand=True)
 
+        # Alternating row colors
+        self.journal_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.journal_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind double-click to view details
         self.journal_tree.bind("<Double-1>", self.view_journal_entry_details)
 
@@ -225,6 +231,8 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
 
         # Bind right-click to show context menu
         self.journal_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.journal_tree, self.context_menu))
+        self.journal_tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.journal_tree, self.context_menu))
+        self.journal_tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.journal_tree, self.context_menu))
 
     def clear_filters(self):
         """Clear all filters"""
@@ -257,7 +265,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
             )
 
             # Add entries to treeview
-            for entry in entries:
+            for i, entry in enumerate(entries):
                 # Show entry status (Draft, Posted, Reversed)
                 entry_status = entry.get('status', 'posted')
                 if entry_status == 'draft':
@@ -275,6 +283,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                     status_display += " ⚠"
                     tag = "unbalanced"
 
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.journal_tree.insert(
                     "", "end",
                     values=(
@@ -287,7 +296,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                         status_display,
                         entry['created_by'] or ""
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag,)
                 )
 
             # Configure row colors for different statuses
@@ -298,8 +307,24 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
 
             self.status_var.set(f"Loaded {len(entries)} journal entries")
 
+            # Show/hide empty state
+            if not self.journal_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.journal_tree.master,
+                        text="No journal entries",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load journal entries: {str(e)}")
+            logger.exception("Failed to load journal entries")
+
+            messagebox.showerror("Error", "Could not load journal entries. Please try again.")
             self.status_var.set("Error loading journal entries")
 
     def view_journal_entry_details(self, event=None):
@@ -335,7 +360,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to load entry details")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to view entry details: {str(e)}")
+            logger.exception("Failed to view entry details")
+
+            messagebox.showerror("Error", "Could not view entry details. Please try again.")
 
     def show_entry_details_dialog(self, entry):
         """Show a dialog with journal entry details"""
@@ -343,8 +370,16 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         details_window = tk.Toplevel(self)
         details_window.title(f"Journal Entry Details - {entry['entry_number']}")
         details_window.geometry("800x600")
+        details_window.minsize(600, 400)
         details_window.transient(self)
         details_window.grab_set()
+
+        def _close_details():
+            self.focus_set()
+            details_window.destroy()
+
+        details_window.protocol("WM_DELETE_WINDOW", _close_details)
+        details_window.bind("<Escape>", lambda e: _close_details())
 
         # Main frame
         main_frame = ttk.Frame(details_window, padding=20)
@@ -383,11 +418,16 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         lines_tree.column("debit", width=100, anchor="e")
         lines_tree.column("credit", width=100, anchor="e")
 
+        # Alternating row colors
+        lines_tree.tag_configure("oddrow", background="#f9f9f9")
+        lines_tree.tag_configure("evenrow", background="#ffffff")
+
         # Add lines to treeview
-        for line in entry['lines']:
+        for i, line in enumerate(entry['lines']):
             debit_str = f"${line['debit_amount']:.2f}" if line['debit_amount'] > 0 else ""
             credit_str = f"${line['credit_amount']:.2f}" if line['credit_amount'] > 0 else ""
-            
+
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             lines_tree.insert(
                 "", "end",
                 values=(
@@ -396,7 +436,8 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                     line['description'] or "",
                     debit_str,
                     credit_str
-                )
+                ),
+                tags=(row_tag,)
             )
 
         lines_tree.pack(fill="both", expand=True)
@@ -409,7 +450,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         ttk.Label(totals_frame, text=f"Total Credits: ${entry['total_credits']:.2f}", font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Close button
-        close_button = ttk.Button(main_frame, text="Close", command=details_window.destroy, bootstyle=SECONDARY)
+        close_button = ttk.Button(main_frame, text="Close", command=_close_details, bootstyle=SECONDARY)
         close_button.pack(pady=10)
 
     def validate_selected_entry(self):
@@ -445,7 +486,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showwarning("Validation Result", f"✗ {message}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to validate entry: {str(e)}")
+            logger.exception("Failed to validate entry")
+
+            messagebox.showerror("Error", "Could not validate entry. Please try again.")
 
     def delete_selected_entry(self):
         """Delete the selected journal entry"""
@@ -485,7 +528,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to delete journal entry")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete entry: {str(e)}")
+            logger.exception("Failed to delete entry")
+
+            messagebox.showerror("Error", "Could not delete entry. Please try again.")
 
     def edit_selected_entry(self):
         """Edit the selected journal entry"""
@@ -526,7 +571,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
             self._open_edit_frame(selected_entry['id'])
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to edit entry: {str(e)}")
+            logger.exception("Failed to edit entry")
+
+            messagebox.showerror("Error", "Could not edit entry. Please try again.")
 
     def _open_edit_frame(self, entry_id):
         """Open the journal entry frame for editing"""
@@ -534,12 +581,17 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         edit_window = tk.Toplevel(self)
         edit_window.title(f"Edit Journal Entry - {self.company_name}")
         edit_window.geometry("1000x700")
+        edit_window.minsize(600, 400)
         edit_window.transient(self)
         edit_window.grab_set()
 
         def on_close():
+            self.focus_set()
             edit_window.destroy()
-            self.load_journal_entries()  # Refresh list after editing
+            self.load_journal_entries()
+
+        edit_window.protocol("WM_DELETE_WINDOW", on_close)
+        edit_window.bind("<Escape>", lambda e: on_close())
 
         # Create journal entry frame in edit mode
         edit_frame = JournalEntryFrame(
@@ -608,7 +660,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to duplicate entry")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to duplicate entry: {str(e)}")
+            logger.exception("Failed to duplicate entry")
+
+            messagebox.showerror("Error", "Could not duplicate entry. Please try again.")
 
     def reverse_selected_entry(self):
         """Create a reversal entry for the selected journal entry"""
@@ -684,4 +738,6 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                 messagebox.showerror("Error", "Failed to create reversal entry")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to reverse entry: {str(e)}")
+            logger.exception("Failed to reverse entry")
+
+            messagebox.showerror("Error", "Could not reverse entry. Please try again.")

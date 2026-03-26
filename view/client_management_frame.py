@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 
@@ -40,7 +42,7 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
         header_frame = ttk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
         
-        title_label = ttk.Label(header_frame, text="Client Management", font=("TkDefaultFont", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Client Management", font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left")
         
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
@@ -83,7 +85,11 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
             },
         )
         tree_frame.pack(fill="both", expand=True)
-        
+
+        # Alternating row colors
+        self.client_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.client_tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind events
         self.client_tree.bind("<Double-1>", self.on_client_double_click)
         self.client_tree.bind("<Return>", self.on_client_double_click)
@@ -97,6 +103,8 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
             self.context_menu.add_command(label="Select Client", command=self.select_client)
         
         self.client_tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.client_tree, self.context_menu))
+        self.client_tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.client_tree, self.context_menu))
+        self.client_tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.client_tree, self.context_menu))
     
     def load_clients(self):
         """Load clients into the treeview"""
@@ -108,7 +116,8 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
         clients = self.client_model.get_all_clients()
         
         # Add clients to treeview
-        for client in clients:
+        for i, client in enumerate(clients):
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             self.client_tree.insert(
                 "",
                 "end",
@@ -118,27 +127,29 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
                     client.get("company_name", ""),
                     client.get("email", ""),
                     client.get("phone", "")
-                )
+                ),
+                tags=(row_tag,)
             )
-    
+
     def search_clients(self):
         """Search clients based on search term"""
         search_term = self.search_var.get()
-        
+
         # If search term is empty, load all clients
         if not search_term:
             self.load_clients()
             return
-        
+
         # Clear existing items
         for item in self.client_tree.get_children():
             self.client_tree.delete(item)
-        
+
         # Search clients
         clients = self.client_model.search_clients(search_term)
-        
+
         # Add clients to treeview
-        for client in clients:
+        for i, client in enumerate(clients):
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             self.client_tree.insert(
                 "",
                 "end",
@@ -148,7 +159,8 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
                     client.get("company_name", ""),
                     client.get("email", ""),
                     client.get("phone", "")
-                )
+                ),
+                tags=(row_tag,)
             )
     
     def add_client(self):
@@ -182,7 +194,7 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
         
         # Confirm deletion
         from model.application_settings import SettingsManager
-        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Deletion",
+        if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Delete",
                                   f"Are you sure you want to delete client '{client_name}'?\n\n"
                                   "This action cannot be undone."):
             return
@@ -193,7 +205,9 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
             self.load_clients()
             messagebox.showinfo("Success", f"Client '{client_name}' deleted successfully.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete client: {str(e)}")
+            logger.exception("Failed to delete client")
+
+            messagebox.showerror("Error", "Could not delete client. Please try again.")
     
     def select_client(self):
         """Select the client and return to the invoice form"""
@@ -242,10 +256,14 @@ class ClientEntryDialog(tk.Toplevel):
         # Configure dialog
         self.title("Add Client" if not client_id else "Edit Client")
         self.geometry("500x500")
-        self.resizable(False, False)
+        self.minsize(400, 400)
+        self.resizable(True, True)
         self.transient(parent)
         self.grab_set()
-        
+
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.bind("<Escape>", lambda e: self._close())
+
         # Create UI
         self.create_widgets()
         
@@ -270,8 +288,8 @@ class ClientEntryDialog(tk.Toplevel):
         
         ttk.Label(name_frame, text="Name*:", width=15).pack(side="left")
         self.name_var = tk.StringVar()
-        name_entry = ttk.Entry(name_frame, textvariable=self.name_var)
-        name_entry.pack(side="left", fill="x", expand=True)
+        self.name_entry = ttk.Entry(name_frame, textvariable=self.name_var)
+        self.name_entry.pack(side="left", fill="x", expand=True)
         
         # Company name
         company_frame = ttk.Frame(form_frame)
@@ -370,13 +388,15 @@ class ClientEntryDialog(tk.Toplevel):
         
         # Buttons
         button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill="x", pady=10)
-        
-        save_button = ttk.Button(button_frame, text="Save", command=self.save_client, bootstyle=SUCCESS)
-        save_button.pack(side="left", padx=(0, 10))
-        
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=self.destroy, bootstyle=SECONDARY)
-        cancel_button.pack(side="left")
+        button_frame.pack(fill="x", pady=(10, 0))
+
+        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save_client, bootstyle=SUCCESS, width=10)
+        self.save_btn.pack(side="left", padx=5, pady=5)
+
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=self._close, bootstyle=SECONDARY, width=10)
+        cancel_button.pack(side="left", padx=5, pady=5)
+
+        self.name_entry.focus_set()
     
     def load_client_data(self):
         """Load client data if editing"""
@@ -401,11 +421,13 @@ class ClientEntryDialog(tk.Toplevel):
     
     def save_client(self):
         """Save the client data"""
+        self.save_btn.config(state="disabled")
         # Validate required fields
         if not self.name_var.get():
             self.error_var.set("Client name is required")
+            self.save_btn.config(state="normal")
             return
-        
+
         # Prepare client data
         client_data = {
             "name": self.name_var.get(),
@@ -420,7 +442,7 @@ class ClientEntryDialog(tk.Toplevel):
             "tax_id": self.tax_id_var.get(),
             "notes": self.notes_var.get()
         }
-        
+
         try:
             if self.client_id:
                 # Update existing client
@@ -430,11 +452,18 @@ class ClientEntryDialog(tk.Toplevel):
                 # Add new client
                 self.client_model.add_client(client_data)
                 messagebox.showinfo("Success", "Client added successfully")
-            
+
             # Refresh client list
             self.callback()
-            
+
             # Close dialog
+            self.master.focus_set()
             self.destroy()
         except Exception as e:
             self.error_var.set(f"Error: {str(e)}")
+            if self.winfo_exists():
+                self.save_btn.config(state="normal")
+
+    def _close(self):
+        self.master.focus_set()
+        self.destroy()

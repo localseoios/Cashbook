@@ -182,7 +182,7 @@ class AdminIconManager:
             self._icon_cache[cache_key] = photo
             return photo
         except Exception as e:
-            logger.error(f"Error loading icon {icon_name}: {e}")
+            logger.debug(f"Could not load image: {icon_path}")
             return None
 
     def get_text_icon(self, icon_name: str) -> str:

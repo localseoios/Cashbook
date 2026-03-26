@@ -449,6 +449,28 @@ class Invoice(BaseModel):
         invoice['items'] = items
         return invoice
 
+    def get_invoice_by_number(self, invoice_number):
+        """Get an invoice by its invoice number
+
+        Args:
+            invoice_number (str): The invoice number to look up
+
+        Returns:
+            dict: Dictionary containing invoice information, or None if not found
+        """
+        query = f'''
+        SELECT i.*, c.name as client_name, c.company_name as client_company
+        FROM {self.table_name()} i
+        LEFT JOIN clients c ON i.client_id = c.id
+        WHERE i.invoice_number = ?
+        '''
+        result = self.execute_query(query, [invoice_number])
+
+        if not result or len(result) == 0:
+            return None
+
+        return result[0]
+
     def get_all_invoices(self, status=None, client_id=None, order_by="issue_date", order="DESC"):
         """Get all invoices from the database
 

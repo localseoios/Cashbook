@@ -201,18 +201,22 @@ class InvoiceDashboardFrame(DashboardBase):
         treeview.heading("status", text="Status")
         treeview.heading("total_amount", text="Total")
 
-        treeview.column("id", width=50, stretch=False)
-        treeview.column("invoice_number", width=100, stretch=False)
-        treeview.column("client", width=200, stretch=True)
-        treeview.column("issue_date", width=100, stretch=False)
-        treeview.column("due_date", width=100, stretch=False)
-        treeview.column("status", width=100, stretch=False)
-        treeview.column("total_amount", width=100, anchor="e", stretch=False)
+        treeview.column("id", width=50, minwidth=30, stretch=False)
+        treeview.column("invoice_number", width=100, minwidth=50, stretch=False)
+        treeview.column("client", width=200, minwidth=80, stretch=True)
+        treeview.column("issue_date", width=100, minwidth=50, stretch=False)
+        treeview.column("due_date", width=100, minwidth=50, stretch=False)
+        treeview.column("status", width=100, minwidth=50, stretch=False)
+        treeview.column("total_amount", width=100, minwidth=50, anchor="e", stretch=False)
 
         # Pack treeview and scrollbars
         scrollbar_y.pack(side="right", fill="y")
         scrollbar_x.pack(side="bottom", fill="x")
         treeview.pack(fill="both", expand=True)
+
+        # Alternating row colors
+        treeview.tag_configure("oddrow", background="#f9f9f9")
+        treeview.tag_configure("evenrow", background="#ffffff")
 
         # Store treeview reference
         setattr(self, f"invoice_tree_{status}", treeview)
@@ -244,7 +248,7 @@ class InvoiceDashboardFrame(DashboardBase):
         # Payment options
         context_menu.add_command(label="Record Payment",
                                  command=lambda s=status: self.record_payment(s),
-                                 foreground="green")
+                                 foreground="#006400")
         context_menu.add_command(label="View Payment History",
                                  command=lambda s=status: self.view_payment_history(s))
         context_menu.add_separator()
@@ -265,6 +269,8 @@ class InvoiceDashboardFrame(DashboardBase):
 
         # Bind right-click event
         treeview.bind("<Button-3>", lambda e, s=status: self.show_context_menu(e, s))
+        treeview.bind("<Shift-F10>", lambda e, s=status: self.show_context_menu_keyboard(s))
+        treeview.bind("<Menu>", lambda e, s=status: self.show_context_menu_keyboard(s))
 
     def load_invoices(self):
         """Load invoices into the treeviews"""
@@ -344,15 +350,35 @@ class InvoiceDashboardFrame(DashboardBase):
             for item in treeview.get_children():
                 treeview.delete(item)
 
-        # Show message if no invoices found
-        if not invoices:
+        # Show/hide empty state labels for all invoice treeviews
+        def _update_invoice_empty_states():
             for status in ["all", Invoice.STATUS_DRAFT, Invoice.STATUS_SENT, Invoice.STATUS_OVERDUE]:
                 treeview = getattr(self, f"invoice_tree_{status}")
-                treeview.insert("", "end", values=("", "No invoices found", "", "", "", "", ""))
+                attr = f'_empty_label_{status}'
+                if not treeview.get_children():
+                    if not hasattr(self, attr) or not getattr(self, attr):
+                        label = ttk.Label(
+                            treeview.master,
+                            text="No invoices found",
+                            font=("", 11),
+                            foreground="gray"
+                        )
+                        setattr(self, attr, label)
+                    getattr(self, attr).place(relx=0.5, rely=0.5, anchor="center")
+                else:
+                    if hasattr(self, attr) and getattr(self, attr):
+                        getattr(self, attr).place_forget()
+
+        # Show message if no invoices found
+        if not invoices:
+            _update_invoice_empty_states()
             self._update_tab_counts()
             return
 
         # Add invoices to appropriate treeviews
+        # Track row counters per treeview for alternating colors
+        row_counters = {"all": 0, Invoice.STATUS_DRAFT: 0, Invoice.STATUS_SENT: 0, Invoice.STATUS_OVERDUE: 0}
+
         for invoice in invoices:
             # Format values
             client_name = invoice.get("client_name", "")
@@ -409,18 +435,24 @@ class InvoiceDashboardFrame(DashboardBase):
             )
 
             # Add to all invoices treeview
-            item_id = self.invoice_tree_all.insert("", "end", values=values)
+            all_row_tag = "evenrow" if row_counters["all"] % 2 == 0 else "oddrow"
+            row_counters["all"] += 1
+            item_id = self.invoice_tree_all.insert("", "end", values=values, tags=(all_row_tag,))
 
             # Set tag for overdue invoices
             if invoice["status"] == Invoice.STATUS_OVERDUE:
-                self.invoice_tree_all.tag_configure("overdue", foreground="red")
-                self.invoice_tree_all.item(item_id, tags=("overdue",))
+                self.invoice_tree_all.tag_configure("overdue", foreground="#8b0000")
+                self.invoice_tree_all.item(item_id, tags=(all_row_tag, "overdue"))
 
             # Add to status-specific treeview if applicable
             if invoice["status"] == Invoice.STATUS_DRAFT:
-                self.invoice_tree_draft.insert("", "end", values=values)
+                draft_row_tag = "evenrow" if row_counters[Invoice.STATUS_DRAFT] % 2 == 0 else "oddrow"
+                row_counters[Invoice.STATUS_DRAFT] += 1
+                self.invoice_tree_draft.insert("", "end", values=values, tags=(draft_row_tag,))
             elif invoice["status"] == Invoice.STATUS_SENT:
-                item_id = self.invoice_tree_sent.insert("", "end", values=values)
+                sent_row_tag = "evenrow" if row_counters[Invoice.STATUS_SENT] % 2 == 0 else "oddrow"
+                row_counters[Invoice.STATUS_SENT] += 1
+                item_id = self.invoice_tree_sent.insert("", "end", values=values, tags=(sent_row_tag,))
 
                 # Check if due date is approaching (within 7 days)
                 try:
@@ -430,16 +462,19 @@ class InvoiceDashboardFrame(DashboardBase):
 
                     if 0 < days_until_due <= 7:
                         self.invoice_tree_sent.tag_configure("approaching", foreground="orange")
-                        self.invoice_tree_sent.item(item_id, tags=("approaching",))
+                        self.invoice_tree_sent.item(item_id, tags=(sent_row_tag, "approaching"))
                 except Exception:
                     pass
 
             elif invoice["status"] == Invoice.STATUS_OVERDUE:
-                item_id = self.invoice_tree_overdue.insert("", "end", values=values)
-                self.invoice_tree_overdue.tag_configure("overdue", foreground="red")
-                self.invoice_tree_overdue.item(item_id, tags=("overdue",))
+                overdue_row_tag = "evenrow" if row_counters[Invoice.STATUS_OVERDUE] % 2 == 0 else "oddrow"
+                row_counters[Invoice.STATUS_OVERDUE] += 1
+                item_id = self.invoice_tree_overdue.insert("", "end", values=values, tags=(overdue_row_tag,))
+                self.invoice_tree_overdue.tag_configure("overdue", foreground="#8b0000")
+                self.invoice_tree_overdue.item(item_id, tags=(overdue_row_tag, "overdue"))
 
         self._update_tab_counts()
+        _update_invoice_empty_states()
 
     def _update_tab_counts(self):
         """Update tab labels with item counts"""
@@ -529,7 +564,44 @@ class InvoiceDashboardFrame(DashboardBase):
         item = treeview.identify_row(event.y)
         if item:
             treeview.selection_set(item)
-            context_menu.tk_popup(event.x_root, event.y_root)
+            # Clamp to screen bounds
+            x, y = event.x_root, event.y_root
+            screen_w = self.winfo_screenwidth()
+            screen_h = self.winfo_screenheight()
+            menu_w, menu_h = 200, 200
+            if x + menu_w > screen_w:
+                x = screen_w - menu_w
+            if y + menu_h > screen_h:
+                y = screen_h - menu_h
+            context_menu.tk_popup(x, y)
+
+    def show_context_menu_keyboard(self, status):
+        """Show context menu via keyboard (Shift+F10 / Menu key)."""
+        treeview = getattr(self, f"invoice_tree_{status}")
+        context_menu = getattr(self, f"context_menu_{status}")
+
+        selection = treeview.selection()
+        if not selection:
+            return "break"
+
+        bbox = treeview.bbox(selection[0])
+        if bbox:
+            x = treeview.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = treeview.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = treeview.winfo_rootx() + 40
+            y = treeview.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        context_menu.tk_popup(x, y)
+        return "break"
 
     def update_invoice_status(self, status, new_status):
         """Update the status of the selected invoice"""
@@ -564,7 +636,9 @@ class InvoiceDashboardFrame(DashboardBase):
             # Reload invoices
             self.load_invoices()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update invoice status: {str(e)}")
+            logger.exception("Failed to update invoice status")
+
+            messagebox.showerror("Error", "Could not update invoice status. Please try again.")
 
     def mark_as_sent(self, status):
         """Mark the selected invoice as sent"""
@@ -706,12 +780,15 @@ class InvoiceDashboardFrame(DashboardBase):
                     pdf_path = pdf_generator.generate_pdf()
                     self.after(0, lambda: self._on_pdf_generated(pdf_path))
                 except Exception as e:
-                    self.after(0, lambda: messagebox.showerror("PDF Error", f"Failed to generate PDF: {str(e)}"))
+                    logger.exception("Failed to generate PDF")
+                    self.after(0, lambda: messagebox.showerror("PDF Error", "Could not generate PDF. Please try again."))
 
             thread = threading.Thread(target=_generate_pdf_worker, daemon=True)
             thread.start()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate PDF: {str(e)}")
+            logger.exception("Failed to generate PDF")
+
+            messagebox.showerror("Error", "Could not generate PDF. Please try again.")
 
     def _on_pdf_generated(self, pdf_path):
         """Handle PDF generation completion on main thread"""
@@ -812,7 +889,9 @@ class InvoiceDashboardFrame(DashboardBase):
             self.load_invoices()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to duplicate invoice: {str(e)}")
+            logger.exception("Failed to duplicate invoice")
+
+            messagebox.showerror("Error", "Could not duplicate invoice. Please try again.")
 
     def send_invoice_email(self, status):
         """Send an email for the selected invoice"""
@@ -891,6 +970,13 @@ class InvoiceDashboardFrame(DashboardBase):
         dialog.transient(self)
         dialog.grab_set()
 
+        def _close_payments():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_payments)
+        dialog.bind("<Escape>", lambda e: _close_payments())
+
         # Create main frame
         main_frame = ttk.Frame(dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
@@ -947,7 +1033,7 @@ class InvoiceDashboardFrame(DashboardBase):
         ttk.Label(
             details_frame,
             text=f"${total_paid:.2f}",
-            foreground="green").grid(
+            foreground="#006400").grid(
             row=1,
             column=3,
             sticky="w",
@@ -956,7 +1042,7 @@ class InvoiceDashboardFrame(DashboardBase):
 
         ttk.Label(details_frame, text="Remaining:").grid(row=2, column=2, sticky="w", padx=5, pady=2)
         ttk.Label(details_frame, text=f"${remaining:.2f}",
-                  foreground="red" if remaining > 0 else "green").grid(row=2, column=3, sticky="w", padx=5, pady=2)
+                  foreground="#8b0000" if remaining > 0 else "#006400").grid(row=2, column=3, sticky="w", padx=5, pady=2)
 
         # Payments list
         payments_frame = ttk.Labelframe(main_frame, text="Payment History", padding=10)
@@ -994,12 +1080,12 @@ class InvoiceDashboardFrame(DashboardBase):
         payments_tree.heading("notes", text="Notes")
         payments_tree.heading("transaction", text="Transaction")
 
-        payments_tree.column("id", width=50, stretch=False)
-        payments_tree.column("date", width=100, stretch=False)
-        payments_tree.column("amount", width=100, anchor="e", stretch=False)
-        payments_tree.column("method", width=100, stretch=False)
-        payments_tree.column("notes", width=200, stretch=True)
-        payments_tree.column("transaction", width=100, stretch=False)
+        payments_tree.column("id", width=50, minwidth=30, stretch=False)
+        payments_tree.column("date", width=100, minwidth=50, stretch=False)
+        payments_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
+        payments_tree.column("method", width=100, minwidth=50, stretch=False)
+        payments_tree.column("notes", width=200, minwidth=80, stretch=True)
+        payments_tree.column("transaction", width=100, minwidth=50, stretch=False)
 
         # Add payments to treeview
         if not payments:
@@ -1027,7 +1113,7 @@ class InvoiceDashboardFrame(DashboardBase):
         close_button = ttk.Button(
             button_frame,
             text="Close",
-            command=dialog.destroy
+            command=_close_payments
         )
         close_button.pack(side="right", padx=5)
 

@@ -1,5 +1,106 @@
 # Cashbook Application Update Log
 
+## March 26, 2026 - Version 4.0.0 - Industry Grade Polish (65 issues fixed)
+
+### Dialog Lifecycle & Crash Prevention
+- **Escape key bound on all 30 dialogs** — every dialog closes cleanly on Escape (#286)
+- **WM_DELETE_WINDOW handled on all dialogs** — X button properly destroys dialog (#291)
+- **Focus set to first field on dialog open** — immediate keyboard interaction (#287)
+- **Focus returned to parent on dialog close** — no lost focus after dismiss (#347)
+- **traceback.print_exc() removed** — replaced with logger.exception() in all production code (#288)
+- **Image.open() fallback** — text label shown when images fail to load (#311)
+- **Processing dialog cancel/timeout** — cancel button and 120s auto-timeout (#290)
+
+### Data Safety & Error Handling
+- **Double-submit protection** — Save buttons disabled during save on all forms (#295)
+- **User-friendly error messages** — replaced ~211 raw exception displays with context messages (#296)
+- **Bare except:pass eliminated** — all silent catches now log via logger.debug() (#298)
+- **Atomic delete operations** — category/client deletes wrapped in BEGIN IMMEDIATE (#305)
+- **Unsaved changes prompt** — transaction dialog warns before discarding edits (#306)
+- **Split delete confirmation** — confirm before removing split lines (#340)
+- **Readonly field protection** — invoice number protected from editing after creation (#344)
+- **Inline numeric validation** — amount fields validate on focus-out with danger indicator (#300)
+- **Inline form validation** — email settings validate required fields on focus-out (#326)
+- **Prominent error labels** — red background with white text for error visibility (#345)
+
+### Visual Consistency
+- **Alternating row colors** — all 27 treeviews have odd/even row striping (#320)
+- **Empty state messages** — centered "No records to display" on all empty treeviews (#289)
+- **Unified income/expense colors** — #006400/#8b0000 across all views and charts (#332)
+- **Emoji removed** — all UI labels use text only, no emoji characters (#333)
+- **Status indicator colors standardized** — consistent active/inactive coloring (#346)
+- **Button padding standardized** — width=10, padx=5 on all dialog buttons (#307)
+- **Font hierarchy standardized** — 18pt titles, 14pt sections, 10pt body (#316)
+- **Label capitalization standardized** — Title Case headers, sentence case body (#334)
+- **Windows button order** — Save left, Cancel right on all dialogs (#319)
+- **Dialogs centered on parent** — category, budget, rule dialogs position correctly (#339)
+
+### Cross-Platform & Windows Reliability
+- **Platform font replacement** — hardcoded Segoe UI/Helvetica replaced with TkDefaultFont (#297)
+- **Platform zoomed fallback** — proper state('zoomed') on Windows, fallback on Mac/Linux (#310)
+- **Path construction** — os.path.join replaces hardcoded ./backups paths (#301)
+- **File dialog patterns** — semicolons replaced with spaces for cross-platform (#302)
+- **Unicode fallback chars** — emoji replaced with ASCII text in admin views (#314)
+- **Non-resizable dialogs** — client, email, invoice dialogs made resizable with minsize (#338)
+- **Dialog geometry capped** — max 1024x768, minsize on all large dialogs (#336)
+- **Treeview columns** — minwidth set, description columns stretch to fill (#303)
+- **Text widget resize** — description fields expand with dialog resize (#341)
+- **Grid weight configuration** — non-expanding layouts fixed (#350)
+- **Inline edit alignment** — edit widget repositions on treeview scroll/resize (#337)
+
+### Accessibility & Workflow
+- **Sort direction indicators** — column headers show arrow on sorted column (#292)
+- **Context menus clamped** — menus stay within screen bounds (#293)
+- **Keyboard context menus** — Shift+F10/Menu key shows context menu at selection (#294)
+- **Sidebar keyboard navigation** — Tab, Enter, arrow keys navigate sidebar (#312)
+- **Double-click to edit** — rules, currency, chart of accounts trees (#323)
+- **Hand cursor on sortable headers** — visual feedback on hover (#324)
+- **Password show/hide toggle** — login and admin dialogs (#325)
+- **Toolbar button state** — Edit/Delete disabled when no selection (#327)
+- **Search highlight** — matching rows get yellow background (#330)
+- **Filter state persistence** — filters preserved across view switches (#328)
+- **Window position saved** — size and position restored between sessions (#329)
+- **View switch loading indicator** — watch cursor during heavy switches (#331)
+- **Colorblind-friendly charts** — Okabe-Ito palette replaces red/green (#335)
+- **Date picker button** — calendar button on transaction date field (#342)
+- **Currency formatting** — amounts format to 2 decimal places on focus-out (#343)
+- **Placeholder text** — description field shows hint in add mode (#349)
+- **Toast severity timeouts** — success 3s, info 4s, warning 6s, error 8s (#348)
+- **Selection preserved** — treeview selection survives refresh/filter (#322)
+- **Admin date format** — views use settings instead of hardcoded format (#321)
+- **Scrollbars added** — smart categorization and import preview panels (#315)
+- **Success toasts** — category/budget operations use non-blocking toasts (#318)
+
+### Performance
+- **Polling leak fix** — after() callbacks tracked and cancelled on destroy (#304)
+- **Hover binding cleanup** — unbind before rebind prevents accumulation (#308)
+- **Global search LIMIT** — 10,000 row cap on unbounded queries (#309)
+- **N+1 query fix** — email history uses direct invoice lookup (#313)
+- **Thread pool** — BackgroundWorker uses ThreadPoolExecutor (#317)
+
+---
+
+## March 23, 2026 - Version 3.56.3 - Report Engine Hardening (10 issues fixed)
+
+### Performance
+- **GST view creation cached** — `ensure_gst_view()` now uses process-level tracking to skip redundant view creation; removed unnecessary `DROP VIEW` before `CREATE VIEW IF NOT EXISTS` (#276)
+- **Report query safety caps** — added `LIMIT 50000` to unbounded transaction queries in GST, Audit Trail, Cash Flow, and Detailed reports to prevent OOM on large datasets (#277)
+- **GST report single connection** — consolidated 3 separate DB connections (company info, account display, detailed transactions) into 1 (#285)
+- **PDF memory cleanup** — explicit `del elements` after PDF build releases reportlab objects between generations (#280)
+
+### Bug Fixes
+- **Decimal precision for financial math** — `calculate_gross_from_net()` and `calculate_gst_from_net()` now use `Decimal` with `ROUND_HALF_UP` instead of float `round()` (#278)
+- **Null-safe GST calculations** — all `gst_amount`, `net_amount`, `gross_amount`, `gst_percentage` fields guarded with `or 0` fallback (#279)
+- **Profit/loss percentage null guard** — percentage calculations guard against None numerator values (#283)
+- **Date range auto-correction** — `StandardReport` auto-swaps inverted date ranges instead of returning empty results (#281)
+- **DB manager company switch** — singleton properly resets view state when `db_path` changes (#282)
+- **Cache TOCTOU race fix** — `clear_expired()` guards `os.remove()` against `FileNotFoundError` from concurrent access (#284)
+
+### Testing
+- 172 tests passing, 0 failures
+
+---
+
 ## March 23, 2026 - Version 3.56.2 - Report Export & Smart Categorization Fixes
 
 ### Bug Fixes

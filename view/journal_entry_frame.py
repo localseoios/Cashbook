@@ -6,6 +6,8 @@ Enhanced Journal Entry Frame with professional accounting features:
 - Account numbers and type hints
 - Duplicate and Reversal entries
 """
+import logging
+logger = logging.getLogger(__name__)
 import datetime
 import tkinter as tk
 from tkinter import messagebox
@@ -826,7 +828,9 @@ class JournalEntryFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to save journal entry")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save: {str(e)}")
+            logger.exception("Failed to save")
+
+            messagebox.showerror("Error", "Could not save. Please try again.")
 
     def _update_entry(self):
         """Update an existing journal entry"""
@@ -863,7 +867,9 @@ class JournalEntryFrame(ttk.Frame):
             self.status_var.set(f"Entry {entry_number} updated")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update: {str(e)}")
+            logger.exception("Failed to update")
+
+            messagebox.showerror("Error", "Could not update. Please try again.")
 
     def _post_entry(self):
         """Post a draft entry"""
@@ -887,7 +893,9 @@ class JournalEntryFrame(ttk.Frame):
             )
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to post: {str(e)}")
+            logger.exception("Failed to post")
+
+            messagebox.showerror("Error", "Could not post entry. Please try again.")
 
     def _load_existing_entry(self):
         """Load an existing entry for editing"""
@@ -1006,6 +1014,13 @@ class JournalEntryFrame(ttk.Frame):
         dialog.transient(self)
         dialog.grab_set()
 
+        def _close_tmpl():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_tmpl)
+        dialog.bind("<Escape>", lambda e: _close_tmpl())
+
         frame = ttk.Frame(dialog, padding=20)
         frame.pack(fill="both", expand=True)
 
@@ -1016,9 +1031,8 @@ class JournalEntryFrame(ttk.Frame):
         ).pack(anchor="w")
 
         name_var = tk.StringVar()
-        ttk.Entry(frame, textvariable=name_var, width=40).pack(
-            fill="x", pady=(5, 10)
-        )
+        name_entry = ttk.Entry(frame, textvariable=name_var, width=40)
+        name_entry.pack(fill="x", pady=(5, 10))
 
         ttk.Label(
             frame,
@@ -1061,10 +1075,13 @@ class JournalEntryFrame(ttk.Frame):
                 self._load_templates()
 
                 messagebox.showinfo("Success", f"Template '{name}' saved!")
+                self.focus_set()
                 dialog.destroy()
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to save template: {str(e)}")
+                logger.exception("Failed to save template")
+
+                messagebox.showerror("Error", "Could not save template. Please try again.")
 
         btn_frame = ttk.Frame(frame)
         btn_frame.pack(fill="x", pady=10)
@@ -1079,9 +1096,11 @@ class JournalEntryFrame(ttk.Frame):
         ttk.Button(
             btn_frame,
             text="Cancel",
-            command=dialog.destroy,
+            command=_close_tmpl,
             bootstyle=SECONDARY
         ).pack(side="left")
+
+        name_entry.focus_set()
 
     def clear_form(self):
         """Clear the form"""
@@ -1142,6 +1161,13 @@ TIPS:
         dialog.geometry("500x500")
         dialog.transient(self)
 
+        def _close_help():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_help)
+        dialog.bind("<Escape>", lambda e: _close_help())
+
         text = tk.Text(dialog, wrap="word", padx=20, pady=20)
         text.insert("1.0", help_text.strip())
         text.configure(state="disabled")
@@ -1150,6 +1176,6 @@ TIPS:
         ttk.Button(
             dialog,
             text="Close",
-            command=dialog.destroy,
+            command=_close_help,
             bootstyle=SECONDARY
         ).pack(pady=10)

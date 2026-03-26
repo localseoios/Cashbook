@@ -107,6 +107,9 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.dialog.grab_set()
         self.dialog.configure(bg='#f8f9fa')
 
+        self.dialog.protocol("WM_DELETE_WINDOW", self.close_dialog)
+        self.dialog.bind("<Escape>", lambda e: self.close_dialog())
+
         # Center
         self.dialog.update_idletasks()
         sw = self.dialog.winfo_screenwidth()
@@ -184,6 +187,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.tree.bind("<Double-1>", self._on_double_click_edit)
         self.tree.bind("<Button-2>", self._show_tree_context_menu)
         self.tree.bind("<Button-3>", self._show_tree_context_menu)
+        self.tree.bind("<Shift-F10>", self._show_tree_context_menu_keyboard)
+        self.tree.bind("<Menu>", self._show_tree_context_menu_keyboard)
 
         # ── Totals row (below treeview) ──
         totals_bar = ttk.Frame(main)
@@ -483,7 +488,47 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         menu.add_command(label="Duplicate", command=self.duplicate_split_line)
         menu.add_separator()
         menu.add_command(label="Remove", command=self.remove_split_line)
-        menu.tk_popup(event.x_root, event.y_root)
+        # Clamp to screen bounds
+        x, y = event.x_root, event.y_root
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
+
+    def _show_tree_context_menu_keyboard(self, event=None):
+        """Show tree context menu via keyboard (Shift+F10 / Menu key)."""
+        selection = self.tree.selection()
+        if not selection:
+            return "break"
+        item = selection[0]
+        menu = tk.Menu(self.tree, tearoff=0)
+        menu.add_command(label="Edit", command=lambda: self._start_inline_edit(item))
+        menu.add_command(label="Duplicate", command=self.duplicate_split_line)
+        menu.add_separator()
+        menu.add_command(label="Remove", command=self.remove_split_line)
+
+        bbox = self.tree.bbox(item)
+        if bbox:
+            x = self.tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = self.tree.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = self.tree.winfo_rootx() + 40
+            y = self.tree.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
+        return "break"
 
     # ── tree helpers ──────────────────────────────────────────────────
 
@@ -675,7 +720,9 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             self.update_totals()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load split transaction: {str(e)}")
+            logger.exception("Failed to load split transactio")
+
+            messagebox.showerror("Error", "Could not load split transaction details. Please try again.")
 
     # ── line operations ───────────────────────────────────────────────
 
@@ -689,6 +736,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         selection = self.tree.selection()
         if not selection:
             messagebox.showwarning("Warning", "Please select a line to remove")
+            return
+        if not messagebox.askyesno("Confirm Delete", "Are you sure you want to delete this split line?"):
             return
         selected_item = selection[0]
         if self._editing_item == selected_item:
@@ -801,6 +850,12 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         cat_dialog.grab_set()
         cat_dialog.resizable(False, False)
 
+        def _close_cat():
+            self.dialog.focus_set()
+            cat_dialog.destroy()
+
+        cat_dialog.protocol("WM_DELETE_WINDOW", _close_cat)
+
         cat_dialog.minsize(450, 300)
         cat_dialog.update_idletasks()
         x = (cat_dialog.winfo_screenwidth() // 2) - (500 // 2)
@@ -882,6 +937,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                 self.all_categories = sorted(self.categories.keys())
                 self._build_grouped_category_cache()
                 category_var.set(name)
+                self.dialog.focus_set()
                 cat_dialog.destroy()
             except Exception as e:
                 error_var.set(f"Error creating category: {str(e)}")
@@ -889,11 +945,11 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
         ttk.Button(btn_frame, text="Save", command=save_category,
                    bootstyle="success", width=15).pack(side="right", padx=(8, 0))
-        ttk.Button(btn_frame, text="Cancel", command=cat_dialog.destroy,
+        ttk.Button(btn_frame, text="Cancel", command=_close_cat,
                    bootstyle="secondary", width=15).pack(side="right")
 
         cat_dialog.bind('<Return>', lambda e: save_category())
-        cat_dialog.bind('<Escape>', lambda e: cat_dialog.destroy())
+        cat_dialog.bind('<Escape>', lambda e: _close_cat())
 
     # ── validation ────────────────────────────────────────────────────
 
@@ -1036,7 +1092,9 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                 self.close_dialog()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save split transaction: {str(e)}")
+            logger.exception("Failed to save split transactio")
+
+            messagebox.showerror("Error", "Could not save split transaction. Please try again.")
 
     # ── keyboard shortcuts ────────────────────────────────────────────
 
@@ -1085,6 +1143,13 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         help_dialog.title("Split Transaction Help")
         help_dialog.transient(self.dialog)
         help_dialog.grab_set()
+
+        def _close_split_help():
+            self.dialog.focus_set()
+            help_dialog.destroy()
+
+        help_dialog.protocol("WM_DELETE_WINDOW", _close_split_help)
+        help_dialog.bind("<Escape>", lambda e: _close_split_help())
 
         help_dialog.minsize(500, 400)
         help_dialog.update_idletasks()
@@ -1141,10 +1206,11 @@ TIPS:
         text_widget.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        ttk.Button(main_frame, text="Close", command=help_dialog.destroy,
+        ttk.Button(main_frame, text="Close", command=_close_split_help,
                    bootstyle="success").pack(pady=(20, 0))
 
     # ── close ─────────────────────────────────────────────────────────
 
     def close_dialog(self):
+        self.parent.focus_set()
         self.dialog.destroy()

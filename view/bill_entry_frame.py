@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
@@ -236,7 +238,9 @@ class BillEntryFrame(ttk.Frame):
             self.description_var.set(bill.get("description", ""))
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load bill data: {str(e)}")
+            logger.exception("Failed to load bill data")
+
+            messagebox.showerror("Error", "Could not load bill data. Please try again.")
             self.close_callback()
     
     def save_bill(self):

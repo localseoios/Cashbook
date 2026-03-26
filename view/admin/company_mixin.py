@@ -1,5 +1,6 @@
 """Company Management mixin for AdminFrame — extracted from admin_frame.py lines 1850-5328."""
 import os
+import sys
 import shutil
 import logging
 import tkinter as tk
@@ -81,7 +82,7 @@ class CompanyManagementMixin:
         # Total companies stat
         total_frame = ttk.Frame(inner_stats)
         total_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(total_frame, text="\u2302", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(total_frame, text="#", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             total_frame,
             text="Total Companies",
@@ -110,7 +111,7 @@ class CompanyManagementMixin:
         # Active companies stat
         active_frame = ttk.Frame(inner_stats)
         active_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(active_frame, text="\u26a1", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(active_frame, text="*", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             active_frame,
             text="Active (30 days)",
@@ -139,7 +140,7 @@ class CompanyManagementMixin:
         # Recent companies stat
         recent_frame = ttk.Frame(inner_stats)
         recent_frame.pack(side="left")
-        ttk.Label(recent_frame, text="\u231a", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="~", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             recent_frame,
             text="Recent (7 days)",
@@ -176,7 +177,7 @@ class CompanyManagementMixin:
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
 
-        ttk.Label(search_container, text="\u2315", font=("TkDefaultFont", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="Search:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
         if not hasattr(self, 'search_var'):
             self.search_var = tk.StringVar()
@@ -264,7 +265,7 @@ class CompanyManagementMixin:
 
         self.first_btn = ttk.Button(
             nav_frame,
-            text="\u23ee",
+            text="<<",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3)
@@ -272,7 +273,7 @@ class CompanyManagementMixin:
 
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="\u25c0",
+            text="<",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3)
@@ -283,7 +284,7 @@ class CompanyManagementMixin:
 
         self.next_btn = ttk.Button(
             nav_frame,
-            text="\u25b6",
+            text=">",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3)
@@ -291,7 +292,7 @@ class CompanyManagementMixin:
 
         self.last_btn = ttk.Button(
             nav_frame,
-            text="\u23ed",
+            text=">>",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3)
@@ -318,7 +319,7 @@ class CompanyManagementMixin:
         # Total companies
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(total_frame, text="\u2302", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(total_frame, text="#", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             total_frame,
             text="Total Companies",
@@ -347,7 +348,7 @@ class CompanyManagementMixin:
         # Active companies
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
-        ttk.Label(active_frame, text="\u26a1", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(active_frame, text="*", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             active_frame,
             text="Active (30 days)",
@@ -376,7 +377,7 @@ class CompanyManagementMixin:
         # Recent companies
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
-        ttk.Label(recent_frame, text="\u231a", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="~", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             recent_frame,
             text="Recent (7 days)",
@@ -414,7 +415,7 @@ class CompanyManagementMixin:
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
 
-        ttk.Label(search_container, text="\u2315", font=("TkDefaultFont", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="Search:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
         # Initialize search variable if not exists
         if not hasattr(self, 'search_var'):
@@ -504,7 +505,7 @@ class CompanyManagementMixin:
         # Navigation buttons
         self.first_btn = ttk.Button(
             nav_frame,
-            text="\u23ee",
+            text="<<",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3)
@@ -512,7 +513,7 @@ class CompanyManagementMixin:
 
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="\u25c0",
+            text="<",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3)
@@ -523,7 +524,7 @@ class CompanyManagementMixin:
 
         self.next_btn = ttk.Button(
             nav_frame,
-            text="\u25b6",
+            text=">",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3)
@@ -531,7 +532,7 @@ class CompanyManagementMixin:
 
         self.last_btn = ttk.Button(
             nav_frame,
-            text="\u23ed",
+            text=">>",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3)
@@ -580,7 +581,7 @@ class CompanyManagementMixin:
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
 
-        ttk.Label(total_frame, text="\u2302", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(total_frame, text="#", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             total_frame,
             text="Total Companies",
@@ -610,7 +611,7 @@ class CompanyManagementMixin:
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
 
-        ttk.Label(active_frame, text="\u26a1", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(active_frame, text="*", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             active_frame,
             text="Active (30 days)",
@@ -640,7 +641,7 @@ class CompanyManagementMixin:
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
 
-        ttk.Label(recent_frame, text="\u231a", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="~", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             recent_frame,
             text="Recent (7 days)",
@@ -679,7 +680,7 @@ class CompanyManagementMixin:
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
 
-        ttk.Label(search_container, text="\u2315", font=("TkDefaultFont", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="Search:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(
@@ -748,7 +749,7 @@ class CompanyManagementMixin:
         # First page
         self.first_btn = ttk.Button(
             nav_frame,
-            text="\u23ee",
+            text="<<",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3
@@ -758,7 +759,7 @@ class CompanyManagementMixin:
         # Previous page
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="\u25c0",
+            text="<",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3
@@ -772,7 +773,7 @@ class CompanyManagementMixin:
         # Next page
         self.next_btn = ttk.Button(
             nav_frame,
-            text="\u25b6",
+            text=">",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3
@@ -782,7 +783,7 @@ class CompanyManagementMixin:
         # Last page
         self.last_btn = ttk.Button(
             nav_frame,
-            text="\u23ed",
+            text=">>",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3
@@ -807,7 +808,7 @@ class CompanyManagementMixin:
         total_frame = ttk.Frame(inner_frame)
         total_frame.pack(side="left", padx=(0, 30))
 
-        ttk.Label(total_frame, text="\u2302", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(total_frame, text="#", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             total_frame,
             text="Total Companies",
@@ -837,7 +838,7 @@ class CompanyManagementMixin:
         active_frame = ttk.Frame(inner_frame)
         active_frame.pack(side="left", padx=(0, 30))
 
-        ttk.Label(active_frame, text="\u26a1", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(active_frame, text="*", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             active_frame,
             text="Active (30 days)",
@@ -867,7 +868,7 @@ class CompanyManagementMixin:
         recent_frame = ttk.Frame(inner_frame)
         recent_frame.pack(side="left")
 
-        ttk.Label(recent_frame, text="\u231a", font=("TkDefaultFont", 16)).pack(side="left")
+        ttk.Label(recent_frame, text="~", font=("TkDefaultFont", 12, "bold")).pack(side="left")
         ttk.Label(
             recent_frame,
             text="Recent (7 days)",
@@ -906,7 +907,7 @@ class CompanyManagementMixin:
         search_container = ttk.Frame(search_left)
         search_container.pack(side="left", fill="x", expand=True)
 
-        ttk.Label(search_container, text="\u2315", font=("TkDefaultFont", 14)).pack(side="left", padx=(0, 8))
+        ttk.Label(search_container, text="Search:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
 
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(
@@ -1012,7 +1013,7 @@ class CompanyManagementMixin:
         # First page
         self.first_btn = ttk.Button(
             nav_frame,
-            text="\u23ee",
+            text="<<",
             command=self.go_to_first_page,
             bootstyle="secondary-outline",
             width=3
@@ -1022,7 +1023,7 @@ class CompanyManagementMixin:
         # Previous page
         self.prev_btn = ttk.Button(
             nav_frame,
-            text="\u25c0",
+            text="<",
             command=self.go_to_previous_page,
             bootstyle="secondary-outline",
             width=3
@@ -1036,7 +1037,7 @@ class CompanyManagementMixin:
         # Next page
         self.next_btn = ttk.Button(
             nav_frame,
-            text="\u25b6",
+            text=">",
             command=self.go_to_next_page,
             bootstyle="secondary-outline",
             width=3
@@ -1046,7 +1047,7 @@ class CompanyManagementMixin:
         # Last page
         self.last_btn = ttk.Button(
             nav_frame,
-            text="\u23ed",
+            text=">>",
             command=self.go_to_last_page,
             bootstyle="secondary-outline",
             width=3
@@ -1097,9 +1098,7 @@ class CompanyManagementMixin:
             self.hide_loading_indicator()
 
         except Exception as e:
-            logger.error(f"Error in load_companies_optimized: {str(e)}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error in load_companies_optimized")
             self.hide_loading_indicator()
             # Ensure we show something even if there's an error
             if hasattr(self, 'filtered_companies'):
@@ -1144,9 +1143,7 @@ class CompanyManagementMixin:
             return companies
 
         except Exception as e:
-            logger.error(f"Error getting companies with metadata: {e}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error getting companies with metadata")
             return []
 
     def get_enhanced_company_metadata(self, company, db_file):
@@ -1638,22 +1635,22 @@ class CompanyManagementMixin:
         try:
             last_accessed = company['last_accessed']
             if last_accessed == '1900-01-01':
-                return "\u2605"  # Star (New)
+                return "*"  # New
 
             last_dt = datetime.fromisoformat(last_accessed.replace('Z', '+00:00'))
             days_ago = (datetime.now() - last_dt).days
 
             if days_ago == 0:
-                return "\u25cf"  # Filled circle (Today - green)
+                return "o"  # Today - green
             elif days_ago <= 7:
-                return "\u25cf"  # Filled circle (This week - yellow)
+                return "o"  # This week - yellow
             elif days_ago <= 30:
-                return "\u25cf"  # Filled circle (This month - orange)
+                return "o"  # This month - orange
             else:
-                return "\u25cf"  # Filled circle (Older - red)
+                return "o"  # Older - red
 
         except Exception:
-            return "\u2605"  # Star (New)
+            return "*"  # New
 
     def format_last_accessed(self, last_accessed):
         """Format last accessed time for display"""
@@ -1701,8 +1698,8 @@ class CompanyManagementMixin:
 
         ttk.Label(
             loading_frame,
-            text="\u231b",
-            font=("TkDefaultFont", 24)
+            text="Loading...",
+            font=("TkDefaultFont", 14)
         ).pack()
 
         ttk.Label(
@@ -1733,8 +1730,8 @@ class CompanyManagementMixin:
         # Icon
         ttk.Label(
             center_frame,
-            text="\u2315",
-            font=("TkDefaultFont", 48)
+            text="No Results",
+            font=("TkDefaultFont", 18, "bold")
         ).pack()
 
         # Check if there are any companies in registry vs filtered
@@ -1887,7 +1884,9 @@ class CompanyManagementMixin:
             self.load_companies_optimized()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company: {str(e)}")
+            logger.exception("Failed to open company")
+
+            messagebox.showerror("Error", "Could not open company. Please try again.")
 
     def refresh_company_list_optimized(self):
         """Refresh company list with current settings"""
@@ -2101,7 +2100,9 @@ class CompanyManagementMixin:
             self.load_simple_company_list()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company: {str(e)}")
+            logger.exception("Failed to open company")
+
+            messagebox.showerror("Error", "Could not open company. Please try again.")
 
     def update_company_last_accessed(self, db_filename):
         """Update the last accessed time for a company"""
@@ -2132,8 +2133,8 @@ class CompanyManagementMixin:
         # Icon
         ttk.Label(
             center_frame,
-            text="\u2630",
-            font=("TkDefaultFont", 48)
+            text="--",
+            font=("TkDefaultFont", 24, "bold")
         ).pack(pady=(0, 20))
 
         # Message
@@ -2225,7 +2226,9 @@ class CompanyManagementMixin:
             main_app.show_screen(category_key)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open category management: {str(e)}")
+            logger.exception("Failed to open category management")
+
+            messagebox.showerror("Error", "Could not open category management. Please try again.")
 
     def create_company_summary(self):
         """Create company summary section"""
@@ -2455,7 +2458,9 @@ class CompanyManagementMixin:
                         row += 1
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load companies: {str(e)}")
+            logger.exception("Failed to load companies")
+
+            messagebox.showerror("Error", "Could not load companies. Please try again.")
 
     def _filter_company_cards(self):
         """Filter displayed company cards based on the company card search entry."""
@@ -2514,14 +2519,16 @@ class CompanyManagementMixin:
                 no_results.grid(row=0, column=0, pady=20)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to filter companies: {str(e)}")
+            logger.exception("Failed to filter companies")
+
+            messagebox.showerror("Error", "Could not filter companies. Please try again.")
 
     def create_company_card(self, company_name, created_date, db_size, tx_count, row, col,
                            company_status=None):
         """Create a company card widget.
         
         company_status: optional tuple (status_text: str, color: str).
-        If None, defaults to ("Active", "#28a745").
+        If None, defaults to ("Active", "#006400").
         """
         # Get company currency
         company_currency = self.get_company_currency(company_name)
@@ -2570,7 +2577,7 @@ class CompanyManagementMixin:
             icon_label = ttk.Label(icon_frame, image=company_icon, style=label_style)
             icon_label.image = company_icon
         else:
-            icon_label = ttk.Label(icon_frame, text="\u2302", font=("TkDefaultFont", 24), style=label_style)
+            icon_label = ttk.Label(icon_frame, text="Co", font=("TkDefaultFont", 16, "bold"), style=label_style)
         icon_label.pack()
 
         # Category color indicator (small circle) - now more prominent since card has subtle background
@@ -2599,7 +2606,7 @@ class CompanyManagementMixin:
 
         # Status — use provided status tuple or default to Active (DB file is accessible)
         _comp_status_text, _comp_status_color = (company_status if company_status
-                                                 else ("Active", "#28a745"))
+                                                 else ("Active", "#006400"))
         status_label = ttk.Label(info_frame, text=f"Status: {_comp_status_text}",
                                  font=("TkDefaultFont", 10), foreground=_comp_status_color,
                                  style=label_style)
@@ -2628,7 +2635,7 @@ class CompanyManagementMixin:
         size_frame = ttk.Frame(stats_grid, style=inner_style)
         size_frame.grid(row=0, column=0, sticky="w")
 
-        ttk.Label(size_frame, text="\u25a0", font=("TkDefaultFont", 12), style=label_style).pack(side="left")
+        ttk.Label(size_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
         ttk.Label(size_frame, text=f"Size: {db_size}",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
@@ -2636,7 +2643,7 @@ class CompanyManagementMixin:
         tx_frame = ttk.Frame(stats_grid, style=inner_style)
         tx_frame.grid(row=0, column=1, sticky="w")
 
-        ttk.Label(tx_frame, text="\u2261", font=("TkDefaultFont", 12), style=label_style).pack(side="left")
+        ttk.Label(tx_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
         ttk.Label(tx_frame, text=f"Transactions: {tx_count}",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
@@ -2644,7 +2651,7 @@ class CompanyManagementMixin:
         currency_frame = ttk.Frame(stats_grid, style=inner_style)
         currency_frame.grid(row=0, column=2, sticky="w")
 
-        ttk.Label(currency_frame, text="\u00a4", font=("TkDefaultFont", 12), style=label_style).pack(side="left")
+        ttk.Label(currency_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
         ttk.Label(currency_frame, text=f"Currency: {company_currency}",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
@@ -2652,7 +2659,7 @@ class CompanyManagementMixin:
         access_frame = ttk.Frame(stats_grid, style=inner_style)
         access_frame.grid(row=0, column=3, sticky="w")
 
-        ttk.Label(access_frame, text="\u231a", font=("TkDefaultFont", 12), style=label_style).pack(side="left")
+        ttk.Label(access_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
         ttk.Label(access_frame, text="Last: Recent",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
@@ -2678,7 +2685,7 @@ class CompanyManagementMixin:
 
         # Edit button with icon
         edit_btn = ttk.Button(icon_btn_frame, image=edit_icon if edit_icon else None,
-                              text="" if edit_icon else "✏",
+                              text="" if edit_icon else "Edit",
                               command=lambda: self.edit_company_by_name(company_name),
                               bootstyle="info-outline", width=3)
         if edit_icon:
@@ -2688,7 +2695,7 @@ class CompanyManagementMixin:
 
         # Backup button with icon
         backup_btn = ttk.Button(icon_btn_frame, image=backup_icon if backup_icon else None,
-                                text="" if backup_icon else "💾",
+                                text="" if backup_icon else "Save",
                                 command=lambda: self.backup_company_by_name(company_name),
                                 bootstyle="warning-outline", width=3)
         if backup_icon:
@@ -2698,7 +2705,7 @@ class CompanyManagementMixin:
 
         # Export button with icon
         export_btn = ttk.Button(icon_btn_frame, image=export_icon if export_icon else None,
-                                text="" if export_icon else "📤",
+                                text="" if export_icon else "Export",
                                 command=lambda: self.export_database_for_debugging(company_name),
                                 bootstyle="secondary-outline", width=3)
         if export_icon:
@@ -2708,7 +2715,7 @@ class CompanyManagementMixin:
 
         # Delete button with icon
         delete_btn = ttk.Button(icon_btn_frame, image=delete_icon if delete_icon else None,
-                                text="" if delete_icon else "🗑",
+                                text="" if delete_icon else "Del",
                                 command=lambda: self.delete_company_by_name(company_name),
                                 bootstyle="danger-outline", width=3)
         if delete_icon:
@@ -2804,7 +2811,7 @@ class CompanyManagementMixin:
 
         except Exception as e:
             logger.error(f"Error applying filters: {e}")
-            messagebox.showerror("Error", f"Failed to apply filters: {str(e)}")
+            messagebox.showerror("Error", "Could not apply filters. Please try again.")
 
     def _load_companies_with_filters(self):
         """Load companies with current filters applied"""
@@ -2937,7 +2944,7 @@ class CompanyManagementMixin:
             except Exception:
                 _db_accessible = False
 
-            _company_status = ("Active", "#28a745") if _db_accessible else ("DB Error", "#e74c3c")
+            _company_status = ("Active", "#006400") if _db_accessible else ("DB Error", "#8b0000")
 
             self.create_company_card(company['name'], created_date,
                                      db_size, tx_count, row, col,
@@ -2996,24 +3003,31 @@ class CompanyManagementMixin:
 
             dashboard_window = tk.Toplevel(self)
             dashboard_window.title(f"Company Dashboard - {company_name}")
-            dashboard_window.geometry("1200x800")
+            dashboard_window.geometry("1024x700")
+            dashboard_window.minsize(600, 400)
             # Maximize window (platform-safe)
-            import platform as _plat
-            if _plat.system() == 'Darwin':
-                dashboard_window.state('zoom')
-            elif _plat.system() == 'Windows':
-                dashboard_window.state('zoomed')
+            if sys.platform == "win32":
+                dashboard_window.state("zoomed")
             else:
-                dashboard_window.attributes('-zoomed', True)
+                try:
+                    dashboard_window.attributes("-zoomed", True)
+                except tk.TclError:
+                    dashboard_window.geometry(f"{dashboard_window.winfo_screenwidth()}x{dashboard_window.winfo_screenheight()}+0+0")
 
             def close_callback():
+                self.focus_set()
                 dashboard_window.destroy()
+
+            dashboard_window.protocol("WM_DELETE_WINDOW", close_callback)
+            dashboard_window.bind("<Escape>", lambda e: close_callback())
 
             company_frame = CompanyFrame(dashboard_window, company_name, transaction_manager, close_callback)
             company_frame.pack(fill="both", expand=True)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company dashboard: {str(e)}")
+            logger.exception("Failed to open company dashboard")
+
+            messagebox.showerror("Error", "Could not open company dashboard. Please try again.")
 
     def edit_company_by_name(self, company_name):
         """Edit company by name"""
@@ -3080,7 +3094,9 @@ class CompanyManagementMixin:
                 self.update_sidebar_stats()
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
+                logger.exception("Failed to delete company")
+
+                messagebox.showerror("Error", "Could not delete company. Please try again.")
 
     def show_company_context_menu_by_name(self, event, company_name):
         """Show context menu for specific company"""
@@ -3093,9 +3109,19 @@ class CompanyManagementMixin:
         context_menu.add_separator()
         context_menu.add_command(label="Backup Company", command=lambda: self.backup_company_by_name(company_name))
 
+        # Clamp to screen bounds
+        x, y = event.x_root, event.y_root
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+
         # Show context menu
         try:
-            context_menu.tk_popup(event.x_root, event.y_root)
+            context_menu.tk_popup(x, y)
         finally:
             context_menu.grab_release()
 
@@ -3199,7 +3225,9 @@ class CompanyManagementMixin:
                 "The import functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror("Import Error", f"An error occurred during import:\n{str(e)}")
+            logger.exception("An error occurred during import")
+
+            messagebox.showerror("Import Error", "Could not import data. Please check the file and try again.")
 
     def archive_companies(self):
         """Archive old companies"""
@@ -3310,7 +3338,9 @@ class CompanyManagementMixin:
             self.load_companies()
 
         except Exception as e:
-            messagebox.showerror("Archive Error", f"Failed to archive companies: {str(e)}")
+            logger.exception("Failed to archive companies")
+
+            messagebox.showerror("Archive Error", "Could not archive companies. Please try again.")
 
     def export_database_for_debugging(self, company_name):
         """Export company database for debugging purposes"""
@@ -3356,7 +3386,9 @@ class CompanyManagementMixin:
                 )
 
         except Exception as e:
-            messagebox.showerror("Export Error", f"Failed to export database: {str(e)}")
+            logger.exception("Failed to export database")
+
+            messagebox.showerror("Export Error", "Could not export database. Please try again.")
 
     def export_database_selected_company(self):
         """Export database for selected company from context menu"""
@@ -3386,9 +3418,19 @@ class CompanyManagementMixin:
         context_menu.add_command(label="Export Company Data", command=self.export_selected_company)
         context_menu.add_command(label="Export Database", command=self.export_database_selected_company)
 
+        # Clamp to screen bounds
+        x, y = event.x_root, event.y_root
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+
         # Show context menu
         try:
-            context_menu.tk_popup(event.x_root, event.y_root)
+            context_menu.tk_popup(x, y)
         finally:
             context_menu.grab_release()
 
@@ -3421,18 +3463,24 @@ class CompanyManagementMixin:
             # Create new window for company dashboard
             dashboard_window = tk.Toplevel(self)
             dashboard_window.title(f"Company Dashboard - {company_name}")
-            dashboard_window.geometry("1200x800")
+            dashboard_window.geometry("1024x700")
+            dashboard_window.minsize(600, 400)
 
-            # Define close callback
             def close_callback():
+                self.focus_set()
                 dashboard_window.destroy()
+
+            dashboard_window.protocol("WM_DELETE_WINDOW", close_callback)
+            dashboard_window.bind("<Escape>", lambda e: close_callback())
 
             # Create company frame
             company_frame = CompanyFrame(dashboard_window, company_name, transaction_manager, close_callback)
             company_frame.pack(fill="both", expand=True)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open company dashboard: {str(e)}")
+            logger.exception("Failed to open company dashboard")
+
+            messagebox.showerror("Error", "Could not open company dashboard. Please try again.")
 
     def edit_selected_company(self):
         """Edit selected company"""
@@ -3485,7 +3533,9 @@ class CompanyManagementMixin:
                     messagebox.showwarning("Warning", f"Company database file not found: {company_db_filename}")
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete company: {str(e)}")
+                logger.exception("Failed to delete company")
+
+                messagebox.showerror("Error", "Could not delete company. Please try again.")
 
     def backup_selected_company(self):
         """Backup selected company"""

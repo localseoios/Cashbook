@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 from model.category import Category
 from model.account import Account
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
+from view.components.date_picker import DatePicker
 
 
 class ImprovedTransactionDialog(CategoryAutocompleteMixin):
@@ -30,7 +31,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         
         # Variables
         self.date_var = tk.StringVar()
-        self.amount_var = tk.DoubleVar()
+        self.amount_var = tk.StringVar()
         self.description_var = tk.StringVar()
         self.type_var = tk.StringVar()
         self.category_var = tk.StringVar()
@@ -71,7 +72,10 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         x = parent_x + (parent_w - dialog_w) // 2
         y = parent_y + (parent_h - dialog_h) // 2
         self.dialog.geometry(f"+{x}+{y}")
-        
+
+        self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.dialog.bind("<Escape>", lambda e: self.cancel())
+
         # Main frame with less padding to fit more content
         main_frame = ttk.Frame(self.dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
@@ -89,7 +93,9 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         self.error_var = tk.StringVar()
         error_label = ttk.Label(main_frame, textvariable=self.error_var, foreground="red", wraplength=600)
         error_label.pack(pady=(5, 5))
-    
+
+        self.date_entry.focus_set()
+
     def create_header(self, parent):
         """Create header section"""
         header_frame = ttk.Frame(parent)
@@ -117,8 +123,8 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
     
     def create_form(self, parent):
         """Create form fields"""
-        form_frame = ttk.Labelframe(parent, text="📋 Transaction Details", padding=20)
-        form_frame.pack(fill="x", pady=(0, 20))
+        form_frame = ttk.Labelframe(parent, text="Transaction Details", padding=20)
+        form_frame.pack(fill="both", expand=True, pady=(0, 20))
         
         # Configure grid
         form_frame.grid_columnconfigure(1, weight=1)
@@ -126,11 +132,16 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         row = 0
         
         # Date field
-        ttk.Label(form_frame, text="📅 Date:", font=("TkDefaultFont", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Date:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
-        date_entry = ttk.Entry(form_frame, textvariable=self.date_var, width=20)
-        date_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        date_frame = ttk.Frame(form_frame)
+        date_frame.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        self.date_entry = ttk.Entry(date_frame, textvariable=self.date_var, width=20)
+        self.date_entry.pack(side="left")
+        date_btn = ttk.Button(date_frame, text="...", width=3,
+                              command=lambda: self._open_date_picker())
+        date_btn.pack(side="left", padx=(2, 0))
 
         # Add date format hint
         ttk.Label(form_frame, text="(YYYY-MM-DD)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -139,11 +150,13 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         row += 1
 
         # Amount field
-        ttk.Label(form_frame, text="💰 Amount:", font=("TkDefaultFont", 10, "bold")).grid(
+        ttk.Label(form_frame, text="Amount:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
-        amount_entry = ttk.Entry(form_frame, textvariable=self.amount_var, width=20)
-        amount_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        self.amount_entry = ttk.Entry(form_frame, textvariable=self.amount_var, width=20)
+        self.amount_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        self.amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.amount_entry, "Amount"))
+        self.amount_entry.bind("<FocusOut>", self._format_amount, add="+")
 
         # Add amount hint
         ttk.Label(form_frame, text="(Enter positive amount)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -214,15 +227,36 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         )
 
         desc_frame = ttk.Frame(form_frame)
-        desc_frame.grid(row=row, column=1, columnspan=2, sticky="ew", pady=(0, 10))
+        desc_frame.grid(row=row, column=1, columnspan=2, sticky="nsew", pady=(0, 10))
         desc_frame.grid_columnconfigure(0, weight=1)
+        desc_frame.grid_rowconfigure(0, weight=1)
+        form_frame.grid_rowconfigure(row, weight=1)
 
-        self.description_text = tk.Text(desc_frame, height=2, width=40, wrap="word", font=("TkDefaultFont", 9))
+        self.description_text = tk.Text(desc_frame, height=3, wrap="word", font=("TkDefaultFont", 9))
         desc_scrollbar = ttk.Scrollbar(desc_frame, orient="vertical", command=self.description_text.yview)
         self.description_text.configure(yscrollcommand=desc_scrollbar.set)
 
-        self.description_text.grid(row=0, column=0, sticky="ew")
+        self.description_text.grid(row=0, column=0, sticky="nsew")
         desc_scrollbar.grid(row=0, column=1, sticky="ns")
+
+        # Add placeholder text for new transactions
+        if self.mode == "add":
+            self.description_text.insert("1.0", "Enter transaction description...")
+            self.description_text.tag_add("placeholder", "1.0", "end")
+            self.description_text.tag_configure("placeholder", foreground="gray")
+
+            def _on_desc_focus_in(event):
+                if self.description_text.get("1.0", "end-1c") == "Enter transaction description...":
+                    self.description_text.delete("1.0", "end")
+                    self.description_text.tag_remove("placeholder", "1.0", "end")
+
+            def _on_desc_focus_out(event):
+                if not self.description_text.get("1.0", "end-1c").strip():
+                    self.description_text.insert("1.0", "Enter transaction description...")
+                    self.description_text.tag_add("placeholder", "1.0", "end")
+
+            self.description_text.bind("<FocusIn>", _on_desc_focus_in)
+            self.description_text.bind("<FocusOut>", _on_desc_focus_out)
         row += 1
 
         # Reconciled checkbox
@@ -270,17 +304,14 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
 
         # Save button
         save_text = "Update Transaction" if self.mode == "edit" else "Add Transaction"
-        save_btn = ttk.Button(
+        self.save_btn = ttk.Button(
             button_frame,
             text=save_text,
             command=self.save_transaction,
             bootstyle=SUCCESS,
             width=20
         )
-        save_btn.pack(side="right")
-
-        # Focus on save button
-        save_btn.focus_set()
+        self.save_btn.pack(side="right")
     
     def load_data(self):
         """Load categories and accounts"""
@@ -307,7 +338,10 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         if self.mode == "edit" and self.transaction_data:
             # Set basic fields
             self.date_var.set(self.transaction_data.get('date', ''))
-            self.amount_var.set(self.transaction_data.get('amount', 0.0))
+            try:
+                self.amount_var.set(f"{float(self.transaction_data.get('amount', 0)):,.2f}")
+            except (ValueError, TypeError):
+                self.amount_var.set("0.00")
             self.type_var.set(self.transaction_data.get('type', 'expense'))
             self.reconciled_var.set(bool(self.transaction_data.get('reconciled', 0)))
             
@@ -335,7 +369,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             # Set defaults for add mode
             self.date_var.set(datetime.now().strftime("%Y-%m-%d"))
             self.type_var.set("expense")
-            self.amount_var.set(0.0)
+            self.amount_var.set("0.00")
             
             # Set default account if only one exists
             if len(self.accounts) == 1:
@@ -353,7 +387,11 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             datetime.strptime(date_str, "%Y-%m-%d")
             
             # Validate amount
-            amount = self.amount_var.get()
+            amount_str = self.amount_var.get().strip().replace(",", "")
+            try:
+                amount = float(amount_str)
+            except (ValueError, TypeError):
+                raise ValueError("Amount must be a valid number")
             if amount <= 0:
                 raise ValueError("Amount must be greater than zero")
             
@@ -367,8 +405,10 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             if not account_name or account_name not in self.accounts:
                 raise ValueError("Please select a valid account")
             
-            # Description is optional but get it
+            # Description is optional but get it (ignore placeholder text)
             description = self.description_text.get("1.0", "end-1c").strip()
+            if description == "Enter transaction description...":
+                description = ""
             
             # Category is optional
             category_name = self.category_var.get()
@@ -393,13 +433,14 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
     
     def save_transaction(self):
         """Save the transaction"""
+        self.save_btn.config(state="disabled")
         try:
             # Clear previous errors
             self.error_var.set("")
-            
+
             # Validate input
             data = self.validate_input()
-            
+
             if self.mode == "edit":
                 # Update existing transaction
                 transaction_id = self.transaction_data['id']
@@ -412,13 +453,13 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                     category_id=data['category_id'],
                     type_name=data['type']
                 )
-                
+
                 self.result = {
                     'action': 'updated',
                     'transaction_id': transaction_id,
                     'data': data
                 }
-                
+
             else:
                 # Add new transaction
                 transaction_id = self.transaction_manager.add_transaction(
@@ -430,20 +471,25 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                     type_name=data['type'],
                     reconciled=data['reconciled']
                 )
-                
+
                 self.result = {
                     'action': 'added',
                     'transaction_id': transaction_id,
                     'data': data
                 }
-            
+
             # Close dialog
+            self.parent.focus_set()
             self.dialog.destroy()
-            
+
         except ValueError as e:
             self.error_var.set(str(e))
+            if self.dialog.winfo_exists():
+                self.save_btn.config(state="normal")
         except Exception as e:
             self.error_var.set(f"Failed to save transaction: {str(e)}")
+            if self.dialog.winfo_exists():
+                self.save_btn.config(state="normal")
 
     def _on_type_change(self):
         """Handle transaction type change - update category list"""
@@ -515,11 +561,75 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         """Legacy handler — no longer used with Entry-based editor"""
         pass
 
+    def _validate_numeric(self, entry, field_name="Value"):
+        """Validate that entry contains a valid number on focus out."""
+        val = entry.get().strip()
+        if val and val != "":
+            try:
+                float(val.replace(",", ""))
+                entry.configure(bootstyle="default")
+            except ValueError:
+                entry.configure(bootstyle="danger")
+        else:
+            entry.configure(bootstyle="default")
+
+    def _open_date_picker(self):
+        """Open a calendar date picker for the date field"""
+        try:
+            current_date_str = self.date_var.get().strip()
+            try:
+                initial_date = datetime.strptime(current_date_str, "%Y-%m-%d").date()
+            except (ValueError, TypeError):
+                initial_date = datetime.now().date()
+
+            def on_date_selected(selected_date):
+                self.date_var.set(selected_date.strftime("%Y-%m-%d"))
+
+            picker = DatePicker(
+                self.dialog,
+                initial_date=initial_date,
+                command=on_date_selected
+            )
+            picker.show_calendar()
+        except Exception as e:
+            logger.error(f"Error opening date picker: {e}")
+
+    def _format_amount(self, event=None):
+        """Format the amount field with currency formatting on focus out"""
+        val = self.amount_entry.get().strip().replace(",", "")
+        if val:
+            try:
+                formatted = f"{float(val):,.2f}"
+                self.amount_var.set(formatted)
+            except ValueError:
+                pass
+
+    def _has_unsaved_changes(self):
+        """Check if form has been modified from initial state"""
+        if self.mode == "add":
+            if self.amount_var.get().strip() and self.amount_var.get().strip() != "0":
+                return True
+            desc = self.description_text.get("1.0", "end-1c").strip()
+            if desc and desc != "Enter transaction description...":
+                return True
+            return False
+        return True
+
     def cancel(self):
-        """Cancel the dialog"""
+        """Cancel the dialog, prompting if unsaved changes exist"""
+        if self._has_unsaved_changes():
+            from tkinter import messagebox
+            result = messagebox.askyesno(
+                "Unsaved Changes",
+                "You have unsaved changes. Discard and close?",
+                parent=self.dialog
+            )
+            if not result:
+                return
         self.result = None
+        self.parent.focus_set()
         self.dialog.destroy()
-    
+
     def show(self):
         """Show the dialog and return result"""
         self.dialog.wait_window()

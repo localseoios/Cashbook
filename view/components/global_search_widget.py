@@ -3,7 +3,6 @@ Global Search Widget for Cashbook Application
 Provides a comprehensive search interface with results display and navigation
 """
 import tkinter as tk
-from tkinter import ttk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from ttkbootstrap.scrolled import ScrolledFrame
@@ -49,7 +48,7 @@ class GlobalSearchWidget(ttk.Frame):
 
     def setup_search_input(self, parent):
         """Setup search input with suggestions"""
-        search_frame = ttk.Labelframe(parent, text="🔍 Global Search", padding=10)
+        search_frame = ttk.Labelframe(parent, text="Global Search", padding=10)
         search_frame.pack(fill="x", pady=(0, 10))
 
         # Search entry with autocomplete
@@ -57,7 +56,7 @@ class GlobalSearchWidget(ttk.Frame):
         input_frame.pack(fill="x")
 
         # Search icon
-        search_icon = ttk.Label(input_frame, text="🔍", font=("TkDefaultFont", 12))
+        search_icon = ttk.Label(input_frame, text="Search", font=("TkDefaultFont", 10))
         search_icon.pack(side="left", padx=(0, 5))
 
         # Search entry
@@ -118,12 +117,12 @@ class GlobalSearchWidget(ttk.Frame):
         }
 
         type_labels = {
-            'transactions': '💰 Transactions',
-            'clients': '👥 Clients',
-            'accounts': '🏦 Accounts',
-            'categories': '📂 Categories',
-            'invoices': '📄 Invoices',
-            'bills': '📋 Bills'
+            'transactions': 'Transactions',
+            'clients': 'Clients',
+            'accounts': 'Accounts',
+            'categories': 'Categories',
+            'invoices': 'Invoices',
+            'bills': 'Bills'
         }
 
         for search_type, var in self.search_types.items():
@@ -488,6 +487,13 @@ class GlobalSearchWidget(ttk.Frame):
         history_dialog.transient(self)
         history_dialog.grab_set()
 
+        def _close_history():
+            self.focus_set()
+            history_dialog.destroy()
+
+        history_dialog.protocol("WM_DELETE_WINDOW", _close_history)
+        history_dialog.bind("<Escape>", lambda e: _close_history())
+
         # History listbox
         listbox = tk.Listbox(history_dialog, font=("TkDefaultFont", 10))
         listbox.pack(fill="both", expand=True, padx=10, pady=10)
@@ -504,13 +510,15 @@ class GlobalSearchWidget(ttk.Frame):
             if selection:
                 selected_query = listbox.get(selection[0])
                 self.search_var.set(selected_query)
+                self.focus_set()
                 history_dialog.destroy()
                 self.perform_search()
 
         ttk.Button(btn_frame, text="Use Selected", command=use_selected).pack(side="left")
-        ttk.Button(btn_frame, text="Close", command=history_dialog.destroy).pack(side="right")
+        ttk.Button(btn_frame, text="Close", command=_close_history).pack(side="right")
 
         listbox.bind("<Double-Button-1>", lambda e: use_selected())
+        listbox.focus_set()
 
     def show_result_context_menu(self, event):
         """Show context menu for search results"""

@@ -30,14 +30,19 @@ class AdvancedSearchDialog(ttk.Toplevel):
         self.setup_dialog()
         self.setup_ui()
         self.load_filter_options()
+        self.search_entry.focus_set()
 
     def setup_dialog(self):
         """Setup dialog properties"""
         self.title("Advanced Search")
         self.geometry("800x700")
+        self.minsize(600, 400)
         self.resizable(True, True)
         self.transient(self.master)
         self.grab_set()
+
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.bind("<Escape>", lambda e: self._close())
 
         # Center the dialog
         self.update_idletasks()
@@ -54,7 +59,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         # Title
         title_label = ttk.Label(
             main_frame,
-            text="🔍 Advanced Search",
+            text="Advanced Search",
             font=("TkDefaultFont", 16, "bold")
         )
         title_label.pack(pady=(0, 20))
@@ -83,8 +88,8 @@ class AdvancedSearchDialog(ttk.Toplevel):
 
         ttk.Label(text_frame, text="Search for:").grid(row=0, column=0, sticky="w", pady=5)
         self.search_text_var = tk.StringVar()
-        search_entry = ttk.Entry(text_frame, textvariable=self.search_text_var, width=50)
-        search_entry.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=5)
+        self.search_entry = ttk.Entry(text_frame, textvariable=self.search_text_var, width=50)
+        self.search_entry.grid(row=0, column=1, sticky="ew", padx=(10, 0), pady=5)
         text_frame.columnconfigure(1, weight=1)
 
         # Search options
@@ -126,12 +131,12 @@ class AdvancedSearchDialog(ttk.Toplevel):
         }
 
         type_labels = {
-            'transactions': '💰 Transactions',
-            'clients': '👥 Clients',
-            'accounts': '🏦 Accounts',
-            'categories': '📂 Categories',
-            'invoices': '📄 Invoices',
-            'bills': '📋 Bills'
+            'transactions': 'Transactions',
+            'clients': 'Clients',
+            'accounts': 'Accounts',
+            'categories': 'Categories',
+            'invoices': 'Invoices',
+            'bills': 'Bills'
         }
 
         row = 0
@@ -415,7 +420,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
         ttk.Button(
             right_frame,
             text="Cancel",
-            command=self.destroy,
+            command=self._close,
             bootstyle="secondary"
         ).pack(side="right", padx=(5, 0))
 
@@ -643,10 +648,17 @@ class AdvancedSearchDialog(ttk.Toplevel):
                 self.on_search_complete(results, criteria)
 
             # Close dialog
+            self.master.focus_set()
             self.destroy()
 
         except Exception as e:
-            messagebox.showerror("Search Error", f"An error occurred during search:\n{str(e)}")
+            logger.exception("An error occurred during search")
+
+            messagebox.showerror("Search Error", "Search failed. Please try again.")
+
+    def _close(self):
+        self.master.focus_set()
+        self.destroy()
 
     def save_search_criteria(self):
         """Save current search criteria"""
@@ -662,7 +674,9 @@ class AdvancedSearchDialog(ttk.Toplevel):
                 json.dump(criteria, f, indent=2)
             messagebox.showinfo("Success", "Search criteria saved successfully.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save search criteria:\n{str(e)}")
+            logger.exception("Failed to save search criteria")
+
+            messagebox.showerror("Error", "Could not save search criteria. Please try again.")
 
     def load_search_criteria(self):
         """Load saved search criteria"""
@@ -677,7 +691,9 @@ class AdvancedSearchDialog(ttk.Toplevel):
         except FileNotFoundError:
             messagebox.showwarning("Warning", "No saved search criteria found.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load search criteria:\n{str(e)}")
+            logger.exception("Failed to load search criteria")
+
+            messagebox.showerror("Error", "Could not load search criteria. Please try again.")
 
     def apply_search_criteria(self, criteria: Dict[str, Any]):
         """Apply search criteria to form fields"""

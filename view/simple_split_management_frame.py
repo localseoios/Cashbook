@@ -51,7 +51,7 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         header_frame.grid_columnconfigure(0, weight=1)
 
         title_label = ttk.Label(header_frame, text="Split Transactions",
-                               font=("Arial", 16, "bold"))
+                               font=("TkDefaultFont", 16, "bold"))
         title_label.grid(row=0, column=0, sticky="w")
 
         # Action buttons (right side of header)
@@ -92,14 +92,14 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         self.tree, tree_inner = create_treeview(
             table_frame,
             columns={
-                "id":          {"heading": "🆔 ID",          "width": 80,  "anchor": "center", "stretch": False, "minwidth": 70},
-                "date":        {"heading": "📅 Date",        "width": 120, "anchor": "center", "stretch": False, "minwidth": 100},
-                "type":        {"heading": "🔄 Type",        "width": 150, "anchor": "center", "stretch": False, "minwidth": 120},
-                "category":    {"heading": "📂 Category",    "width": 180, "anchor": "w",      "stretch": True,  "minwidth": 150},
-                "description": {"heading": "📝 Description", "width": 300, "anchor": "w",      "stretch": True,  "minwidth": 200},
-                "income":      {"heading": "💰 Income",      "width": 120, "anchor": "e",      "stretch": False, "minwidth": 100},
-                "expense":     {"heading": "💸 Expense",     "width": 120, "anchor": "e",      "stretch": False, "minwidth": 100},
-                "balance":     {"heading": "💳 Balance",     "width": 140, "anchor": "e",      "stretch": False, "minwidth": 120},
+                "id":          {"heading": "ID",          "width": 80,  "anchor": "center", "stretch": False, "minwidth": 70},
+                "date":        {"heading": "Date",        "width": 120, "anchor": "center", "stretch": False, "minwidth": 100},
+                "type":        {"heading": "Type",        "width": 150, "anchor": "center", "stretch": False, "minwidth": 120},
+                "category":    {"heading": "Category",    "width": 180, "anchor": "w",      "stretch": True,  "minwidth": 150},
+                "description": {"heading": "Description", "width": 300, "anchor": "w",      "stretch": True,  "minwidth": 200},
+                "income":      {"heading": "Income",      "width": 120, "anchor": "e",      "stretch": False, "minwidth": 100},
+                "expense":     {"heading": "Expense",     "width": 120, "anchor": "e",      "stretch": False, "minwidth": 100},
+                "balance":     {"heading": "Balance",     "width": 140, "anchor": "e",      "stretch": False, "minwidth": 120},
             },
             height=15,
             style="Grid.Treeview",
@@ -123,6 +123,8 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         # Context menu
         self.create_context_menu()
         self.tree.bind("<Button-3>", lambda e: self.show_context_menu(e, self.tree, self.context_menu))
+        self.tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.tree, self.context_menu))
+        self.tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.tree, self.context_menu))
 
         # Status bar
         status_frame = ttk.Frame(self)
@@ -231,7 +233,7 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
 
         except Exception as e:
             logger.error(f"Error loading split transactions: {e}")
-            messagebox.showerror("Error", f"Failed to load split transactions: {str(e)}")
+            messagebox.showerror("Error", "Could not load split transaction details. Please try again.")
 
     def create_new_split(self):
         """Create a new split transaction"""
@@ -267,7 +269,9 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
                 callback=self.load_split_transactions
             )
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to edit split transaction: {str(e)}")
+            logger.exception("Failed to edit split transactio")
+
+            messagebox.showerror("Error", "Could not edit split transaction. Please try again.")
 
     def delete_selected_split(self):
         """Delete the selected split transaction"""
@@ -290,4 +294,6 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
                 else:
                     messagebox.showerror("Error", "Failed to delete split transaction")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete split transaction: {str(e)}")
+                logger.exception("Failed to delete split transactio")
+
+                messagebox.showerror("Error", "Could not delete split transaction. Please try again.")

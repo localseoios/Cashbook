@@ -3,7 +3,6 @@ Validation UI Components for Cashbook Application
 Provides form widgets with integrated validation and user-friendly error display
 """
 import tkinter as tk
-from tkinter import ttk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from typing import Any, Dict, List, Optional, Callable
@@ -400,7 +399,7 @@ class ValidationSummaryWidget(ttk.Frame):
         status_label.pack(side="left")
 
         # Status icon
-        self.status_icon_var = tk.StringVar(value="⚪")
+        self.status_icon_var = tk.StringVar(value="-")
         status_icon = ttk.Label(
             header_frame,
             textvariable=self.status_icon_var,
@@ -423,10 +422,10 @@ class ValidationSummaryWidget(ttk.Frame):
         """Update the validation status"""
         if is_valid:
             self.status_var.set("Form Status: Valid ✓")
-            self.status_icon_var.set("✅")
+            self.status_icon_var.set("OK")
         else:
             self.status_var.set(f"Form Status: {error_count} Error(s)")
-            self.status_icon_var.set("❌")
+            self.status_icon_var.set("Error")
 
         # Show/hide details frame
         if error_count > 0 or warning_count > 0:
@@ -441,7 +440,7 @@ class ValidationSummaryWidget(ttk.Frame):
         for field_name, results in validation_results.items():
             for result in results:
                 if not result.is_valid:
-                    severity_icon = "❌" if result.severity == ValidationSeverity.ERROR else "⚠️"
+                    severity_icon = "[ERROR]" if result.severity == ValidationSeverity.ERROR else "[WARN]"
                     details.append(f"{severity_icon} {field_name}: {result.message}")
 
         details_text = "\n".join(details) if details else "No validation issues"

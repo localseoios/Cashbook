@@ -40,7 +40,7 @@ class EmailTemplatesFrame(ttk.Frame):
         main_frame.pack(fill="both", expand=True, padx=20, pady=20)
 
         # Title
-        title_label = ttk.Label(main_frame, text="Email Templates", font=("Helvetica", 16, "bold"))
+        title_label = ttk.Label(main_frame, text="Email Templates", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(pady=(0, 20), anchor="w")
 
         # Error message

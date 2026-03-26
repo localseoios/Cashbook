@@ -44,4 +44,11 @@ def create_modal_dialog(parent, title, width, height, *, resizable=False):
     y = (sh - height) // 2
     dialog.geometry(f"{width}x{height}+{x}+{y}")
 
+    def _close():
+        parent.focus_set()
+        dialog.destroy()
+
+    dialog.protocol("WM_DELETE_WINDOW", _close)
+    dialog.bind("<Escape>", lambda e: _close())
+
     return dialog

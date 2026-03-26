@@ -129,7 +129,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         self.backup_auto_enabled_var = tk.BooleanVar(value=True)
         self.backup_frequency_var = tk.StringVar(value="Daily")
         self.backup_retention_var = tk.StringVar(value="30 days")
-        self.backup_location_var = tk.StringVar(value="./backups")
+        self.backup_location_var = tk.StringVar(value=os.path.join(".", "backups"))
 
         # Database settings
         self.auto_optimize_var = tk.BooleanVar(value=True)
@@ -284,7 +284,10 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                 logo_label.pack(pady=(0, 10))
 
             except Exception as e:
-                logger.error(f"Error loading/processing admin logo: {e}")
+                logger.debug(f"Could not load image: {logo_path}")
+                # Fallback: show app name as text label
+                fallback = ttk.Label(parent_frame, text="Cashbook", font=("TkDefaultFont", 14, "bold"))
+                fallback.pack(pady=(0, 10))
         else:
             # Try alternative paths
             alt_paths = [
@@ -307,8 +310,11 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                         logo_label.pack(pady=(0, 10))
                         return
                     except Exception as e:
-                        logger.error(f"Error loading admin logo from {alt_path}: {e}")
+                        logger.debug(f"Could not load image: {alt_path}")
                         continue
+            # All paths failed — show text fallback
+            fallback = ttk.Label(parent_frame, text="Cashbook", font=("TkDefaultFont", 14, "bold"))
+            fallback.pack(pady=(0, 10))
 
     def get_company_currency(self, company_name):
         """Get the currency for a specific company"""
@@ -674,7 +680,9 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
             try:
                 self.save_all_settings()
             except Exception as e:
-                messagebox.showerror("Save Error", f"Failed to save settings: {e}")
+                logger.exception("Failed to save settings")
+
+                messagebox.showerror("Save Error", "Could not save settings. Please try again.")
                 return False
         return True
 

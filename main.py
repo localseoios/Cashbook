@@ -17,8 +17,9 @@ def _safe_setlocale(category, locale_str=None):
         # If setting locale fails, use 'C' locale
         try:
             return _original_setlocale(category, 'C')
-        except Exception:
+        except Exception as e:
             # If even 'C' fails, return current locale without changing
+            logger.debug(f"Suppressed: {e}")
             return _original_setlocale(category, None)
 
 # Apply monkey-patch
@@ -28,12 +29,14 @@ locale.setlocale = _safe_setlocale
 try:
     _original_setlocale(locale.LC_ALL, 'en_US.UTF-8')
     _original_setlocale(locale.LC_TIME, 'en_US.UTF-8')
-except Exception:
+except Exception as e:
+    logger.debug(f"Suppressed: {e}")
     try:
         _original_setlocale(locale.LC_ALL, 'C')
         _original_setlocale(locale.LC_TIME, 'C')
-    except Exception:
+    except Exception as e:
         # Last resort - set environment variable
+        logger.debug(f"Suppressed: {e}")
         os.environ['LC_ALL'] = 'C'
         os.environ['LC_TIME'] = 'C'
 
@@ -121,6 +124,13 @@ class CashbookApp:
         error_window.title("Error")
         error_window.geometry("500x300")
 
+        def _close_err():
+            self.root.focus_set()
+            error_window.destroy()
+
+        error_window.protocol("WM_DELETE_WINDOW", _close_err)
+        error_window.bind("<Escape>", lambda e: _close_err())
+
         error_label = ttk.Label(error_window, text="An error occurred:", font=("Helvetica", 12, "bold"))
         error_label.pack(pady=(10, 5))
 
@@ -129,7 +139,7 @@ class CashbookApp:
         error_text.config(state="disabled")
         error_text.pack(padx=10, pady=5, fill="both", expand=True)
 
-        close_button = ttk.Button(error_window, text="Close", bootstyle=DANGER, command=error_window.destroy)
+        close_button = ttk.Button(error_window, text="Close", bootstyle=DANGER, command=_close_err)
         close_button.pack(pady=10)
 
         print(f"Error: {error_message}", file=sys.stderr)
@@ -285,6 +295,13 @@ class CashbookApp:
         create_window.grab_set()
         create_window.resizable(False, False)
 
+        def _close_create():
+            self.root.focus_set()
+            create_window.destroy()
+
+        create_window.protocol("WM_DELETE_WINDOW", _close_create)
+        create_window.bind("<Escape>", lambda e: _close_create())
+
         # Center the dialog
         create_window.update_idletasks()
         x = (create_window.winfo_screenwidth() // 2) - (create_window.winfo_width() // 2)
@@ -438,6 +455,7 @@ class CashbookApp:
             progress_dialog.resizable(False, False)
             progress_dialog.transient(create_window)
             progress_dialog.grab_set()
+            progress_dialog.protocol("WM_DELETE_WINDOW", lambda: None)
 
             # Center the dialog
             progress_dialog.update_idletasks()
@@ -562,6 +580,7 @@ class CashbookApp:
                 # Close progress dialog
                 progress_dialog.destroy()
 
+                self.root.focus_set()
                 create_window.destroy()
                 messagebox.showinfo("Success", f"Company '{company_name}' created successfully!")
 
@@ -576,7 +595,7 @@ class CashbookApp:
 
         # Cancel button
         cancel_btn = ttk.Button(button_frame, text="Cancel",
-                               command=create_window.destroy, bootstyle="secondary",
+                               command=_close_create, bootstyle="secondary",
                                width=15)
         cancel_btn.pack(side="right", padx=(15, 0), pady=5)
 
@@ -768,8 +787,8 @@ if __name__ == "__main__":
             sys.stderr = open(_log_path, 'a', encoding='utf-8')
             # Also set CWD to the EXE directory so relative paths resolve correctly
             os.chdir(_app_dir)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
 
     # Load admin settings
     from model.application_settings import SettingsManager
@@ -784,13 +803,23 @@ if __name__ == "__main__":
     root.geometry(f"{_win_w}x{_win_h}")
     root.minsize(800, 600)  # Set minimum window size
 
+    # Restore saved window geometry (position + size) from last session
+    _saved_geometry = _settings.get_window_geometry()
+    if _saved_geometry:
+        try:
+            root.geometry(_saved_geometry)
+        except Exception:
+            pass  # Fall back to default size if saved geometry is invalid
+
     # Maximize window on startup if configured
     if _settings.should_maximize_on_startup():
-        try:
-            root.state('zoomed')
-        except tk.TclError:
-            # 'zoomed' not available on all platforms
-            root.attributes('-zoomed', True)
+        if sys.platform == "win32":
+            root.state("zoomed")
+        else:
+            try:
+                root.attributes("-zoomed", True)
+            except tk.TclError:
+                root.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
 
     # Keep root hidden while initializing
     root.withdraw()
@@ -828,7 +857,7 @@ if __name__ == "__main__":
             if os.path.exists(ico_path):
                 root.iconbitmap(ico_path)
     except Exception as e:
-        print(f"Could not set application icon: {e}")
+        logger.debug(f"Could not load image for app icon: {e}")
 
     app = CashbookApp(root)
 
@@ -844,8 +873,8 @@ if __name__ == "__main__":
             try:
                 f = tkfont.nametofont(font_name)
                 f.configure(family=_font_family, size=_font_size)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Suppressed: {e}")
         # Also force ttkbootstrap style to use the configured font
         style = root.style
         style.configure(".", font=(_font_family, _font_size))
@@ -860,6 +889,18 @@ if __name__ == "__main__":
 
     # Log system startup
     log_system_startup(app.db.users_db)
+
+    # Save window geometry on exit so position is restored next launch
+    def _on_closing():
+        if not messagebox.askokcancel("Quit", "Are you sure you want to exit?"):
+            return
+        try:
+            _settings.save_window_geometry(root.geometry())
+        except Exception:
+            pass
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", _on_closing)
 
     # Close splash screen and show main window
     splash.destroy()

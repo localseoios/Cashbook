@@ -39,7 +39,7 @@ class ClientFrame(ttk.Frame):
         welcome_frame.pack(side="left")
 
         welcome_label = ttk.Label(welcome_frame, text=f"Welcome back, {self.username}!",
-                                font=("TkDefaultFont", 20, "bold"))
+                                font=("TkDefaultFont", 18, "bold"))
         welcome_label.pack(anchor="w")
 
         subtitle_label = ttk.Label(welcome_frame, text="Manage your companies and access your financial data",
@@ -61,13 +61,13 @@ class ClientFrame(ttk.Frame):
         create_button.pack(side="left", padx=(0, 10))
 
         # Import company button
-        import_button = ttk.Button(action_frame, text="📁 Import Company",
+        import_button = ttk.Button(action_frame, text="Import Company",
                                  command=self.import_company, bootstyle=INFO,
                                  width=16)
         import_button.pack(side="left", padx=(0, 10))
 
         # Refresh button
-        refresh_button = ttk.Button(action_frame, text="🔄 Refresh",
+        refresh_button = ttk.Button(action_frame, text="Refresh",
                                   command=self.load_companies, bootstyle=SECONDARY,
                                   width=12)
         refresh_button.pack(side="left")
@@ -234,7 +234,7 @@ class ClientFrame(ttk.Frame):
         empty_frame.pack(fill="x", pady=50)
 
         # Empty state icon (using text as icon)
-        icon_label = ttk.Label(empty_frame, text="🏢", font=("TkDefaultFont", 48))
+        icon_label = ttk.Label(empty_frame, text="", font=("TkDefaultFont", 48))
         icon_label.pack()
 
         # Empty state message
@@ -281,10 +281,10 @@ class ClientFrame(ttk.Frame):
             last_accessed = company['last_accessed']
             if last_accessed == 'Never':
                 access_color = "orange"
-                access_text = "🆕 New Company"
+                access_text = "New Company"
             else:
                 access_color = "green"
-                access_text = f"🕒 Last used: {last_accessed}"
+                access_text = f"Last used: {last_accessed}"
 
             access_label = ttk.Label(card_frame, text=access_text,
                                    font=("TkDefaultFont", 9), foreground=access_color)
@@ -299,20 +299,20 @@ class ClientFrame(ttk.Frame):
             balance_color = "green" if balance >= 0 else "red"
             balance_text = f"${balance:,.2f}"
 
-            ttk.Label(stats_frame, text="💰 Balance:", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
+            ttk.Label(stats_frame, text="Balance:", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
             ttk.Label(stats_frame, text=balance_text, font=("TkDefaultFont", 12, "bold"),
                      foreground=balance_color).pack(anchor="w")
 
             # Transaction count
-            ttk.Label(stats_frame, text=f"📊 Transactions: {company['transaction_count']}",
+            ttk.Label(stats_frame, text=f"Transactions: {company['transaction_count']}",
                      font=("TkDefaultFont", 9)).pack(anchor="w", pady=(5, 0))
 
             # Currency
-            ttk.Label(stats_frame, text=f"💰 Currency: {company['currency']}",
+            ttk.Label(stats_frame, text=f"Currency: {company['currency']}",
                      font=("TkDefaultFont", 9)).pack(anchor="w")
 
             # Created date
-            ttk.Label(stats_frame, text=f"📅 Created: {company['created_date']}",
+            ttk.Label(stats_frame, text=f"Created: {company['created_date']}",
                      font=("TkDefaultFont", 9)).pack(anchor="w")
 
             # Action buttons
@@ -325,7 +325,7 @@ class ClientFrame(ttk.Frame):
             open_btn.pack(side="left")
 
             # Quick stats button
-            stats_btn = ttk.Button(button_frame, text="📈",
+            stats_btn = ttk.Button(button_frame, text="Stats",
                                  command=lambda name=company['name']: self.show_quick_stats(name),
                                  bootstyle=INFO, width=3)
             stats_btn.pack(side="right")
@@ -349,6 +349,9 @@ class ClientFrame(ttk.Frame):
 
         # Bind hover events to the card frame and all its children
         def bind_hover_recursive(widget):
+            # Unbind previous events first to prevent accumulation
+            widget.unbind("<Enter>")
+            widget.unbind("<Leave>")
             widget.bind("<Enter>", on_enter)
             widget.bind("<Leave>", on_leave)
             for child in widget.winfo_children():
@@ -427,11 +430,11 @@ class ClientFrame(ttk.Frame):
             # Show stats in a message box
             stats_text = f"""Company: {company_name}
 
-📊 Quick Statistics:
+Quick Statistics:
 • Accounts: {stats['accounts']}
 • Recent Transactions (30 days): {stats['recent_transactions']}
 
-💰 This Month:
+This Month:
 • Income: ${stats['monthly_income']:,.2f}
 • Expenses: ${stats['monthly_expenses']:,.2f}
 • Net: ${stats['monthly_income'] - stats['monthly_expenses']:,.2f}"""
@@ -439,7 +442,9 @@ class ClientFrame(ttk.Frame):
             messagebox.showinfo("Company Statistics", stats_text)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load statistics: {str(e)}")
+            logger.exception("Failed to load statistics")
+
+            messagebox.showerror("Error", "Could not load data. Please try again.")
 
     def import_company(self):
         """Import complete company data from another user"""
@@ -527,7 +532,9 @@ class ClientFrame(ttk.Frame):
                 "The import functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror("Import Error", f"An error occurred during import:\n{str(e)}")
+            logger.exception("An error occurred during import")
+
+            messagebox.showerror("Import Error", "Could not import data. Please check the file and try again.")
 
     def create_company(self):
         """Call the create company callback"""

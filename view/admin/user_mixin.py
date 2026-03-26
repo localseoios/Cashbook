@@ -307,7 +307,9 @@ class UserManagementMixin:
                     row += 1
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load users: {str(e)}")
+            logger.exception("Failed to load users")
+
+            messagebox.showerror("Error", "Could not load users. Please try again.")
 
     def _filter_user_cards(self):
         """Filter displayed user cards based on the user search entry."""
@@ -431,7 +433,7 @@ class UserManagementMixin:
 
         # Role button — use a neutral icon instead of the refresh icon to avoid
         # implying this button reloads data; it actually changes the user's role.
-        role_btn = ttk.Button(button_frame, text="\u2699 Role",
+        role_btn = ttk.Button(button_frame, text="Role",
                               command=lambda: self.change_user_role_by_name(username, role),
                               bootstyle="warning-outline", width=8)
         role_btn.pack(side="left")
@@ -468,7 +470,9 @@ class UserManagementMixin:
                 else:
                     messagebox.showerror("Error", f"User '{username}' not found")
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to delete user: {str(e)}")
+                logger.exception("Failed to delete user")
+
+                messagebox.showerror("Error", "Could not delete user. Please try again.")
 
     def change_user_role_by_name(self, username, current_role):
         """Change user role by username"""
@@ -488,9 +492,19 @@ class UserManagementMixin:
         context_menu.add_separator()
         context_menu.add_command(label="Reset Password", command=lambda: self.reset_user_password_by_name(username))
 
+        # Clamp to screen bounds
+        x, y = event.x_root, event.y_root
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+
         # Show context menu
         try:
-            context_menu.tk_popup(event.x_root, event.y_root)
+            context_menu.tk_popup(x, y)
         finally:
             context_menu.grab_release()
 
@@ -551,7 +565,9 @@ class UserManagementMixin:
             else:
                 messagebox.showerror("Error", f"User '{username}' not found")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to reset password: {str(e)}")
+            logger.exception("Failed to reset password")
+
+            messagebox.showerror("Error", "Could not reset password. Please try again.")
 
     # Quick action methods
     def quick_add_user(self):
@@ -666,7 +682,9 @@ class UserManagementMixin:
                 self.show_section("users")
 
         except Exception as e:
-            messagebox.showerror("Import Error", f"Failed to import users: {str(e)}")
+            logger.exception("Failed to import users")
+
+            messagebox.showerror("Import Error", "Could not import users. Please try again.")
 
     def export_users(self):
         """Export all users to a CSV file."""
@@ -703,4 +721,6 @@ class UserManagementMixin:
             )
 
         except Exception as e:
-            messagebox.showerror("Export Error", f"Failed to export users: {str(e)}")
+            logger.exception("Failed to export users")
+
+            messagebox.showerror("Export Error", "Could not export users. Please try again.")

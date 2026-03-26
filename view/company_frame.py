@@ -234,7 +234,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 img = img.resize(size, Image.LANCZOS)
             return ImageTk.PhotoImage(img)
         except Exception as e:
-            logger.error(f"Error loading icon {path}: {e}")
+            logger.debug(f"Could not load image: {path}")
             return None
 
     def load_toolbar_icons(self):
@@ -680,7 +680,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if scanning:
                 # Show scanning indicator
                 self.notification_badge.configure(
-                    text="🔍",
+                    text="Search",
                     background="#3498db"  # Blue for scanning
                 )
                 self.notification_badge.place(in_=self.notification_button,
@@ -835,10 +835,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Transaction Management
         self.create_toolbar_button(self.transaction_group, self.add_icon, "Add", self.add_transaction,
                                    "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
-        self.create_toolbar_button(self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
-                                   "Edit the selected transaction (Ctrl+U)")
-        self.create_toolbar_button(self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
-                                   "Delete the selected transaction (Del)", bootstyle=DANGER)
+        self.edit_btn, self.edit_btn_frame = self.create_toolbar_button(
+            self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
+            "Edit the selected transaction (Ctrl+U)")
+        self.delete_btn, self.delete_btn_frame = self.create_toolbar_button(
+            self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
+            "Delete the selected transaction (Del)", bootstyle=DANGER)
+        # Start with selection-dependent buttons disabled
+        self.edit_btn.configure(state="disabled")
+        self.delete_btn.configure(state="disabled")
 
         # Data Management
         self.create_toolbar_button(self.data_group, self.accounts_icon, "Accounts", self.manage_accounts,
@@ -1012,15 +1017,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
                                  style="Modern.Treeview", selectmode="extended")
 
-        self.tree.heading("id", text="🆔 ID", anchor="center")
-        self.tree.heading("date", text="📅 Date ↕", anchor="center", command=lambda: self.sort_column("date"))
-        self.tree.heading("type", text="🔄 Type", anchor="center")
-        self.tree.heading("category", text="📂 Category", anchor="w")
-        self.tree.heading("description", text="📝 Notes ↕", anchor="w", command=lambda: self.sort_column("description"))
-        self.tree.heading("income", text="💰 Income ↕", anchor="e", command=lambda: self.sort_column("income"))
-        self.tree.heading("expense", text="💸 Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
+        self.tree.heading("id", text="ID", anchor="center")
+        self.tree.heading("date", text="Date", anchor="center", command=lambda: self.sort_column("date"))
+        self.tree.heading("type", text="Type", anchor="center")
+        self.tree.heading("category", text="Category", anchor="w")
+        self.tree.heading("description", text="Notes", anchor="w", command=lambda: self.sort_column("description"))
+        self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
+        self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
         self.tree.heading("gst", text="GST", anchor="center")
-        self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
+        self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
 
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
         self.tree.column("date", width=120, anchor="center", stretch=False, minwidth=100)
@@ -1063,6 +1068,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.bind("<Button-3>", self._show_transaction_context_menu)
         self.tree.bind("<Button-2>", self._show_transaction_context_menu)
         self.tree.bind("<Control-Button-1>", self._show_transaction_context_menu)
+        self.tree.bind("<Shift-F10>", self._show_transaction_context_menu_keyboard)
+        self.tree.bind("<Menu>", self._show_transaction_context_menu_keyboard)
 
         self.tree.bind("<Double-1>", self.start_inline_edit)
         self.tree.bind("<Return>", self.start_inline_edit)
@@ -1151,7 +1158,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self._update_sort_indicators()
 
             # Update status
-            direction = "↓" if self.sort_reverse else "↑"
+            direction = "▼" if self.sort_reverse else "▲"
             self.status_var.set(f"Sorted by {column.title()} {direction}")
 
         except Exception as e:
@@ -1230,6 +1237,32 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         except Exception:
             return datetime.min
 
+    def _normalize_filter_date(self, date_str):
+        """Convert a user-entered filter date to %Y-%m-%d for SQL comparison"""
+        if not date_str or not date_str.strip():
+            return date_str
+        # Already in SQL format
+        try:
+            datetime.datetime.strptime(date_str, "%Y-%m-%d")
+            return date_str
+        except (ValueError, TypeError):
+            pass
+        # Try admin date format
+        date_fmt = SettingsManager().get_date_format() or "%d/%m/%Y"
+        try:
+            parsed = datetime.datetime.strptime(date_str, date_fmt)
+            return parsed.strftime("%Y-%m-%d")
+        except (ValueError, TypeError):
+            pass
+        # Fallback: try common formats
+        for fmt in ("%d/%m/%Y", "%m/%d/%Y"):
+            try:
+                parsed = datetime.datetime.strptime(date_str, fmt)
+                return parsed.strftime("%Y-%m-%d")
+            except (ValueError, TypeError):
+                continue
+        return date_str
+
     def _parse_amount(self, amount_str):
         """Parse amount string for sorting (handles currency symbols and formatting)"""
         try:
@@ -1265,31 +1298,32 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def _update_sort_indicators(self):
         """Update column headers with sort direction indicators"""
-        # Reset all headers
-        self.tree.heading("id", text="🆔 ID")
-        self.tree.heading("date", text="📅 Date ↕")
-        self.tree.heading("type", text="🔄 Type")
-        self.tree.heading("category", text="📂 Category")
-        self.tree.heading("description", text="📝 Notes ↕")
-        self.tree.heading("income", text="💰 Income ↕")
-        self.tree.heading("expense", text="💸 Expense ↕")
-        self.tree.heading("balance", text="💳 Balance ↕")
+        # Reset all headers (no arrows when not sorted)
+        self.tree.heading("id", text="ID")
+        self.tree.heading("date", text="Date")
+        self.tree.heading("type", text="Type")
+        self.tree.heading("category", text="Category")
+        self.tree.heading("description", text="Notes")
+        self.tree.heading("income", text="Income")
+        self.tree.heading("expense", text="Expense")
+        self.tree.heading("balance", text="Balance")
 
         # Add sort indicator to current column
-        direction = " ↓" if self.sort_reverse else " ↑"
+        arrow = " ▼" if self.sort_reverse else " ▲"
         if self.sort_column_name == "date":
-            self.tree.heading("date", text="📅 Date" + direction)
+            self.tree.heading("date", text="Date" + arrow)
         elif self.sort_column_name == "description":
-            self.tree.heading("description", text="📝 Notes" + direction)
+            self.tree.heading("description", text="Notes" + arrow)
         elif self.sort_column_name == "income":
-            self.tree.heading("income", text="💰 Income" + direction)
+            self.tree.heading("income", text="Income" + arrow)
         elif self.sort_column_name == "expense":
-            self.tree.heading("expense", text="💸 Expense" + direction)
+            self.tree.heading("expense", text="Expense" + arrow)
         elif self.sort_column_name == "balance":
-            self.tree.heading("balance", text="💳 Balance" + direction)
+            self.tree.heading("balance", text="Balance" + arrow)
 
     def on_selection_change(self, event=None):
-        """Handle selection changes with enhanced visual feedback"""
+        """Handle selection changes with enhanced visual feedback.
+        Also enables/disables toolbar buttons that require a selection (#327)."""
         try:
             selected_items = self.tree.selection()
             count = len(selected_items)
@@ -1300,6 +1334,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self.status_var.set(f"1 transaction selected")
             else:
                 self.status_var.set(f"{count} transactions selected")
+
+            # Enable/disable selection-dependent toolbar buttons
+            state = "normal" if count > 0 else "disabled"
+            if hasattr(self, 'edit_btn'):
+                self.edit_btn.configure(state=state)
+            if hasattr(self, 'delete_btn'):
+                self.delete_btn.configure(state=state)
 
         except Exception as e:
             logger.error(f"Error in selection change: {e}")
@@ -1363,11 +1404,94 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             menu.add_separator()
             menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
 
-        menu.tk_popup(event.x_root, event.y_root)
+        # Clamp to screen bounds
+        x, y = event.x_root, event.y_root
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
+
+    def _show_transaction_context_menu_keyboard(self, event=None):
+        """Show transaction context menu via keyboard (Shift+F10 / Menu key)."""
+        selection = self.tree.selection()
+        if not selection:
+            return "break"
+
+        # Build the menu using the same logic as mouse right-click
+        selected_count = len(selection)
+        menu = self.context_menu
+        menu.delete(0, "end")
+
+        if selected_count <= 1:
+            menu.add_command(label="Edit Transaction", command=self.edit_transaction)
+            menu.add_command(label="Split Transaction", command=self.split_transaction)
+            menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
+            menu.add_separator()
+            menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X")
+            menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
+            menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V")
+            menu.add_separator()
+            menu.add_command(label="Insert Line", command=self.insert_line)
+            menu.add_command(label="Delete Line", command=self.delete_transaction)
+            menu.add_command(label="Undo Line", command=self.undo_line)
+            menu.add_separator()
+            menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
+            menu.add_separator()
+            menu.add_command(label="Spell Check", command=self.spell_check)
+            menu.add_command(label="Sort A - Z", command=self.sort_transactions)
+            menu.add_command(label="Find", command=self.find_transaction, accelerator="Ctrl+F")
+            menu.add_separator()
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+        else:
+            menu.add_command(
+                label=f"Delete {selected_count} Selected",
+                command=self.delete_selected_transactions,
+                accelerator="Delete")
+            menu.add_separator()
+            menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
+            menu.add_command(label="Merge Selected", command=self.merge_transactions)
+            menu.add_separator()
+            menu.add_command(label="Deselect All", command=lambda: self.tree.selection_remove(*self.tree.selection()))
+            menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
+            menu.add_separator()
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+
+        # Position at the selected item
+        bbox = self.tree.bbox(selection[0])
+        if bbox:
+            x = self.tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = self.tree.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = self.tree.winfo_rootx() + 40
+            y = self.tree.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+        menu.tk_popup(x, y)
+        return "break"
 
     def load_transactions_optimized(self):
         """Load all transactions into the tree"""
         try:
+            # Save current selection before refresh
+            selected = self.tree.selection()
+            selected_ids = []
+            for s in selected:
+                try:
+                    selected_ids.append(self.tree.item(s, 'values')[0])
+                except Exception:
+                    pass
+
             # Clear existing items
             for item in self.tree.get_children():
                 self.tree.delete(item)
@@ -1377,6 +1501,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             # Load all transactions into tree
             self.populate_tree_with_transactions(all_transactions, 0)
+
+            # Restore selection after refresh
+            if selected_ids:
+                for item in self.tree.get_children():
+                    try:
+                        if str(self.tree.item(item, 'values')[0]) in [str(sid) for sid in selected_ids]:
+                            self.tree.selection_add(item)
+                    except Exception:
+                        pass
 
             # Update status
             self.status_var.set(f"Showing {len(all_transactions)} transactions")
@@ -1392,6 +1525,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self._filter_cache_key = None
         self._filter_cache_data = None
 
+        # Save current selection before refresh
+        selected = self.tree.selection()
+        selected_ids = []
+        for s in selected:
+            try:
+                selected_ids.append(self.tree.item(s, 'values')[0])
+            except Exception:
+                pass
+
         # Clear existing items
         for item in self.tree.get_children():
             self.tree.delete(item)
@@ -1400,6 +1542,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         if self.transaction_manager:
             transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
             self.populate_tree_with_transactions(transactions, 0)
+
+        # Restore selection after refresh
+        if selected_ids:
+            for item in self.tree.get_children():
+                try:
+                    if str(self.tree.item(item, 'values')[0]) in [str(sid) for sid in selected_ids]:
+                        self.tree.selection_add(item)
+                except Exception:
+                    pass
 
     def populate_tree_with_transactions(self, transactions, start_index=0,
                                          opening_balance=0.0):
@@ -1664,6 +1815,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Re-enable tree display (headings only, no tree lines)
             self.tree.configure(show="headings")
 
+            # Show/hide empty state
+            if not self.tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.tree.master,
+                        text="No transactions to display",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
     def configure_tree_styling(self):
         """Configure tree styling for better performance"""
         # Configure row colors for different transaction types and states
@@ -1688,6 +1853,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.tag_configure("income_alt_split", background="#d6e6ff", foreground="#0047AB")
         self.tree.tag_configure("expense_split", background="#e6f0ff", foreground="#0047AB")
         self.tree.tag_configure("expense_alt_split", background="#d6e6ff", foreground="#0047AB")
+
+        # Search match highlighting — applied to rows matching the search query
+        self.tree.tag_configure("search_match", background="#fff3cd")
 
     def update_summary(self):
         """Update summary information with caching for better performance"""
@@ -1733,8 +1901,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Get filter values
         search_text = self.search_var.get().lower()
-        from_date = self.from_date_var.get()
-        to_date = self.to_date_var.get()
+        from_date = self._normalize_filter_date(self.from_date_var.get())
+        to_date = self._normalize_filter_date(self.to_date_var.get())
         account_filter = self.account_filter_var.get()
         category_filter = self.category_filter_var.get()
         type_filter = self.type_filter_var.get()
@@ -1821,6 +1989,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.populate_tree_with_transactions(
                 filtered_transactions, 0, opening_balance=opening_balance)
 
+        # Highlight rows that match the search text
+        if search_text:
+            for item in self.tree.get_children():
+                existing_tags = list(self.tree.item(item, 'tags'))
+                existing_tags.append("search_match")
+                self.tree.item(item, tags=existing_tags)
+
         # Update status
         self.status_var.set(f"Showing {len(filtered_transactions)} of {len(all_transactions)} transactions")
 
@@ -1853,18 +2028,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Show success message
                 transaction_id = result['transaction_id']
                 data = result['data']
-                self.status_var.set(f"✅ Added new {data['type']} transaction (ID: {transaction_id})")
+                self.status_var.set(f"Added new {data['type']} transaction (ID: {transaction_id})")
 
                 # If no category was assigned, mention auto-categorization
                 if not data['category_id']:
                     self.status_var.set(
-                        f"✅ Added transaction (ID: {transaction_id}) - Auto-categorization may suggest categories")
+                        f"Added transaction (ID: {transaction_id}) - Auto-categorization may suggest categories")
 
         except ImportError:
             # Fallback to original dialog if import fails
             self._add_transaction_fallback()
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open add transaction dialog: {str(e)}")
+            logger.exception("Failed to open add transaction dialog")
+
+            messagebox.showerror("Error", "Could not add transaction. Please try again.")
 
     def _add_transaction_fallback(self):
         """Fallback add transaction dialog (original implementation)"""
@@ -1872,8 +2049,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         add_window = tk.Toplevel(self)
         add_window.title("Add Transaction")
         add_window.geometry("500x450")
-        add_window.transient(self)  # Set to be on top of the main window
-        add_window.grab_set()  # Modal
+        add_window.transient(self)
+        add_window.grab_set()
+
+        def _close_add():
+            self.focus_set()
+            add_window.destroy()
+
+        add_window.protocol("WM_DELETE_WINDOW", _close_add)
+        add_window.bind("<Escape>", lambda e: _close_add())
 
         # Create a frame with padding
         frame = ttk.Frame(add_window, padding=20)
@@ -2030,6 +2214,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 )
 
                 # Close window and refresh
+                self.focus_set()
                 add_window.destroy()
                 self.load_transactions()
                 self.update_summary()
@@ -2042,7 +2227,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         save_button = ttk.Button(button_frame, text="Save", command=save_transaction, bootstyle=SUCCESS)
         save_button.pack(side="left", padx=(0, 10))
 
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=add_window.destroy, bootstyle=DANGER)
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=_close_add, bootstyle=DANGER)
         cancel_button.pack(side="left")
 
         # Configure grid column weights
@@ -2098,9 +2283,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 callback=self.refresh_after_split
             )
         except ImportError as e:
-            messagebox.showerror("Error", f"Split transaction feature not available: {str(e)}")
+            logger.exception("Split transaction feature not available")
+
+            messagebox.showerror("Error", "Split transaction feature is not available.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open split transaction dialog: {str(e)}")
+            logger.exception("Failed to open split transaction dialog")
+
+            messagebox.showerror("Error", "Could not open the split transaction dialog. Please try again.")
 
     def refresh_after_split(self):
         """Refresh the transaction list after splitting"""
@@ -2139,6 +2328,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             self.editing_item = item
             self.editing_column = column_name
+            self._edit_item = item
+            self._edit_column = column
 
             # Get current value with updated column indices
             # New structure: id(0), date(1), type(2), category(3), description(4), income(5), expense(6), balance(7)
@@ -2165,6 +2356,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self._create_category_editor(current_value, x, y, width, height)
             elif column_name == "type":
                 self._create_type_editor(current_value, x, y, width, height)
+
+            # Bind Configure to reposition edit widget on scroll/resize
+            def _reposition_edit(event=None):
+                if hasattr(self, 'edit_widget') and self.edit_widget and self.edit_widget.winfo_exists():
+                    try:
+                        bbox = self.tree.bbox(self._edit_item, self._edit_column)
+                        if bbox:
+                            self.edit_widget.place(x=bbox[0], y=bbox[1], width=bbox[2], height=bbox[3])
+                        else:
+                            self.cancel_inline_edit()
+                    except Exception:
+                        self.cancel_inline_edit()
+
+            self.tree.bind("<Configure>", _reposition_edit, add="+")
 
         except Exception as e:
             logger.error(f"Error starting inline edit: {e}")
@@ -2219,7 +2424,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         except Exception as e:
             logger.error(f"Error creating category editor: {e}")
-            messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+            messagebox.showerror("Error", "Could not load categories. Please try again.")
             self.cancel_inline_edit()
 
     def _build_grouped_category_cache(self):
@@ -2531,7 +2736,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     # --- Split detail hover popup methods ---
 
     def _on_tree_motion(self, event):
-        """Detect when mouse hovers over a split row and schedule popup."""
+        """Detect when mouse hovers over a split row and schedule popup.
+        Also shows hand cursor on sortable column headings (#324)."""
+        # Show hand cursor when hovering over sortable column headings
+        region = self.tree.identify_region(event.x, event.y)
+        if region == "heading":
+            self.tree.configure(cursor="hand2")
+        else:
+            self.tree.configure(cursor="")
+
         row_id = self.tree.identify_row(event.y)
         if not row_id:
             self._hide_split_popup()
@@ -3069,9 +3282,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     self._safe_after(500, self.load_transactions)
 
         except Exception as e:
-            logger.error(f"Error in _check_and_apply_to_similar: {e}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error in _check_and_apply_to_similar")
 
     def _show_applied_transactions(self, group, category_name=""):
         """Show a detailed review dialog of transactions that had category applied"""
@@ -3087,6 +3298,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             dialog.grab_set()
             dialog.focus_force()
             dialog.resizable(True, True)
+
+            def _close_applied():
+                self.focus_set()
+                dialog.destroy()
+
+            dialog.protocol("WM_DELETE_WINDOW", _close_applied)
+            dialog.bind("<Escape>", lambda e: _close_applied())
 
             # Center on parent window
             self.winfo_toplevel().update_idletasks()
@@ -3144,7 +3362,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 if raw_date:
                     try:
                         from datetime import datetime as dt
-                        for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S"):
+                        _parse_fmts = ["%Y-%m-%d"]
+                        if _disp_fmt and _disp_fmt not in _parse_fmts:
+                            _parse_fmts.append(_disp_fmt)
+                        _parse_fmts.extend(["%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"])
+                        for fmt in dict.fromkeys(_parse_fmts):
                             try:
                                 parsed = dt.strptime(
                                     str(raw_date).split(' ')[0] if ' ' in str(raw_date) else str(raw_date), fmt)
@@ -3198,13 +3420,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             remove_btn = ttk.Button(btn_frame, text="Remove Selected", command=remove_selected, bootstyle="danger-outline", width=16)
             remove_btn.pack(side="left")
 
-            close_btn = ttk.Button(btn_frame, text="Close", command=dialog.destroy, width=10)
+            close_btn = ttk.Button(btn_frame, text="Close", command=_close_applied, width=10)
             close_btn.pack(side="right")
 
         except Exception as e:
-            logger.error(f"Error showing applied transactions: {e}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error showing applied transactions")
 
     def _undo_category_application(self, group, source_transaction_id):
         """Undo category application to similar transactions"""
@@ -3299,6 +3519,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         rule_dialog.transient(self)
         rule_dialog.grab_set()
 
+        def _close_rule():
+            self.focus_set()
+            rule_dialog.destroy()
+
+        rule_dialog.protocol("WM_DELETE_WINDOW", _close_rule)
+        rule_dialog.bind("<Escape>", lambda e: _close_rule())
+
         main_frame = ttk.Frame(rule_dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
 
@@ -3335,7 +3562,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             category_names = [f"{cat['name']} ({cat['type']})" for cat in categories]
             category_map = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+            logger.exception("Failed to load categories")
+
+            messagebox.showerror("Error", "Could not load categories. Please try again.")
             rule_dialog.destroy()
             return
 
@@ -3400,6 +3629,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
                 if rule_id:
                     messagebox.showinfo("Success", f"Rule '{name}' created successfully!")
+                    self.focus_set()
                     rule_dialog.destroy()
 
                     # Ask if user wants to apply the rule now
@@ -3410,12 +3640,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     messagebox.showerror("Error", "Failed to create rule")
 
             except Exception as e:
-                messagebox.showerror("Error", f"Failed to create rule: {str(e)}")
+                logger.exception("Failed to create rule")
 
-        ttk.Button(button_frame, text="💾 Save Rule", command=save_rule,
+                messagebox.showerror("Error", "Could not create rule. Please try again.")
+
+        ttk.Button(button_frame, text="Save Rule", command=save_rule,
                    bootstyle=SUCCESS).pack(side="right", padx=(10, 0))
-        ttk.Button(button_frame, text="❌ Cancel", command=rule_dialog.destroy,
+        ttk.Button(button_frame, text="Cancel", command=_close_rule,
                    bootstyle=SECONDARY).pack(side="right")
+
+        name_entry.focus_set()
 
     def apply_single_rule(self, rule_id, rules_engine):
         """Apply a single rule to existing transactions"""
@@ -3454,7 +3688,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 messagebox.showinfo("Info", "No transactions matched this rule")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply rule: {str(e)}")
+            logger.exception("Failed to apply rule")
+
+            messagebox.showerror("Error", "Could not apply rule. Please try again.")
 
     def apply_all_rules(self):
         """Apply all rules to uncategorized transactions"""
@@ -3476,7 +3712,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                                     f"No transactions matched any rule. ({skipped} uncategorized transactions checked)")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to apply rules: {str(e)}")
+            logger.exception("Failed to apply rules")
+
+            messagebox.showerror("Error", "Could not apply rule. Please try again.")
 
     def open_rules_management(self):
         """Open the rules management interface"""
@@ -3506,9 +3744,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             main_app.show_screen(rules_mgmt_key)
 
         except ImportError as e:
-            messagebox.showerror("Error", f"Rules management feature not available: {str(e)}")
+            logger.exception("Rules management feature not available")
+
+            messagebox.showerror("Error", "Rules management feature is not available.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open rules management: {str(e)}")
+            logger.exception("Failed to open rules management")
+
+            messagebox.showerror("Error", "Could not open rules management. Please try again.")
 
     def return_to_company(self):
         """Return to company view from rules management"""
@@ -3561,13 +3803,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Show success message
                 updated_id = result['transaction_id']
                 data = result['data']
-                self.status_var.set(f"✅ Updated transaction {updated_id} ({data['type']})")
+                self.status_var.set(f"Updated transaction {updated_id} ({data['type']})")
 
         except ImportError:
             # Fallback to original dialog if import fails
             self._edit_transaction_fallback(transaction)
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open edit transaction dialog: {str(e)}")
+            logger.exception("Failed to open edit transaction dialog")
+
+            messagebox.showerror("Error", "Could not open the edit transaction dialog. Please try again.")
 
     def _edit_transaction_fallback(self, transaction):
         """Fallback edit transaction dialog (original implementation)"""
@@ -3578,8 +3822,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         edit_window = tk.Toplevel(self)
         edit_window.title("Edit Transaction")
         edit_window.geometry("500x450")
-        edit_window.transient(self)  # Set to be on top of the main window
-        edit_window.grab_set()  # Modal
+        edit_window.transient(self)
+        edit_window.grab_set()
+
+        def _close_edit():
+            self.focus_set()
+            edit_window.destroy()
+
+        edit_window.protocol("WM_DELETE_WINDOW", _close_edit)
+        edit_window.bind("<Escape>", lambda e: _close_edit())
 
         # Create a frame with padding
         frame = ttk.Frame(edit_window, padding=20)
@@ -3739,6 +3990,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 )
 
                 # Close window and refresh
+                self.focus_set()
                 edit_window.destroy()
                 self.load_transactions()
                 self.update_summary()
@@ -3751,7 +4003,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         save_button = ttk.Button(button_frame, text="Save", command=save_transaction, bootstyle=SUCCESS)
         save_button.pack(side="left", padx=(0, 10))
 
-        cancel_button = ttk.Button(button_frame, text="Cancel", command=edit_window.destroy, bootstyle=DANGER)
+        cancel_button = ttk.Button(button_frame, text="Cancel", command=_close_edit, bootstyle=DANGER)
         cancel_button.pack(side="left")
 
         # Configure grid column weights
@@ -3819,7 +4071,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.status_var.set(f"Selected all {selected_count} transactions")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to select all transactions: {str(e)}")
+            logger.exception("Failed to select all transactions")
+
+            messagebox.showerror("Error", "Could not select all transactions. Please try again.")
 
     def delete_selected_transactions(self):
         """Delete all transactions that are marked as selected (checked)"""
@@ -3897,7 +4151,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 duration=5000,
                 add_to_panel=True
             )
-            messagebox.showerror("Error", f"Failed to delete selected transactions: {str(e)}")
+            logger.exception("Failed to delete selected transactions")
+
+            messagebox.showerror("Error", "Could not delete selected transactions. Please try again.")
 
     def share_data(self):
         """Open the Share Frame for company data sharing"""
@@ -3930,10 +4186,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The share functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open share screen: {str(e)}"
-            )
+            logger.exception("Failed to open share scree")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def export_company(self):
         """Export complete company data for collaboration"""
@@ -4149,7 +4404,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.status_var.set(f"Marked transaction {transaction_id} as reconciled")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to mark transaction as reconciled: {str(e)}")
+            logger.exception("Failed to mark transaction as reconciled")
+
+            messagebox.showerror("Error", "Could not mark transaction as reconciled. Please try again.")
 
     def mark_as_unreconciled(self):
         """Mark the selected transaction as unreconciled"""
@@ -4176,7 +4433,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.status_var.set(f"Marked transaction {transaction_id} as unreconciled")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to mark transaction as unreconciled: {str(e)}")
+            logger.exception("Failed to mark transaction as unreconciled")
+
+            messagebox.showerror("Error", "Could not mark transaction as unreconciled. Please try again.")
 
     def manage_accounts(self):
         """Open the account management screen"""
@@ -4209,10 +4468,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The account management functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open account management screen: {str(e)}"
-            )
+            logger.exception("Failed to open account management scree")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def refresh_account_switcher(self):
         """Refresh the account switcher dropdown with current accounts"""
@@ -4236,15 +4494,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.error(f"Error refreshing account switcher: {e}")
 
     def return_to_company(self):
-        """Return to company view"""
+        """Return to company view, preserving current filter/sort state"""
         # Get the main application container
         main_app = self.parent
 
         # Refresh account switcher in case accounts were added/deleted
         self.refresh_account_switcher()
 
-        # Refresh transactions to reflect any changes
-        self.load_transactions()
+        # Invalidate cache so fresh data is fetched, but preserve filter vars
+        self._filter_cache_key = None
+        self._filter_cache_data = None
+        self.clear_category_cache()
+
+        # Re-apply current filters (preserves search/filter state across view switches)
+        self.filter_transactions()
         self.update_summary()
 
         # Show company frame
@@ -4282,10 +4545,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The category management functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open category management screen: {str(e)}"
-            )
+            logger.exception("Failed to open category management scree")
+
+            messagebox.showerror("Error", "Could not open category management. Please try again.")
 
     def open_account_dashboard(self):
         """Open the account dashboard"""
@@ -4319,10 +4581,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The account dashboard functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open account dashboard: {str(e)}"
-            )
+            logger.exception("Failed to open account dashboard")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def open_journal_entry(self):
         """Open the journal entry screen"""
@@ -4355,10 +4616,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The journal entry functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open journal entry screen: {str(e)}"
-            )
+            logger.exception("Failed to open journal entry scree")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def filter_by_account(self, _, account_name):
         """Filter transactions by account and return to company view"""
@@ -4385,10 +4645,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     def quick_search(self, period):
         """Quick search for transactions in a specific period"""
         today = datetime.datetime.now()
+        date_fmt = SettingsManager().get_date_format() or "%d/%m/%Y"
 
         if period == "today":
             # Set date range to today
-            date_str = today.strftime("%Y-%m-%d")
+            date_str = today.strftime(date_fmt)
             self.from_date_var.set(date_str)
             self.to_date_var.set(date_str)
 
@@ -4396,8 +4657,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Set date range to this week (Monday to Sunday)
             start_of_week = today - datetime.timedelta(days=today.weekday())
             end_of_week = start_of_week + datetime.timedelta(days=6)
-            self.from_date_var.set(start_of_week.strftime("%Y-%m-%d"))
-            self.to_date_var.set(end_of_week.strftime("%Y-%m-%d"))
+            self.from_date_var.set(start_of_week.strftime(date_fmt))
+            self.to_date_var.set(end_of_week.strftime(date_fmt))
 
         elif period == "month":
             # Set date range to this month
@@ -4407,8 +4668,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 end_of_month = today.replace(day=31)
             else:
                 end_of_month = today.replace(month=today.month + 1, day=1) - datetime.timedelta(days=1)
-            self.from_date_var.set(start_of_month.strftime("%Y-%m-%d"))
-            self.to_date_var.set(end_of_month.strftime("%Y-%m-%d"))
+            self.from_date_var.set(start_of_month.strftime(date_fmt))
+            self.to_date_var.set(end_of_month.strftime(date_fmt))
 
         # Apply the filter
         self.filter_transactions()
@@ -4464,13 +4725,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         main_app.show_screen(split_mgmt_key)
 
     def return_to_company(self):
-        """Return to the company view from other screens and refresh data"""
+        """Return to the company view from other screens, preserving filter state"""
         main_app = self.parent
         company_key = f"company_{self.company_name}"
         main_app.show_screen(company_key)
         # Refresh transaction table so split changes (create/edit/delete) are visible
+        # Invalidate cache but preserve filter vars for state persistence
         try:
-            self.load_transactions()
+            self._filter_cache_key = None
+            self._filter_cache_data = None
+            self.clear_category_cache()
+            self.filter_transactions()
             self.update_summary()
         except Exception as e:
             logger.error(f"Error refreshing after return: {e}")
@@ -4510,9 +4775,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.info("Transactions refresh completed")
 
         except Exception as e:
-            logger.error(f"Error refreshing transactions after import: {str(e)}")
-            import traceback
-            traceback.print_exc()
+            logger.exception("Error refreshing transactions after import")
             self.status_var.set("Error refreshing transactions")
 
     def reconfigure_tree_columns(self):
@@ -4529,15 +4792,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
             # Ensure headings are properly configured (removed selected column)
-            self.tree.heading("id", text="🆔 ID", anchor="center")
-            self.tree.heading("date", text="📅 Date ↕", anchor="center", command=lambda: self.sort_column("date"))
-            self.tree.heading("type", text="🔄 Type", anchor="center")
-            self.tree.heading("category", text="📂 Category", anchor="w")
-            self.tree.heading("description", text="📝 Notes ↕", anchor="w",
+            self.tree.heading("id", text="ID", anchor="center")
+            self.tree.heading("date", text="Date", anchor="center", command=lambda: self.sort_column("date"))
+            self.tree.heading("type", text="Type", anchor="center")
+            self.tree.heading("category", text="Category", anchor="w")
+            self.tree.heading("description", text="Notes", anchor="w",
                               command=lambda: self.sort_column("description"))
-            self.tree.heading("income", text="💰 Income ↕", anchor="e", command=lambda: self.sort_column("income"))
-            self.tree.heading("expense", text="💸 Expense ↕", anchor="e", command=lambda: self.sort_column("expense"))
-            self.tree.heading("balance", text="💳 Balance ↕", anchor="e", command=lambda: self.sort_column("balance"))
+            self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
+            self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
+            self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
 
         except Exception as e:
             logger.error(f"Error reconfiguring tree columns: {e}")
@@ -4574,10 +4837,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The import functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open import screen: {str(e)}"
-            )
+            logger.exception("Failed to open import scree")
+
+            messagebox.showerror("Error", "Could not import data. Please check the file and try again.")
 
     def open_charts(self):
         """Open the charts screen"""
@@ -4660,10 +4922,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The invoice dashboard functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open invoice dashboard: {str(e)}"
-            )
+            logger.exception("Failed to open invoice dashboard")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def open_reminder_settings(self):
         """Open the reminder settings screen"""
@@ -4725,10 +4986,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 "The reports functionality is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open reports screen: {str(e)}"
-            )
+            logger.exception("Failed to open reports scree")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def setup_keyboard_shortcuts(self):
         """Setup keyboard shortcuts for the application"""
@@ -4844,10 +5104,9 @@ Quick Tips:
                 "The help system is not available. Please ensure all required modules are installed."
             )
         except Exception as e:
-            messagebox.showerror(
-                "Error",
-                f"Failed to open help menu: {str(e)}"
-            )
+            logger.exception("Failed to open help menu")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
 
     def start_guided_tour(self):
         """Start the guided tour for new users"""

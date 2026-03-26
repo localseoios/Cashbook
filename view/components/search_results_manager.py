@@ -2,6 +2,8 @@
 Search Results Manager for Cashbook Application
 Provides result highlighting, navigation, and jump-to functionality
 """
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import ttk, messagebox
 import ttkbootstrap as ttk
@@ -48,7 +50,7 @@ class SearchResultsManager(ttk.Frame):
         
         self.export_btn = ttk.Button(
             actions_frame,
-            text="📤 Export",
+            text="Export",
             command=self.export_results,
             bootstyle="info-outline",
             state="disabled"
@@ -57,7 +59,7 @@ class SearchResultsManager(ttk.Frame):
 
         self.clear_btn = ttk.Button(
             actions_frame,
-            text="🗑️ Clear",
+            text="Clear",
             command=self.clear_results,
             bootstyle="warning-outline",
             state="disabled"
@@ -136,6 +138,8 @@ class SearchResultsManager(ttk.Frame):
         self.results_tree.bind("<Double-Button-1>", self.on_result_double_click)
         self.results_tree.bind("<Return>", self.on_result_double_click)
         self.results_tree.bind("<Button-3>", self.show_context_menu)
+        self.results_tree.bind("<Shift-F10>", self.show_context_menu_keyboard)
+        self.results_tree.bind("<Menu>", self.show_context_menu_keyboard)
         self.results_tree.bind("<Up>", self.on_navigation_key)
         self.results_tree.bind("<Down>", self.on_navigation_key)
     
@@ -506,7 +510,9 @@ Raw Data:
             messagebox.showinfo("Bookmark", "Result bookmarked successfully")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to bookmark result: {str(e)}")
+            logger.exception("Failed to bookmark result")
+
+            messagebox.showerror("Error", "Could not bookmark result. Please try again.")
 
     def show_context_menu(self, event):
         """Show context menu for results"""
@@ -554,11 +560,94 @@ Raw Data:
             command=self.clear_results
         )
 
+        # Clamp to screen bounds
+        x, y = event.x_root, event.y_root
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+
         # Show menu
         try:
-            context_menu.tk_popup(event.x_root, event.y_root)
+            context_menu.tk_popup(x, y)
         finally:
             context_menu.grab_release()
+
+    def show_context_menu_keyboard(self, event=None):
+        """Show context menu via keyboard (Shift+F10 / Menu key)."""
+        if not self.current_results:
+            return "break"
+
+        selection = self.results_tree.selection()
+        if not selection:
+            return "break"
+
+        # Create context menu (same as show_context_menu)
+        context_menu = tk.Menu(self, tearoff=0)
+
+        context_menu.add_command(
+            label="View",
+            command=self.view_selected_result,
+            state="normal" if self.selected_result_index >= 0 else "disabled"
+        )
+
+        context_menu.add_command(
+            label="Edit",
+            command=self.edit_selected_result,
+            state="normal" if self.selected_result_index >= 0 else "disabled"
+        )
+
+        context_menu.add_separator()
+
+        context_menu.add_command(
+            label="Copy Details",
+            command=self.copy_selected_result,
+            state="normal" if self.selected_result_index >= 0 else "disabled"
+        )
+
+        context_menu.add_command(
+            label="Bookmark",
+            command=self.bookmark_selected_result,
+            state="normal" if self.selected_result_index >= 0 else "disabled"
+        )
+
+        context_menu.add_separator()
+
+        context_menu.add_command(
+            label="Export All Results",
+            command=self.export_results
+        )
+
+        context_menu.add_command(
+            label="Clear Results",
+            command=self.clear_results
+        )
+
+        bbox = self.results_tree.bbox(selection[0])
+        if bbox:
+            x = self.results_tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+            y = self.results_tree.winfo_rooty() + bbox[1] + bbox[3]
+        else:
+            x = self.results_tree.winfo_rootx() + 40
+            y = self.results_tree.winfo_rooty() + 40
+
+        # Clamp to screen bounds
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        menu_w, menu_h = 200, 200
+        if x + menu_w > screen_w:
+            x = screen_w - menu_w
+        if y + menu_h > screen_h:
+            y = screen_h - menu_h
+
+        try:
+            context_menu.tk_popup(x, y)
+        finally:
+            context_menu.grab_release()
+        return "break"
 
     def export_results(self):
         """Export search results to CSV"""
@@ -604,7 +693,9 @@ Raw Data:
             messagebox.showinfo("Export Complete", f"Results exported to {filename}")
 
         except Exception as e:
-            messagebox.showerror("Export Error", f"Failed to export results: {str(e)}")
+            logger.exception("Failed to export results")
+
+            messagebox.showerror("Export Error", "Could not export results. Please try again.")
 
     def clear_results(self):
         """Clear all search results"""

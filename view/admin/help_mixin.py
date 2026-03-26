@@ -234,9 +234,15 @@ class HelpMixin:
         help_dialog.geometry("600x450")
         help_dialog.resizable(True, True)
 
-        # Center the dialog
         help_dialog.transient(self)
         help_dialog.grab_set()
+
+        def _close_help():
+            self.focus_set()
+            help_dialog.destroy()
+
+        help_dialog.protocol("WM_DELETE_WINDOW", _close_help)
+        help_dialog.bind("<Escape>", lambda e: _close_help())
 
         # Main frame
         main_frame = ttk.Frame(help_dialog, padding=20)
@@ -257,7 +263,7 @@ class HelpMixin:
 
         # Close button
         close_btn = ttk.Button(main_frame, text="Close",
-                               command=help_dialog.destroy,
+                               command=_close_help,
                                bootstyle="primary")
         close_btn.pack(pady=(0, 0))
 
@@ -330,7 +336,9 @@ class HelpMixin:
                         f.write("No database connection available for log export.\n")
                 messagebox.showinfo("Export Complete", f"System logs exported to {filename}")
             except Exception as e:
-                messagebox.showerror("Export Failed", f"Failed to export logs: {e}")
+                logger.exception("Failed to export logs")
+
+                messagebox.showerror("Export Failed", "Could not export logs. Please try again.")
 
     # Utility methods
     def confirm_logout(self):
@@ -376,7 +384,9 @@ class HelpMixin:
             self.refresh_currency_list()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open currency management: {str(e)}")
+            logger.exception("Failed to open currency management")
+
+            messagebox.showerror("Error", "Could not open currency management. Please try again.")
 
 
 # Late import to avoid circular dependencies — CurrencyManagementDialog is defined in dialogs.py

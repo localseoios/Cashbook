@@ -535,10 +535,10 @@ class BankReconciliationFrame(ttk.Frame):
         self.bank_tree.heading("description", text="Description")
         self.bank_tree.heading("amount", text="Amount")
 
-        self.bank_tree.column("status", width=30, stretch=False)
-        self.bank_tree.column("date", width=90, stretch=False)
-        self.bank_tree.column("description", width=200, stretch=True)
-        self.bank_tree.column("amount", width=100, anchor="e", stretch=False)
+        self.bank_tree.column("status", width=30, minwidth=30, stretch=False)
+        self.bank_tree.column("date", width=90, minwidth=50, stretch=False)
+        self.bank_tree.column("description", width=200, minwidth=80, stretch=True)
+        self.bank_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
 
         # Scrollbar
         bank_scroll = ttk.Scrollbar(
@@ -602,11 +602,11 @@ class BankReconciliationFrame(ttk.Frame):
         self.book_tree.heading("amount", text="Amount")
         self.book_tree.heading("type", text="Type")
 
-        self.book_tree.column("status", width=30, stretch=False)
-        self.book_tree.column("date", width=90, stretch=False)
-        self.book_tree.column("description", width=180, stretch=True)
-        self.book_tree.column("amount", width=100, anchor="e", stretch=False)
-        self.book_tree.column("type", width=70, anchor="center", stretch=False)
+        self.book_tree.column("status", width=30, minwidth=30, stretch=False)
+        self.book_tree.column("date", width=90, minwidth=50, stretch=False)
+        self.book_tree.column("description", width=180, minwidth=80, stretch=True)
+        self.book_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
+        self.book_tree.column("type", width=70, minwidth=50, anchor="center", stretch=False)
 
         # Scrollbar
         book_scroll = ttk.Scrollbar(
@@ -626,7 +626,13 @@ class BankReconciliationFrame(ttk.Frame):
         )
         self.book_summary.grid(row=2, column=0, sticky="w", pady=(5, 0))
 
-        # Configure tag colors
+        # Alternating row colors
+        self.bank_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.bank_tree.tag_configure("evenrow", background="#ffffff")
+        self.book_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.book_tree.tag_configure("evenrow", background="#ffffff")
+
+        # Configure tag colors (after row colors so foreground overrides)
         self.bank_tree.tag_configure("matched", foreground=self.COLORS['matched'])
         self.bank_tree.tag_configure("unmatched", foreground=self.COLORS['exception'])
         self.bank_tree.tag_configure("pending", foreground=self.COLORS['pending'])
@@ -818,10 +824,10 @@ class BankReconciliationFrame(ttk.Frame):
         self.adj_tree.heading("amount", text="Amount")
         self.adj_tree.heading("date", text="Date")
 
-        self.adj_tree.column("type", width=150)
-        self.adj_tree.column("description", width=250, stretch=True)
-        self.adj_tree.column("amount", width=100, anchor="e")
-        self.adj_tree.column("date", width=100)
+        self.adj_tree.column("type", width=150, minwidth=50, stretch=False)
+        self.adj_tree.column("description", width=250, minwidth=80, stretch=True)
+        self.adj_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
+        self.adj_tree.column("date", width=100, minwidth=50, stretch=False)
 
         adj_scroll = ttk.Scrollbar(
             list_frame,
@@ -830,6 +836,10 @@ class BankReconciliationFrame(ttk.Frame):
         )
         adj_scroll.grid(row=0, column=1, sticky="ns")
         self.adj_tree.configure(yscrollcommand=adj_scroll.set)
+
+        # Alternating row colors
+        self.adj_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.adj_tree.tag_configure("evenrow", background="#ffffff")
 
         # Total and delete button
         adj_footer = ttk.Frame(list_frame)
@@ -926,12 +936,12 @@ class BankReconciliationFrame(ttk.Frame):
         self.outstanding_tree.heading("days", text="Days Out")
         self.outstanding_tree.heading("reference", text="Reference")
 
-        self.outstanding_tree.column("type", width=130)
-        self.outstanding_tree.column("date", width=100)
-        self.outstanding_tree.column("description", width=250, stretch=True)
-        self.outstanding_tree.column("amount", width=100, anchor="e")
-        self.outstanding_tree.column("days", width=80, anchor="center")
-        self.outstanding_tree.column("reference", width=100)
+        self.outstanding_tree.column("type", width=130, minwidth=50, stretch=False)
+        self.outstanding_tree.column("date", width=100, minwidth=50, stretch=False)
+        self.outstanding_tree.column("description", width=250, minwidth=80, stretch=True)
+        self.outstanding_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
+        self.outstanding_tree.column("days", width=80, minwidth=50, anchor="center", stretch=False)
+        self.outstanding_tree.column("reference", width=100, minwidth=50, stretch=False)
 
         out_scroll = ttk.Scrollbar(
             list_frame,
@@ -951,6 +961,10 @@ class BankReconciliationFrame(ttk.Frame):
             font=("TkDefaultFont", 9)
         )
         self.outstanding_summary.pack(side="left")
+
+        # Alternating row colors
+        self.outstanding_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.outstanding_tree.tag_configure("evenrow", background="#ffffff")
 
         # Color code by age
         self.outstanding_tree.tag_configure("current", foreground="black")
@@ -1017,13 +1031,13 @@ class BankReconciliationFrame(ttk.Frame):
         self.history_tree.heading("created", text="Created")
         self.history_tree.heading("completed", text="Completed")
 
-        self.history_tree.column("account", width=150)
-        self.history_tree.column("date", width=100)
-        self.history_tree.column("stmt_balance", width=100, anchor="e")
-        self.history_tree.column("difference", width=100, anchor="e")
-        self.history_tree.column("status", width=100, anchor="center")
-        self.history_tree.column("created", width=120)
-        self.history_tree.column("completed", width=120)
+        self.history_tree.column("account", width=150, minwidth=50, stretch=True)
+        self.history_tree.column("date", width=100, minwidth=50, stretch=False)
+        self.history_tree.column("stmt_balance", width=100, minwidth=50, anchor="e", stretch=False)
+        self.history_tree.column("difference", width=100, minwidth=50, anchor="e", stretch=False)
+        self.history_tree.column("status", width=100, minwidth=50, anchor="center", stretch=False)
+        self.history_tree.column("created", width=120, minwidth=50, stretch=False)
+        self.history_tree.column("completed", width=120, minwidth=50, stretch=False)
 
         history_scroll = ttk.Scrollbar(
             list_frame,
@@ -1032,6 +1046,10 @@ class BankReconciliationFrame(ttk.Frame):
         )
         history_scroll.grid(row=0, column=1, sticky="ns")
         self.history_tree.configure(yscrollcommand=history_scroll.set)
+
+        # Alternating row colors
+        self.history_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.history_tree.tag_configure("evenrow", background="#ffffff")
 
         # Status colors
         self.history_tree.tag_configure(
@@ -1105,7 +1123,9 @@ class BankReconciliationFrame(ttk.Frame):
                 self._on_account_selected(None)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load accounts: {e}")
+            logger.exception("Failed to load accounts")
+
+            messagebox.showerror("Error", "Could not load accounts. Please try again.")
 
     def _load_templates(self):
         """Load bank statement templates"""
@@ -1250,7 +1270,9 @@ class BankReconciliationFrame(ttk.Frame):
             )
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to start reconciliation: {e}")
+            logger.exception("Failed to start reconciliatio")
+
+            messagebox.showerror("Error", "Could not start reconciliation. Please try again.")
 
     def _refresh_workspace(self):
         """Refresh workspace data"""
@@ -1324,7 +1346,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._load_adjustments()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to refresh: {e}")
+            logger.exception("Failed to refresh")
+
+            messagebox.showerror("Error", "Could not refresh data. Please try again.")
 
     def _update_bank_transactions(self, transactions):
         """Update bank transactions treeview"""
@@ -1333,9 +1357,10 @@ class BankReconciliationFrame(ttk.Frame):
 
         self.bank_transactions = transactions
 
-        for trans in transactions:
+        for i, trans in enumerate(transactions):
             status = "●" if trans.get('match_status') == 'matched' else "○"
             tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
             self.bank_tree.insert(
                 "", "end",
@@ -1346,8 +1371,22 @@ class BankReconciliationFrame(ttk.Frame):
                     trans['description'][:40],
                     f"${trans['amount']:,.2f}"
                 ),
-                tags=(tag,)
+                tags=(row_tag, tag)
             )
+
+        # Show/hide empty state
+        if not self.bank_tree.get_children():
+            if not hasattr(self, '_empty_label_bank') or not self._empty_label_bank:
+                self._empty_label_bank = ttk.Label(
+                    self.bank_tree.master,
+                    text="No transactions to reconcile",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_bank.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_bank') and self._empty_label_bank:
+                self._empty_label_bank.place_forget()
 
     def _update_book_transactions(self, transactions):
         """Update book transactions treeview"""
@@ -1356,10 +1395,11 @@ class BankReconciliationFrame(ttk.Frame):
 
         self.book_transactions = transactions
 
-        for trans in transactions:
+        for i, trans in enumerate(transactions):
             status_code = trans.get('clearance_status', 'outstanding')
             status = "●" if status_code == 'cleared' else "○"
             tag = "cleared" if status_code == 'cleared' else "outstanding"
+            row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
             trans_type = "Income" if trans['type'] == 'income' else "Expense"
 
@@ -1373,8 +1413,22 @@ class BankReconciliationFrame(ttk.Frame):
                     f"${trans['amount']:,.2f}",
                     trans_type
                 ),
-                tags=(tag,)
+                tags=(row_tag, tag)
             )
+
+        # Show/hide empty state
+        if not self.book_tree.get_children():
+            if not hasattr(self, '_empty_label_book') or not self._empty_label_book:
+                self._empty_label_book = ttk.Label(
+                    self.book_tree.master,
+                    text="No transactions to reconcile",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_book.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_book') and self._empty_label_book:
+                self._empty_label_book.place_forget()
 
     def _filter_bank_transactions(self, *args):
         """Filter bank transactions by search term"""
@@ -1383,6 +1437,7 @@ class BankReconciliationFrame(ttk.Frame):
         for item in self.bank_tree.get_children():
             self.bank_tree.delete(item)
 
+        row_counter = 0
         for trans in self.bank_transactions:
             if (search in trans['description'].lower() or
                 search in str(trans['amount']) or
@@ -1390,6 +1445,8 @@ class BankReconciliationFrame(ttk.Frame):
 
                 status = "●" if trans.get('match_status') == 'matched' else "○"
                 tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
+                row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
+                row_counter += 1
 
                 self.bank_tree.insert(
                     "", "end",
@@ -1400,8 +1457,22 @@ class BankReconciliationFrame(ttk.Frame):
                         trans['description'][:40],
                         f"${trans['amount']:,.2f}"
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag)
                 )
+
+        # Show/hide empty state
+        if not self.bank_tree.get_children():
+            if not hasattr(self, '_empty_label_bank') or not self._empty_label_bank:
+                self._empty_label_bank = ttk.Label(
+                    self.bank_tree.master,
+                    text="No transactions to reconcile",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_bank.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_bank') and self._empty_label_bank:
+                self._empty_label_bank.place_forget()
 
     def _filter_book_transactions(self, *args):
         """Filter book transactions by search term"""
@@ -1410,6 +1481,7 @@ class BankReconciliationFrame(ttk.Frame):
         for item in self.book_tree.get_children():
             self.book_tree.delete(item)
 
+        row_counter = 0
         for trans in self.book_transactions:
             if (search in trans['description'].lower() or
                 search in str(trans['amount']) or
@@ -1418,6 +1490,8 @@ class BankReconciliationFrame(ttk.Frame):
                 status_code = trans.get('clearance_status', 'outstanding')
                 status = "●" if status_code == 'cleared' else "○"
                 tag = "cleared" if status_code == 'cleared' else "outstanding"
+                row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
+                row_counter += 1
 
                 trans_type = "Income" if trans['type'] == 'income' else "Expense"
 
@@ -1431,8 +1505,22 @@ class BankReconciliationFrame(ttk.Frame):
                         f"${trans['amount']:,.2f}",
                         trans_type
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag)
                 )
+
+        # Show/hide empty state
+        if not self.book_tree.get_children():
+            if not hasattr(self, '_empty_label_book') or not self._empty_label_book:
+                self._empty_label_book = ttk.Label(
+                    self.book_tree.master,
+                    text="No transactions to reconcile",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label_book.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label_book') and self._empty_label_book:
+                self._empty_label_book.place_forget()
 
     # ==================== MATCHING OPERATIONS ====================
 
@@ -1454,7 +1542,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Auto match failed: {e}")
+            logger.exception("Auto match failed")
+
+            messagebox.showerror("Error", "Auto-matching failed. Please try again.")
 
     def _match_selected(self):
         """Match selected bank and book transactions"""
@@ -1492,7 +1582,9 @@ class BankReconciliationFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to create match")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Match failed: {e}")
+            logger.exception("Match failed")
+
+            messagebox.showerror("Error", "Could not match transactions. Please try again.")
 
     def _mark_cleared(self):
         """Mark selected book transactions as cleared"""
@@ -1512,7 +1604,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to mark cleared: {e}")
+            logger.exception("Failed to mark cleared")
+
+            messagebox.showerror("Error", "Could not mark as cleared. Please try again.")
 
     def _unmatch_selected(self):
         """Unmatch selected transactions"""
@@ -1532,7 +1626,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to unmatch: {e}")
+            logger.exception("Failed to unmatch")
+
+            messagebox.showerror("Error", "Could not unmatch transactions. Please try again.")
 
     def _on_bank_double_click(self, event):
         """Handle double-click on bank transaction"""
@@ -1568,7 +1664,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to toggle status: {e}")
+            logger.exception("Failed to toggle status")
+
+            messagebox.showerror("Error", "Could not toggle status. Please try again.")
 
     def _show_match_dialog(self, bank_transaction_id):
         """Show dialog for selecting a matching book transaction"""
@@ -1589,8 +1687,16 @@ class BankReconciliationFrame(ttk.Frame):
             dialog = tk.Toplevel(self)
             dialog.title("Select Match")
             dialog.geometry("700x450")
+            dialog.minsize(400, 300)
             dialog.transient(self)
             dialog.grab_set()
+
+            def _close_match():
+                self.focus_set()
+                dialog.destroy()
+
+            dialog.protocol("WM_DELETE_WINDOW", _close_match)
+            dialog.bind("<Escape>", lambda e: _close_match())
 
             ttk.Label(
                 dialog,
@@ -1615,10 +1721,10 @@ class BankReconciliationFrame(ttk.Frame):
             match_tree.heading("description", text="Description")
             match_tree.heading("amount", text="Amount")
 
-            match_tree.column("confidence", width=80, anchor="center")
-            match_tree.column("date", width=100)
-            match_tree.column("description", width=300, stretch=True)
-            match_tree.column("amount", width=100, anchor="e")
+            match_tree.column("confidence", width=80, minwidth=50, anchor="center", stretch=False)
+            match_tree.column("date", width=100, minwidth=50, stretch=False)
+            match_tree.column("description", width=300, minwidth=80, stretch=True)
+            match_tree.column("amount", width=100, minwidth=50, anchor="e", stretch=False)
 
             scroll = ttk.Scrollbar(
                 tree_frame,
@@ -1659,10 +1765,13 @@ class BankReconciliationFrame(ttk.Frame):
                         bank_transaction_id,
                         book_id
                     )
+                    self.focus_set()
                     dialog.destroy()
                     self._refresh_workspace()
                 except Exception as e:
-                    messagebox.showerror("Error", f"Match failed: {e}")
+                    logger.exception("Match failed")
+
+                    messagebox.showerror("Error", "Could not match transactions. Please try again.")
 
             ttk.Button(
                 btn_frame,
@@ -1675,13 +1784,15 @@ class BankReconciliationFrame(ttk.Frame):
             ttk.Button(
                 btn_frame,
                 text="Cancel",
-                command=dialog.destroy,
+                command=_close_match,
                 bootstyle=SECONDARY,
                 width=10
             ).pack(side="left", padx=10)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to find matches: {e}")
+            logger.exception("Failed to find matches")
+
+            messagebox.showerror("Error", "Could not find matches. Please try again.")
 
     # ==================== ADJUSTMENTS ====================
 
@@ -1733,7 +1844,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to add adjustment: {e}")
+            logger.exception("Failed to add adjustment")
+
+            messagebox.showerror("Error", "Could not add adjustment. Please try again.")
 
     def _load_adjustments(self):
         """Load adjustments for current session"""
@@ -1749,7 +1862,8 @@ class BankReconciliationFrame(ttk.Frame):
             )
 
             total = 0
-            for adj in adjustments:
+            for i, adj in enumerate(adjustments):
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.adj_tree.insert(
                     "", "end",
                     iid=str(adj['id']),
@@ -1758,7 +1872,8 @@ class BankReconciliationFrame(ttk.Frame):
                         adj['description'],
                         f"${adj['amount']:,.2f}",
                         adj['date']
-                    )
+                    ),
+                    tags=(row_tag,)
                 )
                 total += adj['amount']
 
@@ -1791,7 +1906,9 @@ class BankReconciliationFrame(ttk.Frame):
             self._refresh_workspace()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete: {e}")
+            logger.exception("Failed to delete")
+
+            messagebox.showerror("Error", "Could not delete item. Please try again.")
 
     # ==================== OUTSTANDING ITEMS ====================
 
@@ -1817,7 +1934,7 @@ class BankReconciliationFrame(ttk.Frame):
             check_total = 0
             deposit_total = 0
 
-            for item in items:
+            for i, item in enumerate(items):
                 days = item['days_outstanding']
                 if days <= 30:
                     tag = "current"
@@ -1829,6 +1946,7 @@ class BankReconciliationFrame(ttk.Frame):
                     tag = "aged90"
 
                 item_type = item['item_type']
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
                 self.outstanding_tree.insert(
                     "", "end",
@@ -1841,7 +1959,7 @@ class BankReconciliationFrame(ttk.Frame):
                         f"{days} days",
                         item.get('reference', '')
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag)
                 )
 
                 if item['type'] == 'expense':
@@ -1873,6 +1991,14 @@ class BankReconciliationFrame(ttk.Frame):
             report_win = tk.Toplevel(self)
             report_win.title("Outstanding Items Report")
             report_win.geometry("800x600")
+            report_win.minsize(600, 400)
+
+            def _close_outstanding():
+                self.focus_set()
+                report_win.destroy()
+
+            report_win.protocol("WM_DELETE_WINDOW", _close_outstanding)
+            report_win.bind("<Escape>", lambda e: _close_outstanding())
 
             text = tk.Text(report_win, wrap="word", padx=20, pady=20)
             text.pack(fill="both", expand=True)
@@ -1905,12 +2031,14 @@ AGING ANALYSIS
             ttk.Button(
                 report_win,
                 text="Close",
-                command=report_win.destroy,
+                command=_close_outstanding,
                 width=10
             ).pack(pady=10)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to generate report: {e}")
+            logger.exception("Failed to generate report")
+
+            messagebox.showerror("Error", "Could not generate report. Please try again.")
 
     # ==================== COMPLETION ====================
 
@@ -1956,7 +2084,9 @@ AGING ANALYSIS
             self._load_history()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to complete: {e}")
+            logger.exception("Failed to complete")
+
+            messagebox.showerror("Error", "Could not complete reconciliation. Please try again.")
 
     def _cancel_reconciliation(self):
         """Cancel the current reconciliation"""
@@ -1983,7 +2113,9 @@ AGING ANALYSIS
             self.status_var.set("Reconciliation cancelled")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to cancel: {e}")
+            logger.exception("Failed to cancel")
+
+            messagebox.showerror("Error", "Could not cancel reconciliation. Please try again.")
 
     # ==================== HISTORY & REPORTS ====================
 
@@ -1995,9 +2127,10 @@ AGING ANALYSIS
 
             sessions = self.reconciliation_session.get_all_reconciliation_sessions()
 
-            for session in sessions:
+            for i, session in enumerate(sessions):
                 status = session['status']
                 tag = status if status in ('completed', 'locked', 'pending', 'cancelled') else 'pending'
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
                 self.history_tree.insert(
                     "", "end",
@@ -2011,7 +2144,7 @@ AGING ANALYSIS
                         session['created_date'][:16] if session['created_date'] else '',
                         session.get('completed_date', '')[:16] if session.get('completed_date') else ''
                     ),
-                    tags=(tag,)
+                    tags=(row_tag, tag)
                 )
 
         except Exception as e:
@@ -2041,6 +2174,14 @@ AGING ANALYSIS
             report_win = tk.Toplevel(self)
             report_win.title(f"Reconciliation Report - Session #{session_id}")
             report_win.geometry("900x700")
+            report_win.minsize(600, 400)
+
+            def _close_recon_report():
+                self.focus_set()
+                report_win.destroy()
+
+            report_win.protocol("WM_DELETE_WINDOW", _close_recon_report)
+            report_win.bind("<Escape>", lambda e: _close_recon_report())
 
             # Notebook for report sections
             notebook = ttk.Notebook(report_win)
@@ -2094,12 +2235,14 @@ Status: {'✓ RECONCILED' if recon['is_reconciled'] else '✗ NOT RECONCILED'}
             ttk.Button(
                 report_win,
                 text="Close",
-                command=report_win.destroy,
+                command=_close_recon_report,
                 width=10
             ).pack(pady=10)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load report: {e}")
+            logger.exception("Failed to load report")
+
+            messagebox.showerror("Error", "Could not load report. Please try again.")
 
     def _print_reconciliation_statement(self):
         """Print formal reconciliation statement"""
@@ -2165,7 +2308,15 @@ TIPS
         dialog = tk.Toplevel(self)
         dialog.title("Bank Reconciliation Help")
         dialog.geometry("600x600")
+        dialog.minsize(400, 300)
         dialog.transient(self)
+
+        def _close_help():
+            self.focus_set()
+            dialog.destroy()
+
+        dialog.protocol("WM_DELETE_WINDOW", _close_help)
+        dialog.bind("<Escape>", lambda e: _close_help())
 
         text = tk.Text(dialog, wrap="word", padx=20, pady=20)
         text.pack(fill="both", expand=True)
@@ -2175,5 +2326,5 @@ TIPS
         ttk.Button(
             dialog,
             text="Close",
-            command=dialog.destroy
+            command=_close_help
         ).pack(pady=10)

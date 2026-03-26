@@ -37,7 +37,9 @@ class CurrencyManagementDialog:
             self.load_currencies()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to initialize currency management: {str(e)}")
+            logger.exception("Failed to initialize currency management")
+
+            messagebox.showerror("Error", "Could not initialize currency management. Please try again.")
 
     def create_widgets(self):
         """Create dialog widgets"""
@@ -128,7 +130,9 @@ class CurrencyManagementDialog:
                 ))
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load currencies: {str(e)}")
+            logger.exception("Failed to load currencies")
+
+            messagebox.showerror("Error", "Could not load currencies. Please try again.")
 
     def add_currency(self):
         """Add a new currency"""
@@ -319,7 +323,9 @@ class CurrencyEditDialog:
                     "Error", f"Failed to {action.replace('ed', '')} currency. Currency code may already exist.")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save currency: {str(e)}")
+            logger.exception("Failed to save currency")
+
+            messagebox.showerror("Error", "Could not save currency. Please try again.")
 
 
 class UserWizardDialog:
@@ -364,8 +370,16 @@ class UserWizardDialog:
 
         ttk.Label(password_frame, text="Password:").pack(anchor="w")
         self.password_var = tk.StringVar()
-        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*")
-        password_entry.pack(fill="x", pady=(5, 0))
+        password_input_frame = ttk.Frame(password_frame)
+        password_input_frame.pack(fill="x", pady=(5, 0))
+        password_entry = ttk.Entry(password_input_frame, textvariable=self.password_var, show="*")
+        password_entry.pack(side="left", fill="x", expand=True)
+        self._pw_visible = False
+        self._pw_toggle_btn = ttk.Button(
+            password_input_frame, text="Show", width=5,
+            command=lambda: self._toggle_password(password_entry, self._pw_toggle_btn)
+        )
+        self._pw_toggle_btn.pack(side="left", padx=(5, 0))
 
         # Role
         role_frame = ttk.Frame(form_card)
@@ -422,9 +436,19 @@ class UserWizardDialog:
             messagebox.showinfo("Success", f"User '{username}' created successfully!")
             self.dialog.destroy()
         except ValueError as e:
-            messagebox.showerror("Error", str(e))
+            logger.exception("Operation failed")
+
+            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to create user: {str(e)}")
+            logger.exception("Failed to create user")
+
+            messagebox.showerror("Error", "Could not create user. Please try again.")
+
+    def _toggle_password(self, entry, btn):
+        """Toggle password field visibility"""
+        self._pw_visible = not self._pw_visible
+        entry.configure(show="" if self._pw_visible else "*")
+        btn.configure(text="Hide" if self._pw_visible else "Show")
 
     def cancel(self):
         """Cancel dialog"""
@@ -711,7 +735,9 @@ class CompanyWizardDialog:
                     try:
                         os.remove(company_db_path_check)
                     except Exception as e:
-                        messagebox.showerror("Error", f"Failed to remove orphaned file: {e}")
+                        logger.exception("Failed to remove orphaned file")
+
+                        messagebox.showerror("Error", "Could not remove orphaned file. Please try again.")
                         return
                     # Recreate progress dialog and continue
                     progress_dialog = ProcessingDialog(self.dialog, "Creating Company", "Creating company database...")
@@ -805,7 +831,9 @@ class CompanyWizardDialog:
 
         except Exception as e:
             progress_dialog.close()
-            messagebox.showerror("Error", f"Failed to create company: {str(e)}")
+            logger.exception("Failed to create company")
+
+            messagebox.showerror("Error", "Could not create company. Please try again.")
 
     def cancel(self):
         """Cancel dialog"""
@@ -1036,8 +1064,16 @@ class UserEditDialog:
 
         ttk.Label(password_frame, text="New Password (leave blank to keep current):").pack(anchor="w")
         self.password_var = tk.StringVar()
-        password_entry = ttk.Entry(password_frame, textvariable=self.password_var, show="*")
-        password_entry.pack(fill="x", pady=(5, 0))
+        password_input_frame = ttk.Frame(password_frame)
+        password_input_frame.pack(fill="x", pady=(5, 0))
+        password_entry = ttk.Entry(password_input_frame, textvariable=self.password_var, show="*")
+        password_entry.pack(side="left", fill="x", expand=True)
+        self._pw_visible = False
+        self._pw_toggle_btn = ttk.Button(
+            password_input_frame, text="Show", width=5,
+            command=lambda: self._toggle_password(password_entry, self._pw_toggle_btn)
+        )
+        self._pw_toggle_btn.pack(side="left", padx=(5, 0))
 
         # Role
         role_frame = ttk.Frame(form_card)
@@ -1100,7 +1136,15 @@ class UserEditDialog:
             self.dialog.destroy()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update user: {str(e)}")
+            logger.exception("Failed to update user")
+
+            messagebox.showerror("Error", "Could not update user. Please try again.")
+
+    def _toggle_password(self, entry, btn):
+        """Toggle password field visibility"""
+        self._pw_visible = not self._pw_visible
+        entry.configure(show="" if self._pw_visible else "*")
+        btn.configure(text="Hide" if self._pw_visible else "Show")
 
     def cancel(self):
         """Cancel dialog"""
@@ -1195,7 +1239,9 @@ class UserRoleDialog:
             self.dialog.destroy()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to change role: {str(e)}")
+            logger.exception("Failed to change role")
+
+            messagebox.showerror("Error", "Could not change user role. Please try again.")
 
     def cancel(self):
         """Cancel dialog"""
@@ -1246,7 +1292,9 @@ class UserRoleDialog:
                 )
 
         except Exception as e:
-            messagebox.showerror("Export Error", f"Failed to export database: {str(e)}")
+            logger.exception("Failed to export database")
+
+            messagebox.showerror("Export Error", "Could not export database. Please try again.")
 
 
 class CompanyEditDialog:
@@ -1585,7 +1633,9 @@ class CompanyEditDialog:
             self.dialog.destroy()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to update company: {str(e)}")
+            logger.exception("Failed to update company")
+
+            messagebox.showerror("Error", "Could not update company. Please try again.")
 
     def cancel(self):
         """Cancel dialog"""
@@ -1680,7 +1730,9 @@ class CompanyBackupDialog:
             self.dialog.destroy()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to create backup: {str(e)}")
+            logger.exception("Failed to create backup")
+
+            messagebox.showerror("Error", "Could not create backup. Please try again.")
 
     def cancel(self):
         """Cancel dialog"""
@@ -1863,7 +1915,9 @@ class BackupDeletionDialog:
                 messagebox.showwarning("Deletion Failed", "No backup files were deleted.")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Error deleting backups: {str(e)}")
+            logger.exception("Error deleting backups")
+
+            messagebox.showerror("Error", "Could not delete backups. Please try again.")
 
     def find_backup_files_by_date(self, backup_dir, date_str):
         """Find backup files that match the given date"""

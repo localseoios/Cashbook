@@ -68,11 +68,13 @@ class BackupMixin:
                                 f"Files backed up: {len(db_files)} databases + settings")
 
         except Exception as e:
-            messagebox.showerror("Backup Error", f"Failed to create backup: {str(e)}")
+            logger.exception("Failed to create backup")
+
+            messagebox.showerror("Backup Error", "Could not create backup. Please try again.")
 
     def cleanup_old_backups(self):
         """Clean up old backups based on retention setting"""
-        backup_location = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else "./backups"
+        backup_location = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else os.path.join(".", "backups")
         if not os.path.exists(backup_location):
             messagebox.showinfo("No Backups", "No backup directory found.")
             return
@@ -96,7 +98,9 @@ class BackupMixin:
                     deleted += 1
                 messagebox.showinfo("Cleanup Complete", f"Deleted {deleted} old backup(s). Kept most recent.")
             except Exception as e:
-                messagebox.showerror("Cleanup Error", f"Failed to clean up backups: {str(e)}")
+                logger.exception("Failed to clean up backups")
+
+                messagebox.showerror("Cleanup Error", "Could not clean up old backups. Please try again.")
 
     def create_backup_management(self):
         """Create backup management interface"""
@@ -127,7 +131,7 @@ class BackupMixin:
             status_grid.grid_columnconfigure(i, weight=1)
 
         # Last backup — scan backup directory for most recent file
-        backup_dir = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else "./backups"
+        backup_dir = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else os.path.join(".", "backups")
         last_backup = "Never"
         backup_size = "0 B"
         try:
@@ -394,7 +398,9 @@ class BackupMixin:
                 else:
                     messagebox.showerror("Backup Failed", "Failed to create backup. Please check logs for details.")
             except Exception as e:
-                messagebox.showerror("Backup Error", f"Error creating backup: {str(e)}")
+                logger.exception("Error creating backup")
+
+                messagebox.showerror("Backup Error", "Could not create backup. Please try again.")
 
     def perform_backup(self):
         """Perform the actual backup operation"""
@@ -471,7 +477,9 @@ class BackupMixin:
                 shutil.copy2(backup_file, dest)
                 messagebox.showinfo("Export Complete", f"Backup exported to:\n{dest}")
             except Exception as e:
-                messagebox.showerror("Export Error", f"Failed to export: {str(e)}")
+                logger.exception("Failed to export")
+
+                messagebox.showerror("Export Error", "Could not export. Please try again.")
 
     def restore_backup(self):
         """Restore selected backup from the backup tree"""
@@ -503,7 +511,9 @@ class BackupMixin:
             messagebox.showinfo("Restore Complete",
                                 "Backup restored successfully.\n\nPlease restart the application for changes to take effect.")
         except Exception as e:
-            messagebox.showerror("Restore Error", f"Failed to restore backup: {str(e)}")
+            logger.exception("Failed to restore backup")
+
+            messagebox.showerror("Restore Error", "Could not restore backup. Please try again.")
 
     def _perform_restore(self, backup_file):
         """Perform the actual restore from a backup file"""
@@ -542,7 +552,9 @@ class BackupMixin:
             messagebox.showinfo("Import Complete",
                                 "Backup imported successfully.\n\nPlease restart the application for changes to take effect.")
         except Exception as e:
-            messagebox.showerror("Import Error", f"Failed to import backup: {str(e)}")
+            logger.exception("Failed to import backup")
+
+            messagebox.showerror("Import Error", "Could not import backup. Please try again.")
 
     def delete_old_backups(self):
         """Delete old backup files to free up space"""

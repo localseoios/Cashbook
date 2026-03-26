@@ -62,8 +62,18 @@ class AnalysisCharts:
 
         ax = self.figure.add_subplot(111)
 
-        # Color gradient from light to dark red
-        colors = plt.cm.Reds(np.linspace(0.3, 0.85, len(categories)))
+        # Colorblind-safe Okabe-Ito palette for multi-category charts
+        COLORBLIND_PALETTE = [
+            '#0072B2',  # blue
+            '#D55E00',  # vermillion/orange
+            '#009E73',  # bluish green
+            '#F0E442',  # yellow
+            '#56B4E9',  # sky blue
+            '#E69F00',  # orange
+            '#CC79A7',  # reddish purple
+            '#000000',  # black
+        ]
+        colors = [COLORBLIND_PALETTE[i % len(COLORBLIND_PALETTE)] for i in range(len(categories))]
 
         bars = ax.barh(categories, amounts, color=colors, edgecolor='white', linewidth=0.5)
 
@@ -83,8 +93,8 @@ class AnalysisCharts:
         # Add total
         ax.text(0.98, 0.02, f'Total Expenses: ${total:,.0f}',
                 transform=ax.transAxes, fontsize=11, fontweight='bold',
-                ha='right', va='bottom', color='#c0392b',
-                bbox=dict(boxstyle='round,pad=0.4', facecolor='white', edgecolor='#c0392b', alpha=0.9))
+                ha='right', va='bottom', color='#D55E00',
+                bbox=dict(boxstyle='round,pad=0.4', facecolor='white', edgecolor='#D55E00', alpha=0.9))
 
         self.figure.tight_layout()
         return self.figure
@@ -131,8 +141,18 @@ class AnalysisCharts:
 
         ax = self.figure.add_subplot(111)
 
-        # Color gradient from light to dark green
-        colors = plt.cm.Greens(np.linspace(0.3, 0.85, len(categories)))
+        # Colorblind-safe Okabe-Ito palette for multi-category charts
+        COLORBLIND_PALETTE = [
+            '#0072B2',  # blue
+            '#D55E00',  # vermillion/orange
+            '#009E73',  # bluish green
+            '#F0E442',  # yellow
+            '#56B4E9',  # sky blue
+            '#E69F00',  # orange
+            '#CC79A7',  # reddish purple
+            '#000000',  # black
+        ]
+        colors = [COLORBLIND_PALETTE[i % len(COLORBLIND_PALETTE)] for i in range(len(categories))]
 
         bars = ax.barh(categories, amounts, color=colors, edgecolor='white', linewidth=0.5)
 
@@ -150,8 +170,8 @@ class AnalysisCharts:
 
         ax.text(0.98, 0.02, f'Total Income: ${total:,.0f}',
                 transform=ax.transAxes, fontsize=11, fontweight='bold',
-                ha='right', va='bottom', color='#27ae60',
-                bbox=dict(boxstyle='round,pad=0.4', facecolor='white', edgecolor='#27ae60', alpha=0.9))
+                ha='right', va='bottom', color='#0072B2',
+                bbox=dict(boxstyle='round,pad=0.4', facecolor='white', edgecolor='#0072B2', alpha=0.9))
 
         self.figure.tight_layout()
         return self.figure
@@ -246,9 +266,9 @@ class AnalysisCharts:
 
         # Fill above/below zero
         ax.fill_between(dates, balances, 0, where=[b > 0 for b in balances],
-                        color='green', alpha=0.2, interpolate=True)
+                        color='#0072B2', alpha=0.2, interpolate=True)
         ax.fill_between(dates, balances, 0, where=[b <= 0 for b in balances],
-                        color='red', alpha=0.2, interpolate=True)
+                        color='#D55E00', alpha=0.2, interpolate=True)
 
         # Add horizontal line at zero
         ax.axhline(y=0, color='gray', linestyle='-', alpha=0.5)
@@ -351,8 +371,8 @@ class AnalysisCharts:
         x = np.arange(len(categories))
         width = 0.25
 
-        bars1 = ax.bar(x - width, inflows, width, label='Cash Inflow', color='#2ecc71', alpha=0.85)
-        bars2 = ax.bar(x, outflows, width, label='Cash Outflow', color='#e74c3c', alpha=0.85)
+        bars1 = ax.bar(x - width, inflows, width, label='Cash Inflow', color='#0072B2', alpha=0.85)
+        bars2 = ax.bar(x, outflows, width, label='Cash Outflow', color='#D55E00', alpha=0.85)
         bars3 = ax.bar(x + width, nets, width, label='Net Flow',
                        color=['#3498db' if n >= 0 else '#9b59b6' for n in nets], alpha=0.85)
 
@@ -378,7 +398,7 @@ class AnalysisCharts:
 
         # Add total net cash flow
         total_net = operating_net + investing_net + financing_net
-        color = '#27ae60' if total_net >= 0 else '#c0392b'
+        color = '#0072B2' if total_net >= 0 else '#D55E00'
         ax.text(0.98, 0.02, f'Net Cash Flow: ${total_net:,.0f}',
                 transform=ax.transAxes, fontsize=12, fontweight='bold',
                 ha='right', va='bottom', color=color,
@@ -439,7 +459,7 @@ class AnalysisCharts:
         width = 0.6
 
         # Profit bars
-        colors = ['#27ae60' if p >= 0 else '#e74c3c' for p in profit]
+        colors = ['#0072B2' if p >= 0 else '#D55E00' for p in profit]
         bars = ax1.bar(x, profit, width, color=colors, alpha=0.7, label='Net Profit/Loss')
 
         # Margin line
@@ -447,7 +467,7 @@ class AnalysisCharts:
 
         # Add margin labels
         for i, (xi, m) in enumerate(zip(x, margins)):
-            color = '#27ae60' if m >= 0 else '#e74c3c'
+            color = '#0072B2' if m >= 0 else '#D55E00'
             ax2.annotate(f'{m:.1f}%', xy=(xi, m), xytext=(0, 8),
                          textcoords="offset points", ha='center', va='bottom',
                          fontsize=9, fontweight='bold', color=color)
@@ -476,7 +496,7 @@ class AnalysisCharts:
         total_profit = total_income - total_expense
         avg_margin = (total_profit / total_income * 100) if total_income > 0 else 0
 
-        color = '#27ae60' if total_profit >= 0 else '#c0392b'
+        color = '#0072B2' if total_profit >= 0 else '#D55E00'
         summary = f'Total Income: ${total_income:,.0f}\nTotal Expense: ${total_expense:,.0f}\nNet Profit: ${total_profit:,.0f}\nAvg Margin: {avg_margin:.1f}%'
         ax1.text(0.98, 0.98, summary, transform=ax1.transAxes, fontsize=10, fontweight='bold',
                  va='top', ha='right', color='#2c3e50',
@@ -566,7 +586,7 @@ class AnalysisCharts:
         total_collected = sum(gst_collected)
         total_paid = sum(gst_paid)
         net_total = total_collected - total_paid
-        color = '#27ae60' if net_total >= 0 else '#c0392b'
+        color = '#0072B2' if net_total >= 0 else '#D55E00'
 
         summary = f'Total GST Collected: ${total_collected:,.0f}\nTotal GST Paid: ${total_paid:,.0f}\nNet GST Payable: ${net_total:,.0f}'
         ax.text(0.02, 0.98, summary, transform=ax.transAxes, fontsize=10, fontweight='bold',

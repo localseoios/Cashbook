@@ -156,8 +156,8 @@ class GlobalSearchManager:
 
                 where_clause = " OR ".join(where_conditions)
 
-                # Execute search query
-                sql = f"SELECT * FROM {table} WHERE {where_clause}"
+                # Execute search query with LIMIT to prevent unbounded results
+                sql = f"SELECT * FROM {table} WHERE {where_clause} LIMIT 10000"
                 cursor.execute(sql, params)
                 rows = cursor.fetchall()
 
@@ -454,12 +454,12 @@ class GlobalSearchManager:
                         where_conditions.append(f"{field} LIKE ?")
                         params.append(f"%{value}%")
 
-                # Build final query
+                # Build final query with LIMIT to prevent unbounded results
                 if where_conditions:
                     where_clause = " AND ".join(where_conditions)
-                    sql = f"SELECT * FROM {table} WHERE {where_clause}"
+                    sql = f"SELECT * FROM {table} WHERE {where_clause} LIMIT 10000"
                 else:
-                    sql = f"SELECT * FROM {table}"
+                    sql = f"SELECT * FROM {table} LIMIT 10000"
 
                 # Execute search query
                 cursor.execute(sql, params)

@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import re
 import tkinter as tk
 from tkinter import messagebox, simpledialog
@@ -91,6 +93,10 @@ class RulesFrame(ttk.Frame):
         scrollbar_y.pack(side="right", fill="y")
         scrollbar_x.pack(side="bottom", fill="x")
         self.rules_tree.pack(fill="both", expand=True)
+
+        # Alternating row colors
+        self.rules_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.rules_tree.tag_configure("evenrow", background="#ffffff")
 
         # Bind selection event
         self.rules_tree.bind("<<TreeviewSelect>>", self.on_rule_selected)
@@ -226,7 +232,8 @@ class RulesFrame(ttk.Frame):
             rules = self.rules_engine.get_all_rules()
 
             # Add to treeview
-            for rule in rules:
+            for i, rule in enumerate(rules):
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.rules_tree.insert(
                     "", "end",
                     values=(
@@ -235,14 +242,31 @@ class RulesFrame(ttk.Frame):
                         rule["pattern"],
                         rule.get("category_name", "None"),
                         rule["priority"]
-                    )
+                    ),
+                    tags=(row_tag,)
                 )
 
             # Update status
             self.status_var.set(f"Loaded {len(rules)} rules")
 
+            # Show/hide empty state
+            if not self.rules_tree.get_children():
+                if not hasattr(self, '_empty_label') or not self._empty_label:
+                    self._empty_label = ttk.Label(
+                        self.rules_tree.master,
+                        text="No rules defined",
+                        font=("", 11),
+                        foreground="gray"
+                    )
+                self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+            else:
+                if hasattr(self, '_empty_label') and self._empty_label:
+                    self._empty_label.place_forget()
+
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load rules: {str(e)}")
+            logger.exception("Failed to load rules")
+
+            messagebox.showerror("Error", "Could not load rules. Please try again.")
             self.status_var.set("Error loading rules")
 
     def on_rule_selected(self, event):
@@ -319,7 +343,9 @@ class RulesFrame(ttk.Frame):
             self.status_var.set(f"Editing rule {rule['name']}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load rule: {str(e)}")
+            logger.exception("Failed to load rule")
+
+            messagebox.showerror("Error", "Could not load rule details. Please try again.")
             self.status_var.set("Error loading rule")
 
     def delete_rule(self):
@@ -348,7 +374,9 @@ class RulesFrame(ttk.Frame):
             self.status_var.set("Rule deleted")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete rule: {str(e)}")
+            logger.exception("Failed to delete rule")
+
+            messagebox.showerror("Error", "Could not delete rule. Please try again.")
             self.status_var.set("Error deleting rule")
 
     def save_rule(self):
@@ -409,7 +437,9 @@ class RulesFrame(ttk.Frame):
             messagebox.showinfo("Success", success_message)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save rule: {str(e)}")
+            logger.exception("Failed to save rule")
+
+            messagebox.showerror("Error", "Could not save rule. Please try again.")
             self.status_var.set("Error saving rule")
 
     def cancel_edit(self):
@@ -463,7 +493,9 @@ class RulesFrame(ttk.Frame):
                 self.status_var.set("Rule does not match the test description")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to test rule: {str(e)}")
+            logger.exception("Failed to test rule")
+
+            messagebox.showerror("Error", "Could not test rule. Please try again.")
             self.status_var.set("Error testing rule")
 
     def enable_form(self, enabled):

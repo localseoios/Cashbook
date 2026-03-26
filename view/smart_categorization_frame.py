@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+from ttkbootstrap.scrolled import ScrolledFrame
 from utils.responsive_utils import ResponsiveFrame
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from model.category import Category
@@ -95,7 +96,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             style = ttk.Style()
             style.configure("Smart.Treeview", rowheight=25)
             tree_style = "Smart.Treeview"
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
             tree_style = "Treeview"
 
         self.transaction_tree = ttk.Treeview(
@@ -120,6 +122,10 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.transaction_tree.column("description", width=350, anchor="w", stretch=True, minwidth=250)
         self.transaction_tree.column("amount", width=120, anchor="e", stretch=False, minwidth=100)
 
+        # Alternating row colors
+        self.transaction_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.transaction_tree.tag_configure("evenrow", background="#ffffff")
+
         self.transaction_tree.pack(side="left", fill="both", expand=True)
         tree_scroll.pack(side="right", fill="y")
 
@@ -127,17 +133,22 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.transaction_tree.bind("<Button-3>", self._show_transaction_context_menu)  # Right-click (Windows/Linux)
         self.transaction_tree.bind("<Button-2>", self._show_transaction_context_menu)  # Middle-click (Mac)
         self.transaction_tree.bind("<Control-Button-1>", self._show_transaction_context_menu)  # Ctrl+Click (Mac)
+        self.transaction_tree.bind("<Shift-F10>", self._show_transaction_context_menu_keyboard)
+        self.transaction_tree.bind("<Menu>", self._show_transaction_context_menu_keyboard)
 
         # Store transactions for current group
         self.current_group_transactions = []
 
-        # Right: Categorization
+        # Right: Categorization (scrollable for small screens)
         right_frame = ttk.LabelFrame(content_frame, text="Categorization")
-        right_frame.pack(side="right", fill="both", padx=(10, 0), ipadx=15, ipady=15)
+        right_frame.pack(side="right", fill="both", expand=True, padx=(10, 0), ipadx=15, ipady=15)
+
+        right_scrolled = ScrolledFrame(right_frame, autohide=True)
+        right_scrolled.pack(fill="both", expand=True)
 
         # Category selection with white background and grouped categories
         ttk.Label(
-            right_frame,
+            right_scrolled,
             text="Select Category:",
             font=(
                 "TkDefaultFont",
@@ -150,7 +161,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         self.category_var = tk.StringVar()
         self.category_combo = ttk.Entry(
-            right_frame,
+            right_scrolled,
             textvariable=self.category_var,
             width=28
         )
@@ -169,14 +180,14 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         # Create rule checkbox
         self.create_rule_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(
-            right_frame,
+            right_scrolled,
             text="Create auto-rule for future imports",
             variable=self.create_rule_var,
             style="success.TCheckbutton"
         ).pack(anchor="w", pady=(0, 20))
 
         # Action buttons
-        button_frame = ttk.Frame(right_frame)
+        button_frame = ttk.Frame(right_scrolled)
         button_frame.pack(fill="x", pady=(10, 0))
 
         ttk.Button(
@@ -261,8 +272,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 if self.winfo_exists() and self.category_combo.winfo_exists():
                     self.category_combo.focus_set()
                     self.category_combo.icursor("end")
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Suppressed: {e}")
         self.after(150, _restore_focus)
 
         # Clear transaction tree
@@ -291,7 +302,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 "  " + rep.get('description', ''),  # Left-pad description for left alignment
                 amount_str
             ),
-            tags=("representative",)
+            tags=("evenrow", "representative",)
         )
         self.current_group_transactions.append({
             'item_id': item_id,
@@ -300,7 +311,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         })
 
         # Add similar transactions
-        for t in group.similar_transactions:
+        for si, t in enumerate(group.similar_transactions):
             transaction_type = self._determine_transaction_type(t)
             # Format amount with padding for right-alignment
             try:
@@ -309,6 +320,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 amount = 0.0
             amount_str = f"${amount:,.2f}".rjust(12)  # Right-pad to 12 characters
 
+            row_tag = "evenrow" if (si + 1) % 2 == 0 else "oddrow"
             item_id = self.transaction_tree.insert(
                 "",
                 "end",
@@ -317,7 +329,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     transaction_type,
                     "  " + t.get('description', ''),  # Left-pad description for left alignment
                     amount_str
-                )
+                ),
+                tags=(row_tag,)
             )
             self.current_group_transactions.append({
                 'item_id': item_id,
@@ -327,6 +340,20 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         # Highlight representative
         self.transaction_tree.tag_configure("representative", background="#e8f5e9")
+
+        # Show/hide empty state
+        if not self.transaction_tree.get_children():
+            if not hasattr(self, '_empty_label') or not self._empty_label:
+                self._empty_label = ttk.Label(
+                    self.transaction_tree.master,
+                    text="No suggestions",
+                    font=("", 11),
+                    foreground="gray"
+                )
+            self._empty_label.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            if hasattr(self, '_empty_label') and self._empty_label:
+                self._empty_label.place_forget()
 
         # Update stats
         total_transactions = len(self.current_group_transactions)
@@ -362,7 +389,8 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         """Filter categories based on current text using fuzzy matching"""
         try:
             typed_text = self.category_combo.get()
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Suppressed: {e}")
             typed_text = self.category_var.get()
         self.filter_and_show(typed_text, self._cached_categories_selectable,
                              self.category_combo, self.category_var)
@@ -427,10 +455,70 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                     command=lambda: self._remove_transaction_from_group(item)
                 )
 
-            context_menu.tk_popup(event.x_root, event.y_root)
+            # Clamp to screen bounds
+            x, y = event.x_root, event.y_root
+            screen_w = self.winfo_screenwidth()
+            screen_h = self.winfo_screenheight()
+            menu_w, menu_h = 200, 200
+            if x + menu_w > screen_w:
+                x = screen_w - menu_w
+            if y + menu_h > screen_h:
+                y = screen_h - menu_h
+            context_menu.tk_popup(x, y)
 
         except Exception as e:
             logger.error(f"Error showing context menu: {e}")
+
+    def _show_transaction_context_menu_keyboard(self, event=None):
+        """Show transaction context menu via keyboard (Shift+F10 / Menu key)."""
+        try:
+            selection = self.transaction_tree.selection()
+            if not selection:
+                return "break"
+
+            item = selection[0]
+            self.transaction_tree.focus(item)
+
+            item_data = next((t for t in self.current_group_transactions if t['item_id'] == item), None)
+            if not item_data:
+                return "break"
+
+            if hasattr(self, '_context_menu') and self._context_menu:
+                self._context_menu.destroy()
+            self._context_menu = tk.Menu(self, tearoff=0)
+            context_menu = self._context_menu
+
+            if item_data['is_representative']:
+                context_menu.add_command(
+                    label="Cannot remove representative transaction",
+                    state="disabled"
+                )
+            else:
+                context_menu.add_command(
+                    label="Remove from group",
+                    command=lambda: self._remove_transaction_from_group(item)
+                )
+
+            bbox = self.transaction_tree.bbox(item)
+            if bbox:
+                x = self.transaction_tree.winfo_rootx() + bbox[0] + bbox[2] // 2
+                y = self.transaction_tree.winfo_rooty() + bbox[1] + bbox[3]
+            else:
+                x = self.transaction_tree.winfo_rootx() + 40
+                y = self.transaction_tree.winfo_rooty() + 40
+
+            # Clamp to screen bounds
+            screen_w = self.winfo_screenwidth()
+            screen_h = self.winfo_screenheight()
+            menu_w, menu_h = 200, 200
+            if x + menu_w > screen_w:
+                x = screen_w - menu_w
+            if y + menu_h > screen_h:
+                y = screen_h - menu_h
+            context_menu.tk_popup(x, y)
+        except Exception as e:
+            logger.error(f"Error showing context menu via keyboard: {e}")
+        return "break"
 
     def _remove_transaction_from_group(self, item_id):
         """Remove a transaction from the current group"""
@@ -452,7 +540,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
 
         except Exception as e:
             logger.error(f"Error removing transaction: {e}")
-            messagebox.showerror("Error", f"Failed to remove transaction: {str(e)}")
+            messagebox.showerror("Error", "Could not remove transaction. Please try again.")
 
     def apply_and_next(self):
         """Apply category to current group and move to next"""

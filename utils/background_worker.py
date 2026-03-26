@@ -7,6 +7,7 @@ import threading
 import queue
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional, Any
 from utils.performance_logger import logger as perf_logger
 
@@ -48,6 +49,7 @@ class BackgroundWorker:
         self._active_tasks = 0
         self._active_tasks_lock = threading.Lock()
         self._tk_root = None  # Explicit tk root reference for thread-safe callbacks
+        self._executor = ThreadPoolExecutor(max_workers=self._max_workers, thread_name_prefix="BGWorker")
 
         # Start worker threads
         self._start_workers()

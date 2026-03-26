@@ -30,10 +30,12 @@ class InvoiceEmailDialog(tk.Toplevel):
         # Set dialog properties
         self.title("Send Invoice Email")
         self.geometry("600x700")
-        self.resizable(False, False)
+        self.minsize(500, 500)
+        self.resizable(True, True)
         self.transient(parent)
         self.grab_set()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
+        self.bind("<Escape>", lambda e: self.on_close())
 
         # Create variables
         self.template_var = tk.StringVar()
@@ -51,6 +53,8 @@ class InvoiceEmailDialog(tk.Toplevel):
 
         # Center the dialog
         self.center_dialog()
+
+        self.recipient_entry.focus_set()
 
     def load_data(self):
         """Load invoice and client data"""
@@ -96,7 +100,7 @@ class InvoiceEmailDialog(tk.Toplevel):
         main_frame.pack(fill="both", expand=True)
 
         # Title
-        title_label = ttk.Label(main_frame, text="Send Invoice Email", font=("Helvetica", 16, "bold"))
+        title_label = ttk.Label(main_frame, text="Send Invoice Email", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(pady=(0, 20), anchor="w")
 
         # Error message
@@ -161,8 +165,8 @@ class InvoiceEmailDialog(tk.Toplevel):
         recipient_label = ttk.Label(recipient_frame, text="Recipient:", width=15, anchor="w")
         recipient_label.pack(side="left")
         
-        recipient_entry = ttk.Entry(recipient_frame, textvariable=self.recipient_var)
-        recipient_entry.pack(side="left", fill="x", expand=True)
+        self.recipient_entry = ttk.Entry(recipient_frame, textvariable=self.recipient_var)
+        self.recipient_entry.pack(side="left", fill="x", expand=True)
 
         # Attach PDF checkbox
         attach_frame = ttk.Frame(email_frame)
@@ -358,6 +362,7 @@ class InvoiceEmailDialog(tk.Toplevel):
                 self.callback()
             
             # Close dialog
+            self.master.focus_set()
             self.destroy()
         except Exception as e:
             # Log failed email
@@ -401,5 +406,6 @@ class InvoiceEmailDialog(tk.Toplevel):
                 os.remove(self.pdf_path)
             except Exception:
                 pass
-        
+
+        self.master.focus_set()
         self.destroy()

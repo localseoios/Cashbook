@@ -56,7 +56,7 @@ class SplitTransactionFrame(ttk.Frame):
         header_frame.grid_columnconfigure(0, weight=1)
 
         title_label = ttk.Label(header_frame, text="Split Transaction Management",
-                                font=("Arial", 16, "bold"))
+                                font=("TkDefaultFont", 16, "bold"))
         title_label.grid(row=0, column=0, sticky="w")
 
         # Close button
@@ -175,6 +175,10 @@ class SplitTransactionFrame(ttk.Frame):
         self.splits_tree.column("lines", width=60, stretch=False)
         self.splits_tree.column("created_date", width=100, stretch=False)
 
+        # Alternating row colors
+        self.splits_tree.tag_configure("oddrow", background="#f9f9f9")
+        self.splits_tree.tag_configure("evenrow", background="#ffffff")
+
         self.splits_tree.grid(row=0, column=0, sticky="nsew")
 
         # Scrollbars
@@ -199,7 +203,7 @@ class SplitTransactionFrame(ttk.Frame):
 
         # Summary on the right
         self.summary_var = tk.StringVar()
-        summary_label = ttk.Label(status_frame, textvariable=self.summary_var, font=("Arial", 9, "bold"))
+        summary_label = ttk.Label(status_frame, textvariable=self.summary_var, font=("TkDefaultFont", 9, "bold"))
         summary_label.pack(side="right")
 
     def load_accounts(self):
@@ -213,7 +217,9 @@ class SplitTransactionFrame(ttk.Frame):
             self.account_filter_var.set("All Accounts")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load accounts: {str(e)}")
+            logger.exception("Failed to load accounts")
+
+            messagebox.showerror("Error", "Could not load accounts. Please try again.")
 
     def load_split_transactions(self):
         """Load split transactions with current filters"""
@@ -259,7 +265,7 @@ class SplitTransactionFrame(ttk.Frame):
 
             # Populate treeview
             total_amount = 0
-            for split in self.current_splits:
+            for i, split in enumerate(self.current_splits):
                 total_amount += split['total_amount']
 
                 # Format created date
@@ -271,6 +277,7 @@ class SplitTransactionFrame(ttk.Frame):
                     except Exception:
                         pass
 
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.splits_tree.insert("", "end", values=(
                     split['id'],
                     split['date'],
@@ -280,14 +287,16 @@ class SplitTransactionFrame(ttk.Frame):
                     split['type'].title(),
                     split.get('line_count', 0),
                     created_date
-                ))
+                ), tags=(row_tag,))
 
             # Update status and summary
             self.status_var.set(f"Loaded {len(self.current_splits)} split transactions")
             self.summary_var.set(f"Total Amount: ${total_amount:.2f}")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load split transactions: {str(e)}")
+            logger.exception("Failed to load split transactions")
+
+            messagebox.showerror("Error", "Could not load split transaction details. Please try again.")
             self.status_var.set("Error loading split transactions")
 
     def apply_filters(self):
@@ -338,7 +347,9 @@ class SplitTransactionFrame(ttk.Frame):
             )
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to edit split transaction: {str(e)}")
+            logger.exception("Failed to edit split transactio")
+
+            messagebox.showerror("Error", "Could not edit split transaction. Please try again.")
 
     def delete_selected_split(self):
         """Delete the selected split transaction"""
@@ -365,7 +376,9 @@ class SplitTransactionFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to delete split transaction")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete split transaction: {str(e)}")
+            logger.exception("Failed to delete split transactio")
+
+            messagebox.showerror("Error", "Could not delete split transaction. Please try again.")
 
     def view_split_details(self):
         """View details of the selected split transaction"""
@@ -386,8 +399,16 @@ class SplitTransactionFrame(ttk.Frame):
             details_dialog = tk.Toplevel(self)
             details_dialog.title(f"Split Transaction Details - ID {split_id}")
             details_dialog.geometry("800x700")
+            details_dialog.minsize(600, 400)
             details_dialog.transient(self)
             details_dialog.grab_set()
+
+            def _close_details():
+                self.focus_set()
+                details_dialog.destroy()
+
+            details_dialog.protocol("WM_DELETE_WINDOW", _close_details)
+            details_dialog.bind("<Escape>", lambda e: _close_details())
 
             main_frame = ttk.Frame(details_dialog, padding=20)
             main_frame.pack(fill="both", expand=True)
@@ -400,7 +421,7 @@ class SplitTransactionFrame(ttk.Frame):
                       font=("TkDefaultFont", 14, "bold")).pack(side="left")
 
             close_btn = ttk.Button(header_frame, text="Close",
-                                   command=details_dialog.destroy, bootstyle=DANGER)
+                                   command=_close_details, bootstyle=DANGER)
             close_btn.pack(side="right")
 
             # Transaction details in a modern layout
@@ -578,7 +599,9 @@ class SplitTransactionFrame(ttk.Frame):
             close_btn.pack(side="right")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load split transaction details: {str(e)}")
+            logger.exception("Failed to load split transaction details")
+
+            messagebox.showerror("Error", "Could not load split transaction details. Please try again.")
 
     def edit_split_from_details(self, split_id, details_dialog):
         """Edit split transaction from details view"""
@@ -592,12 +615,27 @@ class SplitTransactionFrame(ttk.Frame):
                 break
 
     def open_calculator(self):
-        """Open Windows calculator for easy calculations"""
+        """Open platform-appropriate calculator application"""
         try:
-            import subprocess
-            subprocess.Popen("calc.exe")
+            import sys, subprocess
+            if sys.platform == "win32":
+                subprocess.Popen("calc.exe")
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", "-a", "Calculator"])
+            else:
+                for calc in ["gnome-calculator", "kcalc", "xcalc"]:
+                    try:
+                        subprocess.Popen([calc])
+                        break
+                    except FileNotFoundError:
+                        continue
+                else:
+                    messagebox.showerror("Error", "No calculator application found.")
+                    return
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open calculator: {str(e)}")
+            logger.exception("Failed to open calculator")
+
+            messagebox.showerror("Error", "Could not open calculator. Please try again.")
 
     def view_split_transactions_table(self):
         """View split transactions in a detailed table format"""
@@ -605,8 +643,16 @@ class SplitTransactionFrame(ttk.Frame):
             # Create split transactions table dialog
             split_dialog = tk.Toplevel(self)
             split_dialog.title("Split Transactions - Detailed Table View")
-            split_dialog.geometry("1400x800")
+            split_dialog.geometry("1024x700")
+            split_dialog.minsize(600, 400)
             split_dialog.transient(self)
+
+            def _close_split():
+                self.focus_set()
+                split_dialog.destroy()
+
+            split_dialog.protocol("WM_DELETE_WINDOW", _close_split)
+            split_dialog.bind("<Escape>", lambda e: _close_split())
 
             main_frame = ttk.Frame(split_dialog, padding=10)
             main_frame.pack(fill="both", expand=True)
@@ -619,7 +665,7 @@ class SplitTransactionFrame(ttk.Frame):
                       font=("TkDefaultFont", 14, "bold")).pack(side="left")
 
             close_btn = ttk.Button(header_frame, text="Close",
-                                   command=split_dialog.destroy, bootstyle=DANGER)
+                                   command=_close_split, bootstyle=DANGER)
             close_btn.pack(side="right")
 
             # Split transactions table
@@ -660,6 +706,10 @@ class SplitTransactionFrame(ttk.Frame):
             h_scrollbar = ttk.Scrollbar(table_frame, orient="horizontal", command=split_tree.xview)
             split_tree.configure(yscrollcommand=v_scrollbar.set, xscrollcommand=h_scrollbar.set)
 
+            # Alternating row colors
+            split_tree.tag_configure("oddrow", background="#f9f9f9")
+            split_tree.tag_configure("evenrow", background="#ffffff")
+
             # Pack table and scrollbars
             split_tree.pack(side="left", fill="both", expand=True)
             v_scrollbar.pack(side="right", fill="y")
@@ -669,7 +719,9 @@ class SplitTransactionFrame(ttk.Frame):
             self.load_split_transactions_into_table(split_tree)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to open split transactions table: {str(e)}")
+            logger.exception("Failed to open split transactions table")
+
+            messagebox.showerror("Error", "Could not open split transactions table. Please try again.")
 
     def load_split_transactions_into_table(self, tree):
         """Load split transactions into the detailed table view"""
@@ -677,7 +729,7 @@ class SplitTransactionFrame(ttk.Frame):
             # Get all split transactions
             splits = self.split_transaction_model.get_all_split_transactions()
 
-            for split in splits:
+            for i, split in enumerate(splits):
                 # Get split lines to extract categories
                 lines = split.get('lines', [])
                 categories_list = []
@@ -703,6 +755,7 @@ class SplitTransactionFrame(ttk.Frame):
                     status = "Linked"
 
                 # Insert into tree
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 tree.insert("", "end", values=(
                     split['id'],
                     split['date'],
@@ -714,7 +767,7 @@ class SplitTransactionFrame(ttk.Frame):
                     categories_str[:40] + "..." if len(categories_str) > 40 else categories_str,
                     created_date,
                     status
-                ))
+                ), tags=(row_tag,))
 
         except Exception as e:
             logger.error(f"Error loading split transactions: {e}")

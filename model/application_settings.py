@@ -517,6 +517,14 @@ class SettingsManager:
         """Get default transaction type"""
         return self.get('default_transaction_type', 'Expense')
 
+    def get_window_geometry(self):
+        """Get saved window geometry string (e.g. '1200x800+100+50')"""
+        return self.get('window_geometry', None)
+
+    def save_window_geometry(self, geometry_string):
+        """Save window geometry string for restoration on next launch"""
+        return self.set('window_geometry', geometry_string, 'string')
+
     def get_backup_settings(self):
         """Get backup settings"""
         return {

@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox, ttk as tkinter_ttk
 import ttkbootstrap as ttk
@@ -115,15 +117,17 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
 
         # Amount in transaction currency
         ttk.Label(currency_frame, text="Amount:").grid(row=0, column=2, sticky="w", pady=5, padx=(20, 10))
-        amount_entry = ttk.Entry(currency_frame, textvariable=self.amount_var, width=15)
-        amount_entry.grid(row=0, column=3, sticky="w", pady=5)
-        amount_entry.bind("<KeyRelease>", self.on_amount_change)
+        self.amount_entry = ttk.Entry(currency_frame, textvariable=self.amount_var, width=15)
+        self.amount_entry.grid(row=0, column=3, sticky="w", pady=5)
+        self.amount_entry.bind("<KeyRelease>", self.on_amount_change)
+        self.amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.amount_entry, "Amount"))
 
         # Exchange rate
         ttk.Label(currency_frame, text="Exchange Rate:").grid(row=1, column=0, sticky="w", pady=5, padx=(0, 10))
-        rate_entry = ttk.Entry(currency_frame, textvariable=self.exchange_rate_var, width=15)
-        rate_entry.grid(row=1, column=1, sticky="w", pady=5)
-        rate_entry.bind("<KeyRelease>", self.on_rate_change)
+        self.rate_entry = ttk.Entry(currency_frame, textvariable=self.exchange_rate_var, width=15)
+        self.rate_entry.grid(row=1, column=1, sticky="w", pady=5)
+        self.rate_entry.bind("<KeyRelease>", self.on_rate_change)
+        self.rate_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.rate_entry, "Exchange Rate"))
 
         # Auto-calculate checkbox
         auto_calc_check = ttk.Checkbutton(currency_frame, text="Auto-calculate", 
@@ -141,9 +145,10 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
         base_currency_symbol = base_currency['symbol']
 
         ttk.Label(currency_frame, text=f"Base Amount ({base_currency_code}):").grid(row=2, column=0, sticky="w", pady=5, padx=(0, 10))
-        base_amount_entry = ttk.Entry(currency_frame, textvariable=self.base_amount_var, width=15)
-        base_amount_entry.grid(row=2, column=1, sticky="w", pady=5)
-        base_amount_entry.bind("<KeyRelease>", self.on_base_amount_change)
+        self.base_amount_entry = ttk.Entry(currency_frame, textvariable=self.base_amount_var, width=15)
+        self.base_amount_entry.grid(row=2, column=1, sticky="w", pady=5)
+        self.base_amount_entry.bind("<KeyRelease>", self.on_base_amount_change)
+        self.base_amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.base_amount_entry, "Base Amount"))
 
         # Conversion info
         self.conversion_info_var = tk.StringVar()
@@ -151,9 +156,12 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
                                    font=("TkDefaultFont", 10), foreground="blue")
         conversion_label.grid(row=2, column=2, columnspan=2, sticky="w", pady=5, padx=(20, 0))
 
-        # Configure grid weights
+        # Configure grid weights for proper expansion
         form_frame.columnconfigure(1, weight=1)
+        form_frame.columnconfigure(3, weight=1)
+        form_frame.rowconfigure(4, weight=1)
         currency_frame.columnconfigure(1, weight=1)
+        currency_frame.columnconfigure(3, weight=1)
 
         # Buttons
         button_frame = ttk.Frame(main_frame)
@@ -168,6 +176,18 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
         self.status_var = tk.StringVar(value="Ready")
         status_label = ttk.Label(button_frame, textvariable=self.status_var, foreground="gray")
         status_label.pack(side="right")
+
+    def _validate_numeric(self, entry, field_name="Value"):
+        """Validate that entry contains a valid number on focus out."""
+        val = entry.get().strip()
+        if val and val != "":
+            try:
+                float(val.replace(",", ""))
+                entry.configure(bootstyle="default")
+            except ValueError:
+                entry.configure(bootstyle="danger")
+        else:
+            entry.configure(bootstyle="default")
 
     def load_data(self):
         """Load accounts, categories, and currencies"""
@@ -255,7 +275,9 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
                 self.calculate_base_amount()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to get exchange rate: {str(e)}")
+            logger.exception("Failed to get exchange rate")
+
+            messagebox.showerror("Error", "Could not get exchange rate. Please try again.")
 
     def calculate_base_amount(self):
         """Calculate base amount from transaction amount and exchange rate"""
@@ -352,7 +374,9 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to add transaction")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to add transaction: {str(e)}")
+            logger.exception("Failed to add transactio")
+
+            messagebox.showerror("Error", "Could not add transaction. Please try again.")
 
     def clear_form(self):
         """Clear the form"""

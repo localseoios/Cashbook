@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from datetime import datetime
@@ -145,7 +147,9 @@ class ReminderSettingsFrame(ttk.Frame):
             self.load_active_reminders()
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load reminder settings: {str(e)}")
+            logger.exception("Failed to load reminder settings")
+
+            messagebox.showerror("Error", "Could not load data. Please try again.")
     
     def save_settings(self):
         """Save reminder settings"""
@@ -171,7 +175,9 @@ class ReminderSettingsFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to save reminder settings")
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to save reminder settings: {str(e)}")
+            logger.exception("Failed to save reminder settings")
+
+            messagebox.showerror("Error", "Could not save reminder settings. Please try again.")
     
     def load_active_reminders(self):
         """Load active reminders"""
@@ -205,7 +211,9 @@ class ReminderSettingsFrame(ttk.Frame):
                 self.create_reminder_row(reminder)
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load active reminders: {str(e)}")
+            logger.exception("Failed to load active reminders")
+
+            messagebox.showerror("Error", "Could not load active reminders. Please try again.")
     
     def create_reminder_row(self, reminder):
         """Create a row for a reminder"""
@@ -257,7 +265,9 @@ class ReminderSettingsFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to dismiss reminder")
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to dismiss reminder: {str(e)}")
+            logger.exception("Failed to dismiss reminder")
+
+            messagebox.showerror("Error", "Could not dismiss reminder. Please try again.")
     
     def check_due_bills(self):
         """Check for bills that are due soon"""
@@ -273,7 +283,9 @@ class ReminderSettingsFrame(ttk.Frame):
             self.load_active_reminders()
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to check due bills: {str(e)}")
+            logger.exception("Failed to check due bills")
+
+            messagebox.showerror("Error", "Could not check due bills. Please try again.")
     
     def export_to_calendar(self):
         """Export upcoming bills to calendar"""
@@ -295,4 +307,6 @@ class ReminderSettingsFrame(ttk.Frame):
                 messagebox.showerror("Error", "Failed to export bills to calendar")
             
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to export to calendar: {str(e)}")
+            logger.exception("Failed to export to calendar")
+
+            messagebox.showerror("Error", "Could not export to calendar. Please try again.")

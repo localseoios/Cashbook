@@ -97,8 +97,18 @@ class LoginFrame(ttk.Frame):
         )
         password_label.pack(anchor="w", pady=(5, 2))
 
-        self.password_entry = ttk.Entry(self.frame, show="•", font=FontHelper.get_segoe_ui_font(11))
-        self.password_entry.pack(fill="x", pady=(0, 15))
+        password_input_frame = ttk.Frame(self.frame)
+        password_input_frame.pack(fill="x", pady=(0, 15))
+
+        self.password_entry = ttk.Entry(password_input_frame, show="•", font=FontHelper.get_segoe_ui_font(11))
+        self.password_entry.pack(side="left", fill="x", expand=True)
+
+        self._pw_visible = False
+        self._pw_toggle_btn = ttk.Button(
+            password_input_frame, text="Show", width=5,
+            command=lambda: self._toggle_password(self.password_entry, self._pw_toggle_btn)
+        )
+        self._pw_toggle_btn.pack(side="left", padx=(5, 0))
 
         # --- Remember Me Checkbox ---
         self.remember_var = tk.BooleanVar(value=False)
@@ -161,7 +171,10 @@ class LoginFrame(ttk.Frame):
                 logo_label.pack(pady=(0, 20))
 
             except Exception as e:
-                logger.error(f"Error loading/processing logo: {e}")
+                logger.debug(f"Could not load image: {logo_path}")
+                # Fallback: show app name as text label
+                fallback = ttk.Label(self.frame, text="Cashbook", font=("TkDefaultFont", 18, "bold"), style='TLabel')
+                fallback.pack(pady=(0, 20))
         else:
             logger.info(f"Logo file not found at {logo_path}")
             # Try alternative paths
@@ -186,8 +199,11 @@ class LoginFrame(ttk.Frame):
                         logo_label.pack(pady=(0, 20))
                         return
                     except Exception as e:
-                        logger.error(f"Error loading logo from {alt_path}: {e}")
+                        logger.debug(f"Could not load image: {alt_path}")
                         continue
+            # All paths failed — show text fallback
+            fallback = ttk.Label(self.frame, text="Cashbook", font=("TkDefaultFont", 18, "bold"), style='TLabel')
+            fallback.pack(pady=(0, 20))
 
     def handle_login(self):
         """Handle login attempt"""
@@ -213,6 +229,12 @@ class LoginFrame(ttk.Frame):
             position=(20, 20, 'se')
         )
         toast.show_toast()
+
+    def _toggle_password(self, entry, btn):
+        """Toggle password field visibility"""
+        self._pw_visible = not self._pw_visible
+        entry.configure(show="" if self._pw_visible else "•")
+        btn.configure(text="Hide" if self._pw_visible else "Show")
 
     def focus_username(self):
         """Set focus to the username entry"""

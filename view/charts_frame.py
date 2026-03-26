@@ -618,7 +618,7 @@ class ChartsFrame(ttk.Frame):
                     stats_container,
                     text=f"Income: ${income:,.2f}",
                     font=("TkDefaultFont", 9, "bold"),
-                    foreground="#27ae60"
+                    foreground="#0072B2"
                 )
                 income_label.pack(side="left", padx=(0, 20))
 
@@ -627,12 +627,12 @@ class ChartsFrame(ttk.Frame):
                     stats_container,
                     text=f"Expenses: ${expense:,.2f}",
                     font=("TkDefaultFont", 9, "bold"),
-                    foreground="#e74c3c"
+                    foreground="#D55E00"
                 )
                 expense_label.pack(side="left", padx=(0, 20))
 
                 # Net
-                net_color = "#27ae60" if net >= 0 else "#e74c3c"
+                net_color = "#0072B2" if net >= 0 else "#D55E00"
                 net_label = ttk.Label(
                     stats_container,
                     text=f"Net: ${net:,.2f}",
@@ -663,5 +663,7 @@ class ChartsFrame(ttk.Frame):
                 self.status_var.set("Chart save cancelled")
 
         except Exception as e:
-            messagebox.showerror("Save Error", f"Failed to save chart: {str(e)}")
+            log.exception("Failed to save chart")
+
+            messagebox.showerror("Save Error", "Could not save. Please try again.")
             self.status_var.set(f"Save error: {str(e)}")

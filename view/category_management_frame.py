@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 
@@ -39,7 +41,7 @@ class CategoryManagementFrame(ResponsiveFrame):
         header_frame.pack(fill="x", pady=(0, 15))
 
         # Left side - Title
-        title_label = ttk.Label(header_frame, text="Cashbook Categories", font=("TkDefaultFont", 16, "bold"))
+        title_label = ttk.Label(header_frame, text="Cashbook Categories", font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left")
 
         # Right side - Buttons
@@ -130,6 +132,10 @@ class CategoryManagementFrame(ResponsiveFrame):
         tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
+        # Alternating row colors
+        tree.tag_configure("oddrow", background="#f9f9f9")
+        tree.tag_configure("evenrow", background="#ffffff")
+
         # Bind selection event
         tree.bind("<<TreeviewSelect>>", lambda e: self.on_category_select(tree, category_filter))
         tree.bind("<Double-1>", lambda e: self.edit_category())
@@ -177,34 +183,59 @@ class CategoryManagementFrame(ResponsiveFrame):
             balance_categories.sort(key=lambda x: x["name"])
 
             # Populate Income Categories
-            for category in income_categories:
+            for i, category in enumerate(income_categories):
                 gst_text = f"{category.get('gst_percentage', 0.0):.0f}%"
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.income_tree.insert("", "end", values=(
                     category["id"],
                     category["name"],
                     gst_text
-                ))
+                ), tags=(row_tag,))
 
             # Populate Expense Categories
-            for category in expense_categories:
+            for i, category in enumerate(expense_categories):
                 gst_text = f"{category.get('gst_percentage', 0.0):.0f}%"
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.expense_tree.insert("", "end", values=(
                     category["id"],
                     category["name"],
                     gst_text
-                ))
+                ), tags=(row_tag,))
 
             # Populate Balance Sheet Categories
-            for category in balance_categories:
+            for i, category in enumerate(balance_categories):
                 gst_text = f"{category.get('gst_percentage', 0.0):.0f}%"
+                row_tag = "evenrow" if i % 2 == 0 else "oddrow"
                 self.balance_tree.insert("", "end", values=(
                     category["id"],
                     category["name"],
                     gst_text
-                ))
+                ), tags=(row_tag,))
+
+            # Show/hide empty state for each tree
+            for tree, attr, msg in [
+                (self.income_tree, '_empty_label_income', "No categories defined"),
+                (self.expense_tree, '_empty_label_expense', "No categories defined"),
+                (self.balance_tree, '_empty_label_balance', "No categories defined"),
+            ]:
+                if not tree.get_children():
+                    if not hasattr(self, attr) or not getattr(self, attr):
+                        label = ttk.Label(
+                            tree.master,
+                            text=msg,
+                            font=("", 11),
+                            foreground="gray"
+                        )
+                        setattr(self, attr, label)
+                    getattr(self, attr).place(relx=0.5, rely=0.5, anchor="center")
+                else:
+                    if hasattr(self, attr) and getattr(self, attr):
+                        getattr(self, attr).place_forget()
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load categories: {str(e)}")
+            logger.exception("Failed to load categories")
+
+            messagebox.showerror("Error", "Could not load categories. Please try again.")
 
     def add_category(self):
         """Show popup dialog to add a new category"""
@@ -248,7 +279,7 @@ class CategoryManagementFrame(ResponsiveFrame):
 
             # Confirm deletion
             from model.application_settings import SettingsManager
-            if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm", f"Are you sure you want to delete category '{category_name}'?"):
+            if SettingsManager().should_confirm_delete() and not messagebox.askyesno("Confirm Delete", f"Are you sure you want to delete category '{category_name}'?"):
                 return
 
             # Delete category
@@ -261,10 +292,13 @@ class CategoryManagementFrame(ResponsiveFrame):
             # Refresh category list
             self.load_categories()
 
-            messagebox.showinfo("Success", f"Deleted category '{category_name}'")
+            from view.components.notification_system import NotificationManager
+            NotificationManager().show_toast(self.winfo_toplevel(), f"Deleted category '{category_name}'", style="success")
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to delete category: {str(e)}")
+            logger.exception("Failed to delete category")
+
+            messagebox.showerror("Error", "Could not delete item. Please try again.")
 
 
 class CategoryDialog(tk.Toplevel):
@@ -286,13 +320,20 @@ class CategoryDialog(tk.Toplevel):
         self.geometry("560x420")
         self.minsize(520, 380)
 
-        # Center the dialog on screen
+        # Center the dialog on parent window
         self.update_idletasks()
-        width = self.winfo_width()
-        height = self.winfo_height()
-        x = (self.winfo_screenwidth() // 2) - (width // 2)
-        y = (self.winfo_screenheight() // 2) - (height // 2)
-        self.geometry(f'{width}x{height}+{x}+{y}')
+        parent_x = parent.winfo_rootx()
+        parent_y = parent.winfo_rooty()
+        parent_w = parent.winfo_width()
+        parent_h = parent.winfo_height()
+        dialog_w = self.winfo_width()
+        dialog_h = self.winfo_height()
+        x = parent_x + (parent_w - dialog_w) // 2
+        y = parent_y + (parent_h - dialog_h) // 2
+        self.geometry(f"+{x}+{y}")
+
+        self.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.bind("<Escape>", lambda e: self.cancel())
 
         # Create widgets
         self.create_widgets()
@@ -358,13 +399,12 @@ class CategoryDialog(tk.Toplevel):
 
         # Buttons with professional styling
         button_frame = ttk.Frame(main_frame)
-        button_frame.grid(row=5, column=0, columnspan=2, pady=20)
+        button_frame.grid(row=5, column=0, columnspan=2, pady=(10, 0))
 
-        ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=15).pack(
-            side="left", padx=8
-        )
-        ttk.Button(button_frame, text="Cancel", command=self.cancel, bootstyle=SECONDARY, width=15).pack(
-            side="left", padx=5
+        self.save_btn = ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=10)
+        self.save_btn.pack(side="left", padx=5, pady=5)
+        ttk.Button(button_frame, text="Cancel", command=self.cancel, bootstyle=SECONDARY, width=10).pack(
+            side="left", padx=5, pady=5
         )
 
         # Configure grid
@@ -379,11 +419,14 @@ class CategoryDialog(tk.Toplevel):
                 self.type_var.set(category["type"])
                 self.gst_var.set(str(category.get("gst_percentage", 0.0)))
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to load category: {str(e)}")
+            logger.exception("Failed to load category")
+
+            messagebox.showerror("Error", "Could not load category details. Please try again.")
             self.destroy()
 
     def save(self):
         """Save the category"""
+        self.save_btn.config(state="disabled")
         # Clear error
         self.error_var.set("")
 
@@ -394,10 +437,12 @@ class CategoryDialog(tk.Toplevel):
 
         if not name:
             self.error_var.set("Category name is required")
+            self.save_btn.config(state="normal")
             return
 
         if not category_type:
             self.error_var.set("Category type is required")
+            self.save_btn.config(state="normal")
             return
 
         # Validate GST percentage
@@ -405,9 +450,11 @@ class CategoryDialog(tk.Toplevel):
             gst_percentage = float(gst_str) if gst_str else 0.0
             if gst_percentage < 0 or gst_percentage > 100:
                 self.error_var.set("GST percentage must be between 0 and 100")
+                self.save_btn.config(state="normal")
                 return
         except ValueError:
             self.error_var.set("GST percentage must be a valid number")
+            self.save_btn.config(state="normal")
             return
 
         try:
@@ -419,7 +466,8 @@ class CategoryDialog(tk.Toplevel):
                     category_type=category_type,
                     gst_percentage=gst_percentage
                 )
-                messagebox.showinfo("Success", f"Updated category: {name}")
+                from view.components.notification_system import NotificationManager
+                NotificationManager().show_toast(self.winfo_toplevel(), f"Updated category: {name}", style="success")
             else:
                 # Create new category
                 self.category_model.create_category(
@@ -427,15 +475,20 @@ class CategoryDialog(tk.Toplevel):
                     category_type=category_type,
                     gst_percentage=gst_percentage
                 )
-                messagebox.showinfo("Success", f"Added new category: {name}")
+                from view.components.notification_system import NotificationManager
+                NotificationManager().show_toast(self.winfo_toplevel(), f"Added new category: {name}", style="success")
 
             self.result = True
+            self.master.focus_set()
             self.destroy()
 
         except Exception as e:
             self.error_var.set(f"Error: {str(e)}")
+            if self.winfo_exists():
+                self.save_btn.config(state="normal")
 
     def cancel(self):
         """Cancel the dialog"""
         self.result = False
+        self.master.focus_set()
         self.destroy()
