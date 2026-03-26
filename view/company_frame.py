@@ -1237,6 +1237,32 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         except Exception:
             return datetime.min
 
+    def _normalize_filter_date(self, date_str):
+        """Convert a user-entered filter date to %Y-%m-%d for SQL comparison"""
+        if not date_str or not date_str.strip():
+            return date_str
+        # Already in SQL format
+        try:
+            datetime.datetime.strptime(date_str, "%Y-%m-%d")
+            return date_str
+        except (ValueError, TypeError):
+            pass
+        # Try admin date format
+        date_fmt = SettingsManager().get_date_format() or "%d/%m/%Y"
+        try:
+            parsed = datetime.datetime.strptime(date_str, date_fmt)
+            return parsed.strftime("%Y-%m-%d")
+        except (ValueError, TypeError):
+            pass
+        # Fallback: try common formats
+        for fmt in ("%d/%m/%Y", "%m/%d/%Y"):
+            try:
+                parsed = datetime.datetime.strptime(date_str, fmt)
+                return parsed.strftime("%Y-%m-%d")
+            except (ValueError, TypeError):
+                continue
+        return date_str
+
     def _parse_amount(self, amount_str):
         """Parse amount string for sorting (handles currency symbols and formatting)"""
         try:
@@ -1875,8 +1901,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Get filter values
         search_text = self.search_var.get().lower()
-        from_date = self.from_date_var.get()
-        to_date = self.to_date_var.get()
+        from_date = self._normalize_filter_date(self.from_date_var.get())
+        to_date = self._normalize_filter_date(self.to_date_var.get())
         account_filter = self.account_filter_var.get()
         category_filter = self.category_filter_var.get()
         type_filter = self.type_filter_var.get()
@@ -2302,6 +2328,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             self.editing_item = item
             self.editing_column = column_name
+            self._edit_item = item
+            self._edit_column = column
 
             # Get current value with updated column indices
             # New structure: id(0), date(1), type(2), category(3), description(4), income(5), expense(6), balance(7)
@@ -2328,6 +2356,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self._create_category_editor(current_value, x, y, width, height)
             elif column_name == "type":
                 self._create_type_editor(current_value, x, y, width, height)
+
+            # Bind Configure to reposition edit widget on scroll/resize
+            def _reposition_edit(event=None):
+                if hasattr(self, 'edit_widget') and self.edit_widget and self.edit_widget.winfo_exists():
+                    try:
+                        bbox = self.tree.bbox(self._edit_item, self._edit_column)
+                        if bbox:
+                            self.edit_widget.place(x=bbox[0], y=bbox[1], width=bbox[2], height=bbox[3])
+                        else:
+                            self.cancel_inline_edit()
+                    except Exception:
+                        self.cancel_inline_edit()
+
+            self.tree.bind("<Configure>", _reposition_edit, add="+")
 
         except Exception as e:
             logger.error(f"Error starting inline edit: {e}")
@@ -3320,7 +3362,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 if raw_date:
                     try:
                         from datetime import datetime as dt
-                        for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S"):
+                        _parse_fmts = ["%Y-%m-%d"]
+                        if _disp_fmt and _disp_fmt not in _parse_fmts:
+                            _parse_fmts.append(_disp_fmt)
+                        _parse_fmts.extend(["%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"])
+                        for fmt in dict.fromkeys(_parse_fmts):
                             try:
                                 parsed = dt.strptime(
                                     str(raw_date).split(' ')[0] if ' ' in str(raw_date) else str(raw_date), fmt)
@@ -4599,10 +4645,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     def quick_search(self, period):
         """Quick search for transactions in a specific period"""
         today = datetime.datetime.now()
+        date_fmt = SettingsManager().get_date_format() or "%d/%m/%Y"
 
         if period == "today":
             # Set date range to today
-            date_str = today.strftime("%Y-%m-%d")
+            date_str = today.strftime(date_fmt)
             self.from_date_var.set(date_str)
             self.to_date_var.set(date_str)
 
@@ -4610,8 +4657,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Set date range to this week (Monday to Sunday)
             start_of_week = today - datetime.timedelta(days=today.weekday())
             end_of_week = start_of_week + datetime.timedelta(days=6)
-            self.from_date_var.set(start_of_week.strftime("%Y-%m-%d"))
-            self.to_date_var.set(end_of_week.strftime("%Y-%m-%d"))
+            self.from_date_var.set(start_of_week.strftime(date_fmt))
+            self.to_date_var.set(end_of_week.strftime(date_fmt))
 
         elif period == "month":
             # Set date range to this month
@@ -4621,8 +4668,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 end_of_month = today.replace(day=31)
             else:
                 end_of_month = today.replace(month=today.month + 1, day=1) - datetime.timedelta(days=1)
-            self.from_date_var.set(start_of_month.strftime("%Y-%m-%d"))
-            self.to_date_var.set(end_of_month.strftime("%Y-%m-%d"))
+            self.from_date_var.set(start_of_month.strftime(date_fmt))
+            self.to_date_var.set(end_of_month.strftime(date_fmt))
 
         # Apply the filter
         self.filter_transactions()
