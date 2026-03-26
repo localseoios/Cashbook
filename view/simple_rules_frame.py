@@ -700,8 +700,8 @@ class SimpleRuleDialog:
         button_frame.pack(fill="x", pady=(10, 0))
 
         self.save_btn = ttk.Button(button_frame, text="Save", command=self.save, bootstyle=SUCCESS, width=10)
-        self.save_btn.pack(side="right", padx=5, pady=5)
-        ttk.Button(button_frame, text="Cancel", command=self.cancel, width=10).pack(side="right", padx=5, pady=5)
+        self.save_btn.pack(side="left", padx=5, pady=5)
+        ttk.Button(button_frame, text="Cancel", command=self.cancel, width=10).pack(side="left", padx=5, pady=5)
 
         # Focus on name entry
         name_entry.focus_set()
