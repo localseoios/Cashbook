@@ -2,15 +2,27 @@
 """Help menu integration for the Cashbook application."""
 
 import logging
+import os
+import platform
+import sys
 import tkinter as tk
 from tkinter import messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
-from utils.help_dialogs import HelpDialog
-from utils.help_tour import GuidedTour
-from version_info import VersionInfo
+from utils.help_dialogs import HelpCenter, HelpDialog
+from utils.help_tour import GuidedTour, FEATURE_TOURS
+from version_info import (
+    APP_TITLE,
+    APP_DESCRIPTION,
+    COPYRIGHT_NOTICE,
+    LICENSE_NOTICE,
+    SUPPORT_EMAIL,
+    WEBSITE,
+    FEATURES,
+    VersionInfo,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,89 +30,249 @@ logger = logging.getLogger(__name__)
 class HelpMenuManager:
     """Manages help menu and global help functions"""
 
-    @staticmethod
-    def show_about():
-        """Show about dialog"""
-        about_text = VersionInfo.get_short_about_text()
-        messagebox.showinfo("About Cashbook", about_text)
+    # ------------------------------------------------------------------
+    # About dialog  (T048)
+    # ------------------------------------------------------------------
 
     @staticmethod
-    def show_help_menu():
-        """Show main help menu"""
-        dialog = tk.Toplevel()
-        dialog.title("Help & Support")
-        dialog.geometry("500x400")
+    def show_about(parent=None):
+        """Show about dialog with Copy System Info button."""
+        dialog = tk.Toplevel(parent)
+        dialog.title("About Cashbook")
+        dialog.geometry("480x520")
         dialog.resizable(False, False)
 
-        # Center the dialog
         dialog.update_idletasks()
-        x = (dialog.winfo_screenwidth() // 2) - (500 // 2)
-        y = (dialog.winfo_screenheight() // 2) - (400 // 2)
-        dialog.geometry(f"500x400+{x}+{y}")
+        x = (dialog.winfo_screenwidth() - 480) // 2
+        y = (dialog.winfo_screenheight() - 520) // 2
+        dialog.geometry(f"480x520+{x}+{y}")
 
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         dialog.bind("<Escape>", lambda e: dialog.destroy())
 
-        # Main frame
+        main_frame = ttk.Frame(dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Application title
+        ttk.Label(
+            main_frame,
+            text=APP_TITLE,
+            font=("Segoe UI", 16, "bold"),
+        ).pack(anchor="w", pady=(0, 4))
+
+        # Version and build
+        ttk.Label(
+            main_frame,
+            text=f"Version {VersionInfo.get_version_string()}  (Build {VersionInfo.get_full_version_string()})",
+            font=("Segoe UI", 10),
+            foreground="gray",
+        ).pack(anchor="w", pady=(0, 12))
+
+        # Description
+        ttk.Label(
+            main_frame,
+            text=APP_DESCRIPTION,
+            font=("Segoe UI", 10),
+            wraplength=440,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 12))
+
+        # Key features
+        ttk.Label(
+            main_frame,
+            text="Key Features:",
+            font=("Segoe UI", 10, "bold"),
+        ).pack(anchor="w", pady=(0, 4))
+
+        features_text = "\n".join(f"  - {f}" for f in FEATURES[:6])
+        ttk.Label(
+            main_frame,
+            text=features_text,
+            font=("Segoe UI", 9),
+            justify="left",
+        ).pack(anchor="w", pady=(0, 12))
+
+        # Copyright
+        ttk.Label(
+            main_frame,
+            text=COPYRIGHT_NOTICE,
+            font=("Segoe UI", 9),
+            foreground="gray",
+        ).pack(anchor="w", pady=(0, 2))
+
+        ttk.Label(
+            main_frame,
+            text=f"Contact: {SUPPORT_EMAIL}  |  {WEBSITE}",
+            font=("Segoe UI", 9),
+            foreground="gray",
+        ).pack(anchor="w", pady=(0, 16))
+
+        # Separator
+        ttk.Separator(main_frame).pack(fill="x", pady=(0, 12))
+
+        # Buttons
+        btn_frame = ttk.Frame(main_frame)
+        btn_frame.pack(fill="x")
+
+        def _copy_system_info():
+            info_lines = [
+                f"Application: {APP_TITLE}",
+                f"Version: {VersionInfo.get_full_version_string()}",
+                f"OS: {platform.system()} {platform.release()} ({platform.machine()})",
+                f"Python: {sys.version.split()[0]}",
+                f"Tcl/Tk: {tk.TclVersion}",
+                f"Working Directory: {os.getcwd()}",
+                f"Executable: {sys.executable}",
+            ]
+            text = "\n".join(info_lines)
+            dialog.clipboard_clear()
+            dialog.clipboard_append(text)
+            messagebox.showinfo(
+                "Copied",
+                "System information has been copied to the clipboard.",
+                parent=dialog,
+            )
+
+        ttk.Button(
+            btn_frame,
+            text="Copy System Info",
+            command=_copy_system_info,
+            bootstyle=INFO,
+            width=18,
+        ).pack(side="left")
+
+        ttk.Button(
+            btn_frame,
+            text="Close",
+            command=dialog.destroy,
+            bootstyle=SECONDARY,
+            width=10,
+        ).pack(side="right")
+
+        dialog.transient(parent)
+        dialog.grab_set()
+        dialog.focus_set()
+
+    # ------------------------------------------------------------------
+    # Help menu  (T048)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def show_help_menu(parent=None):
+        """Show main help menu with full navigation."""
+        dialog = tk.Toplevel(parent)
+        dialog.title("Help and Support")
+        dialog.geometry("520x560")
+        dialog.resizable(False, False)
+
+        dialog.update_idletasks()
+        x = (dialog.winfo_screenwidth() - 520) // 2
+        y = (dialog.winfo_screenheight() - 560) // 2
+        dialog.geometry(f"520x560+{x}+{y}")
+
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog.bind("<Escape>", lambda e: dialog.destroy())
+
         main_frame = ttk.Frame(dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
 
         # Title
-        title_label = ttk.Label(
+        ttk.Label(
             main_frame,
-            text="\U0001f4da Help & Support",
-            font=("Segoe UI", 16, "bold")
-        )
-        title_label.pack(anchor="w", pady=(0, 20))
+            text="Help and Support",
+            font=("Segoe UI", 16, "bold"),
+        ).pack(anchor="w", pady=(0, 20))
 
-        # Help options
-        options = [
-            ("\U0001f3af Take Guided Tour", "Start interactive tour for new users", lambda: GuidedTour(dialog.master).start_tour()),
-            ("\u2328\ufe0f Keyboard Shortcuts", "View all keyboard shortcuts", HelpDialog.show_keyboard_shortcuts),
-            ("\U0001f4d6 Context Help", "Press F1 anywhere for context-sensitive help", None),
-            ("\U0001f4a1 Tooltips", "Hover over buttons and fields for quick help", None),
-            ("\u2139\ufe0f About Cashbook", "Application information and version", HelpMenuManager.show_about)
-        ]
+        # --- Helper to create a row ---
+        def _menu_row(parent_frame, label, description, command):
+            row = ttk.Frame(parent_frame)
+            row.pack(fill="x", pady=6)
 
-        for title, description, command in options:
-            option_frame = ttk.Frame(main_frame)
-            option_frame.pack(fill="x", pady=10)
+            btn = ttk.Button(
+                row,
+                text=label,
+                command=lambda: [command(), dialog.destroy()] if command else None,
+                bootstyle=INFO,
+                width=25,
+            )
+            btn.pack(side="left")
 
-            if command:
-                option_button = ttk.Button(
-                    option_frame,
-                    text=title,
-                    command=lambda cmd=command: [cmd(), dialog.destroy()] if cmd else None,
-                    bootstyle=INFO,
-                    width=25
-                )
-                option_button.pack(side="left")
-            else:
-                option_label = ttk.Label(
-                    option_frame,
-                    text=title,
-                    font=("Segoe UI", 10, "bold")
-                )
-                option_label.pack(side="left")
-
-            desc_label = ttk.Label(
-                option_frame,
+            ttk.Label(
+                row,
                 text=description,
                 font=("Segoe UI", 9),
-                foreground="gray"
+                foreground="gray",
+            ).pack(side="left", padx=(10, 0))
+
+        # --- Primary items ---
+        _menu_row(
+            main_frame,
+            "Help Center",
+            "Browse help articles and documentation",
+            lambda: HelpCenter.show(),
+        )
+
+        _menu_row(
+            main_frame,
+            "Getting Started",
+            "First-time setup and orientation",
+            lambda: HelpCenter.show(context_id="getting_started"),
+        )
+
+        _menu_row(
+            main_frame,
+            "FAQ",
+            "Frequently asked questions",
+            lambda: HelpCenter.show(context_id="faq"),
+        )
+
+        # Separator
+        ttk.Separator(main_frame).pack(fill="x", pady=12)
+
+        # --- Feature Tours submenu ---
+        ttk.Label(
+            main_frame,
+            text="Feature Tours",
+            font=("Segoe UI", 11, "bold"),
+        ).pack(anchor="w", pady=(0, 6))
+
+        tour_parent = dialog.master if dialog.master else dialog
+
+        for feature_id, tour_def in FEATURE_TOURS.items():
+            _menu_row(
+                main_frame,
+                tour_def["name"],
+                tour_def["description"],
+                lambda fid=feature_id: GuidedTour(tour_parent).start_feature_tour(fid),
             )
-            desc_label.pack(side="left", padx=(10, 0))
+
+        # Separator
+        ttk.Separator(main_frame).pack(fill="x", pady=12)
+
+        # --- Secondary items ---
+        _menu_row(
+            main_frame,
+            "Keyboard Shortcuts",
+            "Ctrl+/ to view all shortcuts",
+            lambda: HelpDialog.show_keyboard_shortcuts(),
+        )
+
+        _menu_row(
+            main_frame,
+            "About Cashbook",
+            "Version, license, and system info",
+            lambda: HelpMenuManager.show_about(parent=tour_parent),
+        )
 
         # Close button
-        close_button = ttk.Button(
+        ttk.Button(
             main_frame,
             text="Close",
             command=dialog.destroy,
-            bootstyle=SECONDARY
-        )
-        close_button.pack(pady=(30, 0))
+            bootstyle=SECONDARY,
+            width=10,
+        ).pack(pady=(20, 0), anchor="e")
 
-        # Focus and grab
-        dialog.transient()
+        dialog.transient(parent)
         dialog.grab_set()
         dialog.focus_set()

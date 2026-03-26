@@ -13,6 +13,361 @@ from utils.help_content import HelpContent
 logger = logging.getLogger(__name__)
 
 
+# ---------------------------------------------------------------------------
+# Feature mini-tours  (T024-T029)
+# ---------------------------------------------------------------------------
+
+FEATURE_TOURS = {
+    "transactions": {
+        "name": "Transactions Tour",
+        "description": "Learn how to manage your financial transactions",
+        "steps": [
+            {
+                "step": 1,
+                "target": "transaction_group",
+                "target_selector": "transaction_group",
+                "title": "Transaction Toolbar",
+                "content": "This group of buttons lets you add, edit, and delete transactions. Use the Add button to record income or expenses.",
+                "position": "bottom",
+                "highlight": True,
+                "highlight_color": "blue"
+            },
+            {
+                "step": 2,
+                "target": "tree",
+                "target_selector": "tree",
+                "title": "Transaction List",
+                "content": "All your transactions appear in this table. Click a column header to sort by that column. Double-click any row to open it for editing.",
+                "position": "top",
+                "highlight": True,
+                "highlight_color": "purple"
+            },
+            {
+                "step": 3,
+                "target": "search_button",
+                "target_selector": "search_button",
+                "title": "Searching Transactions",
+                "content": "Click the search icon or press Ctrl+F to open the search panel. You can filter transactions by date range, amount, category, or description.",
+                "position": "bottom",
+                "highlight": True,
+                "highlight_color": "teal"
+            },
+            {
+                "step": 4,
+                "target": None,
+                "target_selector": None,
+                "title": "Adding a Transaction",
+                "content": (
+                    "When you click Add (or press Ctrl+N), a dialog appears with these fields:\n\n"
+                    "  Date -- defaults to today\n"
+                    "  Type -- Income or Expense\n"
+                    "  Amount -- the transaction value\n"
+                    "  Category -- how to classify it\n"
+                    "  Description -- a short note\n\n"
+                    "Fill in the details and click Save to record the transaction."
+                ),
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 5,
+                "target": None,
+                "target_selector": None,
+                "title": "Editing and Deleting",
+                "content": (
+                    "To edit: select a transaction in the list and click Edit, or double-click the row.\n\n"
+                    "To delete: select one or more transactions and click Delete, or press the Delete key.\n\n"
+                    "You can also right-click a transaction for a context menu with additional options."
+                ),
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 6,
+                "target": "summary_frame",
+                "target_selector": "summary_frame",
+                "title": "Financial Summary",
+                "content": "The summary bar shows your total income, total expenses, and net balance. These figures update automatically when you add, edit, or delete transactions.",
+                "position": "top",
+                "highlight": True,
+                "highlight_color": "green"
+            },
+        ]
+    },
+    "reports": {
+        "name": "Reports Tour",
+        "description": "Learn how to generate and analyze financial reports",
+        "steps": [
+            {
+                "step": 1,
+                "target": "analysis_group",
+                "target_selector": "analysis_group",
+                "title": "Reports and Analysis",
+                "content": "Click the Reports button to access all available financial reports. You can generate income/expense summaries, category breakdowns, and trend analyses.",
+                "position": "bottom",
+                "highlight": True,
+                "highlight_color": "red"
+            },
+            {
+                "step": 2,
+                "target": None,
+                "target_selector": None,
+                "title": "Report Types",
+                "content": (
+                    "Cashbook offers several report types:\n\n"
+                    "  Income vs Expense -- compare earnings and spending\n"
+                    "  Category Breakdown -- see where money goes\n"
+                    "  Monthly Trends -- track changes over time\n"
+                    "  Account Summary -- balances across accounts\n"
+                    "  Cash Flow -- money in and out over a period"
+                ),
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 3,
+                "target": None,
+                "target_selector": None,
+                "title": "Date Range Selection",
+                "content": "Each report lets you choose a date range. Use the preset options (This Month, Last Quarter, This Year) or pick custom start and end dates.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 4,
+                "target": None,
+                "target_selector": None,
+                "title": "Charts and Visualizations",
+                "content": "Reports include charts such as bar graphs, pie charts, and line charts. Use Ctrl+G to toggle between chart and table views where available.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 5,
+                "target": None,
+                "target_selector": None,
+                "title": "Exporting Reports",
+                "content": (
+                    "You can export any report for sharing or archival:\n\n"
+                    "  Ctrl+E -- export to CSV or Excel\n"
+                    "  Ctrl+Shift+E -- export as PDF\n"
+                    "  Ctrl+P -- print the current report\n\n"
+                    "Exported files include the date range and report title in the filename."
+                ),
+                "position": "center",
+                "highlight": False
+            },
+        ]
+    },
+    "import_export": {
+        "name": "Import/Export Tour",
+        "description": "Learn how to import bank statements and export your data",
+        "steps": [
+            {
+                "step": 1,
+                "target": "import_export_group",
+                "target_selector": "import_export_group",
+                "title": "Import and Export Tools",
+                "content": "This toolbar group gives you access to importing bank statements and exporting your Cashbook data in various formats.",
+                "position": "bottom",
+                "highlight": True,
+                "highlight_color": "brown"
+            },
+            {
+                "step": 2,
+                "target": None,
+                "target_selector": None,
+                "title": "Importing Bank Statements",
+                "content": (
+                    "Click Import Tx to bring in transactions from your bank. Supported formats include:\n\n"
+                    "  CSV -- comma-separated values (most banks)\n"
+                    "  OFX/QFX -- Open Financial Exchange\n"
+                    "  Excel -- .xlsx spreadsheets\n\n"
+                    "The import wizard helps you map columns from your file to Cashbook fields."
+                ),
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 3,
+                "target": None,
+                "target_selector": None,
+                "title": "Column Mapping",
+                "content": "During import, you will see a preview of your data. Map each column (Date, Amount, Description) to the correct Cashbook field. The app remembers your mappings for future imports from the same bank.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 4,
+                "target": None,
+                "target_selector": None,
+                "title": "Duplicate Detection",
+                "content": "The import process checks for duplicate transactions based on date, amount, and description. You can choose to skip, overwrite, or import duplicates as new entries.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 5,
+                "target": None,
+                "target_selector": None,
+                "title": "Exporting Data",
+                "content": (
+                    "Use Ctrl+E or the Export button to save your data:\n\n"
+                    "  CSV -- for spreadsheet applications\n"
+                    "  Excel -- formatted .xlsx with headers\n"
+                    "  PDF -- printable reports\n\n"
+                    "You can export all transactions or only the currently filtered set."
+                ),
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 6,
+                "target": None,
+                "target_selector": None,
+                "title": "Cloud Backup",
+                "content": "Cashbook supports cloud backup to Dropbox, Google Drive, OneDrive, and AWS S3. Configure your cloud provider in Settings to enable automatic or manual backups.",
+                "position": "center",
+                "highlight": False
+            },
+        ]
+    },
+    "invoices": {
+        "name": "Invoices Tour",
+        "description": "Learn how to create and manage invoices",
+        "steps": [
+            {
+                "step": 1,
+                "target": None,
+                "target_selector": None,
+                "title": "Invoice Management",
+                "content": "Cashbook includes a built-in invoicing system. You can create professional invoices, track payments, and send reminders to clients.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 2,
+                "target": None,
+                "target_selector": None,
+                "title": "Creating an Invoice",
+                "content": (
+                    "To create an invoice:\n\n"
+                    "  1. Navigate to the Invoices section\n"
+                    "  2. Click New Invoice\n"
+                    "  3. Fill in client details and line items\n"
+                    "  4. Set payment terms and due date\n"
+                    "  5. Save or send directly via email"
+                ),
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 3,
+                "target": None,
+                "target_selector": None,
+                "title": "Invoice Templates",
+                "content": "Customize your invoice appearance with templates. Add your company logo, choose colors, and set default payment terms. Templates are reusable across all invoices.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 4,
+                "target": None,
+                "target_selector": None,
+                "title": "Tracking Payments",
+                "content": "Each invoice tracks its payment status: Draft, Sent, Viewed, Paid, or Overdue. When a client pays, mark the invoice as paid to update your transaction records automatically.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 5,
+                "target": None,
+                "target_selector": None,
+                "title": "Sending and Reminders",
+                "content": "Send invoices directly by email from within Cashbook. Configure email settings in the Settings section. You can also schedule automatic payment reminders for overdue invoices.",
+                "position": "center",
+                "highlight": False
+            },
+        ]
+    },
+    "settings": {
+        "name": "Settings Tour",
+        "description": "Learn how to configure Cashbook to suit your needs",
+        "steps": [
+            {
+                "step": 1,
+                "target": None,
+                "target_selector": None,
+                "title": "Application Settings",
+                "content": "The Settings section lets you customize Cashbook for your workflow. Access it from the navigation bar or the toolbar.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 2,
+                "target": None,
+                "target_selector": None,
+                "title": "General Preferences",
+                "content": (
+                    "General settings include:\n\n"
+                    "  Default currency and date format\n"
+                    "  Application theme (light or dark)\n"
+                    "  Startup behavior and default view\n"
+                    "  Number formatting and decimal places"
+                ),
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 3,
+                "target": None,
+                "target_selector": None,
+                "title": "Account Setup",
+                "content": "Create and manage your financial accounts (bank accounts, cash, credit cards). Each account has its own opening balance, currency, and transaction history.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 4,
+                "target": None,
+                "target_selector": None,
+                "title": "Category Management",
+                "content": "Organize your transactions with categories. Create custom categories, set colors for visual identification, and define default categories for recurring transaction types.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 5,
+                "target": None,
+                "target_selector": None,
+                "title": "Email Configuration",
+                "content": "Set up your email provider to send invoices and reports directly from Cashbook. Supports SMTP configuration with SSL/TLS encryption for secure delivery.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 6,
+                "target": None,
+                "target_selector": None,
+                "title": "Cloud and Backup",
+                "content": "Configure automatic backups to keep your data safe. Choose a cloud provider (Dropbox, Google Drive, OneDrive, or AWS S3) and set backup frequency.",
+                "position": "center",
+                "highlight": False
+            },
+            {
+                "step": 7,
+                "target": None,
+                "target_selector": None,
+                "title": "Multi-Currency",
+                "content": "Enable multi-currency support to track transactions in different currencies. Set exchange rates manually or configure automatic rate updates from online sources.",
+                "position": "center",
+                "highlight": False
+            },
+        ]
+    },
+}
+
+
 class GuidedTour:
     """Interactive guided tour for new users with visual highlighting"""
 
@@ -23,6 +378,7 @@ class GuidedTour:
         self.overlay = None
         self.highlight_frame = None
         self.is_active = False
+        self._tour_steps = None  # custom steps for feature tours
 
     def start_tour(self):
         """Start the guided tour"""
@@ -31,15 +387,51 @@ class GuidedTour:
 
         self.is_active = True
         self.current_step = 0
+        self._tour_steps = None  # use default GUIDED_TOUR
         self.show_step()
+
+    def start_feature_tour(self, feature_id):
+        """Start a feature-specific mini-tour.
+
+        Parameters
+        ----------
+        feature_id : str
+            Key into the FEATURE_TOURS dict (e.g. "transactions", "reports").
+        """
+        if self.is_active:
+            return
+
+        tour_def = FEATURE_TOURS.get(feature_id)
+        if not tour_def:
+            messagebox.showwarning(
+                "Tour Not Found",
+                f"No tour found for '{feature_id}'."
+            )
+            return
+
+        self.is_active = True
+        self.current_step = 0
+        self._tour_steps = tour_def["steps"]
+        self.show_step()
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _get_steps(self):
+        """Return the active step list."""
+        if self._tour_steps is not None:
+            return self._tour_steps
+        return HelpContent.GUIDED_TOUR
 
     def show_step(self):
         """Show current tour step"""
-        if self.current_step >= len(HelpContent.GUIDED_TOUR):
+        steps = self._get_steps()
+        if self.current_step >= len(steps):
             self.end_tour()
             return
 
-        step = HelpContent.GUIDED_TOUR[self.current_step]
+        step = steps[self.current_step]
 
         # Create tour window
         if self.tour_window:
@@ -50,7 +442,7 @@ class GuidedTour:
         window_height = 450 if step.get('special_display') else 350
 
         self.tour_window = tk.Toplevel(self.parent)
-        self.tour_window.title(f"Guided Tour - Step {step.get('step', self.current_step + 1)} of {len(HelpContent.GUIDED_TOUR)}")
+        self.tour_window.title(f"Guided Tour - Step {step.get('step', self.current_step + 1)} of {len(steps)}")
         self.tour_window.geometry(f"{window_width}x{window_height}")
         self.tour_window.resizable(False, False)
         self.tour_window.attributes('-topmost', True)
@@ -67,7 +459,7 @@ class GuidedTour:
         # Step indicator
         step_label = ttk.Label(
             main_frame,
-            text=f"Step {step.get('step', self.current_step + 1)} of {len(HelpContent.GUIDED_TOUR)}",
+            text=f"Step {step.get('step', self.current_step + 1)} of {len(steps)}",
             font=("Segoe UI", 9),
             foreground="gray"
         )
@@ -98,7 +490,7 @@ class GuidedTour:
 
             hint_label = ttk.Label(
                 hint_frame,
-                text=f"\U0001f4a1 {step['action_hint']}",
+                text=f"Tip: {step['action_hint']}",
                 font=("Segoe UI", 9, "italic"),
                 foreground="blue",
                 wraplength=window_width - 60
@@ -112,7 +504,7 @@ class GuidedTour:
 
             fallback_label = ttk.Label(
                 fallback_frame,
-                text=f"\U0001f440 {step['fallback_instruction']}",
+                text=f"Look: {step['fallback_instruction']}",
                 font=("Segoe UI", 9),
                 foreground="orange",
                 wraplength=window_width - 60
@@ -127,7 +519,7 @@ class GuidedTour:
         if self.current_step > 0:
             prev_button = ttk.Button(
                 button_frame,
-                text="\u2190 Previous",
+                text="Previous",
                 command=self.previous_step,
                 bootstyle=SECONDARY
             )
@@ -143,10 +535,10 @@ class GuidedTour:
         skip_button.pack(side="left", padx=(10, 0))
 
         # Next/Finish button
-        if self.current_step < len(HelpContent.GUIDED_TOUR) - 1:
+        if self.current_step < len(steps) - 1:
             next_button = ttk.Button(
                 button_frame,
-                text="Next \u2192",
+                text="Next",
                 command=self.next_step,
                 bootstyle=PRIMARY
             )
@@ -375,12 +767,26 @@ class GuidedTour:
         self.remove_highlight()
 
         # Show completion message
-        messagebox.showinfo(
-            "Tour Complete",
-            "\U0001f389 Welcome to Cashbook!\n\n"
-            "You've completed the guided tour. You can access help anytime by:\n"
-            "\u2022 Pressing F1 for context-sensitive help\n"
-            "\u2022 Clicking help icons throughout the app\n"
-            "\u2022 Using the Help menu for keyboard shortcuts\n\n"
-            "Happy bookkeeping!"
-        )
+        if self._tour_steps is not None:
+            # Feature tour completion
+            messagebox.showinfo(
+                "Tour Complete",
+                "You have completed this feature tour.\n\n"
+                "You can access help anytime by:\n"
+                "  - Pressing F1 for context-sensitive help\n"
+                "  - Clicking help icons throughout the app\n"
+                "  - Using the Help menu for more tours"
+            )
+        else:
+            # Main guided tour completion
+            messagebox.showinfo(
+                "Tour Complete",
+                "Welcome to Cashbook!\n\n"
+                "You have completed the guided tour. You can access help anytime by:\n"
+                "  - Pressing F1 for context-sensitive help\n"
+                "  - Clicking help icons throughout the app\n"
+                "  - Using the Help menu for keyboard shortcuts\n\n"
+                "Happy bookkeeping!"
+            )
+
+        self._tour_steps = None
