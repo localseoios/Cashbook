@@ -1828,6 +1828,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.tag_configure("expense_split", background="#e6f0ff", foreground="#0047AB")
         self.tree.tag_configure("expense_alt_split", background="#d6e6ff", foreground="#0047AB")
 
+        # Search match highlighting — applied to rows matching the search query
+        self.tree.tag_configure("search_match", background="#fff3cd")
+
     def update_summary(self):
         """Update summary information with caching for better performance"""
         if not self.transaction_manager:
@@ -1959,6 +1962,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         if filtered_transactions:
             self.populate_tree_with_transactions(
                 filtered_transactions, 0, opening_balance=opening_balance)
+
+        # Highlight rows that match the search text
+        if search_text:
+            for item in self.tree.get_children():
+                existing_tags = list(self.tree.item(item, 'tags'))
+                existing_tags.append("search_match")
+                self.tree.item(item, tags=existing_tags)
 
         # Update status
         self.status_var.set(f"Showing {len(filtered_transactions)} of {len(all_transactions)} transactions")
@@ -4438,15 +4448,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.error(f"Error refreshing account switcher: {e}")
 
     def return_to_company(self):
-        """Return to company view"""
+        """Return to company view, preserving current filter/sort state"""
         # Get the main application container
         main_app = self.parent
 
         # Refresh account switcher in case accounts were added/deleted
         self.refresh_account_switcher()
 
-        # Refresh transactions to reflect any changes
-        self.load_transactions()
+        # Invalidate cache so fresh data is fetched, but preserve filter vars
+        self._filter_cache_key = None
+        self._filter_cache_data = None
+        self.clear_category_cache()
+
+        # Re-apply current filters (preserves search/filter state across view switches)
+        self.filter_transactions()
         self.update_summary()
 
         # Show company frame
@@ -4663,13 +4678,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         main_app.show_screen(split_mgmt_key)
 
     def return_to_company(self):
-        """Return to the company view from other screens and refresh data"""
+        """Return to the company view from other screens, preserving filter state"""
         main_app = self.parent
         company_key = f"company_{self.company_name}"
         main_app.show_screen(company_key)
         # Refresh transaction table so split changes (create/edit/delete) are visible
+        # Invalidate cache but preserve filter vars for state persistence
         try:
-            self.load_transactions()
+            self._filter_cache_key = None
+            self._filter_cache_data = None
+            self.clear_category_cache()
+            self.filter_transactions()
             self.update_summary()
         except Exception as e:
             logger.error(f"Error refreshing after return: {e}")
