@@ -123,7 +123,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
     def create_form(self, parent):
         """Create form fields"""
         form_frame = ttk.Labelframe(parent, text="Transaction Details", padding=20)
-        form_frame.pack(fill="x", pady=(0, 20))
+        form_frame.pack(fill="both", expand=True, pady=(0, 20))
         
         # Configure grid
         form_frame.grid_columnconfigure(1, weight=1)
@@ -220,14 +220,16 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         )
 
         desc_frame = ttk.Frame(form_frame)
-        desc_frame.grid(row=row, column=1, columnspan=2, sticky="ew", pady=(0, 10))
+        desc_frame.grid(row=row, column=1, columnspan=2, sticky="nsew", pady=(0, 10))
         desc_frame.grid_columnconfigure(0, weight=1)
+        desc_frame.grid_rowconfigure(0, weight=1)
+        form_frame.grid_rowconfigure(row, weight=1)
 
-        self.description_text = tk.Text(desc_frame, height=2, width=40, wrap="word", font=("TkDefaultFont", 9))
+        self.description_text = tk.Text(desc_frame, height=3, wrap="word", font=("TkDefaultFont", 9))
         desc_scrollbar = ttk.Scrollbar(desc_frame, orient="vertical", command=self.description_text.yview)
         self.description_text.configure(yscrollcommand=desc_scrollbar.set)
 
-        self.description_text.grid(row=0, column=0, sticky="ew")
+        self.description_text.grid(row=0, column=0, sticky="nsew")
         desc_scrollbar.grid(row=0, column=1, sticky="ns")
         row += 1
 

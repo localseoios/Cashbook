@@ -156,9 +156,12 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
                                    font=("TkDefaultFont", 10), foreground="blue")
         conversion_label.grid(row=2, column=2, columnspan=2, sticky="w", pady=5, padx=(20, 0))
 
-        # Configure grid weights
+        # Configure grid weights for proper expansion
         form_frame.columnconfigure(1, weight=1)
+        form_frame.columnconfigure(3, weight=1)
+        form_frame.rowconfigure(4, weight=1)
         currency_frame.columnconfigure(1, weight=1)
+        currency_frame.columnconfigure(3, weight=1)
 
         # Buttons
         button_frame = ttk.Frame(main_frame)
