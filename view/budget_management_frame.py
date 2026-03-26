@@ -33,6 +33,17 @@ class BudgetManagementFrame(ttk.Frame):
         self.create_widgets()
         self.load_budget_data()
 
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for budget management"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="budget_entry")
+        except Exception:
+            pass
+
     def create_widgets(self):
         """Create the UI widgets"""
         # Main container

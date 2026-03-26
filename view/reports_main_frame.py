@@ -69,6 +69,17 @@ class ReportsMainFrame(ttk.Frame):
         self.create_widgets()
         self._load_report('profit_loss')
 
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for reports"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="reports")
+        except Exception:
+            pass
+
     def create_widgets(self):
         """Create all UI widgets"""
         main_frame = ttk.Frame(self)

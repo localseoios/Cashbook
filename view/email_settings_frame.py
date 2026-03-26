@@ -35,6 +35,17 @@ class EmailSettingsFrame(ttk.Frame):
         # Create widgets
         self.create_widgets()
 
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for email settings"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="email_settings")
+        except Exception:
+            pass
+
     def load_settings(self):
         """Load existing email settings"""
         settings = self.email_service.get_email_settings()

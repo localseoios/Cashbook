@@ -31,6 +31,17 @@ class CategoryManagementFrame(ResponsiveFrame):
         self.create_widgets()
         self.load_categories()
 
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for category management"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="category_management")
+        except Exception:
+            pass
+
     def create_widgets(self):
         # Main frame
         main_frame = ttk.Frame(self, padding=20)

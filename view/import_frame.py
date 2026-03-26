@@ -239,6 +239,17 @@ class ImportFrame(ResponsiveFrame):
         # Initialize bank templates
         self.load_bank_templates()
 
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for import/export"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="import_export")
+        except Exception:
+            pass
+
     def destroy(self):
         """Cancel any pending after() polling callbacks and shut down thread pool before destroying."""
         if self._poll_id is not None:

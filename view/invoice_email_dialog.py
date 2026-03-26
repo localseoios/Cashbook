@@ -36,6 +36,7 @@ class InvoiceEmailDialog(tk.Toplevel):
         self.grab_set()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.bind("<Escape>", lambda e: self.on_close())
+        self.bind("<F1>", lambda e: self._show_help())
 
         # Create variables
         self.template_var = tk.StringVar()
@@ -397,6 +398,14 @@ class InvoiceEmailDialog(tk.Toplevel):
         
         # Set position
         self.geometry(f"+{x}+{y}")
+
+    def _show_help(self):
+        """Show context-sensitive help for invoice email"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="invoice_email")
+        except Exception:
+            pass
 
     def on_close(self):
         """Handle dialog close"""

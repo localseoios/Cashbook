@@ -27,6 +27,17 @@ class ApplicationSettingsFrame(ttk.Frame):
         self.create_widgets()
         self.load_settings()
 
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for application settings"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="application_settings")
+        except Exception:
+            pass
+
     def create_widgets(self):
         """Create the UI widgets"""
         # Main container

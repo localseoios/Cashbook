@@ -5025,31 +5025,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def show_context_help(self):
         """Show context-sensitive help"""
-        HelpDialog.show_context_help("transactions", {
-            "title": "Transaction Management Help",
-            "content": """
-You are currently in the Transaction Management view.
-
-Here you can:
-• Add new transactions with Ctrl+N or the Add button
-• Edit transactions by double-clicking or using Ctrl+U
-• Delete transactions with Delete key or Ctrl+D
-• Search transactions with Ctrl+F
-• Filter by date, account, category, or type
-
-Quick Tips:
-• Use the search panel to find specific transactions
-• Double-click on any transaction to edit it
-• Right-click for additional options
-• Use keyboard shortcuts for faster navigation
-            """,
-            "shortcuts": [
-                "Ctrl+N: Add transaction",
-                "Ctrl+F: Search transactions",
-                "Ctrl+D: Delete transaction",
-                "F5: Refresh data"
-            ]
-        })
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="transactions")
+        except Exception:
+            pass
 
     def refresh_data(self):
         """Refresh all data"""

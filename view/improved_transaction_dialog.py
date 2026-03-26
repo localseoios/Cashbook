@@ -75,6 +75,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
 
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda e: self.cancel())
+        self.dialog.bind("<F1>", lambda e: self._show_help())
 
         # Main frame with less padding to fit more content
         main_frame = ttk.Frame(self.dialog, padding=20)
@@ -614,6 +615,14 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                 return True
             return False
         return True
+
+    def _show_help(self):
+        """Show context-sensitive help for transaction dialog"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="transaction_dialog")
+        except Exception:
+            pass
 
     def cancel(self):
         """Cancel the dialog, prompting if unsaved changes exist"""

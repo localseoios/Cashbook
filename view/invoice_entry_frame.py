@@ -56,7 +56,18 @@ class InvoiceEntryFrame(ResponsiveFrame):
         else:
             # Load invoice data if editing
             self.load_invoice_data()
-    
+
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for invoice entry"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="invoice_entry")
+        except Exception:
+            pass
+
     def create_widgets(self):
         """Create the UI widgets"""
         # Main frame

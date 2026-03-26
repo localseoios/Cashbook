@@ -43,6 +43,7 @@ class AdvancedSearchDialog(ttk.Toplevel):
 
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.bind("<Escape>", lambda e: self._close())
+        self.bind("<F1>", lambda e: self._show_help())
 
         # Center the dialog
         self.update_idletasks()
@@ -655,6 +656,14 @@ class AdvancedSearchDialog(ttk.Toplevel):
             logger.exception("An error occurred during search")
 
             messagebox.showerror("Search Error", "Search failed. Please try again.")
+
+    def _show_help(self):
+        """Show context-sensitive help for advanced search"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="advanced_search")
+        except Exception:
+            pass
 
     def _close(self):
         self.master.focus_set()

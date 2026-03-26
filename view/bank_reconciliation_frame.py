@@ -1098,6 +1098,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.bind_all("<Control-m>", lambda e: self._match_selected())
         self.bind_all("<Control-a>", lambda e: self._auto_match())
         self.bind_all("<F5>", lambda e: self._refresh_workspace())
+        self.bind("<F1>", lambda e: self._show_help())
 
     # ==================== DATA LOADING ====================
 
@@ -2257,74 +2258,9 @@ Status: {'✓ RECONCILED' if recon['is_reconciled'] else '✗ NOT RECONCILED'}
     # ==================== HELP ====================
 
     def _show_help(self):
-        """Show help dialog"""
-        help_text = """
-BANK RECONCILIATION HELP
-========================
-
-OVERVIEW
---------
-Bank reconciliation matches your book records against your bank statement
-to ensure accuracy and identify discrepancies.
-
-WORKFLOW
---------
-1. SELECT ACCOUNT: Choose the bank account to reconcile
-2. ENTER DETAILS: Enter statement date and ending balance
-3. UPLOAD STATEMENT: Import your bank statement CSV file
-4. MATCH TRANSACTIONS: Match bank items to book entries
-5. ADD ADJUSTMENTS: Record bank fees, interest, errors
-6. COMPLETE: Finalize when balanced
-
-MATCHING TRANSACTIONS
---------------------
-• Auto Match: Automatically match similar transactions
-• Manual Match: Select one bank + one book transaction, click Match
-• Double-click: Show potential matches for a bank transaction
-• Clear: Mark book transactions as cleared by bank
-
-ADJUSTMENTS
------------
-Use adjustments for items on bank statement but not in books:
-• Bank fees and charges
-• Interest earned or paid
-• NSF (bounced) checks
-• Deposit/withdrawal errors
-
-KEYBOARD SHORTCUTS
-------------------
-Ctrl+M: Match selected transactions
-Ctrl+A: Auto match all
-F5: Refresh workspace
-
-TIPS
-----
-• Start with Auto Match for efficiency
-• Review unmatched items carefully
-• Add adjustments for bank charges
-• The difference should be $0.00 when complete
-        """
-
-        dialog = tk.Toplevel(self)
-        dialog.title("Bank Reconciliation Help")
-        dialog.geometry("600x600")
-        dialog.minsize(400, 300)
-        dialog.transient(self)
-
-        def _close_help():
-            self.focus_set()
-            dialog.destroy()
-
-        dialog.protocol("WM_DELETE_WINDOW", _close_help)
-        dialog.bind("<Escape>", lambda e: _close_help())
-
-        text = tk.Text(dialog, wrap="word", padx=20, pady=20)
-        text.pack(fill="both", expand=True)
-        text.insert("1.0", help_text.strip())
-        text.configure(state="disabled")
-
-        ttk.Button(
-            dialog,
-            text="Close",
-            command=_close_help
-        ).pack(pady=10)
+        """Show context-sensitive help for bank reconciliation"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="bank_reconciliation")
+        except Exception:
+            pass

@@ -28,10 +28,21 @@ class ClientManagementFrame(ContextMenuMixin, ttk.Frame):
         
         # Create UI
         self.create_widgets()
-        
+
         # Load clients
         self.load_clients()
-    
+
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for client management"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="client_management")
+        except Exception:
+            pass
+
     def create_widgets(self):
         """Create the UI widgets"""
         # Main frame

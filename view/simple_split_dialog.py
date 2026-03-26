@@ -1124,7 +1124,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             return "break"
 
         def handle_help(e):
-            self.show_help()
+            self._show_help()
             return "break"
 
         self.dialog.bind('<Control-s>', handle_save)
@@ -1137,6 +1137,14 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.dialog.focus_set()
 
     # ── help dialog ───────────────────────────────────────────────────
+
+    def _show_help(self):
+        """Show context-sensitive help for split transactions"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="split_transaction")
+        except Exception:
+            pass
 
     def show_help(self):
         help_dialog = tk.Toplevel(self.dialog)

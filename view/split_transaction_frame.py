@@ -44,6 +44,17 @@ class SplitTransactionFrame(ttk.Frame):
         self.load_accounts()
         self.load_split_transactions()
 
+        # F1 help binding
+        self.bind("<F1>", lambda e: self._show_help())
+
+    def _show_help(self):
+        """Show context-sensitive help for split transactions"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="split_transaction")
+        except Exception:
+            pass
+
     def create_widgets(self):
         """Create the main UI widgets"""
         # Configure grid
