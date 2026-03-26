@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 from model.category import Category
 from model.account import Account
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
+from view.components.date_picker import DatePicker
 
 
 class ImprovedTransactionDialog(CategoryAutocompleteMixin):
@@ -30,7 +31,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         
         # Variables
         self.date_var = tk.StringVar()
-        self.amount_var = tk.DoubleVar()
+        self.amount_var = tk.StringVar()
         self.description_var = tk.StringVar()
         self.type_var = tk.StringVar()
         self.category_var = tk.StringVar()
@@ -134,8 +135,13 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         ttk.Label(form_frame, text="Date:", font=("TkDefaultFont", 10, "bold")).grid(
             row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
         )
-        self.date_entry = ttk.Entry(form_frame, textvariable=self.date_var, width=20)
-        self.date_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        date_frame = ttk.Frame(form_frame)
+        date_frame.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        self.date_entry = ttk.Entry(date_frame, textvariable=self.date_var, width=20)
+        self.date_entry.pack(side="left")
+        date_btn = ttk.Button(date_frame, text="...", width=3,
+                              command=lambda: self._open_date_picker())
+        date_btn.pack(side="left", padx=(2, 0))
 
         # Add date format hint
         ttk.Label(form_frame, text="(YYYY-MM-DD)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -150,6 +156,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         self.amount_entry = ttk.Entry(form_frame, textvariable=self.amount_var, width=20)
         self.amount_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
         self.amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.amount_entry, "Amount"))
+        self.amount_entry.bind("<FocusOut>", self._format_amount, add="+")
 
         # Add amount hint
         ttk.Label(form_frame, text="(Enter positive amount)", font=("TkDefaultFont", 8), foreground="gray").grid(
@@ -231,6 +238,25 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
 
         self.description_text.grid(row=0, column=0, sticky="nsew")
         desc_scrollbar.grid(row=0, column=1, sticky="ns")
+
+        # Add placeholder text for new transactions
+        if self.mode == "add":
+            self.description_text.insert("1.0", "Enter transaction description...")
+            self.description_text.tag_add("placeholder", "1.0", "end")
+            self.description_text.tag_configure("placeholder", foreground="gray")
+
+            def _on_desc_focus_in(event):
+                if self.description_text.get("1.0", "end-1c") == "Enter transaction description...":
+                    self.description_text.delete("1.0", "end")
+                    self.description_text.tag_remove("placeholder", "1.0", "end")
+
+            def _on_desc_focus_out(event):
+                if not self.description_text.get("1.0", "end-1c").strip():
+                    self.description_text.insert("1.0", "Enter transaction description...")
+                    self.description_text.tag_add("placeholder", "1.0", "end")
+
+            self.description_text.bind("<FocusIn>", _on_desc_focus_in)
+            self.description_text.bind("<FocusOut>", _on_desc_focus_out)
         row += 1
 
         # Reconciled checkbox
@@ -312,7 +338,10 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         if self.mode == "edit" and self.transaction_data:
             # Set basic fields
             self.date_var.set(self.transaction_data.get('date', ''))
-            self.amount_var.set(self.transaction_data.get('amount', 0.0))
+            try:
+                self.amount_var.set(f"{float(self.transaction_data.get('amount', 0)):,.2f}")
+            except (ValueError, TypeError):
+                self.amount_var.set("0.00")
             self.type_var.set(self.transaction_data.get('type', 'expense'))
             self.reconciled_var.set(bool(self.transaction_data.get('reconciled', 0)))
             
@@ -340,7 +369,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             # Set defaults for add mode
             self.date_var.set(datetime.now().strftime("%Y-%m-%d"))
             self.type_var.set("expense")
-            self.amount_var.set(0.0)
+            self.amount_var.set("0.00")
             
             # Set default account if only one exists
             if len(self.accounts) == 1:
@@ -358,7 +387,11 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             datetime.strptime(date_str, "%Y-%m-%d")
             
             # Validate amount
-            amount = self.amount_var.get()
+            amount_str = self.amount_var.get().strip().replace(",", "")
+            try:
+                amount = float(amount_str)
+            except (ValueError, TypeError):
+                raise ValueError("Amount must be a valid number")
             if amount <= 0:
                 raise ValueError("Amount must be greater than zero")
             
@@ -372,8 +405,10 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             if not account_name or account_name not in self.accounts:
                 raise ValueError("Please select a valid account")
             
-            # Description is optional but get it
+            # Description is optional but get it (ignore placeholder text)
             description = self.description_text.get("1.0", "end-1c").strip()
+            if description == "Enter transaction description...":
+                description = ""
             
             # Category is optional
             category_name = self.category_var.get()
@@ -537,6 +572,37 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                 entry.configure(bootstyle="danger")
         else:
             entry.configure(bootstyle="default")
+
+    def _open_date_picker(self):
+        """Open a calendar date picker for the date field"""
+        try:
+            current_date_str = self.date_var.get().strip()
+            try:
+                initial_date = datetime.strptime(current_date_str, "%Y-%m-%d").date()
+            except (ValueError, TypeError):
+                initial_date = datetime.now().date()
+
+            def on_date_selected(selected_date):
+                self.date_var.set(selected_date.strftime("%Y-%m-%d"))
+
+            picker = DatePicker(
+                self.dialog,
+                initial_date=initial_date,
+                command=on_date_selected
+            )
+            picker.show_calendar()
+        except Exception as e:
+            logger.error(f"Error opening date picker: {e}")
+
+    def _format_amount(self, event=None):
+        """Format the amount field with currency formatting on focus out"""
+        val = self.amount_entry.get().strip().replace(",", "")
+        if val:
+            try:
+                formatted = f"{float(val):,.2f}"
+                self.amount_var.set(formatted)
+            except ValueError:
+                pass
 
     def cancel(self):
         """Cancel the dialog"""
