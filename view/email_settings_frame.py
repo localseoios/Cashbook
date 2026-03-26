@@ -57,9 +57,22 @@ class EmailSettingsFrame(ttk.Frame):
         title_label = ttk.Label(main_frame, text="Email Settings", font=("TkDefaultFont", 16, "bold"))
         title_label.pack(pady=(0, 20), anchor="w")
 
-        # Error message
-        error_label = ttk.Label(main_frame, textvariable=self.error_var, foreground="red")
+        # Error message with prominent styling
+        error_label = ttk.Label(
+            main_frame, textvariable=self.error_var,
+            foreground="white", background="#dc3545",
+            font=("TkDefaultFont", 10, "bold"),
+            padding=(10, 5)
+        )
         error_label.pack(fill="x", pady=(0, 10))
+        # Only show background when there is an error
+        def _toggle_error_visibility(*_):
+            if self.error_var.get():
+                error_label.configure(foreground="white", background="#dc3545")
+            else:
+                error_label.configure(foreground="", background="")
+        self.error_var.trace_add("write", _toggle_error_visibility)
+        _toggle_error_visibility()
 
         # Create scrolled frame for settings
         settings_frame = ScrolledFrame(main_frame)
@@ -76,18 +89,20 @@ class EmailSettingsFrame(ttk.Frame):
         server_label = ttk.Label(server_frame, text="SMTP Server:", width=15, anchor="w")
         server_label.pack(side="left")
         
-        server_entry = ttk.Entry(server_frame, textvariable=self.smtp_server_var)
-        server_entry.pack(side="left", fill="x", expand=True)
+        self.server_entry = ttk.Entry(server_frame, textvariable=self.smtp_server_var)
+        self.server_entry.pack(side="left", fill="x", expand=True)
+        self.server_entry.bind("<FocusOut>", lambda e: self._validate_required(self.server_entry, "SMTP Server"))
 
         # SMTP Port
         port_frame = ttk.Frame(smtp_frame)
         port_frame.pack(fill="x", padx=10, pady=5)
-        
+
         port_label = ttk.Label(port_frame, text="SMTP Port:", width=15, anchor="w")
         port_label.pack(side="left")
-        
-        port_entry = ttk.Entry(port_frame, textvariable=self.smtp_port_var)
-        port_entry.pack(side="left", fill="x", expand=True)
+
+        self.port_entry = ttk.Entry(port_frame, textvariable=self.smtp_port_var)
+        self.port_entry.pack(side="left", fill="x", expand=True)
+        self.port_entry.bind("<FocusOut>", lambda e: self._validate_port(self.port_entry))
 
         # Authentication
         auth_frame = ttk.Labelframe(settings_frame, text="Authentication")
@@ -124,8 +139,9 @@ class EmailSettingsFrame(ttk.Frame):
         from_email_label = ttk.Label(from_email_frame, text="From Email:", width=15, anchor="w")
         from_email_label.pack(side="left")
         
-        from_email_entry = ttk.Entry(from_email_frame, textvariable=self.from_email_var)
-        from_email_entry.pack(side="left", fill="x", expand=True)
+        self.from_email_entry = ttk.Entry(from_email_frame, textvariable=self.from_email_var)
+        self.from_email_entry.pack(side="left", fill="x", expand=True)
+        self.from_email_entry.bind("<FocusOut>", lambda e: self._validate_email(self.from_email_entry))
 
         # From Name
         from_name_frame = ttk.Frame(sender_frame)
@@ -268,3 +284,36 @@ class EmailSettingsFrame(ttk.Frame):
             messagebox.showinfo("Success", "Connection test successful!")
         except Exception as e:
             self.error_var.set(f"Connection test failed: {str(e)}")
+
+    def _validate_required(self, entry, field_name):
+        """Validate that a required field is not empty on FocusOut"""
+        val = entry.get().strip()
+        if not val:
+            entry.configure(bootstyle="danger")
+        else:
+            entry.configure(bootstyle="default")
+
+    def _validate_port(self, entry):
+        """Validate SMTP port field on FocusOut"""
+        val = entry.get().strip()
+        if not val:
+            entry.configure(bootstyle="danger")
+            return
+        try:
+            port = int(val)
+            if 1 <= port <= 65535:
+                entry.configure(bootstyle="default")
+            else:
+                entry.configure(bootstyle="danger")
+        except ValueError:
+            entry.configure(bootstyle="danger")
+
+    def _validate_email(self, entry):
+        """Validate email field on FocusOut"""
+        val = entry.get().strip()
+        if not val:
+            entry.configure(bootstyle="danger")
+        elif '@' not in val or '.' not in val:
+            entry.configure(bootstyle="danger")
+        else:
+            entry.configure(bootstyle="default")
