@@ -268,41 +268,88 @@ class HelpMixin:
         close_btn.pack(pady=(0, 0))
 
     def open_user_guide(self):
-        """Open user guide"""
-        guide_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'Docs', 'QUICK_START.txt')
-        if os.path.exists(guide_path):
-            import subprocess
-            try:
-                if sys.platform == 'darwin':
-                    subprocess.Popen(['open', guide_path])
-                elif sys.platform == 'win32':
-                    os.startfile(guide_path)
-                else:
-                    subprocess.Popen(['xdg-open', guide_path])
-            except Exception:
-                messagebox.showinfo("User Guide", f"Guide available at:\n{guide_path}")
-        else:
-            messagebox.showinfo("User Guide", "User guide is not yet available.\nCheck the Docs folder for documentation.")
+        """Open the Help Center to the getting started guide."""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="getting_started")
+        except Exception:
+            logger.exception("Failed to open Help Center for user guide")
+            messagebox.showinfo(
+                "User Guide",
+                "Could not open the Help Center.\n\n"
+                "Try accessing help from the Help menu in the main toolbar."
+            )
 
     def open_admin_guide(self):
-        """Open admin guide"""
-        messagebox.showinfo("Admin Guide", "Administrator guide is not yet available.\nCheck the Docs folder for documentation.")
+        """Open the Help Center to the admin guide."""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="admin")
+        except Exception:
+            logger.exception("Failed to open Help Center for admin guide")
+            messagebox.showinfo(
+                "Admin Guide",
+                "Could not open the Help Center.\n\n"
+                "Try accessing help from the Help menu in the main toolbar."
+            )
 
     def open_faq(self):
-        """Open FAQ"""
-        messagebox.showinfo("FAQ", "FAQ is not yet available.\nCheck the Docs folder for documentation.")
+        """Open the Help Center to the FAQ section."""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="faq_getting_started")
+        except Exception:
+            logger.exception("Failed to open Help Center for FAQ")
+            messagebox.showinfo(
+                "FAQ",
+                "Could not open the Help Center.\n\n"
+                "Try accessing help from the Help menu in the main toolbar."
+            )
 
     def contact_support(self):
-        """Contact support"""
-        messagebox.showinfo("Contact Support", "For support, please email the system administrator\nor check the project documentation.")
+        """Show support contact information."""
+        messagebox.showinfo(
+            "Contact Support",
+            "For technical support or general enquiries:\n\n"
+            "  Email:  support@cashbook.app\n\n"
+            "When contacting support, please include:\n"
+            "  - A description of the issue\n"
+            "  - Steps to reproduce the problem\n"
+            "  - Your application version (see System Information below)\n"
+            "  - Any error messages you received\n\n"
+            "You can also export your system logs from the System Information\n"
+            "section and attach them to your support request."
+        )
 
     def report_bug(self):
-        """Report a bug"""
-        messagebox.showinfo("Report Bug", "To report a bug, please contact the system administrator\nwith steps to reproduce the issue.")
+        """Show bug reporting instructions."""
+        messagebox.showinfo(
+            "Report A Bug",
+            "To report a bug, please gather the following information:\n\n"
+            "  1. What you were doing when the issue occurred\n"
+            "  2. What you expected to happen\n"
+            "  3. What actually happened (include any error messages)\n"
+            "  4. Steps to reproduce the problem\n\n"
+            "Then send the details to:\n\n"
+            "  Email:  bugs@cashbook.app\n\n"
+            "Tip: Use 'Export System Logs' in System Information to attach\n"
+            "diagnostic data that will help us investigate faster."
+        )
 
     def request_feature(self):
-        """Request a feature"""
-        messagebox.showinfo("Feature Request", "To request a feature, please contact the system administrator\nwith your suggestion.")
+        """Show feature request instructions."""
+        messagebox.showinfo(
+            "Request A Feature",
+            "We welcome your ideas for improving Cashbook!\n\n"
+            "To submit a feature request, please describe:\n\n"
+            "  1. The problem or workflow you want to improve\n"
+            "  2. How you envision the feature working\n"
+            "  3. How often you would use it\n\n"
+            "Send your suggestion to:\n\n"
+            "  Email:  features@cashbook.app\n\n"
+            "All requests are reviewed and prioritised based on user demand\n"
+            "and development feasibility."
+        )
 
     def export_system_logs(self):
         """Export system logs to a file"""

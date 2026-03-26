@@ -11,6 +11,7 @@ from ttkbootstrap.constants import *
 
 from utils.help_content import HelpContent
 from utils.help_search import HelpSearchEngine
+from utils.help_faq import FAQ_ENTRIES, TROUBLESHOOTING_GUIDES
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,58 @@ def _build_catalog():
     if "reference" not in categories:
         categories["reference"] = {"name": "Reference", "articles": []}
     categories["reference"]["articles"].append("keyboard_shortcuts")
+
+    # ----- FAQ articles (one per topic) -------------------------------------
+    faq_article_ids = []
+    for topic, entries in FAQ_ENTRIES.items():
+        # Derive a stable article id from the topic name
+        topic_slug = topic.lower().replace("/", "_").replace(" ", "_")
+        article_id = f"faq_{topic_slug}"
+        # Build content by concatenating Q&A pairs
+        lines = [f"**FAQ: {topic}**\n"]
+        for entry in entries:
+            lines.append(f"**Q: {entry['question']}**")
+            lines.append(f"A: {entry['answer']}\n")
+        articles[article_id] = {
+            "title": f"FAQ: {topic}",
+            "content": "\n".join(lines),
+            "category": "faq",
+            "shortcuts": [],
+            "keywords": ["faq", "question", "answer", topic.lower()],
+            "related": [],
+        }
+        faq_article_ids.append(article_id)
+    if faq_article_ids:
+        categories["faq"] = {
+            "name": "Frequently Asked Questions",
+            "articles": faq_article_ids,
+        }
+
+    # ----- Troubleshooting articles (one per guide) -------------------------
+    ts_article_ids = []
+    for guide_key, guide in TROUBLESHOOTING_GUIDES.items():
+        article_id = f"ts_{guide_key}"
+        # Build content: title, symptoms, numbered steps
+        lines = [f"**{guide['title']}**\n"]
+        lines.append(f"**Symptoms:** {guide['symptoms']}\n")
+        lines.append("**Steps to resolve:**\n")
+        for i, step in enumerate(guide["steps"], 1):
+            lines.append(f"{i}. {step}")
+        articles[article_id] = {
+            "title": guide["title"],
+            "content": "\n".join(lines),
+            "category": "troubleshooting",
+            "shortcuts": [],
+            "keywords": ["troubleshooting", "fix", "problem", "issue",
+                         guide.get("category", "").lower()],
+            "related": [guide["related_article"]] if guide.get("related_article") else [],
+        }
+        ts_article_ids.append(article_id)
+    if ts_article_ids:
+        categories["troubleshooting"] = {
+            "name": "Troubleshooting",
+            "articles": ts_article_ids,
+        }
 
     return categories, articles
 
