@@ -1,6 +1,5 @@
 import logging
 import tkinter as tk
-from tkinter import ttk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from ttkbootstrap.toast import ToastNotification

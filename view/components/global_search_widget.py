@@ -3,7 +3,6 @@ Global Search Widget for Cashbook Application
 Provides a comprehensive search interface with results display and navigation
 """
 import tkinter as tk
-from tkinter import ttk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from ttkbootstrap.scrolled import ScrolledFrame

@@ -3,7 +3,6 @@ Validation UI Components for Cashbook Application
 Provides form widgets with integrated validation and user-friendly error display
 """
 import tkinter as tk
-from tkinter import ttk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from typing import Any, Dict, List, Optional, Callable
