@@ -343,7 +343,7 @@ class BudgetManagement(BaseModel):
                 conn.commit()
                 return template_id
 
-        except (sqlite3.Error, json.JSONEncodeError) as e:
+        except (sqlite3.Error, TypeError, ValueError) as e:
             logger.error(f"Error saving budget template: {e}")
             return None
 

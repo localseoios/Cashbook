@@ -178,7 +178,7 @@ class Client(BaseModel):
 
                 # Delete the client
                 cursor.execute(
-                    f"DELETE FROM {self.table_name()} WHERE id = ?",
+                    "DELETE FROM clients WHERE id = ?",
                     [client_id]
                 )
                 success = cursor.rowcount > 0

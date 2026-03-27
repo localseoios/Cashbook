@@ -45,7 +45,10 @@ class ReconciliationAdjustment:
         """Get a reconciliation session by ID"""
         with get_db_connection(self.db_path) as (conn, cursor):
             cursor.execute('''
-                SELECT rs.*, a.name as account_name
+                SELECT rs.id, rs.account_id, rs.statement_date,
+                       rs.statement_balance, rs.book_balance, rs.difference,
+                       rs.status, rs.created_date, rs.completed_date,
+                       rs.created_by, rs.notes, a.name as account_name
                 FROM bank_reconciliation_sessions rs
                 JOIN accounts a ON rs.account_id = a.id
                 WHERE rs.id = ?
@@ -53,20 +56,7 @@ class ReconciliationAdjustment:
 
             row = cursor.fetchone()
             if row:
-                return {
-                    'id': row[0],
-                    'account_id': row[1],
-                    'statement_date': row[2],
-                    'statement_balance': row[3],
-                    'book_balance': row[4],
-                    'difference': row[5],
-                    'status': row[6],
-                    'created_date': row[7],
-                    'completed_date': row[8],
-                    'created_by': row[9],
-                    'notes': row[10],
-                    'account_name': row[11]
-                }
+                return dict(row)
             return None
 
     def add_adjustment(self, session_id, adjustment_type, description, amount,
@@ -94,7 +84,7 @@ class ReconciliationAdjustment:
                 session = self._get_session(session_id)
                 if not session:
                     raise ValueError(f"Session {session_id} not found")
-                if session.get('is_locked'):
+                if session.get('status') == 'completed':
                     raise ValueError("Cannot add adjustments to a locked reconciliation")
 
                 if date is None:
@@ -185,7 +175,7 @@ class ReconciliationAdjustment:
 
                 # Verify session is not locked
                 session = self._get_session(session_id)
-                if session.get('is_locked'):
+                if session.get('status') == 'completed':
                     raise ValueError("Cannot delete adjustments from a locked reconciliation")
 
                 cursor.execute("DELETE FROM reconciliation_adjustments WHERE id = ?",
@@ -263,7 +253,15 @@ class ReconciliationAdjustment:
                     # Interest income account would go here
                 ]
 
-            if lines and len(lines) >= 2:
+            if len(lines) < 2:
+                logger.warning(
+                    "Reconciliation adjustment %s (%s): offset account not configured, "
+                    "journal entry will not be created",
+                    adjustment_id, adj_type,
+                )
+                return None
+
+            if lines:
                 entry_id = je.create_journal_entry(
                     date=date,
                     description=f"Bank Reconciliation Adjustment: {description}",

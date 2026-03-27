@@ -96,7 +96,7 @@ class Currency(BaseModel):
                 conn.commit()
 
         except sqlite3.Error as e:
-            logger.error(f"Error creating currency tables: {e}")
+            logger.exception("Error creating currency tables")
 
     def _initialize_default_currencies(self):
         """Initialize default currencies if none exist"""

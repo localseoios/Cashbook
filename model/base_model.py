@@ -32,10 +32,9 @@ class BaseModel(ABC):
         conn = sqlite3.connect(self.db_path, timeout=30)
         conn.row_factory = sqlite3.Row  # Return rows as dictionaries
 
-        # Enable foreign keys
         cursor = conn.cursor()
-
-        # Set busy timeout to 10 seconds
+        cursor.execute("PRAGMA foreign_keys = ON")
+        cursor.execute("PRAGMA busy_timeout = 10000")
 
         return conn
 
@@ -286,6 +285,4 @@ class BaseModel(ABC):
                     return cursor.rowcount
 
         except sqlite3.Error as e:
-            if not sql.strip().upper().startswith(('SELECT', 'PRAGMA')):
-                pass  # rollback handled by context manager closing connection
             raise DatabaseError(f"Error executing query: {str(e)}")
