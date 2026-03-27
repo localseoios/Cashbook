@@ -33,6 +33,13 @@ class MainApplication(ttk.Frame):
         if self.current_screen == new_screen:
             return
 
+        # Clean up orphaned tooltips from previous view
+        try:
+            from utils.tooltip_utils import cleanup_orphaned_tooltips
+            cleanup_orphaned_tooltips()
+        except Exception:
+            pass
+
         # Show loading cursor during view switch
         self.root.configure(cursor="watch")
         self.root.update_idletasks()
