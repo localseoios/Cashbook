@@ -1,5 +1,51 @@
 # Cashbook Application Update Log
 
+## March 27, 2026 - Version 4.1.0 - Industry-Grade Help & Support System
+
+### Searchable Help Center
+- **Two-panel Help Center window** with table of contents, search bar, and formatted content display
+- **Real-time search** across 43 help articles — finds results as you type with keyword highlighting
+- **Context-aware F1 help** — press F1 from any screen or dialog to open help for that specific feature
+- **Cross-reference links** — click related topics within articles to navigate the help center
+- **Session-persistent window** — remembers size and position within a session
+
+### Complete Feature Documentation
+- **25 help articles** covering all feature areas: Transactions, Accounts, Categories, Reports, Import/Export, Invoices, Budgets, Bank Reconciliation, Multi-Currency, Email, Cloud Sharing, Settings, Admin
+- **10 dialog-specific help articles** for transaction entry, split transactions, category/client management, budgets, email settings, invoice entry, application settings, advanced search, invoice email
+- **All content in plain language** — written for users with no accounting background
+
+### FAQ & Troubleshooting
+- **30 FAQ entries** across 7 topics: Getting Started, Transactions, Reports, Import/Export, Invoicing, Bank Reconciliation, Settings
+- **10 troubleshooting guides** with step-by-step diagnostic instructions for common issues (CSV import, reconciliation mismatch, report discrepancies, login problems, email config, performance, etc.)
+
+### Guided Tours
+- **Enhanced application tour** with improved descriptions and robust widget detection
+- **5 feature-specific mini-tours**: Transactions, Reports, Import/Export, Invoices, Settings
+- **Accessible from Help menu** — Feature Tours submenu
+
+### Getting Started Guide
+- **8-section quick start guide** for first-time users covering company creation, account setup, categories, first transaction, importing data, and generating reports
+
+### Keyboard Shortcuts
+- **Ctrl+/ binding** opens searchable keyboard shortcuts reference
+- **Extended shortcuts** with Dialogs and Reports categories added
+- **Searchable/filterable** shortcuts panel in Help Center
+
+### Tooltips & Inline Help
+- **Comprehensive tooltips** on all toolbar buttons and form fields across 5 major views
+- **Keyboard shortcuts included** in button tooltip text
+
+### About & System Info
+- **Enhanced About dialog** with version, build date, system info, and features list
+- **Copy System Info button** copies diagnostic data to clipboard for support
+
+### Admin Help Integration
+- **User Guide, Admin Guide, FAQ** buttons now open Help Center (replacing placeholders)
+- **Contact Support, Report Bug, Request Feature** buttons show actionable guidance
+
+### Tests
+- **24 automated tests** covering help content completeness, search functionality, and FAQ structure
+
 ## March 26, 2026 - Version 4.0.0 - Industry Grade Polish (65 issues fixed)
 
 ### Dialog Lifecycle & Crash Prevention
