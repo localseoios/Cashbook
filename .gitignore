@@ -87,3 +87,6 @@ refactor/
 
 # CHANGELOG local edits tracked separately
 
+# Speckit planning files
+specs/
+.specify/
