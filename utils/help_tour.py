@@ -3,6 +3,7 @@
 
 import logging
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import messagebox
 
 import ttkbootstrap as ttk
@@ -460,7 +461,7 @@ class GuidedTour:
         step_label = ttk.Label(
             main_frame,
             text=f"Step {step.get('step', self.current_step + 1)} of {len(steps)}",
-            font=("Segoe UI", 9),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 9),
             foreground="gray"
         )
         step_label.pack(anchor="w", pady=(0, 10))
@@ -469,7 +470,7 @@ class GuidedTour:
         title_label = ttk.Label(
             main_frame,
             text=step['title'],
-            font=("Segoe UI", 14, "bold")
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 14, "bold")
         )
         title_label.pack(anchor="w", pady=(0, 15))
 
@@ -477,7 +478,7 @@ class GuidedTour:
         content_label = ttk.Label(
             main_frame,
             text=step['content'],
-            font=("Segoe UI", 10),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10),
             wraplength=window_width - 60,
             justify="left"
         )
@@ -491,7 +492,7 @@ class GuidedTour:
             hint_label = ttk.Label(
                 hint_frame,
                 text=f"Tip: {step['action_hint']}",
-                font=("Segoe UI", 9, "italic"),
+                font=(tkfont.nametofont("TkDefaultFont").actual("family"), 9, "italic"),
                 foreground="blue",
                 wraplength=window_width - 60
             )
@@ -505,7 +506,7 @@ class GuidedTour:
             fallback_label = ttk.Label(
                 fallback_frame,
                 text=f"Look: {step['fallback_instruction']}",
-                font=("Segoe UI", 9),
+                font=(tkfont.nametofont("TkDefaultFont").actual("family"), 9),
                 foreground="orange",
                 wraplength=window_width - 60
             )

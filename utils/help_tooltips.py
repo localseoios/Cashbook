@@ -47,9 +47,9 @@ class HelpTooltipManager:
                 return
 
             # Create enhanced tooltip with help icon
-            tooltip_text = f"\U0001f4a1 {help_text}"
+            tooltip_text = help_text
             if context:
-                tooltip_text += f"\n\n\U0001f517 Press F1 for detailed help about {context}"
+                tooltip_text += f"\n\nPress F1 for detailed help about {context}"
 
             tooltip = ToolTip(
                 widget,
@@ -86,10 +86,8 @@ class HelpTooltipManager:
 
     def show_context_help(self, context: str):
         """Show context-sensitive help dialog"""
-        from utils.help_dialogs import HelpDialog
-        help_content = HelpContent.CONTEXT_HELP.get(context)
-        if help_content:
-            HelpDialog.show_context_help(context, help_content)
+        from utils.help_dialogs import HelpCenter
+        HelpCenter.show(context_id=context)
 
     def remove_tooltip(self, widget):
         """Remove tooltip from a widget"""

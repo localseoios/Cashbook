@@ -6,6 +6,7 @@ import os
 import platform
 import sys
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import messagebox
 
 import ttkbootstrap as ttk
@@ -57,14 +58,14 @@ class HelpMenuManager:
         ttk.Label(
             main_frame,
             text=APP_TITLE,
-            font=("Segoe UI", 16, "bold"),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 16, "bold"),
         ).pack(anchor="w", pady=(0, 4))
 
         # Version and build
         ttk.Label(
             main_frame,
             text=f"Version {VersionInfo.get_version_string()}  (Build {VersionInfo.get_full_version_string()})",
-            font=("Segoe UI", 10),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10),
             foreground="gray",
         ).pack(anchor="w", pady=(0, 12))
 
@@ -72,7 +73,7 @@ class HelpMenuManager:
         ttk.Label(
             main_frame,
             text=APP_DESCRIPTION,
-            font=("Segoe UI", 10),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10),
             wraplength=440,
             justify="left",
         ).pack(anchor="w", pady=(0, 12))
@@ -81,14 +82,14 @@ class HelpMenuManager:
         ttk.Label(
             main_frame,
             text="Key Features:",
-            font=("Segoe UI", 10, "bold"),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 10, "bold"),
         ).pack(anchor="w", pady=(0, 4))
 
         features_text = "\n".join(f"  - {f}" for f in FEATURES[:6])
         ttk.Label(
             main_frame,
             text=features_text,
-            font=("Segoe UI", 9),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 9),
             justify="left",
         ).pack(anchor="w", pady=(0, 12))
 
@@ -96,14 +97,14 @@ class HelpMenuManager:
         ttk.Label(
             main_frame,
             text=COPYRIGHT_NOTICE,
-            font=("Segoe UI", 9),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 9),
             foreground="gray",
         ).pack(anchor="w", pady=(0, 2))
 
         ttk.Label(
             main_frame,
             text=f"Contact: {SUPPORT_EMAIL}  |  {WEBSITE}",
-            font=("Segoe UI", 9),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 9),
             foreground="gray",
         ).pack(anchor="w", pady=(0, 16))
 
@@ -180,7 +181,7 @@ class HelpMenuManager:
         ttk.Label(
             main_frame,
             text="Help and Support",
-            font=("Segoe UI", 16, "bold"),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 16, "bold"),
         ).pack(anchor="w", pady=(0, 20))
 
         # --- Helper to create a row ---
@@ -200,7 +201,7 @@ class HelpMenuManager:
             ttk.Label(
                 row,
                 text=description,
-                font=("Segoe UI", 9),
+                font=(tkfont.nametofont("TkDefaultFont").actual("family"), 9),
                 foreground="gray",
             ).pack(side="left", padx=(10, 0))
 
@@ -233,7 +234,7 @@ class HelpMenuManager:
         ttk.Label(
             main_frame,
             text="Feature Tours",
-            font=("Segoe UI", 11, "bold"),
+            font=(tkfont.nametofont("TkDefaultFont").actual("family"), 11, "bold"),
         ).pack(anchor="w", pady=(0, 6))
 
         tour_parent = dialog.master if dialog.master else dialog

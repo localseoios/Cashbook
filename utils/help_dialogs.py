@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Build a structured catalog from HelpContent.CONTEXT_HELP
+# Build a structured catalog from HelpContent data
 # ---------------------------------------------------------------------------
 
 def _build_catalog():
