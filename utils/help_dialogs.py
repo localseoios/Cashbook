@@ -144,10 +144,24 @@ class HelpCenter:
         self._current_article: Optional[str] = None
         self._build_window()
         self._populate_toc()
-        if context_id and context_id in ARTICLES:
-            self._navigate_to(context_id)
+        article_id = self._resolve_context(context_id)
+        if article_id:
+            self._navigate_to(article_id)
         else:
             self._show_welcome()
+
+    @staticmethod
+    def _resolve_context(context_id):
+        """Resolve a context_id to an article key. Checks direct match first,
+        then looks up articles by their context_id field."""
+        if not context_id:
+            return None
+        if context_id in ARTICLES:
+            return context_id
+        for aid, art in ARTICLES.items():
+            if art.get("context_id") == context_id:
+                return aid
+        return None
 
     # ---- construction ------------------------------------------------------
 
@@ -446,7 +460,9 @@ class HelpCenter:
                 cls._instance.win.lift()
                 cls._instance.win.focus_set()
                 if context_id:
-                    cls._instance._navigate_to(context_id)
+                    resolved = cls._resolve_context(context_id)
+                    if resolved:
+                        cls._instance._navigate_to(resolved)
                 return
             except tk.TclError:
                 cls._instance = None

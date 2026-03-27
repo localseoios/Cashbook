@@ -5010,6 +5010,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.bind_all("<Control-f>", lambda e: self.toggle_search_panel())
         self.bind_all("<Control-e>", lambda e: self.export_company())
         self.bind_all("<F1>", lambda e: self.show_context_help())
+        self.bind_all("<Control-slash>", lambda e: self._show_keyboard_shortcuts())
         self.bind_all("<F5>", lambda e: self.refresh_data())
         self.bind_all("<Escape>", lambda e: self.close_current_dialog())
 
@@ -5040,6 +5041,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         try:
             from utils.help_dialogs import HelpCenter
             HelpCenter.show(context_id="transactions")
+        except Exception:
+            pass
+
+    def _show_keyboard_shortcuts(self):
+        """Show searchable keyboard shortcuts panel (Ctrl+/)"""
+        try:
+            from utils.help_dialogs import HelpCenter
+            HelpCenter.show(context_id="keyboard_shortcuts")
         except Exception:
             pass
 
