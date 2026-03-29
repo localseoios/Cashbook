@@ -3554,15 +3554,51 @@ class CompanyManagementMixin:
         dialog.show()
 
     def export_selected_company(self):
-        """Export selected company data"""
+        """Export selected company data as a portable .cbx file"""
         selection = self.company_tree.selection()
         if not selection:
             messagebox.showwarning("No Selection", "Please select a company to export.")
             return
 
-        # Get selected company data
         item = self.company_tree.item(selection[0])
         company_name = item['values'][0]
 
-        messagebox.showinfo("Not Available", f"Export functionality for '{company_name}' is not yet available.")
+        # Find the company database file
+        import re
+        safe_name = re.sub(r'[^a-z0-9_]', '', company_name.lower().replace(' ', '_'))
+        db_filename = f"{safe_name}.db"
+
+        if not os.path.exists(db_filename):
+            messagebox.showerror("Error", f"Company database file not found: {db_filename}")
+            return
+
+        # Ask user where to save
+        export_path = filedialog.asksaveasfilename(
+            title=f"Export {company_name}",
+            defaultextension=".cbx",
+            initialfile=f"{safe_name}_export.cbx",
+            filetypes=[("Cashbook Export", "*.cbx"), ("Zip files", "*.zip"), ("All files", "*.*")],
+        )
+        if not export_path:
+            return
+
+        try:
+            from utils.company_export_import import CompanyExportImport
+            exporter = CompanyExportImport(db_filename)
+            result = exporter.export_company(export_path)
+
+            if result.get('success'):
+                meta = result.get('metadata', {})
+                messagebox.showinfo(
+                    "Export Complete",
+                    f"Company '{company_name}' exported successfully!\n\n"
+                    f"Tables: {meta.get('total_tables', 0)}\n"
+                    f"Records: {meta.get('total_records', 0)}\n"
+                    f"File: {export_path}",
+                )
+            else:
+                messagebox.showerror("Export Failed", result.get('message', 'Unknown error'))
+        except Exception as e:
+            logger.exception("Failed to export company")
+            messagebox.showerror("Export Failed", f"Could not export company:\n{e}")
 
