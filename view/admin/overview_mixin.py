@@ -2,8 +2,9 @@
 import logging
 import os
 import shutil
+import sqlite3
 import tkinter as tk
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import (
@@ -28,6 +29,9 @@ class OverviewMixin:
         """Create modern dashboard overview"""
         # System status cards
         self.create_status_cards()
+
+        # Activity overview charts
+        self.create_activity_charts()
 
         # Quick actions
         self.create_quick_actions_section()
@@ -88,6 +92,220 @@ class OverviewMixin:
             backup_style = DANGER
         self.create_metric_card(cards_frame, "Last Backup", backup_age,
                                 "System backup status", backup_style, 0, 3)
+
+    def create_activity_charts(self):
+        """Create graphical charts for dashboard overview."""
+        try:
+            import matplotlib
+            matplotlib.use('TkAgg')
+            from matplotlib.figure import Figure
+            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+            charts_frame = ttk.Labelframe(
+                self.content_frame, text="Activity Overview", padding=15
+            )
+            charts_frame.pack(fill="x", pady=(0, 25))
+
+            # Detect dark theme for chart styling
+            is_dark = self._is_dark_theme()
+            text_color = '#e9ecef' if is_dark else '#333333'
+            grid_color = '#495057' if is_dark else '#e0e0e0'
+            face_color = '#2b3035' if is_dark else '#ffffff'
+
+            fig = Figure(figsize=(10, 3), dpi=80)
+            fig.patch.set_facecolor(face_color)
+
+            # -- Left chart: 7-day transaction activity (bar chart) --
+            ax1 = fig.add_subplot(121)
+            ax1.set_facecolor(face_color)
+            weekly_data = self._get_weekly_transaction_data()
+
+            if weekly_data:
+                dates = list(weekly_data.keys())
+                counts = list(weekly_data.values())
+                # Format date labels as short day names
+                date_labels = []
+                for d in dates:
+                    try:
+                        dt = datetime.strptime(d, '%Y-%m-%d')
+                        date_labels.append(dt.strftime('%a\n%d'))
+                    except ValueError:
+                        date_labels.append(d[-5:])
+
+                bars = ax1.bar(
+                    range(len(dates)), counts,
+                    color='#0078D4', edgecolor='#0078D4',
+                    width=0.6, zorder=3
+                )
+                ax1.set_xticks(range(len(dates)))
+                ax1.set_xticklabels(date_labels, fontsize=7, color=text_color)
+                ax1.set_ylabel('Transactions', fontsize=8, color=text_color)
+            else:
+                ax1.text(
+                    0.5, 0.5, 'No data available',
+                    ha='center', va='center', fontsize=10,
+                    color=text_color, transform=ax1.transAxes
+                )
+
+            ax1.set_title('7-Day Transaction Activity', fontsize=9,
+                          fontweight='bold', color=text_color, pad=8)
+            ax1.tick_params(axis='y', labelsize=7, colors=text_color)
+            ax1.tick_params(axis='x', colors=text_color)
+            ax1.spines['top'].set_visible(False)
+            ax1.spines['right'].set_visible(False)
+            ax1.spines['left'].set_color(grid_color)
+            ax1.spines['bottom'].set_color(grid_color)
+            ax1.yaxis.grid(True, linestyle='--', alpha=0.3, color=grid_color, zorder=0)
+            ax1.set_axisbelow(True)
+
+            # -- Right chart: Company distribution (donut chart) --
+            ax2 = fig.add_subplot(122)
+            ax2.set_facecolor(face_color)
+            company_counts = self._get_company_transaction_counts()
+
+            if company_counts:
+                # Top 5 companies, rest grouped as "Other"
+                sorted_companies = sorted(
+                    company_counts.items(), key=lambda x: x[1], reverse=True
+                )
+                top = sorted_companies[:5]
+                other_count = sum(c for _, c in sorted_companies[5:])
+                labels = [name for name, _ in top]
+                sizes = [count for _, count in top]
+                if other_count > 0:
+                    labels.append('Other')
+                    sizes.append(other_count)
+
+                palette = ['#0078D4', '#00B294', '#FFB900', '#E74856',
+                           '#8764B8', '#767676']
+                colors = palette[:len(labels)]
+
+                wedges, texts, autotexts = ax2.pie(
+                    sizes, labels=labels, autopct='%1.0f%%',
+                    colors=colors, startangle=90,
+                    wedgeprops=dict(width=0.45, edgecolor=face_color, linewidth=1.5),
+                    textprops=dict(fontsize=7, color=text_color),
+                    pctdistance=0.75
+                )
+                for at in autotexts:
+                    at.set_fontsize(6)
+                    at.set_color(text_color)
+            else:
+                ax2.text(
+                    0.5, 0.5, 'No data available',
+                    ha='center', va='center', fontsize=10,
+                    color=text_color, transform=ax2.transAxes
+                )
+
+            ax2.set_title('Company Distribution', fontsize=9,
+                          fontweight='bold', color=text_color, pad=8)
+
+            fig.tight_layout(pad=2.0)
+
+            canvas = FigureCanvasTkAgg(fig, master=charts_frame)
+            canvas.draw()
+            canvas.get_tk_widget().pack(fill="x", expand=True)
+
+            # Store reference so it doesn't get garbage-collected
+            self._chart_canvas = canvas
+            self._chart_figure = fig
+
+        except Exception as e:
+            logger.warning(f"Could not create activity charts: {e}")
+
+    def _get_weekly_transaction_data(self):
+        """Get transaction counts per day for the last 7 days across all companies.
+
+        Returns:
+            dict: {date_str: count} ordered by date, or empty dict on failure.
+        """
+        try:
+            from model.company_registry import CompanyRegistry
+
+            # Build date range for last 7 days
+            today = datetime.now().date()
+            dates = [(today - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(6, -1, -1)]
+            counts = {d: 0 for d in dates}
+            start_date = dates[0]
+
+            registry = CompanyRegistry(self.db.users_db)
+            companies = registry.get_all_companies()
+
+            for company in companies:
+                db_file = company.get('db_filename', '')
+                if not db_file or not os.path.exists(db_file):
+                    continue
+                try:
+                    with get_db_connection(db_file) as (conn, cursor):
+                        # Detect date format from sample
+                        cursor.execute("SELECT date FROM transactions LIMIT 1")
+                        sample = cursor.fetchone()
+                        if not sample or not sample[0]:
+                            continue
+
+                        sample_date = sample[0]
+                        if '/' in sample_date:
+                            # DD/MM/YYYY format - convert in SQL
+                            date_expr = (
+                                "substr(date,7,4)||'-'||substr(date,4,2)||'-'||substr(date,1,2)"
+                            )
+                        else:
+                            date_expr = "date"
+
+                        query = (
+                            f"SELECT {date_expr} as norm_date, COUNT(*) "
+                            f"FROM transactions "
+                            f"WHERE {date_expr} >= ? "
+                            f"GROUP BY norm_date"
+                        )
+                        cursor.execute(query, (start_date,))
+                        for row in cursor.fetchall():
+                            d = row[0]
+                            if d in counts:
+                                counts[d] += row[1]
+                except Exception as e:
+                    logger.debug(f"Error querying {db_file}: {e}")
+                    continue
+
+            return counts
+
+        except Exception as e:
+            logger.warning(f"Error getting weekly transaction data: {e}")
+            return {}
+
+    def _get_company_transaction_counts(self):
+        """Get total transaction count per company.
+
+        Returns:
+            dict: {company_name: tx_count} or empty dict on failure.
+        """
+        try:
+            from model.company_registry import CompanyRegistry
+
+            registry = CompanyRegistry(self.db.users_db)
+            companies = registry.get_all_companies()
+            result = {}
+
+            for company in companies:
+                db_file = company.get('db_filename', '')
+                name = company.get('name', db_file)
+                if not db_file or not os.path.exists(db_file):
+                    continue
+                try:
+                    with get_db_connection(db_file) as (conn, cursor):
+                        cursor.execute("SELECT COUNT(*) FROM transactions")
+                        count = cursor.fetchone()[0]
+                        if count > 0:
+                            result[name] = count
+                except Exception as e:
+                    logger.debug(f"Error counting transactions in {db_file}: {e}")
+                    continue
+
+            return result
+
+        except Exception as e:
+            logger.warning(f"Error getting company transaction counts: {e}")
+            return {}
 
     def _get_backup_age_text(self):
         """Get human-readable backup age for the dashboard card."""
