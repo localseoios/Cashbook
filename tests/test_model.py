@@ -62,13 +62,15 @@ class TestDatabase(unittest.TestCase):
         conn.commit()
         conn.close()
 
-        # Test authentication
+        # Test authentication - returns (role, user_id) tuple
         result = self.db.authenticate_user("testuser", "testpass")
-        self.assertEqual(result, "Client")
+        role, user_id = result
+        self.assertEqual(role, "Client")
+        self.assertIsNotNone(user_id)
 
-        # Test invalid authentication
-        result = self.db.authenticate_user("testuser", "wrongpass")
-        self.assertIsNone(result)
+        # Test invalid authentication - returns (None, None)
+        role, user_id = self.db.authenticate_user("testuser", "wrongpass")
+        self.assertIsNone(role)
 
     def test_get_all_users(self):
         # Add test users
