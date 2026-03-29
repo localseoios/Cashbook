@@ -1,5 +1,7 @@
 """Backup management section mixin for AdminFrame."""
 import glob
+import hashlib
+import json
 import logging
 import os
 import shutil
@@ -16,184 +18,93 @@ from utils.tooltip_utils import add_tooltip
 logger = logging.getLogger(__name__)
 
 
+def _format_size(size_bytes):
+    """Format byte size to human-readable string."""
+    if size_bytes < 1024:
+        return f"{size_bytes} B"
+    elif size_bytes < 1024 * 1024:
+        return f"{size_bytes / 1024:.1f} KB"
+    else:
+        return f"{size_bytes / (1024 * 1024):.1f} MB"
+
+
+def _hash_file(path):
+    """Return SHA256 hex digest for a file."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 class BackupMixin:
     """Backup management methods extracted from AdminFrame."""
 
-    def backup_now(self):
-        """Perform immediate backup"""
-        try:
-            # Ask user where to save backup
-            backup_path = filedialog.askdirectory(title="Select Backup Location")
-            if not backup_path:
-                return
-
-            # Create backup filename with timestamp
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            backup_name = f"cashbook_backup_{timestamp}"
-            full_backup_path = os.path.join(backup_path, backup_name)
-
-            # Create backup directory
-            os.makedirs(full_backup_path, exist_ok=True)
-
-            # Copy all database files
-            db_files = []
-            for root, dirs, files in os.walk("."):
-                for file in files:
-                    if file.endswith(('.db', '.sqlite', '.sqlite3')):
-                        db_files.append(os.path.join(root, file))
-
-            if not db_files:
-                messagebox.showwarning("No Databases", "No database files found to backup.")
-                return
-
-            # Copy files
-            for db_file in db_files:
-                try:
-                    dest_file = os.path.join(full_backup_path, os.path.basename(db_file))
-                    shutil.copy2(db_file, dest_file)
-                except Exception as e:
-                    logger.error(f"Failed to backup {db_file}: {e}")
-
-            # Copy settings files
-            settings_files = ['app_settings.json', 'user_preferences.json']
-            for settings_file in settings_files:
-                if os.path.exists(settings_file):
-                    try:
-                        shutil.copy2(settings_file, full_backup_path)
-                    except Exception as e:
-                        logger.error(f"Failed to backup {settings_file}: {e}")
-
-            messagebox.showinfo("Backup Complete",
-                                f"Backup completed successfully!\n\nLocation: {full_backup_path}\n"
-                                f"Files backed up: {len(db_files)} databases + settings")
-
-        except Exception as e:
-            logger.exception("Failed to create backup")
-
-            messagebox.showerror("Backup Error", "Could not create backup. Please try again.")
-
-    def cleanup_old_backups(self):
-        """Clean up old backups based on retention setting"""
-        backup_location = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else os.path.join(".", "backups")
-        if not os.path.exists(backup_location):
-            messagebox.showinfo("No Backups", "No backup directory found.")
-            return
-
-        # List backup folders
-        backup_dirs = [d for d in os.listdir(backup_location)
-                       if os.path.isdir(os.path.join(backup_location, d)) and d.startswith("cashbook_backup_")]
-
-        if not backup_dirs:
-            messagebox.showinfo("No Backups", "No backup folders found to clean up.")
-            return
-
-        if messagebox.askyesno("Cleanup Backups",
-                               f"Found {len(backup_dirs)} backup(s) in {backup_location}.\n\n"
-                               "Delete all except the most recent?"):
-            try:
-                backup_dirs.sort(reverse=True)
-                deleted = 0
-                for d in backup_dirs[1:]:  # Keep the most recent
-                    shutil.rmtree(os.path.join(backup_location, d))
-                    deleted += 1
-                messagebox.showinfo("Cleanup Complete", f"Deleted {deleted} old backup(s). Kept most recent.")
-            except Exception as e:
-                logger.exception("Failed to clean up backups")
-
-                messagebox.showerror("Cleanup Error", "Could not clean up old backups. Please try again.")
+    # ------------------------------------------------------------------
+    # UI creation
+    # ------------------------------------------------------------------
 
     def create_backup_management(self):
-        """Create backup management interface"""
-        # Backup status
+        """Create backup management interface."""
         self.create_backup_status()
-
-        # Backup actions
         self.create_backup_actions()
-
-        # Backup history
         self.create_backup_history()
-
-        # Restore options
         self.create_restore_options()
 
     def create_backup_status(self):
-        """Create backup status section"""
+        """Create backup status section."""
         status_frame = ttk.Labelframe(self.content_frame, text="Backup Status",
                                       padding=15)
         status_frame.pack(fill="x", pady=(0, 20))
 
-        # Status grid
         status_grid = ttk.Frame(status_frame)
         status_grid.pack(fill="x")
-
-        # Configure grid
         for i in range(3):
             status_grid.grid_columnconfigure(i, weight=1)
 
-        # Last backup — scan backup directory for most recent file
-        backup_dir = self.backup_location_var.get() if hasattr(self, 'backup_location_var') else os.path.join(".", "backups")
+        backup_dir = self.get_backup_directory()
         last_backup = "Never"
         backup_size = "0 B"
         try:
             if os.path.exists(backup_dir):
-                backup_files = []
-                for f in os.listdir(backup_dir):
-                    fp = os.path.join(backup_dir, f)
-                    if os.path.isfile(fp) or os.path.isdir(fp):
-                        backup_files.append(fp)
-                if backup_files:
-                    newest = max(backup_files, key=os.path.getmtime)
-                    mod_time = datetime.fromtimestamp(os.path.getmtime(newest))
+                zips = sorted(
+                    glob.glob(os.path.join(backup_dir, "cashbook_backup_*.zip")),
+                    key=os.path.getmtime, reverse=True,
+                )
+                if zips:
+                    mod_time = datetime.fromtimestamp(os.path.getmtime(zips[0]))
                     last_backup = mod_time.strftime("%Y-%m-%d %H:%M")
-                    # Calculate total backup size
-                    total_size = sum(
-                        os.path.getsize(os.path.join(dp, fn))
-                        for dp, _, fns in os.walk(backup_dir)
-                        for fn in fns
-                    )
-                    if total_size < 1024:
-                        backup_size = f"{total_size} B"
-                    elif total_size < 1024 * 1024:
-                        backup_size = f"{total_size / 1024:.1f} KB"
-                    else:
-                        backup_size = f"{total_size / (1024 * 1024):.1f} MB"
+                    total_size = sum(os.path.getsize(z) for z in zips)
+                    backup_size = _format_size(total_size)
         except Exception:
             pass
 
         self.create_mini_stat(status_grid, "Last Backup", last_backup, 0, 0)
         self.create_mini_stat(status_grid, "Backup Size", backup_size, 0, 1)
-
-        # Backup location
         backup_location = backup_dir if os.path.exists(backup_dir) else "Not configured"
         self.create_mini_stat(status_grid, "Location", backup_location, 0, 2)
 
     def create_backup_actions(self):
-        """Create backup action buttons"""
+        """Create backup action buttons."""
         actions_frame = ttk.Labelframe(self.content_frame, text="Backup Actions",
                                        padding=15)
         actions_frame.pack(fill="x", pady=(0, 20))
 
-        # Action buttons grid
         btn_grid = ttk.Frame(actions_frame)
         btn_grid.pack(fill="x")
-
-        # Configure grid
         for i in range(3):
             btn_grid.grid_columnconfigure(i, weight=1)
 
-        # Create backup button
         backup_btn = ttk.Button(btn_grid, text="Create Backup Now",
                                 command=self.create_backup_now,
                                 bootstyle="success", width=20)
         backup_btn.grid(row=0, column=0, padx=5, pady=5, sticky="ew")
 
-        # Schedule backup button
         schedule_btn = ttk.Button(btn_grid, text="Schedule Backup",
                                   command=self.schedule_backup,
                                   bootstyle="info-outline", width=20)
         schedule_btn.grid(row=0, column=1, padx=5, pady=5, sticky="ew")
 
-        # Export backup button
         export_btn = ttk.Button(btn_grid, text="Export Backup",
                                 command=self.export_backup,
                                 bootstyle="secondary-outline", width=20)
@@ -204,17 +115,15 @@ class BackupMixin:
         add_tooltip(export_btn, "Export backup to external location")
 
     def create_backup_history(self):
-        """Create backup history section"""
+        """Create backup history section."""
         history_frame = ttk.Labelframe(self.content_frame, text="Backup History",
                                        padding=15)
         history_frame.pack(fill="both", expand=True, pady=(0, 20))
 
-        # Backup history treeview
         columns = ("date", "size", "type", "status")
-        self.backup_tree = ttk.Treeview(history_frame, columns=columns, show="headings",
-                                        height=8)
+        self.backup_tree = ttk.Treeview(history_frame, columns=columns,
+                                        show="headings", height=8)
 
-        # Configure columns
         self.backup_tree.heading("date", text="Date & Time")
         self.backup_tree.heading("size", text="Size")
         self.backup_tree.heading("type", text="Type")
@@ -225,49 +134,41 @@ class BackupMixin:
         self.backup_tree.column("type", width=100)
         self.backup_tree.column("status", width=100)
 
-        # Scrollbar
         backup_scroll = ttk.Scrollbar(history_frame, orient="vertical",
                                       command=self.backup_tree.yview)
         self.backup_tree.configure(yscrollcommand=backup_scroll.set)
-
-        # Pack treeview
         self.backup_tree.pack(side="left", fill="both", expand=True)
         backup_scroll.pack(side="right", fill="y")
 
-        # Load backup history
         self.load_backup_history()
 
     def create_restore_options(self):
-        """Create restore options section"""
+        """Create restore options section."""
         restore_frame = ttk.Labelframe(self.content_frame, text="Restore Options",
                                        padding=15)
         restore_frame.pack(fill="x")
 
-        # Restore instructions
-        instruction_text = ("Select a backup from the history above and click 'Restore' to "
-                            "recover your data. Warning: This will replace current data.")
-
+        instruction_text = (
+            "Select a backup from the history above and click 'Restore' to "
+            "recover your data. Warning: This will replace current data."
+        )
         instruction_label = ttk.Label(restore_frame, text=instruction_text,
                                       font=("TkDefaultFont", 10), wraplength=600)
         instruction_label.pack(pady=(0, 15))
 
-        # Restore buttons
         restore_btn_frame = ttk.Frame(restore_frame)
         restore_btn_frame.pack(fill="x")
 
-        # Restore selected backup
         restore_btn = ttk.Button(restore_btn_frame, text="Restore Selected",
                                  command=self.restore_backup,
                                  bootstyle="warning", width=20)
         restore_btn.pack(side="left", padx=(0, 10))
 
-        # Import backup from file
         import_backup_btn = ttk.Button(restore_btn_frame, text="Import Backup File",
                                        command=self.import_backup_file,
                                        bootstyle="info-outline", width=20)
         import_backup_btn.pack(side="left", padx=(0, 10))
 
-        # Delete old backups button
         delete_backup_btn = ttk.Button(restore_btn_frame, text="Delete Old Backups",
                                        command=self.delete_old_backups,
                                        bootstyle="danger-outline", width=20)
@@ -277,298 +178,461 @@ class BackupMixin:
         add_tooltip(import_backup_btn, "Import a backup file from external source")
         add_tooltip(delete_backup_btn, "Delete old backup files to free up space")
 
+    # ------------------------------------------------------------------
+    # Backup history
+    # ------------------------------------------------------------------
+
     def load_backup_history(self):
-        """Load backup history into treeview"""
-        # Clear existing items
+        """Load backup history into treeview."""
         for item in self.backup_tree.get_children():
             self.backup_tree.delete(item)
 
-        # Load actual backup files from backup directory
-        backup_history = self.get_actual_backup_history()
+        backup_history = self._scan_backup_files()
 
         if not backup_history:
-            # If no backups exist, show a message
             self.backup_tree.insert("", "end", values=("No backups found", "-", "-", "Ready"))
         else:
-            for date, size, backup_type, status in backup_history:
-                self.backup_tree.insert("", "end", values=(date, size, backup_type, status))
+            for file_path, date_str, size_str, backup_type, status in backup_history:
+                # Store the file path in tags so we can retrieve it on restore
+                self.backup_tree.insert(
+                    "", "end",
+                    values=(date_str, size_str, backup_type, status),
+                    tags=(file_path,),
+                )
 
-    def get_actual_backup_history(self):
-        """Get actual backup files from backup directory"""
-        backup_history = []
-
+    def _scan_backup_files(self):
+        """Scan backup directory and return list of (path, date, size, type, status)."""
+        results = []
         try:
-            # Get backup directory from settings
             backup_dir = self.get_backup_directory()
-
             if not os.path.exists(backup_dir):
-                return backup_history
+                return results
 
-            # Look for backup files (*.db, *.backup, *.sql, *.zip)
-            backup_patterns = [
-                os.path.join(backup_dir, "*.db"),
-                os.path.join(backup_dir, "*.backup"),
-                os.path.join(backup_dir, "*.sql"),
-                os.path.join(backup_dir, "*.zip"),
-                os.path.join(backup_dir, "backup_*.db"),
-                os.path.join(backup_dir, "*_backup.db"),
-            ]
+            backup_files = sorted(
+                glob.glob(os.path.join(backup_dir, "cashbook_backup_*.zip")),
+                key=os.path.getmtime, reverse=True,
+            )
 
-            backup_files = []
-            for pattern in backup_patterns:
-                backup_files.extend(glob.glob(pattern))
-
-            # Sort by modification time (newest first)
-            backup_files.sort(key=lambda x: os.path.getmtime(x), reverse=True)
-
-            for file_path in backup_files:
+            for fp in backup_files:
                 try:
-                    # Get file stats
-                    stat = os.stat(file_path)
-                    file_size = stat.st_size
-                    mod_time = datetime.fromtimestamp(stat.st_mtime)
+                    stat = os.stat(fp)
+                    date_str = datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+                    size_str = _format_size(stat.st_size)
 
-                    # Format file size
-                    if file_size < 1024:
-                        size_str = f"{file_size} B"
-                    elif file_size < 1024 * 1024:
-                        size_str = f"{file_size / 1024:.1f} KB"
-                    else:
-                        size_str = f"{file_size / (1024 * 1024):.1f} MB"
+                    # Check if metadata is present inside the zip
+                    status = "Completed"
+                    backup_type = "Full"
+                    try:
+                        with zipfile.ZipFile(fp, "r") as zf:
+                            if "backup_metadata.json" in zf.namelist():
+                                meta = json.loads(zf.read("backup_metadata.json"))
+                                backup_type = meta.get("backup_type", "Full")
+                            else:
+                                status = "Legacy"
+                    except zipfile.BadZipFile:
+                        status = "Corrupt"
 
-                    # Format date
-                    date_str = mod_time.strftime("%Y-%m-%d %H:%M:%S")
-
-                    # Determine backup type
-                    file_name = os.path.basename(file_path).lower()
-                    if "full" in file_name or file_name.endswith(".db"):
-                        backup_type = "Full"
-                    elif "incremental" in file_name:
-                        backup_type = "Incremental"
-                    else:
-                        backup_type = "Auto"
-
-                    backup_history.append((date_str, size_str, backup_type, "Completed"))
-
+                    results.append((fp, date_str, size_str, backup_type, status))
                 except Exception as e:
-                    logger.error(f"Error processing backup file {file_path}: {e}")
-                    continue
-
+                    logger.error(f"Error processing backup file {fp}: {e}")
         except Exception as e:
-            logger.error(f"Error loading backup history: {e}")
+            logger.error(f"Error scanning backup directory: {e}")
 
-        return backup_history
+        return results
+
+    # ------------------------------------------------------------------
+    # Backup directory
+    # ------------------------------------------------------------------
 
     def get_backup_directory(self):
-        """Get backup directory from settings"""
+        """Get backup directory from settings."""
         try:
-            # Try to load from settings file
             if hasattr(self, 'backup_location_var') and self.backup_location_var.get():
                 return self.backup_location_var.get()
-
-            # Try to load from settings.db
             try:
                 backup_dir = SettingsManager().get('backup_location', '')
                 if backup_dir and os.path.exists(backup_dir):
                     return backup_dir
             except Exception:
                 pass
-
-            # Default backup directory
             default_backup_dir = os.path.join(os.getcwd(), "backups")
-            if not os.path.exists(default_backup_dir):
-                os.makedirs(default_backup_dir, exist_ok=True)
+            os.makedirs(default_backup_dir, exist_ok=True)
             return default_backup_dir
-
         except Exception as e:
             logger.error(f"Error getting backup directory: {e}")
             return os.path.join(os.getcwd(), "backups")
 
-    def create_backup_now(self):
-        """Create an immediate backup"""
-        if messagebox.askyesno("Create Backup", "This will create a backup of all your data. Continue?"):
-            try:
-                # Create backup
-                backup_result = self.perform_backup()
-                if backup_result:
-                    messagebox.showinfo("Backup Complete",
-                                        f"Backup created successfully!\n\nLocation: {backup_result}")
-                    # Reload backup history to show new backup
-                    self.load_backup_history()
-                else:
-                    messagebox.showerror("Backup Failed", "Failed to create backup. Please check logs for details.")
-            except Exception as e:
-                logger.exception("Error creating backup")
+    # ------------------------------------------------------------------
+    # Backup operations
+    # ------------------------------------------------------------------
 
-                messagebox.showerror("Backup Error", "Could not create backup. Please try again.")
+    def create_backup_now(self):
+        """Create an immediate backup after user confirmation."""
+        if not messagebox.askyesno("Create Backup",
+                                   "This will create a backup of all your data. Continue?"):
+            return
+        try:
+            backup_path = self.perform_backup()
+            if backup_path:
+                size_str = _format_size(os.path.getsize(backup_path))
+                messagebox.showinfo(
+                    "Backup Complete",
+                    f"Backup created successfully!\n\n"
+                    f"File: {os.path.basename(backup_path)}\n"
+                    f"Size: {size_str}\n"
+                    f"Location: {os.path.dirname(backup_path)}")
+                self.load_backup_history()
+            else:
+                messagebox.showerror("Backup Failed",
+                                     "No database files found to back up.")
+        except OSError as e:
+            logger.exception("Backup failed")
+            messagebox.showerror("Backup Failed", f"Could not create backup:\n{e}")
+        except Exception as e:
+            logger.exception("Backup failed")
+            messagebox.showerror("Backup Failed", f"Unexpected error:\n{e}")
 
     def perform_backup(self):
-        """Perform the actual backup operation"""
-        try:
-            # Get backup directory
-            backup_dir = self.get_backup_directory()
+        """Create a timestamped ZIP backup of all database files with metadata.
 
-            # Create backup filename with timestamp
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            backup_filename = f"cashbook_backup_{timestamp}.db"
-            backup_path = os.path.join(backup_dir, backup_filename)
+        Returns the path to the created ZIP file, or None if no files to backup.
+        Raises OSError on disk space or permission issues.
+        """
+        backup_dir = self.get_backup_directory()
+        os.makedirs(backup_dir, exist_ok=True)
 
-            # Find all database files to backup
-            db_files = []
-
-            # Main databases
-            if os.path.exists("users.db"):
-                db_files.append(("users.db", "users_backup.db"))
-            if os.path.exists("company.db"):
-                db_files.append(("company.db", "company_backup.db"))
-            if os.path.exists("settings.db"):
-                db_files.append(("settings.db", "settings_backup.db"))
-
-            # Company-specific databases
-            company_dbs = glob.glob("*.db")
-            for db_file in company_dbs:
-                if db_file not in ["users.db", "company.db", "settings.db"]:
-                    db_files.append((db_file, f"company_{db_file}"))
-
-            if not db_files:
-                logger.info("No database files found to backup")
-                return None
-
-            # Create a combined backup
-            combined_backup_path = os.path.join(backup_dir, f"full_backup_{timestamp}.zip")
-
-            with zipfile.ZipFile(combined_backup_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
-                for source_file, archive_name in db_files:
-                    if os.path.exists(source_file):
-                        zipf.write(source_file, archive_name)
-
-                # settings.db is already included in db_files above
-
-            logger.info(f"Backup created: {combined_backup_path}")
-            return combined_backup_path
-
-        except Exception as e:
-            logger.error(f"Error creating backup: {e}")
+        # Collect all database files
+        db_files = self._collect_db_files()
+        if not db_files:
+            logger.info("No database files found to backup")
             return None
 
-    def schedule_backup(self):
-        """Schedule automatic backups"""
-        dialog = BackupScheduleDialog(self)
-        dialog.show()
+        # Disk space check
+        total_db_size = sum(os.path.getsize(f) for f in db_files)
+        free_space = shutil.disk_usage(backup_dir).free
+        if free_space < total_db_size * 2:
+            raise OSError(
+                f"Not enough disk space for backup. "
+                f"Need ~{_format_size(total_db_size * 2)}, "
+                f"available: {_format_size(free_space)}"
+            )
 
-    def export_backup(self):
-        """Export backup to external location"""
-        # Create a fresh backup first
-        backup_file = self.create_full_backup()
-        if not backup_file:
-            messagebox.showwarning("Export Failed", "Could not create backup to export.")
-            return
+        # Close database connections to avoid locked files
+        self._close_db_connections()
 
-        # Ask user where to save
-        dest = filedialog.asksaveasfilename(
-            title="Export Backup",
-            defaultextension=".zip",
-            initialfile=os.path.basename(backup_file),
-            filetypes=[("Zip files", "*.zip"), ("All files", "*.*")]
-        )
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        backup_path = os.path.join(backup_dir, f"cashbook_backup_{timestamp}.zip")
 
-        if dest:
-            try:
-                shutil.copy2(backup_file, dest)
-                messagebox.showinfo("Export Complete", f"Backup exported to:\n{dest}")
-            except Exception as e:
-                logger.exception("Failed to export")
+        # Build metadata
+        file_sizes = {}
+        integrity_parts = []
+        for db_file in sorted(db_files):
+            file_sizes[os.path.basename(db_file)] = os.path.getsize(db_file)
+            integrity_parts.append(_hash_file(db_file))
 
-                messagebox.showerror("Export Error", "Could not export. Please try again.")
+        integrity_hash = hashlib.sha256(
+            "".join(integrity_parts).encode()
+        ).hexdigest()
+
+        metadata = {
+            "version": self._get_app_version(),
+            "created_at": datetime.now().isoformat(),
+            "created_by": getattr(self, "current_username", "admin"),
+            "backup_type": "Full",
+            "files": [os.path.basename(f) for f in db_files],
+            "file_sizes": file_sizes,
+            "integrity_hash": integrity_hash,
+        }
+
+        # Create ZIP archive
+        with zipfile.ZipFile(backup_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for db_file in db_files:
+                zf.write(db_file, os.path.basename(db_file))
+            zf.writestr("backup_metadata.json", json.dumps(metadata, indent=2))
+
+        logger.info(f"Backup created: {backup_path} ({len(db_files)} files)")
+        self._log_backup("create", "success", backup_path)
+        return backup_path
+
+    def backup_now(self):
+        """Legacy entry point — delegates to create_backup_now."""
+        self.create_backup_now()
+
+    # ------------------------------------------------------------------
+    # Restore operations
+    # ------------------------------------------------------------------
 
     def restore_backup(self):
-        """Restore selected backup from the backup tree"""
+        """Restore the backup selected in the history treeview."""
         selection = self.backup_tree.selection()
         if not selection:
             messagebox.showwarning("No Selection", "Please select a backup to restore.")
             return
 
-        # Get file path from tree item
-        item_values = self.backup_tree.item(selection[0], 'values')
-        if not item_values or len(item_values) < 4:
+        # Retrieve file path from tags
+        tags = self.backup_tree.item(selection[0], "tags")
+        if not tags:
             messagebox.showerror("Error", "Could not determine backup file path.")
             return
 
-        backup_file = item_values[3] if len(item_values) > 3 else item_values[0]
-
+        backup_file = tags[0]
         if not os.path.exists(backup_file):
-            messagebox.showerror("File Not Found", f"Backup file not found: {backup_file}")
+            messagebox.showerror("File Not Found",
+                                 f"Backup file not found:\n{backup_file}")
             return
 
-        if not messagebox.askyesno("Confirm Restore",
-                                   f"WARNING: This will replace all current data with the selected backup.\n\n"
-                                   f"File: {os.path.basename(backup_file)}\n\n"
-                                   "This action cannot be undone. Continue?"):
-            return
-
-        try:
-            self._perform_restore(backup_file)
-            messagebox.showinfo("Restore Complete",
-                                "Backup restored successfully.\n\nPlease restart the application for changes to take effect.")
-        except Exception as e:
-            logger.exception("Failed to restore backup")
-
-            messagebox.showerror("Restore Error", "Could not restore backup. Please try again.")
-
-    def _perform_restore(self, backup_file):
-        """Perform the actual restore from a backup file"""
-        if backup_file.endswith('.zip'):
-            with zipfile.ZipFile(backup_file, 'r') as zipf:
-                for name in zipf.namelist():
-                    # Only restore known file types
-                    if name.endswith(('.db', '.sqlite', '.sqlite3', '.json')):
-                        zipf.extract(name, ".")
-        elif backup_file.endswith(('.db', '.sqlite', '.sqlite3')):
-            # Single database file — try to match to existing
-            base_name = os.path.basename(backup_file)
-            if os.path.exists(base_name):
-                shutil.copy2(backup_file, base_name)
-            else:
-                shutil.copy2(backup_file, ".")
+        self._confirm_and_restore(backup_file)
 
     def import_backup_file(self):
-        """Import backup from file"""
+        """Import and restore from a user-selected backup file."""
         filename = filedialog.askopenfilename(
             title="Select Backup File",
-            filetypes=[("Zip backups", "*.zip"), ("Database files", "*.db"),
-                       ("All files", "*.*")]
+            filetypes=[("Zip backups", "*.zip"), ("All files", "*.*")],
         )
-
         if not filename:
             return
+        self._confirm_and_restore(filename)
 
-        if not messagebox.askyesno("Import Backup",
-                                   f"Import and restore from:\n{os.path.basename(filename)}?\n\n"
-                                   "This will replace current data."):
+    def _confirm_and_restore(self, backup_file):
+        """Validate, confirm, and restore from a backup ZIP."""
+        # Validate the ZIP first
+        try:
+            validation = self._validate_backup_zip(backup_file)
+        except Exception as e:
+            messagebox.showerror("Invalid Backup", f"Backup validation failed:\n{e}")
+            return
+
+        file_list = "\n".join(f"  - {f}" for f in validation["files"])
+        if not messagebox.askyesno(
+            "Confirm Restore",
+            f"WARNING: This will replace ALL current data.\n\n"
+            f"Backup: {os.path.basename(backup_file)}\n"
+            f"Created: {validation.get('created_at', 'Unknown')}\n"
+            f"Version: {validation.get('version', 'Unknown')}\n"
+            f"Files:\n{file_list}\n\n"
+            f"This action cannot be undone. Continue?",
+        ):
             return
 
         try:
-            self._perform_restore(filename)
-            messagebox.showinfo("Import Complete",
-                                "Backup imported successfully.\n\nPlease restart the application for changes to take effect.")
+            self._close_db_connections()
+            self._perform_restore(backup_file)
+            self._log_backup("restore", "success", backup_file)
+            messagebox.showinfo(
+                "Restore Complete",
+                "Backup restored successfully.\n\n"
+                "Please restart the application for changes to take effect.",
+            )
+        except zipfile.BadZipFile:
+            messagebox.showerror("Restore Failed",
+                                 "The backup file is corrupt or not a valid ZIP archive.")
+        except PermissionError as e:
+            messagebox.showerror("Restore Failed",
+                                 f"Permission denied — a database file may be locked:\n{e}")
         except Exception as e:
-            logger.exception("Failed to import backup")
+            logger.exception("Failed to restore backup")
+            messagebox.showerror("Restore Failed", f"Could not restore backup:\n{e}")
 
-            messagebox.showerror("Import Error", "Could not import backup. Please try again.")
+    def _validate_backup_zip(self, backup_file):
+        """Validate a backup ZIP and return its metadata.
+
+        Raises ValueError on integrity failure.
+        """
+        if not zipfile.is_zipfile(backup_file):
+            raise ValueError("Not a valid ZIP file")
+
+        with zipfile.ZipFile(backup_file, "r") as zf:
+            names = zf.namelist()
+
+            if "backup_metadata.json" not in names:
+                # Legacy backup without metadata — allow but warn
+                db_names = [n for n in names if n.endswith(".db")]
+                return {"files": db_names, "version": "Unknown",
+                        "created_at": "Unknown", "legacy": True}
+
+            meta = json.loads(zf.read("backup_metadata.json"))
+
+            # Verify integrity hash
+            integrity_parts = []
+            for fname in sorted(meta.get("files", [])):
+                if fname in names:
+                    h = hashlib.sha256(zf.read(fname)).hexdigest()
+                    integrity_parts.append(h)
+
+            expected_hash = meta.get("integrity_hash", "")
+            actual_hash = hashlib.sha256(
+                "".join(integrity_parts).encode()
+            ).hexdigest()
+
+            if expected_hash and actual_hash != expected_hash:
+                raise ValueError(
+                    "Integrity check failed — backup may be corrupted. "
+                    f"Expected {expected_hash[:12]}..., got {actual_hash[:12]}..."
+                )
+
+            return meta
+
+    def _perform_restore(self, backup_file):
+        """Extract validated backup ZIP into the working directory."""
+        with zipfile.ZipFile(backup_file, "r") as zf:
+            for name in zf.namelist():
+                if name.endswith(".db"):
+                    # Strip any path prefix (e.g. "company_*.db" → original name)
+                    target_name = name
+                    # Handle legacy naming: company_foo.db → foo.db
+                    if name.startswith("company_") and name != "company.db":
+                        target_name = name[len("company_"):]
+                    # Handle legacy naming: users_backup.db → users.db
+                    if name.endswith("_backup.db"):
+                        target_name = name.replace("_backup.db", ".db")
+                    zf.extract(name, ".")
+                    if target_name != name:
+                        extracted = os.path.join(".", name)
+                        final = os.path.join(".", target_name)
+                        if os.path.exists(final):
+                            os.remove(final)
+                        os.rename(extracted, final)
+
+    # ------------------------------------------------------------------
+    # Export
+    # ------------------------------------------------------------------
+
+    def export_backup(self):
+        """Export a fresh backup to a user-chosen external location."""
+        try:
+            backup_file = self.perform_backup()
+        except Exception as e:
+            messagebox.showerror("Export Failed", f"Could not create backup:\n{e}")
+            return
+
+        if not backup_file:
+            messagebox.showwarning("Export Failed", "No database files to export.")
+            return
+
+        dest = filedialog.asksaveasfilename(
+            title="Export Backup",
+            defaultextension=".zip",
+            initialfile=os.path.basename(backup_file),
+            filetypes=[("Zip files", "*.zip"), ("All files", "*.*")],
+        )
+        if not dest:
+            return
+
+        try:
+            shutil.copy2(backup_file, dest)
+            messagebox.showinfo("Export Complete", f"Backup exported to:\n{dest}")
+        except Exception as e:
+            logger.exception("Failed to export backup")
+            messagebox.showerror("Export Failed", f"Could not export:\n{e}")
+
+    # ------------------------------------------------------------------
+    # Cleanup
+    # ------------------------------------------------------------------
+
+    def cleanup_old_backups(self):
+        """Clean up old backups keeping only the most recent."""
+        backup_dir = self.get_backup_directory()
+        if not os.path.exists(backup_dir):
+            messagebox.showinfo("No Backups", "No backup directory found.")
+            return
+
+        zips = sorted(
+            glob.glob(os.path.join(backup_dir, "cashbook_backup_*.zip")),
+            key=os.path.getmtime, reverse=True,
+        )
+        if len(zips) <= 1:
+            messagebox.showinfo("No Backups", "No old backups to clean up.")
+            return
+
+        if messagebox.askyesno(
+            "Cleanup Backups",
+            f"Found {len(zips)} backup(s).\n\nDelete all except the most recent?",
+        ):
+            deleted = 0
+            for z in zips[1:]:
+                try:
+                    os.remove(z)
+                    deleted += 1
+                except Exception as e:
+                    logger.error(f"Failed to delete {z}: {e}")
+            messagebox.showinfo("Cleanup Complete",
+                                f"Deleted {deleted} old backup(s). Kept most recent.")
+            self.load_backup_history()
 
     def delete_old_backups(self):
-        """Delete old backup files to free up space"""
-        # Create backup deletion dialog
+        """Delete old backup files to free up space."""
         delete_dialog = BackupDeletionDialog(self)
         delete_dialog.show()
-
-        # Refresh backup history if deletions were made
         if hasattr(delete_dialog, 'deletions_made') and delete_dialog.deletions_made:
             self.load_backup_history()
 
+    def schedule_backup(self):
+        """Schedule automatic backups."""
+        dialog = BackupScheduleDialog(self)
+        dialog.show()
 
-# Late imports to avoid circular dependencies — these classes are defined in admin_frame.py
-# and will be available at runtime because admin_frame.py is always loaded first.
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+
+    def _collect_db_files(self):
+        """Collect all database files that should be backed up."""
+        db_files = []
+        for name in ("users.db", "settings.db"):
+            if os.path.exists(name):
+                db_files.append(name)
+
+        # Company databases
+        for f in glob.glob("*.db"):
+            if f not in ("users.db", "settings.db", "qif_patterns.db"):
+                db_files.append(f)
+
+        return db_files
+
+    def _close_db_connections(self):
+        """Attempt to close open database connections before backup/restore."""
+        try:
+            from utils.db_utils import close_all_connections
+            close_all_connections()
+        except (ImportError, AttributeError):
+            pass
+        # Also try WAL checkpoint to flush pending writes
+        try:
+            import sqlite3
+            for db_file in self._collect_db_files():
+                try:
+                    conn = sqlite3.connect(db_file)
+                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                    conn.close()
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    def _get_app_version(self):
+        """Get current application version string."""
+        try:
+            from version_info import get_version_string
+            return get_version_string()
+        except Exception:
+            return "unknown"
+
+    def _log_backup(self, action, status, path):
+        """Log backup activity if activity logger is available."""
+        try:
+            from utils.activity_logger import ActivityLogger
+            username = getattr(self, "current_username", "admin")
+            ActivityLogger().log_backup_activity(
+                user_id=username,
+                backup_type=action,
+                status=status,
+                db_path=path,
+            )
+        except Exception:
+            pass
+
+
+# Late imports to avoid circular dependencies
 try:
     from view.admin.dialogs import BackupScheduleDialog, BackupDeletionDialog
 except ImportError:
