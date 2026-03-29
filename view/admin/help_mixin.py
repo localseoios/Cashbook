@@ -9,6 +9,8 @@ from tkinter import messagebox, scrolledtext, filedialog
 import ttkbootstrap as ttk
 
 from utils.db_utils import get_db_connection
+from utils.help_content import HelpContent
+from utils.help_dialogs import HelpDialog
 from utils.tooltip_utils import add_tooltip
 
 logger = logging.getLogger(__name__)
@@ -22,9 +24,6 @@ class HelpMixin:
         # Quick help section
         self.create_quick_help()
 
-        # Documentation section
-        self.create_documentation()
-
         # Support resources
         self.create_support_resources()
 
@@ -32,7 +31,7 @@ class HelpMixin:
         self.create_system_info()
 
     def create_quick_help(self):
-        """Create quick help section"""
+        """Create quick help section with context help topics"""
         help_frame = ttk.Labelframe(self.content_frame, text="Quick Help",
                                     padding=15)
         help_frame.pack(fill="x", pady=(0, 20))
@@ -41,31 +40,68 @@ class HelpMixin:
         help_grid = ttk.Frame(help_frame)
         help_grid.pack(fill="x")
 
-        # Configure grid
-        for i in range(3):
+        # Configure grid - 4 columns x 2 rows
+        for i in range(4):
             help_grid.grid_columnconfigure(i, weight=1)
 
-        # Common help topics
-        self.create_help_card(help_grid, "User Management",
-                              "Learn how to add, edit, and manage user accounts",
-                              lambda: self.show_help_topic("users"), 0, 0)
+        # Help topic cards mapped to CONTEXT_HELP keys and icons
+        help_topics = [
+            ("Dashboard", "dashboard", "dashboard",
+             "Overview of your financial status and quick actions"),
+            ("Transactions", "transactions", "document",
+             "Manage all your financial transactions"),
+            ("Accounts", "accounts", "company",
+             "Track money across different accounts"),
+            ("Categories", "categories", "settings",
+             "Organize transactions with categories"),
+            ("Reports", "reports", "chart",
+             "Generate insights from your financial data"),
+            ("Import/Export", "import_export", "export",
+             "Move data in and out of Cashbook"),
+            ("Cloud Sharing", "cloud_sharing", "link",
+             "Share your financial data securely"),
+        ]
 
-        self.create_help_card(help_grid, "Company Setup",
-                              "Step-by-step guide to create and configure companies",
-                              lambda: self.show_help_topic("companies"), 0, 1)
+        # Create cards for each context help topic (row 0 and row 1)
+        for idx, (label, context_key, icon_name, description) in enumerate(help_topics):
+            row = idx // 4
+            col = idx % 4
+            self.create_help_card(
+                help_grid, label, description,
+                lambda key=context_key: HelpDialog.show_context_help(
+                    key, HelpContent.CONTEXT_HELP[key]
+                ),
+                row, col, icon_name=icon_name,
+            )
 
-        self.create_help_card(help_grid, "Data Backup",
-                              "How to backup and restore your important data",
-                              lambda: self.show_help_topic("backup"), 0, 2)
+        # Keyboard Shortcuts card
+        self.create_help_card(
+            help_grid, "Keyboard Shortcuts",
+            "View all keyboard shortcuts reference",
+            lambda: HelpDialog.show_keyboard_shortcuts(),
+            1, 3, icon_name="keyboard",
+        )
 
-    def create_help_card(self, parent, title, description, command, row, col):
+    def create_help_card(self, parent, title, description, command, row, col,
+                         icon_name=None):
         """Create a help topic card"""
         card_frame = ttk.Frame(parent, style="Card.TFrame")
         card_frame.grid(row=row, column=col, padx=5, pady=5, sticky="ew")
 
-        # Help button
-        help_btn = ttk.Button(card_frame, text=title, command=command,
-                              bootstyle="info-outline", width=20)
+        # Try to load a PNG icon via icon_manager
+        icon_image = None
+        if icon_name and hasattr(self, 'icon_manager'):
+            icon_image = self.icon_manager.get_button_icon(icon_name)
+
+        # Help button with optional icon
+        if icon_image:
+            help_btn = ttk.Button(card_frame, text=title, image=icon_image,
+                                  compound="left", command=command,
+                                  bootstyle="info-outline", width=20)
+            help_btn.image = icon_image  # keep reference
+        else:
+            help_btn = ttk.Button(card_frame, text=title, command=command,
+                                  bootstyle="info-outline", width=20)
         help_btn.pack(pady=(10, 5))
 
         # Description
@@ -75,38 +111,6 @@ class HelpMixin:
         desc_label.pack(pady=(0, 10))
 
         add_tooltip(help_btn, description)
-
-    def create_documentation(self):
-        """Create documentation section"""
-        docs_frame = ttk.Labelframe(self.content_frame, text="Documentation",
-                                    padding=15)
-        docs_frame.pack(fill="x", pady=(0, 20))
-
-        # Documentation links
-        docs_grid = ttk.Frame(docs_frame)
-        docs_grid.pack(fill="x")
-
-        # User guide button
-        user_guide_btn = ttk.Button(docs_grid, text="User Guide",
-                                    command=self.open_user_guide,
-                                    bootstyle="primary-outline", width=15)
-        user_guide_btn.pack(side="left", padx=(0, 10))
-
-        # Admin guide button
-        admin_guide_btn = ttk.Button(docs_grid, text="Admin Guide",
-                                     command=self.open_admin_guide,
-                                     bootstyle="secondary-outline", width=15)
-        admin_guide_btn.pack(side="left", padx=(0, 10))
-
-        # FAQ button
-        faq_btn = ttk.Button(docs_grid, text="FAQ",
-                             command=self.open_faq,
-                             bootstyle="info-outline", width=15)
-        faq_btn.pack(side="left")
-
-        add_tooltip(user_guide_btn, "Complete user guide and manual")
-        add_tooltip(admin_guide_btn, "Administrator's guide and best practices")
-        add_tooltip(faq_btn, "Frequently asked questions")
 
     def create_support_resources(self):
         """Create support resources section with bug reporting form."""
@@ -223,106 +227,6 @@ class HelpMixin:
         export_logs_btn.pack()
         add_tooltip(export_logs_btn, "Export system logs for troubleshooting")
 
-    def show_help_topic(self, topic):
-        """Show help for specific topic"""
-        help_content = {
-            "users": ("User Management Help",
-                      "To add a new user:\n"
-                      "1. Click 'Add New User' button\n"
-                      "2. Enter username and password\n"
-                      "3. Select user role (User or Admin)\n"
-                      "4. Click 'Create User'\n\n"
-                      "To edit an existing user:\n"
-                      "1. Double-click on the user in the list\n"
-                      "2. Modify the information\n"
-                      "3. Save changes"),
-
-            "companies": ("Company Setup Help",
-                          "To create a new company:\n"
-                          "1. Click 'Create New Company' button\n"
-                          "2. Enter company name and details\n"
-                          "3. Choose database location\n"
-                          "4. Click 'Create Company'\n\n"
-                          "Company databases are stored separately\n"
-                          "for data isolation and security."),
-
-            "backup": ("Data Backup Help",
-                       "To create a backup:\n"
-                       "1. Go to Backup section\n"
-                       "2. Click 'Create Backup Now'\n"
-                       "3. Wait for completion\n\n"
-                       "To restore from backup:\n"
-                       "1. Select backup from history\n"
-                       "2. Click 'Restore Selected'\n"
-                       "3. Confirm the action\n\n"
-                       "Note: Restore will replace current data!")
-        }
-
-        title, content = help_content.get(topic, ("Help", "No help available for this topic."))
-
-        # Create help dialog
-        help_dialog = tk.Toplevel(self)
-        help_dialog.title(title)
-        help_dialog.geometry("600x450")
-        help_dialog.resizable(True, True)
-
-        help_dialog.transient(self)
-        help_dialog.grab_set()
-
-        def _close_help():
-            self.focus_set()
-            help_dialog.destroy()
-
-        help_dialog.protocol("WM_DELETE_WINDOW", _close_help)
-        help_dialog.bind("<Escape>", lambda e: _close_help())
-
-        # Main frame
-        main_frame = ttk.Frame(help_dialog, padding=20)
-        main_frame.pack(fill="both", expand=True)
-
-        # Title
-        title_label = ttk.Label(main_frame, text=title,
-                                font=("TkDefaultFont", 14, "bold"))
-        title_label.pack(pady=(0, 15))
-
-        # Help content
-        help_text = scrolledtext.ScrolledText(main_frame, wrap=tk.WORD,
-                                              font=("TkDefaultFont", 11),
-                                              height=18, width=60)
-        help_text.pack(fill="both", expand=True, pady=(0, 15))
-        help_text.insert("1.0", content)
-        help_text.configure(state="disabled")
-
-        # Close button
-        close_btn = ttk.Button(main_frame, text="Close",
-                               command=_close_help,
-                               bootstyle="primary")
-        close_btn.pack(pady=(0, 0))
-
-    def open_user_guide(self):
-        """Open user guide"""
-        guide_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'Docs', 'QUICK_START.txt')
-        if os.path.exists(guide_path):
-            import subprocess
-            try:
-                if sys.platform == 'darwin':
-                    subprocess.Popen(['open', guide_path])
-                elif sys.platform == 'win32':
-                    os.startfile(guide_path)
-                else:
-                    subprocess.Popen(['xdg-open', guide_path])
-            except Exception:
-                messagebox.showinfo("User Guide", f"Guide available at:\n{guide_path}")
-        else:
-            messagebox.showinfo("User Guide", "User guide is not yet available.\nCheck the Docs folder for documentation.")
-
-    def open_admin_guide(self):
-        """Open admin guide"""
-        messagebox.showinfo("Admin Guide", "Administrator guide is not yet available.\nCheck the Docs folder for documentation.")
-
-    def open_faq(self):
-        """Open FAQ"""
-        messagebox.showinfo("FAQ", "FAQ is not yet available.\nCheck the Docs folder for documentation.")
 
     # GitHub repository URL for issue reporting
     _GITHUB_REPO_URL = "https://github.com/AkashKarna662/Cashbook"
