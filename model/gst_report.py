@@ -140,7 +140,7 @@ class GSTReturnReport(Report):
                     query += " AND v.account_id = ?"
                     params.append(self.account_id)
 
-                query += " ORDER BY date, type, category_name LIMIT 50000"
+                query += " ORDER BY v.date, v.type, v.category_name LIMIT 50000"
 
                 cursor.execute(query, params)
                 details = [dict(row) for row in cursor.fetchall()]
@@ -186,19 +186,19 @@ class GSTReturnReport(Report):
                 # Get category breakdown
                 cursor.execute("""
                     SELECT
-                        category_name,
-                        type,
-                        gst_percentage,
+                        v.category_name,
+                        v.type,
+                        v.gst_percentage,
                         COUNT(*) as transaction_count,
-                        SUM(gross_amount) as total_gross,
-                        SUM(gst_amount) as total_gst,
-                        SUM(net_amount) as total_net
-                    FROM v_transaction_gst
-                    WHERE date >= ? AND date <= ?
-                """ + (" AND account_id = ?" if self.account_id is not None else "") + """
-                      AND category_name IS NOT NULL
-                    GROUP BY category_name, type, gst_percentage
-                    ORDER BY type, category_name
+                        SUM(v.gross_amount) as total_gross,
+                        SUM(v.gst_amount) as total_gst,
+                        SUM(v.net_amount) as total_net
+                    FROM v_transaction_gst v
+                    WHERE v.date >= ? AND v.date <= ?
+                """ + (" AND v.account_id = ?" if self.account_id is not None else "") + """
+                      AND v.category_name IS NOT NULL
+                    GROUP BY v.category_name, v.type, v.gst_percentage
+                    ORDER BY v.type, v.category_name
                 """, params)
 
                 by_category = [dict(row) for row in cursor.fetchall()]
