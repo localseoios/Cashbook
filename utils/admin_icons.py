@@ -52,7 +52,7 @@ class AdminIconManager:
         'cancel': 'X',
         'export': '[^]',
         'import': '[v]',
-        'chart': '[#]',
+        'chart': '#',
         'report': '[=]',
         'lock': '[L]',
         'clean': '[CL]',
@@ -62,7 +62,7 @@ class AdminIconManager:
         'folder': '[F]',
         'restore': '[<]',
 
-        'success': '[ok]',
+        'success': 'OK',
         'warning': '!',
         'error': 'X',
         'info': 'i',
@@ -96,6 +96,12 @@ class AdminIconManager:
         'cloud': '[~]',
         'sync': '[R]',
         'testing': '[...]',
+
+        'eye_open': 'Show',
+        'eye_closed': 'Hide',
+        'document': 'Doc',
+        'link': '->',
+        'keyboard': 'Key',
     }
 
     # Icon to PNG file mapping (relative to resources folder)
@@ -115,6 +121,16 @@ class AdminIconManager:
         'refresh': 'admin/refresh.png',
         'export': 'admin/export.png',
         'import': 'admin/import.png',
+        'eye_open': 'admin/eye_open.png',
+        'eye_closed': 'admin/eye_closed.png',
+        'warning': 'admin/warning.png',
+        'success': 'admin/success.png',
+        'error': 'admin/error.png',
+        'info': 'admin/info.png',
+        'chart': 'admin/chart.png',
+        'document': 'admin/document.png',
+        'link': 'admin/link.png',
+        'keyboard': 'admin/keyboard.png',
     }
 
     def __init__(self):
