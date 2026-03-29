@@ -98,7 +98,7 @@ class GuidedTour:
 
             hint_label = ttk.Label(
                 hint_frame,
-                text=f"\U0001f4a1 {step['action_hint']}",
+                text=f"Tip: {step['action_hint']}",
                 font=("Segoe UI", 9, "italic"),
                 foreground="blue",
                 wraplength=window_width - 60
@@ -112,7 +112,7 @@ class GuidedTour:
 
             fallback_label = ttk.Label(
                 fallback_frame,
-                text=f"\U0001f440 {step['fallback_instruction']}",
+                text=f"Note: {step['fallback_instruction']}",
                 font=("Segoe UI", 9),
                 foreground="orange",
                 wraplength=window_width - 60
@@ -377,10 +377,10 @@ class GuidedTour:
         # Show completion message
         messagebox.showinfo(
             "Tour Complete",
-            "\U0001f389 Welcome to Cashbook!\n\n"
+            "Welcome to Cashbook!\n\n"
             "You've completed the guided tour. You can access help anytime by:\n"
-            "\u2022 Pressing F1 for context-sensitive help\n"
-            "\u2022 Clicking help icons throughout the app\n"
-            "\u2022 Using the Help menu for keyboard shortcuts\n\n"
+            "- Pressing F1 for context-sensitive help\n"
+            "- Clicking help icons throughout the app\n"
+            "- Using the Help menu for keyboard shortcuts\n\n"
             "Happy bookkeeping!"
         )

@@ -33,77 +33,69 @@ class AdminIconManager:
         'status': (12, 12),
     }
 
-    # Text-based icon symbols (cross-platform compatible)
     TEXT_ICONS = {
-        # Navigation icons
-        'dashboard': '\u25a6',       # Square with fill
-        'users': '\u263a',           # Smiley face
-        'company': '\u2302',         # House
-        'list': '\u2630',            # Trigram/menu
-        'settings': '\u2699',        # Gear
-        'backup': '\u25cf',          # Filled circle
-        'help': '?',                 # Question mark
-        'logout': '\u2192',          # Right arrow
+        'dashboard': '[D]',
+        'users': '[U]',
+        'company': '[C]',
+        'list': '[=]',
+        'settings': '[S]',
+        'backup': '[B]',
+        'help': '?',
+        'logout': '->',
 
-        # Action icons
-        'add': '+',                  # Plus sign
-        'edit': '\u270e',            # Pencil
-        'delete': '\u2715',          # X mark
-        'refresh': '\u21bb',         # Clockwise arrow
-        'search': '\u2315',          # Search/telephone recorder
-        'save': '\u2713',            # Checkmark
-        'cancel': '\u2715',          # X mark
-        'export': '\u2197',          # Arrow up-right
-        'import': '\u2199',          # Arrow down-left
-        'chart': '\u2587',           # Block element
-        'report': '\u2630',          # Trigram
-        'lock': '\u2716',            # Heavy X
-        'clean': '\u2718',           # Heavy X mark
-        'optimize': '\u2699',        # Gear (same as settings)
-        'vacuum': '\u2261',          # Triple bar
-        'repair': '\u2692',          # Hammer and wrench
-        'folder': '\u25a1',          # Square (folder)
-        'restore': '\u21b6',         # Undo arrow
+        'add': '+',
+        'edit': '[E]',
+        'delete': 'X',
+        'refresh': '[R]',
+        'search': '[?]',
+        'save': '[ok]',
+        'cancel': 'X',
+        'export': '[^]',
+        'import': '[v]',
+        'chart': '[#]',
+        'report': '[=]',
+        'lock': '[L]',
+        'clean': '[CL]',
+        'optimize': '[O]',
+        'vacuum': '[V]',
+        'repair': '[RP]',
+        'folder': '[F]',
+        'restore': '[<]',
 
-        # Status icons
-        'success': '\u2713',         # Checkmark
-        'warning': '!',              # Exclamation
-        'error': '\u2715',           # X mark
-        'info': 'i',                 # Info
-        'online': '\u25cf',          # Filled circle
-        'offline': '\u25cb',         # Empty circle
-        'active': '\u25cf',          # Filled circle (green)
-        'inactive': '\u25cb',        # Empty circle
-        'new': '\u2605',             # Star
-        'recent': '\u25cf',          # Filled circle (yellow)
-        'old': '\u25cf',             # Filled circle (red)
+        'success': '[ok]',
+        'warning': '!',
+        'error': 'X',
+        'info': 'i',
+        'online': '(o)',
+        'offline': '( )',
+        'active': '(o)',
+        'inactive': '( )',
+        'new': '[*]',
+        'recent': '(o)',
+        'old': '(o)',
 
-        # Navigation/pagination icons
-        'first': '\u23ee',           # Previous track
-        'prev': '\u25c0',            # Left triangle
-        'next': '\u25b6',            # Right triangle
-        'last': '\u23ed',            # Next track
-        'loading': '\u231b',         # Hourglass
+        'first': '|<',
+        'prev': '<',
+        'next': '>',
+        'last': '>|',
+        'loading': '[...]',
 
-        # Stats/data icons
-        'size': '\u25a0',            # Filled square (storage)
-        'transactions': '\u2261',    # Triple bar (list)
-        'currency': '\u00a4',        # Currency sign
-        'clock': '\u231a',           # Watch/clock
-        'lightning': '\u26a1',       # High voltage (active)
+        'size': '[#]',
+        'transactions': '[=]',
+        'currency': '$',
+        'clock': '[T]',
+        'lightning': '[!]',
 
-        # Document icons
-        'clipboard': '\u2630',       # Trigram
-        'book': '\u2261',            # Triple bar
-        'email': '\u2709',           # Envelope
-        'bug': '\u2022',             # Bullet
-        'lightbulb': '\u263c',       # Sun (idea)
-        'logs': '\u2261',            # Triple bar
+        'clipboard': '[=]',
+        'book': '[=]',
+        'email': '[@]',
+        'bug': '[b]',
+        'lightbulb': '[i]',
+        'logs': '[=]',
 
-        # Cloud icons
-        'cloud': '\u2601',           # Cloud
-        'sync': '\u21bb',            # Clockwise arrow (refresh)
-        'testing': '\u231b',         # Hourglass
+        'cloud': '[~]',
+        'sync': '[R]',
+        'testing': '[...]',
     }
 
     # Icon to PNG file mapping (relative to resources folder)
@@ -196,7 +188,7 @@ class AdminIconManager:
             Unicode symbol string
         """
         # Default to empty square
-        return self.TEXT_ICONS.get(icon_name, '\u25a1')
+        return self.TEXT_ICONS.get(icon_name, '[ ]')
 
     def get_nav_text(self, icon_name: str, label: str) -> str:
         """
@@ -223,13 +215,13 @@ class AdminIconManager:
             Tuple of (symbol, color_name)
         """
         status_map = {
-            'good': ('\u25cf', '#28a745'),
-            'online': ('\u25cf', '#28a745'),
-            'warning': ('\u25cf', '#ffc107'),
-            'error': ('\u25cf', '#dc3545'),
-            'offline': ('\u25cb', '#6c757d'),
+            'good': ('(o)', '#28a745'),
+            'online': ('(o)', '#28a745'),
+            'warning': ('(!)', '#ffc107'),
+            'error': ('(x)', '#dc3545'),
+            'offline': ('( )', '#6c757d'),
         }
-        return status_map.get(status, ('\u25cf', '#6c757d'))
+        return status_map.get(status, ('(o)', '#6c757d'))
 
     def get_button_icon(
         self, icon_name: str

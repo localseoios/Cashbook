@@ -513,7 +513,7 @@ class BankReconciliationFrame(ttk.Frame):
             textvariable=self.bank_search_var,
             width=30
         ).pack(side="left", fill="x", expand=True)
-        ttk.Label(bank_search, text="🔍").pack(side="right", padx=5)
+        ttk.Label(bank_search, text="Search").pack(side="right", padx=5)
 
         # Bank transactions treeview
         bank_tree_frame = ttk.Frame(bank_panel)
@@ -579,7 +579,7 @@ class BankReconciliationFrame(ttk.Frame):
             textvariable=self.book_search_var,
             width=30
         ).pack(side="left", fill="x", expand=True)
-        ttk.Label(book_search, text="🔍").pack(side="right", padx=5)
+        ttk.Label(book_search, text="Search").pack(side="right", padx=5)
 
         # Book transactions treeview
         book_tree_frame = ttk.Frame(book_panel)
@@ -1358,7 +1358,7 @@ class BankReconciliationFrame(ttk.Frame):
         self.bank_transactions = transactions
 
         for i, trans in enumerate(transactions):
-            status = "●" if trans.get('match_status') == 'matched' else "○"
+            status = "Yes" if trans.get('match_status') == 'matched' else "No"
             tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
             row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
@@ -1397,7 +1397,7 @@ class BankReconciliationFrame(ttk.Frame):
 
         for i, trans in enumerate(transactions):
             status_code = trans.get('clearance_status', 'outstanding')
-            status = "●" if status_code == 'cleared' else "○"
+            status = "Yes" if status_code == 'cleared' else "No"
             tag = "cleared" if status_code == 'cleared' else "outstanding"
             row_tag = "evenrow" if i % 2 == 0 else "oddrow"
 
@@ -1443,7 +1443,7 @@ class BankReconciliationFrame(ttk.Frame):
                 search in str(trans['amount']) or
                     search in trans['date']):
 
-                status = "●" if trans.get('match_status') == 'matched' else "○"
+                status = "Yes" if trans.get('match_status') == 'matched' else "No"
                 tag = "matched" if trans.get('match_status') == 'matched' else "unmatched"
                 row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
                 row_counter += 1
@@ -1488,7 +1488,7 @@ class BankReconciliationFrame(ttk.Frame):
                     search in trans['date']):
 
                 status_code = trans.get('clearance_status', 'outstanding')
-                status = "●" if status_code == 'cleared' else "○"
+                status = "Yes" if status_code == 'cleared' else "No"
                 tag = "cleared" if status_code == 'cleared' else "outstanding"
                 row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
                 row_counter += 1
@@ -2225,7 +2225,7 @@ Adjusted Book Balance:                     ${recon['adjusted_book_balance']:>12,
 
 DIFFERENCE:                                ${recon['difference']:>12,.2f}
 
-Status: {'✓ RECONCILED' if recon['is_reconciled'] else '✗ NOT RECONCILED'}
+Status: {'RECONCILED' if recon['is_reconciled'] else 'NOT RECONCILED'}
 """
 
             summary_text.insert("1.0", content)
@@ -2278,18 +2278,18 @@ WORKFLOW
 
 MATCHING TRANSACTIONS
 --------------------
-• Auto Match: Automatically match similar transactions
-• Manual Match: Select one bank + one book transaction, click Match
-• Double-click: Show potential matches for a bank transaction
-• Clear: Mark book transactions as cleared by bank
+- Auto Match: Automatically match similar transactions
+- Manual Match: Select one bank + one book transaction, click Match
+- Double-click: Show potential matches for a bank transaction
+- Clear: Mark book transactions as cleared by bank
 
 ADJUSTMENTS
 -----------
 Use adjustments for items on bank statement but not in books:
-• Bank fees and charges
-• Interest earned or paid
-• NSF (bounced) checks
-• Deposit/withdrawal errors
+- Bank fees and charges
+- Interest earned or paid
+- NSF (bounced) checks
+- Deposit/withdrawal errors
 
 KEYBOARD SHORTCUTS
 ------------------
@@ -2299,10 +2299,10 @@ F5: Refresh workspace
 
 TIPS
 ----
-• Start with Auto Match for efficiency
-• Review unmatched items carefully
-• Add adjustments for bank charges
-• The difference should be $0.00 when complete
+- Start with Auto Match for efficiency
+- Review unmatched items carefully
+- Add adjustments for bank charges
+- The difference should be $0.00 when complete
         """
 
         dialog = tk.Toplevel(self)

@@ -377,11 +377,11 @@ class ErrorHandler:
         detailed_message = message
         
         if recovery_successful:
-            detailed_message += "\n\n✅ The error has been automatically resolved."
+            detailed_message += "\n\nThe error has been automatically resolved."
         elif recovery_suggestions:
             detailed_message += "\n\nSuggested actions:"
             for suggestion in recovery_suggestions:
-                detailed_message += f"\n• {suggestion}"
+                detailed_message += f"\n- {suggestion}"
         
         # Show appropriate dialog based on severity
         if isinstance(error, CashbookError) and error.severity == ErrorSeverity.CRITICAL:
@@ -434,7 +434,7 @@ class ErrorRecoveryDialog:
         header_frame = tk.Frame(main_frame)
         header_frame.pack(fill="x", pady=(0, 20))
         
-        error_icon = tk.Label(header_frame, text="⚠️", font=("Segoe UI", 24))
+        error_icon = tk.Label(header_frame, text="Warning", font=("Segoe UI", 14, "bold"))
         error_icon.pack(side="left", padx=(0, 10))
         
         title_label = tk.Label(

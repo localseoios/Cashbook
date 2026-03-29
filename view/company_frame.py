@@ -26,7 +26,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     """Company window as a frame instead of a standalone window"""
 
     # Column name-to-index mapping for TreeView values tuple.
-    # Update this single dict when columns change — all code references it.
+    # Update this single dict when columns change -all code references it.
     COL = {
         'id': 0, 'date': 1, 'type': 2, 'category': 3,
         'description': 4, 'income': 5, 'expense': 6, 'gst': 7, 'balance': 8,
@@ -41,7 +41,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.transaction_manager = transaction_manager
         self.close_callback = close_callback
 
-        # Initialize models (cached — reuse everywhere, never re-instantiate)
+        # Initialize models (cached -reuse everywhere, never re-instantiate)
         self.category_model = Category(transaction_manager.db_path)
         self.account_model = Account(transaction_manager.db_path)
         self.title = f"Cashbook - {company_name}"
@@ -285,7 +285,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 button.image = icon  # Keep reference
                 button.pack()
 
-                # Create label below icon — uses theme-aware color
+                # Create label below icon -uses theme-aware color
                 label = ttk.Label(button_frame, text=text, font=("TkDefaultFont", 8), bootstyle="info")
                 label.pack()
 
@@ -1140,7 +1140,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Sort by description/notes (column index 4)
                 data.sort(key=lambda x: str(x[1][4]).lower(), reverse=self.sort_reverse)
 
-            # Reorder in-place using tree.move() — avoids delete/re-insert overhead
+            # Reorder in-place using tree.move() -avoids delete/re-insert overhead
             for row_index, (item, values) in enumerate(data):
                 self.tree.move(item, "", row_index)
                 # Update row tag for alternating style
@@ -1158,7 +1158,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self._update_sort_indicators()
 
             # Update status
-            direction = "▼" if self.sort_reverse else "▲"
+            direction = "DESC" if self.sort_reverse else "ASC"
             self.status_var.set(f"Sorted by {column.title()} {direction}")
 
         except Exception as e:
@@ -1193,7 +1193,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Split transaction check from description (column 4)
         description = str(values[self.COL['description']]) if len(values) > self.COL['description'] else ""
-        is_split = "► SPLIT:" in description or "SPLIT:" in description
+        is_split = "> SPLIT:" in description or "SPLIT:" in description
 
         # Category status from column 3
         category = str(values[self.COL['category']]).strip() if len(values) > 3 else ""
@@ -1309,7 +1309,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.heading("balance", text="Balance")
 
         # Add sort indicator to current column
-        arrow = " ▼" if self.sort_reverse else " ▲"
+        arrow = " (DESC)" if self.sort_reverse else " (ASC)"
         if self.sort_column_name == "date":
             self.tree.heading("date", text="Date" + arrow)
         elif self.sort_column_name == "description":
@@ -1728,7 +1728,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     description = description.replace(" (SPLIT)", "").replace("(SPLIT)", "").strip()
                     if description.startswith("Split:"):
                         description = description[6:].strip()
-                    description = f"► SPLIT: {description}"
+                    description = f"> SPLIT: {description}"
 
                 # Determine row tag for styling (alternating rows + transaction type)
                 base_tag = f"{transaction_type}"
@@ -1837,11 +1837,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.tag_configure("expense", background="#fff5f5", foreground="#8b0000")
         self.tree.tag_configure("expense_alt", background="#f0dada", foreground="#8b0000")
 
-        # Category status styling — no foreground override so income/expense colors are preserved
+        # Category status styling -no foreground override so income/expense colors are preserved
         self.tree.tag_configure("categorized")
         self.tree.tag_configure("uncategorized", font=("TkDefaultFont", 9, "italic"))
 
-        # Neutral transaction styling — standard colors, no special background
+        # Neutral transaction styling -standard colors, no special background
         self.tree.tag_configure("neutral", background="", foreground="")
         self.tree.tag_configure("neutral_alt", background="", foreground="")
         self.tree.tag_configure("neutral_split", background="#e6f0ff", foreground="#0047AB")
@@ -1854,7 +1854,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.tag_configure("expense_split", background="#e6f0ff", foreground="#0047AB")
         self.tree.tag_configure("expense_alt_split", background="#d6e6ff", foreground="#0047AB")
 
-        # Search match highlighting — applied to rows matching the search query
+        # Search match highlighting -applied to rows matching the search query
         self.tree.tag_configure("search_match", background="#fff3cd")
 
     def update_summary(self):
@@ -2382,7 +2382,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if not hasattr(self, '_cached_categories_grouped') or not self._cached_categories_grouped:
                 self._build_grouped_category_cache()
 
-            # Create Combobox — native dropdown arrow for manual browsing,
+            # Create Combobox -native dropdown arrow for manual browsing,
             # plus our custom autocomplete popup on typing
             self.edit_widget = ttk.Combobox(self.tree, values=self._cached_categories_selectable)
 
@@ -2763,7 +2763,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self._hide_split_popup()
             return
 
-        # Already showing popup for this item — keep it
+        # Already showing popup for this item -keep it
         if self._split_popup_current_item == row_id and self._split_popup:
             try:
                 if self._split_popup.winfo_exists():
@@ -2826,7 +2826,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self._hide_split_popup()
         self._split_popup_current_item = item
 
-        # Create popup — withdraw first then deiconify for stable rendering in exe
+        # Create popup -withdraw first then deiconify for stable rendering in exe
         popup = tk.Toplevel(self)
         popup.withdraw()
         popup.overrideredirect(True)
@@ -2938,7 +2938,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self._split_popup_current_item = None
 
     def _on_tree_down_arrow(self, event):
-        """Handle Down Arrow on treeview — jump to next uncategorized and open category editor"""
+        """Handle Down Arrow on treeview -jump to next uncategorized and open category editor"""
         try:
             # If editing is active, let normal behavior handle it
             if self.edit_widget is not None:
@@ -3123,7 +3123,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 available = sorted(list(self._category_id_cache.keys()))[:5] if self._category_id_cache else []
                 error_msg = f"Category '{new_value}' not found."
                 if available:
-                    error_msg += f"\n\nAvailable categories:\n" + "\n".join(f"• {cat}" for cat in available)
+                    error_msg += f"\n\nAvailable categories:\n" + "\n".join(f"- {cat}" for cat in available)
                     if len(self._category_id_cache) > 5:
                         error_msg += f"\n... and {len(self._category_id_cache) - 5} more"
                 raise ValueError(error_msg)
@@ -3137,7 +3137,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     def _auto_apply_category_to_matching(self, source_id, description, category_id, category_name):
         """Silently apply category to all uncategorized transactions with the exact same description.
 
-        This runs a single SQL UPDATE — no background threads, no similarity engine.
+        This runs a single SQL UPDATE -no background threads, no similarity engine.
         Only exact matches (case-insensitive, trimmed) are affected.
 
         Returns:
@@ -3243,7 +3243,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                             if applied_count > 0:
                                 # Show success toast
                                 self.show_toast(
-                                    message=f"✓ Category '{category_name}' applied to {applied_count} similar transaction(s)!",
+                                    message=f"OK: Category '{category_name}' applied to {applied_count} similar transaction(s)!",
                                     action_text="Review",
                                     action_callback=lambda cname=category_name, g=first_group: self._show_applied_transactions(
                                         g, cname),
@@ -3271,7 +3271,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
                 if applied_count > 0:
                     self.show_toast(
-                        message=f"✓ Category '{category_name}' applied to {applied_count} similar transaction(s)!",
+                        message=f"OK: Category '{category_name}' applied to {applied_count} similar transaction(s)!",
                         action_text="Undo",
                         action_callback=lambda: self._undo_category_application(group, transaction_id),
                         style="success",
@@ -3353,7 +3353,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             review_tree.pack(side="left", fill="both", expand=True)
             scrollbar.pack(side="right", fill="y")
 
-            # Populate rows — hoist format outside loop
+            # Populate rows -hoist format outside loop
             _disp_fmt = SettingsManager().get_date_format()
             for t in transactions:
                 tid = t.get('id', '')
@@ -3442,7 +3442,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             if undo_count > 0:
                 self.show_toast(
-                    message=f"↶ Undone: {undo_count} transaction(s) reset to uncategorized",
+                    message=f"Undone: {undo_count} transaction(s) reset to uncategorized",
                     style="info",
                     duration=5000
                 )
@@ -3465,7 +3465,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.item(self.editing_item, values=updated_values)
 
             # Provide user feedback
-            self.status_var.set(f"✓ Type updated to '{new_value}'")
+            self.status_var.set(f"OK: Type updated to '{new_value}'")
 
         except Exception as e:
             logger.error(f"Error updating transaction type: {e}")
@@ -3592,7 +3592,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         priority_spin = ttk.Spinbox(options_frame, from_=0, to=100, textvariable=priority_var, width=10)
         priority_spin.pack(side="right")
 
-        # Match field — description only
+        # Match field -description only
         match_field_var = tk.StringVar(value="description")
 
         # Buttons
@@ -4126,14 +4126,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if failed_count == 0:
                 self.status_var.set(f"Successfully deleted {deleted_count} transactions")
                 self.show_toast(
-                    message=f"🗑️ Successfully deleted {deleted_count} transaction{'s' if deleted_count != 1 else ''}",
+                    message=f"Successfully deleted {deleted_count} transaction{'s' if deleted_count != 1 else ''}",
                     style="success",
                     duration=4000
                 )
             else:
                 self.status_var.set(f"Deleted {deleted_count} transactions, {failed_count} failed")
                 self.show_toast(
-                    message=f"⚠️ Deleted {deleted_count} transaction{'s' if deleted_count != 1 else ''}, {failed_count} failed",
+                    message=f"Warning: Deleted {deleted_count} transaction{'s' if deleted_count != 1 else ''}, {failed_count} failed",
                     style="warning",
                     duration=5000,
                     add_to_panel=True
@@ -4146,7 +4146,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         except Exception as e:
             # === PHASE 4: Error toast for deletion failure ===
             self.show_toast(
-                message=f"❌ Failed to delete transactions: {str(e)[:80]}",
+                message=f"Error: Failed to delete transactions: {str(e)[:80]}",
                 style="danger",
                 duration=5000,
                 add_to_panel=True
@@ -5031,17 +5031,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 You are currently in the Transaction Management view.
 
 Here you can:
-• Add new transactions with Ctrl+N or the Add button
-• Edit transactions by double-clicking or using Ctrl+U
-• Delete transactions with Delete key or Ctrl+D
-• Search transactions with Ctrl+F
-• Filter by date, account, category, or type
+- Add new transactions with Ctrl+N or the Add button
+- Edit transactions by double-clicking or using Ctrl+U
+- Delete transactions with Delete key or Ctrl+D
+- Search transactions with Ctrl+F
+- Filter by date, account, category, or type
 
 Quick Tips:
-• Use the search panel to find specific transactions
-• Double-click on any transaction to edit it
-• Right-click for additional options
-• Use keyboard shortcuts for faster navigation
+- Use the search panel to find specific transactions
+- Double-click on any transaction to edit it
+- Right-click for additional options
+- Use keyboard shortcuts for faster navigation
             """,
             "shortcuts": [
                 "Ctrl+N: Add transaction",
@@ -5059,7 +5059,7 @@ Quick Tips:
 
         # === PHASE 4: Toast for refresh ===
         self.show_toast(
-            message="🔄 Data refreshed successfully",
+            message="Data refreshed successfully",
             style="info",
             duration=2000
         )

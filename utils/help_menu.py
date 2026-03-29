@@ -48,18 +48,18 @@ class HelpMenuManager:
         # Title
         title_label = ttk.Label(
             main_frame,
-            text="\U0001f4da Help & Support",
+            text="Help & Support",
             font=("Segoe UI", 16, "bold")
         )
         title_label.pack(anchor="w", pady=(0, 20))
 
         # Help options
         options = [
-            ("\U0001f3af Take Guided Tour", "Start interactive tour for new users", lambda: GuidedTour(dialog.master).start_tour()),
-            ("\u2328\ufe0f Keyboard Shortcuts", "View all keyboard shortcuts", HelpDialog.show_keyboard_shortcuts),
-            ("\U0001f4d6 Context Help", "Press F1 anywhere for context-sensitive help", None),
-            ("\U0001f4a1 Tooltips", "Hover over buttons and fields for quick help", None),
-            ("\u2139\ufe0f About Cashbook", "Application information and version", HelpMenuManager.show_about)
+            ("Take Guided Tour", "Start interactive tour for new users", lambda: GuidedTour(dialog.master).start_tour()),
+            ("Keyboard Shortcuts", "View all keyboard shortcuts", HelpDialog.show_keyboard_shortcuts),
+            ("Context Help", "Press F1 anywhere for context-sensitive help", None),
+            ("Tooltips", "Hover over buttons and fields for quick help", None),
+            ("About Cashbook", "Application information and version", HelpMenuManager.show_about)
         ]
 
         for title, description, command in options:

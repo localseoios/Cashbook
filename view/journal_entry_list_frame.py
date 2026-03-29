@@ -280,7 +280,7 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
 
                 # Also indicate if unbalanced
                 if not entry['is_balanced']:
-                    status_display += " ⚠"
+                    status_display += " Warning"
                     tag = "unbalanced"
 
                 row_tag = "evenrow" if i % 2 == 0 else "oddrow"
@@ -481,9 +481,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
             is_valid, message = self.journal_entry_model.validate_journal_entry(selected_entry['id'])
             
             if is_valid:
-                messagebox.showinfo("Validation Result", f"✓ {message}")
+                messagebox.showinfo("Validation Result", f"OK: {message}")
             else:
-                messagebox.showwarning("Validation Result", f"✗ {message}")
+                messagebox.showwarning("Validation Result", f"Error: {message}")
 
         except Exception as e:
             logger.exception("Failed to validate entry")
