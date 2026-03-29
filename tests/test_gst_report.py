@@ -1,0 +1,196 @@
+"""Regression tests for GSTReturnReport.
+
+Ensures the GST report generates without SQL errors, particularly after
+the fix that qualified column references with the `v.` alias to prevent
+ambiguous column errors in JOIN queries.
+"""
+
+import pytest
+
+from model.gst_report import GSTReturnReport
+from utils.db_utils import get_db_connection, ensure_gst_view
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _seed_metadata(cursor):
+    """Insert minimal company metadata."""
+    rows = [
+        ('company_name', 'Test Company'),
+        ('company_trd_no', 'GST-123456'),
+        ('company_address', '1 Test Street'),
+        ('gst_basis', 'Payments'),
+    ]
+    cursor.executemany(
+        "INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)", rows
+    )
+
+
+def _seed_account(cursor, account_id=1, name="Cheque Account"):
+    """Insert a single bank account."""
+    cursor.execute(
+        "INSERT OR REPLACE INTO accounts "
+        "(id, name, type, currency, opening_balance, current_balance, "
+        "created_date) "
+        "VALUES (?, ?, 'bank', 'NZD', 0.0, 0.0, '2025-01-01')",
+        (account_id, name),
+    )
+    return account_id
+
+
+def _seed_category(cursor, category_id=1, name="Sales",
+                   gst_percentage=15.0, cat_type="income"):
+    """Insert a category with a GST rate."""
+    cursor.execute(
+        "INSERT OR REPLACE INTO categories (id, name, type, gst_percentage) "
+        "VALUES (?, ?, ?, ?)",
+        (category_id, name, cat_type, gst_percentage),
+    )
+    return category_id
+
+
+def _seed_transaction(cursor, *, account_id, category_id, amount, date,
+                      description="Test transaction", trans_type="income"):
+    """Insert a single transaction."""
+    cursor.execute(
+        "INSERT INTO transactions "
+        "(account_id, category_id, amount, date, description, type) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (account_id, category_id, amount, date, description, trans_type),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+
+@pytest.mark.unit
+class TestGSTReturnReport:
+    """Regression suite for GSTReturnReport.generate()."""
+
+    def test_generate_with_transactions(self, company_db):
+        """Report generates without SQL errors when GST transactions exist."""
+        with get_db_connection(company_db, row_factory=True) as (conn, cursor):
+            _seed_metadata(cursor)
+            acct = _seed_account(cursor)
+            cat_sales = _seed_category(cursor, 1, "Sales", 15.0)
+            cat_expenses = _seed_category(cursor, 2, "Office Supplies", 15.0,
+                                         cat_type="expense")
+
+            _seed_transaction(cursor, account_id=acct, category_id=cat_sales,
+                              amount=1150.00, date="2025-09-05",
+                              description="Client payment", trans_type="income")
+            _seed_transaction(cursor, account_id=acct, category_id=cat_expenses,
+                              amount=230.00, date="2025-09-10",
+                              description="Stationery", trans_type="expense")
+
+            ensure_gst_view(conn, db_path=company_db)
+            conn.commit()
+
+        report = GSTReturnReport(
+            db_path=company_db,
+            date_from="2025-09-01",
+            date_to="2025-09-30",
+        )
+        results = report.generate()
+
+        assert "error" not in results, f"Report returned an error: {results.get('error')}"
+        assert results["details"], "Expected at least one detail row"
+        assert results["summary"] is not None
+
+        # Verify income transaction GST: 1150 * 15/115 = 150
+        income_rows = [d for d in results["detailed_report"]
+                       if d["income_gst"] > 0]
+        assert len(income_rows) == 1
+        assert abs(income_rows[0]["income_gst"] - 150.0) < 0.01
+
+    def test_generate_empty_state(self, company_db):
+        """Report generates cleanly when there are no transactions."""
+        with get_db_connection(company_db, row_factory=True) as (conn, cursor):
+            _seed_metadata(cursor)
+            ensure_gst_view(conn, db_path=company_db)
+            conn.commit()
+
+        report = GSTReturnReport(
+            db_path=company_db,
+            date_from="2025-09-01",
+            date_to="2025-09-30",
+        )
+        results = report.generate()
+
+        assert "error" not in results, f"Report returned an error: {results.get('error')}"
+        assert results["details"] == []
+        assert results["detailed_report"] == []
+
+    def test_date_range_filtering(self, company_db):
+        """Only transactions within the date range appear in the report."""
+        with get_db_connection(company_db, row_factory=True) as (conn, cursor):
+            _seed_metadata(cursor)
+            acct = _seed_account(cursor)
+            cat = _seed_category(cursor, 1, "Sales", 15.0)
+
+            # Inside range
+            _seed_transaction(cursor, account_id=acct, category_id=cat,
+                              amount=500.00, date="2025-09-15",
+                              description="In range")
+            # Before range
+            _seed_transaction(cursor, account_id=acct, category_id=cat,
+                              amount=300.00, date="2025-08-15",
+                              description="Before range")
+            # After range
+            _seed_transaction(cursor, account_id=acct, category_id=cat,
+                              amount=700.00, date="2025-10-15",
+                              description="After range")
+
+            ensure_gst_view(conn, db_path=company_db)
+            conn.commit()
+
+        report = GSTReturnReport(
+            db_path=company_db,
+            date_from="2025-09-01",
+            date_to="2025-09-30",
+        )
+        results = report.generate()
+
+        assert "error" not in results, f"Report returned an error: {results.get('error')}"
+        assert len(results["details"]) == 1
+        assert results["details"][0]["description"] == "In range"
+
+    def test_join_no_ambiguous_column_error(self, company_db):
+        """Regression: the JOIN between v_transaction_gst and categories
+        must not raise an ambiguous column error.  The fix qualifies all
+        column references with the ``v.`` alias."""
+        with get_db_connection(company_db, row_factory=True) as (conn, cursor):
+            _seed_metadata(cursor)
+            acct = _seed_account(cursor)
+            cat_gst = _seed_category(cursor, 1, "Consulting", 15.0)
+            cat_zero = _seed_category(cursor, 2, "Exports", 0.0)
+
+            _seed_transaction(cursor, account_id=acct, category_id=cat_gst,
+                              amount=460.00, date="2025-09-20",
+                              description="Consulting fee", trans_type="income")
+            _seed_transaction(cursor, account_id=acct, category_id=cat_zero,
+                              amount=200.00, date="2025-09-21",
+                              description="Export sale", trans_type="income")
+
+            ensure_gst_view(conn, db_path=company_db)
+            conn.commit()
+
+        report = GSTReturnReport(
+            db_path=company_db,
+            date_from="2025-09-01",
+            date_to="2025-09-30",
+        )
+        # This would previously raise OperationalError: ambiguous column name
+        results = report.generate()
+
+        assert "error" not in results, f"Report returned an error: {results.get('error')}"
+        assert len(results["details"]) == 2
+
+        # Zero-rated row should have zero GST and appear in zero_rated total
+        zero_rows = [d for d in results["detailed_report"]
+                     if d["zero_rated"] > 0]
+        assert len(zero_rows) == 1
+        assert abs(zero_rows[0]["zero_rated"] - 200.0) < 0.01
