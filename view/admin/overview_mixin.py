@@ -81,21 +81,50 @@ class OverviewMixin:
         self.create_metric_card(cards_frame, "Companies", str(company_count),
                                 "Company databases", PRIMARY, 0, 2)
 
-        # Storage Card
-        storage_info = self.get_storage_info()
-        self.create_metric_card(cards_frame, "Storage", storage_info,
-                                "Available disk space", SECONDARY, 0, 3)
+        # Backup Age Card
+        backup_age = self._get_backup_age_text()
+        backup_style = SUCCESS if "day" not in backup_age or backup_age.startswith("Today") else WARNING
+        if "Never" in backup_age or "30+" in backup_age:
+            backup_style = DANGER
+        self.create_metric_card(cards_frame, "Last Backup", backup_age,
+                                "System backup status", backup_style, 0, 3)
+
+    def _get_backup_age_text(self):
+        """Get human-readable backup age for the dashboard card."""
+        try:
+            import glob as _glob
+            backup_dir = self.get_backup_directory() if hasattr(self, 'get_backup_directory') else os.path.join(os.getcwd(), "backups")
+            if not os.path.exists(backup_dir):
+                return "Never"
+            zips = sorted(
+                _glob.glob(os.path.join(backup_dir, "cashbook_backup_*.zip")),
+                key=os.path.getmtime, reverse=True,
+            )
+            if not zips:
+                return "Never"
+            mod_time = datetime.fromtimestamp(os.path.getmtime(zips[0]))
+            days = (datetime.now() - mod_time).days
+            if days == 0:
+                return "Today"
+            elif days == 1:
+                return "1 day ago"
+            elif days <= 30:
+                return f"{days} days ago"
+            else:
+                return "30+ days ago"
+        except Exception:
+            return "Unknown"
 
     def create_metric_card(self, parent, title, value, subtitle, style, row, col):
-        """Create a metric display card"""
+        """Create a metric display card with visual hierarchy."""
         card = ttk.Labelframe(parent, text=title, padding=15, bootstyle=style)
-        card.grid(row=row, column=col, padx=8, pady=5, sticky="ew")
+        card.grid(row=row, column=col, padx=8, pady=5, sticky="nsew")
 
-        # Value display
+        # Value display — large bold text
         value_label = ttk.Label(card, text=value, font=("TkDefaultFont", 18, "bold"))
         value_label.pack()
 
-        # Subtitle
+        # Subtitle — smaller muted text
         subtitle_label = ttk.Label(card, text=subtitle, font=("TkDefaultFont", 9),
                                    bootstyle="secondary")
         subtitle_label.pack(pady=(3, 0))
