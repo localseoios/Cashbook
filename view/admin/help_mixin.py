@@ -109,36 +109,68 @@ class HelpMixin:
         add_tooltip(faq_btn, "Frequently asked questions")
 
     def create_support_resources(self):
-        """Create support resources section"""
-        support_frame = ttk.Labelframe(self.content_frame, text="Support Resources",
+        """Create support resources section with bug reporting form."""
+        support_frame = ttk.Labelframe(self.content_frame, text="Report Bug / Request Feature",
                                        padding=15)
         support_frame.pack(fill="x", pady=(0, 20))
 
-        # Support options
-        support_grid = ttk.Frame(support_frame)
-        support_grid.pack(fill="x")
+        # Type selector
+        type_frame = ttk.Frame(support_frame)
+        type_frame.pack(fill="x", pady=(0, 10))
 
-        # Contact support button
-        contact_btn = ttk.Button(support_grid, text="Contact Support",
-                                 command=self.contact_support,
-                                 bootstyle="success-outline", width=18)
-        contact_btn.pack(side="left", padx=(0, 10))
+        ttk.Label(type_frame, text="Type:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 10))
+        self._report_type_var = tk.StringVar(value="Bug Report")
+        for label in ("Bug Report", "Feature Request"):
+            ttk.Radiobutton(type_frame, text=label, variable=self._report_type_var,
+                            value=label).pack(side="left", padx=(0, 15))
 
-        # Report bug button
-        bug_btn = ttk.Button(support_grid, text="Report Bug",
-                             command=self.report_bug,
-                             bootstyle="warning-outline", width=15)
-        bug_btn.pack(side="left", padx=(0, 10))
+        # Title
+        ttk.Label(support_frame, text="Title:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
+        self._report_title_var = tk.StringVar()
+        ttk.Entry(support_frame, textvariable=self._report_title_var, width=70).pack(fill="x", pady=(2, 8))
 
-        # Feature request button
-        feature_btn = ttk.Button(support_grid, text="Request Feature",
-                                 command=self.request_feature,
-                                 bootstyle="info-outline", width=18)
-        feature_btn.pack(side="left")
+        # Description
+        ttk.Label(support_frame, text="Description:", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
+        self._report_desc_text = scrolledtext.ScrolledText(support_frame, wrap=tk.WORD,
+                                                            font=("TkDefaultFont", 10),
+                                                            height=5, width=70)
+        self._report_desc_text.pack(fill="x", pady=(2, 8))
 
-        add_tooltip(contact_btn, "Get help from our support team")
-        add_tooltip(bug_btn, "Report a bug or issue")
-        add_tooltip(feature_btn, "Suggest a new feature")
+        # Steps to reproduce (for bugs)
+        ttk.Label(support_frame, text="Steps to Reproduce (optional):",
+                  font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
+        self._report_steps_text = scrolledtext.ScrolledText(support_frame, wrap=tk.WORD,
+                                                             font=("TkDefaultFont", 10),
+                                                             height=3, width=70)
+        self._report_steps_text.pack(fill="x", pady=(2, 8))
+
+        # System info (auto-filled, read-only)
+        sys_info = self._get_system_info_string()
+        ttk.Label(support_frame, text="System Info (auto-filled):",
+                  font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
+        self._report_sysinfo_text = scrolledtext.ScrolledText(support_frame, wrap=tk.WORD,
+                                                               font=("TkDefaultFont", 9),
+                                                               height=3, width=70)
+        self._report_sysinfo_text.pack(fill="x", pady=(2, 8))
+        self._report_sysinfo_text.insert("1.0", sys_info)
+        self._report_sysinfo_text.configure(state="disabled")
+
+        # Action buttons
+        btn_frame = ttk.Frame(support_frame)
+        btn_frame.pack(fill="x", pady=(5, 0))
+
+        submit_btn = ttk.Button(btn_frame, text="Submit (opens GitHub)",
+                                command=self._submit_report,
+                                bootstyle="success", width=25)
+        submit_btn.pack(side="left", padx=(0, 10))
+
+        repo_btn = ttk.Button(btn_frame, text="View Project on GitHub",
+                               command=self._open_repo_url,
+                               bootstyle="info-outline", width=22)
+        repo_btn.pack(side="left")
+
+        add_tooltip(submit_btn, "Opens a pre-filled GitHub Issue in your browser")
+        add_tooltip(repo_btn, "Open the project repository in your browser")
 
     def create_system_info(self):
         """Create system information section"""
@@ -292,17 +324,88 @@ class HelpMixin:
         """Open FAQ"""
         messagebox.showinfo("FAQ", "FAQ is not yet available.\nCheck the Docs folder for documentation.")
 
+    # GitHub repository URL for issue reporting
+    _GITHUB_REPO_URL = "https://github.com/AkashKarna662/Cashbook"
+
+    def _get_system_info_string(self):
+        """Build system info string for bug reports."""
+        import platform
+        try:
+            from version_info import VersionInfo
+            app_ver = VersionInfo.get_version_string()
+        except Exception:
+            app_ver = "unknown"
+        return (
+            f"App Version: {app_ver}\n"
+            f"OS: {platform.system()} {platform.release()} ({platform.machine()})\n"
+            f"Python: {sys.version.split()[0]}"
+        )
+
+    def _submit_report(self):
+        """Build a pre-filled GitHub Issue URL and open in browser."""
+        import urllib.parse
+        import webbrowser
+
+        title = self._report_title_var.get().strip()
+        if not title:
+            messagebox.showwarning("Missing Title", "Please enter a title for your report.")
+            return
+
+        report_type = self._report_type_var.get()
+        description = self._report_desc_text.get("1.0", "end-1c").strip()
+        steps = self._report_steps_text.get("1.0", "end-1c").strip()
+        sys_info = self._get_system_info_string()
+
+        # Build issue body
+        body_parts = []
+        if report_type == "Bug Report":
+            body_parts.append("## Bug Report\n")
+        else:
+            body_parts.append("## Feature Request\n")
+
+        if description:
+            body_parts.append(f"### Description\n{description}\n")
+        if steps:
+            body_parts.append(f"### Steps to Reproduce\n{steps}\n")
+        body_parts.append(f"### System Information\n```\n{sys_info}\n```")
+
+        body = "\n".join(body_parts)
+
+        # Build GitHub new issue URL
+        labels = "bug" if report_type == "Bug Report" else "enhancement"
+        params = urllib.parse.urlencode({
+            "title": title,
+            "body": body,
+            "labels": labels,
+        })
+        url = f"{self._GITHUB_REPO_URL}/issues/new?{params}"
+
+        try:
+            webbrowser.open(url)
+        except Exception as e:
+            messagebox.showerror("Error", f"Could not open browser:\n{e}")
+
+    def _open_repo_url(self):
+        """Open the GitHub repository URL."""
+        import webbrowser
+        try:
+            webbrowser.open(self._GITHUB_REPO_URL)
+        except Exception as e:
+            messagebox.showerror("Error", f"Could not open browser:\n{e}")
+
     def contact_support(self):
-        """Contact support"""
-        messagebox.showinfo("Contact Support", "For support, please email the system administrator\nor check the project documentation.")
+        """Open project repository."""
+        self._open_repo_url()
 
     def report_bug(self):
-        """Report a bug"""
-        messagebox.showinfo("Report Bug", "To report a bug, please contact the system administrator\nwith steps to reproduce the issue.")
+        """Focus the bug report form."""
+        self._report_type_var.set("Bug Report")
+        self._report_title_var.set("")
 
     def request_feature(self):
-        """Request a feature"""
-        messagebox.showinfo("Feature Request", "To request a feature, please contact the system administrator\nwith your suggestion.")
+        """Focus the feature request form."""
+        self._report_type_var.set("Feature Request")
+        self._report_title_var.set("")
 
     def export_system_logs(self):
         """Export system logs to a file"""
