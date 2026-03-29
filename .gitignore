@@ -24,8 +24,10 @@ user_tour_completed.txt
 # Note: only ignore root-level .db files that are runtime data
 # Specific company .db files are created by users
 
-# Test databases
+# Test databases and artifacts
 tests/*.db
+tests/*.db-wal
+tests/*.db-shm
 
 # Credentials and secrets
 cloud_settings.json

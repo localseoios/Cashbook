@@ -19,6 +19,38 @@ from model.database import Database
 
 
 # ---------------------------------------------------------------------------
+# Session-scoped artifact cleanup
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True, scope="session")
+def cleanup_db_artifacts():
+    """Clean up .db-wal and .db-shm artifacts after test session."""
+    yield
+    # Post-session cleanup: remove WAL/SHM files from project root and tests/
+    for search_dir in [os.path.dirname(__file__), os.path.join(os.path.dirname(__file__), "..")]:
+        if not os.path.isdir(search_dir):
+            continue
+        for f in os.listdir(search_dir):
+            if f.endswith(("-wal", "-shm")) and ".db" in f:
+                path = os.path.join(search_dir, f)
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+
+
+# ---------------------------------------------------------------------------
+# Pytest markers registration
+# ---------------------------------------------------------------------------
+
+def pytest_configure(config):
+    """Register custom markers."""
+    config.addinivalue_line("markers", "unit: Unit tests (fast, no external dependencies)")
+    config.addinivalue_line("markers", "integration: Integration tests (may use real DB)")
+    config.addinivalue_line("markers", "ui: UI tests requiring tkinter root window")
+
+
+# ---------------------------------------------------------------------------
 # Database fixtures
 # ---------------------------------------------------------------------------
 
