@@ -2693,25 +2693,15 @@ class CompanyManagementMixin:
         edit_btn.pack(side="left", padx=(0, 5))
         add_tooltip(edit_btn, "Edit Company")
 
-        # Backup button with icon
-        backup_btn = ttk.Button(icon_btn_frame, image=backup_icon if backup_icon else None,
-                                text="" if backup_icon else "Save",
-                                command=lambda: self.backup_company_by_name(company_name),
-                                bootstyle="warning-outline", width=3)
-        if backup_icon:
-            backup_btn.image = backup_icon
-        backup_btn.pack(side="left", padx=(0, 5))
-        add_tooltip(backup_btn, "Backup Company")
-
-        # Export button with icon
+        # Export button with icon — portable .cbx export
         export_btn = ttk.Button(icon_btn_frame, image=export_icon if export_icon else None,
                                 text="" if export_icon else "Export",
-                                command=lambda: self.export_database_for_debugging(company_name),
+                                command=lambda: self.export_company_by_name(company_name),
                                 bootstyle="secondary-outline", width=3)
         if export_icon:
             export_btn.image = export_icon
         export_btn.pack(side="left", padx=(0, 5))
-        add_tooltip(export_btn, "Export Database")
+        add_tooltip(export_btn, "Export Company (.cbx)")
 
         # Delete button with icon
         delete_btn = ttk.Button(icon_btn_frame, image=delete_icon if delete_icon else None,
@@ -3107,7 +3097,7 @@ class CompanyManagementMixin:
         context_menu.add_command(label="Edit Company", command=lambda: self.edit_company_by_name(company_name))
         context_menu.add_command(label="Delete Company", command=lambda: self.delete_company_by_name(company_name))
         context_menu.add_separator()
-        context_menu.add_command(label="Backup Company", command=lambda: self.backup_company_by_name(company_name))
+        context_menu.add_command(label="Export Company (.cbx)", command=lambda: self.export_company_by_name(company_name))
 
         # Clamp to screen bounds
         x, y = event.x_root, event.y_root
@@ -3414,9 +3404,7 @@ class CompanyManagementMixin:
         context_menu.add_command(label="Edit Company", command=self.edit_selected_company)
         context_menu.add_command(label="Delete Company", command=self.delete_selected_company)
         context_menu.add_separator()
-        context_menu.add_command(label="Backup Company", command=self.backup_selected_company)
-        context_menu.add_command(label="Export Company Data", command=self.export_selected_company)
-        context_menu.add_command(label="Export Database", command=self.export_database_selected_company)
+        context_menu.add_command(label="Export Company (.cbx)", command=self.export_selected_company)
 
         # Clamp to screen bounds
         x, y = event.x_root, event.y_root
@@ -3553,17 +3541,8 @@ class CompanyManagementMixin:
         dialog = CompanyBackupDialog(self, company_name)
         dialog.show()
 
-    def export_selected_company(self):
-        """Export selected company data as a portable .cbx file"""
-        selection = self.company_tree.selection()
-        if not selection:
-            messagebox.showwarning("No Selection", "Please select a company to export.")
-            return
-
-        item = self.company_tree.item(selection[0])
-        company_name = item['values'][0]
-
-        # Find the company database file
+    def export_company_by_name(self, company_name):
+        """Export a company by name as a portable .cbx file."""
         import re
         safe_name = re.sub(r'[^a-z0-9_]', '', company_name.lower().replace(' ', '_'))
         db_filename = f"{safe_name}.db"
@@ -3572,7 +3551,6 @@ class CompanyManagementMixin:
             messagebox.showerror("Error", f"Company database file not found: {db_filename}")
             return
 
-        # Ask user where to save
         export_path = filedialog.asksaveasfilename(
             title=f"Export {company_name}",
             defaultextension=".cbx",
@@ -3601,4 +3579,15 @@ class CompanyManagementMixin:
         except Exception as e:
             logger.exception("Failed to export company")
             messagebox.showerror("Export Failed", f"Could not export company:\n{e}")
+
+    def export_selected_company(self):
+        """Export selected company data as a portable .cbx file (treeview selection)."""
+        selection = self.company_tree.selection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a company to export.")
+            return
+
+        item = self.company_tree.item(selection[0])
+        company_name = item['values'][0]
+        self.export_company_by_name(company_name)
 
