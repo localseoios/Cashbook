@@ -79,7 +79,7 @@ class ClientFrame(ttk.Frame):
         sort_frame = ttk.Frame(action_frame)
         sort_frame.pack(side="right")
 
-        ttk.Label(sort_frame, text="Sort by:", font=("TkDefaultFont", 10)).pack(side="left", padx=(0, 5))
+        ttk.Label(sort_frame, text="Sort by:", font=("TkDefaultFont", 11)).pack(side="left", padx=(0, 5))
 
         self.sort_var = tk.StringVar(value="Last Used")
         sort_combo = ttk.Combobox(sort_frame, textvariable=self.sort_var,
@@ -277,7 +277,7 @@ class ClientFrame(ttk.Frame):
     def create_empty_state(self):
         """Create empty state when no companies exist"""
         empty_frame = ttk.Frame(self.scrollable_frame)
-        empty_frame.pack(fill="x", pady=50)
+        empty_frame.pack(fill="both", expand=True, pady=50)
 
         # Empty state icon (using text as icon)
         icon_label = ttk.Label(empty_frame, text="", font=("TkDefaultFont", 48))
@@ -300,7 +300,10 @@ class ClientFrame(ttk.Frame):
     def create_no_access_state(self):
         """Show message when user has no company assignments."""
         frame = ttk.Frame(self.scrollable_frame)
-        frame.pack(fill="x", pady=50)
+        frame.pack(fill="both", expand=True, pady=50)
+
+        # Icon for visual consistency with create_empty_state
+        ttk.Label(frame, text="", font=("TkDefaultFont", 48)).pack()
 
         ttk.Label(frame, text="No Companies Assigned",
                   font=("TkDefaultFont", 16, "bold")).pack(pady=(10, 5))

@@ -817,7 +817,7 @@ class SettingsMixin:
 
         # Auto-save settings
         auto_save_frame = ttk.Frame(settings_grid)
-        auto_save_frame.pack(fill="x", pady=5)
+        auto_save_frame.pack(fill="x", pady=2)
 
         ttk.Label(auto_save_frame, text="Auto-save interval:").pack(side="left")
 
@@ -828,7 +828,7 @@ class SettingsMixin:
 
         # Backup retention
         retention_frame = ttk.Frame(settings_grid)
-        retention_frame.pack(fill="x", pady=5)
+        retention_frame.pack(fill="x", pady=2)
 
         ttk.Label(retention_frame, text="Backup retention:").pack(side="left")
 
@@ -1029,7 +1029,7 @@ class SettingsMixin:
 
         # Session timeout
         timeout_frame = ttk.Frame(security_grid)
-        timeout_frame.pack(fill="x", pady=5)
+        timeout_frame.pack(fill="x", pady=2)
 
         ttk.Label(timeout_frame, text="Session timeout:").pack(side="left")
 
@@ -1040,7 +1040,7 @@ class SettingsMixin:
 
         # Password requirements
         password_frame = ttk.Frame(security_grid)
-        password_frame.pack(fill="x", pady=5)
+        password_frame.pack(fill="x", pady=2)
 
         ttk.Label(password_frame, text="Password complexity:").pack(side="left")
 
@@ -1051,14 +1051,14 @@ class SettingsMixin:
 
         # Strong password requirement
         strong_password_frame = ttk.Frame(security_grid)
-        strong_password_frame.pack(fill="x", pady=5)
+        strong_password_frame.pack(fill="x", pady=2)
 
         ttk.Checkbutton(strong_password_frame, text="Require strong passwords",
                         variable=self.require_strong_passwords).pack(anchor="w")
 
         # Two-factor authentication
         ttk.Checkbutton(security_grid, text="Enable two-factor authentication (coming soon)",
-                        variable=self.enable_2fa, state="disabled").pack(anchor="w", pady=5)
+                        variable=self.enable_2fa, state="disabled").pack(anchor="w", pady=2)
 
     def create_backup_settings_content(self, parent):
         """Create backup settings content"""
