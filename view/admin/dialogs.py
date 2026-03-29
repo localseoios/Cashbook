@@ -1017,22 +1017,28 @@ class UserEditDialog:
 
     def show(self):
         """Show the user edit dialog"""
-        self.dialog = create_modal_dialog(self.parent, "Edit User", 550, 520)
+        self.dialog = create_modal_dialog(self.parent, "Edit User", 550, 650)
         self.load_user_data()
         self.create_form()
         self.dialog.wait_window()
 
     def load_user_data(self):
-        """Load current user data"""
+        """Load current user data including company assignments"""
+        self.user_id = None
+        self.company_assignments = []
         try:
             with get_db_connection(self.db.users_db) as (conn, cursor):
-                cursor.execute("SELECT password, role FROM users WHERE username = ?", (self.username,))
+                cursor.execute("SELECT id, password, role FROM users WHERE username = ?", (self.username,))
                 result = cursor.fetchone()
 
                 if result:
-                    self.current_password, self.current_role = result
+                    self.user_id, self.current_password, self.current_role = result
                 else:
                     self.current_password, self.current_role = "", "user"
+            # Load company assignments
+            if self.user_id:
+                from model.user import User
+                self.company_assignments = User.get_user_companies(self.db.users_db, self.user_id)
         except Exception:
             self.current_password, self.current_role = "", "user"
 
@@ -1084,6 +1090,46 @@ class UserEditDialog:
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
                                   values=["user", "admin"], state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
+
+        # Company Assignments section
+        if self.user_id and self.current_role != "admin":
+            assign_frame = ttk.LabelFrame(main_frame, text="Company Assignments", padding=10)
+            assign_frame.pack(fill="both", expand=True, pady=(0, 10))
+
+            # Treeview for assignments
+            tree_frame = ttk.Frame(assign_frame)
+            tree_frame.pack(fill="both", expand=True)
+
+            self.assign_tree = ttk.Treeview(tree_frame, columns=("company", "permission"),
+                                             show="headings", height=4)
+            self.assign_tree.heading("company", text="Company")
+            self.assign_tree.heading("permission", text="Permission")
+            self.assign_tree.column("company", width=250)
+            self.assign_tree.column("permission", width=100)
+            self.assign_tree.pack(side="left", fill="both", expand=True)
+
+            assign_scroll = ttk.Scrollbar(tree_frame, orient="vertical",
+                                           command=self.assign_tree.yview)
+            assign_scroll.pack(side="right", fill="y")
+            self.assign_tree.configure(yscrollcommand=assign_scroll.set)
+
+            # Populate assignments
+            for assignment in self.company_assignments:
+                self.assign_tree.insert("", "end", values=(
+                    assignment.get('company_name', f"Company #{assignment['company_id']}"),
+                    assignment['permission'].title()
+                ))
+
+            # Assignment buttons
+            assign_btn_frame = ttk.Frame(assign_frame)
+            assign_btn_frame.pack(fill="x", pady=(8, 0))
+
+            ttk.Button(assign_btn_frame, text="Assign Company",
+                       command=self._assign_company, bootstyle="info-outline",
+                       width=16).pack(side="left", padx=(0, 5))
+            ttk.Button(assign_btn_frame, text="Remove",
+                       command=self._remove_assignment, bootstyle="danger-outline",
+                       width=10).pack(side="left")
 
         # Buttons section with better visibility - always at bottom
         button_section = ttk.Frame(main_frame)
@@ -1146,10 +1192,134 @@ class UserEditDialog:
         entry.configure(show="" if self._pw_visible else "*")
         btn.configure(text="Hide" if self._pw_visible else "Show")
 
+    def _assign_company(self):
+        """Open company assignment dialog"""
+        dialog = CompanyAssignmentDialog(self.dialog, self.db, self.user_id)
+        dialog.show()
+        if dialog.result:
+            company_name, permission = dialog.result
+            # Add to treeview
+            if hasattr(self, 'assign_tree'):
+                self.assign_tree.insert("", "end", values=(company_name, permission.title()))
+
+    def _remove_assignment(self):
+        """Remove selected company assignment"""
+        if not hasattr(self, 'assign_tree'):
+            return
+        selected = self.assign_tree.selection()
+        if not selected:
+            messagebox.showwarning("No Selection", "Please select a company assignment to remove.")
+            return
+        item = self.assign_tree.item(selected[0])
+        company_name = item['values'][0]
+        if messagebox.askyesno("Confirm", f"Remove access to '{company_name}' for this user?"):
+            try:
+                from model.user import User
+                from model.company_registry import CompanyRegistry
+                registry = CompanyRegistry(self.db.users_db)
+                company = registry.get_company_by_name(company_name)
+                if company:
+                    User.remove_company(self.db.users_db, self.user_id, company['id'])
+                self.assign_tree.delete(selected[0])
+            except Exception as e:
+                logger.exception("Failed to remove company assignment")
+                messagebox.showerror("Error", "Could not remove assignment.")
+
     def cancel(self):
         """Cancel dialog"""
         self.result = None
         self.dialog.destroy()
+
+
+class CompanyAssignmentDialog:
+    """Dialog for assigning a company to a user with permission selection"""
+
+    def __init__(self, parent, db, user_id):
+        self.parent = parent
+        self.db = db
+        self.user_id = user_id
+        self.result = None
+
+    def show(self):
+        """Show the company assignment dialog"""
+        self.dialog = create_modal_dialog(self.parent, "Assign Company", 450, 300)
+        self._create_form()
+        self.dialog.wait_window()
+
+    def _create_form(self):
+        """Create assignment form"""
+        main_frame = ttk.Frame(self.dialog, padding=25)
+        main_frame.pack(fill="both", expand=True)
+
+        ttk.Label(main_frame, text="Assign Company Access",
+                  font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(0, 15))
+
+        # Company selection
+        ttk.Label(main_frame, text="Company:").pack(anchor="w")
+        self.company_var = tk.StringVar()
+        company_names = self._get_available_companies()
+        company_combo = ttk.Combobox(main_frame, textvariable=self.company_var,
+                                      values=company_names, state="readonly")
+        company_combo.pack(fill="x", pady=(5, 15))
+
+        # Permission level
+        ttk.Label(main_frame, text="Permission Level:").pack(anchor="w")
+        self.permission_var = tk.StringVar(value="viewer")
+        perm_frame = ttk.Frame(main_frame)
+        perm_frame.pack(fill="x", pady=(5, 20))
+
+        for perm, desc in [("owner", "Owner - Full control"),
+                           ("editor", "Editor - Can modify data"),
+                           ("viewer", "Viewer - Read only")]:
+            ttk.Radiobutton(perm_frame, text=desc, variable=self.permission_var,
+                            value=perm).pack(anchor="w", pady=2)
+
+        # Buttons
+        btn_frame = ttk.Frame(main_frame)
+        btn_frame.pack(fill="x")
+
+        ttk.Button(btn_frame, text="Cancel", command=self.dialog.destroy,
+                   bootstyle="secondary", width=10).pack(side="right", padx=(10, 0))
+        ttk.Button(btn_frame, text="Assign", command=self._assign,
+                   bootstyle="success", width=10).pack(side="right")
+
+    def _get_available_companies(self):
+        """Get list of companies not yet assigned to this user"""
+        try:
+            from model.company_registry import CompanyRegistry
+            from model.user import User
+            registry = CompanyRegistry(self.db.users_db)
+            all_companies = registry.get_all_companies()
+            assigned = User.get_user_companies(self.db.users_db, self.user_id)
+            assigned_ids = {a['company_id'] for a in assigned}
+            return [c['name'] for c in all_companies if c['id'] not in assigned_ids]
+        except Exception:
+            return []
+
+    def _assign(self):
+        """Assign company to user"""
+        company_name = self.company_var.get()
+        permission = self.permission_var.get()
+
+        if not company_name:
+            messagebox.showwarning("No Selection", "Please select a company.")
+            return
+
+        try:
+            from model.company_registry import CompanyRegistry
+            from model.user import User
+            registry = CompanyRegistry(self.db.users_db)
+            company = registry.get_company_by_name(company_name)
+            if company:
+                User.assign_company(self.db.users_db, self.user_id,
+                                    company['id'], permission=permission)
+                self.result = (company_name, permission)
+                self.dialog.destroy()
+            else:
+                messagebox.showerror("Error", "Company not found.")
+        except Exception as e:
+            logger.exception("Failed to assign company")
+            messagebox.showerror("Error", "Could not assign company.")
 
 
 class UserRoleDialog:

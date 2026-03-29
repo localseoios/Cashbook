@@ -2524,11 +2524,12 @@ class CompanyManagementMixin:
             messagebox.showerror("Error", "Could not filter companies. Please try again.")
 
     def create_company_card(self, company_name, created_date, db_size, tx_count, row, col,
-                           company_status=None):
+                           company_status=None, last_accessed=None):
         """Create a company card widget.
-        
+
         company_status: optional tuple (status_text: str, color: str).
         If None, defaults to ("Active", "#006400").
+        last_accessed: optional string for last accessed date display.
         """
         # Get company currency
         company_currency = self.get_company_currency(company_name)
@@ -2659,8 +2660,9 @@ class CompanyManagementMixin:
         access_frame = ttk.Frame(stats_grid, style=inner_style)
         access_frame.grid(row=0, column=3, sticky="w")
 
+        last_text = last_accessed if last_accessed else "Unknown"
         ttk.Label(access_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
-        ttk.Label(access_frame, text="Last: Recent",
+        ttk.Label(access_frame, text=f"Last: {last_text}",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Action buttons - clean layout with main button + icon buttons
@@ -2936,9 +2938,21 @@ class CompanyManagementMixin:
 
             _company_status = ("Active", "#006400") if _db_accessible else ("DB Error", "#8b0000")
 
+            # Get last accessed date from company metadata
+            _last_accessed_text = "Unknown"
+            try:
+                with get_db_connection(db_file) as (_meta_conn, _meta_cursor):
+                    _meta_cursor.execute("SELECT value FROM metadata WHERE key='last_accessed'")
+                    _meta_row = _meta_cursor.fetchone()
+                    if _meta_row:
+                        _last_accessed_text = self.format_last_accessed(_meta_row[0])
+            except Exception:
+                pass
+
             self.create_company_card(company['name'], created_date,
                                      db_size, tx_count, row, col,
-                                     company_status=_company_status)
+                                     company_status=_company_status,
+                                     last_accessed=_last_accessed_text)
             return True  # Card created successfully
 
         except Exception as e:
