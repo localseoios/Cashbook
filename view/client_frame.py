@@ -14,10 +14,13 @@ from utils.db_utils import get_db_connection
 class ClientFrame(ttk.Frame):
     """Client dashboard as a frame instead of a standalone window"""
 
-    def __init__(self, parent, username, logout_callback, create_company_callback, open_company_callback):
+    def __init__(self, parent, username, logout_callback, create_company_callback,
+                 open_company_callback, user_id=None, users_db=None):
         super().__init__(parent)
         self.parent = parent
         self.username = username
+        self.user_id = user_id
+        self.users_db = users_db
         self.logout_callback = logout_callback
         self.create_company_callback = create_company_callback
         self.open_company_callback = open_company_callback
@@ -116,16 +119,28 @@ class ClientFrame(ttk.Frame):
         self.canvas.yview_scroll(int(-1*(event.delta/120)), "units")
 
     def load_companies(self):
-        """Load companies as modern cards with last-used sorting"""
+        """Load companies as modern cards with last-used sorting.
+
+        If the user has company assignments in user_companies, only show
+        those companies.  If no assignments exist (legacy behaviour),
+        fall back to showing all company .db files.
+        """
         # Clear existing cards
         for widget in self.scrollable_frame.winfo_children():
             widget.destroy()
 
+        # Try permission-based filtering first
+        allowed_db_files = self._get_allowed_db_files()
+
         # Get all company databases with metadata
         companies_data = []
-        # Exclude system databases and test files
         excluded_files = ['users.db', 'settings.db', 'qif_patterns.db']
-        db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
+        if allowed_db_files is not None:
+            # Permission-filtered: only show assigned companies
+            db_files = [f for f in allowed_db_files if os.path.exists(f)]
+        else:
+            # Legacy fallback: show all company .db files
+            db_files = [f for f in os.listdir() if f.endswith('.db') and f not in excluded_files and not f.startswith('test_')]
 
         for db_file in db_files:
             try:
@@ -224,9 +239,40 @@ class ClientFrame(ttk.Frame):
 
         # Create cards for each company
         if not companies_data:
-            self.create_empty_state()
+            # Check if this is a permissions issue vs genuinely no companies
+            if allowed_db_files is not None and len(allowed_db_files) == 0:
+                self.create_no_access_state()
+            else:
+                self.create_empty_state()
         else:
             self.create_company_cards(companies_data)
+
+    def _get_allowed_db_files(self):
+        """Return list of .db filenames this user is allowed to access.
+
+        Returns None if no user_companies rows exist (legacy fallback).
+        Returns empty list if user has zero assignments.
+        """
+        if not self.user_id or not self.users_db:
+            return None
+        try:
+            from model.company_registry import CompanyRegistry
+            registry = CompanyRegistry(self.users_db)
+            assigned = registry.get_companies_for_user(self.user_id)
+            if not assigned:
+                # Check if user_companies table has ANY rows for this user
+                # If table is empty across the board, treat as legacy
+                from utils.db_utils import get_db_connection
+                with get_db_connection(self.users_db) as (conn, cursor):
+                    cursor.execute("SELECT COUNT(*) FROM user_companies")
+                    total = cursor.fetchone()[0]
+                if total == 0:
+                    return None  # Legacy: no assignments configured yet
+                return []  # User explicitly has no assignments
+            return [c['db_filename'] for c in assigned]
+        except Exception as e:
+            logger.error(f"Error checking user company permissions: {e}")
+            return None  # Fallback to legacy on error
 
     def create_empty_state(self):
         """Create empty state when no companies exist"""
@@ -250,6 +296,18 @@ class ClientFrame(ttk.Frame):
         create_btn = ttk.Button(empty_frame, text="+ Create Your First Company",
                               command=self.create_company, bootstyle=SUCCESS)
         create_btn.pack(pady=20)
+
+    def create_no_access_state(self):
+        """Show message when user has no company assignments."""
+        frame = ttk.Frame(self.scrollable_frame)
+        frame.pack(fill="x", pady=50)
+
+        ttk.Label(frame, text="No Companies Assigned",
+                  font=("TkDefaultFont", 16, "bold")).pack(pady=(10, 5))
+        ttk.Label(frame,
+                  text="You don't have access to any companies yet.\nPlease contact your administrator.",
+                  font=("TkDefaultFont", 11), foreground="gray",
+                  justify="center").pack()
 
     def create_company_cards(self, companies_data):
         """Create modern cards for companies"""

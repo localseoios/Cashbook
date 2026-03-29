@@ -95,6 +95,7 @@ class CashbookApp:
         self.db = Database()
         self.current_user = None
         self.current_role = None
+        self.current_user_id = None
         self.current_company = None
         self.transaction_manager = None
 
@@ -225,11 +226,12 @@ class CashbookApp:
         self.login_frame.focus_username()
 
     def authenticate_user(self, username, password):
-        role = self.db.authenticate_user(username, password)
+        role, user_id = self.db.authenticate_user(username, password)
 
         if role:
             self.current_user = username
             self.current_role = role
+            self.current_user_id = user_id
 
             # Initialize activity timer on login
             import time
@@ -254,6 +256,7 @@ class CashbookApp:
         
         self.current_user = None
         self.current_role = None
+        self.current_user_id = None
         self.current_company = None
         self.transaction_manager = None
         self.show_login()
@@ -275,7 +278,9 @@ class CashbookApp:
                 self.current_user,
                 self.logout,
                 self.create_company,
-                self.open_company
+                self.open_company,
+                user_id=self.current_user_id,
+                users_db=self.db.users_db,
             )
             self.main_app.add_screen("client_dashboard", client_frame)
         else:
@@ -562,7 +567,7 @@ class CashbookApp:
                                 category_id = cat['id']
                                 break
 
-                    company_registry.register_company(
+                    company_id = company_registry.register_company(
                         name=company_name,
                         db_filename=company_db_filename,
                         address=None,  # Address field removed
@@ -573,6 +578,19 @@ class CashbookApp:
                         category_id=category_id,
                         currency_code=currency_code
                     )
+
+                    # Auto-assign company to creator as Owner
+                    if company_id and self.current_user_id:
+                        try:
+                            from model.user import User
+                            User.assign_company(
+                                self.db.users_db,
+                                self.current_user_id,
+                                company_id,
+                                permission="owner",
+                            )
+                        except Exception as assign_err:
+                            logger.warning(f"Failed to auto-assign company: {assign_err}")
                 except Exception as e:
                     logger.warning(f"Warning: Failed to register company in admin database: {e}")
                     # Continue even if registration fails
