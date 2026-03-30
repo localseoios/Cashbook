@@ -103,12 +103,11 @@ class LoginFrame(ttk.Frame):
         password_label.pack(anchor="w", pady=(5, 2))
 
         # Password entry — identical to username entry, eye toggle overlaid inside
-        # Add right-side padding via a custom style so typed text stays clear of the toggle button
-        self.style.configure("Password.TEntry",
-                             padding=(5, 5, 30, 5))
+        # Add right padding so text doesn't render behind the overlaid eye button
+        self.style.configure('Password.TEntry', padding=(6, 6, 30, 6))
         self.password_entry = ttk.Entry(
             self.frame, show="\u2022", font=FontHelper.get_segoe_ui_font(11), width=35,
-            style="Password.TEntry"
+            style='Password.TEntry'
         )
         self.password_entry.pack(fill="x", pady=(0, 15), ipady=6)
 
