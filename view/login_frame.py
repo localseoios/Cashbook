@@ -113,9 +113,25 @@ class LoginFrame(ttk.Frame):
 
         # Eye toggle overlaid inside the password entry using place()
         self._pw_visible = False
+
+        # Load eye toggle icons
+        self._eye_icon = None
+        self._hidden_icon = None
+        if PIL_AVAILABLE:
+            try:
+                eye_path = get_resource_path(os.path.join("resources", "admin", "eye.png"))
+                hidden_path = get_resource_path(os.path.join("resources", "admin", "hidden.png"))
+                eye_img = Image.open(eye_path).resize((20, 20), Image.LANCZOS)
+                hidden_img = Image.open(hidden_path).resize((20, 20), Image.LANCZOS)
+                self._eye_icon = ImageTk.PhotoImage(eye_img)
+                self._hidden_icon = ImageTk.PhotoImage(hidden_img)
+            except Exception as e:
+                logger.debug(f"Could not load eye toggle icons: {e}")
+
         self._pw_toggle_btn = ttk.Button(
             self.password_entry,
-            text="\u25C9",  # Clean circle symbol for "hidden"
+            image=self._hidden_icon if self._hidden_icon else "",
+            text="" if self._hidden_icon else "\u25C9",
             command=self._toggle_password,
             bootstyle="link",
             cursor="hand2",
@@ -241,10 +257,16 @@ class LoginFrame(ttk.Frame):
         self._pw_visible = not self._pw_visible
         if self._pw_visible:
             self.password_entry.configure(show="")
-            self._pw_toggle_btn.configure(text="\u25CE")  # Open circle = visible
+            if self._eye_icon:
+                self._pw_toggle_btn.configure(image=self._eye_icon)
+            else:
+                self._pw_toggle_btn.configure(text="\u25CE")
         else:
             self.password_entry.configure(show="\u2022")
-            self._pw_toggle_btn.configure(text="\u25C9")  # Filled circle = hidden
+            if self._hidden_icon:
+                self._pw_toggle_btn.configure(image=self._hidden_icon)
+            else:
+                self._pw_toggle_btn.configure(text="\u25C9")
 
     def focus_username(self):
         """Set focus to the username entry"""
