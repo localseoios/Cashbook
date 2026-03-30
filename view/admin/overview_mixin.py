@@ -74,9 +74,9 @@ class OverviewMixin:
         # Configure 4-column responsive grid
         for i in range(4):
             bento.grid_columnconfigure(i, weight=1, uniform="bento")
-        # Row weights: metrics(0), main content(1), health(2), actions(3)
+        # Row weights: metrics(0), main content(3), health(0), actions(0)
         bento.grid_rowconfigure(0, weight=0)
-        bento.grid_rowconfigure(1, weight=1)
+        bento.grid_rowconfigure(1, weight=3, minsize=220)
         bento.grid_rowconfigure(2, weight=0)
         bento.grid_rowconfigure(3, weight=0)
 
