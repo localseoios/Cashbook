@@ -216,6 +216,119 @@ Share your financial data securely:
         }
     }
 
+    # Admin panel help content — separate from company-level help
+    ADMIN_HELP = {
+        "user_management": {
+            "title": "User Management",
+            "content": """
+Managing users in Cashbook:
+
+**Adding Users:**
+Use the "Add User" button to create new accounts. Each user needs a unique username and a password. Assign either the Admin or Client role.
+
+**Roles:**
+- Admin: Full access to all companies, user management, system settings, and backups
+- Client: Access only to assigned companies with permission levels (Owner, Editor, Viewer)
+
+**Company Assignments:**
+After creating a user, assign companies via the "Manage Companies" option in the user's context menu (right-click). Set permission levels per company.
+
+**Security:**
+- Passwords are hashed with PBKDF2-HMAC-SHA256
+- Each user has a unique salt
+- Failed login attempts are logged in the audit trail
+            """,
+        },
+        "company_setup": {
+            "title": "Company Setup & Management",
+            "content": """
+Companies in Cashbook represent separate accounting databases:
+
+**Creating Companies:**
+Click "New Company" to set up a new company database. Each company gets its own SQLite database file for complete data isolation.
+
+**Company Properties:**
+- Name, address, phone, email, TRD number
+- Currency code (multi-currency support)
+- Category for organization (color-coded)
+
+**Data Management:**
+- Export: Create portable .cbx archives with SHA256 integrity verification
+- Import: Restore from .cbx files with data validation
+- Archive: Move inactive companies to archived state
+
+**Permissions:**
+Admin users see all companies. Client users only see companies assigned to them.
+            """,
+        },
+        "backup_restore": {
+            "title": "Backup & Restore",
+            "content": """
+Protect your data with regular backups:
+
+**Creating Backups:**
+Click "Backup Now" to create a timestamped ZIP archive containing all databases (users.db, settings.db, and all company .db files).
+
+**Backup Contents:**
+- SHA256 integrity hash for verification
+- Timestamped filename (cashbook_backup_YYYYMMDD_HHMMSS.zip)
+- All user data, company data, and settings
+
+**Restoring:**
+Navigate to the Backup section, select a backup from the history list, and click Restore. The system validates ZIP integrity before restoring.
+
+**Best Practices:**
+- Back up before major changes (adding/removing companies, bulk imports)
+- Keep backups on external storage
+- The dashboard shows backup age — keep it under 7 days
+            """,
+        },
+        "system_settings": {
+            "title": "System Settings",
+            "content": """
+Configure Cashbook to your preferences:
+
+**Appearance:**
+- Theme: Choose from light and dark themes
+- Font family and size
+- Window size persistence
+
+**Application Settings:**
+- Default currency
+- Date format preferences
+- Auto-backup settings
+
+**Database Maintenance:**
+- Vacuum: Reclaim unused space in databases
+- Optimize: Rebuild indexes for better performance
+- Repair: Fix corrupted database files
+
+**About Settings Changes:**
+Most settings take effect immediately. Theme changes may require navigating to a different section to fully apply.
+            """,
+        },
+        "system_health": {
+            "title": "Understanding System Health",
+            "content": """
+The dashboard health indicators monitor four key areas:
+
+**Database:** Checks connectivity to the users database. "Healthy" means the database responds to queries normally.
+
+**Disk Space:** Monitors available storage. Green (>5GB), Warning (1-5GB), Critical (<1GB).
+
+**Backup:** Tracks how recent your last backup is. Green (<=7 days), Warning (8-30 days), Critical (>30 days or never).
+
+**Performance:** Measures database query response time and system memory. Green (<100ms), Warning (100-500ms), Critical (>500ms).
+
+If any indicator shows Warning or Critical, take action:
+- Database issues: Check if .db files are accessible and not corrupted
+- Low disk: Free space or move backups to external storage
+- Backup overdue: Run a backup immediately
+- Performance: Close other applications or restart Cashbook
+            """,
+        },
+    }
+
     # Comprehensive guided tour steps with enhanced targeting and visual guidance
     GUIDED_TOUR = [
         {

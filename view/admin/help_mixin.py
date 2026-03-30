@@ -11,7 +11,7 @@ import ttkbootstrap as ttk
 from utils.db_utils import get_db_connection
 from utils.help_content import HelpContent
 from utils.help_dialogs import HelpDialog
-from utils.help_system import help_manager, GuidedTour, HelpMenuManager
+from utils.help_system import help_manager
 from utils.tooltip_utils import add_tooltip
 
 logger = logging.getLogger(__name__)
@@ -21,42 +21,79 @@ class HelpMixin:
     """Help and support methods extracted from AdminFrame."""
 
     def create_help_support(self):
-        """Create help and support interface — clean, organized layout."""
+        """Create help and support interface with admin-relevant content."""
         colors = self._get_theme_colors()
 
         # === Action buttons row ===
         actions_frame = ttk.Frame(self.content_frame)
         actions_frame.pack(fill="x", pady=(0, 16))
 
-        for i in range(4):
+        for i in range(3):
             actions_frame.grid_columnconfigure(i, weight=1, uniform="helpact")
-
-        ttk.Button(
-            actions_frame, text="Guided Tour",
-            command=self._start_guided_tour,
-            bootstyle="info", cursor="hand2",
-        ).grid(row=0, column=0, padx=4, pady=4, sticky="ew", ipady=8)
 
         ttk.Button(
             actions_frame, text="Keyboard Shortcuts",
             command=lambda: HelpDialog.show_keyboard_shortcuts(),
             bootstyle="info", cursor="hand2",
-        ).grid(row=0, column=1, padx=4, pady=4, sticky="ew", ipady=8)
+        ).grid(row=0, column=0, padx=4, pady=4, sticky="ew", ipady=8)
 
         ttk.Button(
             actions_frame, text="Report a Bug",
             command=self._show_bug_report_dialog,
             bootstyle="warning-outline", cursor="hand2",
-        ).grid(row=0, column=2, padx=4, pady=4, sticky="ew", ipady=8)
+        ).grid(row=0, column=1, padx=4, pady=4, sticky="ew", ipady=8)
 
         ttk.Button(
             actions_frame, text="View on GitHub",
             command=self._open_repo_url,
             bootstyle="secondary-outline", cursor="hand2",
-        ).grid(row=0, column=3, padx=4, pady=4, sticky="ew", ipady=8)
+        ).grid(row=0, column=2, padx=4, pady=4, sticky="ew", ipady=8)
 
-        # === Help topics section ===
-        topics_frame = ttk.Labelframe(self.content_frame, text="Help Topics",
+        # === Admin Help Topics (genuinely useful for admin users) ===
+        admin_frame = ttk.Labelframe(self.content_frame, text="Admin Guide",
+                                     padding=12)
+        admin_frame.pack(fill="x", pady=(0, 16))
+
+        admin_grid = ttk.Frame(admin_frame)
+        admin_grid.pack(fill="x")
+
+        for i in range(5):
+            admin_grid.grid_columnconfigure(i, weight=1, uniform="admintopic")
+
+        admin_topics = [
+            ("User Management", "user_management",
+             "Create users, assign roles and company permissions"),
+            ("Company Setup", "company_setup",
+             "Create and manage company databases"),
+            ("Backup & Restore", "backup_restore",
+             "Protect your data with backups"),
+            ("System Settings", "system_settings",
+             "Configure themes, fonts, and preferences"),
+            ("System Health", "system_health",
+             "Understand dashboard health indicators"),
+        ]
+
+        for col, (label, key, description) in enumerate(admin_topics):
+            card = ttk.Frame(admin_grid)
+            card.grid(row=0, column=col, padx=3, pady=4, sticky="nsew")
+
+            btn = ttk.Button(
+                card, text=label,
+                command=lambda k=key: HelpDialog.show_context_help(
+                    k, HelpContent.ADMIN_HELP[k]
+                ),
+                bootstyle="success-outline", width=18, cursor="hand2",
+            )
+            btn.pack(pady=(6, 3))
+
+            ttk.Label(card, text=description, font=("TkDefaultFont", 8),
+                      bootstyle="secondary", wraplength=130,
+                      justify="center").pack(pady=(0, 6))
+
+            help_manager.add_help_tooltip(btn, description)
+
+        # === Company Feature Help (for when admin needs to understand features) ===
+        topics_frame = ttk.Labelframe(self.content_frame, text="Feature Reference",
                                       padding=12)
         topics_frame.pack(fill="both", expand=True, pady=(0, 16))
 
@@ -68,19 +105,21 @@ class HelpMixin:
 
         help_topics = [
             ("Dashboard", "dashboard",
-             "Overview of your financial status and quick actions"),
+             "Financial status overview and quick actions"),
             ("Transactions", "transactions",
-             "Manage all your financial transactions"),
+             "Transaction management workflows"),
             ("Accounts", "accounts",
-             "Track money across different accounts"),
+             "Bank and cash account tracking"),
             ("Categories", "categories",
-             "Organize transactions with categories"),
+             "Transaction categorization system"),
             ("Reports", "reports",
-             "Generate insights from your financial data"),
+             "Financial report generation"),
             ("Import / Export", "import_export",
-             "Move data in and out of Cashbook"),
+             "Data import and export features"),
             ("Cloud Sharing", "cloud_sharing",
-             "Share your financial data securely"),
+             "Cloud storage and data sharing"),
+            ("Shortcuts", None,
+             "Keyboard shortcuts reference"),
         ]
 
         for idx, (label, context_key, description) in enumerate(help_topics):
@@ -90,48 +129,27 @@ class HelpMixin:
             card = ttk.Frame(topics_grid)
             card.grid(row=row, column=col, padx=4, pady=4, sticky="nsew")
 
-            btn = ttk.Button(
-                card, text=label,
-                command=lambda key=context_key: HelpDialog.show_context_help(
+            if context_key:
+                cmd = lambda key=context_key: HelpDialog.show_context_help(
                     key, HelpContent.CONTEXT_HELP[key]
-                ),
-                bootstyle="info-outline", width=20, cursor="hand2",
+                )
+            else:
+                cmd = lambda: HelpDialog.show_keyboard_shortcuts()
+
+            btn = ttk.Button(
+                card, text=label, command=cmd,
+                bootstyle="info-outline", width=18, cursor="hand2",
             )
             btn.pack(pady=(6, 3))
 
             ttk.Label(card, text=description, font=("TkDefaultFont", 8),
-                      bootstyle="secondary", wraplength=150,
+                      bootstyle="secondary", wraplength=140,
                       justify="center").pack(pady=(0, 6))
 
             add_tooltip(btn, description)
 
-        # Keyboard shortcuts in last slot of row 1
-        card = ttk.Frame(topics_grid)
-        card.grid(row=1, column=3, padx=4, pady=4, sticky="nsew")
-
-        btn = ttk.Button(
-            card, text="Keyboard Shortcuts",
-            command=lambda: HelpDialog.show_keyboard_shortcuts(),
-            bootstyle="info-outline", width=20, cursor="hand2",
-        )
-        btn.pack(pady=(6, 3))
-        ttk.Label(card, text="View all keyboard shortcuts",
-                  font=("TkDefaultFont", 8), bootstyle="secondary",
-                  wraplength=150, justify="center").pack(pady=(0, 6))
-
         # === System information (compact) ===
         self._create_system_info()
-
-    def _start_guided_tour(self):
-        """Start the guided tour using the existing help system."""
-        try:
-            tour = GuidedTour(self)
-            tour.start()
-        except Exception as e:
-            logger.error(f"Could not start guided tour: {e}")
-            messagebox.showinfo("Guided Tour",
-                                "The guided tour walks you through key features.\n"
-                                "Navigate to a company view to start the full tour.")
 
     def _show_bug_report_dialog(self):
         """Show bug report form in a compact dialog window."""
