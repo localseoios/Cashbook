@@ -41,6 +41,22 @@ _CARD_COLORS_DARK = {
     'teal': {'bg': '#1B2E2B', 'accent': '#1ABC9C', 'fg': '#A3E4D7'},
 }
 
+# Health status styling
+_HEALTH_STYLES = {
+    'good': {
+        'light': {'bg': '#E8F8F0', 'accent': '#27AE60', 'fg': '#1E8449', 'icon': '\u2713', 'label': 'Healthy'},
+        'dark':  {'bg': '#1B2E1B', 'accent': '#2ECC71', 'fg': '#ABEBC6', 'icon': '\u2713', 'label': 'Healthy'},
+    },
+    'warning': {
+        'light': {'bg': '#FEF5E7', 'accent': '#F39C12', 'fg': '#935116', 'icon': '\u26A0', 'label': 'Warning'},
+        'dark':  {'bg': '#2E2415', 'accent': '#F39C12', 'fg': '#FAD7A0', 'icon': '\u26A0', 'label': 'Warning'},
+    },
+    'error': {
+        'light': {'bg': '#FDEDEC', 'accent': '#E74C3C', 'fg': '#922B21', 'icon': '\u2717', 'label': 'Critical'},
+        'dark':  {'bg': '#2E1B1B', 'accent': '#E74C3C', 'fg': '#F5B7B1', 'icon': '\u2717', 'label': 'Critical'},
+    },
+}
+
 
 class OverviewMixin:
     """Dashboard overview methods extracted from AdminFrame."""
@@ -58,10 +74,11 @@ class OverviewMixin:
         # Configure 4-column responsive grid
         for i in range(4):
             bento.grid_columnconfigure(i, weight=1, uniform="bento")
-        # Row weights: metrics(0), main content(1), bottom(2)
+        # Row weights: metrics(0), main content(1), health(2), actions(3)
         bento.grid_rowconfigure(0, weight=0)
         bento.grid_rowconfigure(1, weight=1)
         bento.grid_rowconfigure(2, weight=0)
+        bento.grid_rowconfigure(3, weight=0)
 
         # === ROW 0: Metric tiles ===
         self._create_metric_tiles(bento, palette, colors)
@@ -69,8 +86,11 @@ class OverviewMixin:
         # === ROW 1: Main content area (activity + chart) ===
         self._create_main_content(bento, palette, colors, is_dark)
 
-        # === ROW 2: Quick actions + health ===
-        self._create_bottom_row(bento, palette, colors)
+        # === ROW 2: Health status cards ===
+        self._create_health_row(bento, colors, is_dark)
+
+        # === ROW 3: Quick action buttons ===
+        self._create_quick_actions_row(bento, palette, colors)
 
     def _create_metric_tiles(self, parent, palette, colors):
         """Create the top row of compact metric cards."""
@@ -150,7 +170,7 @@ class OverviewMixin:
         self._build_company_chart(chart_card, colors, is_dark)
 
     def _build_activity_feed(self, parent, colors):
-        """Build the recent activity feed inside a card."""
+        """Build the recent activity feed with styled row items."""
         # Header
         header = tk.Frame(parent, bg=colors['card'])
         header.pack(fill="x", padx=12, pady=(10, 4))
@@ -166,17 +186,36 @@ class OverviewMixin:
         # Separator
         ttk.Separator(parent).pack(fill="x", padx=12)
 
-        # Activity list
-        list_frame = tk.Frame(parent, bg=colors['card'])
-        list_frame.pack(fill="both", expand=True, padx=12, pady=8)
+        # Scrollable activity list container
+        list_outer = tk.Frame(parent, bg=colors['card'])
+        list_outer.pack(fill="both", expand=True, padx=0, pady=0)
 
-        self.activity_text = tk.Text(
-            list_frame, wrap=tk.WORD, font=("TkDefaultFont", 9),
-            state=tk.DISABLED, bg=colors['card'], fg=colors['text'],
-            relief="flat", borderwidth=0, highlightthickness=0,
-            cursor="arrow"
+        # Canvas + scrollbar for scrollable activity rows
+        self._activity_canvas = tk.Canvas(
+            list_outer, bg=colors['card'], highlightthickness=0, borderwidth=0
         )
-        self.activity_text.pack(fill="both", expand=True)
+        self._activity_canvas.pack(side="left", fill="both", expand=True)
+
+        self._activity_inner = tk.Frame(self._activity_canvas, bg=colors['card'])
+        self._activity_canvas_window = self._activity_canvas.create_window(
+            (0, 0), window=self._activity_inner, anchor="nw"
+        )
+
+        def _on_activity_configure(event):
+            self._activity_canvas.configure(scrollregion=self._activity_canvas.bbox("all"))
+
+        def _on_canvas_configure(event):
+            self._activity_canvas.itemconfig(self._activity_canvas_window, width=event.width)
+
+        self._activity_inner.bind("<Configure>", _on_activity_configure)
+        self._activity_canvas.bind("<Configure>", _on_canvas_configure)
+
+        # Mouse wheel scrolling
+        def _on_mousewheel(event):
+            self._activity_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+        self._activity_canvas.bind("<MouseWheel>", _on_mousewheel)
+        self._activity_inner.bind("<MouseWheel>", _on_mousewheel)
 
         self.load_recent_activity()
 
@@ -277,58 +316,98 @@ class OverviewMixin:
             tk.Label(row, text=f"{pct}%", font=("TkDefaultFont", 9, "bold"),
                      fg=colors['text_secondary'], bg=colors['card']).pack(side="right")
 
-    def _create_bottom_row(self, parent, palette, colors):
-        """Create bottom row: quick actions + system health."""
-        bottom = ttk.Frame(parent)
-        bottom.grid(row=2, column=0, columnspan=4, padx=6, pady=(0, 6),
-                    sticky="nsew")
-        for i in range(4):
-            bottom.grid_columnconfigure(i, weight=1, uniform="bottom")
+    # ── Health status row ──────────────────────────────────────
 
-        # Quick actions
-        self._quick_action_tile(bottom, "Add User", "Create account",
-                                lambda: self.quick_add_user(), 0)
-        self._quick_action_tile(bottom, "New Company", "Setup database",
-                                lambda: self.quick_add_company(), 1)
-        self._quick_action_tile(bottom, "Backup Now", "Create backup",
-                                lambda: self.quick_backup(), 2)
-
-        # System health compact
-        health_frame = tk.Frame(bottom, bg=colors['card'],
-                                highlightbackground=colors['border'],
-                                highlightthickness=1)
-        health_frame.grid(row=0, column=3, padx=4, pady=4, sticky="nsew")
-
-        tk.Label(health_frame, text="HEALTH", font=("TkDefaultFont", 7),
-                 fg=colors['text_muted'], bg=colors['card']).pack(anchor="w", padx=8, pady=(6, 2))
+    def _create_health_row(self, parent, colors, is_dark):
+        """Create row 2: four health status cards spanning all columns."""
+        theme_key = 'dark' if is_dark else 'light'
 
         checks = [
-            ("Database", self.check_database_health()),
-            ("Disk", self.check_disk_space()),
-            ("Backup", self.check_backup_status()),
-            ("Perf", self.check_performance()),
+            ("Database", "Database connectivity and integrity", self.check_database_health()),
+            ("Disk Space", "Available storage on system drive", self.check_disk_space()),
+            ("Backup", "Backup recency and schedule status", self.check_backup_status()),
+            ("Performance", "Query response time and memory", self.check_performance()),
         ]
 
-        for name, status in checks:
-            row = tk.Frame(health_frame, bg=colors['card'])
-            row.pack(fill="x", padx=8, pady=1)
+        for col, (name, description, status) in enumerate(checks):
+            style = _HEALTH_STYLES.get(status, _HEALTH_STYLES['warning'])[theme_key]
 
-            color_map = {'good': '#27AE60', 'warning': '#F39C12', 'error': '#E74C3C'}
-            dot_color = color_map.get(status, '#95A5A6')
+            card = tk.Frame(
+                parent, bg=style['bg'],
+                highlightbackground=style['accent'],
+                highlightthickness=1,
+            )
+            card.grid(row=2, column=col, padx=6, pady=(0, 6), sticky="nsew")
 
-            dot_cv = tk.Canvas(row, width=8, height=8, bg=colors['card'],
-                               highlightthickness=0)
-            dot_cv.pack(side="left", padx=(0, 4))
-            dot_cv.create_oval(1, 1, 7, 7, fill=dot_color, outline=dot_color)
+            # Inner padding frame
+            inner = tk.Frame(card, bg=style['bg'])
+            inner.pack(fill="both", expand=True, padx=12, pady=10)
 
-            tk.Label(row, text=name, font=("TkDefaultFont", 8),
-                     fg=colors['text_secondary'], bg=colors['card']).pack(side="left")
+            # Top row: icon + status label
+            top_row = tk.Frame(inner, bg=style['bg'])
+            top_row.pack(fill="x")
 
-    def _quick_action_tile(self, parent, title, subtitle, command, col):
+            # Status icon (colored circle with checkmark/warning)
+            icon_canvas = tk.Canvas(
+                top_row, width=24, height=24,
+                bg=style['bg'], highlightthickness=0,
+            )
+            icon_canvas.pack(side="left", padx=(0, 8))
+            # Draw filled circle
+            icon_canvas.create_oval(2, 2, 22, 22, fill=style['accent'], outline=style['accent'])
+            # Draw icon text on circle
+            icon_canvas.create_text(
+                12, 12, text=style['icon'],
+                font=("TkDefaultFont", 10, "bold"),
+                fill="#FFFFFF",
+            )
+
+            # Status label on the right
+            status_label_text = style['label']
+            tk.Label(
+                top_row, text=status_label_text,
+                font=("TkDefaultFont", 9, "bold"),
+                fg=style['accent'], bg=style['bg'],
+            ).pack(side="right")
+
+            # Check name (full, prominent)
+            tk.Label(
+                inner, text=name,
+                font=("TkDefaultFont", 11, "bold"),
+                fg=style['fg'], bg=style['bg'],
+                anchor="w",
+            ).pack(fill="x", pady=(6, 2))
+
+            # Description
+            tk.Label(
+                inner, text=description,
+                font=("TkDefaultFont", 8),
+                fg=style['accent'], bg=style['bg'],
+                anchor="w",
+            ).pack(fill="x")
+
+            add_tooltip(card, f"{name}: {status_label_text}")
+
+    # ── Quick actions row ──────────────────────────────────────
+
+    def _create_quick_actions_row(self, parent, palette, colors):
+        """Create row 3: quick action buttons."""
+        self._quick_action_tile(parent, "Add User", "Create account",
+                                lambda: self.quick_add_user(), row=3, col=0)
+        self._quick_action_tile(parent, "New Company", "Setup database",
+                                lambda: self.quick_add_company(), row=3, col=1)
+        self._quick_action_tile(parent, "Backup Now", "Create backup",
+                                lambda: self.quick_backup(), row=3, col=2)
+
+    def _create_bottom_row(self, parent, palette, colors):
+        """Legacy method — no longer used, kept for compatibility."""
+        pass
+
+    def _quick_action_tile(self, parent, title, subtitle, command, row=0, col=0):
         """Create a quick action button tile."""
         btn = ttk.Button(parent, text=f"{title}\n{subtitle}",
                          command=command, bootstyle="outline")
-        btn.grid(row=0, column=col, padx=4, pady=4, sticky="nsew", ipady=6)
+        btn.grid(row=row, column=col, padx=6, pady=(0, 6), sticky="nsew", ipady=6)
 
     def _refresh_overview_stats(self):
         """Rebuild the overview to reflect latest data."""
@@ -572,13 +651,22 @@ class OverviewMixin:
     # ── Activity feed ───────────────────────────────────────────
 
     def load_recent_activity(self):
-        """Load recent system activity from audit trail"""
-        if not self._is_widget_valid('activity_text'):
-            if not self._ensure_section_initialized('overview', 'activity_text'):
+        """Load recent system activity into styled row frames."""
+        # Check that the activity inner frame exists and is valid
+        if not hasattr(self, '_activity_inner'):
+            return
+        try:
+            if not self._activity_inner.winfo_exists():
                 return
+        except Exception:
+            return
 
-        self.activity_text.configure(state=tk.NORMAL)
-        self.activity_text.delete(1.0, tk.END)
+        colors = self._get_theme_colors()
+        is_dark = self._is_dark_theme()
+
+        # Clear existing rows
+        for widget in self._activity_inner.winfo_children():
+            widget.destroy()
 
         try:
             from utils.activity_logger import get_recent_activities
@@ -586,24 +674,129 @@ class OverviewMixin:
             activities = get_recent_activities(limit=10, db_path=self.db.users_db)
 
             if activities:
-                for activity in activities:
-                    activity_line = f"{activity['icon']} {activity['time']} - {activity['description']}\n"
-                    self.activity_text.insert(tk.END, activity_line)
+                # Alternating row colors
+                if is_dark:
+                    row_colors = [colors['card'], '#1E2A3A']
+                else:
+                    row_colors = [colors['card'], '#F8F9FA']
+
+                for idx, activity in enumerate(activities):
+                    row_bg = row_colors[idx % 2]
+                    self._create_activity_row(
+                        self._activity_inner, activity, row_bg, colors, idx
+                    )
             else:
-                self.activity_text.insert(tk.END, "No recent activities found\n")
-                self.activity_text.insert(
-                    tk.END, "Activities will appear here as users interact with the system\n")
+                self._create_empty_activity_state(self._activity_inner, colors)
 
         except Exception as e:
             logger.error(f"Error loading recent activities: {e}")
-            activities = [
-                f"{datetime.now().strftime('%H:%M')} - System started successfully",
-                f"{datetime.now().strftime('%H:%M')} - Admin '{self.username}' logged in",
+            # Fallback: show basic system info
+            fallback_activities = [
+                {
+                    'time': datetime.now().strftime('%H:%M'),
+                    'icon': '\u2713',
+                    'description': 'System started successfully',
+                },
+                {
+                    'time': datetime.now().strftime('%H:%M'),
+                    'icon': '\u2192',
+                    'description': f"Admin '{self.username}' logged in",
+                },
             ]
-            for activity in activities:
-                self.activity_text.insert(tk.END, f"{activity}\n")
+            for idx, activity in enumerate(fallback_activities):
+                if is_dark:
+                    row_colors = [colors['card'], '#1E2A3A']
+                else:
+                    row_colors = [colors['card'], '#F8F9FA']
+                row_bg = row_colors[idx % 2]
+                self._create_activity_row(
+                    self._activity_inner, activity, row_bg, colors, idx
+                )
 
-        self.activity_text.configure(state=tk.DISABLED)
+    def _create_activity_row(self, parent, activity, row_bg, colors, index):
+        """Create a single styled activity row."""
+        row_frame = tk.Frame(parent, bg=row_bg)
+        row_frame.pack(fill="x", pady=0)
+
+        # Bind mousewheel to row and children for scrolling
+        def _on_mousewheel(event):
+            if hasattr(self, '_activity_canvas'):
+                self._activity_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+        row_frame.bind("<MouseWheel>", _on_mousewheel)
+
+        # Inner padding
+        content = tk.Frame(row_frame, bg=row_bg)
+        content.pack(fill="x", padx=12, pady=6)
+        content.bind("<MouseWheel>", _on_mousewheel)
+
+        # Left side: timestamp pill
+        time_str = activity.get('time', '')
+        # Format time nicely — if it looks like a full datetime, extract just H:M
+        if len(time_str) > 5:
+            try:
+                # Try to parse various formats
+                for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%d/%m/%Y %H:%M:%S', '%d/%m/%Y %H:%M'):
+                    try:
+                        parsed = datetime.strptime(time_str, fmt)
+                        time_str = parsed.strftime('%H:%M')
+                        break
+                    except ValueError:
+                        continue
+            except Exception:
+                pass
+
+        time_label = tk.Label(
+            content, text=time_str,
+            font=("TkDefaultFont", 8, "bold"),
+            fg=colors['text_muted'], bg=row_bg,
+            width=6, anchor="w",
+        )
+        time_label.pack(side="left", padx=(0, 10))
+        time_label.bind("<MouseWheel>", _on_mousewheel)
+
+        # Icon
+        icon_text = activity.get('icon', '\u2022')
+        icon_label = tk.Label(
+            content, text=icon_text,
+            font=("TkDefaultFont", 10),
+            fg=colors['text_secondary'], bg=row_bg,
+        )
+        icon_label.pack(side="left", padx=(0, 8))
+        icon_label.bind("<MouseWheel>", _on_mousewheel)
+
+        # Description
+        desc_text = activity.get('description', '')
+        desc_label = tk.Label(
+            content, text=desc_text,
+            font=("TkDefaultFont", 9),
+            fg=colors['text'], bg=row_bg,
+            anchor="w",
+        )
+        desc_label.pack(side="left", fill="x", expand=True)
+        desc_label.bind("<MouseWheel>", _on_mousewheel)
+
+        # Subtle bottom separator (except for alternating rows, the color change acts as separator)
+        sep = tk.Frame(row_frame, bg=colors['border'], height=1)
+        sep.pack(fill="x", side="bottom")
+
+    def _create_empty_activity_state(self, parent, colors):
+        """Show an empty state message when no activities exist."""
+        empty_frame = tk.Frame(parent, bg=colors['card'])
+        empty_frame.pack(fill="both", expand=True, pady=20)
+
+        tk.Label(
+            empty_frame, text="No recent activities",
+            font=("TkDefaultFont", 11),
+            fg=colors['text_muted'], bg=colors['card'],
+        ).pack()
+
+        tk.Label(
+            empty_frame,
+            text="Activities will appear here as users interact with the system",
+            font=("TkDefaultFont", 9),
+            fg=colors['text_muted'], bg=colors['card'],
+        ).pack(pady=(4, 0))
 
     def schedule_activity_refresh(self):
         """Schedule periodic refresh of activity feed"""
@@ -613,7 +806,7 @@ class OverviewMixin:
         """Refresh activity feed if the overview section is visible"""
         try:
             if hasattr(self, 'current_section') and self.current_section == "overview":
-                if self._is_widget_valid('activity_text'):
+                if hasattr(self, '_activity_inner'):
                     self.load_recent_activity()
         except Exception as e:
             logger.error(f"Error refreshing activity: {e}")
