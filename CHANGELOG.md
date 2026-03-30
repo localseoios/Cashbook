@@ -23,7 +23,7 @@
 - **Bento grid layout** — responsive grid that fits without scrolling on normal displays
 - **Canvas-based donut chart** — lightweight company distribution chart using tk.Canvas (replaces matplotlib that froze the app)
 - **Instant rendering** — removed matplotlib dependency from dashboard, zero delay after login
-- **Colored metric tiles** — accent-colored cards with left border indicator for Users, Companies, Backup, System status
+- **Colored metric tiles** — accent-colored cards with left border, PNG icons (user, companies, backup, system) in each tile
 - **Health status cards** — full-width colored cards with icon, name, status label, and description per health check
 - **Styled activity feed** — scrollable frame-based rows with alternating backgrounds and formatted timestamps
 - **Theme-aware** — full light/dark theme support with dedicated color palettes
@@ -43,6 +43,8 @@
 - **Removed broken generated icons** — deleted 40 crude PIL-generated PNGs and generator script
 - **Emoji replacement** — all emoji characters replaced with text labels and clean symbols across 11 files
 - **Company cards** — show actual last-accessed date from database metadata
+- **Backup history table** — fixed column alignment with anchor='w' and proper widths
+- **Backup audit log** — fixed "file is not a database" error by passing users.db instead of ZIP path
 - **Consolidated features** — removed duplicate backup/export buttons, single Export (.cbx) action per company
 - **Settings spacing** — normalized padding across all settings tabs
 - **Client frame polish** — improved empty state and no-access state centering
