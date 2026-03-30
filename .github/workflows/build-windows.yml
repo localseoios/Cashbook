@@ -49,7 +49,7 @@ jobs:
         echo "=== Main Files ==="
         if (Test-Path "main.py") { echo "OK: main.py" } else { echo "MISSING: main.py"; exit 1 }
         if (Test-Path "version_info.py") { echo "OK: version_info.py" } else { echo "MISSING: version_info.py"; exit 1 }
-        if (Test-Path "users.db") { echo "OK: users.db" } else { echo "MISSING: users.db"; exit 1 }
+        # users.db is NOT required — app creates it on first run with default admin/admin
         echo "=== Resources ==="
         if (Test-Path "resources") { echo "OK: resources/" } else { echo "MISSING: resources/"; exit 1 }
         if (Test-Path "resources/logo.ico") { echo "OK: resources/logo.ico" } else { echo "MISSING: resources/logo.ico"; exit 1 }
@@ -99,8 +99,7 @@ jobs:
         REM Copy the entire directory-mode build output
         xcopy /E /I /Y setup_files\dist\Cashbook release\Cashbook
 
-        REM Copy database files into the app directory
-        copy users.db release\Cashbook\
+        REM Copy template databases (NOT users.db — contains credentials, app creates on first run)
         if exist settings.db copy settings.db release\Cashbook\
         if exist qif_patterns.db copy qif_patterns.db release\Cashbook\
 
