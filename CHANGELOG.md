@@ -29,14 +29,15 @@
 - **Theme-aware** — full light/dark theme support with dedicated color palettes
 
 ### Help & Support
+- **Help Center** — browsable help with sidebar topic navigation and rich text content view
+- **Rich text rendering** — markdown-like formatting in help dialogs (bold, bullets, headings, numbered lists)
 - **Admin-specific help topics** — 5 new topics: User Management, Company Setup, Backup & Restore, System Settings, System Health
-- **HelpDialog integration** — all help topics use HelpDialog.show_context_help() for rich help display
-- **HelpTooltipManager** — context-sensitive tooltips on admin help buttons via help_manager
-- **Feature Reference section** — company-level help topics (Dashboard, Transactions, etc.) available as reference
-- **Bug report dialog** — compact Toplevel dialog instead of inline form consuming screen space
-- **Keyboard shortcuts** — direct button access to keyboard shortcuts reference
+- **HELP_ARTICLES index** — combined admin + feature help for F1 tooltip flow via HelpTooltipManager
+- **Feature Reference section** — company-level help topics available as reference
+- **Bug report dialog** — compact Toplevel dialog instead of inline form
 
 ### UI/UX Improvements
+- **Sidebar stats cleanup** — replaced bracket text icons [U]/[C]/(o) with clean label-value rows and green status dot
 - **User avatars** — colored circle avatars with initial letter on user cards (modern pattern)
 - **Company avatars** — colored circle avatars with initial letter on company cards
 - **Removed broken generated icons** — deleted 40 crude PIL-generated PNGs and generator script
