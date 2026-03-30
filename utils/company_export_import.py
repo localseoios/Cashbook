@@ -47,6 +47,12 @@ class CompanyExportImport:
         'custom_reports', 'report_templates',
         'budget_categories', 'budget_periods',
         
+        # Reconciliation
+        'reconciliation_matches',
+
+        # Invoice settings
+        'invoice_settings',
+
         # Multi-currency support
         'currencies', 'exchange_rates'
     ]
@@ -366,10 +372,11 @@ For support, contact your system administrator.
             # Banking and import tables
             'bank_import_sessions', 'bank_statement_imports',
             'bank_statement_transactions', 'bank_reconciliation_sessions',
+            'reconciliation_matches',
 
             # Bills and invoicing
             'bills', 'bill_reminders', 'invoices', 'invoice_items',
-            'invoice_payments',
+            'invoice_payments', 'invoice_settings',
 
             # Reporting tables
             'custom_reports', 'report_templates', 'exchange_rates'

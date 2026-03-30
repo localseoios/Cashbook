@@ -2524,11 +2524,12 @@ class CompanyManagementMixin:
             messagebox.showerror("Error", "Could not filter companies. Please try again.")
 
     def create_company_card(self, company_name, created_date, db_size, tx_count, row, col,
-                           company_status=None):
+                           company_status=None, last_accessed=None):
         """Create a company card widget.
-        
+
         company_status: optional tuple (status_text: str, color: str).
         If None, defaults to ("Active", "#006400").
+        last_accessed: optional string for last accessed date display.
         """
         # Get company currency
         company_currency = self.get_company_currency(company_name)
@@ -2659,8 +2660,9 @@ class CompanyManagementMixin:
         access_frame = ttk.Frame(stats_grid, style=inner_style)
         access_frame.grid(row=0, column=3, sticky="w")
 
+        last_text = last_accessed if last_accessed else "Unknown"
         ttk.Label(access_frame, text="-", font=("TkDefaultFont", 10, "bold"), style=label_style).pack(side="left")
-        ttk.Label(access_frame, text="Last: Recent",
+        ttk.Label(access_frame, text=f"Last: {last_text}",
                   font=("TkDefaultFont", 9), style=label_style).pack(side="left", padx=(5, 0))
 
         # Action buttons - clean layout with main button + icon buttons
@@ -2693,25 +2695,15 @@ class CompanyManagementMixin:
         edit_btn.pack(side="left", padx=(0, 5))
         add_tooltip(edit_btn, "Edit Company")
 
-        # Backup button with icon
-        backup_btn = ttk.Button(icon_btn_frame, image=backup_icon if backup_icon else None,
-                                text="" if backup_icon else "Save",
-                                command=lambda: self.backup_company_by_name(company_name),
-                                bootstyle="warning-outline", width=3)
-        if backup_icon:
-            backup_btn.image = backup_icon
-        backup_btn.pack(side="left", padx=(0, 5))
-        add_tooltip(backup_btn, "Backup Company")
-
-        # Export button with icon
+        # Export button with icon — portable .cbx export
         export_btn = ttk.Button(icon_btn_frame, image=export_icon if export_icon else None,
                                 text="" if export_icon else "Export",
-                                command=lambda: self.export_database_for_debugging(company_name),
+                                command=lambda: self.export_company_by_name(company_name),
                                 bootstyle="secondary-outline", width=3)
         if export_icon:
             export_btn.image = export_icon
         export_btn.pack(side="left", padx=(0, 5))
-        add_tooltip(export_btn, "Export Database")
+        add_tooltip(export_btn, "Export Company (.cbx)")
 
         # Delete button with icon
         delete_btn = ttk.Button(icon_btn_frame, image=delete_icon if delete_icon else None,
@@ -2946,9 +2938,21 @@ class CompanyManagementMixin:
 
             _company_status = ("Active", "#006400") if _db_accessible else ("DB Error", "#8b0000")
 
+            # Get last accessed date from company metadata
+            _last_accessed_text = "Unknown"
+            try:
+                with get_db_connection(db_file) as (_meta_conn, _meta_cursor):
+                    _meta_cursor.execute("SELECT value FROM metadata WHERE key='last_accessed'")
+                    _meta_row = _meta_cursor.fetchone()
+                    if _meta_row:
+                        _last_accessed_text = self.format_last_accessed(_meta_row[0])
+            except Exception:
+                pass
+
             self.create_company_card(company['name'], created_date,
                                      db_size, tx_count, row, col,
-                                     company_status=_company_status)
+                                     company_status=_company_status,
+                                     last_accessed=_last_accessed_text)
             return True  # Card created successfully
 
         except Exception as e:
@@ -3107,7 +3111,7 @@ class CompanyManagementMixin:
         context_menu.add_command(label="Edit Company", command=lambda: self.edit_company_by_name(company_name))
         context_menu.add_command(label="Delete Company", command=lambda: self.delete_company_by_name(company_name))
         context_menu.add_separator()
-        context_menu.add_command(label="Backup Company", command=lambda: self.backup_company_by_name(company_name))
+        context_menu.add_command(label="Export Company (.cbx)", command=lambda: self.export_company_by_name(company_name))
 
         # Clamp to screen bounds
         x, y = event.x_root, event.y_root
@@ -3414,9 +3418,7 @@ class CompanyManagementMixin:
         context_menu.add_command(label="Edit Company", command=self.edit_selected_company)
         context_menu.add_command(label="Delete Company", command=self.delete_selected_company)
         context_menu.add_separator()
-        context_menu.add_command(label="Backup Company", command=self.backup_selected_company)
-        context_menu.add_command(label="Export Company Data", command=self.export_selected_company)
-        context_menu.add_command(label="Export Database", command=self.export_database_selected_company)
+        context_menu.add_command(label="Export Company (.cbx)", command=self.export_selected_company)
 
         # Clamp to screen bounds
         x, y = event.x_root, event.y_root
@@ -3553,16 +3555,53 @@ class CompanyManagementMixin:
         dialog = CompanyBackupDialog(self, company_name)
         dialog.show()
 
+    def export_company_by_name(self, company_name):
+        """Export a company by name as a portable .cbx file."""
+        import re
+        safe_name = re.sub(r'[^a-z0-9_]', '', company_name.lower().replace(' ', '_'))
+        db_filename = f"{safe_name}.db"
+
+        if not os.path.exists(db_filename):
+            messagebox.showerror("Error", f"Company database file not found: {db_filename}")
+            return
+
+        export_path = filedialog.asksaveasfilename(
+            title=f"Export {company_name}",
+            defaultextension=".cbx",
+            initialfile=f"{safe_name}_export.cbx",
+            filetypes=[("Cashbook Export", "*.cbx"), ("Zip files", "*.zip"), ("All files", "*.*")],
+        )
+        if not export_path:
+            return
+
+        try:
+            from utils.company_export_import import CompanyExportImport
+            exporter = CompanyExportImport(db_filename)
+            result = exporter.export_company(export_path)
+
+            if result.get('success'):
+                meta = result.get('metadata', {})
+                messagebox.showinfo(
+                    "Export Complete",
+                    f"Company '{company_name}' exported successfully!\n\n"
+                    f"Tables: {meta.get('total_tables', 0)}\n"
+                    f"Records: {meta.get('total_records', 0)}\n"
+                    f"File: {export_path}",
+                )
+            else:
+                messagebox.showerror("Export Failed", result.get('message', 'Unknown error'))
+        except Exception as e:
+            logger.exception("Failed to export company")
+            messagebox.showerror("Export Failed", f"Could not export company:\n{e}")
+
     def export_selected_company(self):
-        """Export selected company data"""
+        """Export selected company data as a portable .cbx file (treeview selection)."""
         selection = self.company_tree.selection()
         if not selection:
             messagebox.showwarning("No Selection", "Please select a company to export.")
             return
 
-        # Get selected company data
         item = self.company_tree.item(selection[0])
         company_name = item['values'][0]
-
-        messagebox.showinfo("Not Available", f"Export functionality for '{company_name}' is not yet available.")
+        self.export_company_by_name(company_name)
 

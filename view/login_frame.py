@@ -35,6 +35,8 @@ class LoginFrame(ttk.Frame):
     # --- Define Target Logo Size ---
     LOGO_SIZE = (80, 80)  # Resize logo to 80x80 pixels
 
+    FIELD_WIDTH = 300  # Consistent field width in pixels
+
     def __init__(self, parent, auth_callback):
         super().__init__(parent)
         self.parent = parent
@@ -60,7 +62,26 @@ class LoginFrame(ttk.Frame):
         self.frame = ttk.Frame(self.container, style='TFrame')
         self.frame.place(relx=0.5, rely=0.5, anchor="center")
 
+        # --- Load eye icons ---
+        self._eye_open_img = None
+        self._eye_closed_img = None
+        self._load_eye_icons()
+
         self.create_widgets()
+
+    def _load_eye_icons(self):
+        """Load eye toggle icons for password visibility"""
+        if not PIL_AVAILABLE:
+            return
+        try:
+            eye_open_path = get_resource_path(os.path.join("resources", "admin", "eye_open_16.png"))
+            eye_closed_path = get_resource_path(os.path.join("resources", "admin", "eye_closed_16.png"))
+            if os.path.exists(eye_open_path):
+                self._eye_open_img = ImageTk.PhotoImage(Image.open(eye_open_path))
+            if os.path.exists(eye_closed_path):
+                self._eye_closed_img = ImageTk.PhotoImage(Image.open(eye_closed_path))
+        except Exception as e:
+            logger.debug(f"Could not load eye icons: {e}")
 
     def create_widgets(self):
         # --- Logo ---
@@ -85,8 +106,11 @@ class LoginFrame(ttk.Frame):
         )
         username_label.pack(anchor="w", pady=(5, 2))
 
-        self.username_entry = ttk.Entry(self.frame, font=FontHelper.get_segoe_ui_font(11))
-        self.username_entry.pack(fill="x", pady=(0, 15))
+        self.username_entry = ttk.Entry(self.frame, font=FontHelper.get_segoe_ui_font(11), width=35)
+        self.username_entry.pack(fill="x", pady=(0, 15), ipady=6)
+
+        # Enter in username -> focus password
+        self.username_entry.bind("<Return>", lambda e: self.password_entry.focus_set())
 
         # --- Password Field ---
         password_label = ttk.Label(
@@ -97,18 +121,34 @@ class LoginFrame(ttk.Frame):
         )
         password_label.pack(anchor="w", pady=(5, 2))
 
-        password_input_frame = ttk.Frame(self.frame)
-        password_input_frame.pack(fill="x", pady=(0, 15))
+        # Password container frame: Entry + eye icon button side-by-side
+        password_container = ttk.Frame(self.frame)
+        password_container.pack(fill="x", pady=(0, 15))
 
-        self.password_entry = ttk.Entry(password_input_frame, show="•", font=FontHelper.get_segoe_ui_font(11))
-        self.password_entry.pack(side="left", fill="x", expand=True)
+        self.password_entry = ttk.Entry(password_container, show="\u2022", font=FontHelper.get_segoe_ui_font(11), width=35)
+        self.password_entry.pack(side="left", fill="x", expand=True, ipady=6)
 
+        # Enter in password -> login
+        self.password_entry.bind("<Return>", lambda e: self.handle_login())
+
+        # Eye icon toggle button
         self._pw_visible = False
-        self._pw_toggle_btn = ttk.Button(
-            password_input_frame, text="Show", width=5,
-            command=lambda: self._toggle_password(self.password_entry, self._pw_toggle_btn)
-        )
-        self._pw_toggle_btn.pack(side="left", padx=(5, 0))
+        icon_img = self._eye_closed_img
+        if icon_img:
+            self._pw_toggle_btn = ttk.Button(
+                password_container,
+                image=icon_img,
+                command=self._toggle_password,
+                bootstyle="link",
+            )
+            self._pw_toggle_btn.pack(side="left", padx=(2, 0))
+        else:
+            # Fallback text button if icons not available
+            self._pw_toggle_btn = ttk.Button(
+                password_container, text="Show", width=5,
+                command=self._toggle_password,
+            )
+            self._pw_toggle_btn.pack(side="left", padx=(5, 0))
 
         # --- Remember Me Checkbox ---
         self.remember_var = tk.BooleanVar(value=False)
@@ -147,8 +187,8 @@ class LoginFrame(ttk.Frame):
         )
         version_label.pack(side=tk.BOTTOM, pady=(10, 0))
 
-        # --- Bindings and Focus ---
-        self.bind("<Return>", lambda event: self.handle_login())
+        # --- Focus username on load ---
+        self.username_entry.focus_set()
 
     def load_logo(self):
         """Load and display the application logo"""
@@ -230,11 +270,16 @@ class LoginFrame(ttk.Frame):
         )
         toast.show_toast()
 
-    def _toggle_password(self, entry, btn):
-        """Toggle password field visibility"""
+    def _toggle_password(self):
+        """Toggle password field visibility with eye icon"""
         self._pw_visible = not self._pw_visible
-        entry.configure(show="" if self._pw_visible else "•")
-        btn.configure(text="Hide" if self._pw_visible else "Show")
+        self.password_entry.configure(show="" if self._pw_visible else "\u2022")
+        if self._eye_open_img and self._eye_closed_img:
+            self._pw_toggle_btn.configure(
+                image=self._eye_open_img if self._pw_visible else self._eye_closed_img
+            )
+        else:
+            self._pw_toggle_btn.configure(text="Hide" if self._pw_visible else "Show")
 
     def focus_username(self):
         """Set focus to the username entry"""

@@ -62,7 +62,7 @@ class HelpDialog:
         # Title
         title_label = ttk.Label(
             main_frame,
-            text=f"\U0001f4da {help_content['title']}",
+            text=help_content['title'],
             font=("Segoe UI", 16, "bold")
         )
         title_label.pack(anchor="w", pady=(0, 20))
@@ -98,7 +98,7 @@ class HelpDialog:
             for shortcut in help_content['shortcuts']:
                 shortcut_label = ttk.Label(
                     shortcuts_frame,
-                    text=f"\u2328\ufe0f {shortcut}",
+                    text=shortcut,
                     font=("Consolas", 9)
                 )
                 shortcut_label.pack(anchor="w", pady=2)
@@ -160,7 +160,7 @@ class HelpDialog:
         # Title
         title_label = ttk.Label(
             main_frame,
-            text="\u2328\ufe0f Keyboard Shortcuts Reference",
+            text="Keyboard Shortcuts Reference",
             font=("Segoe UI", 16, "bold")
         )
         title_label.pack(anchor="w", pady=(0, 20))

@@ -49,10 +49,10 @@ class HelpContent:
             "content": """
 The Dashboard provides a comprehensive overview of your financial status:
 
-📊 **Summary Cards**: Quick view of total income, expenses, and balance
-📈 **Charts**: Visual representation of your financial data
-📋 **Recent Transactions**: Latest transaction activity
-🎯 **Quick Actions**: Fast access to common operations
+**Summary Cards**: Quick view of total income, expenses, and balance
+**Charts**: Visual representation of your financial data
+**Recent Transactions**: Latest transaction activity
+**Quick Actions**: Fast access to common operations
 
 **Tips:**
 • Use the date range selector to view different periods
@@ -66,11 +66,11 @@ The Dashboard provides a comprehensive overview of your financial status:
             "content": """
 Manage all your financial transactions in one place:
 
-➕ **Add Transactions**: Record income, expenses, and transfers
-✏️ **Edit Transactions**: Modify existing transaction details
-🔍 **Search & Filter**: Find specific transactions quickly
-📊 **Categories**: Organize transactions by type
-💰 **Accounts**: Track money across different accounts
+**Add Transactions**: Record income, expenses, and transfers
+**Edit Transactions**: Modify existing transaction details
+**Search & Filter**: Find specific transactions quickly
+**Categories**: Organize transactions by type
+**Accounts**: Track money across different accounts
 
 **Transaction Types:**
 • Income: Money coming in (salary, sales, etc.)
@@ -89,10 +89,10 @@ Manage all your financial transactions in one place:
             "content": """
 Track your money across different accounts:
 
-🏦 **Bank Accounts**: Checking, savings, credit cards
-💼 **Business Accounts**: Separate business finances
-💰 **Cash Accounts**: Track cash transactions
-📈 **Investment Accounts**: Monitor investments
+**Bank Accounts**: Checking, savings, credit cards
+**Business Accounts**: Separate business finances
+**Cash Accounts**: Track cash transactions
+**Investment Accounts**: Monitor investments
 
 **Account Types:**
 • Asset: Things you own (bank accounts, cash)
@@ -113,9 +113,9 @@ Track your money across different accounts:
             "content": """
 Organize your transactions with categories:
 
-🏠 **Expense Categories**: Housing, food, transportation, entertainment
-💼 **Income Categories**: Salary, business income, investments
-🔄 **Transfer Categories**: Moving money between accounts
+**Expense Categories**: Housing, food, transportation, entertainment
+**Income Categories**: Salary, business income, investments
+**Transfer Categories**: Moving money between accounts
 
 **Best Practices:**
 • Keep categories simple and consistent
@@ -135,11 +135,11 @@ Organize your transactions with categories:
             "content": """
 Generate insights from your financial data:
 
-📊 **Income Statement**: Revenue and expenses over time
-📈 **Balance Sheet**: Assets, liabilities, and equity
-💰 **Cash Flow**: Money in and out by period
-📋 **Category Reports**: Spending by category
-📅 **Period Comparisons**: Compare different time periods
+**Income Statement**: Revenue and expenses over time
+**Balance Sheet**: Assets, liabilities, and equity
+**Cash Flow**: Money in and out by period
+**Category Reports**: Spending by category
+**Period Comparisons**: Compare different time periods
 
 **Report Types:**
 • Summary Reports: High-level overviews
@@ -160,17 +160,17 @@ Generate insights from your financial data:
             "content": """
 Move data in and out of Cashbook:
 
-📥 **Import Options:**
+**Import Options:**
 • Bank statements (CSV, QIF)
 • Transaction files
 • Company data from other users
 
-📤 **Export Options:**
+**Export Options:**
 • Financial reports (PDF, Excel)
 • Transaction data (CSV)
 • Complete company data for sharing
 
-☁️ **Cloud Integration:**
+**Cloud Integration:**
 • Upload to Dropbox, Google Drive, OneDrive, AWS S3
 • Share with collaborators via secure links
 • Automatic backups to cloud storage
@@ -188,19 +188,19 @@ Move data in and out of Cashbook:
             "content": """
 Share your financial data securely:
 
-☁️ **Cloud Providers:**
+**Cloud Providers:**
 • Dropbox: Simple file sharing
 • Google Drive: Integrated with Google Workspace
 • OneDrive: Microsoft ecosystem integration
 • AWS S3: Enterprise-grade storage
 
-🔗 **Share Features:**
+**Share Features:**
 • Time-limited share links (1-365 days)
 • Password protection options
 • Download tracking and analytics
 • Access revocation capabilities
 
-🔒 **Security:**
+**Security:**
 • All uploads are encrypted
 • Admin-controlled cloud settings
 • No user API keys required
@@ -223,7 +223,7 @@ Share your financial data securely:
             "target": "main_frame",
             "target_selector": "main_frame",
             "title": "Welcome to Cashbook!",
-            "content": "🎉 Welcome to your financial management center! This is your main workspace where you'll manage all your finances.",
+            "content": "Welcome to your financial management center! This is your main workspace where you'll manage all your finances.",
             "position": "center",
             "highlight": True,
             "highlight_color": "blue"
@@ -233,7 +233,7 @@ Share your financial data securely:
             "target": "toolbar_frame",
             "target_selector": "toolbar_frame",
             "title": "Main Navigation Toolbar",
-            "content": "📊 This is your command center! The toolbar contains all major features organized into logical groups for easy access.",
+            "content": "This is your command center! The toolbar contains all major features organized into logical groups for easy access.",
             "position": "bottom",
             "highlight": True,
             "highlight_color": "green"
@@ -243,7 +243,7 @@ Share your financial data securely:
             "target": "transaction_group",
             "target_selector": "transaction_group",
             "title": "Transaction Management",
-            "content": "💰 Manage your money here! Click 'Add' to create new transactions, 'Edit' to modify existing ones, and 'Delete' to remove entries.",
+            "content": "Manage your money here! Click 'Add' to create new transactions, 'Edit' to modify existing ones, and 'Delete' to remove entries.",
             "position": "bottom",
             "highlight": True,
             "highlight_color": "orange",
@@ -254,7 +254,7 @@ Share your financial data securely:
             "target": "tree",
             "target_selector": "tree",
             "title": "Transaction List",
-            "content": "📋 This table shows all your transactions. You can sort by clicking column headers, and double-click any row to edit it.",
+            "content": "This table shows all your transactions. You can sort by clicking column headers, and double-click any row to edit it.",
             "position": "top",
             "highlight": True,
             "highlight_color": "purple",
@@ -265,7 +265,7 @@ Share your financial data securely:
             "target": "search_button",
             "target_selector": "search_button",
             "title": "Search & Filter",
-            "content": "🔍 Find transactions quickly! Click the search icon to open the search panel and filter your transactions.",
+            "content": "Find transactions quickly! Click the search icon to open the search panel and filter your transactions.",
             "position": "bottom",
             "highlight": True,
             "highlight_color": "teal",
@@ -276,7 +276,7 @@ Share your financial data securely:
             "target": "navigation_group",
             "target_selector": "navigation_group",
             "title": "Navigation Hub",
-            "content": "🧭 Navigate between sections: Dashboard for overview, Accounts for bank accounts, Categories for organization, and Reports for analysis.",
+            "content": "Navigate between sections: Dashboard for overview, Accounts for bank accounts, Categories for organization, and Reports for analysis.",
             "position": "bottom",
             "highlight": True,
             "highlight_color": "indigo"
@@ -286,7 +286,7 @@ Share your financial data securely:
             "target": "summary_frame",
             "target_selector": "summary_frame",
             "title": "Financial Summary",
-            "content": "📈 Your financial overview at a glance! See total income, expenses, and current balance updated in real-time.",
+            "content": "Your financial overview at a glance! See total income, expenses, and current balance updated in real-time.",
             "position": "top",
             "highlight": True,
             "highlight_color": "green"
@@ -296,7 +296,7 @@ Share your financial data securely:
             "target": "analysis_group",
             "target_selector": "analysis_group",
             "title": "Reports & Analysis",
-            "content": "📊 Generate powerful reports! Create detailed financial reports and view charts to understand your spending patterns.",
+            "content": "Generate powerful reports! Create detailed financial reports and view charts to understand your spending patterns.",
             "position": "bottom",
             "highlight": True,
             "highlight_color": "red",
@@ -307,7 +307,7 @@ Share your financial data securely:
             "target": "import_export_group",
             "target_selector": "import_export_group",
             "title": "Import & Export Data",
-            "content": "📁 Connect with your bank! Import bank statements, share data with others, and backup to the cloud.",
+            "content": "Connect with your bank! Import bank statements, share data with others, and backup to the cloud.",
             "position": "bottom",
             "highlight": True,
             "highlight_color": "brown",
@@ -318,7 +318,7 @@ Share your financial data securely:
             "target": "help_group",
             "target_selector": "help_group",
             "title": "Help & Support",
-            "content": "❓ Need help? Access context-sensitive help, keyboard shortcuts, and take this tour again anytime!",
+            "content": "Need help? Access context-sensitive help, keyboard shortcuts, and take this tour again anytime!",
             "position": "left",
             "highlight": True,
             "highlight_color": "navy",
@@ -329,7 +329,7 @@ Share your financial data securely:
             "target": "status_bar",
             "target_selector": "status_bar",
             "title": "Status Information",
-            "content": "ℹ️ Stay informed! The status bar shows current operations, tips, and application status.",
+            "content": "Stay informed! The status bar shows current operations, tips, and application status.",
             "position": "top",
             "highlight": True,
             "highlight_color": "gray",
@@ -340,7 +340,7 @@ Share your financial data securely:
             "target": None,
             "target_selector": None,
             "title": "Keyboard Shortcuts",
-            "content": "⌨️ Work faster with shortcuts!\n\n🔥 Essential shortcuts:\n• Ctrl+N: New transaction\n• Ctrl+F: Search\n• Ctrl+S: Save\n• F1: Help\n• F5: Refresh\n\n💡 Press F1 anytime for context help!",
+            "content": "Work faster with shortcuts!\n\nEssential shortcuts:\n• Ctrl+N: New transaction\n• Ctrl+F: Search\n• Ctrl+S: Save\n• F1: Help\n• F5: Refresh\n\nPress F1 anytime for context help!",
             "position": "center",
             "highlight": False,
             "special_display": True,
@@ -351,7 +351,7 @@ Share your financial data securely:
             "target": None,
             "target_selector": None,
             "title": "Tour Complete!",
-            "content": "🎊 Congratulations! You've completed the Cashbook tour.\n\n✨ You're now ready to:\n• Add your first transaction\n• Set up your accounts\n• Import bank data\n• Generate reports\n\n🚀 Start by clicking 'Add' to create your first transaction!",
+            "content": "Congratulations! You've completed the Cashbook tour.\n\nYou're now ready to:\n• Add your first transaction\n• Set up your accounts\n• Import bank data\n• Generate reports\n\nStart by clicking 'Add' to create your first transaction!",
             "position": "center",
             "highlight": False,
             "special_display": True,

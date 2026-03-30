@@ -205,9 +205,9 @@ class TrialBalanceFrame(ttk.Frame):
             
             difference = trial_balance['difference']
             if abs(difference) < 0.01:
-                self.difference_var.set("Difference: $0.00 ✓")
+                self.difference_var.set("Difference: $0.00 OK")
             else:
-                self.difference_var.set(f"Difference: ${difference:.2f} ✗")
+                self.difference_var.set(f"Difference: ${difference:.2f} Error")
 
             # Update status
             balance_status = "balanced" if trial_balance['is_balanced'] else "out of balance"
@@ -247,13 +247,13 @@ class TrialBalanceFrame(ttk.Frame):
             validation = self.trial_balance_model.validate_trial_balance(as_of_date_str)
 
             if validation['is_balanced']:
-                message = f"✓ Trial Balance is BALANCED!\n\n"
+                message = f"OK - Trial Balance is BALANCED!\n\n"
                 message += f"Total Debits: ${validation['total_debits']:.2f}\n"
                 message += f"Total Credits: ${validation['total_credits']:.2f}\n"
                 message += f"Difference: ${validation['difference']:.2f}"
                 messagebox.showinfo("Validation Result", message)
             else:
-                message = f"✗ Trial Balance is OUT OF BALANCE!\n\n"
+                message = f"Error - Trial Balance is OUT OF BALANCE!\n\n"
                 message += f"Total Debits: ${validation['total_debits']:.2f}\n"
                 message += f"Total Credits: ${validation['total_credits']:.2f}\n"
                 message += f"Difference: ${validation['difference']:.2f}\n\n"

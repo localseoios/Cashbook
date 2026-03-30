@@ -137,6 +137,97 @@ class User(BaseModel):
             if conn:
                 conn.close()
 
+    # ------------------------------------------------------------------
+    # Company permission methods
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def assign_company(db_path, user_id, company_id, permission="viewer", assigned_by=None):
+        """Assign a company to a user with a permission level."""
+        import sqlite3 as _sqlite3
+        from utils.db_utils import get_db_connection
+        try:
+            with get_db_connection(db_path) as (conn, cursor):
+                cursor.execute(
+                    """INSERT INTO user_companies (user_id, company_id, permission, assigned_by)
+                       VALUES (?, ?, ?, ?)
+                       ON CONFLICT(user_id, company_id)
+                       DO UPDATE SET permission = excluded.permission,
+                                     assigned_by = excluded.assigned_by,
+                                     assigned_at = CURRENT_TIMESTAMP""",
+                    (user_id, company_id, permission, assigned_by),
+                )
+                conn.commit()
+                return True
+        except _sqlite3.Error as e:
+            raise DatabaseError(f"Error assigning company: {e}")
+
+    @staticmethod
+    def remove_company(db_path, user_id, company_id):
+        """Remove a company assignment from a user."""
+        import sqlite3 as _sqlite3
+        from utils.db_utils import get_db_connection
+        try:
+            with get_db_connection(db_path) as (conn, cursor):
+                cursor.execute(
+                    "DELETE FROM user_companies WHERE user_id = ? AND company_id = ?",
+                    (user_id, company_id),
+                )
+                conn.commit()
+                return cursor.rowcount > 0
+        except _sqlite3.Error as e:
+            raise DatabaseError(f"Error removing company assignment: {e}")
+
+    @staticmethod
+    def get_user_companies(db_path, user_id):
+        """Get all companies assigned to a user with permission levels.
+
+        Returns list of dicts: [{company_id, permission, assigned_at}, ...]
+        """
+        import sqlite3 as _sqlite3
+        from utils.db_utils import get_db_connection
+        try:
+            with get_db_connection(db_path) as (conn, cursor):
+                cursor.execute(
+                    """SELECT uc.company_id, uc.permission, uc.assigned_at,
+                              c.name as company_name
+                       FROM user_companies uc
+                       JOIN companies c ON uc.company_id = c.id
+                       WHERE uc.user_id = ?
+                       ORDER BY c.name""",
+                    (user_id,),
+                )
+                return [
+                    {
+                        "company_id": row[0],
+                        "permission": row[1],
+                        "assigned_at": row[2],
+                        "company_name": row[3],
+                    }
+                    for row in cursor.fetchall()
+                ]
+        except _sqlite3.Error as e:
+            raise DatabaseError(f"Error getting user companies: {e}")
+
+    @staticmethod
+    def get_permission_level(db_path, user_id, company_id):
+        """Get the permission level for a user on a specific company.
+
+        Returns permission string ('owner', 'editor', 'viewer') or None.
+        """
+        import sqlite3 as _sqlite3
+        from utils.db_utils import get_db_connection
+        try:
+            with get_db_connection(db_path) as (conn, cursor):
+                cursor.execute(
+                    "SELECT permission FROM user_companies WHERE user_id = ? AND company_id = ?",
+                    (user_id, company_id),
+                )
+                row = cursor.fetchone()
+                return row[0] if row else None
+        except _sqlite3.Error:
+            return None
+
     @classmethod
     def authenticate(cls, db_path, username, password):
         """

@@ -106,6 +106,27 @@ class Database:
                             (name, description, color)
                         )
 
+                # Create user_companies junction table for company-level permissions
+                cursor.execute('''
+                CREATE TABLE IF NOT EXISTS user_companies (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    company_id INTEGER NOT NULL,
+                    permission TEXT DEFAULT 'viewer',
+                    assigned_by INTEGER,
+                    assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(user_id, company_id),
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                    FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
+                )
+                ''')
+
+                # Add created_by column to companies table (idempotent)
+                try:
+                    cursor.execute("ALTER TABLE companies ADD COLUMN created_by INTEGER")
+                except sqlite3.OperationalError:
+                    pass  # Column already exists
+
                 conn.commit()
         except sqlite3.Error as e:
             logger.error(f"Database error: {e}")
@@ -543,11 +564,9 @@ class Database:
         return db_path
 
     def authenticate_user(self, username, password):
-        """Authenticate a user and return role if successful"""
+        """Authenticate a user and return (role, user_id) tuple if successful, else (None, None)"""
         try:
             with get_db_connection(self.users_db) as (conn, cursor):
-                # Set busy timeout
-
                 cursor.execute(
                     "SELECT id, password, role, salt FROM users WHERE username = ?",
                     (username,)
@@ -566,12 +585,12 @@ class Database:
                                 (new_hash, new_salt, user_id)
                             )
                             conn.commit()
-                        return role
-                return None
+                        return role, user_id
+                return None, None
 
         except sqlite3.Error as e:
             logger.error(f"Authentication error: {e}")
-            return None
+            return None, None
 
     def get_all_users(self):
         """Get all users from the database"""

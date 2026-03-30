@@ -488,6 +488,7 @@ class UserManagementMixin:
         # Create context menu
         context_menu = tk.Menu(self, tearoff=0)
         context_menu.add_command(label="Edit User", command=lambda: self.edit_user_by_name(username))
+        context_menu.add_command(label="Manage Companies", command=lambda: self.edit_user_by_name(username))
         context_menu.add_command(label="Delete User", command=lambda: self.delete_user_by_name(username))
         context_menu.add_separator()
         context_menu.add_command(label="Reset Password", command=lambda: self.reset_user_password_by_name(username))

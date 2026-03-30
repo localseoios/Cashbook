@@ -71,7 +71,7 @@ class InvoiceDashboardFrame(DashboardBase):
         templates_button.pack(side="left", padx=(0, 10))
 
         # Email actions grouped in a menubutton
-        email_mb = ttk.Menubutton(action_frame, text="Email ▾", bootstyle="info-outline")
+        email_mb = ttk.Menubutton(action_frame, text="Email", bootstyle="info-outline")
         email_menu = tk.Menu(email_mb, tearoff=0)
         email_menu.add_command(label="Email Settings", command=self.open_email_settings)
         email_menu.add_command(label="Email Templates", command=self.open_email_templates)
@@ -392,20 +392,20 @@ class InvoiceDashboardFrame(DashboardBase):
             # Check payment status
             payment_status = ""
             if invoice["status"] == Invoice.STATUS_PAID:
-                payment_status = "✓ "
+                payment_status = "Paid "
             elif invoice["status"] == Invoice.STATUS_SENT:
                 # Check if there are any partial payments
                 try:
                     total_paid = self.invoice_payment_model.get_total_paid(invoice["id"])
                     if total_paid > 0:
-                        payment_status = "⚠️ Partial "
+                        payment_status = "Partial "
                 except Exception:
                     pass
 
             # Add visual indicator for overdue invoices
             status_display = invoice["status"]
             if invoice["status"] == Invoice.STATUS_OVERDUE:
-                status_display = "⚠️ " + status_display
+                status_display = "OVERDUE: " + status_display
 
             # Add payment status indicator
             if payment_status:
