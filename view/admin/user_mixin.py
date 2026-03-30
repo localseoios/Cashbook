@@ -384,10 +384,16 @@ class UserManagementMixin:
         header_frame = ttk.Frame(card_frame)
         header_frame.pack(fill="x", pady=(0, 10))
 
-        # User icon
-        role_icon = self.icon_manager.get_text_icon('users')
-        icon_label = ttk.Label(header_frame, text=role_icon, font=("TkDefaultFont", 20))
-        icon_label.pack(side="left")
+        # User avatar — colored circle with initial letter
+        avatar_colors = ['#0078D4', '#27AE60', '#E74C3C', '#8E44AD', '#F39C12', '#1ABC9C']
+        avatar_color = avatar_colors[hash(username) % len(avatar_colors)]
+        initial = username[0].upper() if username else "?"
+        avatar_canvas = tk.Canvas(header_frame, width=40, height=40,
+                                  highlightthickness=0)
+        avatar_canvas.pack(side="left")
+        avatar_canvas.create_oval(2, 2, 38, 38, fill=avatar_color, outline=avatar_color)
+        avatar_canvas.create_text(20, 20, text=initial, fill="white",
+                                  font=("TkDefaultFont", 16, "bold"))
 
         # User info
         info_frame = ttk.Frame(header_frame)

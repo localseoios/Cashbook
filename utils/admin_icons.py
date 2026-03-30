@@ -121,6 +121,8 @@ class AdminIconManager:
         'refresh': 'admin/refresh.png',
         'export': 'admin/export.png',
         'import': 'admin/import.png',
+        'eye': 'admin/eye.png',
+        'hidden': 'admin/hidden.png',
     }
 
     def __init__(self):
