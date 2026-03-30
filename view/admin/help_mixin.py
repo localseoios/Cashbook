@@ -28,7 +28,7 @@ class HelpMixin:
         actions_frame = ttk.Frame(self.content_frame)
         actions_frame.pack(fill="x", pady=(0, 16))
 
-        for i in range(4):
+        for i in range(3):
             actions_frame.grid_columnconfigure(i, weight=1, uniform="helpact")
 
         ttk.Button(
@@ -48,12 +48,6 @@ class HelpMixin:
             command=self._show_bug_report_dialog,
             bootstyle="warning-outline", cursor="hand2",
         ).grid(row=0, column=2, padx=4, pady=4, sticky="ew", ipady=8)
-
-        ttk.Button(
-            actions_frame, text="View on GitHub",
-            command=self._open_repo_url,
-            bootstyle="secondary-outline", cursor="hand2",
-        ).grid(row=0, column=3, padx=4, pady=4, sticky="ew", ipady=8)
 
         # === Admin Help Topics (genuinely useful for admin users) ===
         admin_frame = ttk.Labelframe(self.content_frame, text="Admin Guide",
@@ -295,7 +289,7 @@ class HelpMixin:
                    bootstyle="secondary-outline", width=18).pack(pady=(8, 0))
 
     # GitHub repository URL for issue reporting
-    _GITHUB_REPO_URL = "https://github.com/AkashKarna662/Cashbook"
+    _GITHUB_REPO_URL = "https://github.com/localseoios/Cashbook"
 
     def _get_system_info_string(self):
         """Build system info string for bug reports."""
@@ -311,17 +305,9 @@ class HelpMixin:
             f"Python: {sys.version.split()[0]}"
         )
 
-    def _open_repo_url(self):
-        """Open the GitHub repository URL."""
-        import webbrowser
-        try:
-            webbrowser.open(self._GITHUB_REPO_URL)
-        except Exception as e:
-            messagebox.showerror("Error", f"Could not open browser:\n{e}")
-
     def contact_support(self):
-        """Open project repository."""
-        self._open_repo_url()
+        """Open bug report dialog as support contact."""
+        self._show_bug_report_dialog()
 
     def report_bug(self):
         """Open bug report dialog."""
