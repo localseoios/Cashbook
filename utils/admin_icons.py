@@ -130,7 +130,16 @@ class AdminIconManager:
         self._resources_path = self._find_resources_path()
 
     def _find_resources_path(self) -> str:
-        """Find the resources folder path"""
+        """Find the resources folder path (works in dev and PyInstaller EXE)."""
+        try:
+            from utils.app_initialization import get_resource_path
+            path = get_resource_path('resources')
+            if os.path.exists(path):
+                return path
+        except ImportError:
+            pass
+
+        # Fallback for dev environment
         possible_paths = [
             os.path.join(
                 os.path.dirname(os.path.dirname(__file__)), 'resources'
