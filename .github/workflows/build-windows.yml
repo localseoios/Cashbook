@@ -37,7 +37,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install pyinstaller
-        pip install ttkbootstrap pillow pandas openpyxl matplotlib reportlab
+        pip install ttkbootstrap pillow pandas openpyxl matplotlib reportlab tkinterdnd2
         pip install numpy scipy scikit-learn qifparse
         pip install dropbox google-auth google-auth-oauthlib google-auth-httplib2
         pip install google-api-python-client msal boto3 cryptography keyring
