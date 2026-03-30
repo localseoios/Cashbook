@@ -329,6 +329,9 @@ If any indicator shows Warning or Critical, take action:
         },
     }
 
+    # Combined article index for HelpTooltipManager F1 key flow
+    HELP_ARTICLES = {**CONTEXT_HELP, **ADMIN_HELP}
+
     # Comprehensive guided tour steps with enhanced targeting and visual guidance
     GUIDED_TOUR = [
         {

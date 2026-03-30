@@ -10,7 +10,7 @@ import ttkbootstrap as ttk
 
 from utils.db_utils import get_db_connection
 from utils.help_content import HelpContent
-from utils.help_dialogs import HelpDialog
+from utils.help_dialogs import HelpDialog, HelpCenter
 from utils.help_system import help_manager
 from utils.tooltip_utils import add_tooltip
 
@@ -28,26 +28,32 @@ class HelpMixin:
         actions_frame = ttk.Frame(self.content_frame)
         actions_frame.pack(fill="x", pady=(0, 16))
 
-        for i in range(3):
+        for i in range(4):
             actions_frame.grid_columnconfigure(i, weight=1, uniform="helpact")
+
+        ttk.Button(
+            actions_frame, text="Help Center",
+            command=self._open_help_center,
+            bootstyle="success", cursor="hand2",
+        ).grid(row=0, column=0, padx=4, pady=4, sticky="ew", ipady=8)
 
         ttk.Button(
             actions_frame, text="Keyboard Shortcuts",
             command=lambda: HelpDialog.show_keyboard_shortcuts(),
             bootstyle="info", cursor="hand2",
-        ).grid(row=0, column=0, padx=4, pady=4, sticky="ew", ipady=8)
+        ).grid(row=0, column=1, padx=4, pady=4, sticky="ew", ipady=8)
 
         ttk.Button(
             actions_frame, text="Report a Bug",
             command=self._show_bug_report_dialog,
             bootstyle="warning-outline", cursor="hand2",
-        ).grid(row=0, column=1, padx=4, pady=4, sticky="ew", ipady=8)
+        ).grid(row=0, column=2, padx=4, pady=4, sticky="ew", ipady=8)
 
         ttk.Button(
             actions_frame, text="View on GitHub",
             command=self._open_repo_url,
             bootstyle="secondary-outline", cursor="hand2",
-        ).grid(row=0, column=2, padx=4, pady=4, sticky="ew", ipady=8)
+        ).grid(row=0, column=3, padx=4, pady=4, sticky="ew", ipady=8)
 
         # === Admin Help Topics (genuinely useful for admin users) ===
         admin_frame = ttk.Labelframe(self.content_frame, text="Admin Guide",
@@ -150,6 +156,10 @@ class HelpMixin:
 
         # === System information (compact) ===
         self._create_system_info()
+
+    def _open_help_center(self):
+        """Open the browsable Help Center with all articles."""
+        HelpCenter.show()
 
     def _show_bug_report_dialog(self):
         """Show bug report form in a compact dialog window."""
