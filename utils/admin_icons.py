@@ -121,16 +121,8 @@ class AdminIconManager:
         'refresh': 'admin/refresh.png',
         'export': 'admin/export.png',
         'import': 'admin/import.png',
-        'eye_open': 'admin/eye_open.png',
-        'eye_closed': 'admin/eye_closed.png',
-        'warning': 'admin/warning.png',
-        'success': 'admin/success.png',
-        'error': 'admin/error.png',
-        'info': 'admin/info.png',
-        'chart': 'admin/chart.png',
-        'document': 'admin/document.png',
-        'link': 'admin/link.png',
-        'keyboard': 'admin/keyboard.png',
+        'eye': 'admin/eye.png',
+        'hidden': 'admin/hidden.png',
     }
 
     def __init__(self):
@@ -138,7 +130,16 @@ class AdminIconManager:
         self._resources_path = self._find_resources_path()
 
     def _find_resources_path(self) -> str:
-        """Find the resources folder path"""
+        """Find the resources folder path (works in dev and PyInstaller EXE)."""
+        try:
+            from utils.app_initialization import get_resource_path
+            path = get_resource_path('resources')
+            if os.path.exists(path):
+                return path
+        except ImportError:
+            pass
+
+        # Fallback for dev environment
         possible_paths = [
             os.path.join(
                 os.path.dirname(os.path.dirname(__file__)), 'resources'

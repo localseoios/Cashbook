@@ -1,6 +1,6 @@
 # Cashbook Application Update Log
 
-## March 29, 2026 - Version 4.1.0 - Critical Fixes & UI Overhaul (10 issues fixed)
+## March 30, 2026 - Version 4.1.0 - Critical Fixes, UI Overhaul & Dashboard Redesign
 
 ### Critical Bug Fixes
 - **GST Report SQL fix** — qualified all ambiguous column references with view alias `v.` to prevent crashes on Windows EXE builds
@@ -15,28 +15,44 @@
 - **Auto-assign companies** — new companies automatically assigned to creator as Owner
 
 ### Login Screen
-- **Eye icon password toggle** — replaced "Show" button with eye open/closed PNG icon inside password field
-- **Consistent field sizing** — username and password fields now have matching dimensions
+- **Eye/hidden PNG icons** — uses provided eye.png and hidden.png for password toggle, loaded via PIL at 20x20
+- **Field alignment** — overlaid toggle button inside the entry using place(), both fields perfectly aligned
 - **Enter key navigation** — Enter in username moves focus to password, Enter in password triggers login
 
 ### Admin Dashboard
-- **Activity charts** — matplotlib bar chart showing 7-day transaction activity and donut chart for company distribution
-- **Backup age monitoring** — new "Last Backup" metric card with color-coded age indicator (green/yellow/red)
-- **System health indicators** — database, disk space, backup status, and performance checks
+- **Bento grid layout** — responsive grid that fits without scrolling on normal displays
+- **Canvas-based donut chart** — lightweight company distribution chart using tk.Canvas (replaces matplotlib that froze the app)
+- **Instant rendering** — removed matplotlib dependency from dashboard, zero delay after login
+- **Colored metric tiles** — accent-colored cards with left border, PNG icons (user, companies, backup, system) in each tile
+- **Health status cards** — full-width colored cards with icon, name, status label, and description per health check
+- **Styled activity feed** — scrollable frame-based rows with alternating backgrounds and formatted timestamps
+- **Theme-aware** — full light/dark theme support with dedicated color palettes
 
 ### Help & Support
-- **Context help integration** — quick help cards now link to all 7 context help topics (Dashboard, Transactions, Accounts, Categories, Reports, Import/Export, Cloud Sharing)
-- **Keyboard shortcuts card** — direct access to keyboard shortcuts reference
-- **Removed documentation section** — eliminated placeholder guide buttons
-- **GitHub bug reporting** — inline form with pre-filled system info, opens GitHub Issue in browser
+- **Help Center** — browsable help with sidebar topic navigation and rich text content view
+- **Rich text rendering** — markdown-like formatting in help dialogs (bold, bullets, headings, numbered lists)
+- **Admin-specific help topics** — 5 new topics: User Management, Company Setup, Backup & Restore, System Settings, System Health
+- **HELP_ARTICLES index** — combined admin + feature help for F1 tooltip flow via HelpTooltipManager
+- **Feature Reference section** — company-level help topics available as reference
+- **Bug report dialog** — compact Toplevel dialog instead of inline form
 
 ### UI/UX Improvements
-- **Emoji replacement** — all emoji characters replaced with text labels and PNG icons across 11 files
-- **Generated PNG icons** — 40 new programmatic icons (eye, warning, success, error, info, chart, document, link, keyboard) at 4 sizes
+- **Sidebar stats cleanup** — replaced bracket text icons [U]/[C]/(o) with clean label-value rows and green status dot
+- **User avatars** — colored circle avatars with initial letter on user cards (modern pattern)
+- **Company avatars** — colored circle avatars with initial letter on company cards
+- **Removed broken generated icons** — deleted 40 crude PIL-generated PNGs and generator script
+- **Emoji replacement** — all emoji characters replaced with text labels and clean symbols across 11 files
 - **Company cards** — show actual last-accessed date from database metadata
+- **Backup history table** — fixed column alignment with anchor='w' and proper widths
+- **Backup audit log** — fixed "file is not a database" error by passing users.db instead of ZIP path
 - **Consolidated features** — removed duplicate backup/export buttons, single Export (.cbx) action per company
 - **Settings spacing** — normalized padding across all settings tabs
 - **Client frame polish** — improved empty state and no-access state centering
+
+### Build & EXE Compatibility
+- **PyInstaller icon loading** — AdminIconManager now uses get_resource_path() for _MEIPASS support
+- **Hidden imports** — added 5 missing help modules (help_content, help_dialogs, help_tour, help_menu, help_tooltips) to cashbook.spec
+- **GitHub repo URL** — updated to localseoios/Cashbook, removed public repo link button
 
 ### Test Infrastructure
 - **7 new test files** — test_gst_report, test_backup_restore, test_user_permissions, test_export_import, test_journal_entry, test_budget_management, test_split_transaction

@@ -124,15 +124,15 @@ class BackupMixin:
         self.backup_tree = ttk.Treeview(history_frame, columns=columns,
                                         show="headings", height=8)
 
-        self.backup_tree.heading("date", text="Date & Time")
-        self.backup_tree.heading("size", text="Size")
-        self.backup_tree.heading("type", text="Type")
-        self.backup_tree.heading("status", text="Status")
+        self.backup_tree.heading("date", text="Date & Time", anchor="w")
+        self.backup_tree.heading("size", text="Size", anchor="w")
+        self.backup_tree.heading("type", text="Type", anchor="w")
+        self.backup_tree.heading("status", text="Status", anchor="w")
 
-        self.backup_tree.column("date", width=150)
-        self.backup_tree.column("size", width=100)
-        self.backup_tree.column("type", width=100)
-        self.backup_tree.column("status", width=100)
+        self.backup_tree.column("date", width=200, anchor="w")
+        self.backup_tree.column("size", width=120, anchor="w")
+        self.backup_tree.column("type", width=120, anchor="w")
+        self.backup_tree.column("status", width=120, anchor="w")
 
         backup_scroll = ttk.Scrollbar(history_frame, orient="vertical",
                                       command=self.backup_tree.yview)
@@ -622,11 +622,14 @@ class BackupMixin:
         try:
             from utils.activity_logger import ActivityLogger
             username = getattr(self, "current_username", "admin")
+            # Use users.db for audit logging, not the backup file path
+            db = getattr(self, 'db', None)
+            audit_db = db.users_db if db else None
             ActivityLogger().log_backup_activity(
                 user_id=username,
                 backup_type=action,
                 status=status,
-                db_path=path,
+                db_path=audit_db,
             )
         except Exception:
             pass
