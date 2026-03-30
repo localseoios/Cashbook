@@ -1,5 +1,52 @@
 # Cashbook Application Update Log
 
+## March 29, 2026 - Version 4.1.0 - Critical Fixes & UI Overhaul (10 issues fixed)
+
+### Critical Bug Fixes
+- **GST Report SQL fix** — qualified all ambiguous column references with view alias `v.` to prevent crashes on Windows EXE builds
+- **Backup system rewrite** — complete rewrite with timestamped ZIP archival, SHA256 integrity hash, disk space checks, and specific error messages
+- **Backup restore** — validate ZIP integrity before restore, handle legacy naming conventions, prompt restart after restore
+- **Export/import data integrity** — added missing tables (reconciliation_matches, invoice_settings) to company export, SHA256 hash verification on import
+
+### Security & Permissions
+- **Company-level permissions** — new user_companies junction table with owner/editor/viewer roles
+- **Permission filtering** — client users only see assigned companies, admin sees all
+- **Company assignment UI** — new CompanyAssignmentDialog with permission selector in user edit dialog
+- **Auto-assign companies** — new companies automatically assigned to creator as Owner
+
+### Login Screen
+- **Eye icon password toggle** — replaced "Show" button with eye open/closed PNG icon inside password field
+- **Consistent field sizing** — username and password fields now have matching dimensions
+- **Enter key navigation** — Enter in username moves focus to password, Enter in password triggers login
+
+### Admin Dashboard
+- **Activity charts** — matplotlib bar chart showing 7-day transaction activity and donut chart for company distribution
+- **Backup age monitoring** — new "Last Backup" metric card with color-coded age indicator (green/yellow/red)
+- **System health indicators** — database, disk space, backup status, and performance checks
+
+### Help & Support
+- **Context help integration** — quick help cards now link to all 7 context help topics (Dashboard, Transactions, Accounts, Categories, Reports, Import/Export, Cloud Sharing)
+- **Keyboard shortcuts card** — direct access to keyboard shortcuts reference
+- **Removed documentation section** — eliminated placeholder guide buttons
+- **GitHub bug reporting** — inline form with pre-filled system info, opens GitHub Issue in browser
+
+### UI/UX Improvements
+- **Emoji replacement** — all emoji characters replaced with text labels and PNG icons across 11 files
+- **Generated PNG icons** — 40 new programmatic icons (eye, warning, success, error, info, chart, document, link, keyboard) at 4 sizes
+- **Company cards** — show actual last-accessed date from database metadata
+- **Consolidated features** — removed duplicate backup/export buttons, single Export (.cbx) action per company
+- **Settings spacing** — normalized padding across all settings tabs
+- **Client frame polish** — improved empty state and no-access state centering
+
+### Test Infrastructure
+- **7 new test files** — test_gst_report, test_backup_restore, test_user_permissions, test_export_import, test_journal_entry, test_budget_management, test_split_transaction
+- **251 tests passing** — comprehensive model and integration coverage
+- **Artifact cleanup** — session-scoped fixture cleans .db-wal/.db-shm files after test runs
+- **Pytest markers** — registered unit, integration, and ui markers
+- **Gitignore patterns** — added tests/*.db-wal and tests/*.db-shm
+
+---
+
 ## March 26, 2026 - Version 4.0.0 - Industry Grade Polish (65 issues fixed)
 
 ### Dialog Lifecycle & Crash Prevention
