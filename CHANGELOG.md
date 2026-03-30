@@ -1,6 +1,6 @@
 # Cashbook Application Update Log
 
-## March 29, 2026 - Version 4.1.0 - Critical Fixes & UI Overhaul (10 issues fixed)
+## March 30, 2026 - Version 4.1.0 - Critical Fixes, UI Overhaul & Dashboard Redesign
 
 ### Critical Bug Fixes
 - **GST Report SQL fix** — qualified all ambiguous column references with view alias `v.` to prevent crashes on Windows EXE builds
@@ -48,6 +48,11 @@
 - **Consolidated features** — removed duplicate backup/export buttons, single Export (.cbx) action per company
 - **Settings spacing** — normalized padding across all settings tabs
 - **Client frame polish** — improved empty state and no-access state centering
+
+### Build & EXE Compatibility
+- **PyInstaller icon loading** — AdminIconManager now uses get_resource_path() for _MEIPASS support
+- **Hidden imports** — added 5 missing help modules (help_content, help_dialogs, help_tour, help_menu, help_tooltips) to cashbook.spec
+- **GitHub repo URL** — updated to localseoios/Cashbook, removed public repo link button
 
 ### Test Infrastructure
 - **7 new test files** — test_gst_report, test_backup_restore, test_user_permissions, test_export_import, test_journal_entry, test_budget_management, test_split_transaction

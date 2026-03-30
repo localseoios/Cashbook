@@ -14,10 +14,10 @@ logger = logging.getLogger(__name__)
 VERSION_MAJOR = 4
 VERSION_MINOR = 1
 VERSION_PATCH = 0
-VERSION_BUILD = "20260329"  # YYYYMMDD format
+VERSION_BUILD = "20260330"  # YYYYMMDD format
 
 # Build Information
-BUILD_DATE = "March 27, 2026"
+BUILD_DATE = "March 30, 2026"
 BUILD_TIME = "12:00:00 UTC"
 BUILD_NUMBER = "2026.03.27.001"
 
