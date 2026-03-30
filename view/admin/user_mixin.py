@@ -187,21 +187,15 @@ class UserManagementMixin:
         self.after(200, lambda: self.show_section("overview") if self.winfo_exists() else None)
 
     def update_sidebar_stats(self):
-        """Update sidebar statistics with professional formatting"""
+        """Update sidebar statistics"""
         try:
             user_count = self.get_user_count()
             company_count = self.get_company_count()
-
-            user_icon = self.icon_manager.get_text_icon('users')
-            company_icon = self.icon_manager.get_text_icon('company')
-
-            self.stats_users.configure(text=f"{user_icon}  Users: {user_count}")
-            self.stats_companies.configure(text=f"{company_icon}  Companies: {company_count}")
+            self.stats_users.configure(text=str(user_count))
+            self.stats_companies.configure(text=str(company_count))
         except Exception as e:
-            user_icon = self.icon_manager.get_text_icon('users')
-            company_icon = self.icon_manager.get_text_icon('company')
-            self.stats_users.configure(text=f"{user_icon}  Users: Error")
-            self.stats_companies.configure(text=f"{company_icon}  Companies: Error")
+            self.stats_users.configure(text="--")
+            self.stats_companies.configure(text="--")
 
     def get_user_count(self):
         """Get total number of users"""

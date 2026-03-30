@@ -517,24 +517,37 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         stats_container = ttk.Frame(stats_frame)
         stats_container.pack(fill="x")
 
-        # Get status indicator
-        online_icon, online_color = self.icon_manager.get_status_indicator('online')
+        # User count row
+        users_row = ttk.Frame(stats_container)
+        users_row.pack(fill="x", pady=3)
+        ttk.Label(users_row, text="Users", font=("TkDefaultFont", 9),
+                  bootstyle="secondary").pack(side="left")
+        self.stats_users = ttk.Label(users_row, text="...",
+                                     font=("TkDefaultFont", 10, "bold"))
+        self.stats_users.pack(side="right")
 
-        self.stats_users = ttk.Label(stats_container,
-                                     text=f"{self.icon_manager.get_text_icon('users')}  Users: Loading...",
-                                     font=("TkDefaultFont", 10))
-        self.stats_users.pack(anchor="w", pady=2)
+        # Company count row
+        companies_row = ttk.Frame(stats_container)
+        companies_row.pack(fill="x", pady=3)
+        ttk.Label(companies_row, text="Companies", font=("TkDefaultFont", 9),
+                  bootstyle="secondary").pack(side="left")
+        self.stats_companies = ttk.Label(companies_row, text="...",
+                                         font=("TkDefaultFont", 10, "bold"))
+        self.stats_companies.pack(side="right")
 
-        self.stats_companies = ttk.Label(stats_container,
-                                         text=f"{self.icon_manager.get_text_icon('company')}  Companies: Loading...",
-                                         font=("TkDefaultFont", 10))
-        self.stats_companies.pack(anchor="w", pady=2)
-
-        self.stats_status = ttk.Label(stats_container,
-                                      text=f"{online_icon}  Status: Online",
-                                      font=("TkDefaultFont", 10),
-                                      foreground=online_color)
-        self.stats_status.pack(anchor="w", pady=2)
+        # Status row with green dot
+        status_row = ttk.Frame(stats_container)
+        status_row.pack(fill="x", pady=3)
+        ttk.Label(status_row, text="Status", font=("TkDefaultFont", 9),
+                  bootstyle="secondary").pack(side="left")
+        import tkinter as _tk
+        status_dot = _tk.Canvas(status_row, width=10, height=10, highlightthickness=0)
+        status_dot.pack(side="right", padx=(0, 4))
+        status_dot.create_oval(1, 1, 9, 9, fill="#28a745", outline="#28a745")
+        self.stats_status = ttk.Label(status_row, text="Online",
+                                      font=("TkDefaultFont", 10, "bold"),
+                                      foreground="#28a745")
+        self.stats_status.pack(side="right")
 
         # Footer actions with professional styling
         footer_frame = ttk.Frame(sidebar, style="AdminCard.TFrame", padding=15)
@@ -542,7 +555,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
 
         # Logout button with professional styling
         logout_btn = ttk.Button(footer_frame,
-                                text=f"{self.icon_manager.get_text_icon('logout')}  Logout",
+                                text="Logout",
                                 command=self.confirm_logout,
                                 bootstyle="danger-outline",
                                 style="Professional.TButton")
