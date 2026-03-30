@@ -1,5 +1,6 @@
 """User management section mixin for AdminFrame."""
 import csv
+import hashlib
 import os
 import logging
 import tkinter as tk
@@ -380,10 +381,12 @@ class UserManagementMixin:
 
         # User avatar — colored circle with initial letter
         avatar_colors = ['#0078D4', '#27AE60', '#E74C3C', '#8E44AD', '#F39C12', '#1ABC9C']
-        avatar_color = avatar_colors[hash(username) % len(avatar_colors)]
+        _stable_hash = int(hashlib.md5(username.encode()).hexdigest(), 16)
+        avatar_color = avatar_colors[_stable_hash % len(avatar_colors)]
         initial = username[0].upper() if username else "?"
+        card_bg = self._get_theme_colors()['card']
         avatar_canvas = tk.Canvas(header_frame, width=40, height=40,
-                                  highlightthickness=0)
+                                  highlightthickness=0, bg=card_bg)
         avatar_canvas.pack(side="left")
         avatar_canvas.create_oval(2, 2, 38, 38, fill=avatar_color, outline=avatar_color)
         avatar_canvas.create_text(20, 20, text=initial, fill="white",

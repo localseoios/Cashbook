@@ -540,8 +540,9 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         status_row.pack(fill="x", pady=3)
         ttk.Label(status_row, text="Status", font=("TkDefaultFont", 9),
                   bootstyle="secondary").pack(side="left")
-        import tkinter as _tk
-        status_dot = _tk.Canvas(status_row, width=10, height=10, highlightthickness=0)
+        _sidebar_bg = self._get_theme_colors()['card']
+        status_dot = tk.Canvas(status_row, width=10, height=10, highlightthickness=0,
+                               bg=_sidebar_bg)
         status_dot.pack(side="right", padx=(0, 4))
         status_dot.create_oval(1, 1, 9, 9, fill="#28a745", outline="#28a745")
         self.stats_status = ttk.Label(status_row, text="Online",

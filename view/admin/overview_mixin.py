@@ -1,6 +1,5 @@
 """Overview/Dashboard section mixin for AdminFrame — bento grid layout."""
 import logging
-import math
 import os
 import shutil
 import sqlite3

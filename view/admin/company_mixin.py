@@ -1,4 +1,5 @@
 """Company Management mixin for AdminFrame — extracted from admin_frame.py lines 1850-5328."""
+import hashlib
 import os
 import sys
 import shutil
@@ -2574,11 +2575,11 @@ class CompanyManagementMixin:
 
         # Company avatar — colored circle with initial
         _co_colors = ['#0078D4', '#1ABC9C', '#8E44AD', '#E67E22', '#2ECC71', '#E74C3C']
-        _co_color = _co_colors[hash(company_name) % len(_co_colors)]
+        _co_stable = int(hashlib.md5(company_name.encode()).hexdigest(), 16)
+        _co_color = _co_colors[_co_stable % len(_co_colors)]
         _co_initial = company_name[0].upper() if company_name else "C"
-        import tkinter as _tk
-        _avatar = _tk.Canvas(icon_frame, width=36, height=36, highlightthickness=0,
-                             bg=card_bg_color)
+        _avatar = tk.Canvas(icon_frame, width=36, height=36, highlightthickness=0,
+                            bg=card_bg_color)
         _avatar.pack()
         _avatar.create_oval(2, 2, 34, 34, fill=_co_color, outline=_co_color)
         _avatar.create_text(18, 18, text=_co_initial, fill="white",

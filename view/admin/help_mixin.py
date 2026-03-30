@@ -155,10 +155,10 @@ class HelpMixin:
         """Open the browsable Help Center with all articles."""
         HelpCenter.show()
 
-    def _show_bug_report_dialog(self):
+    def _show_bug_report_dialog(self, default_type="Bug Report"):
         """Show bug report form in a compact dialog window."""
         dialog = tk.Toplevel(self)
-        dialog.title("Report a Bug")
+        dialog.title("Report a Bug" if default_type == "Bug Report" else "Request a Feature")
         dialog.geometry("500x420")
         dialog.resizable(False, False)
         dialog.transient(self)
@@ -177,7 +177,7 @@ class HelpMixin:
         type_frame = ttk.Frame(main)
         type_frame.pack(fill="x", pady=(0, 8))
 
-        report_type_var = tk.StringVar(value="Bug Report")
+        report_type_var = tk.StringVar(value=default_type)
         ttk.Label(type_frame, text="Type:", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 8))
         for label in ("Bug Report", "Feature Request"):
             ttk.Radiobutton(type_frame, text=label, variable=report_type_var,
@@ -315,7 +315,7 @@ class HelpMixin:
 
     def request_feature(self):
         """Open bug report dialog in feature mode."""
-        self._show_bug_report_dialog()
+        self._show_bug_report_dialog(default_type="Feature Request")
 
     def export_system_logs(self):
         """Export system logs to a file"""
