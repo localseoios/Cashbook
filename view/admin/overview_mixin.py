@@ -1,5 +1,6 @@
-"""Overview/Dashboard section mixin for AdminFrame."""
+"""Overview/Dashboard section mixin for AdminFrame — bento grid layout."""
 import logging
+import math
 import os
 import shutil
 import sqlite3
@@ -21,36 +22,318 @@ from utils.tooltip_utils import add_tooltip
 
 logger = logging.getLogger(__name__)
 
+# Bento card accent colors
+_CARD_COLORS = {
+    'blue': {'bg': '#EBF5FB', 'accent': '#0078D4', 'fg': '#1B4F72'},
+    'green': {'bg': '#EAFAF1', 'accent': '#27AE60', 'fg': '#1E8449'},
+    'orange': {'bg': '#FEF5E7', 'accent': '#F39C12', 'fg': '#935116'},
+    'red': {'bg': '#FDEDEC', 'accent': '#E74C3C', 'fg': '#922B21'},
+    'purple': {'bg': '#F4ECF7', 'accent': '#8E44AD', 'fg': '#6C3483'},
+    'teal': {'bg': '#E8F8F5', 'accent': '#1ABC9C', 'fg': '#148F77'},
+}
+
+_CARD_COLORS_DARK = {
+    'blue': {'bg': '#1B2838', 'accent': '#3498DB', 'fg': '#AED6F1'},
+    'green': {'bg': '#1B2E1B', 'accent': '#2ECC71', 'fg': '#ABEBC6'},
+    'orange': {'bg': '#2E2415', 'accent': '#F39C12', 'fg': '#FAD7A0'},
+    'red': {'bg': '#2E1B1B', 'accent': '#E74C3C', 'fg': '#F5B7B1'},
+    'purple': {'bg': '#271B2E', 'accent': '#9B59B6', 'fg': '#D2B4DE'},
+    'teal': {'bg': '#1B2E2B', 'accent': '#1ABC9C', 'fg': '#A3E4D7'},
+}
+
 
 class OverviewMixin:
     """Dashboard overview methods extracted from AdminFrame."""
 
     def create_dashboard_overview(self):
-        """Create modern dashboard overview"""
-        # System status cards
-        self.create_status_cards()
+        """Create bento grid dashboard that fits without scrolling."""
+        colors = self._get_theme_colors()
+        is_dark = self._is_dark_theme()
+        palette = _CARD_COLORS_DARK if is_dark else _CARD_COLORS
 
-        # Activity overview charts
-        self.create_activity_charts()
+        # Main bento container using grid
+        bento = ttk.Frame(self.content_frame)
+        bento.pack(fill="both", expand=True)
+
+        # Configure 4-column responsive grid
+        for i in range(4):
+            bento.grid_columnconfigure(i, weight=1, uniform="bento")
+        # Row weights: metrics(0), main content(1), bottom(2)
+        bento.grid_rowconfigure(0, weight=0)
+        bento.grid_rowconfigure(1, weight=1)
+        bento.grid_rowconfigure(2, weight=0)
+
+        # === ROW 0: Metric tiles ===
+        self._create_metric_tiles(bento, palette, colors)
+
+        # === ROW 1: Main content area (activity + chart) ===
+        self._create_main_content(bento, palette, colors, is_dark)
+
+        # === ROW 2: Quick actions + health ===
+        self._create_bottom_row(bento, palette, colors)
+
+    def _create_metric_tiles(self, parent, palette, colors):
+        """Create the top row of compact metric cards."""
+        # Users
+        user_count = self.get_user_count()
+        active_today = self.get_active_user_count()
+        self._bento_metric(parent, str(user_count), "Users",
+                           f"{active_today} active today",
+                           palette['blue'], 0, 0)
+
+        # Companies
+        company_count = self.get_company_count()
+        self._bento_metric(parent, str(company_count), "Companies",
+                           "Registered databases",
+                           palette['teal'], 0, 1)
+
+        # Backup
+        backup_age = self._get_backup_age_text()
+        backup_color = 'green'
+        if "Never" in backup_age or "30+" in backup_age:
+            backup_color = 'red'
+        elif "day" in backup_age and not backup_age.startswith("Today") and not backup_age.startswith("1 day"):
+            backup_color = 'orange'
+        self._bento_metric(parent, backup_age, "Last Backup",
+                           "System backup status",
+                           palette[backup_color], 0, 2)
+
+        # System status
+        system_ok, status_text, detail = self._compute_system_status()
+        status_color = 'green' if system_ok else 'red'
+        if "Warning" in status_text:
+            status_color = 'orange'
+        self._bento_metric(parent, status_text, "System",
+                           detail, palette[status_color], 0, 3)
+
+    def _bento_metric(self, parent, value, title, subtitle, color_scheme, row, col):
+        """Create a single bento metric tile with colored accent."""
+        card = tk.Frame(parent, bg=color_scheme['bg'], highlightthickness=0)
+        card.grid(row=row, column=col, padx=6, pady=6, sticky="nsew")
+
+        # Left accent bar
+        accent = tk.Frame(card, bg=color_scheme['accent'], width=4)
+        accent.pack(side="left", fill="y")
+
+        # Content area
+        content = tk.Frame(card, bg=color_scheme['bg'])
+        content.pack(side="left", fill="both", expand=True, padx=12, pady=10)
+
+        # Title (small, muted)
+        tk.Label(content, text=title.upper(), font=("TkDefaultFont", 8),
+                 fg=color_scheme['accent'], bg=color_scheme['bg']).pack(anchor="w")
+
+        # Value (large, bold)
+        tk.Label(content, text=value, font=("TkDefaultFont", 20, "bold"),
+                 fg=color_scheme['fg'], bg=color_scheme['bg']).pack(anchor="w")
+
+        # Subtitle (small, muted)
+        tk.Label(content, text=subtitle, font=("TkDefaultFont", 8),
+                 fg=color_scheme['accent'], bg=color_scheme['bg']).pack(anchor="w")
+
+    def _create_main_content(self, parent, palette, colors, is_dark):
+        """Create the middle row: activity feed + company chart."""
+        # Left: Recent Activity (spans 2 columns)
+        activity_card = tk.Frame(parent, bg=colors['card'],
+                                 highlightbackground=colors['border'],
+                                 highlightthickness=1)
+        activity_card.grid(row=1, column=0, columnspan=2, padx=6, pady=6,
+                           sticky="nsew")
+        self._build_activity_feed(activity_card, colors)
+
+        # Right: Company distribution chart (spans 2 columns)
+        chart_card = tk.Frame(parent, bg=colors['card'],
+                              highlightbackground=colors['border'],
+                              highlightthickness=1)
+        chart_card.grid(row=1, column=2, columnspan=2, padx=6, pady=6,
+                        sticky="nsew")
+        self._build_company_chart(chart_card, colors, is_dark)
+
+    def _build_activity_feed(self, parent, colors):
+        """Build the recent activity feed inside a card."""
+        # Header
+        header = tk.Frame(parent, bg=colors['card'])
+        header.pack(fill="x", padx=12, pady=(10, 4))
+
+        tk.Label(header, text="Recent Activity", font=("TkDefaultFont", 11, "bold"),
+                 fg=colors['text'], bg=colors['card']).pack(side="left")
+
+        refresh_btn = ttk.Button(header, text="Refresh",
+                                 command=self.manual_refresh_activity,
+                                 bootstyle="link", cursor="hand2")
+        refresh_btn.pack(side="right")
+
+        # Separator
+        ttk.Separator(parent).pack(fill="x", padx=12)
+
+        # Activity list
+        list_frame = tk.Frame(parent, bg=colors['card'])
+        list_frame.pack(fill="both", expand=True, padx=12, pady=8)
+
+        self.activity_text = tk.Text(
+            list_frame, wrap=tk.WORD, font=("TkDefaultFont", 9),
+            state=tk.DISABLED, bg=colors['card'], fg=colors['text'],
+            relief="flat", borderwidth=0, highlightthickness=0,
+            cursor="arrow"
+        )
+        self.activity_text.pack(fill="both", expand=True)
+
+        self.load_recent_activity()
+
+    def _build_company_chart(self, parent, colors, is_dark):
+        """Build the company distribution donut chart using Canvas."""
+        # Header
+        header = tk.Frame(parent, bg=colors['card'])
+        header.pack(fill="x", padx=12, pady=(10, 4))
+
+        tk.Label(header, text="Company Distribution", font=("TkDefaultFont", 11, "bold"),
+                 fg=colors['text'], bg=colors['card']).pack(side="left")
+
+        # Separator
+        ttk.Separator(parent).pack(fill="x", padx=12)
+
+        # Chart + legend container
+        chart_area = tk.Frame(parent, bg=colors['card'])
+        chart_area.pack(fill="both", expand=True, padx=12, pady=8)
+
+        company_counts = self._get_company_transaction_counts()
+
+        if not company_counts:
+            # Empty state
+            tk.Label(chart_area, text="No transaction data yet",
+                     font=("TkDefaultFont", 10), fg=colors['text_muted'],
+                     bg=colors['card']).pack(expand=True)
+            company_count = self.get_company_count()
+            if company_count > 0:
+                tk.Label(chart_area,
+                         text=f"{company_count} companies registered — add transactions to see distribution",
+                         font=("TkDefaultFont", 9), fg=colors['text_muted'],
+                         bg=colors['card']).pack()
+            return
+
+        # Sort and take top 5
+        sorted_companies = sorted(company_counts.items(), key=lambda x: x[1], reverse=True)
+        top = sorted_companies[:5]
+        other_count = sum(c for _, c in sorted_companies[5:])
+        if other_count > 0:
+            top.append(("Other", other_count))
+
+        total = sum(c for _, c in top)
+        chart_colors = ['#0078D4', '#27AE60', '#F39C12', '#E74C3C', '#8E44AD', '#95A5A6']
+
+        # Canvas for donut chart
+        canvas = tk.Canvas(chart_area, bg=colors['card'], highlightthickness=0,
+                           width=160, height=160)
+        canvas.pack(side="left", padx=(0, 15))
+
+        # Draw donut arcs
+        cx, cy, r_outer, r_inner = 80, 80, 65, 35
+        start = 90  # Start from top
+        for i, (name, count) in enumerate(top):
+            extent = (count / total) * 360 if total > 0 else 0
+            color = chart_colors[i % len(chart_colors)]
+            # Outer arc
+            canvas.create_arc(
+                cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer,
+                start=start, extent=-extent, fill=color, outline=colors['card'],
+                width=2
+            )
+            start -= extent
+
+        # Inner circle to make it a donut
+        canvas.create_oval(
+            cx - r_inner, cy - r_inner, cx + r_inner, cy + r_inner,
+            fill=colors['card'], outline=colors['card']
+        )
+        # Center text
+        canvas.create_text(cx, cy - 6, text=str(total),
+                           font=("TkDefaultFont", 14, "bold"),
+                           fill=colors['text'])
+        canvas.create_text(cx, cy + 10, text="total",
+                           font=("TkDefaultFont", 8), fill=colors['text_muted'])
+
+        # Legend
+        legend = tk.Frame(chart_area, bg=colors['card'])
+        legend.pack(side="left", fill="both", expand=True)
+
+        for i, (name, count) in enumerate(top):
+            color = chart_colors[i % len(chart_colors)]
+            pct = round((count / total) * 100) if total > 0 else 0
+
+            row = tk.Frame(legend, bg=colors['card'])
+            row.pack(fill="x", pady=2)
+
+            # Color dot
+            dot_canvas = tk.Canvas(row, width=10, height=10,
+                                   bg=colors['card'], highlightthickness=0)
+            dot_canvas.pack(side="left", padx=(0, 6), pady=2)
+            dot_canvas.create_oval(1, 1, 9, 9, fill=color, outline=color)
+
+            # Name + count
+            display_name = name if len(name) <= 18 else name[:16] + ".."
+            tk.Label(row, text=display_name, font=("TkDefaultFont", 9),
+                     fg=colors['text'], bg=colors['card'],
+                     anchor="w").pack(side="left")
+            tk.Label(row, text=f"{pct}%", font=("TkDefaultFont", 9, "bold"),
+                     fg=colors['text_secondary'], bg=colors['card']).pack(side="right")
+
+    def _create_bottom_row(self, parent, palette, colors):
+        """Create bottom row: quick actions + system health."""
+        bottom = ttk.Frame(parent)
+        bottom.grid(row=2, column=0, columnspan=4, padx=6, pady=(0, 6),
+                    sticky="nsew")
+        for i in range(4):
+            bottom.grid_columnconfigure(i, weight=1, uniform="bottom")
 
         # Quick actions
-        self.create_quick_actions_section()
+        self._quick_action_tile(bottom, "Add User", "Create account",
+                                lambda: self.quick_add_user(), 0)
+        self._quick_action_tile(bottom, "New Company", "Setup database",
+                                lambda: self.quick_add_company(), 1)
+        self._quick_action_tile(bottom, "Backup Now", "Create backup",
+                                lambda: self.quick_backup(), 2)
 
-        # Recent activity
-        self.create_recent_activity_section()
+        # System health compact
+        health_frame = tk.Frame(bottom, bg=colors['card'],
+                                highlightbackground=colors['border'],
+                                highlightthickness=1)
+        health_frame.grid(row=0, column=3, padx=4, pady=4, sticky="nsew")
 
-        # System health monitoring
-        self.create_system_health_section()
+        tk.Label(health_frame, text="HEALTH", font=("TkDefaultFont", 7),
+                 fg=colors['text_muted'], bg=colors['card']).pack(anchor="w", padx=8, pady=(6, 2))
+
+        checks = [
+            ("Database", self.check_database_health()),
+            ("Disk", self.check_disk_space()),
+            ("Backup", self.check_backup_status()),
+            ("Perf", self.check_performance()),
+        ]
+
+        for name, status in checks:
+            row = tk.Frame(health_frame, bg=colors['card'])
+            row.pack(fill="x", padx=8, pady=1)
+
+            color_map = {'good': '#27AE60', 'warning': '#F39C12', 'error': '#E74C3C'}
+            dot_color = color_map.get(status, '#95A5A6')
+
+            dot_cv = tk.Canvas(row, width=8, height=8, bg=colors['card'],
+                               highlightthickness=0)
+            dot_cv.pack(side="left", padx=(0, 4))
+            dot_cv.create_oval(1, 1, 7, 7, fill=dot_color, outline=dot_color)
+
+            tk.Label(row, text=name, font=("TkDefaultFont", 8),
+                     fg=colors['text_secondary'], bg=colors['card']).pack(side="left")
+
+    def _quick_action_tile(self, parent, title, subtitle, command, col):
+        """Create a quick action button tile."""
+        btn = ttk.Button(parent, text=f"{title}\n{subtitle}",
+                         command=command, bootstyle="outline")
+        btn.grid(row=0, column=col, padx=4, pady=4, sticky="nsew", ipady=6)
 
     def _refresh_overview_stats(self):
-        """Rebuild the overview status cards to reflect the latest data.
-
-        Called after quick-action wizards complete so that the user counts and
-        company counts on the overview dashboard are immediately up-to-date.
-        """
+        """Rebuild the overview to reflect latest data."""
         if self.current_section != "overview":
             return
-        # Recreate the full overview to update all stats
         try:
             for widget in self.content_frame.winfo_children():
                 widget.destroy()
@@ -58,171 +341,13 @@ class OverviewMixin:
         except Exception as e:
             logger.error(f"Error refreshing overview stats: {e}")
 
-    def create_status_cards(self):
-        """Create status cards showing key metrics"""
-        cards_frame = ttk.Frame(self.content_frame)
-        cards_frame.pack(fill="x", pady=(0, 25))
-
-        # Configure responsive grid
-        for i in range(4):
-            cards_frame.grid_columnconfigure(i, weight=1)
-
-        # System Status Card - compute actual system health
-        system_ok, system_status_text, system_detail = self._compute_system_status()
-        status_icon, _ = self.icon_manager.get_status_indicator('online' if system_ok else 'warning')
-        card_style = SUCCESS if system_ok else WARNING
-        self.create_metric_card(cards_frame, "System Status",
-                                f"{status_icon} {system_status_text}",
-                                system_detail, card_style, 0, 0)
-
-        # Users Card
-        user_count = self.get_user_count()
-        self.create_metric_card(cards_frame, "Active Users", str(user_count),
-                                "Registered accounts", INFO, 0, 1)
-
-        # Companies Card
-        company_count = self.get_company_count()
-        self.create_metric_card(cards_frame, "Companies", str(company_count),
-                                "Company databases", PRIMARY, 0, 2)
-
-        # Backup Age Card
-        backup_age = self._get_backup_age_text()
-        backup_style = SUCCESS if "day" not in backup_age or backup_age.startswith("Today") else WARNING
-        if "Never" in backup_age or "30+" in backup_age:
-            backup_style = DANGER
-        self.create_metric_card(cards_frame, "Last Backup", backup_age,
-                                "System backup status", backup_style, 0, 3)
-
-    def create_activity_charts(self):
-        """Create graphical charts for dashboard overview."""
-        try:
-            import matplotlib
-            matplotlib.use('TkAgg')
-            from matplotlib.figure import Figure
-            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-
-            charts_frame = ttk.Labelframe(
-                self.content_frame, text="Activity Overview", padding=15
-            )
-            charts_frame.pack(fill="x", pady=(0, 25))
-
-            # Detect dark theme for chart styling
-            is_dark = self._is_dark_theme()
-            text_color = '#e9ecef' if is_dark else '#333333'
-            grid_color = '#495057' if is_dark else '#e0e0e0'
-            face_color = '#2b3035' if is_dark else '#ffffff'
-
-            fig = Figure(figsize=(10, 3), dpi=80)
-            fig.patch.set_facecolor(face_color)
-
-            # -- Left chart: 7-day transaction activity (bar chart) --
-            ax1 = fig.add_subplot(121)
-            ax1.set_facecolor(face_color)
-            weekly_data = self._get_weekly_transaction_data()
-
-            if weekly_data:
-                dates = list(weekly_data.keys())
-                counts = list(weekly_data.values())
-                # Format date labels as short day names
-                date_labels = []
-                for d in dates:
-                    try:
-                        dt = datetime.strptime(d, '%Y-%m-%d')
-                        date_labels.append(dt.strftime('%a\n%d'))
-                    except ValueError:
-                        date_labels.append(d[-5:])
-
-                bars = ax1.bar(
-                    range(len(dates)), counts,
-                    color='#0078D4', edgecolor='#0078D4',
-                    width=0.6, zorder=3
-                )
-                ax1.set_xticks(range(len(dates)))
-                ax1.set_xticklabels(date_labels, fontsize=7, color=text_color)
-                ax1.set_ylabel('Transactions', fontsize=8, color=text_color)
-            else:
-                ax1.text(
-                    0.5, 0.5, 'No data available',
-                    ha='center', va='center', fontsize=10,
-                    color=text_color, transform=ax1.transAxes
-                )
-
-            ax1.set_title('7-Day Transaction Activity', fontsize=9,
-                          fontweight='bold', color=text_color, pad=8)
-            ax1.tick_params(axis='y', labelsize=7, colors=text_color)
-            ax1.tick_params(axis='x', colors=text_color)
-            ax1.spines['top'].set_visible(False)
-            ax1.spines['right'].set_visible(False)
-            ax1.spines['left'].set_color(grid_color)
-            ax1.spines['bottom'].set_color(grid_color)
-            ax1.yaxis.grid(True, linestyle='--', alpha=0.3, color=grid_color, zorder=0)
-            ax1.set_axisbelow(True)
-
-            # -- Right chart: Company distribution (donut chart) --
-            ax2 = fig.add_subplot(122)
-            ax2.set_facecolor(face_color)
-            company_counts = self._get_company_transaction_counts()
-
-            if company_counts:
-                # Top 5 companies, rest grouped as "Other"
-                sorted_companies = sorted(
-                    company_counts.items(), key=lambda x: x[1], reverse=True
-                )
-                top = sorted_companies[:5]
-                other_count = sum(c for _, c in sorted_companies[5:])
-                labels = [name for name, _ in top]
-                sizes = [count for _, count in top]
-                if other_count > 0:
-                    labels.append('Other')
-                    sizes.append(other_count)
-
-                palette = ['#0078D4', '#00B294', '#FFB900', '#E74856',
-                           '#8764B8', '#767676']
-                colors = palette[:len(labels)]
-
-                wedges, texts, autotexts = ax2.pie(
-                    sizes, labels=labels, autopct='%1.0f%%',
-                    colors=colors, startangle=90,
-                    wedgeprops=dict(width=0.45, edgecolor=face_color, linewidth=1.5),
-                    textprops=dict(fontsize=7, color=text_color),
-                    pctdistance=0.75
-                )
-                for at in autotexts:
-                    at.set_fontsize(6)
-                    at.set_color(text_color)
-            else:
-                ax2.text(
-                    0.5, 0.5, 'No data available',
-                    ha='center', va='center', fontsize=10,
-                    color=text_color, transform=ax2.transAxes
-                )
-
-            ax2.set_title('Company Distribution', fontsize=9,
-                          fontweight='bold', color=text_color, pad=8)
-
-            fig.tight_layout(pad=2.0)
-
-            canvas = FigureCanvasTkAgg(fig, master=charts_frame)
-            canvas.draw()
-            canvas.get_tk_widget().pack(fill="x", expand=True)
-
-            # Store reference so it doesn't get garbage-collected
-            self._chart_canvas = canvas
-            self._chart_figure = fig
-
-        except Exception as e:
-            logger.warning(f"Could not create activity charts: {e}")
+    # ── Data retrieval helpers ──────────────────────────────────
 
     def _get_weekly_transaction_data(self):
-        """Get transaction counts per day for the last 7 days across all companies.
-
-        Returns:
-            dict: {date_str: count} ordered by date, or empty dict on failure.
-        """
+        """Get transaction counts per day for the last 7 days across all companies."""
         try:
             from model.company_registry import CompanyRegistry
 
-            # Build date range for last 7 days
             today = datetime.now().date()
             dates = [(today - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(6, -1, -1)]
             counts = {d: 0 for d in dates}
@@ -237,7 +362,6 @@ class OverviewMixin:
                     continue
                 try:
                     with get_db_connection(db_file) as (conn, cursor):
-                        # Detect date format from sample
                         cursor.execute("SELECT date FROM transactions LIMIT 1")
                         sample = cursor.fetchone()
                         if not sample or not sample[0]:
@@ -245,7 +369,6 @@ class OverviewMixin:
 
                         sample_date = sample[0]
                         if '/' in sample_date:
-                            # DD/MM/YYYY format - convert in SQL
                             date_expr = (
                                 "substr(date,7,4)||'-'||substr(date,4,2)||'-'||substr(date,1,2)"
                             )
@@ -274,11 +397,7 @@ class OverviewMixin:
             return {}
 
     def _get_company_transaction_counts(self):
-        """Get total transaction count per company.
-
-        Returns:
-            dict: {company_name: tx_count} or empty dict on failure.
-        """
+        """Get total transaction count per company."""
         try:
             from model.company_registry import CompanyRegistry
 
@@ -333,206 +452,31 @@ class OverviewMixin:
         except Exception:
             return "Unknown"
 
+    # ── Health check methods ────────────────────────────────────
+
     def create_metric_card(self, parent, title, value, subtitle, style, row, col):
-        """Create a metric display card with visual hierarchy."""
+        """Create a metric display card (legacy — kept for compatibility)."""
         card = ttk.Labelframe(parent, text=title, padding=15, bootstyle=style)
         card.grid(row=row, column=col, padx=8, pady=5, sticky="nsew")
-
-        # Value display — large bold text
         value_label = ttk.Label(card, text=value, font=("TkDefaultFont", 18, "bold"))
         value_label.pack()
-
-        # Subtitle — smaller muted text
         subtitle_label = ttk.Label(card, text=subtitle, font=("TkDefaultFont", 9),
                                    bootstyle="secondary")
         subtitle_label.pack(pady=(3, 0))
 
-    def create_quick_actions_section(self):
-        """Create quick actions for common tasks"""
-        actions_frame = ttk.Labelframe(self.content_frame, text="Quick Actions",
-                                       padding=20)
-        actions_frame.pack(fill="x", pady=(0, 25))
-
-        # Actions grid
-        actions_grid = ttk.Frame(actions_frame)
-        actions_grid.pack(fill="x")
-
-        # Configure responsive grid
-        for i in range(3):
-            actions_grid.grid_columnconfigure(i, weight=1)
-
-        # Common administrative tasks with PNG icons
-        self.create_action_card(actions_grid, "Add User",
-                                "Create new user account",
-                                lambda: self.quick_add_user(), 0, 0,
-                                icon_name='add')
-
-        self.create_action_card(actions_grid, "New Company",
-                                "Set up company database",
-                                lambda: self.quick_add_company(), 0, 1,
-                                icon_name='company')
-
-        self.create_action_card(actions_grid, "Backup Now",
-                                "Create system backup",
-                                lambda: self.quick_backup(), 0, 2,
-                                icon_name='backup')
-
-    def create_action_card(self, parent, title, description, command, row, col,
-                           icon_name=None):
-        """Create an action card with icon and description"""
-        card_frame = ttk.Frame(parent, style="Card.TFrame")
-        card_frame.grid(row=row, column=col, padx=10, pady=5, sticky="ew")
-
-        # Try to get PNG icon
-        icon_image = None
-        if icon_name:
-            icon_image = self.icon_manager.get_button_icon(icon_name)
-
-        # Action button with or without icon
-        if icon_image:
-            action_btn = ttk.Button(card_frame, text=f" {title}",
-                                    image=icon_image, compound="left",
-                                    command=command,
-                                    bootstyle="outline", width=18)
-            action_btn.image = icon_image
-        else:
-            # Fallback to text icon
-            text_icon = self.icon_manager.get_text_icon(icon_name) if icon_name else ""
-            display_title = f"{text_icon} {title}" if text_icon else title
-            action_btn = ttk.Button(card_frame, text=display_title, command=command,
-                                    bootstyle="outline", width=18)
-        action_btn.pack(pady=(10, 5))
-
-        # Description
-        desc_label = ttk.Label(card_frame, text=description,
-                               font=("TkDefaultFont", 9), bootstyle="secondary")
-        desc_label.pack(pady=(0, 10))
-
-        add_tooltip(action_btn, description)
-
-    def create_recent_activity_section(self):
-        """Create recent activity monitoring"""
-        activity_frame = ttk.Labelframe(self.content_frame, text="Recent Activity",
-                                        padding=15)
-        activity_frame.pack(fill="both", expand=True, pady=(0, 25))
-
-        # Create header with refresh button
-        header_frame = ttk.Frame(activity_frame)
-        header_frame.pack(fill="x", pady=(0, 10))
-
-        # Refresh button with PNG icon
-        refresh_icon = self.icon_manager.get_button_icon('refresh')
-        if refresh_icon:
-            refresh_button = ttk.Button(header_frame, text=" Refresh",
-                                        image=refresh_icon, compound="left",
-                                        command=self.manual_refresh_activity,
-                                        width=12)
-            refresh_button.image = refresh_icon
-        else:
-            text_icon = self.icon_manager.get_text_icon('refresh')
-            refresh_button = ttk.Button(header_frame, text=f"{text_icon} Refresh",
-                                        command=self.manual_refresh_activity,
-                                        width=12)
-        refresh_button.pack(side="right")
-
-        # Activity display container
-        text_frame = ttk.Frame(activity_frame)
-        text_frame.pack(fill="both", expand=True)
-
-        # Activity display
-        colors = self._get_theme_colors()
-        self.activity_text = tk.Text(text_frame, height=8, wrap=tk.WORD,
-                                     font=("TkDefaultFont", 10), state=tk.DISABLED,
-                                     bg=colors['text_bg'], fg=colors['text'],
-                                     relief="flat")
-
-        # Scrollbar for activity
-        activity_scroll = ttk.Scrollbar(text_frame, orient="vertical",
-                                        command=self.activity_text.yview)
-        self.activity_text.configure(yscrollcommand=activity_scroll.set)
-
-        # Pack activity widgets
-        self.activity_text.pack(side="left", fill="both", expand=True)
-        activity_scroll.pack(side="right", fill="y")
-
-        # Load activity
-        self.load_recent_activity()
-
-    def create_system_health_section(self):
-        """Create system health monitoring"""
-        health_frame = ttk.Labelframe(self.content_frame, text="System Health",
-                                      padding=15)
-        health_frame.pack(fill="x")
-
-        # Health indicators grid
-        health_grid = ttk.Frame(health_frame)
-        health_grid.pack(fill="x")
-
-        # Configure grid
-        for i in range(4):
-            health_grid.grid_columnconfigure(i, weight=1)
-
-        # Health checks
-        db_status = self.check_database_health()
-        self.create_health_indicator(health_grid, "Database", db_status, 0, 0)
-
-        disk_status = self.check_disk_space()
-        self.create_health_indicator(health_grid, "Disk Space", disk_status, 0, 1)
-
-        backup_status = self.check_backup_status()
-        self.create_health_indicator(health_grid, "Backups", backup_status, 0, 2)
-
-        performance_status = self.check_performance()
-        self.create_health_indicator(health_grid, "Performance", performance_status, 0, 3)
-
-    def create_health_indicator(self, parent, name, status, row, col):
-        """Create a health status indicator"""
-        indicator_frame = ttk.Frame(parent)
-        indicator_frame.grid(row=row, column=col, padx=5, pady=5, sticky="ew")
-
-        # Get status indicator from icon manager
-        icon, color = self.icon_manager.get_status_indicator(status)
-
-        # Map status to style and text
-        if status == "good":
-            text_style = SUCCESS
-            status_text = "Good"
-        elif status == "warning":
-            text_style = WARNING
-            status_text = "Warning"
-        else:
-            text_style = DANGER
-            status_text = "Issue"
-
-        # Status label with colored indicator
-        status_label = ttk.Label(indicator_frame, text=f"{icon} {name}",
-                                 font=("TkDefaultFont", 10, "bold"),
-                                 foreground=color)
-        status_label.pack()
-
-        # Status text
-        status_desc = ttk.Label(indicator_frame, text=status_text,
-                                font=("TkDefaultFont", 9), bootstyle=text_style)
-        status_desc.pack()
-
     def _compute_system_status(self):
-        """Compute actual system status by checking database health and disk space.
-
-        Returns:
-            tuple: (is_ok: bool, status_text: str, detail_text: str)
-        """
+        """Compute actual system status."""
         db_health = self.check_database_health()
         disk_health = self.check_disk_space()
 
         if db_health == "error":
-            return False, "Database Error", "Cannot reach users database"
+            return False, "Error", "Cannot reach database"
         if disk_health == "error":
-            return False, "Low Disk Space", "Disk space critically low"
+            return False, "Low Disk", "Disk space critical"
         if disk_health == "warning":
-            return True, "Warning", "Disk space running low"
+            return True, "Warning", "Disk space low"
         return True, "Online", "All systems operational"
 
-    # Health check methods
     def check_database_health(self):
         """Check database connectivity and health"""
         try:
@@ -559,7 +503,6 @@ class OverviewMixin:
     def check_backup_status(self):
         """Check backup status based on last backup date"""
         try:
-            # Check for backup folder
             backup_locations = ['./backups', 'backups', '../backups']
             backup_folder = None
 
@@ -569,9 +512,8 @@ class OverviewMixin:
                     break
 
             if not backup_folder:
-                return "warning"  # No backup folder found
+                return "warning"
 
-            # Find most recent backup
             backup_files = []
             for item in os.listdir(backup_folder):
                 item_path = os.path.join(backup_folder, item)
@@ -579,9 +521,8 @@ class OverviewMixin:
                     backup_files.append((item_path, os.path.getmtime(item_path)))
 
             if not backup_files:
-                return "warning"  # No backups found
+                return "warning"
 
-            # Check age of most recent backup
             most_recent = max(backup_files, key=lambda x: x[1])
             last_backup_time = datetime.fromtimestamp(most_recent[1])
             days_since_backup = (datetime.now() - last_backup_time).days
@@ -598,18 +539,16 @@ class OverviewMixin:
             return "warning"
 
     def check_performance(self):
-        """Check system performance based on memory and response time"""
+        """Check system performance"""
         try:
             import time
 
-            # Simple performance check - measure database response time
             start_time = time.time()
             with get_db_connection(self.db.users_db) as (conn, cursor):
                 cursor.execute("SELECT COUNT(*) FROM users")
                 cursor.fetchone()
                 response_time = time.time() - start_time
 
-                # Check memory usage if psutil available
                 try:
                     import psutil
                     memory_percent = psutil.virtual_memory().percent
@@ -618,9 +557,8 @@ class OverviewMixin:
                     elif memory_percent > 75:
                         return "warning"
                 except ImportError:
-                    pass  # psutil not available
+                    pass
 
-                # Check database response time
                 if response_time < 0.1:
                     return "good"
                 elif response_time < 0.5:
@@ -631,9 +569,10 @@ class OverviewMixin:
             logger.error(f"Error checking performance: {e}")
             return "warning"
 
+    # ── Activity feed ───────────────────────────────────────────
+
     def load_recent_activity(self):
         """Load recent system activity from audit trail"""
-        # Use helper method to check widget validity
         if not self._is_widget_valid('activity_text'):
             if not self._ensure_section_initialized('overview', 'activity_text'):
                 return
@@ -642,39 +581,25 @@ class OverviewMixin:
         self.activity_text.delete(1.0, tk.END)
 
         try:
-            # Import activity logger
             from utils.activity_logger import get_recent_activities
 
-            # Get recent activities from audit trail
-            activities = get_recent_activities(limit=15, db_path=self.db.users_db)
+            activities = get_recent_activities(limit=10, db_path=self.db.users_db)
 
             if activities:
                 for activity in activities:
                     activity_line = f"{activity['icon']} {activity['time']} - {activity['description']}\n"
                     self.activity_text.insert(tk.END, activity_line)
             else:
-                # Show a message if no activities found
-                list_icon = self.icon_manager.get_text_icon('list')
-                info_icon = self.icon_manager.get_text_icon('info')
-                self.activity_text.insert(tk.END, f"{list_icon} No recent activities found\n")
+                self.activity_text.insert(tk.END, "No recent activities found\n")
                 self.activity_text.insert(
-                    tk.END, f"{info_icon} Activities will appear here as users interact with the system\n")
+                    tk.END, "Activities will appear here as users interact with the system\n")
 
         except Exception as e:
-            # Fallback to sample data if there's an error
             logger.error(f"Error loading recent activities: {e}")
-            success_icon = self.icon_manager.get_text_icon('success')
-            user_icon = self.icon_manager.get_text_icon('users')
-            chart_icon = self.icon_manager.get_text_icon('chart')
-            refresh_icon = self.icon_manager.get_text_icon('refresh')
-
             activities = [
-                f"{success_icon} {datetime.now().strftime('%H:%M')} - System started successfully",
-                f"{user_icon} {datetime.now().strftime('%H:%M')} - Admin user '{self.username}' logged in",
-                f"{chart_icon} {datetime.now().strftime('%H:%M')} - Dashboard accessed",
-                f"{refresh_icon} {datetime.now().strftime('%H:%M')} - System health check completed",
+                f"{datetime.now().strftime('%H:%M')} - System started successfully",
+                f"{datetime.now().strftime('%H:%M')} - Admin '{self.username}' logged in",
             ]
-
             for activity in activities:
                 self.activity_text.insert(tk.END, f"{activity}\n")
 
@@ -682,22 +607,17 @@ class OverviewMixin:
 
     def schedule_activity_refresh(self):
         """Schedule periodic refresh of activity feed"""
-        # Refresh activity every 30 seconds
         self._activity_refresh_id = self.after(30000, self.refresh_activity_if_visible)
 
     def refresh_activity_if_visible(self):
         """Refresh activity feed if the overview section is visible"""
         try:
-            # Only refresh if the overview section is currently visible
             if hasattr(self, 'current_section') and self.current_section == "overview":
                 if self._is_widget_valid('activity_text'):
                     self.load_recent_activity()
         except Exception as e:
             logger.error(f"Error refreshing activity: {e}")
         finally:
-            # Only reschedule if we are still on the overview section and the
-            # widget still exists, to avoid running the timer indefinitely when
-            # the user has navigated away or the frame has been destroyed.
             try:
                 if self.winfo_exists() and getattr(self, 'current_section', None) == "overview":
                     self.schedule_activity_refresh()
@@ -705,5 +625,5 @@ class OverviewMixin:
                 pass
 
     def manual_refresh_activity(self):
-        """Manually refresh activity feed (for refresh button)"""
+        """Manually refresh activity feed"""
         self.load_recent_activity()
