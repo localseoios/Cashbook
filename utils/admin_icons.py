@@ -121,16 +121,6 @@ class AdminIconManager:
         'refresh': 'admin/refresh.png',
         'export': 'admin/export.png',
         'import': 'admin/import.png',
-        'eye_open': 'admin/eye_open.png',
-        'eye_closed': 'admin/eye_closed.png',
-        'warning': 'admin/warning.png',
-        'success': 'admin/success.png',
-        'error': 'admin/error.png',
-        'info': 'admin/info.png',
-        'chart': 'admin/chart.png',
-        'document': 'admin/document.png',
-        'link': 'admin/link.png',
-        'keyboard': 'admin/keyboard.png',
     }
 
     def __init__(self):
