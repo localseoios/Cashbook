@@ -2573,7 +2573,8 @@ class CompanyManagementMixin:
         icon_frame = ttk.Frame(header_frame, style=inner_style)
         icon_frame.pack(side="left")
 
-        # Company avatar — colored circle with initial
+        # Company avatar — colored circle with initial (stable hash for consistent color)
+        import hashlib
         _co_colors = ['#0078D4', '#1ABC9C', '#8E44AD', '#E67E22', '#2ECC71', '#E74C3C']
         _co_stable = int(hashlib.md5(company_name.encode()).hexdigest(), 16)
         _co_color = _co_colors[_co_stable % len(_co_colors)]
