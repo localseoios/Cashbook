@@ -165,20 +165,17 @@ class OverviewMixin:
         content = tk.Frame(card, bg=color_scheme['bg'])
         content.pack(side="left", fill="both", expand=True, padx=12, pady=10)
 
-        # Top row: title + icon
-        top = tk.Frame(content, bg=color_scheme['bg'])
-        top.pack(fill="x")
-
-        tk.Label(top, text=title.upper(), font=("TkDefaultFont", 8),
-                 fg=color_scheme['accent'], bg=color_scheme['bg']).pack(side="left", anchor="w")
-
-        # Icon on the right
+        # Icon at the top
         if icon_path:
-            icon = self._load_metric_icon(icon_path, 32)
+            icon = self._load_metric_icon(icon_path, 36)
             if icon:
-                icon_label = tk.Label(top, image=icon, bg=color_scheme['bg'])
-                icon_label.image = icon  # prevent GC
-                icon_label.pack(side="right")
+                icon_label = tk.Label(content, image=icon, bg=color_scheme['bg'])
+                icon_label.image = icon
+                icon_label.pack(anchor="w", pady=(0, 6))
+
+        # Title (small, muted)
+        tk.Label(content, text=title.upper(), font=("TkDefaultFont", 8),
+                 fg=color_scheme['accent'], bg=color_scheme['bg']).pack(anchor="w")
 
         # Value (large, bold)
         tk.Label(content, text=value, font=("TkDefaultFont", 20, "bold"),
