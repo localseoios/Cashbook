@@ -49,11 +49,13 @@ def _insert_rich_text(text_widget, content):
             _insert_inline_formatted(text_widget, stripped[2:], "bullet")
             text_widget.insert("end", "\n")
 
-        # Numbered lists: 1. item, 2. item, 10. item, etc.
-        elif (m := re.match(r'^(\d+\.)\s+(.*)', stripped)):
-            prefix, rest = m.group(1), m.group(2)
-            text_widget.insert("end", f"  {prefix} ", "numbered")
-            _insert_inline_formatted(text_widget, rest, "numbered")
+        # Numbered lists: 1. item, 10. item, etc.
+        elif re.match(r'^\d+\.\s', stripped):
+            match = re.match(r'^(\d+\.)\s+(.*)', stripped)
+            num_prefix = match.group(1) if match else stripped[:2]
+            num_text = match.group(2) if match else stripped[3:]
+            text_widget.insert("end", f"  {num_prefix} ", "numbered")
+            _insert_inline_formatted(text_widget, num_text, "numbered")
             text_widget.insert("end", "\n")
 
         # Bold-only lines like **Heading**
