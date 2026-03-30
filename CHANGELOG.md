@@ -15,24 +15,28 @@
 - **Auto-assign companies** — new companies automatically assigned to creator as Owner
 
 ### Login Screen
-- **Eye icon password toggle** — replaced "Show" button with eye open/closed PNG icon inside password field
-- **Consistent field sizing** — username and password fields now have matching dimensions
+- **Eye toggle inside password field** — overlaid toggle button inside the entry using place(), both fields perfectly aligned
+- **Consistent field sizing** — username and password entries use identical pack() calls, no width mismatch
 - **Enter key navigation** — Enter in username moves focus to password, Enter in password triggers login
 
 ### Admin Dashboard
-- **Activity charts** — matplotlib bar chart showing 7-day transaction activity and donut chart for company distribution
-- **Backup age monitoring** — new "Last Backup" metric card with color-coded age indicator (green/yellow/red)
-- **System health indicators** — database, disk space, backup status, and performance checks
+- **Bento grid layout** — dashboard redesigned as a responsive bento grid that fits without scrolling on normal displays
+- **Canvas-based donut chart** — lightweight company distribution chart using tk.Canvas (replaces matplotlib that froze the app)
+- **Instant rendering** — removed matplotlib dependency from dashboard, zero delay after login
+- **Colored metric tiles** — accent-colored cards with left border indicator for Users, Companies, Backup, System status
+- **Compact health indicators** — database, disk, backup, performance health shown as colored dots
+- **Theme-aware** — full light/dark theme support with dedicated color palettes
 
 ### Help & Support
-- **Context help integration** — quick help cards now link to all 7 context help topics (Dashboard, Transactions, Accounts, Categories, Reports, Import/Export, Cloud Sharing)
-- **Keyboard shortcuts card** — direct access to keyboard shortcuts reference
-- **Removed documentation section** — eliminated placeholder guide buttons
-- **GitHub bug reporting** — inline form with pre-filled system info, opens GitHub Issue in browser
+- **Full help system integration** — uses GuidedTour, HelpDialog, HelpMenuManager from utils/help_system
+- **Guided Tour button** — launches the existing step-by-step guided tour
+- **Bug report dialog** — compact Toplevel dialog instead of inline form consuming screen space
+- **Context help links** — all 7 help topics open HelpDialog.show_context_help()
+- **Keyboard shortcuts** — direct button access to keyboard shortcuts reference
 
 ### UI/UX Improvements
-- **Emoji replacement** — all emoji characters replaced with text labels and PNG icons across 11 files
-- **Generated PNG icons** — 40 new programmatic icons (eye, warning, success, error, info, chart, document, link, keyboard) at 4 sizes
+- **Removed broken generated icons** — deleted 40 crude PIL-generated PNGs and generator script
+- **Emoji replacement** — all emoji characters replaced with text labels and clean symbols across 11 files
 - **Company cards** — show actual last-accessed date from database metadata
 - **Consolidated features** — removed duplicate backup/export buttons, single Export (.cbx) action per company
 - **Settings spacing** — normalized padding across all settings tabs
