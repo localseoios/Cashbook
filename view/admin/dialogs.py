@@ -386,9 +386,9 @@ class UserWizardDialog:
         role_frame.pack(fill="x", pady=(0, 15))
 
         ttk.Label(role_frame, text="Role:").pack(anchor="w")
-        self.role_var = tk.StringVar(value="user")
+        self.role_var = tk.StringVar(value="Client")
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                  values=["user", "admin"], state="readonly")
+                                  values=["Admin", "Client"], state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
 
         # Buttons section with better visibility - always at bottom
