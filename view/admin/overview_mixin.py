@@ -92,20 +92,43 @@ class OverviewMixin:
         # === ROW 3: Quick action buttons ===
         self._create_quick_actions_row(bento, palette, colors)
 
+    # Cache for metric tile icons
+    _metric_icons = {}
+
+    def _load_metric_icon(self, icon_path, size=32):
+        """Load and cache a PNG icon for metric tiles."""
+        cache_key = f"{icon_path}_{size}"
+        if cache_key in self._metric_icons:
+            return self._metric_icons[cache_key]
+        try:
+            from PIL import Image, ImageTk
+            from utils.app_initialization import get_resource_path
+            full_path = get_resource_path(icon_path)
+            if os.path.exists(full_path):
+                img = Image.open(full_path).resize((size, size), Image.LANCZOS)
+                photo = ImageTk.PhotoImage(img)
+                self._metric_icons[cache_key] = photo
+                return photo
+        except Exception as e:
+            logger.debug(f"Could not load metric icon {icon_path}: {e}")
+        return None
+
     def _create_metric_tiles(self, parent, palette, colors):
-        """Create the top row of compact metric cards."""
+        """Create the top row of compact metric cards with icons."""
         # Users
         user_count = self.get_user_count()
         active_today = self.get_active_user_count()
         self._bento_metric(parent, str(user_count), "Users",
                            f"{active_today} active today",
-                           palette['blue'], 0, 0)
+                           palette['blue'], 0, 0,
+                           icon_path="resources/admin/user.png")
 
         # Companies
         company_count = self.get_company_count()
         self._bento_metric(parent, str(company_count), "Companies",
                            "Registered databases",
-                           palette['teal'], 0, 1)
+                           palette['teal'], 0, 1,
+                           icon_path="resources/admin/companies.png")
 
         # Backup
         backup_age = self._get_backup_age_text()
@@ -116,7 +139,8 @@ class OverviewMixin:
             backup_color = 'orange'
         self._bento_metric(parent, backup_age, "Last Backup",
                            "System backup status",
-                           palette[backup_color], 0, 2)
+                           palette[backup_color], 0, 2,
+                           icon_path="resources/admin/backup_icon.png")
 
         # System status
         system_ok, status_text, detail = self._compute_system_status()
@@ -124,10 +148,12 @@ class OverviewMixin:
         if "Warning" in status_text:
             status_color = 'orange'
         self._bento_metric(parent, status_text, "System",
-                           detail, palette[status_color], 0, 3)
+                           detail, palette[status_color], 0, 3,
+                           icon_path="resources/admin/system.png")
 
-    def _bento_metric(self, parent, value, title, subtitle, color_scheme, row, col):
-        """Create a single bento metric tile with colored accent."""
+    def _bento_metric(self, parent, value, title, subtitle, color_scheme, row, col,
+                      icon_path=None):
+        """Create a single bento metric tile with colored accent and optional icon."""
         card = tk.Frame(parent, bg=color_scheme['bg'], highlightthickness=0)
         card.grid(row=row, column=col, padx=6, pady=6, sticky="nsew")
 
@@ -139,9 +165,20 @@ class OverviewMixin:
         content = tk.Frame(card, bg=color_scheme['bg'])
         content.pack(side="left", fill="both", expand=True, padx=12, pady=10)
 
-        # Title (small, muted)
-        tk.Label(content, text=title.upper(), font=("TkDefaultFont", 8),
-                 fg=color_scheme['accent'], bg=color_scheme['bg']).pack(anchor="w")
+        # Top row: title + icon
+        top = tk.Frame(content, bg=color_scheme['bg'])
+        top.pack(fill="x")
+
+        tk.Label(top, text=title.upper(), font=("TkDefaultFont", 8),
+                 fg=color_scheme['accent'], bg=color_scheme['bg']).pack(side="left", anchor="w")
+
+        # Icon on the right
+        if icon_path:
+            icon = self._load_metric_icon(icon_path, 32)
+            if icon:
+                icon_label = tk.Label(top, image=icon, bg=color_scheme['bg'])
+                icon_label.image = icon  # prevent GC
+                icon_label.pack(side="right")
 
         # Value (large, bold)
         tk.Label(content, text=value, font=("TkDefaultFont", 20, "bold"),
