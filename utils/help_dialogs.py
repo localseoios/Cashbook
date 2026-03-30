@@ -2,6 +2,7 @@
 """Help dialog windows and popups for the Cashbook application."""
 
 import logging
+import re
 import tkinter as tk
 from typing import Dict
 
@@ -13,6 +14,77 @@ from utils.help_content import HelpContent
 logger = logging.getLogger(__name__)
 
 
+def _insert_rich_text(text_widget, content):
+    """Insert content with simple markdown rendering into a tk.Text widget."""
+    # Configure tags for rich text formatting
+    text_widget.tag_configure("bold", font=("Segoe UI", 10, "bold"))
+    text_widget.tag_configure(
+        "heading",
+        font=("Segoe UI", 12, "bold"),
+        spacing1=8,
+        spacing3=4,
+    )
+    text_widget.tag_configure("bullet", lmargin1=20, lmargin2=32)
+    text_widget.tag_configure("numbered", lmargin1=20, lmargin2=32)
+    text_widget.tag_configure(
+        "code",
+        font=("Consolas", 9),
+        background="#f0f0f0",
+        lmargin1=10,
+        lmargin2=10,
+    )
+    text_widget.tag_configure("body", spacing1=2, spacing3=2)
+
+    for line in content.split('\n'):
+        stripped = line.strip()
+
+        # Empty lines -> paragraph spacing
+        if not stripped:
+            text_widget.insert("end", "\n")
+            continue
+
+        # Bullet points: - item, * item, or bullet char
+        if stripped.startswith(('- ', '\u2022 ', '* ')):
+            text_widget.insert("end", "  \u2022  ", "bullet")
+            _insert_inline_formatted(text_widget, stripped[2:], "bullet")
+            text_widget.insert("end", "\n")
+
+        # Numbered lists: 1. item, 2. item, etc.
+        elif len(stripped) > 2 and stripped[0].isdigit() and stripped[1] == '.':
+            text_widget.insert("end", f"  {stripped[:2]} ", "numbered")
+            _insert_inline_formatted(text_widget, stripped[3:], "numbered")
+            text_widget.insert("end", "\n")
+
+        # Bold-only lines like **Heading**
+        elif stripped.startswith('**') and stripped.endswith('**') and ':**' not in stripped:
+            clean = stripped.strip('*').strip(':')
+            text_widget.insert("end", clean + "\n", "heading")
+
+        # Heading with trailing text: **Title:** rest of text
+        elif stripped.startswith('**') and ':**' in stripped:
+            parts = stripped.split(':**', 1)
+            heading = parts[0].strip('*')
+            text_widget.insert("end", heading + ": ", "heading")
+            if len(parts) > 1 and parts[1].strip():
+                _insert_inline_formatted(text_widget, parts[1].strip(), "body")
+            text_widget.insert("end", "\n")
+
+        # Regular body text
+        else:
+            _insert_inline_formatted(text_widget, stripped, "body")
+            text_widget.insert("end", "\n")
+
+
+def _insert_inline_formatted(text_widget, text, base_tag):
+    """Insert text with inline **bold** formatting."""
+    parts = re.split(r'(\*\*.*?\*\*)', text)
+    for part in parts:
+        if part.startswith('**') and part.endswith('**'):
+            text_widget.insert("end", part[2:-2], ("bold", base_tag))
+        else:
+            text_widget.insert("end", part, base_tag)
+
+
 class HelpDialog:
     """Help dialog windows and popups"""
 
@@ -20,7 +92,7 @@ class HelpDialog:
 
     @staticmethod
     def show_context_help(context: str, help_content: Dict):
-        """Show context-sensitive help dialog"""
+        """Show context-sensitive help dialog with rich text rendering."""
         # Check if dialog for this context is already open
         if context in HelpDialog._active_dialogs:
             existing_dialog = HelpDialog._active_dialogs[context]
@@ -71,13 +143,20 @@ class HelpDialog:
         content_frame = ttk.Frame(main_frame)
         content_frame.pack(fill="both", expand=True)
 
-        # Scrollable text
+        # Scrollable text with subtle background and generous padding
         text_widget = tk.Text(
             content_frame,
             wrap="word",
             font=("Segoe UI", 10),
-            padx=10,
-            pady=10
+            padx=16,
+            pady=14,
+            background="#fafafa",
+            relief="flat",
+            borderwidth=1,
+            highlightthickness=1,
+            highlightbackground="#e0e0e0",
+            highlightcolor="#e0e0e0",
+            cursor="arrow",
         )
 
         scrollbar = ttk.Scrollbar(content_frame, orient="vertical", command=text_widget.yview)
@@ -86,8 +165,8 @@ class HelpDialog:
         text_widget.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        # Insert content
-        text_widget.insert("1.0", help_content['content'])
+        # Insert content with rich text rendering
+        _insert_rich_text(text_widget, help_content['content'])
         text_widget.configure(state="disabled")
 
         # Shortcuts section
@@ -103,19 +182,20 @@ class HelpDialog:
                 )
                 shortcut_label.pack(anchor="w", pady=2)
 
-        # Close button
+        # Close button - wider and more prominent
         close_button = ttk.Button(
             main_frame,
             text="Close",
             command=on_close,
-            bootstyle=SECONDARY
+            bootstyle=SECONDARY,
+            width=16,
         )
         close_button.pack(pady=(20, 0))
 
         # Focus and grab
         dialog.transient()
         dialog.grab_set()
-        dialog.focus_set()
+        close_button.focus_set()
 
     @staticmethod
     def show_keyboard_shortcuts():
