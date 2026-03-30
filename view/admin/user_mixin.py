@@ -379,14 +379,14 @@ class UserManagementMixin:
         header_frame = ttk.Frame(card_frame)
         header_frame.pack(fill="x", pady=(0, 10))
 
-        # User avatar — colored circle with initial letter
+        # User avatar — colored circle with initial letter (stable hash for consistent color)
+        import hashlib
         avatar_colors = ['#0078D4', '#27AE60', '#E74C3C', '#8E44AD', '#F39C12', '#1ABC9C']
         _stable_hash = int(hashlib.md5(username.encode()).hexdigest(), 16)
         avatar_color = avatar_colors[_stable_hash % len(avatar_colors)]
         initial = username[0].upper() if username else "?"
-        card_bg = self._get_theme_colors()['card']
         avatar_canvas = tk.Canvas(header_frame, width=40, height=40,
-                                  highlightthickness=0, bg=card_bg)
+                                  highlightthickness=0, bg=self._get_theme_colors()['card'])
         avatar_canvas.pack(side="left")
         avatar_canvas.create_oval(2, 2, 38, 38, fill=avatar_color, outline=avatar_color)
         avatar_canvas.create_text(20, 20, text=initial, fill="white",
