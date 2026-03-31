@@ -184,6 +184,8 @@ class BackupMixin:
 
     def load_backup_history(self):
         """Load backup history into treeview."""
+        if not hasattr(self, 'backup_tree') or not self.backup_tree.winfo_exists():
+            return
         for item in self.backup_tree.get_children():
             self.backup_tree.delete(item)
 
@@ -364,6 +366,9 @@ class BackupMixin:
 
     def restore_backup(self):
         """Restore the backup selected in the history treeview."""
+        if not hasattr(self, 'backup_tree') or not self.backup_tree.winfo_exists():
+            messagebox.showwarning("Not Available", "Please navigate to Data & Backup first.")
+            return
         selection = self.backup_tree.selection()
         if not selection:
             messagebox.showwarning("No Selection", "Please select a backup to restore.")
