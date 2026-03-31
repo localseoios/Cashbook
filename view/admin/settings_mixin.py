@@ -315,32 +315,18 @@ class SettingsMixin:
             row=row, column=0, columnspan=2, sticky="ew", pady=8)
         row += 1
 
-        # Manual Backup / Database action buttons
+        # Database maintenance buttons
         btn_frame = ttk.Frame(grid)
         btn_frame.grid(row=row, column=0, columnspan=2, sticky="w", pady=6)
 
-        ttk.Button(btn_frame, text="Backup Now",
-                   command=self.backup_now, bootstyle=SUCCESS).pack(
+        ttk.Button(btn_frame, text="Optimize Database",
+                   command=self.optimize_database, bootstyle="info-outline").pack(
             side="left", padx=(0, 8))
-        ttk.Button(btn_frame, text="Restore Backup",
-                   command=self.restore_backup, bootstyle=INFO).pack(
+        ttk.Button(btn_frame, text="Vacuum Database",
+                   command=self.vacuum_database, bootstyle="info-outline").pack(
             side="left", padx=(0, 8))
-        ttk.Button(btn_frame, text="Clean Old Backups",
-                   command=self.cleanup_old_backups, bootstyle=WARNING).pack(
-            side="left", padx=(0, 8))
-        row += 1
-
-        btn_frame2 = ttk.Frame(grid)
-        btn_frame2.grid(row=row, column=0, columnspan=2, sticky="w", pady=6)
-
-        ttk.Button(btn_frame2, text="Optimize Database",
-                   command=self.optimize_database, bootstyle=INFO).pack(
-            side="left", padx=(0, 8))
-        ttk.Button(btn_frame2, text="Vacuum Database",
-                   command=self.vacuum_database, bootstyle=INFO).pack(
-            side="left", padx=(0, 8))
-        ttk.Button(btn_frame2, text="Repair Database",
-                   command=self.repair_database, bootstyle=WARNING).pack(
+        ttk.Button(btn_frame, text="Repair Database",
+                   command=self.repair_database, bootstyle="warning-outline").pack(
             side="left")
         row += 1
 
