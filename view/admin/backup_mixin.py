@@ -50,8 +50,6 @@ class BackupMixin:
         self.create_backup_actions()
         self.create_backup_history()
         self.create_restore_options()
-        self._create_backup_settings()
-        self._create_db_maintenance()
 
     def create_backup_status(self):
         """Create backup status section."""
