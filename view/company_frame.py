@@ -1415,19 +1415,23 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         menu = self.context_menu
         menu.delete(0, "end")
 
+        # Permission-aware state for menu items
+        _can_edit = "normal" if self.permission in ("owner", "editor") else "disabled"
+        _can_delete = "normal" if self.permission == "owner" else "disabled"
+
         if selected_count <= 1:
             # === Single transaction context menu ===
-            menu.add_command(label="Edit Transaction", command=self.edit_transaction)
-            menu.add_command(label="Split Transaction", command=self.split_transaction)
-            menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
+            menu.add_command(label="Edit Transaction", command=self.edit_transaction, state=_can_edit)
+            menu.add_command(label="Split Transaction", command=self.split_transaction, state=_can_edit)
+            menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction, state=_can_edit)
             menu.add_separator()
-            menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X")
+            menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X", state=_can_edit)
             menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
-            menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V")
+            menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V", state=_can_edit)
             menu.add_separator()
-            menu.add_command(label="Insert Line", command=self.insert_line)
-            menu.add_command(label="Delete Line", command=self.delete_transaction)
-            menu.add_command(label="Undo Line", command=self.undo_line)
+            menu.add_command(label="Insert Line", command=self.insert_line, state=_can_edit)
+            menu.add_command(label="Delete Line", command=self.delete_transaction, state=_can_delete)
+            menu.add_command(label="Undo Line", command=self.undo_line, state=_can_edit)
             menu.add_separator()
             menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
             menu.add_separator()
@@ -1435,16 +1439,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             menu.add_command(label="Sort A - Z", command=self.sort_transactions)
             menu.add_command(label="Find", command=self.find_transaction, accelerator="Ctrl+F")
             menu.add_separator()
-            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules, state=_can_edit)
         else:
             # === Multi-selection context menu ===
             menu.add_command(
                 label=f"Delete {selected_count} Selected",
                 command=self.delete_selected_transactions,
-                accelerator="Delete")
+                accelerator="Delete", state=_can_delete)
             menu.add_separator()
             menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
-            menu.add_command(label="Merge Selected", command=self.merge_transactions)
+            menu.add_command(label="Merge Selected", command=self.merge_transactions, state=_can_edit)
             menu.add_separator()
             menu.add_command(label="Deselect All", command=lambda: self.tree.selection_remove(*self.tree.selection()))
             menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
@@ -1473,18 +1477,22 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         menu = self.context_menu
         menu.delete(0, "end")
 
+        # Permission-aware state for keyboard context menu
+        _can_edit = "normal" if self.permission in ("owner", "editor") else "disabled"
+        _can_delete = "normal" if self.permission == "owner" else "disabled"
+
         if selected_count <= 1:
-            menu.add_command(label="Edit Transaction", command=self.edit_transaction)
-            menu.add_command(label="Split Transaction", command=self.split_transaction)
-            menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction)
+            menu.add_command(label="Edit Transaction", command=self.edit_transaction, state=_can_edit)
+            menu.add_command(label="Split Transaction", command=self.split_transaction, state=_can_edit)
+            menu.add_command(label="Create Rule from Reference", command=self.create_rule_from_transaction, state=_can_edit)
             menu.add_separator()
-            menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X")
+            menu.add_command(label="Cut", command=self.cut_transaction, accelerator="Ctrl+X", state=_can_edit)
             menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
-            menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V")
+            menu.add_command(label="Paste", command=self.paste_transaction, accelerator="Ctrl+V", state=_can_edit)
             menu.add_separator()
-            menu.add_command(label="Insert Line", command=self.insert_line)
-            menu.add_command(label="Delete Line", command=self.delete_transaction)
-            menu.add_command(label="Undo Line", command=self.undo_line)
+            menu.add_command(label="Insert Line", command=self.insert_line, state=_can_edit)
+            menu.add_command(label="Delete Line", command=self.delete_transaction, state=_can_delete)
+            menu.add_command(label="Undo Line", command=self.undo_line, state=_can_edit)
             menu.add_separator()
             menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
             menu.add_separator()
@@ -1492,20 +1500,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             menu.add_command(label="Sort A - Z", command=self.sort_transactions)
             menu.add_command(label="Find", command=self.find_transaction, accelerator="Ctrl+F")
             menu.add_separator()
-            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules, state=_can_edit)
         else:
             menu.add_command(
                 label=f"Delete {selected_count} Selected",
                 command=self.delete_selected_transactions,
-                accelerator="Delete")
+                accelerator="Delete", state=_can_delete)
             menu.add_separator()
             menu.add_command(label="Copy", command=self.copy_transaction, accelerator="Ctrl+C")
-            menu.add_command(label="Merge Selected", command=self.merge_transactions)
+            menu.add_command(label="Merge Selected", command=self.merge_transactions, state=_can_edit)
             menu.add_separator()
             menu.add_command(label="Deselect All", command=lambda: self.tree.selection_remove(*self.tree.selection()))
             menu.add_command(label="Select All", command=self.select_all_transactions, accelerator="Ctrl+A")
             menu.add_separator()
-            menu.add_command(label="Apply All Rules", command=self.apply_all_rules)
+            menu.add_command(label="Apply All Rules", command=self.apply_all_rules, state=_can_edit)
 
         # Position at the selected item
         bbox = self.tree.bbox(selection[0])
@@ -2287,6 +2295,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def split_transaction(self):
         """Split the selected transaction into multiple categories/accounts"""
+        if not self._check_write_permission("edit"):
+            return
         # Get selected item
         selected = self.tree.selection()
         if not selected:
@@ -2347,6 +2357,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def start_inline_edit(self, event=None):
         """Start inline editing of selected cell - optimized for performance with enhanced robustness"""
+        if not self._check_write_permission("edit"):
+            return
         try:
             # Cancel any existing edit first
             if self.edit_widget is not None:
@@ -4130,6 +4142,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def delete_selected_transactions(self):
         """Delete all transactions that are marked as selected (checked)"""
+        if not self._check_write_permission("delete"):
+            return
         try:
             # Get all selected transactions from treeview
             selected_transactions = []
@@ -4331,6 +4345,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def paste_transaction(self):
         """Paste the transaction from clipboard"""
+        if not self._check_write_permission("add"):
+            return
         if not hasattr(self, 'clipboard_transaction') or not self.clipboard_transaction:
             messagebox.showinfo("Information", "No transaction in clipboard")
             return
