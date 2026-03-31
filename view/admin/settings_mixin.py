@@ -27,8 +27,8 @@ class SettingsMixin:
         self._settings_dirty = True
 
     def create_system_settings(self):
-        """Create system settings interface with sub-sections"""
-        # Guard: content_frame must exist before building the notebook.
+        """Create system settings interface as a single scrollable page with sections"""
+        # Guard: content_frame must exist before building the UI.
         if not hasattr(self, 'content_frame') or not self.content_frame.winfo_exists():
             logger.info("create_system_settings: content_frame not available, skipping")
             return
@@ -63,32 +63,440 @@ class SettingsMixin:
             except Exception:
                 pass
 
-        # Create notebook for settings tabs
-        self.settings_notebook = ttk.Notebook(self.content_frame)
-        self.settings_notebook.pack(fill="both", expand=True, padx=20, pady=20)
+        # --- Scrollable canvas for the single-page layout ---
+        canvas = tk.Canvas(self.content_frame, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(self.content_frame, orient="vertical", command=canvas.yview)
+        scroll_frame = ttk.Frame(canvas)
 
-        # Create settings tabs — each is guarded inside its own method
-        tab_creators = [
-            self.create_general_settings_tab,
-            self.create_display_settings_tab,
-            self.create_security_settings_tab,
-            self.create_backup_settings_tab,
-            self.create_database_settings_tab,
-            self.create_performance_settings_tab,
-            self.create_cloud_settings_tab,
-            self.create_advanced_settings_tab,
-        ]
-        for creator in tab_creators:
+        scroll_frame.bind(
+            "<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
+        canvas.create_window((0, 0), window=scroll_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        # Mouse wheel scrolling
+        def _on_mousewheel(event):
             try:
-                creator()
-            except Exception as e:
-                logger.error(f"Error creating settings tab ({creator.__name__}): {e}")
+                if canvas.winfo_exists():
+                    canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+            except Exception:
+                pass
 
-        # Save settings button at the bottom
-        self.create_save_settings_button()
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)
+        canvas.bind_all("<Button-4>", lambda e: canvas.yview_scroll(-3, "units"))
+        canvas.bind_all("<Button-5>", lambda e: canvas.yview_scroll(3, "units"))
+
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True, padx=(20, 0), pady=20)
+
+        # Make scroll_frame expand to canvas width
+        def _configure_canvas_width(event):
+            canvas.itemconfig(canvas.find_all()[0], width=event.width)
+        canvas.bind("<Configure>", _configure_canvas_width)
+
+        # --- Build sections ---
+        section_creators = [
+            self._create_appearance_section,
+            self._create_application_section,
+            self._create_data_backup_section,
+            self._create_advanced_section,
+        ]
+        for creator in section_creators:
+            try:
+                creator(scroll_frame)
+            except Exception as e:
+                logger.error(f"Error creating settings section ({creator.__name__}): {e}")
+
+        # --- Save / Reset buttons at the bottom ---
+        self._create_action_buttons(scroll_frame)
+
+    # ------------------------------------------------------------------
+    # Section 1: Appearance
+    # ------------------------------------------------------------------
+    def _create_appearance_section(self, parent):
+        """Appearance settings: Theme, Font, Display options, Button style"""
+        section = ttk.Labelframe(parent, text="Appearance", padding=15)
+        section.pack(fill="x", padx=10, pady=(0, 16))
+
+        grid = ttk.Frame(section)
+        grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
+
+        row = 0
+
+        # Theme
+        ttk.Label(grid, text="Application Theme:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        theme_combo = ttk.Combobox(
+            grid, textvariable=self.theme_var,
+            values=["litera", "flatly", "darkly", "superhero",
+                    "solar", "cosmo", "minty", "lumen"],
+            state="readonly", width=20)
+        theme_combo.grid(row=row, column=1, sticky="e", pady=6)
+        theme_combo.bind('<<ComboboxSelected>>', self.on_theme_changed)
+        row += 1
+
+        # Font Family
+        ttk.Label(grid, text="Font Family:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.font_family_var,
+            values=["TkDefaultFont", "Arial", "Helvetica",
+                    "Times New Roman", "Courier New"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Font Size
+        ttk.Label(grid, text="Font Size:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.font_size_var,
+            values=["8", "9", "10", "11", "12", "14", "16"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Separator before checkbuttons
+        ttk.Separator(grid, orient="horizontal").grid(
+            row=row, column=0, columnspan=2, sticky="ew", pady=8)
+        row += 1
+
+        # Show Tooltips
+        ttk.Checkbutton(grid, text="Show helpful tooltips",
+                        variable=self.show_tooltips_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Show Status Bar
+        ttk.Checkbutton(grid, text="Show status bar",
+                        variable=self.show_status_bar_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Animated Transitions
+        ttk.Checkbutton(grid, text="Enable animated transitions",
+                        variable=self.animated_transitions_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Separator before button style
+        ttk.Separator(grid, orient="horizontal").grid(
+            row=row, column=0, columnspan=2, sticky="ew", pady=8)
+        row += 1
+
+        # Button Style
+        ttk.Label(grid, text="Button Style:").grid(
+            row=row, column=0, sticky="w", pady=4, padx=(0, 20))
+        row += 1
+
+        btn_frame = ttk.Frame(grid)
+        btn_frame.grid(row=row, column=0, columnspan=2, sticky="w", pady=4, padx=(16, 0))
+        ttk.Radiobutton(btn_frame, text="Icon + Text",
+                        variable=self.button_style_var, value="icon_text").pack(
+            side="left", padx=(0, 16))
+        ttk.Radiobutton(btn_frame, text="Icon Only",
+                        variable=self.button_style_var, value="icon_only").pack(
+            side="left", padx=(0, 16))
+        ttk.Radiobutton(btn_frame, text="Text Only",
+                        variable=self.button_style_var, value="text_only").pack(
+            side="left")
+
+    # ------------------------------------------------------------------
+    # Section 2: Application
+    # ------------------------------------------------------------------
+    def _create_application_section(self, parent):
+        """Application settings: Auto-save, Currency, Date, Behavior"""
+        section = ttk.Labelframe(parent, text="Application", padding=15)
+        section.pack(fill="x", padx=10, pady=(0, 16))
+
+        grid = ttk.Frame(section)
+        grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
+
+        row = 0
+
+        # Auto-save interval
+        ttk.Label(grid, text="Auto-save interval:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.autosave_var,
+            values=["1 minute", "5 minutes", "10 minutes", "30 minutes"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Default Currency
+        ttk.Label(grid, text="Default Currency:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        currency_frame = ttk.Frame(grid)
+        currency_frame.grid(row=row, column=1, sticky="e", pady=6)
+
+        self.currency_combo = ttk.Combobox(
+            currency_frame, textvariable=self.currency_var,
+            state="readonly", width=12)
+        self.currency_combo.pack(side="left", padx=(0, 8))
+
+        ttk.Button(currency_frame, text="Manage Currencies",
+                   command=self.open_currency_management,
+                   bootstyle=INFO, width=18).pack(side="left")
+        row += 1
+
+        # Load currencies into the combo
+        try:
+            self.refresh_currency_list()
+        except Exception:
+            pass
+
+        # Date Format
+        ttk.Label(grid, text="Date Format:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.date_format_var,
+            values=["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Separator before checkbuttons
+        ttk.Separator(grid, orient="horizontal").grid(
+            row=row, column=0, columnspan=2, sticky="ew", pady=8)
+        row += 1
+
+        # Confirm Before Delete
+        ttk.Checkbutton(grid, text="Confirm before deleting items",
+                        variable=self.confirm_delete_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Auto-save Forms
+        ttk.Checkbutton(grid, text="Auto-save forms and data",
+                        variable=self.auto_save_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+
+    # ------------------------------------------------------------------
+    # Section 3: Data & Backup
+    # ------------------------------------------------------------------
+    def _create_data_backup_section(self, parent):
+        """Data & Backup settings: Backup config, DB maintenance, DB actions"""
+        section = ttk.Labelframe(parent, text="Data & Backup", padding=15)
+        section.pack(fill="x", padx=10, pady=(0, 16))
+
+        grid = ttk.Frame(section)
+        grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
+
+        row = 0
+
+        # Backup Auto Enable
+        ttk.Checkbutton(grid, text="Enable automatic backups",
+                        variable=self.backup_auto_enabled_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Backup Frequency
+        ttk.Label(grid, text="Backup Frequency:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.backup_frequency_var,
+            values=["Hourly", "Daily", "Weekly", "Monthly"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Backup Retention
+        ttk.Label(grid, text="Keep Backups For:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.backup_retention_var,
+            values=["7 days", "30 days", "90 days", "1 year", "Forever"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Backup Location
+        ttk.Label(grid, text="Backup Location:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Entry(grid, textvariable=self.backup_location_var, width=30).grid(
+            row=row, column=1, sticky="ew", pady=6)
+        row += 1
+
+        # Separator
+        ttk.Separator(grid, orient="horizontal").grid(
+            row=row, column=0, columnspan=2, sticky="ew", pady=8)
+        row += 1
+
+        # Auto Optimize
+        ttk.Checkbutton(grid, text="Auto-optimize database weekly",
+                        variable=self.auto_optimize_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Auto Vacuum
+        ttk.Checkbutton(grid, text="Auto-vacuum database",
+                        variable=self.auto_vacuum_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Separator
+        ttk.Separator(grid, orient="horizontal").grid(
+            row=row, column=0, columnspan=2, sticky="ew", pady=8)
+        row += 1
+
+        # Manual Backup / Database action buttons
+        btn_frame = ttk.Frame(grid)
+        btn_frame.grid(row=row, column=0, columnspan=2, sticky="w", pady=6)
+
+        ttk.Button(btn_frame, text="Backup Now",
+                   command=self.backup_now, bootstyle=SUCCESS).pack(
+            side="left", padx=(0, 8))
+        ttk.Button(btn_frame, text="Restore Backup",
+                   command=self.restore_backup, bootstyle=INFO).pack(
+            side="left", padx=(0, 8))
+        ttk.Button(btn_frame, text="Clean Old Backups",
+                   command=self.cleanup_old_backups, bootstyle=WARNING).pack(
+            side="left", padx=(0, 8))
+        row += 1
+
+        btn_frame2 = ttk.Frame(grid)
+        btn_frame2.grid(row=row, column=0, columnspan=2, sticky="w", pady=6)
+
+        ttk.Button(btn_frame2, text="Optimize Database",
+                   command=self.optimize_database, bootstyle=INFO).pack(
+            side="left", padx=(0, 8))
+        ttk.Button(btn_frame2, text="Vacuum Database",
+                   command=self.vacuum_database, bootstyle=INFO).pack(
+            side="left", padx=(0, 8))
+        ttk.Button(btn_frame2, text="Repair Database",
+                   command=self.repair_database, bootstyle=WARNING).pack(
+            side="left")
+        row += 1
+
+        # Database Info
+        info_frame = ttk.Frame(grid)
+        info_frame.grid(row=row, column=0, columnspan=2, sticky="w", pady=(8, 0))
+
+        self.db_size_label = ttk.Label(info_frame, text="Database size: Calculating...")
+        self.db_size_label.pack(anchor="w", pady=1)
+        self.last_optimize_label = ttk.Label(info_frame, text="Last optimization: Never")
+        self.last_optimize_label.pack(anchor="w", pady=1)
+
+        # Kick off the info update
+        self.update_database_info()
+
+    # ------------------------------------------------------------------
+    # Section 4: Advanced
+    # ------------------------------------------------------------------
+    def _create_advanced_section(self, parent):
+        """Advanced settings: Session, Security, Cache, Debug, Monitoring, Updates"""
+        section = ttk.Labelframe(parent, text="Advanced", padding=15)
+        section.pack(fill="x", padx=10, pady=(0, 16))
+
+        grid = ttk.Frame(section)
+        grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
+
+        row = 0
+
+        # Session Timeout
+        ttk.Label(grid, text="Session Timeout:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.session_timeout_var,
+            values=["15 minutes", "30 minutes", "1 hour", "2 hours"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Password Complexity
+        ttk.Label(grid, text="Password Complexity:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.password_complexity_var,
+            values=["Low", "Medium", "High", "Very High"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Cache Size
+        ttk.Label(grid, text="Cache Size:").grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(
+            grid, textvariable=self.cache_size_var,
+            values=["50 MB", "100 MB", "200 MB", "500 MB", "1 GB"],
+            state="readonly", width=20
+        ).grid(row=row, column=1, sticky="e", pady=6)
+        row += 1
+
+        # Separator before checkbuttons
+        ttk.Separator(grid, orient="horizontal").grid(
+            row=row, column=0, columnspan=2, sticky="ew", pady=8)
+        row += 1
+
+        # Debug Mode
+        ttk.Checkbutton(grid, text="Enable debug logging",
+                        variable=self.debug_mode).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Performance Monitoring
+        ttk.Checkbutton(grid, text="Enable performance monitoring",
+                        variable=self.performance_monitoring).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Auto Updates
+        ttk.Checkbutton(grid, text="Automatically check for updates",
+                        variable=self.auto_updates).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Require Strong Passwords
+        ttk.Checkbutton(grid, text="Require strong passwords",
+                        variable=self.require_strong_passwords).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Two-factor authentication (disabled / coming soon)
+        ttk.Checkbutton(grid, text="Enable two-factor authentication (coming soon)",
+                        variable=self.enable_2fa, state="disabled").grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Deleted account recovery
+        ttk.Checkbutton(grid, text="Enable deleted account recovery (30 days)",
+                        variable=self.deleted_account_recovery).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
+        # Show helpful tips
+        ttk.Checkbutton(grid, text="Show helpful tips",
+                        variable=self.show_tips).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+
+    # ------------------------------------------------------------------
+    # Save / Reset action bar
+    # ------------------------------------------------------------------
+    def _create_action_buttons(self, parent):
+        """Create Save and Reset buttons at the bottom of the page"""
+        btn_bar = ttk.Frame(parent)
+        btn_bar.pack(fill="x", padx=10, pady=(4, 20))
+
+        ttk.Button(btn_bar, text="Save All Settings",
+                   command=self.save_all_settings,
+                   bootstyle="success").pack(side="right", padx=(8, 0))
+
+        ttk.Button(btn_bar, text="Reset to Defaults",
+                   command=self.reset_to_defaults,
+                   bootstyle="warning").pack(side="right")
+
+    # ==================================================================
+    # Methods below are kept exactly as they were
+    # ==================================================================
 
     def on_theme_changed(self, event=None):
-        """Handle theme change — reconfigure styles and refresh UI"""
+        """Handle theme change -- reconfigure styles and refresh UI"""
         new_theme = self.theme_var.get()
         try:
             # Apply the new theme via the root window's style
@@ -693,755 +1101,6 @@ class SettingsMixin:
             logger.error(f"Error loading settings from database: {e}")
             # Use default values if database loading fails
 
-    def create_general_settings_tab(self):
-        """Create general settings tab"""
-        if not hasattr(self, 'settings_notebook') or not self.settings_notebook.winfo_exists():
-            return
-        general_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(general_frame, text="General")
-
-        # Create content frame with padding
-        content_frame = ttk.Frame(general_frame, padding=20)
-        content_frame.pack(fill="both", expand=True)
-
-        # Create general settings content
-        self.create_app_settings_content(content_frame)
-
-    def create_display_settings_tab(self):
-        """Create display settings tab"""
-        if not hasattr(self, 'settings_notebook') or not self.settings_notebook.winfo_exists():
-            return
-        display_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(display_frame, text="Display")
-
-        # Create content frame with padding
-        content_frame = ttk.Frame(display_frame, padding=20)
-        content_frame.pack(fill="both", expand=True)
-
-        # Create display settings content
-        self.create_display_settings_content(content_frame)
-
-    def create_security_settings_tab(self):
-        """Create security settings tab"""
-        if not hasattr(self, 'settings_notebook') or not self.settings_notebook.winfo_exists():
-            return
-        security_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(security_frame, text="Security")
-
-        # Create content frame with padding
-        content_frame = ttk.Frame(security_frame, padding=20)
-        content_frame.pack(fill="both", expand=True)
-
-        # Create security settings content
-        self.create_security_settings_content(content_frame)
-
-    def create_backup_settings_tab(self):
-        """Create backup settings tab"""
-        if not hasattr(self, 'settings_notebook') or not self.settings_notebook.winfo_exists():
-            return
-        backup_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(backup_frame, text="Backup")
-
-        # Create content frame with padding
-        content_frame = ttk.Frame(backup_frame, padding=20)
-        content_frame.pack(fill="both", expand=True)
-
-        # Create backup settings content
-        self.create_backup_settings_content(content_frame)
-
-    def create_database_settings_tab(self):
-        """Create database settings tab"""
-        if not hasattr(self, 'settings_notebook') or not self.settings_notebook.winfo_exists():
-            return
-        database_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(database_frame, text="Database")
-
-        # Create content frame with padding
-        content_frame = ttk.Frame(database_frame, padding=20)
-        content_frame.pack(fill="both", expand=True)
-
-        # Create database settings content
-        self.create_database_settings_content(content_frame)
-
-    def create_performance_settings_tab(self):
-        """Create performance settings tab"""
-        if not hasattr(self, 'settings_notebook') or not self.settings_notebook.winfo_exists():
-            return
-        performance_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(performance_frame, text="Performance")
-
-        # Create content frame with padding
-        content_frame = ttk.Frame(performance_frame, padding=20)
-        content_frame.pack(fill="both", expand=True)
-
-        # Create performance settings content
-        self.create_performance_settings_content(content_frame)
-
-    def create_cloud_settings_tab(self):
-        """Create cloud settings tab"""
-        if not hasattr(self, 'settings_notebook') or not self.settings_notebook.winfo_exists():
-            return
-        cloud_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(cloud_frame, text="Cloud")
-
-        # Create content frame with padding
-        content_frame = ttk.Frame(cloud_frame, padding=20)
-        content_frame.pack(fill="both", expand=True)
-
-        # Create cloud settings content
-        self.create_cloud_settings_content(content_frame)
-
-    def create_advanced_settings_tab(self):
-        """Create advanced settings tab"""
-        if not hasattr(self, 'settings_notebook') or not self.settings_notebook.winfo_exists():
-            return
-        advanced_frame = ttk.Frame(self.settings_notebook)
-        self.settings_notebook.add(advanced_frame, text="Advanced")
-
-        # Create content frame with padding
-        content_frame = ttk.Frame(advanced_frame, padding=20)
-        content_frame.pack(fill="both", expand=True)
-
-        # Create advanced settings content
-        self.create_advanced_settings_content(content_frame)
-
-    def create_app_settings_content(self, parent):
-        """Create application settings content"""
-        # Application settings
-        app_frame = ttk.Labelframe(parent, text="Application Settings", padding=15)
-        app_frame.pack(fill="x", pady=(0, 20))
-
-        # Settings grid
-        settings_grid = ttk.Frame(app_frame)
-        settings_grid.pack(fill="x")
-
-        # Auto-save settings
-        auto_save_frame = ttk.Frame(settings_grid)
-        auto_save_frame.pack(fill="x", pady=2)
-
-        ttk.Label(auto_save_frame, text="Auto-save interval:").pack(side="left")
-
-        autosave_combo = ttk.Combobox(auto_save_frame, textvariable=self.autosave_var,
-                                      values=["1 minute", "5 minutes", "10 minutes", "30 minutes"],
-                                      state="readonly", width=15)
-        autosave_combo.pack(side="right")
-
-        # Backup retention
-        retention_frame = ttk.Frame(settings_grid)
-        retention_frame.pack(fill="x", pady=2)
-
-        ttk.Label(retention_frame, text="Backup retention:").pack(side="left")
-
-        retention_combo = ttk.Combobox(retention_frame, textvariable=self.retention_var,
-                                       values=["7 days", "30 days", "90 days", "1 year"],
-                                       state="readonly", width=15)
-        retention_combo.pack(side="right")
-
-        # Regional Settings
-        regional_frame = ttk.Frame(app_frame)
-        regional_frame.pack(fill="x", pady=(15, 0))
-
-        regional_label = ttk.Label(regional_frame, text="Regional Settings",
-                                   font=("TkDefaultFont", 11, "bold"))
-        regional_label.pack(anchor="w", pady=(0, 10))
-
-        # Currency Management Section
-        currency_section = ttk.Labelframe(regional_frame, text="Currency Management", padding=10)
-        currency_section.pack(fill="x", pady=5)
-
-        # Default currency setting
-        currency_frame = ttk.Frame(currency_section)
-        currency_frame.pack(fill="x", pady=2)
-
-        ttk.Label(currency_frame, text="Default Currency:").pack(side="left")
-        self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
-                                           state="readonly", width=20)
-        self.currency_combo.pack(side="right")
-
-        # Currency management buttons
-        currency_buttons = ttk.Frame(currency_section)
-        currency_buttons.pack(fill="x", pady=(10, 0))
-
-        manage_btn = ttk.Button(currency_buttons, text="Manage Currencies",
-                                command=self.open_currency_management, bootstyle=INFO,
-                                width=18)
-        manage_btn.pack(side="left", padx=(0, 10))
-
-        refresh_btn = ttk.Button(currency_buttons, text="Refresh",
-                                 command=self.refresh_currency_list, bootstyle=SECONDARY,
-                                 width=12)
-        refresh_btn.pack(side="left")
-
-        # Currency status
-        self.currency_status_label = ttk.Label(currency_section, text="Loading currency info...",
-                                               font=("TkDefaultFont", 9), bootstyle="secondary")
-        self.currency_status_label.pack(anchor="w", pady=(5, 0))
-
-        # Load currencies
-        self.refresh_currency_list()
-
-        # Date format setting
-        date_frame = ttk.Frame(regional_frame)
-        date_frame.pack(fill="x", pady=2)
-
-        ttk.Label(date_frame, text="Date Format:").pack(side="left")
-        date_combo = ttk.Combobox(date_frame, textvariable=self.date_format_var,
-                                  values=["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"],
-                                  state="readonly", width=15)
-        date_combo.pack(side="right")
-
-        # Application Behavior
-        behavior_frame = ttk.Frame(app_frame)
-        behavior_frame.pack(fill="x", pady=(15, 0))
-
-        behavior_label = ttk.Label(behavior_frame, text="Application Behavior",
-                                   font=("TkDefaultFont", 11, "bold"))
-        behavior_label.pack(anchor="w", pady=(0, 10))
-
-        # Auto-save option
-        auto_save_check = ttk.Checkbutton(behavior_frame, text="Auto-save forms and data",
-                                          variable=self.auto_save_var)
-        auto_save_check.pack(anchor="w", pady=2)
-
-        # Confirm delete option
-        confirm_delete_check = ttk.Checkbutton(behavior_frame, text="Confirm before deleting items",
-                                               variable=self.confirm_delete_var)
-        confirm_delete_check.pack(anchor="w", pady=2)
-
-        # Show tooltips option
-        tooltips_check = ttk.Checkbutton(behavior_frame, text="Show helpful tooltips",
-                                         variable=self.show_tooltips_var)
-        tooltips_check.pack(anchor="w", pady=2)
-
-    def create_display_settings_content(self, parent):
-        """Create display settings content"""
-        display_frame = ttk.Labelframe(parent, text="Display Settings", padding=15)
-        display_frame.pack(fill="x", pady=(0, 20))
-
-        # Theme Settings
-        theme_section = ttk.Frame(display_frame)
-        theme_section.pack(fill="x", pady=(0, 15))
-
-        theme_label = ttk.Label(theme_section, text="Theme Settings",
-                                font=("TkDefaultFont", 11, "bold"))
-        theme_label.pack(anchor="w", pady=(0, 10))
-
-        # Application theme
-        theme_frame = ttk.Frame(theme_section)
-        theme_frame.pack(fill="x", pady=2)
-
-        ttk.Label(theme_frame, text="Application Theme:").pack(side="left")
-        theme_combo = ttk.Combobox(theme_frame, textvariable=self.theme_var,
-                                   values=[
-                                       "litera",
-                                       "flatly",
-                                       "darkly",
-                                       "superhero",
-                                       "solar",
-                                       "cosmo",
-                                       "minty",
-                                       "lumen"],
-                                   state="readonly", width=15)
-        theme_combo.pack(side="right")
-        theme_combo.bind('<<ComboboxSelected>>', self.on_theme_changed)
-
-        # Font Settings
-        font_section = ttk.Frame(display_frame)
-        font_section.pack(fill="x", pady=(0, 15))
-
-        font_label = ttk.Label(font_section, text="Font Settings",
-                               font=("TkDefaultFont", 11, "bold"))
-        font_label.pack(anchor="w", pady=(0, 10))
-
-        # Font size
-        font_frame = ttk.Frame(font_section)
-        font_frame.pack(fill="x", pady=2)
-
-        ttk.Label(font_frame, text="Font Size:").pack(side="left")
-        font_combo = ttk.Combobox(font_frame, textvariable=self.font_size_var,
-                                  values=["8", "9", "10", "11", "12", "14", "16"],
-                                  state="readonly", width=15)
-        font_combo.pack(side="right")
-
-        # Font family
-        font_family_frame = ttk.Frame(font_section)
-        font_family_frame.pack(fill="x", pady=2)
-
-        ttk.Label(font_family_frame, text="Font Family:").pack(side="left")
-        font_family_combo = ttk.Combobox(font_family_frame, textvariable=self.font_family_var,
-                                         values=["TkDefaultFont", "Arial", "Helvetica", "Times New Roman", "Courier New"],
-                                         state="readonly", width=15)
-        font_family_combo.pack(side="right")
-
-        # Display Options
-        display_section = ttk.Frame(display_frame)
-        display_section.pack(fill="x", pady=(0, 15))
-
-        display_label = ttk.Label(display_section, text="Display Options",
-                                  font=("TkDefaultFont", 11, "bold"))
-        display_label.pack(anchor="w", pady=(0, 10))
-
-        # Show tooltips option
-        tooltips_check = ttk.Checkbutton(display_section, text="Show helpful tooltips",
-                                         variable=self.display_tooltips_var)
-        tooltips_check.pack(anchor="w", pady=2)
-
-        # Show status bar
-        status_bar_check = ttk.Checkbutton(display_section, text="Show status bar",
-                                           variable=self.show_status_bar_var)
-        status_bar_check.pack(anchor="w", pady=2)
-
-        # Animated transitions
-        animations_check = ttk.Checkbutton(display_section, text="Enable animated transitions",
-                                           variable=self.animated_transitions_var)
-        animations_check.pack(anchor="w", pady=2)
-
-        # Button Style Options
-        button_section = ttk.Frame(display_frame)
-        button_section.pack(fill="x", pady=(0, 15))
-
-        button_label = ttk.Label(button_section, text="Button Style",
-                                 font=("TkDefaultFont", 11, "bold"))
-        button_label.pack(anchor="w", pady=(0, 10))
-
-        # Button style selection
-
-        icon_text_radio = ttk.Radiobutton(button_section, text="Icon + Text",
-                                          variable=self.button_style_var, value="icon_text")
-        icon_text_radio.pack(anchor="w", pady=2)
-
-        icon_only_radio = ttk.Radiobutton(button_section, text="Icon Only",
-                                          variable=self.button_style_var, value="icon_only")
-        icon_only_radio.pack(anchor="w", pady=2)
-
-        text_only_radio = ttk.Radiobutton(button_section, text="Text Only",
-                                          variable=self.button_style_var, value="text_only")
-        text_only_radio.pack(anchor="w", pady=2)
-
-    def create_security_settings_content(self, parent):
-        """Create security settings content"""
-        security_frame = ttk.Labelframe(parent, text="Security Settings", padding=15)
-        security_frame.pack(fill="x", pady=(0, 20))
-
-        # Security options
-        security_grid = ttk.Frame(security_frame)
-        security_grid.pack(fill="x")
-
-        # Session timeout
-        timeout_frame = ttk.Frame(security_grid)
-        timeout_frame.pack(fill="x", pady=2)
-
-        ttk.Label(timeout_frame, text="Session timeout:").pack(side="left")
-
-        timeout_combo = ttk.Combobox(timeout_frame, textvariable=self.session_timeout_var,
-                                     values=["15 minutes", "30 minutes", "1 hour", "2 hours"],
-                                     state="readonly", width=15)
-        timeout_combo.pack(side="right")
-
-        # Password requirements
-        password_frame = ttk.Frame(security_grid)
-        password_frame.pack(fill="x", pady=2)
-
-        ttk.Label(password_frame, text="Password complexity:").pack(side="left")
-
-        password_combo = ttk.Combobox(password_frame, textvariable=self.password_complexity_var,
-                                      values=["Low", "Medium", "High", "Very High"],
-                                      state="readonly", width=15)
-        password_combo.pack(side="right")
-
-        # Strong password requirement
-        strong_password_frame = ttk.Frame(security_grid)
-        strong_password_frame.pack(fill="x", pady=2)
-
-        ttk.Checkbutton(strong_password_frame, text="Require strong passwords",
-                        variable=self.require_strong_passwords).pack(anchor="w")
-
-        # Two-factor authentication
-        ttk.Checkbutton(security_grid, text="Enable two-factor authentication (coming soon)",
-                        variable=self.enable_2fa, state="disabled").pack(anchor="w", pady=2)
-
-    def create_backup_settings_content(self, parent):
-        """Create backup settings content"""
-        backup_frame = ttk.Labelframe(parent, text="Backup Settings", padding=15)
-        backup_frame.pack(fill="x", pady=(0, 20))
-
-        # Auto Backup Settings
-        auto_backup_section = ttk.Frame(backup_frame)
-        auto_backup_section.pack(fill="x", pady=(0, 15))
-
-        auto_backup_label = ttk.Label(auto_backup_section, text="Automatic Backup",
-                                      font=("TkDefaultFont", 11, "bold"))
-        auto_backup_label.pack(anchor="w", pady=(0, 10))
-
-        # Enable auto backup
-        auto_backup_check = ttk.Checkbutton(auto_backup_section, text="Enable automatic backups",
-                                            variable=self.backup_auto_enabled_var)
-        auto_backup_check.pack(anchor="w", pady=2)
-
-        # Backup frequency
-        freq_frame = ttk.Frame(auto_backup_section)
-        freq_frame.pack(fill="x", pady=2)
-
-        ttk.Label(freq_frame, text="Backup frequency:").pack(side="left")
-        freq_combo = ttk.Combobox(freq_frame, textvariable=self.backup_frequency_var,
-                                  values=["Hourly", "Daily", "Weekly", "Monthly"],
-                                  state="readonly", width=15)
-        freq_combo.pack(side="right")
-
-        # Backup retention
-        retention_frame = ttk.Frame(auto_backup_section)
-        retention_frame.pack(fill="x", pady=2)
-
-        ttk.Label(retention_frame, text="Keep backups for:").pack(side="left")
-        retention_combo = ttk.Combobox(retention_frame, textvariable=self.backup_retention_var,
-                                       values=["7 days", "30 days", "90 days", "1 year", "Forever"],
-                                       state="readonly", width=15)
-        retention_combo.pack(side="right")
-
-        # Backup location
-        location_frame = ttk.Frame(auto_backup_section)
-        location_frame.pack(fill="x", pady=2)
-
-        ttk.Label(location_frame, text="Backup location:").pack(anchor="w")
-        location_entry = ttk.Entry(location_frame, textvariable=self.backup_location_var)
-        location_entry.pack(fill="x", pady=(5, 0))
-
-        # Manual Backup
-        manual_backup_section = ttk.Frame(backup_frame)
-        manual_backup_section.pack(fill="x", pady=(0, 15))
-
-        manual_backup_label = ttk.Label(manual_backup_section, text="Manual Backup",
-                                        font=("TkDefaultFont", 11, "bold"))
-        manual_backup_label.pack(anchor="w", pady=(0, 10))
-
-        # Backup buttons
-        backup_buttons_frame = ttk.Frame(manual_backup_section)
-        backup_buttons_frame.pack(fill="x")
-
-        backup_now_btn = ttk.Button(backup_buttons_frame, text="Backup Now",
-                                    command=self.backup_now, bootstyle="success")
-        backup_now_btn.pack(side="left", padx=(0, 10))
-
-        restore_btn = ttk.Button(backup_buttons_frame, text="Restore from Backup",
-                                 command=self.restore_backup, bootstyle="info")
-        restore_btn.pack(side="left", padx=(0, 10))
-
-        cleanup_btn = ttk.Button(backup_buttons_frame, text="Clean Old Backups",
-                                 command=self.cleanup_old_backups, bootstyle="warning")
-        cleanup_btn.pack(side="left")
-
-    def create_database_settings_content(self, parent):
-        """Create database settings content"""
-        database_frame = ttk.Labelframe(parent, text="Database Settings", padding=15)
-        database_frame.pack(fill="x", pady=(0, 20))
-
-        # Database Maintenance
-        maintenance_section = ttk.Frame(database_frame)
-        maintenance_section.pack(fill="x", pady=(0, 15))
-
-        maintenance_label = ttk.Label(maintenance_section, text="Database Maintenance",
-                                      font=("TkDefaultFont", 11, "bold"))
-        maintenance_label.pack(anchor="w", pady=(0, 10))
-
-        # Auto-optimize
-        auto_optimize_check = ttk.Checkbutton(maintenance_section, text="Auto-optimize database weekly",
-                                              variable=self.auto_optimize_var)
-        auto_optimize_check.pack(anchor="w", pady=2)
-
-        # Auto-vacuum
-        auto_vacuum_check = ttk.Checkbutton(maintenance_section, text="Auto-vacuum database",
-                                            variable=self.auto_vacuum_var)
-        auto_vacuum_check.pack(anchor="w", pady=2)
-
-        # Database Actions
-        actions_section = ttk.Frame(database_frame)
-        actions_section.pack(fill="x", pady=(0, 15))
-
-        actions_label = ttk.Label(actions_section, text="Database Actions",
-                                  font=("TkDefaultFont", 11, "bold"))
-        actions_label.pack(anchor="w", pady=(0, 10))
-
-        # Database action buttons
-        db_buttons_frame = ttk.Frame(actions_section)
-        db_buttons_frame.pack(fill="x")
-
-        optimize_btn = ttk.Button(db_buttons_frame, text="Optimize Database",
-                                  command=self.optimize_database, bootstyle="info")
-        optimize_btn.pack(side="left", padx=(0, 10))
-
-        vacuum_btn = ttk.Button(db_buttons_frame, text="Vacuum Database",
-                                command=self.vacuum_database, bootstyle="info")
-        vacuum_btn.pack(side="left", padx=(0, 10))
-
-        repair_btn = ttk.Button(db_buttons_frame, text="Repair Database",
-                                command=self.repair_database, bootstyle="warning")
-        repair_btn.pack(side="left")
-
-        # Database Info
-        info_section = ttk.Frame(database_frame)
-        info_section.pack(fill="x", pady=(0, 15))
-
-        info_label = ttk.Label(info_section, text="Database Information",
-                               font=("TkDefaultFont", 11, "bold"))
-        info_label.pack(anchor="w", pady=(0, 10))
-
-        # Database size info
-        self.db_size_label = ttk.Label(info_section, text="Database size: Calculating...")
-        self.db_size_label.pack(anchor="w", pady=2)
-
-        # Last optimization info
-        self.last_optimize_label = ttk.Label(info_section, text="Last optimization: Never")
-        self.last_optimize_label.pack(anchor="w", pady=2)
-
-        # Update database info
-        self.update_database_info()
-
-    def create_performance_settings_content(self, parent):
-        """Create performance settings content"""
-        performance_frame = ttk.Labelframe(parent, text="Performance Settings", padding=15)
-        performance_frame.pack(fill="x", pady=(0, 20))
-
-        # Cache Settings
-        cache_section = ttk.Frame(performance_frame)
-        cache_section.pack(fill="x", pady=(0, 15))
-
-        cache_label = ttk.Label(cache_section, text="Cache Settings",
-                                font=("TkDefaultFont", 11, "bold"))
-        cache_label.pack(anchor="w", pady=(0, 10))
-
-        # Cache size
-        cache_size_frame = ttk.Frame(cache_section)
-        cache_size_frame.pack(fill="x", pady=2)
-
-        ttk.Label(cache_size_frame, text="Cache size:").pack(side="left")
-        cache_size_combo = ttk.Combobox(cache_size_frame, textvariable=self.cache_size_var,
-                                        values=["50 MB", "100 MB", "200 MB", "500 MB", "1 GB"],
-                                        state="readonly", width=15)
-        cache_size_combo.pack(side="right")
-
-        # Memory Settings
-        memory_section = ttk.Frame(performance_frame)
-        memory_section.pack(fill="x", pady=(0, 15))
-
-        memory_label = ttk.Label(memory_section, text="Memory Settings",
-                                 font=("TkDefaultFont", 11, "bold"))
-        memory_label.pack(anchor="w", pady=(0, 10))
-
-        # Memory usage limit
-        memory_limit_frame = ttk.Frame(memory_section)
-        memory_limit_frame.pack(fill="x", pady=2)
-
-        ttk.Label(memory_limit_frame, text="Memory usage limit:").pack(side="left")
-        memory_limit_combo = ttk.Combobox(memory_limit_frame, textvariable=self.memory_limit_var,
-                                          values=["256 MB", "512 MB", "1 GB", "2 GB", "4 GB"],
-                                          state="readonly", width=15)
-        memory_limit_combo.pack(side="right")
-
-        # Performance Options
-        options_section = ttk.Frame(performance_frame)
-        options_section.pack(fill="x", pady=(0, 15))
-
-        options_label = ttk.Label(options_section, text="Performance Options",
-                                  font=("TkDefaultFont", 11, "bold"))
-        options_label.pack(anchor="w", pady=(0, 10))
-
-        # Enable lazy loading
-        lazy_loading_check = ttk.Checkbutton(options_section, text="Enable lazy loading",
-                                             variable=self.lazy_loading_var)
-        lazy_loading_check.pack(anchor="w", pady=2)
-
-        # Enable compression
-        compression_check = ttk.Checkbutton(options_section, text="Enable data compression",
-                                            variable=self.compression_var)
-        compression_check.pack(anchor="w", pady=2)
-
-        # Parallel processing
-        parallel_check = ttk.Checkbutton(options_section, text="Enable parallel processing",
-                                         variable=self.parallel_processing_var)
-        parallel_check.pack(anchor="w", pady=2)
-
-    def create_cloud_settings_content(self, parent):
-        """Create cloud settings content"""
-        cloud_frame = ttk.Labelframe(parent, text="Cloud Integration Settings", padding=15)
-        cloud_frame.pack(fill="x", pady=(0, 20))
-
-        # Load current cloud settings
-        self.load_cloud_settings()
-
-        # Provider selection
-        provider_frame = ttk.Frame(cloud_frame)
-        provider_frame.pack(fill="x", pady=(0, 15))
-
-        ttk.Label(provider_frame, text="Default Cloud Provider:").pack(side="left")
-
-        provider_combo = ttk.Combobox(provider_frame, textvariable=self.cloud_provider_var,
-                                      values=["None", "Dropbox", "Google Drive", "OneDrive", "AWS S3"],
-                                      state="readonly", width=15)
-        provider_combo.pack(side="right")
-        provider_combo.bind('<<ComboboxSelected>>', self.on_provider_changed)
-
-        # Provider configuration sections
-        self.create_dropbox_config(cloud_frame)
-        self.create_google_drive_config(cloud_frame)
-        self.create_onedrive_config(cloud_frame)
-        self.create_aws_s3_config(cloud_frame)
-
-        # Connection test and save buttons
-        button_frame = ttk.Frame(cloud_frame)
-        button_frame.pack(fill="x", pady=(15, 0))
-
-        test_button = ttk.Button(button_frame, text="Test Connection",
-                                 command=self.test_cloud_connection)
-        test_button.pack(side="left", padx=(0, 10))
-
-        save_button = ttk.Button(button_frame, text="Save Settings",
-                                 command=self.save_cloud_settings)
-        save_button.pack(side="left")
-
-        # Status label
-        self.cloud_status_label = ttk.Label(button_frame, text="")
-        self.cloud_status_label.pack(side="right")
-
-        # Show/hide configuration sections based on current provider
-        self.update_cloud_config_visibility()
-
-    def create_dropbox_config(self, parent):
-        """Create Dropbox configuration section"""
-        self.dropbox_frame = ttk.Labelframe(parent, text="Dropbox Configuration", padding=10)
-        self.dropbox_frame.pack(fill="x", pady=(5, 0))
-
-        for label_text, var in [("App Key:", self.dropbox_key_var),
-                                ("App Secret:", self.dropbox_secret_var),
-                                ("Access Token:", self.dropbox_token_var)]:
-            row = ttk.Frame(self.dropbox_frame)
-            row.pack(fill="x", pady=2)
-            ttk.Label(row, text=label_text, width=15).pack(side="left")
-            ttk.Entry(row, textvariable=var, show="*", width=40).pack(side="right", expand=True, fill="x")
-
-    def create_google_drive_config(self, parent):
-        """Create Google Drive configuration section"""
-        self.google_frame = ttk.Labelframe(parent, text="Google Drive Configuration", padding=10)
-        self.google_frame.pack(fill="x", pady=(5, 0))
-
-        for label_text, var in [("Client ID:", self.google_client_id_var),
-                                ("Client Secret:", self.google_client_secret_var),
-                                ("Credentials File:", self.google_creds_var)]:
-            row = ttk.Frame(self.google_frame)
-            row.pack(fill="x", pady=2)
-            ttk.Label(row, text=label_text, width=15).pack(side="left")
-            ttk.Entry(row, textvariable=var, show="*" if "Secret" in label_text else "", width=40).pack(side="right", expand=True, fill="x")
-
-    def create_onedrive_config(self, parent):
-        """Create OneDrive configuration section"""
-        self.onedrive_frame = ttk.Labelframe(parent, text="OneDrive Configuration", padding=10)
-        self.onedrive_frame.pack(fill="x", pady=(5, 0))
-
-        for label_text, var in [("Client ID:", self.onedrive_client_id_var),
-                                ("Client Secret:", self.onedrive_client_secret_var)]:
-            row = ttk.Frame(self.onedrive_frame)
-            row.pack(fill="x", pady=2)
-            ttk.Label(row, text=label_text, width=15).pack(side="left")
-            ttk.Entry(row, textvariable=var, show="*" if "Secret" in label_text else "", width=40).pack(side="right", expand=True, fill="x")
-
-    def create_aws_s3_config(self, parent):
-        """Create AWS S3 configuration section"""
-        self.aws_frame = ttk.Labelframe(parent, text="AWS S3 Configuration", padding=10)
-        self.aws_frame.pack(fill="x", pady=(5, 0))
-
-        for label_text, var in [("Access Key:", self.aws_access_key_var),
-                                ("Secret Key:", self.aws_secret_key_var),
-                                ("Bucket Name:", self.aws_bucket_var),
-                                ("Region:", self.aws_region_var)]:
-            row = ttk.Frame(self.aws_frame)
-            row.pack(fill="x", pady=2)
-            ttk.Label(row, text=label_text, width=15).pack(side="left")
-            show_char = "*" if "Secret" in label_text else ""
-            ttk.Entry(row, textvariable=var, show=show_char, width=40).pack(side="right", expand=True, fill="x")
-
-    def on_provider_changed(self, event=None):
-        """Handle cloud provider selection change"""
-        self.update_cloud_config_visibility()
-
-    def update_cloud_config_visibility(self):
-        """Show/hide cloud config sections based on selected provider"""
-        provider = self.cloud_provider_var.get().lower()
-
-        frames = {
-            'dropbox': getattr(self, 'dropbox_frame', None),
-            'google drive': getattr(self, 'google_frame', None),
-            'onedrive': getattr(self, 'onedrive_frame', None),
-            'aws s3': getattr(self, 'aws_frame', None),
-        }
-
-        for key, frame in frames.items():
-            if frame and frame.winfo_exists():
-                if key == provider:
-                    frame.pack(fill="x", pady=(5, 0))
-                else:
-                    frame.pack_forget()
-
-    def save_cloud_settings(self):
-        """Save cloud settings to database"""
-        try:
-            self.save_all_settings()
-            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
-                self.cloud_status_label.config(text="Settings saved.", foreground="green")
-        except Exception as e:
-            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
-                self.cloud_status_label.config(text=f"Save failed: {e}", foreground="red")
-
-    def load_cloud_settings(self):
-        """Load cloud settings from database (delegates to load_saved_settings)"""
-        # Cloud settings are already loaded in load_saved_settings()
-        pass
-
-    def test_cloud_connection(self):
-        """Test cloud provider connection"""
-        provider = self.cloud_provider_var.get()
-        if not provider or provider.lower() == "none":
-            if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
-                self.cloud_status_label.config(text="No provider selected.", foreground="orange")
-            return
-
-        if hasattr(self, 'cloud_status_label') and self.cloud_status_label.winfo_exists():
-            self.cloud_status_label.config(text=f"Testing {provider} connection...", foreground="blue")
-            # In a real implementation, this would test the actual connection
-            self.cloud_status_label.after(
-                1000,
-                lambda: self.cloud_status_label.config(
-                    text=f"{provider} connection test: not yet implemented.", foreground="orange"
-                ) if self.cloud_status_label.winfo_exists() else None
-            )
-
-    def create_advanced_settings_content(self, parent):
-        """Create advanced settings content"""
-        advanced_frame = ttk.Labelframe(parent, text="Advanced Settings", padding=15)
-        advanced_frame.pack(fill="x", pady=(0, 20))
-
-        # Advanced options
-        advanced_grid = ttk.Frame(advanced_frame)
-        advanced_grid.pack(fill="x")
-
-        # Debug mode
-        ttk.Checkbutton(advanced_grid, text="Enable debug logging",
-                        variable=self.debug_mode).pack(anchor="w", pady=2)
-
-        # Performance monitoring
-        ttk.Checkbutton(advanced_grid, text="Enable performance monitoring",
-                        variable=self.performance_monitoring).pack(anchor="w", pady=2)
-
-        # Auto-updates
-        ttk.Checkbutton(advanced_grid, text="Automatically check for updates",
-                        variable=self.auto_updates).pack(anchor="w", pady=2)
-
-        # Deleted account recovery
-        ttk.Checkbutton(advanced_grid, text="Enable deleted account recovery (30 days)",
-                        variable=self.deleted_account_recovery).pack(anchor="w", pady=2)
-
-        # Show helpful tips
-        ttk.Checkbutton(advanced_grid, text="Show helpful tips",
-                        variable=self.show_tips).pack(anchor="w", pady=2)
-
     def reset_settings(self):
-        """Reset all settings to defaults — delegates to reset_to_defaults()"""
+        """Reset all settings to defaults -- delegates to reset_to_defaults()"""
         self.reset_to_defaults()
