@@ -1,6 +1,6 @@
 # Cashbook Application Update Log
 
-## March 30, 2026 - Version 4.1.0 - Critical Fixes, UI Overhaul & Dashboard Redesign
+## March 31, 2026 - Version 4.1.0 - Critical Fixes, UI Overhaul & Dashboard Redesign
 
 ### Critical Bug Fixes
 - **GST Report SQL fix** — qualified all ambiguous column references with view alias `v.` to prevent crashes on Windows EXE builds
@@ -48,6 +48,30 @@
 - **Consolidated features** — removed duplicate backup/export buttons, single Export (.cbx) action per company
 - **Settings spacing** — normalized padding across all settings tabs
 - **Client frame polish** — improved empty state and no-access state centering
+
+### Permission Enforcement
+- **CompanyFrame permission levels** — viewer gets all write buttons disabled, editor can't delete, owner has full access
+- **All write paths guarded** — add, edit, delete, inline edit, split, paste, delete-selected all check permission
+- **Context menus permission-aware** — write items grayed out for viewer/editor roles (both mouse and keyboard menus)
+- **User-friendly warnings** — "Read Only" and "Permission Denied" dialogs with guidance to contact admin
+- **Add user dialog** — fixed role values to "Admin"/"Client" (was lowercase "user"/"admin" causing save errors)
+
+### Client Dashboard
+- **Company cards redesigned** — grid layout with colored avatars, prominent balance, full-width buttons (no more cutoff)
+- **Company assignment table** — fixed column alignment, increased row height for readability
+
+### Settings Page
+- **Complete redesign** — replaced 8-tab notebook with single scrollable page
+- **4 sections** — Appearance, Application, Data & Backup, Advanced
+- **Removed duplicates** — same setting no longer appears in multiple places
+- **Backup actions removed from settings** — Backup Now, Restore, Clean belong in Data & Backup page
+- **DB maintenance kept** — Optimize, Vacuum, Repair buttons in settings
+
+### Dark Theme Fixes
+- **Login screen** — removed hardcoded white background that broke all dark themes globally
+- **Sidebar labels** — SidebarLabel.TLabel and SidebarValue.TLabel styles with theme-aware backgrounds
+- **Page header** — restored bordered frame, removed card background mismatch
+- **Stats visibility** — sidebar values now use bright foreground, labels use muted foreground
 
 ### Build & EXE Compatibility
 - **PyInstaller icon loading** — AdminIconManager now uses get_resource_path() for _MEIPASS support

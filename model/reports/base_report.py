@@ -135,6 +135,74 @@ class BaseReport(ABC):
     def format_gst_rate(self, gst_percentage: float) -> str:
         return format_gst_rate(gst_percentage)
 
+    def export_to_csv(self, file_path: str) -> bool:
+        """Export report results to CSV."""
+        if not self.results:
+            return False
+        try:
+            import csv
+            import logging
+            _log = logging.getLogger(__name__)
+
+            data = self.results
+            # Handle dict results (e.g., {'sections': [...], 'summary': {...}})
+            if isinstance(data, dict):
+                # Try to find a list of rows in common keys
+                for key in ('transactions', 'items', 'rows', 'data', 'sections'):
+                    if key in data and isinstance(data[key], list):
+                        data = data[key]
+                        break
+                else:
+                    # Flatten dict to single-row CSV
+                    with open(file_path, 'w', newline='', encoding='utf-8') as f:
+                        writer = csv.writer(f)
+                        writer.writerow(data.keys())
+                        writer.writerow(data.values())
+                    return True
+
+            if isinstance(data, list) and len(data) > 0:
+                if isinstance(data[0], dict):
+                    headers = list(data[0].keys())
+                    with open(file_path, 'w', newline='', encoding='utf-8') as f:
+                        writer = csv.DictWriter(f, fieldnames=headers)
+                        writer.writeheader()
+                        writer.writerows(data)
+                    return True
+            return False
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).exception("CSV export failed")
+            return False
+
+    def export_to_excel(self, file_path: str) -> bool:
+        """Export report results to Excel."""
+        if not self.results:
+            return False
+        try:
+            import pandas as pd
+
+            data = self.results
+            # Handle dict results
+            if isinstance(data, dict):
+                for key in ('transactions', 'items', 'rows', 'data', 'sections'):
+                    if key in data and isinstance(data[key], list):
+                        data = data[key]
+                        break
+                else:
+                    df = pd.DataFrame([data])
+                    df.to_excel(file_path, index=False)
+                    return True
+
+            if isinstance(data, list) and len(data) > 0:
+                df = pd.DataFrame(data)
+                df.to_excel(file_path, index=False)
+                return True
+            return False
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).exception("Excel export failed")
+            return False
+
 
 class StandardReport(BaseReport):
     """
