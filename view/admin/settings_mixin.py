@@ -63,37 +63,8 @@ class SettingsMixin:
             except Exception:
                 pass
 
-        # --- Scrollable canvas for the single-page layout ---
-        canvas = tk.Canvas(self.content_frame, highlightthickness=0)
-        scrollbar = ttk.Scrollbar(self.content_frame, orient="vertical", command=canvas.yview)
-        scroll_frame = ttk.Frame(canvas)
-
-        scroll_frame.bind(
-            "<Configure>",
-            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
-        )
-        canvas.create_window((0, 0), window=scroll_frame, anchor="nw")
-        canvas.configure(yscrollcommand=scrollbar.set)
-
-        # Mouse wheel scrolling
-        def _on_mousewheel(event):
-            try:
-                if canvas.winfo_exists():
-                    canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-            except Exception:
-                pass
-
-        canvas.bind_all("<MouseWheel>", _on_mousewheel)
-        canvas.bind_all("<Button-4>", lambda e: canvas.yview_scroll(-3, "units"))
-        canvas.bind_all("<Button-5>", lambda e: canvas.yview_scroll(3, "units"))
-
-        scrollbar.pack(side="right", fill="y")
-        canvas.pack(side="left", fill="both", expand=True, padx=(20, 0), pady=20)
-
-        # Make scroll_frame expand to canvas width
-        def _configure_canvas_width(event):
-            canvas.itemconfig(canvas.find_all()[0], width=event.width)
-        canvas.bind("<Configure>", _configure_canvas_width)
+        # Use content_frame directly — parent already provides scrolling
+        scroll_frame = self.content_frame
 
         # --- Build sections ---
         section_creators = [

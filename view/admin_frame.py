@@ -616,8 +616,8 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         content_container.grid_rowconfigure(1, weight=1)
         content_container.grid_columnconfigure(0, weight=1)
 
-        # Content header — no card styling, blends with content background
-        self.content_header = ttk.Frame(content_container, padding=(0, 10, 0, 5))
+        # Content header with card border
+        self.content_header = ttk.Frame(content_container, padding=20, relief="solid", borderwidth=1)
         self.content_header.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         self.content_header.grid_columnconfigure(0, weight=1)
 
