@@ -408,22 +408,20 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                         padding=(12, 8),
                         font=("TkDefaultFont", 9))
 
-        # Header label style
+        # Header label style — no explicit background, inherits from parent
         style.configure("Header.TLabel",
                         font=("TkDefaultFont", 16, "bold"),
-                        foreground=colors['text'],
-                        background=colors['surface'])
+                        foreground=colors['text'])
 
-        # Subtitle label style
+        # Subtitle label style — no explicit background, inherits from parent
         style.configure("Subtitle.TLabel",
                         font=("TkDefaultFont", 10),
-                        foreground=colors['text_muted'],
-                        background=colors['surface'])
+                        foreground=colors['text_muted'])
 
         # Ensure sidebar labels match sidebar background
         style.configure("SidebarLabel.TLabel",
                         background=colors['card'],
-                        foreground=colors['text'])
+                        foreground=colors['text_secondary'])
 
     def create_modern_sidebar(self, parent):
         """Create modern sidebar with professional navigation"""
@@ -442,7 +440,8 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         # App title with professional styling
         app_title = ttk.Label(brand_frame, text="Cashbook Admin",
                               font=("TkDefaultFont", 18, "bold"),
-                              bootstyle="success", style="SidebarLabel.TLabel")
+                              foreground="#27AE60",
+                              style="SidebarLabel.TLabel")
         app_title.pack()
 
         # User welcome with better styling
@@ -468,7 +467,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         # Navigation header
         nav_header = ttk.Label(nav_frame, text="NAVIGATION",
                                font=("TkDefaultFont", 9, "bold"),
-                               bootstyle="secondary", style="SidebarLabel.TLabel")
+                               style="SidebarLabel.TLabel")
         nav_header.pack(anchor="w", pady=(0, 15))
 
         # Main navigation sections with text-based icons (cross-platform)
@@ -523,7 +522,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
 
         stats_header = ttk.Label(stats_frame, text="SYSTEM STATUS",
                                  font=("TkDefaultFont", 9, "bold"),
-                                 bootstyle="secondary", style="SidebarLabel.TLabel")
+                                 style="SidebarLabel.TLabel")
         stats_header.pack(anchor="w", pady=(0, 10))
 
         # Stats with better formatting
@@ -534,7 +533,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         users_row = ttk.Frame(stats_container)
         users_row.pack(fill="x", pady=3)
         ttk.Label(users_row, text="Users", font=("TkDefaultFont", 9),
-                  bootstyle="secondary", style="SidebarLabel.TLabel").pack(side="left")
+                  style="SidebarLabel.TLabel").pack(side="left")
         self.stats_users = ttk.Label(users_row, text="...",
                                      font=("TkDefaultFont", 10, "bold"),
                                      style="SidebarLabel.TLabel")
@@ -544,7 +543,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         companies_row = ttk.Frame(stats_container)
         companies_row.pack(fill="x", pady=3)
         ttk.Label(companies_row, text="Companies", font=("TkDefaultFont", 9),
-                  bootstyle="secondary", style="SidebarLabel.TLabel").pack(side="left")
+                  style="SidebarLabel.TLabel").pack(side="left")
         self.stats_companies = ttk.Label(companies_row, text="...",
                                          font=("TkDefaultFont", 10, "bold"),
                                          style="SidebarLabel.TLabel")
@@ -554,7 +553,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         status_row = ttk.Frame(stats_container)
         status_row.pack(fill="x", pady=3)
         ttk.Label(status_row, text="Status", font=("TkDefaultFont", 9),
-                  bootstyle="secondary", style="SidebarLabel.TLabel").pack(side="left")
+                  style="SidebarLabel.TLabel").pack(side="left")
         import tkinter as _tk
         _sidebar_bg = self._get_theme_colors().get('card', '#ffffff')
         status_dot = _tk.Canvas(status_row, width=10, height=10, highlightthickness=0,
@@ -614,8 +613,8 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         content_container.grid_rowconfigure(1, weight=1)
         content_container.grid_columnconfigure(0, weight=1)
 
-        # Content header with professional styling
-        self.content_header = ttk.Frame(content_container, style="AdminCard.TFrame", padding=20)
+        # Content header — no card styling, blends with content background
+        self.content_header = ttk.Frame(content_container, padding=(0, 10, 0, 5))
         self.content_header.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         self.content_header.grid_columnconfigure(0, weight=1)
 
