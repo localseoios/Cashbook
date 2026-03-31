@@ -50,6 +50,8 @@ class BackupMixin:
         self.create_backup_actions()
         self.create_backup_history()
         self.create_restore_options()
+        self._create_backup_settings()
+        self._create_db_maintenance()
 
     def create_backup_status(self):
         """Create backup status section."""
@@ -563,6 +565,71 @@ class BackupMixin:
             messagebox.showinfo("Cleanup Complete",
                                 f"Deleted {deleted} old backup(s). Kept most recent.")
             self.load_backup_history()
+
+    def _create_backup_settings(self):
+        """Create backup configuration section."""
+        section = ttk.Labelframe(self.content_frame, text="Backup Settings", padding=15)
+        section.pack(fill="x", pady=(0, 20))
+
+        grid = ttk.Frame(section)
+        grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
+
+        ttk.Checkbutton(grid, text="Enable automatic backups",
+                         variable=self.backup_auto_enabled_var).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=4)
+
+        ttk.Label(grid, text="Backup Frequency:").grid(row=1, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(grid, textvariable=self.backup_frequency_var,
+                      values=["Hourly", "Daily", "Weekly", "Monthly"],
+                      state="readonly", width=20).grid(row=1, column=1, sticky="e", pady=6)
+
+        ttk.Label(grid, text="Keep Backups For:").grid(row=2, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Combobox(grid, textvariable=self.backup_retention_var,
+                      values=["7 days", "30 days", "90 days", "1 year", "Forever"],
+                      state="readonly", width=20).grid(row=2, column=1, sticky="e", pady=6)
+
+        ttk.Label(grid, text="Backup Location:").grid(row=3, column=0, sticky="w", pady=6, padx=(0, 20))
+        ttk.Entry(grid, textvariable=self.backup_location_var, width=30).grid(
+            row=3, column=1, sticky="ew", pady=6)
+
+    def _create_db_maintenance(self):
+        """Create database maintenance section."""
+        section = ttk.Labelframe(self.content_frame, text="Database Maintenance", padding=15)
+        section.pack(fill="x", pady=(0, 20))
+
+        grid = ttk.Frame(section)
+        grid.pack(fill="x")
+
+        ttk.Checkbutton(grid, text="Auto-optimize database weekly",
+                         variable=self.auto_optimize_var).pack(anchor="w", pady=3)
+        ttk.Checkbutton(grid, text="Auto-vacuum database",
+                         variable=self.auto_vacuum_var).pack(anchor="w", pady=3)
+
+        ttk.Separator(section).pack(fill="x", pady=8)
+
+        btn_frame = ttk.Frame(section)
+        btn_frame.pack(fill="x")
+
+        for text, cmd, style in [
+            ("Optimize", self.optimize_database, "info-outline"),
+            ("Vacuum", self.vacuum_database, "info-outline"),
+            ("Repair", self.repair_database, "warning-outline"),
+        ]:
+            ttk.Button(btn_frame, text=text, command=cmd, bootstyle=style).pack(
+                side="left", padx=(0, 8))
+
+        self.db_size_label = ttk.Label(section, text="Database size: Calculating...")
+        self.db_size_label.pack(anchor="w", pady=(8, 1))
+        self.last_optimize_label = ttk.Label(section, text="Last optimization: Never")
+        self.last_optimize_label.pack(anchor="w", pady=1)
+
+        self.update_database_info()
+
+    def get_actual_backup_history(self):
+        """Return backup history as (date, size, type, status) tuples for dialogs."""
+        scan = self._scan_backup_files()
+        return [(date, size, btype, status) for _path, date, size, btype, status in scan]
 
     def delete_old_backups(self):
         """Delete old backup files to free up space."""

@@ -70,7 +70,6 @@ class SettingsMixin:
         section_creators = [
             self._create_appearance_section,
             self._create_application_section,
-            self._create_data_backup_section,
             self._create_advanced_section,
         ]
         for creator in section_creators:
