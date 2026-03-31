@@ -418,10 +418,13 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                         font=("TkDefaultFont", 10),
                         foreground=colors['text_muted'])
 
-        # Ensure sidebar labels match sidebar background
+        # Sidebar label styles — match sidebar background
         style.configure("SidebarLabel.TLabel",
                         background=colors['card'],
                         foreground=colors['text_secondary'])
+        style.configure("SidebarValue.TLabel",
+                        background=colors['card'],
+                        foreground=colors['text'])
 
     def create_modern_sidebar(self, parent):
         """Create modern sidebar with professional navigation"""
@@ -536,7 +539,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                   style="SidebarLabel.TLabel").pack(side="left")
         self.stats_users = ttk.Label(users_row, text="...",
                                      font=("TkDefaultFont", 10, "bold"),
-                                     style="SidebarLabel.TLabel")
+                                     style="SidebarValue.TLabel")
         self.stats_users.pack(side="right")
 
         # Company count row
@@ -546,7 +549,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                   style="SidebarLabel.TLabel").pack(side="left")
         self.stats_companies = ttk.Label(companies_row, text="...",
                                          font=("TkDefaultFont", 10, "bold"),
-                                         style="SidebarLabel.TLabel")
+                                         style="SidebarValue.TLabel")
         self.stats_companies.pack(side="right")
 
         # Status row with green dot
@@ -563,7 +566,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         self.stats_status = ttk.Label(status_row, text="Online",
                                       font=("TkDefaultFont", 10, "bold"),
                                       foreground="#28a745",
-                                      style="SidebarLabel.TLabel")
+                                      style="SidebarValue.TLabel")
         self.stats_status.pack(side="right")
 
         # Footer actions with professional styling
