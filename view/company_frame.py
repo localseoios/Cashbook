@@ -34,10 +34,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     # Reverse: index to column name
     COL_NAME = {v: k for k, v in COL.items()}
 
-    def __init__(self, parent, company_name, transaction_manager, close_callback):
+    def __init__(self, parent, company_name, transaction_manager, close_callback,
+                 permission=None):
         super().__init__(parent)
         self.parent = parent
         self.company_name = company_name
+        self.permission = permission or "owner"  # Default full access for backwards compat
         self.transaction_manager = transaction_manager
         self.close_callback = close_callback
 
@@ -95,6 +97,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         self.create_widgets()
 
+        # Enforce permission restrictions for non-owner users
+        self._apply_permission_restrictions()
+
         # Setup auto-categorization service
         setup_auto_categorization(self.transaction_manager, self)
 
@@ -104,6 +109,47 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Setup responsive behavior for window resize
         self.bind("<Configure>", self.on_window_resize)
+
+    def _apply_permission_restrictions(self):
+        """Disable write operations based on user permission level.
+
+        owner  — full access (default)
+        editor — can add/edit transactions, cannot delete
+        viewer — read-only, all write buttons disabled
+        """
+        if self.permission == "owner":
+            return  # Full access
+
+        if self.permission == "viewer":
+            # Disable all write buttons
+            for attr in ('add_btn', 'edit_btn', 'delete_btn'):
+                btn = getattr(self, attr, None)
+                if btn:
+                    btn.configure(state="disabled")
+            # Show read-only indicator in title
+            self.title = f"Cashbook - {self.company_name} (View Only)"
+            logger.info(f"Permission: viewer — write operations disabled for {self.company_name}")
+
+        elif self.permission == "editor":
+            # Editor can add/edit but not delete
+            btn = getattr(self, 'delete_btn', None)
+            if btn:
+                btn.configure(state="disabled")
+            logger.info(f"Permission: editor — delete disabled for {self.company_name}")
+
+    def _check_write_permission(self, operation="modify"):
+        """Check if current permission allows the operation. Shows warning if not."""
+        if self.permission == "viewer":
+            messagebox.showwarning("Read Only",
+                                   "You have view-only access to this company.\n"
+                                   "Contact an admin to request edit permissions.")
+            return False
+        if self.permission == "editor" and operation == "delete":
+            messagebox.showwarning("Permission Denied",
+                                   "Your editor role does not allow deleting records.\n"
+                                   "Contact an admin for owner-level access.")
+            return False
+        return True
 
     def _safe_after(self, ms, callback, *args):
         """Schedule an after() callback and track it for safe cancellation."""
@@ -833,8 +879,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.after(100, self.check_toolbar_layout)
 
         # Transaction Management
-        self.create_toolbar_button(self.transaction_group, self.add_icon, "Add", self.add_transaction,
-                                   "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
+        self.add_btn, self.add_btn_frame = self.create_toolbar_button(
+            self.transaction_group, self.add_icon, "Add", self.add_transaction,
+            "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
         self.edit_btn, self.edit_btn_frame = self.create_toolbar_button(
             self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
             "Edit the selected transaction (Ctrl+U)")
@@ -2009,6 +2056,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def add_transaction(self):
         """Show improved dialog to add a new transaction"""
+        if not self._check_write_permission("add"):
+            return
         try:
             from view.improved_transaction_dialog import ImprovedTransactionDialog
 
@@ -3761,6 +3810,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def edit_transaction(self):
         """Show dialog to edit the selected transaction"""
+        if not self._check_write_permission("edit"):
+            return
         # Get selected item
         selected = self.tree.selection()
         if not selected:
@@ -4014,6 +4065,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def delete_transaction(self):
         """Delete the selected transaction"""
+        if not self._check_write_permission("delete"):
+            return
         # Get selected item
         selected = self.tree.selection()
         if not selected:

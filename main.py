@@ -679,8 +679,28 @@ class CashbookApp:
             # Remove existing company frame
             self.main_app.remove_screen(company_key)
 
+        # Determine user's permission level for this company
+        user_permission = None
+        if self.current_role == "Admin":
+            user_permission = "owner"  # Admin always has full access
+        elif self.current_user_id and hasattr(self.db, 'users_db'):
+            try:
+                from model.user import UserModel
+                from model.company_registry import CompanyRegistry
+                registry = CompanyRegistry(self.db.users_db)
+                company_data = registry.get_company_by_name(company_name)
+                if company_data:
+                    user_permission = UserModel.get_permission_level(
+                        self.db.users_db, self.current_user_id, company_data['id']
+                    )
+            except Exception as e:
+                logger.debug(f"Could not resolve permission for {company_name}: {e}")
+            if not user_permission:
+                user_permission = "viewer"  # Default to most restrictive
+
         # Create new company frame
-        company_frame = CompanyFrame(self.main_app, company_name, self.transaction_manager, self.close_company)
+        company_frame = CompanyFrame(self.main_app, company_name, self.transaction_manager,
+                                     self.close_company, permission=user_permission)
         self.main_app.add_screen(company_key, company_frame)
 
         # Show company frame
