@@ -313,89 +313,89 @@ class ClientFrame(ttk.Frame):
                   justify="center").pack()
 
     def create_company_cards(self, companies_data):
-        """Create modern cards for companies"""
-        # Calculate cards per row based on window width (responsive design)
-        cards_per_row = max(1, min(3, len(companies_data)))
+        """Create modern cards for companies using grid layout"""
+        import hashlib
 
-        current_row_frame = None
-        cards_in_current_row = 0
+        # Grid container
+        grid_frame = ttk.Frame(self.scrollable_frame)
+        grid_frame.pack(fill="x")
+
+        cards_per_row = 3
+        for i in range(cards_per_row):
+            grid_frame.grid_columnconfigure(i, weight=1, uniform="card")
 
         for i, company in enumerate(companies_data):
-            # Create new row frame if needed
-            if cards_in_current_row == 0:
-                current_row_frame = ttk.Frame(self.scrollable_frame)
-                current_row_frame.pack(fill="x", pady=(0, 15))
+            row = i // cards_per_row
+            col = i % cards_per_row
 
-            # Create company card with enhanced styling
-            card_frame = ttk.Labelframe(current_row_frame, text="", padding=20, relief="raised", borderwidth=2)
-            card_frame.pack(side="left", fill="both", expand=True, padx=(0, 15 if cards_in_current_row < cards_per_row - 1 else 0))
+            # Card frame with proper sizing
+            card_frame = ttk.Frame(grid_frame, padding=16, relief="solid", borderwidth=1)
+            card_frame.grid(row=row, column=col, padx=8, pady=8, sticky="nsew")
 
-            # Add hover effect simulation (color change on click)
-            self.add_card_interactions(card_frame, company)
+            # Company avatar + name header
+            header = ttk.Frame(card_frame)
+            header.pack(fill="x", pady=(0, 10))
 
-            # Company name header
-            name_label = ttk.Label(card_frame, text=company['name'],
-                                 font=("TkDefaultFont", 14, "bold"))
-            name_label.pack(anchor="w")
+            avatar_colors = ['#0078D4', '#27AE60', '#E74C3C', '#8E44AD', '#F39C12', '#1ABC9C']
+            name = company['name']
+            color = avatar_colors[int(hashlib.md5(name.encode()).hexdigest(), 16) % len(avatar_colors)]
+            initial = name[0].upper() if name else "C"
 
-            # Last accessed info with color coding
+            avatar = tk.Canvas(header, width=36, height=36, highlightthickness=0)
+            avatar.pack(side="left", padx=(0, 10))
+            avatar.create_oval(2, 2, 34, 34, fill=color, outline=color)
+            avatar.create_text(18, 18, text=initial, fill="white",
+                               font=("TkDefaultFont", 14, "bold"))
+
+            name_frame = ttk.Frame(header)
+            name_frame.pack(side="left", fill="x", expand=True)
+
+            ttk.Label(name_frame, text=name,
+                      font=("TkDefaultFont", 13, "bold")).pack(anchor="w")
+
             last_accessed = company['last_accessed']
             if last_accessed == 'Never':
-                access_color = "orange"
                 access_text = "New Company"
+                access_color = "#F39C12"
             else:
-                access_color = "green"
                 access_text = f"Last used: {last_accessed}"
+                access_color = "#27AE60"
 
-            access_label = ttk.Label(card_frame, text=access_text,
-                                   font=("TkDefaultFont", 9), foreground=access_color)
-            access_label.pack(anchor="w", pady=(5, 10))
+            ttk.Label(name_frame, text=access_text,
+                      font=("TkDefaultFont", 8), foreground=access_color).pack(anchor="w")
 
-            # Stats frame
-            stats_frame = ttk.Frame(card_frame)
-            stats_frame.pack(fill="x", pady=(0, 15))
+            # Separator
+            ttk.Separator(card_frame).pack(fill="x", pady=6)
 
-            # Balance with color coding
+            # Balance prominently
             balance = company['balance']
-            balance_color = "green" if balance >= 0 else "red"
-            balance_text = f"${balance:,.2f}"
+            balance_color = "#27AE60" if balance >= 0 else "#E74C3C"
+            ttk.Label(card_frame, text=f"${balance:,.2f}",
+                      font=("TkDefaultFont", 16, "bold"),
+                      foreground=balance_color).pack(anchor="w")
 
-            ttk.Label(stats_frame, text="Balance:", font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
-            ttk.Label(stats_frame, text=balance_text, font=("TkDefaultFont", 12, "bold"),
-                     foreground=balance_color).pack(anchor="w")
+            # Compact stats row
+            stats = ttk.Frame(card_frame)
+            stats.pack(fill="x", pady=(4, 10))
 
-            # Transaction count
-            ttk.Label(stats_frame, text=f"Transactions: {company['transaction_count']}",
-                     font=("TkDefaultFont", 9)).pack(anchor="w", pady=(5, 0))
+            ttk.Label(stats, text=f"{company['transaction_count']} transactions",
+                      font=("TkDefaultFont", 9), bootstyle="secondary").pack(side="left")
+            ttk.Label(stats, text=f"{company['currency']}",
+                      font=("TkDefaultFont", 9), bootstyle="secondary").pack(side="right")
 
-            # Currency
-            ttk.Label(stats_frame, text=f"Currency: {company['currency']}",
-                     font=("TkDefaultFont", 9)).pack(anchor="w")
+            # Action buttons — full width
+            btn_frame = ttk.Frame(card_frame)
+            btn_frame.pack(fill="x")
+            btn_frame.grid_columnconfigure(0, weight=3)
+            btn_frame.grid_columnconfigure(1, weight=1)
 
-            # Created date
-            ttk.Label(stats_frame, text=f"Created: {company['created_date']}",
-                     font=("TkDefaultFont", 9)).pack(anchor="w")
+            ttk.Button(btn_frame, text="Open Company",
+                       command=lambda n=name: self.open_company_by_name(n),
+                       bootstyle=PRIMARY).grid(row=0, column=0, sticky="ew", padx=(0, 4))
 
-            # Action buttons
-            button_frame = ttk.Frame(card_frame)
-            button_frame.pack(fill="x")
-
-            open_btn = ttk.Button(button_frame, text="Open",
-                                command=lambda name=company['name']: self.open_company_by_name(name),
-                                bootstyle=PRIMARY, width=12)
-            open_btn.pack(side="left")
-
-            # Quick stats button
-            stats_btn = ttk.Button(button_frame, text="Stats",
-                                 command=lambda name=company['name']: self.show_quick_stats(name),
-                                 bootstyle=INFO, width=3)
-            stats_btn.pack(side="right")
-
-            cards_in_current_row += 1
-
-            # Reset row if we've reached the limit
-            if cards_in_current_row >= cards_per_row:
-                cards_in_current_row = 0
+            ttk.Button(btn_frame, text="Stats",
+                       command=lambda n=name: self.show_quick_stats(n),
+                       bootstyle="info-outline").grid(row=0, column=1, sticky="ew")
 
     def add_card_interactions(self, card_frame, company):
         """Add interactive features to company cards"""
