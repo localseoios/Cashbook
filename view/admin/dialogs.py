@@ -1101,11 +1101,15 @@ class UserEditDialog:
             tree_frame.pack(fill="both", expand=True)
 
             self.assign_tree = ttk.Treeview(tree_frame, columns=("company", "permission"),
-                                             show="headings", height=4)
-            self.assign_tree.heading("company", text="Company")
-            self.assign_tree.heading("permission", text="Permission")
-            self.assign_tree.column("company", width=250)
-            self.assign_tree.column("permission", width=100)
+                                             show="headings", height=5)
+            self.assign_tree.heading("company", text="Company", anchor="w")
+            self.assign_tree.heading("permission", text="Permission", anchor="w")
+            self.assign_tree.column("company", width=280, anchor="w")
+            self.assign_tree.column("permission", width=120, anchor="w")
+            # Ensure rows are readable with proper row height
+            style = ttk.Style()
+            style.configure("Assign.Treeview", rowheight=28)
+            self.assign_tree.configure(style="Assign.Treeview")
             self.assign_tree.pack(side="left", fill="both", expand=True)
 
             assign_scroll = ttk.Scrollbar(tree_frame, orient="vertical",
