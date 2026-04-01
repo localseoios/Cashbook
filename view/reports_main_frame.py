@@ -14,6 +14,8 @@ from model.account import Account
 from utils.performance_logger import logger
 from utils.chart_performance_optimizer import get_chart_optimizer
 from utils.db_utils import get_db_connection
+import threading
+import sys
 import logging
 log = logging.getLogger(__name__)
 
@@ -221,8 +223,9 @@ class ReportsMainFrame(ttk.Frame):
         btn_frame = ttk.Frame(title_row)
         btn_frame.pack(side="right")
 
-        ttk.Button(btn_frame, text="Generate", command=self._generate_report,
-                   bootstyle="primary", width=10).pack(side="left", padx=(0, 8))
+        self.generate_btn = ttk.Button(btn_frame, text="Generate", command=self._generate_report,
+                   bootstyle="primary", width=10)
+        self.generate_btn.pack(side="left", padx=(0, 8))
 
         # Export dropdown with all options
         # Export dropdown - use regular Menu approach to avoid double arrow
@@ -353,7 +356,9 @@ class ReportsMainFrame(ttk.Frame):
 
         # Mousewheel scrolling
         self._pdf_canvas.bind("<MouseWheel>",
-                              lambda e: self._pdf_canvas.yview_scroll(-1 * (e.delta // 120), "units"))
+                              lambda e: self._pdf_canvas.yview_scroll(
+                                  int(-1 * e.delta) if sys.platform == 'darwin'
+                                  else int(-1 * (e.delta / 120)), "units"))
         self._pdf_canvas.bind("<Button-4>",
                               lambda e: self._pdf_canvas.yview_scroll(-3, "units"))
         self._pdf_canvas.bind("<Button-5>",
@@ -430,10 +435,6 @@ class ReportsMainFrame(ttk.Frame):
 
     def _on_report_selected(self, report_id: str):
         """Handle report selection"""
-        for rid, btn in self.report_buttons.items():
-            style = "primary" if rid == report_id else "light"
-            btn.configure(bootstyle=style)
-            btn._current_style = style
         self._load_report(report_id)
 
     def _load_report(self, report_id: str):
@@ -620,70 +621,87 @@ class ReportsMainFrame(ttk.Frame):
         self._generate_report()
 
     def _generate_report(self):
-        """Generate and display current report"""
+        """Generate and display current report in a background thread"""
         if not self.current_report_id:
             return
 
-        import time
-        report_start_time = time.time()
+        # Disable Generate button and show loading state
+        self.generate_btn.configure(text="Generating...", state="disabled")
 
-        try:
-            date_from, date_to = self._get_date_range()
-            self._current_date_from = date_from
-            self._current_date_to = date_to
+        # Capture parameters on the main thread before spawning background work
+        date_from, date_to = self._get_date_range()
+        self._current_date_from = date_from
+        self._current_date_to = date_to
+        account_id = self._selected_account_id
+        report_id = self.current_report_id
+        db_path = self.db_path
 
-            # Get selected account_id (None means all accounts)
-            account_id = self._selected_account_id
+        def _background_generate():
+            """Run heavy report generation off the main thread"""
+            import time
+            report_start_time = time.time()
+            try:
+                logger.import_logger.info(
+                    f"Generating report: {report_id} | "
+                    f"Date range: {date_from} to {date_to} | "
+                    f"Account: {account_id or 'All'}"
+                )
 
-            # Log report generation start
-            logger.import_logger.info(
-                f"Generating report: {self.current_report_id} | "
-                f"Date range: {date_from} to {date_to} | "
-                f"Account: {account_id or 'All'}"
-            )
+                report = create_report(
+                    report_id, db_path,
+                    date_from=date_from, date_to=date_to, account_id=account_id
+                )
 
-            self.current_report = create_report(
-                self.current_report_id, self.db_path,
-                date_from=date_from, date_to=date_to, account_id=account_id
-            )
+                results = report.generate()
+                if results and not report.results:
+                    report.results = results
 
-            results = self.current_report.generate()
-            # Ensure results are stored on the report object for export
-            if results and not self.current_report.results:
-                self.current_report.results = results
-            self._display_report(results)
+                report_duration = time.time() - report_start_time
+                logger.performance_logger.info(
+                    f"Report generated: {report_id} in {report_duration:.2f}s"
+                )
 
-            # Log successful completion
-            report_duration = time.time() - report_start_time
-            logger.performance_logger.info(
-                f"Report generated: {self.current_report_id} in {report_duration:.2f}s"
-            )
+                # Schedule UI update on the main thread
+                self.after(0, lambda: self._on_report_generated(report, results))
 
-        except Exception as e:
-            # Log error with full context
-            report_duration = time.time() - report_start_time
-            logger.log_error(
-                e,
-                context="generate_report",
-                report_id=self.current_report_id,
-                date_from=date_from if 'date_from' in locals() else 'unknown',
-                date_to=date_to if 'date_to' in locals() else 'unknown',
-                account_id=account_id if 'account_id' in locals() else 'unknown',
-                duration=report_duration
-            )
+            except Exception as e:
+                report_duration = time.time() - report_start_time
+                logger.log_error(
+                    e,
+                    context="generate_report",
+                    report_id=report_id,
+                    date_from=date_from,
+                    date_to=date_to,
+                    account_id=account_id,
+                    duration=report_duration
+                )
+                # Schedule error display on the main thread
+                self.after(0, lambda: self._on_report_error(e))
 
-            # Show error with log reference
-            self.report_text.configure(state="normal")
-            self.report_text.delete("1.0", "end")
+        thread = threading.Thread(target=_background_generate, daemon=True)
+        thread.start()
 
-            error_msg = f"Error generating report:\n\n{str(e)}"
-            if hasattr(self, 'chart_optimizer'):
-                log_file = self.chart_optimizer.db_path.replace('.db', '') + '/logs/errors.log'
-                error_msg += f"\n\nCheck log file for details:\n{log_file}"
+    def _on_report_generated(self, report, results):
+        """Handle successful report generation (called on main thread)"""
+        self.current_report = report
+        self._display_report(results)
+        self.generate_btn.configure(text="Generate", state="normal")
 
-            self.report_text.insert("1.0", error_msg)
-            self.report_text.configure(state="disabled")
-            self.info_label.configure(text=f"Error: {str(e)}", foreground=self.colors['danger'])
+    def _on_report_error(self, error):
+        """Handle report generation error (called on main thread)"""
+        self.generate_btn.configure(text="Generate", state="normal")
+
+        self.report_text.configure(state="normal")
+        self.report_text.delete("1.0", "end")
+
+        error_msg = f"Error generating report:\n\n{str(error)}"
+        if hasattr(self, 'chart_optimizer'):
+            log_file = self.chart_optimizer.db_path.replace('.db', '') + '/logs/errors.log'
+            error_msg += f"\n\nCheck log file for details:\n{log_file}"
+
+        self.report_text.insert("1.0", error_msg)
+        self.report_text.configure(state="disabled")
+        self.info_label.configure(text=f"Error: {str(error)}", foreground=self.colors['danger'])
 
     def _get_date_range(self):
         """Get date range based on preset"""
@@ -971,9 +989,7 @@ class ReportsMainFrame(ttk.Frame):
         No $ prefix, brackets for negatives."""
         if value is None:
             value = 0
-        if value < 0 and show_brackets:
-            return f"({abs(value):,.2f})"
-        return f"{value:,.2f}"
+        return self._format_currency(float(value), show_brackets)
 
     def _estimate_page_count(self, line_count):
         """Estimate page count based on line count (approx 50 lines per page)"""
@@ -1050,7 +1066,7 @@ class ReportsMainFrame(ttk.Frame):
         if income_items:
             for item in income_items:
                 cat = (item.get('category_name') or 'Uncategorized')[:30]
-                pct = f"{int(item.get('percentage', 0))}%" if item.get('percentage', 0) > 0 else ""
+                pct = f"{item.get('percentage', 0):.1f}%" if item.get('percentage', 0) > 0 else ""
                 net = self._fmt_amount(item.get('net_income', 0))
                 gst = self._fmt_amount(item.get('gst_amount', 0))
                 row = f"  {cat}\t{pct}\t{net}\t\t{gst}\n"
@@ -1071,7 +1087,7 @@ class ReportsMainFrame(ttk.Frame):
         if expense_items:
             for item in expense_items:
                 cat = (item.get('category_name') or 'Uncategorized')[:30]
-                pct = f"{int(item.get('percentage', 0))}%"
+                pct = f"{item.get('percentage', 0):.1f}%"
                 net = self._fmt_amount(item.get('net_expense', 0))
                 gst = item.get('gst_amount', 0)
                 gst_str = f"({gst:,.2f})" if gst > 0 else "0.00"
@@ -2175,7 +2191,8 @@ class ReportsMainFrame(ttk.Frame):
         """Format generic report"""
         self.info_label.configure(text="", foreground=self.colors['info'])
         self.report_text.insert("end", "Report Generated\n\n", "title")
-        self.report_text.insert("end", str(results), "data")
+        self.report_text.insert(tk.END, "Report preview not available for this report type.\n", "data")
+        self.report_text.insert(tk.END, "Please use the Export button to generate a PDF or CSV.\n", "data")
 
     def _generate_export_filename(self, format: str) -> str:
         """
@@ -2438,7 +2455,7 @@ class ReportsMainFrame(ttk.Frame):
         income_items = results.get('income', [])
         for item in income_items:
             cat = item.get('category_name') or 'Uncategorized'
-            pct = f"{int(item.get('percentage', 0))}%" if item.get('percentage', 0) > 0 else ""
+            pct = f"{item.get('percentage', 0):.1f}%" if item.get('percentage', 0) > 0 else ""
             net = f"{item.get('net_income', 0):,.2f}"
             gst = f"{item.get('gst_amount', 0):,.2f}"
             data.append([f"  {cat}", pct, net, '', gst])
@@ -2457,7 +2474,7 @@ class ReportsMainFrame(ttk.Frame):
         expense_items = results.get('expense', [])
         for item in expense_items:
             cat = item.get('category_name') or 'Uncategorized'
-            pct = f"{int(item.get('percentage', 0))}%"
+            pct = f"{item.get('percentage', 0):.1f}%"
             net = f"{item.get('net_expense', 0):,.2f}"
             gst = item.get('gst_amount', 0)
             gst_str = f"({gst:,.2f})" if gst > 0 else "0.00"
