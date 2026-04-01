@@ -11,6 +11,20 @@
 - **Error detection** — fixed fragile results error check that could mask partial failures
 - **Audit Trail typo** — fixed "Audit_Trial" to "Audit_Trail" in export filenames
 
+### Report Performance & UI
+- **Background thread generation** — reports generate in background thread, UI stays responsive with "Generating..." indicator
+- **Lazy PDF rendering** — only renders visible pages in PDF preview (with buffer and cache), reduces memory from O(all pages) to O(visible)
+- **macOS scroll wheel** — platform-aware delta handling for PDF preview scrolling
+- **Date validation feedback** — entry fields turn red on invalid date input, reset on valid
+- **Keyboard shortcuts** — Ctrl+G / F5 for Generate, Ctrl+E for Export
+- **Tab stop alignment** — set once per report instead of mid-insertion (fixes retroactive misalignment)
+- **GST total consistency** — uses authoritative results value instead of local recalculation
+- **Percentage precision** — P&L percentages show 1 decimal place (was truncated to int)
+- **Currency formatting** — consolidated duplicate `_fmt_amount` to delegate to `_format_currency`
+- **Generic report fallback** — shows user-friendly message instead of raw Python dict
+- **Date picker fallback** — reads configured format instead of hardcoding DD/MM/YYYY
+- **Excel export** — specific ImportError message when pandas not installed
+
 ### Permission Enforcement
 - **CompanyFrame permissions** — viewer gets all write buttons disabled, editor can't delete, owner has full access
 - **All write paths guarded** — add, edit, delete, inline edit, split, paste, delete-selected all check permission level
