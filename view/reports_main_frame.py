@@ -521,8 +521,15 @@ class ReportsMainFrame(ttk.Frame):
 
             # Parse current date
             try:
+                from model.application_settings import SettingsManager
+                fmt_map = {'DD/MM/YYYY': '%d/%m/%Y', 'MM/DD/YYYY': '%m/%d/%Y',
+                           'YYYY-MM-DD': '%Y-%m-%d', 'DD-MM-YYYY': '%d-%m-%Y'}
+                date_fmt = fmt_map.get(SettingsManager().get('date_format', 'DD/MM/YYYY'), '%d/%m/%Y')
+            except Exception:
+                date_fmt = '%d/%m/%Y'
+            try:
                 if current:
-                    initial_date = datetime.strptime(current, '%d/%m/%Y')
+                    initial_date = datetime.strptime(current, date_fmt)
                 else:
                     initial_date = datetime.now()
             except ValueError:
@@ -761,7 +768,7 @@ class ReportsMainFrame(ttk.Frame):
 
     def _display_report(self, results: dict):
         """Display formatted report — PDF preview if available, text fallback otherwise"""
-        if not results or (isinstance(results, dict) and 'error' in results and len(results) == 1):
+        if not results or (isinstance(results, dict) and 'error' in results):
             self._show_text_fallback()
             self.report_text.configure(state="normal")
             self.report_text.delete("1.0", "end")
@@ -2182,7 +2189,7 @@ class ReportsMainFrame(ttk.Frame):
             'profit_loss': 'Profit_Loss',
             'trial_balance': 'Trial_Balance',
             'detailed': 'Detailed_Report',
-            'audit_trail': 'Audit_Trial',
+            'audit_trail': 'Audit_Trail',
             'chart_of_accounts': 'Chart_of_Accounts',
             'cash_flow': 'Cash_Flow'
         }
@@ -2278,7 +2285,10 @@ class ReportsMainFrame(ttk.Frame):
         except Exception as e:
             log.exception("Export failed")
 
-            messagebox.showerror("Error", "Could not export. Please try again.")
+            error_msg = str(e)
+            if isinstance(e, PermissionError):
+                error_msg = "File may be open in another application. Close it and try again."
+            messagebox.showerror("Export Error", f"Could not export report:\n{error_msg}")
 
     def _create_numbered_canvas(self):
         """Create a canvas class that tracks total pages for 'Page X of Y' format"""
