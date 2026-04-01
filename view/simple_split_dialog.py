@@ -325,7 +325,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self._remaining_var = tk.StringVar(value="")
         self._remaining_label = ttk.Label(info_frame, textvariable=self._remaining_var,
                                            font=("TkDefaultFont", 9, "bold"))
-        self._remaining_label.pack(side="left")
         self._line_count_var = tk.StringVar(value="0 lines")
         ttk.Label(info_frame, textvariable=self._line_count_var,
                   font=("TkDefaultFont", 9), foreground="#666666").pack(side="left", padx=(8, 0))
@@ -334,7 +333,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         btn_frame.pack(side="right")
 
         self._inline_add_btn = ttk.Button(btn_frame, text="+ Add Line  ⏎", command=self._inline_submit,
-                                           bootstyle="success", width=14)
+                                           bootstyle="success", width=22)
         self._inline_add_btn.pack(side="left", padx=(0, 5))
 
         self._inline_cancel_edit_btn = ttk.Button(btn_frame, text="Cancel Edit",
