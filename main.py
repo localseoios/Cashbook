@@ -270,6 +270,19 @@ class CashbookApp:
         # Show admin dashboard
         self.main_app.show_screen("admin_dashboard")
 
+        # Maximize window for dashboard
+        try:
+            root = self.root
+            import sys
+            if sys.platform == 'darwin':
+                root.state('zoomed')
+            elif sys.platform == 'win32':
+                root.state('zoomed')
+            else:
+                root.attributes('-zoomed', True)
+        except Exception:
+            pass
+
     def show_client_dashboard(self):
         # Create client dashboard if it doesn't exist
         if "client_dashboard" not in self.main_app.screens:
@@ -289,6 +302,19 @@ class CashbookApp:
 
         # Show client dashboard
         self.main_app.show_screen("client_dashboard")
+
+        # Maximize window for dashboard
+        try:
+            root = self.root
+            import sys
+            if sys.platform == 'darwin':
+                root.state('zoomed')
+            elif sys.platform == 'win32':
+                root.state('zoomed')
+            else:
+                root.attributes('-zoomed', True)
+        except Exception:
+            pass
 
     def create_company(self):
         # Show a dialog to create a new company
