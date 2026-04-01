@@ -5,7 +5,11 @@
 ### Accounting & Reports
 - **P&L Equity fix** — Drawings and other Equity/Asset/Liability categories no longer appear in Profit & Loss report (BALANCE_SHEET_FILTER added to income/expense queries)
 - **GST PDF rewrite** — matches NZ IR372 reference format: summary page with company info, registration, color-coded result banner, boxes 5-15; transaction pages grouped by GST rate (15% Income, 15% Expenses, No GST) with Date, Account, Reference, Details, Gross, Net, Total GST columns
-- **Report export fix** — added export_to_csv and export_to_excel to BaseReport for all new-framework reports
+- **CSV/Excel export fix** — P&L income/expense data now exports correctly; expanded key search handles all report structures; fallback for unknown formats
+- **Export error messages** — shows actual error (e.g., "file open in another app") instead of generic message
+- **Date picker** — reads format from admin settings instead of hardcoding DD/MM/YYYY
+- **Error detection** — fixed fragile results error check that could mask partial failures
+- **Audit Trail typo** — fixed "Audit_Trial" to "Audit_Trail" in export filenames
 
 ### Permission Enforcement
 - **CompanyFrame permissions** — viewer gets all write buttons disabled, editor can't delete, owner has full access
