@@ -1,5 +1,39 @@
 # Cashbook Application Update Log
 
+## March 31, 2026 - Version 4.1.1 - Accounting Fixes, GST PDF & Permissions
+
+### Accounting & Reports
+- **P&L Equity fix** — Drawings and other Equity/Asset/Liability categories no longer appear in Profit & Loss report (BALANCE_SHEET_FILTER added to income/expense queries)
+- **GST PDF rewrite** — matches NZ IR372 reference format: summary page with company info, registration, color-coded result banner, boxes 5-15; transaction pages grouped by GST rate (15% Income, 15% Expenses, No GST) with Date, Account, Reference, Details, Gross, Net, Total GST columns
+- **Report export fix** — added export_to_csv and export_to_excel to BaseReport for all new-framework reports
+
+### Permission Enforcement
+- **CompanyFrame permissions** — viewer gets all write buttons disabled, editor can't delete, owner has full access
+- **All write paths guarded** — add, edit, delete, inline edit, split, paste, delete-selected all check permission level
+- **Context menus** — write items grayed out for viewer/editor roles (both mouse and keyboard menus)
+- **User-friendly warnings** — "Read Only" and "Permission Denied" dialogs with guidance to contact admin
+
+### Client Dashboard
+- **Company cards redesigned** — grid layout with colored avatars, prominent balance, full-width buttons
+- **Company assignment table** — fixed column alignment and row height for readability
+- **Add user dialog** — fixed role values to Admin/Client (was lowercase causing save errors)
+
+### Settings Page
+- **Redesigned** — 8-tab notebook replaced with single scrollable page (Appearance, Application, Data & Backup, Advanced)
+- **Backup actions** — moved Backup Now/Restore/Clean to Data & Backup page, kept only DB maintenance in settings
+
+### Dark Theme Fixes
+- **Login screen** — removed hardcoded white background that broke all dark themes globally
+- **Sidebar labels** — SidebarLabel/SidebarValue styles with theme-aware backgrounds
+- **Page header** — restored bordered frame, removed card background mismatch
+
+### UX Improvements
+- **Fullscreen after login** — window maximizes automatically when dashboard loads
+- **Split dialog** — removed confusing "Remaining" balance display, widened Add Line button
+- **Backup guard** — prevented crash when backup_tree accessed before section built
+
+---
+
 ## March 31, 2026 - Version 4.1.0 - Critical Fixes, UI Overhaul & Dashboard Redesign
 
 ### Critical Bug Fixes
