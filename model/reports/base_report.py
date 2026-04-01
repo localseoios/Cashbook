@@ -316,6 +316,10 @@ class IncomeExpenseReport(StandardReport):
     TRANSFER_FILTER = (" AND v.description NOT LIKE 'Transfer (to %'"
                        " AND v.description NOT LIKE 'Transfer (from %'")
 
+    # Exclude balance sheet category types from P&L reports
+    BALANCE_SHEET_FILTER = (" AND COALESCE(c.type, '') NOT IN"
+                            " ('Equity', 'Asset', 'Liability')")
+
     def query_income_by_category(self) -> List[Dict]:
         """Query income transactions grouped by category"""
         query = """
@@ -330,7 +334,7 @@ class IncomeExpenseReport(StandardReport):
             LEFT JOIN categories c ON v.category_id = c.id
             WHERE v.type = 'income'
               AND v.date >= ? AND v.date <= ?
-        """ + self.TRANSFER_FILTER
+        """ + self.TRANSFER_FILTER + self.BALANCE_SHEET_FILTER
         params = [self.date_from, self.date_to]
 
         if self.account_id is not None:
@@ -355,7 +359,7 @@ class IncomeExpenseReport(StandardReport):
             LEFT JOIN categories c ON v.category_id = c.id
             WHERE v.type = 'expense'
               AND v.date >= ? AND v.date <= ?
-        """ + self.TRANSFER_FILTER
+        """ + self.TRANSFER_FILTER + self.BALANCE_SHEET_FILTER
         params = [self.date_from, self.date_to]
 
         if self.account_id is not None:
