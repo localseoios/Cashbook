@@ -349,8 +349,12 @@ class ReportsMainFrame(ttk.Frame):
         self._pdf_canvas = tk.Canvas(self._pdf_frame, bg="#e0e0e0", highlightthickness=0)
         self._pdf_canvas.grid(row=0, column=0, sticky="nsew")
 
+        def _on_pdf_scroll(*args):
+            self._pdf_canvas.yview(*args)
+            self.after(10, self._render_visible_pdf_pages)
+
         pdf_v_scroll = ttk.Scrollbar(self._pdf_frame, orient="vertical",
-                                      command=self._pdf_canvas.yview)
+                                      command=_on_pdf_scroll)
         pdf_v_scroll.grid(row=0, column=1, sticky="ns")
         self._pdf_canvas.configure(yscrollcommand=pdf_v_scroll.set)
 
@@ -366,6 +370,11 @@ class ReportsMainFrame(ttk.Frame):
 
         # Track page images to prevent garbage collection
         self._pdf_page_images = []
+        self._pdf_page_cache = {}  # Lazy rendering cache: page_num -> PhotoImage
+        self._pdf_doc_ref = None   # fitz document reference for lazy rendering
+        self._pdf_page_positions = []  # (y_start, height) for each page
+        self._pdf_render_zoom = 1.5
+        self._pdf_canvas_width = 700
         self._pdf_available = False
         try:
             import fitz  # PyMuPDF
@@ -485,19 +494,29 @@ class ReportsMainFrame(ttk.Frame):
         from_str = self.date_from_var.get().strip()
         to_str = self.date_to_var.get().strip()
 
+        _display_fmt = SettingsManager().get_date_format()
+        from_valid = True
+        to_valid = True
+
         try:
-            # Parse date using admin-configured display format
-            _display_fmt = SettingsManager().get_date_format()
             if from_str:
                 self._custom_date_from = datetime.strptime(from_str, _display_fmt).strftime('%Y-%m-%d')
+        except ValueError:
+            from_valid = False
+
+        try:
             if to_str:
                 self._custom_date_to = datetime.strptime(to_str, _display_fmt).strftime('%Y-%m-%d')
+        except ValueError:
+            to_valid = False
 
+        # Visual feedback on entries
+        self.date_from_entry.configure(bootstyle="danger" if not from_valid else "default")
+        self.date_to_entry.configure(bootstyle="danger" if not to_valid else "default")
+
+        if from_valid and to_valid:
             self._update_date_range_label()
             self._generate_report()
-        except ValueError:
-            # Invalid date format - show error
-            pass
 
     def _update_date_range_label(self):
         """Update the date range indicator label"""
@@ -901,10 +920,22 @@ class ReportsMainFrame(ttk.Frame):
         NumberedCanvas = self._create_numbered_canvas()
         doc.build(elements, canvasmaker=NumberedCanvas)
 
-        # Render PDF pages to images
+        # Render PDF pages lazily - only render visible pages on scroll
         pdf_buffer.seek(0)
-        pdf_doc = fitz.open(stream=pdf_buffer.read(), filetype="pdf")
+        pdf_bytes = pdf_buffer.read()
+        pdf_buffer.close()
+        del elements  # Release reportlab objects
 
+        # Close previous document if any
+        if self._pdf_doc_ref:
+            try:
+                self._pdf_doc_ref.close()
+            except Exception:
+                pass
+
+        pdf_doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        self._pdf_doc_ref = pdf_doc
+        self._pdf_page_cache.clear()
         self._pdf_page_images.clear()
         self._pdf_canvas.delete("all")
 
@@ -912,63 +943,137 @@ class ReportsMainFrame(ttk.Frame):
         canvas_width = self._pdf_canvas.winfo_width()
         if canvas_width < 100:
             canvas_width = 700  # Default before layout
+        self._pdf_canvas_width = canvas_width
+        self._pdf_render_zoom = 1.5
 
-        # Render at 1.5x for crisp display
-        zoom = 1.5
-        mat = fitz.Matrix(zoom, zoom)
-
+        # Pre-calculate page positions without rendering pixels
         y_offset = 10  # Top padding
-        page_gap = 15  # Gap between pages
+        page_gap = 15
+        self._pdf_page_positions = []
+        mat = fitz.Matrix(self._pdf_render_zoom, self._pdf_render_zoom)
+        target_width = max(canvas_width - 40, 400)
 
         for page_num in range(len(pdf_doc)):
             page = pdf_doc[page_num]
-            pix = page.get_pixmap(matrix=mat)
+            # Get page dimensions at zoom without full pixel render
+            rect = page.rect
+            w = rect.width * self._pdf_render_zoom
+            h = rect.height * self._pdf_render_zoom
+            # Account for fit-to-width scaling
+            if w > target_width:
+                ratio = target_width / w
+                h = int(h * ratio)
+                w = target_width
+            else:
+                w = int(w)
+                h = int(h)
 
-            # Convert to PIL Image then to PhotoImage
+            self._pdf_page_positions.append((y_offset, w, h))
+
+            # Draw placeholder shadow and background
+            x_center = max(canvas_width // 2, w // 2 + 20)
+            self._pdf_canvas.create_rectangle(
+                x_center - w // 2 + 3, y_offset + 3,
+                x_center + w // 2 + 3, y_offset + h + 3,
+                fill="#cccccc", outline="", tags=f"shadow_{page_num}"
+            )
+            self._pdf_canvas.create_rectangle(
+                x_center - w // 2, y_offset,
+                x_center + w // 2, y_offset + h,
+                fill="white", outline="#999999", tags=f"bg_{page_num}"
+            )
+
+            y_offset += h + page_gap
+
+        # Set scroll region
+        self._pdf_canvas.configure(scrollregion=(0, 0, canvas_width, y_offset + 20))
+
+        # Bind scroll events for lazy rendering
+        self._pdf_canvas.bind("<Configure>", lambda e: self._render_visible_pdf_pages())
+        # Override mousewheel to also trigger lazy render
+        self._pdf_canvas.bind("<MouseWheel>",
+                              lambda e: (self._pdf_canvas.yview_scroll(
+                                  int(-1 * e.delta) if sys.platform == 'darwin'
+                                  else int(-1 * (e.delta / 120)), "units"),
+                                  self.after(10, self._render_visible_pdf_pages)))
+        self._pdf_canvas.bind("<Button-4>",
+                              lambda e: (self._pdf_canvas.yview_scroll(-3, "units"),
+                                         self.after(10, self._render_visible_pdf_pages)))
+        self._pdf_canvas.bind("<Button-5>",
+                              lambda e: (self._pdf_canvas.yview_scroll(3, "units"),
+                                         self.after(10, self._render_visible_pdf_pages)))
+
+        # Render initially visible pages
+        self.after(50, self._render_visible_pdf_pages)
+
+        # Show PDF frame
+        self._show_pdf_preview()
+        return True
+
+    def _render_visible_pdf_pages(self):
+        """Lazily render only the PDF pages currently visible in the canvas viewport."""
+        if not self._pdf_doc_ref or not self._pdf_page_positions:
+            return
+
+        try:
+            import fitz
+            from PIL import Image, ImageTk
+        except ImportError:
+            return
+
+        # Determine visible Y range from scroll position
+        canvas_height = self._pdf_canvas.winfo_height()
+        if canvas_height < 10:
+            canvas_height = 600
+        scroll_region = self._pdf_canvas.cget("scrollregion")
+        if not scroll_region:
+            return
+        sr_parts = scroll_region.split()
+        total_height = float(sr_parts[3]) if len(sr_parts) >= 4 else 1
+
+        yview = self._pdf_canvas.yview()
+        visible_top = yview[0] * total_height
+        visible_bottom = yview[1] * total_height
+
+        # Add a buffer of one page height above/below for smoother scrolling
+        buffer = canvas_height * 0.5
+        render_top = visible_top - buffer
+        render_bottom = visible_bottom + buffer
+
+        canvas_width = self._pdf_canvas_width
+        target_width = max(canvas_width - 40, 400)
+        mat = fitz.Matrix(self._pdf_render_zoom, self._pdf_render_zoom)
+
+        for page_num, (y_start, w, h) in enumerate(self._pdf_page_positions):
+            page_bottom = y_start + h
+
+            # Check if page is in the visible+buffer range
+            if page_bottom < render_top or y_start > render_bottom:
+                continue
+
+            # Skip already rendered pages
+            if page_num in self._pdf_page_cache:
+                continue
+
+            # Render this page
+            page = self._pdf_doc_ref[page_num]
+            pix = page.get_pixmap(matrix=mat)
             img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
 
-            # Scale to fit canvas width with padding
-            target_width = max(canvas_width - 40, 400)
+            # Scale to fit canvas width
             if img.width > target_width:
                 ratio = target_width / img.width
                 new_height = int(img.height * ratio)
                 img = img.resize((target_width, new_height), Image.LANCZOS)
 
             photo = ImageTk.PhotoImage(img)
-            self._pdf_page_images.append(photo)
+            self._pdf_page_images.append(photo)  # Prevent GC
+            self._pdf_page_cache[page_num] = photo
 
-            # Center the image on canvas
-            x_center = max(canvas_width // 2, img.width // 2 + 20)
-
-            # Draw page shadow (subtle drop shadow effect)
-            self._pdf_canvas.create_rectangle(
-                x_center - img.width // 2 + 3, y_offset + 3,
-                x_center + img.width // 2 + 3, y_offset + img.height + 3,
-                fill="#cccccc", outline=""
-            )
-
-            # Draw white page background
-            self._pdf_canvas.create_rectangle(
-                x_center - img.width // 2, y_offset,
-                x_center + img.width // 2, y_offset + img.height,
-                fill="white", outline="#999999"
-            )
-
-            # Place page image
-            self._pdf_canvas.create_image(x_center, y_offset, anchor="n", image=photo)
-
-            y_offset += img.height + page_gap
-
-        pdf_doc.close()
-        pdf_buffer.close()
-        del elements  # Release reportlab objects
-
-        # Set scroll region
-        self._pdf_canvas.configure(scrollregion=(0, 0, canvas_width, y_offset + 20))
-
-        # Show PDF frame
-        self._show_pdf_preview()
-        return True
+            # Place page image on canvas
+            x_center = max(canvas_width // 2, w // 2 + 20)
+            self._pdf_canvas.create_image(x_center, y_start, anchor="n", image=photo,
+                                          tags=f"page_{page_num}")
 
     def _format_date(self, date_str: str) -> str:
         """Format date from YYYY-MM-DD to admin-configured display format"""
