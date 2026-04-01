@@ -24,6 +24,7 @@
 - **Generic report fallback** — shows user-friendly message instead of raw Python dict
 - **Date picker fallback** — reads configured format instead of hardcoding DD/MM/YYYY
 - **Excel export** — specific ImportError message when pandas not installed
+- **Reports UI/UX** — starts with GST Return (first sidebar item) instead of hardcoded P&L; theme-aware colors for dark mode; report descriptions under sidebar buttons; emoji calendar buttons replaced with text; hardcoded foreground colors removed from headers
 
 ### Permission Enforcement
 - **CompanyFrame permissions** — viewer gets all write buttons disabled, editor can't delete, owner has full access
