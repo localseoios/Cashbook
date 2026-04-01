@@ -239,6 +239,16 @@ class ReportsMainFrame(ttk.Frame):
         export_menu.add_command(label="Export to Excel", command=lambda: self._export_report('excel'))
         export_menu.add_command(label="Export to CSV", command=lambda: self._export_report('csv'))
 
+        # Keyboard shortcuts for Generate/Export (bound to top-level, cleaned up on destroy)
+        self._kb_bindings = []
+        top = self.winfo_toplevel()
+        for seq, cmd in [("<Control-g>", lambda e: self._generate_report()),
+                         ("<F5>", lambda e: self._generate_report()),
+                         ("<Control-e>", lambda e: self._export_report('pdf'))]:
+            bid = top.bind(seq, cmd, add="+")
+            self._kb_bindings.append((seq, bid))
+        self.bind("<Destroy>", self._on_destroy_unbind, add="+")
+
         # Controls row (period, account) - better visual grouping
         controls_frame = ttk.Frame(params_frame)
         controls_frame.pack(fill="x", pady=(12, 0))
@@ -575,8 +585,12 @@ class ReportsMainFrame(ttk.Frame):
 
         except ImportError:
             # Fallback: simple entry-based date selection
+            try:
+                display_fmt = SettingsManager().get('date_format', 'DD/MM/YYYY')
+            except Exception:
+                display_fmt = 'DD/MM/YYYY'
             messagebox.showinfo("Date Picker",
-                                "Enter date in DD/MM/YYYY format\n(e.g., 01/04/2024)")
+                                f"Enter date in {display_fmt} format\n(e.g., 01/04/2024)")
 
     def _detect_transaction_date_range(self):
         """Detect the date range of transactions in the database"""
@@ -638,6 +652,17 @@ class ReportsMainFrame(ttk.Frame):
         selected = self.account_var.get()
         self._selected_account_id = self._account_map.get(selected)
         self._generate_report()
+
+    def _on_destroy_unbind(self, event=None):
+        """Remove keyboard bindings when frame is destroyed"""
+        if event and event.widget is not self:
+            return
+        try:
+            top = self.winfo_toplevel()
+            for seq, bid in getattr(self, '_kb_bindings', []):
+                top.unbind(seq, bid)
+        except Exception:
+            pass
 
     def _generate_report(self):
         """Generate and display current report in a background thread"""
@@ -1211,7 +1236,7 @@ class ReportsMainFrame(ttk.Frame):
 
         grand_income = results.get('grand_total_income', income_total)
         grand_expense = results.get('grand_total_expense', expense_total)
-        grand_gst = income_gst - expense_gst
+        grand_gst = results.get('grand_total_gst', income_gst - expense_gst)
 
         row = f"Grand Total:\t\t{self._fmt_amount(grand_income)}\t{self._fmt_amount(grand_expense)}\t{self._fmt_amount(grand_gst)}\n"
         self.report_text.insert("end", row, "grand_total")
@@ -1246,8 +1271,8 @@ class ReportsMainFrame(ttk.Frame):
             foreground=self.colors['info']
         )
 
-        # Configure tabs for GST report - matching PDF layout
-        self.report_text.configure(tabs=('50', '380', '420', '500'))
+        # Configure tabs once for GST report (unified for summary + detail pages)
+        self.report_text.configure(tabs=('80', '220', '360', '420', '490', '560', '640'))
 
         # === PAGE 1 HEADER - Match IR372 format ===
         self.report_text.insert("end", "GST Return\n", "title")
@@ -1449,9 +1474,6 @@ class ReportsMainFrame(ttk.Frame):
             "end", f"\t\t\tTo :\t{date_to}\n", "header"
         )
         self.report_text.insert("end", "\n")
-
-        # Configure tabs for detailed table
-        self.report_text.configure(tabs=('80', '220', '360', '420', '490', '560', '640'))
 
         # Column headers for detailed report
         self.report_text.insert("end", "-" * 85 + "\n", "separator")
@@ -1773,9 +1795,6 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "=" * 75 + "\n", "separator")
         self.report_text.insert("end", "SUMMARY\n", "section")
         self.report_text.insert("end", "-" * 75 + "\n", "separator")
-
-        # Reset tabs for summary
-        self.report_text.configure(tabs=('300', '450'))
 
         total_income = grand_totals.get('total_income', 0)
         total_expense = grand_totals.get('total_expense', 0)
@@ -2597,7 +2616,7 @@ class ReportsMainFrame(ttk.Frame):
         # Grand Total
         grand_income = results.get('grand_total_income', income_total)
         grand_expense = results.get('grand_total_expense', expense_total)
-        grand_gst = income_gst - expense_gst
+        grand_gst = results.get('grand_total_gst', income_gst - expense_gst)
         data.append(['Grand Total:', '', f"{grand_income:,.2f}", f"{grand_expense:,.2f}", f"{grand_gst:,.2f}"])
 
         # Blank row
