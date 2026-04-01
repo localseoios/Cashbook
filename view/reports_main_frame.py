@@ -44,22 +44,31 @@ class ReportsMainFrame(ttk.Frame):
         self.chart_optimizer = get_chart_optimizer(self.db_path)
         self.chart_optimizer.ensure_chart_indexes()
 
-        # Colors matching system theme
+        # Theme-aware colors
+        try:
+            from utils.theme_manager import get_theme_colors, is_dark_theme
+            _tc = get_theme_colors()
+            _dark = is_dark_theme()
+        except Exception:
+            _tc = {}
+            _dark = False
+
         self.colors = {
             'primary': '#0d6efd',
             'success': '#198754',
             'info': '#0dcaf0',
             'warning': '#ffc107',
             'danger': '#8b0000',
-            'dark': '#212529',
-            'secondary': '#6c757d',
-            'light': '#f8f9fa',
-            'white': '#ffffff',
-            'text': '#2c3e50',
-            'text_muted': '#6c757d',
-            'border': '#dee2e6',
-            'note_bg': '#fff3cd',
-            'note_border': '#ffc107'
+            'dark': _tc.get('text', '#212529'),
+            'secondary': _tc.get('text_secondary', '#6c757d'),
+            'light': _tc.get('surface', '#f8f9fa'),
+            'white': _tc.get('card', '#ffffff'),
+            'text': _tc.get('text', '#2c3e50'),
+            'text_muted': _tc.get('text_muted', '#6c757d'),
+            'border': _tc.get('border', '#dee2e6'),
+            'note_bg': '#fff3cd' if not _dark else '#3d3520',
+            'note_border': '#ffc107',
+            'canvas_bg': _tc.get('canvas_bg', '#e0e0e0'),
         }
 
         self.columnconfigure(0, weight=1)
@@ -69,7 +78,7 @@ class ReportsMainFrame(ttk.Frame):
         self._detect_transaction_date_range()
 
         self.create_widgets()
-        self._load_report('profit_loss')
+        self._load_report('gst_return')
 
     def create_widgets(self):
         """Create all UI widgets"""
@@ -97,8 +106,7 @@ class ReportsMainFrame(ttk.Frame):
         title_frame.pack(side="left", fill="x")
 
         ttk.Label(title_frame, text="Financial Reports",
-                  font=("TkDefaultFont", 16, "bold"),
-                  foreground=self.colors['dark']).pack(side="left")
+                  font=("TkDefaultFont", 16, "bold")).pack(side="left")
 
         ttk.Button(header_frame, text="Close", command=self._go_back,
                    bootstyle="secondary-outline", width=10).pack(side="right")
@@ -119,8 +127,7 @@ class ReportsMainFrame(ttk.Frame):
         header_frame.pack(fill="x", pady=(0, 12))
 
         ttk.Label(header_frame, text="Reports",
-                  font=("TkDefaultFont", 12, "bold"),
-                  foreground=self.colors['dark']).pack(anchor="w")
+                  font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
 
         # Report type buttons with better visual hierarchy
         self.report_buttons = {}
@@ -165,23 +172,25 @@ class ReportsMainFrame(ttk.Frame):
                       foreground=self.colors['info']).pack(anchor="w")
 
     def _create_report_button(self, parent, report, description=""):
-        """Create individual report button with improved styling"""
+        """Create individual report button with description"""
         report_id = report['id']
 
-        # Button frame for better layout
         btn_frame = ttk.Frame(parent)
-        btn_frame.pack(fill="x", pady=3)
+        btn_frame.pack(fill="x", pady=2)
 
         btn = ttk.Button(btn_frame, text=report['name'],
                          command=lambda rid=report_id: self._on_report_selected(rid),
                          bootstyle="light")
         btn.pack(fill="x")
 
-        # Store button reference and track current style
-        self.report_buttons[report_id] = btn
-        btn._current_style = "light"  # Track style manually
+        if description:
+            ttk.Label(btn_frame, text=description,
+                      font=("TkDefaultFont", 7),
+                      foreground=self.colors['text_muted']).pack(anchor="w", padx=8)
 
-        # Bind hover events for visual feedback
+        self.report_buttons[report_id] = btn
+        btn._current_style = "light"
+
         def on_enter(e):
             if btn._current_style != 'primary':
                 btn.configure(bootstyle="info-outline")
@@ -214,9 +223,8 @@ class ReportsMainFrame(ttk.Frame):
         title_row = ttk.Frame(params_frame)
         title_row.pack(fill="x")
 
-        self.title_label = ttk.Label(title_row, text="Profit & Loss Report",
-                                     font=("TkDefaultFont", 14, "bold"),
-                                     foreground=self.colors['dark'])
+        self.title_label = ttk.Label(title_row, text="GST Return Report",
+                                     font=("TkDefaultFont", 14, "bold"))
         self.title_label.pack(side="left")
 
         # Action buttons on same row as title (right-aligned)
@@ -284,7 +292,7 @@ class ReportsMainFrame(ttk.Frame):
         self.date_from_entry.bind("<Return>", self._on_custom_date_changed)
 
         # Date picker button for From
-        self.from_picker_btn = ttk.Button(self.custom_date_frame, text="\U0001F4C5", width=3,
+        self.from_picker_btn = ttk.Button(self.custom_date_frame, text="...", width=3,
                                           bootstyle="secondary-outline",
                                           command=lambda: self._show_date_picker('from'))
         self.from_picker_btn.pack(side="left", padx=(2, 0))
@@ -299,7 +307,7 @@ class ReportsMainFrame(ttk.Frame):
         self.date_to_entry.bind("<Return>", self._on_custom_date_changed)
 
         # Date picker button for To
-        self.to_picker_btn = ttk.Button(self.custom_date_frame, text="\U0001F4C5", width=3,
+        self.to_picker_btn = ttk.Button(self.custom_date_frame, text="...", width=3,
                                         bootstyle="secondary-outline",
                                         command=lambda: self._show_date_picker('to'))
         self.to_picker_btn.pack(side="left", padx=(2, 0))
@@ -356,7 +364,7 @@ class ReportsMainFrame(ttk.Frame):
         self._pdf_frame.columnconfigure(0, weight=1)
         self._pdf_frame.rowconfigure(0, weight=1)
 
-        self._pdf_canvas = tk.Canvas(self._pdf_frame, bg="#e0e0e0", highlightthickness=0)
+        self._pdf_canvas = tk.Canvas(self._pdf_frame, bg=self.colors['canvas_bg'], highlightthickness=0)
         self._pdf_canvas.grid(row=0, column=0, sticky="nsew")
 
         def _on_pdf_scroll(*args):
