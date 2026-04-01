@@ -246,6 +246,10 @@ class BaseReport(ABC):
                 df.to_excel(file_path, index=False)
                 return True
             return False
+        except ImportError:
+            import logging
+            logging.getLogger(__name__).error("pandas/openpyxl not installed for Excel export")
+            return False
         except Exception as e:
             import logging
             logging.getLogger(__name__).exception("Excel export failed")
