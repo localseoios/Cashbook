@@ -147,18 +147,42 @@ class BaseReport(ABC):
             data = self.results
             # Handle dict results (e.g., {'sections': [...], 'summary': {...}})
             if isinstance(data, dict):
+                # P&L special case: combine income and expense with type column
+                if 'income' in data and 'expense' in data:
+                    combined = []
+                    for item in (data.get('income') or []):
+                        row = dict(item) if isinstance(item, dict) else {'value': item}
+                        row['type'] = 'income'
+                        combined.append(row)
+                    for item in (data.get('expense') or []):
+                        row = dict(item) if isinstance(item, dict) else {'value': item}
+                        row['type'] = 'expense'
+                        combined.append(row)
+                    if combined:
+                        data = combined
+                    else:
+                        data = self.results
+
                 # Try to find a list of rows in common keys
-                for key in ('transactions', 'items', 'rows', 'data', 'sections'):
-                    if key in data and isinstance(data[key], list):
-                        data = data[key]
-                        break
-                else:
-                    # Flatten dict to single-row CSV
-                    with open(file_path, 'w', newline='', encoding='utf-8') as f:
-                        writer = csv.writer(f)
-                        writer.writerow(data.keys())
-                        writer.writerow(data.values())
-                    return True
+                if isinstance(data, dict):
+                    for key in ('transactions', 'items', 'rows', 'data', 'sections',
+                                'income', 'expense', 'categories', 'accounts'):
+                        if key in data and isinstance(data[key], list):
+                            data = data[key]
+                            break
+                    else:
+                        # Fallback: try to build a flat table from any list values
+                        for key, val in data.items():
+                            if isinstance(val, list) and len(val) > 0:
+                                data = val
+                                break
+                        else:
+                            # Flatten dict to single-row CSV
+                            with open(file_path, 'w', newline='', encoding='utf-8') as f:
+                                writer = csv.writer(f)
+                                writer.writerow(data.keys())
+                                writer.writerow(data.values())
+                            return True
 
             if isinstance(data, list) and len(data) > 0:
                 if isinstance(data[0], dict):
@@ -184,14 +208,38 @@ class BaseReport(ABC):
             data = self.results
             # Handle dict results
             if isinstance(data, dict):
-                for key in ('transactions', 'items', 'rows', 'data', 'sections'):
-                    if key in data and isinstance(data[key], list):
-                        data = data[key]
-                        break
-                else:
-                    df = pd.DataFrame([data])
-                    df.to_excel(file_path, index=False)
-                    return True
+                # P&L special case: combine income and expense with type column
+                if 'income' in data and 'expense' in data:
+                    combined = []
+                    for item in (data.get('income') or []):
+                        row = dict(item) if isinstance(item, dict) else {'value': item}
+                        row['type'] = 'income'
+                        combined.append(row)
+                    for item in (data.get('expense') or []):
+                        row = dict(item) if isinstance(item, dict) else {'value': item}
+                        row['type'] = 'expense'
+                        combined.append(row)
+                    if combined:
+                        data = combined
+                    else:
+                        data = self.results
+
+                if isinstance(data, dict):
+                    for key in ('transactions', 'items', 'rows', 'data', 'sections',
+                                'income', 'expense', 'categories', 'accounts'):
+                        if key in data and isinstance(data[key], list):
+                            data = data[key]
+                            break
+                    else:
+                        # Fallback: try to build a flat table from any list values
+                        for key, val in data.items():
+                            if isinstance(val, list) and len(val) > 0:
+                                data = val
+                                break
+                        else:
+                            df = pd.DataFrame([data])
+                            df.to_excel(file_path, index=False)
+                            return True
 
             if isinstance(data, list) and len(data) > 0:
                 df = pd.DataFrame(data)
