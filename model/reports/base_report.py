@@ -376,7 +376,7 @@ class IncomeExpenseReport(StandardReport):
         """Query income transactions grouped by category"""
         query = """
             SELECT
-                c.name AS category_name,
+                COALESCE(c.name, v.category_name, 'Uncategorized') AS category_name,
                 COALESCE(c.gst_percentage, 0.0) AS gst_percentage,
                 SUM(v.net_amount) AS net_income,
                 SUM(v.gst_amount) AS gst_amount,
@@ -393,7 +393,11 @@ class IncomeExpenseReport(StandardReport):
             query += " AND v.account_id = ?"
             params.append(self.account_id)
 
-        query += " GROUP BY c.name, c.gst_percentage ORDER BY c.name"
+        query += (
+            " GROUP BY COALESCE(c.name, v.category_name, 'Uncategorized'),"
+            " COALESCE(c.gst_percentage, 0.0)"
+            " ORDER BY COALESCE(c.name, v.category_name, 'Uncategorized')"
+        )
 
         return self._db_manager.execute_query(query, tuple(params))
 
@@ -401,7 +405,7 @@ class IncomeExpenseReport(StandardReport):
         """Query expense transactions grouped by category"""
         query = """
             SELECT
-                c.name AS category_name,
+                COALESCE(c.name, v.category_name, 'Uncategorized') AS category_name,
                 COALESCE(c.gst_percentage, 0.0) AS gst_percentage,
                 SUM(v.net_amount) AS net_expense,
                 SUM(v.gst_amount) AS gst_amount,
@@ -418,7 +422,11 @@ class IncomeExpenseReport(StandardReport):
             query += " AND v.account_id = ?"
             params.append(self.account_id)
 
-        query += " GROUP BY c.name, c.gst_percentage ORDER BY c.name"
+        query += (
+            " GROUP BY COALESCE(c.name, v.category_name, 'Uncategorized'),"
+            " COALESCE(c.gst_percentage, 0.0)"
+            " ORDER BY COALESCE(c.name, v.category_name, 'Uncategorized')"
+        )
 
         return self._db_manager.execute_query(query, tuple(params))
 

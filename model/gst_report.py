@@ -189,7 +189,7 @@ class GSTReturnReport(Report):
                 # Get category breakdown
                 cursor.execute("""
                     SELECT
-                        v.category_name,
+                        COALESCE(v.category_name, 'Uncategorized') as category_name,
                         v.type,
                         v.gst_percentage,
                         COUNT(*) as transaction_count,
@@ -199,9 +199,8 @@ class GSTReturnReport(Report):
                     FROM v_transaction_gst v
                     WHERE v.date >= ? AND v.date <= ?
                 """ + (" AND v.account_id = ?" if self.account_id is not None else "") + """
-                      AND v.category_name IS NOT NULL
-                    GROUP BY v.category_name, v.type, v.gst_percentage
-                    ORDER BY v.type, v.category_name
+                    GROUP BY COALESCE(v.category_name, 'Uncategorized'), v.type, v.gst_percentage
+                    ORDER BY v.type, COALESCE(v.category_name, 'Uncategorized')
                 """, params)
 
                 by_category = [dict(row) for row in cursor.fetchall()]
