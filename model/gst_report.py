@@ -164,9 +164,10 @@ class GSTReturnReport(Report):
                     income_gst = gst_amt if trans_type == 'income' else 0.0
                     expense_gst = gst_amt if trans_type == 'expense' else 0.0
                     # Only truly zero-rated if category explicitly has gst_percentage=0
+                    # (not NULL which means uncategorized/exempt)
                     raw_gst = row.get('raw_gst_percentage')
                     is_zero_rated = (trans_type == 'income' and gst_rate == 0
-                                     and raw_gst is not None)
+                                     and raw_gst == 0)
                     zero_rated = gross if is_zero_rated else 0.0
 
                     detailed_report_data.append({

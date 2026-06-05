@@ -113,8 +113,8 @@ class GSTManager:
                     income_net += net_amt
                     income_gross += gross_amt
                     # Only truly zero-rated if category explicitly has gst_percentage=0
-                    # NULL gst_percentage means exempt (not subject to GST)
-                    if rate == 0 and row['raw_gst_percentage'] is not None:
+                    # NULL gst_percentage means uncategorized/exempt (not subject to GST)
+                    if rate == 0 and row['raw_gst_percentage'] == 0:
                         zero_rated_income += gross_amt
                 elif trans_type == 'expense':
                     expense_gst += gst_amt
