@@ -172,10 +172,9 @@ class GSTManager:
             # Box 7: Subtract Box 6 from Box 5
             box_7 = round(box_5 - box_6, 2)
 
-            # Box 8: Multiply the amount in Box 7 by 3 then divide by 23 (for 15% GST)
-            # This is equivalent to income_gst for 15% GST
-            # But we calculate from actual rates for flexibility
-            box_8 = round(income_gst, 2)
+            # Box 8: Multiply the amount in Box 7 by 3 then divide by 23 (IR372 formula)
+            # This matches the actual NZ GST formula for 15% standard rate
+            box_8 = round(box_7 * 3 / 23, 2)
 
             # Box 9: Adjustments from calculation sheet (default 0.00)
             box_9 = 0.00
@@ -186,9 +185,8 @@ class GSTManager:
             # Box 11: Total purchases and expenses (including GST)
             box_11 = round(expense_gross, 2)
 
-            # Box 12: Multiply the amount in Box 11 by 3 then divide by 23
-            # This is equivalent to expense_gst for 15% GST
-            box_12 = round(expense_gst, 2)
+            # Box 12: Multiply the amount in Box 11 by 3 then divide by 23 (IR372 formula)
+            box_12 = round(box_11 * 3 / 23, 2)
 
             # Box 13: Credit adjustments from calculation sheet (default 0.00)
             box_13 = 0.00
