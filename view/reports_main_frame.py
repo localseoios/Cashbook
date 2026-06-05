@@ -459,6 +459,9 @@ class ReportsMainFrame(ttk.Frame):
                                        foreground=self.colors['text_muted'], spacing1=15)
         self.report_text.tag_configure("note", font=("TkDefaultFont", 9, "italic"),
                                        foreground=self.colors['warning'], spacing1=10)
+        self.report_text.tag_configure("company", font=("TkDefaultFont", 12, "bold"),
+                                       foreground=self.colors['dark'], spacing3=3)
+
 
     def _on_report_selected(self, report_id: str):
         """Handle report selection"""
@@ -1282,33 +1285,26 @@ class ReportsMainFrame(ttk.Frame):
         # Configure tabs for Page 1 summary (label | box-num | value)
         self.report_text.configure(tabs=('280', '330', '420'))
 
-        # === PAGE 1 HEADER - Match IR372 format ===
+        # === PAGE 1 HEADER - matches reference image layout ===
         self.report_text.insert("end", "GST Return\n", "title")
         self.report_text.insert("end", "\n")
 
-        # Company and Account info (right-aligned style)
         company_name = company.get('company_name', 'Company Name')
-        gst_number = company.get('gst_number', '')
-        gst_basis = company.get('gst_basis', 'Payments')
+        gst_number   = company.get('gst_number', '')
+        gst_basis    = company.get('gst_basis', 'Payments')
 
-        self.report_text.insert("end", f"Account\t\t\t{account}\n", "header")
-        if gst_number:
-            self.report_text.insert(
-                "end", f"{gst_number} {company_name}\n", "header"
-            )
-        else:
-            self.report_text.insert("end", f"{company_name}\n", "header")
-
-        self.report_text.insert("end", "\n")
-        self.report_text.insert(
-            "end", f"GST Registration Number\t1\t{gst_number}\n", "data"
-        )
+        self.report_text.insert("end", f"{company_name}\n", "company")
+        self.report_text.insert("end", f"Account: {account}\n", "header")
 
         date_from = self._format_date(period.get('from', ''))
-        date_to = self._format_date(period.get('to', ''))
+        date_to   = self._format_date(period.get('to', ''))
         self.report_text.insert(
-            "end", f"Period: {date_from} to {date_to}\n", "data"
+            "end", f"For the period {date_from} to {date_to}\n", "header"
         )
+        if gst_number:
+            self.report_text.insert(
+                "end", f"Registration number {gst_number}\n", "header"
+            )
         self.report_text.insert("end", "\n")
 
         # === PAYMENTS BASIS ===
@@ -1431,11 +1427,12 @@ class ReportsMainFrame(ttk.Frame):
             "title"
         )
         self.report_text.insert("end", "\n")
+        self.report_text.insert("end", "\n")
         self.report_text.insert(
-            "end", f"Account:\t{account}\t\tFrom :\t{date_from}\n", "header"
+            "end", f"Account: {account}\n", "header"
         )
         self.report_text.insert(
-            "end", f"\t\t\tTo :\t{date_to}\n", "header"
+            "end", f"Period:  {date_from} to {date_to}\n", "header"
         )
         self.report_text.insert("end", "\n")
 
@@ -1544,8 +1541,13 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "-" * 75 + "\n", "separator")
         printed = SettingsManager().format_date(datetime.now())
+        company_name = results.get('company_info', {}).get('company_name', '')
+        if company_name:
+            footer_text = f"GST return  |  {company_name}  |  Finalised  |  {printed}"
+        else:
+            footer_text = f"Printed: {printed}"
         self.report_text.insert(
-            "end", f"Page 1 of 2\t\t\t\tPrinted: {printed}\n", "footer"
+            "end", f"{footer_text}\n", "footer"
         )
 
     def _format_trial_balance(self, results: dict):
