@@ -1279,8 +1279,8 @@ class ReportsMainFrame(ttk.Frame):
             foreground=self.colors['info']
         )
 
-        # Configure tabs once for GST report (unified for summary + detail pages)
-        self.report_text.configure(tabs=('80', '220', '360', '420', '490', '560', '640'))
+        # Configure tabs for Page 1 summary (label | box-num | value)
+        self.report_text.configure(tabs=('280', '330', '420'))
 
         # === PAGE 1 HEADER - Match IR372 format ===
         self.report_text.insert("end", "GST Return\n", "title")
@@ -1301,13 +1301,13 @@ class ReportsMainFrame(ttk.Frame):
 
         self.report_text.insert("end", "\n")
         self.report_text.insert(
-            "end", f"GST Registration Number\t\t1\t{gst_number}\n", "data"
+            "end", f"GST Registration Number\t1\t{gst_number}\n", "data"
         )
 
         date_from = self._format_date(period.get('from', ''))
         date_to = self._format_date(period.get('to', ''))
         self.report_text.insert(
-            "end", f"From\t{date_from}\t2\tTo  {date_to}\n", "data"
+            "end", f"Period: {date_from} to {date_to}\n", "data"
         )
         self.report_text.insert("end", "\n")
 
@@ -1318,71 +1318,49 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "-" * 70 + "\n", "separator")
 
         # === GOODS AND SERVICES TAX ON SALES AND INCOME ===
-        self.report_text.insert(
-            "end", "Goods and services\n", "section"
-        )
-        self.report_text.insert(
-            "end", "tax on your sales\n", "section"
-        )
-        self.report_text.insert("end", "and income\n", "section")
+        self.report_text.insert("end", "GOODS AND SERVICES TAX ON YOUR SALES AND INCOME\n", "section")
         self.report_text.insert("end", "\n")
 
-        # Box descriptions matching IR372 exactly
+        # Box descriptions - one line per box: description TAB box_num TAB value
         b5 = boxes.get('box_5', 0)
         self.report_text.insert(
             "end",
-            f"Total sales and income for the period (including\n",
-            "data"
-        )
-        self.report_text.insert(
-            "end",
-            f"GST and any zero rated supplies)\t\t5\t{b5:,.2f}\n",
+            f"Total sales and income for the period (incl. GST and zero-rated)\t5\t{b5:,.2f}\n",
             "data"
         )
 
         b6 = boxes.get('box_6', 0)
         self.report_text.insert(
             "end",
-            f"Zero rated supplies included in Box 5\t\t6\t{b6:,.2f}\n",
+            f"Zero rated supplies included in Box 5\t6\t{b6:,.2f}\n",
             "data"
         )
 
         b7 = boxes.get('box_7', 0)
         self.report_text.insert(
             "end",
-            f"Subtract Box 6 from Box 5 and enter the difference here"
-            f"\t7\t{b7:,.2f}\n",
+            f"Subtract Box 6 from Box 5 (Box 5 minus Box 6)\t7\t{b7:,.2f}\n",
             "data"
         )
 
         b8 = boxes.get('box_8', 0)
         self.report_text.insert(
             "end",
-            f"Multiply the amount in Box 7 by three (3) then divide the\n",
-            "data"
-        )
-        self.report_text.insert(
-            "end",
-            f"result by twenty-three (23)\t\t8\t{b8:,.2f}\n",
+            f"Multiply Box 7 by three (3) then divide by twenty-three (23)\t8\t{b8:,.2f}\n",
             "data"
         )
 
         b9 = boxes.get('box_9', 0)
         self.report_text.insert(
             "end",
-            f"Adjustments from your calculation sheet\t\t9\t{b9:,.2f}\n",
+            f"Adjustments from your calculation sheet\t9\t{b9:,.2f}\n",
             "data"
         )
 
         b10 = boxes.get('box_10', 0)
         self.report_text.insert(
             "end",
-            f"Add Box 8 and Box 9. This is your total GST collected on\n",
-            "data"
-        )
-        self.report_text.insert(
-            "end",
-            f"sales and income.\t\t10\t{b10:,.2f}\n",
+            f"Add Box 8 and Box 9 (total GST collected on sales and income)\t10\t{b10:,.2f}\n",
             "data"
         )
 
@@ -1390,84 +1368,62 @@ class ReportsMainFrame(ttk.Frame):
         self.report_text.insert("end", "-" * 70 + "\n", "separator")
 
         # === GOODS AND SERVICES TAX ON PURCHASES AND EXPENSES ===
-        self.report_text.insert(
-            "end", "Goods and services\n", "section"
-        )
-        self.report_text.insert(
-            "end", "tax on your\n", "section"
-        )
-        self.report_text.insert(
-            "end", "purchases and\n", "section"
-        )
-        self.report_text.insert("end", "expenses\n", "section")
+        self.report_text.insert("end", "GOODS AND SERVICES TAX ON YOUR PURCHASES AND EXPENSES\n", "section")
         self.report_text.insert("end", "\n")
 
         b11 = boxes.get('box_11', 0)
         self.report_text.insert(
             "end",
-            f"Total purchases and expenses (including GST) for which\n",
-            "data"
-        )
-        self.report_text.insert(
-            "end",
-            f"tax invoicing requirements have been met, excluding any\n",
-            "data"
-        )
-        self.report_text.insert(
-            "end",
-            f"imported goods\t\t11\t{b11:,.2f}\n",
+            f"Total purchases and expenses (incl. GST, excl. imported goods)\t11\t{b11:,.2f}\n",
             "data"
         )
 
         b12 = boxes.get('box_12', 0)
         self.report_text.insert(
             "end",
-            f"Multiply the amount in Box 11 by three (3) then divide the\n",
-            "data"
-        )
-        self.report_text.insert(
-            "end",
-            f"result by twenty-three (23)\t\t12\t{b12:,.2f}\n",
+            f"Multiply Box 11 by three (3) then divide by twenty-three (23)\t12\t{b12:,.2f}\n",
             "data"
         )
 
         b13 = boxes.get('box_13', 0)
         self.report_text.insert(
             "end",
-            f"Credit adjustments from your calculation sheet"
-            f"\t\t13\t{b13:,.2f}\n",
+            f"Credit adjustments from your calculation sheet\t13\t{b13:,.2f}\n",
             "data"
         )
 
         b14 = boxes.get('box_14', 0)
         self.report_text.insert(
             "end",
-            f"Add Box 12 and Box 13. This is your total GST credit for\n",
-            "data"
-        )
-        self.report_text.insert(
-            "end",
-            f"purchases and expenses\t\t14\t{b14:,.2f}\n",
+            f"Add Box 12 and Box 13 (total GST credit for purchases and expenses)\t14\t{b14:,.2f}\n",
             "data"
         )
 
         b15 = boxes.get('box_15', 0)
         self.report_text.insert(
             "end",
-            f"Print the difference between Box 10 and Box 14 here"
-            f"\t15\t{abs(b15):,.2f}\n",
+            f"Difference between Box 10 and Box 14\t15\t{abs(b15):,.2f}\n",
             "data"
         )
 
         # GST Status
-        gst_status = "GST to pay" if b15 > 0 else "GST refund"
-        tag = "loss" if b15 > 0 else "profit"
+        if b15 > 0:
+            gst_status = "GST to pay"
+            tag = "loss"
+        elif b15 < 0:
+            gst_status = "GST refund"
+            tag = "profit"
+        else:
+            gst_status = "Nil"
+            tag = "total"
         self.report_text.insert("end", f"\t\t\t{gst_status}\n", tag)
 
         self.report_text.insert("end", "\n")
         self.report_text.insert("end", "-" * 70 + "\n", "separator")
 
         # === PAGE 2 - DETAILED REPORT ===
+        # Reset tabs for 7-column detail layout: Date|Details|Category|Rate|IncGST|ExpGST|Zero
+        self.report_text.configure(tabs=('80', '290', '390', '445', '510', '575', '640'))
         self.report_text.insert("end", "\n\n")
         self.report_text.insert(
             "end",
@@ -2965,7 +2921,7 @@ class ReportsMainFrame(ttk.Frame):
             out.append(Paragraph(section_title, group_title_style))
             out.append(Paragraph(section_subtitle, group_subtitle_style))
 
-            data = [['Date', 'Account', 'Reference', 'Details',
+            data = [['Date', 'Category', 'Reference', 'Details',
                      'Gross', 'Net', 'Total GST']]
 
             sec_gross = 0
