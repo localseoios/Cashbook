@@ -2454,66 +2454,79 @@ class ReportsMainFrame(ttk.Frame):
 
         return NumberedCanvas
 
-    def _build_pdf_report_header(self, results, elements, styles,
-                                 report_title, subtitle=None):
-        """Build a clean, consistent PDF report header matching the GST return reference style.
-        All reports share this header: large title → spacer → bold company → period → reg number."""
+    def get_report_company_info(self) -> dict:
+        """Fetch company info from DB for use in PDF headers."""
+        try:
+            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
+                cursor.execute("SELECT key, value FROM metadata")
+                meta = {r['key']: r['value'] for r in cursor.fetchall()}
+                return {
+                    'company_name': meta.get('company_name', ''),
+                    'trd_no': meta.get('trd_no', ''),
+                }
+        except Exception:
+            return {'company_name': '', 'trd_no': ''}
+
+    def _build_pdf_report_header(self, elements, styles,
+                                 report_title,
+                                 company_name='',
+                                 date_from='', date_to='',
+                                 gst_number='',
+                                 subtitle=''):
+        """Build a clean, consistent PDF report header matching the GST return reference image.
+
+        Layout (reference image):
+          GST return                ← 26pt bold
+          [20pt spacer]
+          STERLING TECH HUB LIMITED ← 13pt bold
+          For the period ... to ... ← 13pt regular
+          Registration number ...   ← 10pt muted grey
+        """
         from reportlab.platypus import Paragraph, Spacer
         from reportlab.lib.styles import ParagraphStyle
         from reportlab.lib.enums import TA_LEFT
         from reportlab.lib import colors
-        from datetime import datetime
 
-        dark_text   = colors.Color(0.10, 0.10, 0.10)
-        subtle_text = colors.Color(0.35, 0.35, 0.35)
+        dark_text   = colors.Color(0.08, 0.08, 0.08)
+        subtle_text = colors.Color(0.25, 0.25, 0.25)
         muted_text  = colors.Color(0.50, 0.50, 0.50)
 
-        title_st = ParagraphStyle('RptTitle', parent=styles['Normal'],
-            fontName='Helvetica-Bold', fontSize=22,
-            textColor=dark_text, spaceAfter=0, alignment=TA_LEFT)
-        company_st = ParagraphStyle('RptCompany', parent=styles['Normal'],
+        # ── Styles matching reference image exactly ────────────────
+        title_st = ParagraphStyle('RH_Title', parent=styles['Normal'],
+            fontName='Helvetica-Bold', fontSize=26,
+            textColor=dark_text, leading=30,
+            spaceAfter=0, spaceBefore=0, alignment=TA_LEFT)
+
+        company_st = ParagraphStyle('RH_Company', parent=styles['Normal'],
             fontName='Helvetica-Bold', fontSize=13,
-            textColor=dark_text, spaceAfter=4, spaceBefore=0, alignment=TA_LEFT)
-        period_st = ParagraphStyle('RptPeriod', parent=styles['Normal'],
-            fontName='Helvetica', fontSize=11,
-            textColor=subtle_text, spaceAfter=2, alignment=TA_LEFT)
-        reg_st = ParagraphStyle('RptReg', parent=styles['Normal'],
-            fontName='Helvetica', fontSize=9,
-            textColor=muted_text, spaceAfter=0, alignment=TA_LEFT)
-        sub_st = ParagraphStyle('RptSub', parent=styles['Normal'],
+            textColor=dark_text, leading=18,
+            spaceAfter=2, spaceBefore=0, alignment=TA_LEFT)
+
+        period_st = ParagraphStyle('RH_Period', parent=styles['Normal'],
+            fontName='Helvetica', fontSize=13,
+            textColor=subtle_text, leading=18,
+            spaceAfter=8, alignment=TA_LEFT)
+
+        reg_st = ParagraphStyle('RH_Reg', parent=styles['Normal'],
             fontName='Helvetica', fontSize=10,
-            textColor=subtle_text, spaceAfter=2, alignment=TA_LEFT)
+            textColor=muted_text, leading=14,
+            spaceAfter=0, alignment=TA_LEFT)
 
-        # Pull company info from any standard results dict layout
-        company = (results.get('company_info') or
-                   results.get('header', {}).get('company_info') or {})
-        company_name = (company.get('company_name') or
-                        results.get('header', {}).get('company_name', ''))
-        gst_number   = (company.get('gst_number') or
-                        company.get('trd_no') or
-                        results.get('header', {}).get('gst_number', ''))
+        sub_st = ParagraphStyle('RH_Sub', parent=styles['Normal'],
+            fontName='Helvetica', fontSize=11,
+            textColor=subtle_text, leading=16,
+            spaceAfter=2, alignment=TA_LEFT)
 
-        # Pull period from results
-        period   = results.get('period', {})
-        hdr      = results.get('header', {})
-        date_from_raw = (period.get('from') or hdr.get('date_from') or
-                         getattr(self, '_current_date_from', ''))
-        date_to_raw   = (period.get('to')   or hdr.get('date_to')   or
-                         getattr(self, '_current_date_to', ''))
-        date_from = self._format_date(date_from_raw)
-        date_to   = self._format_date(date_to_raw)
-
-        # Store in footer attributes
+        # Store footer attributes for the NumberedCanvas
         self._pdf_footer_company = company_name
         self._pdf_footer_title   = report_title
-        # Also keep legacy attribute for backwards compat
         if report_title == 'GST return':
             self._gst_footer_company = company_name
 
-        # ── Build header elements ─────────────────────────────────
+        # ── Header elements ────────────────────────────────────────
         elements.append(Paragraph(report_title, title_st))
-        # ↑ Explicit blank line spacer between title and company name (key fix)
-        elements.append(Spacer(1, 10))
+        elements.append(Spacer(1, 20))          # Clear gap between title and company
+
         if company_name:
             elements.append(Paragraph(company_name, company_st))
         if date_from and date_to:
@@ -2611,10 +2624,17 @@ class ReportsMainFrame(ttk.Frame):
         from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
 
         header = results.get('header', {})
+        company_info = self.get_report_company_info()
 
         # ── Header using shared builder ────────────────────────────
-        self._build_pdf_report_header(results, elements, styles,
-                                      header.get('title', 'Profit and Loss'))
+        self._build_pdf_report_header(
+            elements, styles,
+            report_title='Profit and Loss',
+            company_name=company_info.get('company_name', ''),
+            date_from=self._format_date(results.get('date_from', '')),
+            date_to=self._format_date(results.get('date_to', '')),
+            gst_number=company_info.get('trd_no', ''),
+        )
         elements.append(Spacer(1, 16))
 
         # Build table data
@@ -2856,8 +2876,15 @@ class ReportsMainFrame(ttk.Frame):
         # PAGE 1 — SUMMARY
         # ══════════════════════════════════════════════════════════
 
-        # Shared header (fixes title→company spacing, sets footer attrs)
-        self._build_pdf_report_header(results, elements, styles, "GST return")
+        # Shared header — explicit params from known GST result structure
+        self._build_pdf_report_header(
+            elements, styles,
+            report_title='GST return',
+            company_name=company_name,
+            date_from=date_from,
+            date_to=date_to,
+            gst_number=gst_number,
+        )
         elements.append(Spacer(1, 18))
 
         # ── Result banner (filled background like reference) ───────
@@ -3131,8 +3158,15 @@ class ReportsMainFrame(ttk.Frame):
         date_to = self._format_date(header.get('date_to', ''))
 
         # ── Header using shared builder ────────────────────────────
-        self._build_pdf_report_header(results, elements, styles,
-                                      header.get('title', 'Cash Trial Balance'))
+        company_info = self.get_report_company_info()
+        self._build_pdf_report_header(
+            elements, styles,
+            report_title='Cash Trial Balance',
+            company_name=company_info.get('company_name', ''),
+            date_from=date_from,
+            date_to=date_to,
+            gst_number=company_info.get('trd_no', ''),
+        )
         elements.append(Spacer(1, 16))
 
         # Main table data
@@ -3267,8 +3301,18 @@ class ReportsMainFrame(ttk.Frame):
         from reportlab.platypus import Paragraph, Spacer
 
         # ── Header using shared builder ────────────────────────────
-        self._build_pdf_report_header(results, elements, styles,
-                                      "Detailed Transaction Report")
+        company_info = self.get_report_company_info()
+        header = results.get('header', {})
+        self._build_pdf_report_header(
+            elements, styles,
+            report_title='Detailed Transaction Report',
+            company_name=company_info.get('company_name', ''),
+            date_from=self._format_date(header.get('date_from',
+                       getattr(self, '_current_date_from', ''))),
+            date_to=self._format_date(header.get('date_to',
+                     getattr(self, '_current_date_to', ''))),
+            gst_number=company_info.get('trd_no', ''),
+        )
         elements.append(Spacer(1, 16))
 
         grouped = results.get('grouped_transactions', {})
@@ -3344,8 +3388,19 @@ class ReportsMainFrame(ttk.Frame):
         date_to = self._format_date(header.get('date_to', ''))
 
         # ── Header using shared builder ────────────────────────────
-        self._build_pdf_report_header(results, elements, styles,
-                                      header.get('title', 'Transaction Report'))
+        company_info = self.get_report_company_info()
+        _co_name = (results.get('company_info', {}).get('company_name') or
+                    company_info.get('company_name', ''))
+        _gst_no  = (results.get('company_info', {}).get('trd_no') or
+                    company_info.get('trd_no', ''))
+        self._build_pdf_report_header(
+            elements, styles,
+            report_title='Audit Trail',
+            company_name=_co_name,
+            date_from=date_from,
+            date_to=date_to,
+            gst_number=_gst_no,
+        )
         elements.append(Spacer(1, 16))
 
         # Column headers matching reference
@@ -3479,8 +3534,17 @@ class ReportsMainFrame(ttk.Frame):
         date_to = self._format_date(header.get('date_to', ''))
 
         # ── Header using shared builder ────────────────────────────
-        self._build_pdf_report_header(results, elements, styles,
-                                      header.get('title', 'Chart of Accounts'))
+        company_info = self.get_report_company_info()
+        self._build_pdf_report_header(
+            elements, styles,
+            report_title='Chart of Accounts',
+            company_name=(results.get('company_info', {}).get('company_name') or
+                          company_info.get('company_name', '')),
+            date_from=date_from,
+            date_to=date_to,
+            gst_number=(results.get('company_info', {}).get('trd_no') or
+                        company_info.get('trd_no', '')),
+        )
         elements.append(Spacer(1, 16))
 
         # Column headers
@@ -3650,8 +3714,17 @@ class ReportsMainFrame(ttk.Frame):
         date_to = self._format_date(header.get('date_to', ''))
 
         # ── Header using shared builder ────────────────────────────
-        self._build_pdf_report_header(results, elements, styles,
-                                      header.get('title', 'Cash Flow Statement'))
+        company_info = self.get_report_company_info()
+        self._build_pdf_report_header(
+            elements, styles,
+            report_title='Cash Flow Statement',
+            company_name=(results.get('company_info', {}).get('company_name') or
+                          company_info.get('company_name', '')),
+            date_from=date_from,
+            date_to=date_to,
+            gst_number=(results.get('company_info', {}).get('trd_no') or
+                        company_info.get('trd_no', '')),
+        )
         elements.append(Spacer(1, 16))
 
         # Build main cash flow table
