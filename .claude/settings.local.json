@@ -20,7 +20,8 @@
       "Bash(gh repo view:*)",
       "Bash(gh label create:*)",
       "Bash(gh label:*)",
-      "Bash(xargs:*)"
+      "Bash(xargs:*)",
+      "Bash(git commit:*)"
     ],
     "deny": []
   }

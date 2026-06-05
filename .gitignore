@@ -91,3 +91,4 @@ refactor/
 
 # Speckit output (planning artifacts per feature)
 specs/
+users.db
