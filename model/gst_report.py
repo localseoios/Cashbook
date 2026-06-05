@@ -176,7 +176,9 @@ class GSTReturnReport(Report):
                         'income_gst': income_gst,
                         'expense_gst': expense_gst,
                         'zero_rated': zero_rated,
-                        'category': row['category_name'] or 'Uncategorized'
+                        'category': row['category_name'] or 'Uncategorized',
+                        'gross_amount': gross,
+                        'net_amount': row.get('net_amount') or 0,
                     })
 
                     totals['income_gst'] += income_gst
