@@ -29,7 +29,9 @@
 - **Company Toolbar Cleanup** — Removed `help_group` toolbar section and Help button from `CompanyFrame` toolbar to keep main transaction view focused purely on financial operations.
 - **Zero Code Leftovers** — Purged all dead legacy code leftovers (`confirm_logout`, `refresh_currency_list`, `open_currency_management`, `show_context_help`, `start_guided_tour`, `F1` binding).
 
-### High-Performance DuckDB Reporting Engine
+### High-Performance DuckDB & GST Return IR372 Engine
+- **GST Box 6 Zero-Rated Supplies Calculation** — Automatically tallies income transactions with zero/no GST tax applied directly into **Box 6 (Zero-rated supplies)** on the official IR372 summary report.
+- **Enhanced GST PDF Header & Footer Layout** — Prominently displays company branding in header (`GST Return | STERLING TECH HUB LIMITED`) and metadata in footers (`GST Return | STERLING TECH HUB LIMITED | Finalised | 25/03/2026`).
 - **DuckDB Analytical Engine** — Built `DuckDBReportingEngine` executing high-speed financial aggregations (Profit & Loss, GST Returns IR372, Cash Flow, Trial Balance) with automatic fallback to SQLite.
 
 ### GUI Bug Fixes & Database Initialization Guarantees
