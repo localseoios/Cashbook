@@ -685,9 +685,11 @@ class UserManagementMixin:
                         skipped += 1
                         continue
 
-                    valid_roles = {'admin', 'user', 'viewer'}
-                    if role.lower() not in valid_roles:
-                        role = 'user'  # Default role
+                    avail_roles = self.db.get_available_roles() if hasattr(self.db, 'get_available_roles') else ["Admin", "Accountant", "Bookkeeper", "Auditor", "Client Viewer"]
+                    matched_role = next((r for r in avail_roles if r.lower() == role.lower()), None)
+                    if not matched_role:
+                        matched_role = 'Client Viewer'  # Default role
+                    role = matched_role
 
                     # Check for duplicate username
                     existing = self.db.get_all_users()
