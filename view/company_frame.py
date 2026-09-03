@@ -477,53 +477,33 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def apply_normal_layout(self):
         """Apply normal single-row layout"""
-        # Configure columns to expand proportionally
         for i, group in enumerate(self.toolbar_groups):
-            # Configure grid weights for responsive behavior
-            if group == self.help_group:
-                # Help group stays on the right
-                self.toolbar_frame.grid_columnconfigure(i, weight=0)
-                group.grid(
-                    row=0,
-                    column=i,
-                    sticky="ew",
-                    padx=(
-                        5,
-                        0 if i == len(
-                            self.toolbar_groups) -
-                        1 else 5),
-                    pady=2)
-            else:
-                self.toolbar_frame.grid_columnconfigure(i, weight=1)
-                group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
+            self.toolbar_frame.grid_columnconfigure(i, weight=1)
+            group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
     def apply_compact_layout(self):
         """Apply compact two-row layout"""
-        # First row: Transaction, Data Management, Operations
         primary_groups = [self.transaction_group, self.data_group, self.operations_group]
         for i, group in enumerate(primary_groups):
             self.toolbar_frame.grid_columnconfigure(i, weight=1)
             group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
-        # Second row: Analysis, Import/Export, Help
-        secondary_groups = [self.analysis_group, self.import_export_group, self.help_group]
+        secondary_groups = [self.analysis_group, self.import_export_group]
         for i, group in enumerate(secondary_groups):
-            self.toolbar_frame.grid_columnconfigure(i, weight=1 if group != self.help_group else 0)
+            self.toolbar_frame.grid_columnconfigure(i, weight=1)
             group.grid(row=1, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
     def apply_minimal_layout(self):
         """Apply minimal vertical or very compact layout"""
-        # Stack groups vertically in pairs
         row = 0
         for i in range(0, len(self.toolbar_groups), 2):
-            # Two groups per row
             group1 = self.toolbar_groups[i]
             self.toolbar_frame.grid_columnconfigure(0, weight=1)
             group1.grid(row=row, column=0, sticky="ew", padx=(0, 5), pady=2)
 
             if i + 1 < len(self.toolbar_groups):
                 group2 = self.toolbar_groups[i + 1]
-                self.toolbar_frame.grid_columnconfigure(1, weight=1 if group2 != self.help_group else 0)
+                self.toolbar_frame.grid_columnconfigure(1, weight=1)
                 group2.grid(row=row, column=1, sticky="ew", padx=(5, 0), pady=2)
 
             row += 1
