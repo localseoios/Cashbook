@@ -115,7 +115,7 @@ class LoginFrame(ttk.Frame):
             image=initial_img,
             text=initial_text,
             command=self._toggle_password,
-            bootstyle="link",
+            style="Link.TButton",
             cursor="hand2",
         )
         self._pw_toggle_btn.place(relx=1.0, rely=0.5, anchor="e", x=-4)
@@ -131,7 +131,7 @@ class LoginFrame(ttk.Frame):
         ttk.Button(
             self.frame, text="Login",
             command=self.handle_login,
-            bootstyle=SUCCESS,
+            style="Success.TButton",
         ).pack(pady=(5, 15), ipady=6, fill='x', padx=10)
 
         # Version info
