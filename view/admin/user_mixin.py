@@ -120,7 +120,26 @@ class UserManagementMixin:
                                     command=self.export_users,
                                     bootstyle="secondary-outline",
                                     width=13)
-        export_btn.pack(side="left", pady=5)
+        export_btn.pack(side="left", padx=(0, 10), pady=5)
+
+        # Manage Roles & Permission Matrix button
+        matrix_btn = ttk.Button(
+            btn_frame,
+            text="Manage Roles & Matrix",
+            command=self.manage_role_matrix,
+            style="Primary.TButton",
+            width=20
+        )
+        matrix_btn.pack(side="left", pady=5)
+
+    def manage_role_matrix(self):
+        """Open the Role and Permission Matrix configuration dialog."""
+        from view.admin.rbac_dialogs import RolePermissionMatrixDialog
+        users_db = getattr(self.db, 'users_db', 'users.db')
+        dialog = RolePermissionMatrixDialog(self, users_db)
+        dialog.show()
+        if dialog.result:
+            self.load_users()
 
     def create_user_list(self):
         """Create user list with modern card-based interface"""
@@ -434,15 +453,27 @@ class UserManagementMixin:
                                 bootstyle="danger-outline", width=8)
         delete_btn.pack(side="left", padx=(0, 5))
 
-        # Role button — use a neutral icon instead of the refresh icon to avoid
-        # implying this button reloads data; it actually changes the user's role.
+        # Role button
         role_btn = ttk.Button(button_frame, text="Role",
                               command=lambda: self.change_user_role_by_name(username, role),
-                              bootstyle="warning-outline", width=8)
-        role_btn.pack(side="left")
+                              bootstyle="warning-outline", width=6)
+        role_btn.pack(side="left", padx=(0, 5))
+
+        # Perms button
+        perm_btn = ttk.Button(button_frame, text="Perms",
+                              command=lambda: self.manage_user_permissions_by_name(username),
+                              bootstyle="success-outline", width=6)
+        perm_btn.pack(side="left")
 
         # Bind double-click to edit
         card_frame.bind("<Double-Button-1>", lambda e: self.edit_user_by_name(username))
+
+    def manage_user_permissions_by_name(self, username):
+        """Open company permissions dialog for a user."""
+        from view.admin.rbac_dialogs import UserPermissionGrantDialog
+        users_db = getattr(self.db, 'users_db', 'users.db')
+        dialog = UserPermissionGrantDialog(self, username, users_db)
+        dialog.show()
 
         # Bind right-click to context menu
         card_frame.bind("<Button-3>", lambda e: self.show_user_context_menu_by_name(e, username))
