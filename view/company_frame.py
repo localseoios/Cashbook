@@ -900,11 +900,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.operations_group = ttk.Labelframe(self.toolbar_frame, text="Operations", padding=(5, 0, 5, 5))
         self.analysis_group = ttk.Labelframe(self.toolbar_frame, text="Analysis", padding=(5, 0, 5, 5))
         self.import_export_group = ttk.Labelframe(self.toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
-        self.help_group = ttk.Labelframe(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
 
         self.toolbar_groups = [
             self.transaction_group, self.data_group, self.operations_group,
-            self.analysis_group, self.import_export_group, self.help_group
+            self.analysis_group, self.import_export_group
         ]
 
         self.apply_responsive_toolbar_layout()
@@ -966,10 +965,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.rules_icon = None
         self.create_toolbar_button(self.import_export_group, self.rules_icon, "Rules", self.open_rules_management,
                                    "Manage transaction categorization rules", bootstyle=WARNING)
-
-        # Help
-        self.create_toolbar_button(self.help_group, self.help_icon, "Help", self.show_help_menu,
-                                   "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
 
     def _create_search_and_filter(self, parent):
         """Create search bar and filter panel (both initially hidden)."""
