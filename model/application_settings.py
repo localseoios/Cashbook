@@ -507,7 +507,45 @@ class SettingsManager:
 
     def get_fiscal_year_start(self):
         """Get fiscal year start as MM-DD string"""
-        return self.get('fiscal_year_start', '01-01')
+        return self.get('fiscal_year_start', '04-01')
+
+    def get_financial_year_start_month(self):
+        """Get financial year start month (1=Jan, 4=Apr NZ/AU, 7=Jul AU alternate)."""
+        fy_str = self.get_fiscal_year_start()
+        try:
+            return int(fy_str.split('-')[0])
+        except (ValueError, IndexError):
+            return 4
+
+    def get_financial_year_dates(self, target_date=None):
+        """Return (date_from, date_to) strings for the Financial Year containing target_date."""
+        if target_date is None:
+            target_date = datetime.now().date()
+        elif isinstance(target_date, datetime):
+            target_date = target_date.date()
+
+        start_month = self.get_financial_year_start_month()
+        year = target_date.year
+
+        if target_date.month < start_month:
+            fy_start_year = year - 1
+        else:
+            fy_start_year = year
+
+        fy_end_year = fy_start_year + 1
+        start_dt = datetime(fy_start_year, start_month, 1)
+
+        # End of FY is day before start of next FY
+        if start_month == 1:
+            end_dt = datetime(fy_start_year, 12, 31)
+        else:
+            end_month = start_month - 1
+            # Last day of end_month in fy_end_year
+            import calendar
+            last_day = calendar.monthrange(fy_end_year, end_month)[1]
+            end_dt = datetime(fy_end_year, end_month, last_day)
+
+        return start_dt.strftime('%Y-%m-%d'), end_dt.strftime('%Y-%m-%d')
 
     def get_default_account_type(self):
         """Get default account type for new accounts"""

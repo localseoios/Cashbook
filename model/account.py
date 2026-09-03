@@ -4,6 +4,7 @@ import threading
 from datetime import datetime
 
 from model.base_model import BaseModel
+from security.security_context import require_permission
 from utils.db_utils import get_db_connection, recalculate_account_balance
 
 logger = logging.getLogger(__name__)
@@ -203,6 +204,7 @@ class Account(BaseModel):
             logger.warning(f"Error adding columns: {e}")
             # Continue anyway - the columns might already exist
 
+    @require_permission('accounts:manage')
     def create_account(self, name, account_type, currency, opening_balance=0.0, description="",
                       classification=None, account_number=None, parent_id=None):
         """Create a new account in the database"""
@@ -321,6 +323,7 @@ class Account(BaseModel):
             logger.error(f"Database error: {e}")
             raise
 
+    @require_permission('accounts:manage')
     def update_account(self, account_id, name=None, account_type=None,
                       currency=None, description=None):
         """Update account details"""
@@ -355,6 +358,7 @@ class Account(BaseModel):
             logger.error(f"Database error: {e}")
             raise
 
+    @require_permission('accounts:manage')
     def delete_account(self, account_id, cascade=True):
         """Delete an account and optionally cascade delete all associated transactions
 

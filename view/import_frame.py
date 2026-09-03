@@ -420,7 +420,7 @@ class ImportFrame(ResponsiveFrame):
 
         # Configure the custom Treeview style with striping and modern look
         style.configure("Preview.Treeview",
-                        rowheight=28,
+                        rowheight=32,
                         fieldbackground="white",
                         background="white",
                         foreground="#333333",

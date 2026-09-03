@@ -123,6 +123,10 @@ class AdminIconManager:
         'import': 'admin/import.png',
         'eye': 'admin/eye.png',
         'hidden': 'admin/hidden.png',
+        'user': 'admin/user.png',
+        'companies': 'admin/companies.png',
+        'system': 'admin/system.png',
+        'backup_icon': 'admin/backup_icon.png',
     }
 
     def __init__(self):

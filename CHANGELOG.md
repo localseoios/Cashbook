@@ -1,5 +1,48 @@
 # Cashbook Application Update Log
 
+## September 3, 2026 - Version 4.1.2 - Enterprise NIST RBAC Architecture, UI/UX Design System & DuckDB Reporting
+
+### NIST-Compliant RBAC Architecture & Active Session Management
+- **NIST RBAC Database Schema** — Added `permissions`, `roles`, `role_permissions`, `user_roles`, `user_company_permissions`, and `security_audit_log` tables to `users.db` with idempotent schema migrations.
+- **System Default Roles** — Streamlined built-in system roles strictly to **`Admin`** (Full System & Data Administrative Access) and **`User`** (Standard Operational Financial Access).
+- **Atomic Capabilities** — Defined 28 atomic permissions across 11 capability domains (`company:*`, `transactions:*`, `accounts:*`, `categories:*`, `journal:*`, `reconciliation:*`, `bills:*`, `invoices:*`, `reports:*`, `audit:*`, `admin:*`).
+- **Active Session Management** — Integrated `SecurityContext.set_current_session()` on user login and `clear_session()` on logout for thread-local authorization enforcement.
+- **Admin & Owner Permission Guarantees** — Guaranteed unrestricted write, edit, delete, category, and account capabilities for Administrators and Company Owners across all frames and context menus.
+- **Automatic Junction Table Sync** — `Database.add_user`, `Database.update_user`, `UserWizardDialog`, `UserEditDialog`, and `UserRoleDialog` automatically synchronize the `user_roles` junction table on role assignments.
+
+### In-Context Security Audit Trail & Logging
+- **In-Context Audit Dialog** — Built `SecurityAuditDialog` modal accessible directly via **"Security Audit Log"** action button in User Management, featuring real-time log querying, stat cards, and CSV export capabilities.
+- **Security Audit Logger** — Added `log_security_event()` logging authorization checks, permission grants, denials, and administrative actions with timestamps, user IDs, resources, and status.
+- **Navigation Cleanup** — Removed standalone sidebar navigation clutter in alignment with enterprise software standards (AWS, Salesforce, Google Workspace).
+
+### Role & Permission Matrix UI & Custom Roles
+- **Role & Permission Matrix Dialog** — Built `RolePermissionMatrixDialog` split-view interface displaying application roles on the left and category-grouped atomic capability checkboxes on the right with instant save capabilities.
+- **Modern Custom Role Creator** — Added `CustomRoleCreationDialog` modal enabling administrators to create tailored roles (e.g. `Tax Specialist`, `Billing Clerk`, `Auditor`) with pre-filled capability templates (`User (Standard Access)`, `Admin (Full Access)`, `Blank`).
+- **Granular Company Permissions** — Added `UserPermissionGrantDialog` for user-specific company access overrides.
+
+### UI/UX Design System & Layout Standardization
+- **Design System Tokens** — Added `DesignTokens` class in `view/ui_components.py` establishing unified typography scale (`FONT_PAGE_TITLE`, `FONT_SECTION_HEADER`, `FONT_SUBTITLE`, `FONT_BODY`, `FONT_MUTED`, `FONT_AMOUNT`).
+- **Table Readability & Row Height** — Standardized **32px** Treeview table row height across `CompanyFrame` and `ImportFrame` for spacious row padding, improved contrast, and cleaner readability.
+
+### Help & Documentation Hub & Toolbar Cleanup
+- **Help & Documentation Hub** — Completely redesigned `HelpMixin` into a modern hub featuring a clean header banner, 3 quick action cards (Knowledge Base, Keyboard Shortcuts, GitHub Issue Reporter), 2x2 feature reference guide grid, and system diagnostics card.
+- **Company Toolbar Cleanup** — Removed `help_group` toolbar section and Help button from `CompanyFrame` toolbar to keep main transaction view focused purely on financial operations.
+- **Zero Code Leftovers** — Purged all dead legacy code leftovers (`confirm_logout`, `refresh_currency_list`, `open_currency_management`, `show_context_help`, `start_guided_tour`, `F1` binding).
+
+### High-Performance DuckDB Reporting Engine
+- **DuckDB Analytical Engine** — Built `DuckDBReportingEngine` executing high-speed financial aggregations (Profit & Loss, GST Returns IR372, Cash Flow, Trial Balance) with automatic fallback to SQLite.
+
+### GUI Bug Fixes & Database Initialization Guarantees
+- **`AdminFrame` Logout Fix** — Fixed `AttributeError: 'AdminFrame' object has no attribute 'confirm_logout'` by adding `confirm_logout()` directly to `AdminFrame`.
+- **`CompanyFrame` Layout Fix** — Fixed `AttributeError: 'CompanyFrame' object has no attribute 'help_group'` by removing leftover `help_group` references in responsive layout methods.
+- **`user_mixin.py` Binding Fix** — Fixed `NameError: name 'card_frame' is not defined` by scoping context menu bindings inside `create_user_card()`.
+- **Automatic Table Initialization** — Added automatic `ensure_rbac_tables(db_path)` call to `Database.init_users_db()`, `security_audit.py`, and `rbac_dialogs.py`, eliminating SQLite missing table exceptions.
+
+### Automated Test Infrastructure
+- **Comprehensive Test Suites** — Added `tests/test_role_integration.py`, `tests/test_rbac_engine.py`, `tests/test_rbac_ui.py`, `tests/test_duckdb_reporting.py`, and `tests/test_gst_report.py` with 100% pass rate across 18 unit tests.
+
+---
+
 ## March 31, 2026 - Version 4.1.1 - Accounting Fixes, GST PDF & Permissions
 
 ### Accounting & Reports

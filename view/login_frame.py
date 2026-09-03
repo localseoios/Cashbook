@@ -61,7 +61,7 @@ class LoginFrame(ttk.Frame):
             self.frame,
             text="Cashbook Login",
             font=FontHelper.get_segoe_ui_font(18, "bold"),
-            bootstyle="primary"
+            style="Primary.TLabel"
         )
         title_label.pack(pady=(0, 20))
 
@@ -100,20 +100,25 @@ class LoginFrame(ttk.Frame):
             try:
                 eye_path = get_resource_path(os.path.join("resources", "admin", "eye.png"))
                 hidden_path = get_resource_path(os.path.join("resources", "admin", "hidden.png"))
-                self._eye_icon = ImageTk.PhotoImage(Image.open(eye_path).resize((20, 20), Image.LANCZOS))
-                self._hidden_icon = ImageTk.PhotoImage(Image.open(hidden_path).resize((20, 20), Image.LANCZOS))
+                if os.path.exists(eye_path):
+                    self._eye_icon = ImageTk.PhotoImage(Image.open(eye_path).resize((18, 18), Image.LANCZOS))
+                if os.path.exists(hidden_path):
+                    self._hidden_icon = ImageTk.PhotoImage(Image.open(hidden_path).resize((18, 18), Image.LANCZOS))
             except Exception as e:
                 logger.debug(f"Could not load eye toggle icons: {e}")
 
+        initial_img = self._hidden_icon if self._hidden_icon else ""
+        initial_text = "" if self._hidden_icon else "\u25C9"
+
         self._pw_toggle_btn = ttk.Button(
             self.password_entry,
-            image=self._hidden_icon if self._hidden_icon else "",
-            text="" if self._hidden_icon else "\u25C9",
+            image=initial_img,
+            text=initial_text,
             command=self._toggle_password,
-            bootstyle="link",
+            style="Link.TButton",
             cursor="hand2",
         )
-        self._pw_toggle_btn.place(relx=1.0, rely=0.5, anchor="e", x=-2)
+        self._pw_toggle_btn.place(relx=1.0, rely=0.5, anchor="e", x=-4)
 
         # Remember me
         self.remember_var = tk.BooleanVar(value=False)
@@ -126,7 +131,7 @@ class LoginFrame(ttk.Frame):
         ttk.Button(
             self.frame, text="Login",
             command=self.handle_login,
-            bootstyle=SUCCESS,
+            style="Success.TButton",
         ).pack(pady=(5, 15), ipady=6, fill='x', padx=10)
 
         # Version info
@@ -139,7 +144,7 @@ class LoginFrame(ttk.Frame):
         ttk.Label(
             self.frame, text=version_text,
             font=FontHelper.get_segoe_ui_font(8),
-            bootstyle="secondary"
+            style="Secondary.TLabel"
         ).pack(side=tk.BOTTOM, pady=(10, 0))
 
         self.username_entry.focus_set()

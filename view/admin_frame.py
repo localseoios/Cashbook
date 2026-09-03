@@ -20,6 +20,7 @@ from view.admin.company_mixin import CompanyManagementMixin
 from view.admin.backup_mixin import BackupMixin
 from view.admin.help_mixin import HelpMixin
 from view.admin.settings_mixin import SettingsMixin
+from view.admin.audit_mixin import SecurityAuditMixin
 import logging
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ logger = logging.getLogger(__name__)
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, SettingsMixin, BackupMixin, HelpMixin, ResponsiveFrame):
+class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, SettingsMixin, BackupMixin, HelpMixin, SecurityAuditMixin, ResponsiveFrame):
     """Redesigned Admin Dashboard - User-friendly interface for non-technical users"""
 
     def __init__(self, parent, username, logout_callback, db=None, main_app=None):
@@ -581,6 +582,13 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                                 style="Professional.TButton")
         logout_btn.pack(fill="x")
 
+    def confirm_logout(self):
+        """Confirm logout with user."""
+        from tkinter import messagebox
+        if messagebox.askyesno("Confirm Logout", "Are you sure you want to logout?"):
+            if callable(self.logout_callback):
+                self.logout_callback()
+
     def create_nav_button(self, parent, text, section_id, tooltip, icon_name=None):
         """Create a navigation button with professional styling and optional PNG icon"""
         # Try to get PNG icon if icon_name provided
@@ -724,6 +732,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         section_creators = {
             "overview": self.create_dashboard_overview,
             "users": self.create_user_management,
+            "audit": self.create_security_audit_section,
             "companies": self.create_company_management,
             "company_list": self.create_company_list_view,
             "settings": self.create_system_settings,
@@ -820,6 +829,7 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
         headers = {
             "overview": ("Dashboard", "System overview and quick actions"),
             "users": ("User Management", "Manage user accounts and permissions"),
+            "audit": ("Security Audit Log", "Real-time security events and capability access monitoring"),
             "companies": ("Company Management", "Create and organize company databases"),
             "company_list": ("Company Directory", "Efficient access to all your companies • Sorted by recent activity"),
             "settings": ("System Settings", "Configure application preferences"),

@@ -271,7 +271,7 @@ class ReportsMainFrame(ttk.Frame):
         # Default to "All Time" if we have transaction data, otherwise "This Month"
         default_period = "All Time" if self._transaction_date_range else "This Month"
         self.date_preset_var = tk.StringVar(value=default_period)
-        date_presets = ["All Time", "This Month", "Last Month", "This Quarter", "Last Quarter",
+        date_presets = ["All Time", "This FY", "Last FY", "This Month", "Last Month", "This Quarter", "Last Quarter",
                         "This Year", "Last Year", "YTD", "Custom"]
 
         self.date_combo = ttk.Combobox(period_inner, textvariable=self.date_preset_var,
@@ -817,17 +817,22 @@ class ReportsMainFrame(ttk.Frame):
                 date_from = today.replace(month=(quarter - 1) * 3 + 1, day=1)
                 date_to = today.replace(month=quarter * 3 + 1, day=1) - timedelta(days=1)
 
-        elif preset == "This Year":
-            date_from = today.replace(month=1, day=1)
-            date_to = today.replace(month=12, day=31)
+        elif preset in ("This FY", "This Year"):
+            from model.application_settings import SettingsManager
+            return SettingsManager().get_financial_year_dates(today)
 
-        elif preset == "Last Year":
-            date_from = today.replace(year=today.year - 1, month=1, day=1)
-            date_to = today.replace(year=today.year - 1, month=12, day=31)
+        elif preset in ("Last FY", "Last Year"):
+            from model.application_settings import SettingsManager
+            # Date in previous FY
+            fy_start_m = SettingsManager().get_financial_year_start_month()
+            start_str, _ = SettingsManager().get_financial_year_dates(today)
+            prev_fy_date = datetime.strptime(start_str, '%Y-%m-%d') - timedelta(days=1)
+            return SettingsManager().get_financial_year_dates(prev_fy_date)
 
         elif preset == "YTD":
-            date_from = today.replace(month=1, day=1)
-            date_to = today
+            from model.application_settings import SettingsManager
+            start_str, _ = SettingsManager().get_financial_year_dates(today)
+            return start_str, today.strftime('%Y-%m-%d')
 
         else:
             # Default fallback

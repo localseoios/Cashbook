@@ -11,14 +11,17 @@ logger = logging.getLogger(__name__)
 
 
 class Database:
-    def __init__(self):
+    def __init__(self, users_db: str = None):
         # Resolve database path relative to the application directory
         # so it works correctly both in development and frozen EXE mode
-        try:
-            from utils.app_initialization import get_data_path
-            self.users_db = get_data_path("users.db")
-        except ImportError:
-            self.users_db = "users.db"
+        if users_db:
+            self.users_db = users_db
+        else:
+            try:
+                from utils.app_initialization import get_data_path
+                self.users_db = get_data_path("users.db")
+            except ImportError:
+                self.users_db = "users.db"
         self.init_users_db()
 
     def init_users_db(self):
@@ -44,6 +47,13 @@ class Database:
                 columns = [col[1] for col in cursor.fetchall()]
                 if 'salt' not in columns:
                     cursor.execute("ALTER TABLE users ADD COLUMN salt TEXT")
+
+            # Ensure all RBAC tables (roles, permissions, role_permissions, user_roles, user_company_permissions, security_audit_log) exist
+            try:
+                from model.rbac_schema import ensure_rbac_tables
+                ensure_rbac_tables(self.users_db)
+            except Exception as e:
+                logger.error(f"Error ensuring RBAC tables: {e}")
 
                 # Create company_categories table
                 cursor.execute('''
@@ -228,6 +238,8 @@ class Database:
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash ON transactions(import_hash)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_account ON transactions(date, account_id)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_category ON transactions(date, category_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_type_account ON transactions(date, type, account_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_categories_id_type_gst ON categories(id, type, gst_percentage)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash_account ON transactions(import_hash, account_id)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_description ON transactions(description)')
 
@@ -607,20 +619,57 @@ class Database:
             logger.error(f"Error getting users: {e}")
             return []
 
+    def get_available_roles(self):
+        """Get all available system and custom roles from the RBAC roles table."""
+        try:
+            from model.rbac_schema import ensure_rbac_tables
+            ensure_rbac_tables(self.users_db)
+
+            with get_db_connection(self.users_db, row_factory=True) as (conn, cursor):
+                cursor.execute("SELECT name FROM roles ORDER BY id")
+                roles = [row['name'] for row in cursor.fetchall()]
+                if roles:
+                    return roles
+        except Exception as e:
+            logger.error(f"Error fetching roles from DB: {e}")
+
+        return ["Admin", "User"]
+
+    def _sync_user_roles(self, cursor, user_id: int, role_name: str):
+        """Synchronize user_roles junction table for a user and role name."""
+        try:
+            from model.rbac_schema import ensure_rbac_tables
+            ensure_rbac_tables(self.users_db)
+
+            cursor.execute("SELECT id FROM roles WHERE LOWER(name) = LOWER(?)", (role_name,))
+            row = cursor.fetchone()
+            if row:
+                role_id = row[0]
+                cursor.execute("INSERT OR REPLACE INTO user_roles (user_id, role_id) VALUES (?, ?)", (user_id, role_id))
+        except Exception as e:
+            logger.error(f"Error syncing user_roles: {e}")
+
     def add_user(self, username, password, role):
-        """Add a new user to the database"""
+        """Add a new user to the database and sync RBAC roles"""
         if not username or not password or not role:
             raise ValueError("Username, password, and role are required")
 
-        if role not in ["Admin", "Client"]:
-            raise ValueError("Role must be 'Admin' or 'Client'")
+        avail_roles = self.get_available_roles()
+        # Case-insensitive match check
+        matched_role = next((r for r in avail_roles if r.lower() == role.lower()), None)
+        if not matched_role:
+            # Fallback legacy alias mapping
+            if role.lower() in ['user', 'client', 'client viewer']:
+                matched_role = 'User'
+            elif role.lower() == 'admin':
+                matched_role = 'Admin'
+            else:
+                matched_role = role
 
         hashed_password, salt = self._hash_password(password)
 
         try:
             with get_db_connection(self.users_db) as (conn, cursor):
-                # Set busy timeout
-
                 # Check if username already exists
                 cursor.execute("SELECT COUNT(*) FROM users WHERE username = ?", (username,))
                 if cursor.fetchone()[0] > 0:
@@ -629,14 +678,17 @@ class Database:
                 # Insert new user
                 cursor.execute(
                     "INSERT INTO users (username, password, role, salt) VALUES (?, ?, ?, ?)",
-                    (username, hashed_password, role, salt)
+                    (username, hashed_password, matched_role, salt)
                 )
+                user_id = cursor.lastrowid
+
+                # Sync user_roles junction table
+                self._sync_user_roles(cursor, user_id, matched_role)
 
                 conn.commit()
-                return cursor.lastrowid
+                return user_id
 
         except sqlite3.Error as e:
-            conn.rollback()
             logger.error(f"Error adding user: {e}")
             raise
 
@@ -684,6 +736,7 @@ class Database:
                 if role:
                     update_fields.append("role = ?")
                     params.append(role)
+                    self._sync_user_roles(cursor, user_id, role)
 
                 if not update_fields:
                     return False  # Nothing to update

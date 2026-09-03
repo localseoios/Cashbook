@@ -2,6 +2,7 @@ import logging
 import sqlite3
 
 from model.base_model import BaseModel
+from security.security_context import require_permission
 from utils.db_utils import get_db_connection
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ class Category(BaseModel):
     def primary_key(self):
         return "id"
 
+    @require_permission('categories:manage')
     def create_category(self, name, category_type, gst_percentage=0.0):
         """
         Create a new category
@@ -116,6 +118,7 @@ class Category(BaseModel):
             logger.error(f"Unexpected error in get_all_categories: {e}")
             return []
 
+    @require_permission('categories:manage')
     def update_category(self, category_id, name=None, category_type=None, gst_percentage=None):
         """Update category details"""
         try:
@@ -144,6 +147,7 @@ class Category(BaseModel):
             logger.error(f"Database error: {e}")
             raise
 
+    @require_permission('categories:manage')
     def update_gst_percentage(self, category_id, new_gst_percentage, changed_by=None, reason=None):
         """
         Update category GST percentage with audit trail
@@ -222,6 +226,7 @@ class Category(BaseModel):
             logger.error(f"Database error updating GST percentage: {e}")
             raise
 
+    @require_permission('categories:manage')
     def delete_category(self, category_id):
         """Delete a category (only if it's not used in transactions)"""
         try:
@@ -266,6 +271,7 @@ class Category(BaseModel):
             logger.error(f"Database error: {e}")
             raise
 
+    @require_permission('categories:manage')
     def clear_all_categories(self):
         """Clear all categories from the database"""
         try:

@@ -219,9 +219,25 @@ def initialize_default_bank_templates(db_path):
         logger.error(f"Error initializing default bank templates: {e}")
         return False
 
+def safely_set_locale():
+    """Safely configure LC_TIME/LC_ALL locale with fallbacks to avoid crashes."""
+    import locale
+    for loc in ("", "en_US.UTF-8", "en_US", "C"):
+        try:
+            locale.setlocale(locale.LC_TIME, loc)
+            logger.info(f"Locale set successfully: '{loc}'")
+            return loc
+        except (locale.Error, ValueError) as e:
+            logger.debug(f"Locale '{loc}' not supported: {e}")
+    return "C"
+
+
 def initialize_application():
     """Initialize the application with all required setup"""
     logger.info("Initializing Cashbook application...")
+
+    # Set locale safely
+    safely_set_locale()
 
     # Ensure users database exists and has required tables
     users_db = "users.db"

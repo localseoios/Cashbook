@@ -111,43 +111,82 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.bind("<Configure>", self.on_window_resize)
 
     def _apply_permission_restrictions(self):
-        """Disable write operations based on user permission level.
+        """Disable write and admin operations across CompanyFrame based on compiled RBAC permissions."""
+        from security.rbac_manager import RBACManager
+        from security.security_context import SecurityContext
 
-        owner  — full access (default)
-        editor — can add/edit transactions, cannot delete
-        viewer — read-only, all write buttons disabled
-        """
-        if self.permission == "owner":
-            return  # Full access
+        session = SecurityContext.get_current_session()
+        is_admin_or_owner = (session and session.is_admin()) or getattr(self, 'permission', None) == "owner"
 
-        if self.permission == "viewer":
-            # Disable all write buttons
-            for attr in ('add_btn', 'edit_btn', 'delete_btn'):
+        if is_admin_or_owner:
+            for attr in ('add_btn', 'edit_btn', 'delete_btn', 'import_tx_btn', 'accounts_btn', 'categories_btn', 'journal_btn', 'reconcile_btn', 'share_btn', 'import_co_btn', 'export_co_btn'):
                 btn = getattr(self, attr, None)
                 if btn:
+                    btn.configure(state="normal")
+            return
+
+        user_id = session.user_id if session else None
+        eff_perms = RBACManager.get_effective_permissions(user_id, getattr(self, 'company_id', None))
+
+        # Check permissions for buttons
+        perm_map = {
+            'add_btn': 'transactions:create',
+            'edit_btn': 'transactions:update',
+            'delete_btn': 'transactions:delete',
+            'import_tx_btn': 'transactions:import',
+            'accounts_btn': 'accounts:manage',
+            'categories_btn': 'categories:manage',
+            'journal_btn': 'journal:post',
+            'reconcile_btn': 'reconciliation:perform',
+            'share_btn': 'company:share',
+            'import_co_btn': 'company:share',
+            'export_co_btn': 'company:share'
+        }
+
+        # Fallback to legacy string check if no atomic permissions compiled
+        if not eff_perms and self.permission:
+            if self.permission == "viewer":
+                for attr in ('add_btn', 'edit_btn', 'delete_btn'):
+                    btn = getattr(self, attr, None)
+                    if btn:
+                        btn.configure(state="disabled")
+                self.title = f"Cashbook - {self.company_name} (View Only)"
+            elif self.permission == "editor":
+                btn = getattr(self, 'delete_btn', None)
+                if btn:
                     btn.configure(state="disabled")
-            # Show read-only indicator in title
-            self.title = f"Cashbook - {self.company_name} (View Only)"
-            logger.info(f"Permission: viewer — write operations disabled for {self.company_name}")
+            return
 
-        elif self.permission == "editor":
-            # Editor can add/edit but not delete
-            btn = getattr(self, 'delete_btn', None)
+        for attr, pcode in perm_map.items():
+            btn = getattr(self, attr, None)
             if btn:
-                btn.configure(state="disabled")
-            logger.info(f"Permission: editor — delete disabled for {self.company_name}")
+                if pcode not in eff_perms:
+                    btn.configure(state="disabled")
+                else:
+                    btn.configure(state="normal")
 
-    def _check_write_permission(self, operation="modify"):
-        """Check if current permission allows the operation. Shows warning if not."""
-        if self.permission == "viewer":
-            messagebox.showwarning("Read Only",
-                                   "You have view-only access to this company.\n"
-                                   "Contact an admin to request edit permissions.")
-            return False
-        if self.permission == "editor" and operation == "delete":
-            messagebox.showwarning("Permission Denied",
-                                   "Your editor role does not allow deleting records.\n"
-                                   "Contact an admin for owner-level access.")
+        if 'transactions:update' not in eff_perms:
+            self.title = f"Cashbook - {self.company_name} (View Only)"
+
+    def _check_write_permission(self, permission_code="transactions:update", operation="modify"):
+        """Check if current user has the required atomic permission. Shows warning if not."""
+        from security.rbac_manager import RBACManager
+        from security.security_context import SecurityContext
+
+        session = SecurityContext.get_current_session()
+        if (session and session.is_admin()) or getattr(self, 'permission', None) == "owner":
+            return True
+
+        user_id = session.user_id if session else None
+        company_id = getattr(self, 'company_id', None)
+
+        if not RBACManager.has_permission(user_id, permission_code, company_id):
+            messagebox.showwarning(
+                "Permission Denied",
+                f"Your assigned role does not allow this operation ({operation}).\n"
+                f"Required capability: '{permission_code}'.\n"
+                f"Please contact a system administrator to request access."
+            )
             return False
         return True
 
@@ -445,53 +484,33 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def apply_normal_layout(self):
         """Apply normal single-row layout"""
-        # Configure columns to expand proportionally
         for i, group in enumerate(self.toolbar_groups):
-            # Configure grid weights for responsive behavior
-            if group == self.help_group:
-                # Help group stays on the right
-                self.toolbar_frame.grid_columnconfigure(i, weight=0)
-                group.grid(
-                    row=0,
-                    column=i,
-                    sticky="ew",
-                    padx=(
-                        5,
-                        0 if i == len(
-                            self.toolbar_groups) -
-                        1 else 5),
-                    pady=2)
-            else:
-                self.toolbar_frame.grid_columnconfigure(i, weight=1)
-                group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
+            self.toolbar_frame.grid_columnconfigure(i, weight=1)
+            group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
     def apply_compact_layout(self):
         """Apply compact two-row layout"""
-        # First row: Transaction, Data Management, Operations
         primary_groups = [self.transaction_group, self.data_group, self.operations_group]
         for i, group in enumerate(primary_groups):
             self.toolbar_frame.grid_columnconfigure(i, weight=1)
             group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
-        # Second row: Analysis, Import/Export, Help
-        secondary_groups = [self.analysis_group, self.import_export_group, self.help_group]
+        secondary_groups = [self.analysis_group, self.import_export_group]
         for i, group in enumerate(secondary_groups):
-            self.toolbar_frame.grid_columnconfigure(i, weight=1 if group != self.help_group else 0)
+            self.toolbar_frame.grid_columnconfigure(i, weight=1)
             group.grid(row=1, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
     def apply_minimal_layout(self):
         """Apply minimal vertical or very compact layout"""
-        # Stack groups vertically in pairs
         row = 0
         for i in range(0, len(self.toolbar_groups), 2):
-            # Two groups per row
             group1 = self.toolbar_groups[i]
             self.toolbar_frame.grid_columnconfigure(0, weight=1)
             group1.grid(row=row, column=0, sticky="ew", padx=(0, 5), pady=2)
 
             if i + 1 < len(self.toolbar_groups):
                 group2 = self.toolbar_groups[i + 1]
-                self.toolbar_frame.grid_columnconfigure(1, weight=1 if group2 != self.help_group else 0)
+                self.toolbar_frame.grid_columnconfigure(1, weight=1)
                 group2.grid(row=row, column=1, sticky="ew", padx=(5, 0), pady=2)
 
             row += 1
@@ -868,11 +887,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.operations_group = ttk.Labelframe(self.toolbar_frame, text="Operations", padding=(5, 0, 5, 5))
         self.analysis_group = ttk.Labelframe(self.toolbar_frame, text="Analysis", padding=(5, 0, 5, 5))
         self.import_export_group = ttk.Labelframe(self.toolbar_frame, text="Import/Export", padding=(5, 0, 5, 5))
-        self.help_group = ttk.Labelframe(self.toolbar_frame, text="Help", padding=(5, 0, 5, 5))
 
         self.toolbar_groups = [
             self.transaction_group, self.data_group, self.operations_group,
-            self.analysis_group, self.import_export_group, self.help_group
+            self.analysis_group, self.import_export_group
         ]
 
         self.apply_responsive_toolbar_layout()
@@ -934,10 +952,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.rules_icon = None
         self.create_toolbar_button(self.import_export_group, self.rules_icon, "Rules", self.open_rules_management,
                                    "Manage transaction categorization rules", bootstyle=WARNING)
-
-        # Help
-        self.create_toolbar_button(self.help_group, self.help_icon, "Help", self.show_help_menu,
-                                   "Access help, tutorials, and keyboard shortcuts", bootstyle=INFO)
 
     def _create_search_and_filter(self, parent):
         """Create search bar and filter panel (both initially hidden)."""
@@ -1060,7 +1074,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.sort_reverse = False
         self.original_data = []
 
-        apply_grid_style("Modern.Treeview", row_height=28)
+        apply_grid_style("Modern.Treeview", row_height=32)
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
                                  style="Modern.Treeview", selectmode="extended")
 
@@ -1416,8 +1430,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         menu.delete(0, "end")
 
         # Permission-aware state for menu items
-        _can_edit = "normal" if self.permission in ("owner", "editor") else "disabled"
-        _can_delete = "normal" if self.permission == "owner" else "disabled"
+        from security.security_context import SecurityContext
+        session = SecurityContext.get_current_session()
+        is_admin_or_owner = (session and session.is_admin()) or self.permission == "owner"
+        _can_edit = "normal" if (is_admin_or_owner or self.permission in ("owner", "editor")) else "disabled"
+        _can_delete = "normal" if (is_admin_or_owner or self.permission == "owner") else "disabled"
 
         if selected_count <= 1:
             # === Single transaction context menu ===
@@ -1478,8 +1495,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         menu.delete(0, "end")
 
         # Permission-aware state for keyboard context menu
-        _can_edit = "normal" if self.permission in ("owner", "editor") else "disabled"
-        _can_delete = "normal" if self.permission == "owner" else "disabled"
+        from security.security_context import SecurityContext
+        session = SecurityContext.get_current_session()
+        is_admin_or_owner = (session and session.is_admin()) or self.permission == "owner"
+        _can_edit = "normal" if (is_admin_or_owner or self.permission in ("owner", "editor")) else "disabled"
+        _can_delete = "normal" if (is_admin_or_owner or self.permission == "owner") else "disabled"
 
         if selected_count <= 1:
             menu.add_command(label="Edit Transaction", command=self.edit_transaction, state=_can_edit)
@@ -2064,7 +2084,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def add_transaction(self):
         """Show improved dialog to add a new transaction"""
-        if not self._check_write_permission("add"):
+        if not self._check_write_permission("transactions:create", "add"):
             return
         try:
             from view.improved_transaction_dialog import ImprovedTransactionDialog
@@ -2295,7 +2315,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def split_transaction(self):
         """Split the selected transaction into multiple categories/accounts"""
-        if not self._check_write_permission("edit"):
+        if not self._check_write_permission("transactions:update", "edit"):
             return
         # Get selected item
         selected = self.tree.selection()
@@ -2357,7 +2377,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def start_inline_edit(self, event=None):
         """Start inline editing of selected cell - optimized for performance with enhanced robustness"""
-        if not self._check_write_permission("edit"):
+        if not self._check_write_permission("transactions:update", "edit"):
             return
         try:
             # Cancel any existing edit first
@@ -3822,7 +3842,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def edit_transaction(self):
         """Show dialog to edit the selected transaction"""
-        if not self._check_write_permission("edit"):
+        if not self._check_write_permission("transactions:update", "edit"):
             return
         # Get selected item
         selected = self.tree.selection()
@@ -4077,7 +4097,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def delete_transaction(self):
         """Delete the selected transaction"""
-        if not self._check_write_permission("delete"):
+        if not self._check_write_permission("transactions:delete", "delete"):
             return
         # Get selected item
         selected = self.tree.selection()
@@ -4142,7 +4162,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def delete_selected_transactions(self):
         """Delete all transactions that are marked as selected (checked)"""
-        if not self._check_write_permission("delete"):
+        if not self._check_write_permission("transactions:delete", "delete"):
             return
         try:
             # Get all selected transactions from treeview
@@ -4345,7 +4365,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def paste_transaction(self):
         """Paste the transaction from clipboard"""
-        if not self._check_write_permission("add"):
+        if not self._check_write_permission("transactions:create", "add"):
             return
         if not hasattr(self, 'clipboard_transaction') or not self.clipboard_transaction:
             messagebox.showinfo("Information", "No transaction in clipboard")
@@ -4656,6 +4676,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def open_journal_entry(self):
         """Open the journal entry screen"""
+        if not self._check_write_permission("journal:read", "view journal"):
+            return
         try:
             # Get the main application container
             main_app = self.parent
@@ -4745,6 +4767,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def open_reconciliation(self):
         """Open the bank reconciliation screen"""
+        if not self._check_write_permission("reconciliation:read", "view reconciliation"):
+            return
         # Get the main application container
         main_app = self.parent
 
@@ -5066,7 +5090,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.bind_all("<Control-s>", lambda e: self.save_current_changes())
         self.bind_all("<Control-f>", lambda e: self.toggle_search_panel())
         self.bind_all("<Control-e>", lambda e: self.export_company())
-        self.bind_all("<F1>", lambda e: self.show_context_help())
         self.bind_all("<F5>", lambda e: self.refresh_data())
         self.bind_all("<Escape>", lambda e: self.close_current_dialog())
 
@@ -5085,40 +5108,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.bind_all("<Control-u>", lambda e: self.edit_transaction())
         self.bind_all("<Control-r>", lambda e: self.reconcile_selected())
         self.bind_all("<Control-Shift-s>", lambda e: self.split_selected_transaction())
-        self.bind_all("<Delete>", lambda e: self.delete_transaction())
 
     def save_current_changes(self):
         """Save any pending changes"""
-        # This would save any unsaved changes
         self.status_var.set("Changes saved")
-
-    def show_context_help(self):
-        """Show context-sensitive help"""
-        HelpDialog.show_context_help("transactions", {
-            "title": "Transaction Management Help",
-            "content": """
-You are currently in the Transaction Management view.
-
-Here you can:
-- Add new transactions with Ctrl+N or the Add button
-- Edit transactions by double-clicking or using Ctrl+U
-- Delete transactions with Delete key or Ctrl+D
-- Search transactions with Ctrl+F
-- Filter by date, account, category, or type
-
-Quick Tips:
-- Use the search panel to find specific transactions
-- Double-click on any transaction to edit it
-- Right-click for additional options
-- Use keyboard shortcuts for faster navigation
-            """,
-            "shortcuts": [
-                "Ctrl+N: Add transaction",
-                "Ctrl+F: Search transactions",
-                "Ctrl+D: Delete transaction",
-                "F5: Refresh data"
-            ]
-        })
 
     def refresh_data(self):
         """Refresh all data"""
@@ -5162,22 +5155,3 @@ Quick Tips:
             self.split_transaction()
         else:
             messagebox.showinfo("No Selection", "Please select a transaction to split")
-
-    def show_help_menu(self):
-        """Show the main help menu"""
-        try:
-            HelpMenuManager.show_help_menu()
-        except ImportError:
-            messagebox.showerror(
-                "Error",
-                "The help system is not available. Please ensure all required modules are installed."
-            )
-        except Exception as e:
-            logger.exception("Failed to open help menu")
-
-            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
-
-    def start_guided_tour(self):
-        """Start the guided tour for new users"""
-        tour = GuidedTour(self)
-        tour.start_tour()

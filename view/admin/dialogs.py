@@ -386,9 +386,11 @@ class UserWizardDialog:
         role_frame.pack(fill="x", pady=(0, 15))
 
         ttk.Label(role_frame, text="Role:").pack(anchor="w")
-        self.role_var = tk.StringVar(value="Client")
+        avail_roles = self.db.get_available_roles() if hasattr(self.db, 'get_available_roles') else ["Admin", "User"]
+        default_role = avail_roles[-1] if avail_roles else "User"
+        self.role_var = tk.StringVar(value=default_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                  values=["Admin", "Client"], state="readonly")
+                                  values=avail_roles, state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
 
         # Buttons section with better visibility - always at bottom
@@ -1086,13 +1088,14 @@ class UserEditDialog:
         role_frame.pack(fill="x", pady=(0, 15))
 
         ttk.Label(role_frame, text="Role:").pack(anchor="w")
+        avail_roles = self.db.get_available_roles() if hasattr(self.db, 'get_available_roles') else ["Admin", "User"]
         self.role_var = tk.StringVar(value=self.current_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                  values=["user", "admin"], state="readonly")
+                                  values=avail_roles, state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
 
         # Company Assignments section
-        if self.user_id and self.current_role != "admin":
+        if self.user_id and self.current_role.lower() != "admin":
             assign_frame = ttk.LabelFrame(main_frame, text="Company Assignments", padding=10)
             assign_frame.pack(fill="both", expand=True, pady=(0, 10))
 
@@ -1162,22 +1165,22 @@ class UserEditDialog:
         save_btn.pack(side="right", pady=5)
 
     def save_changes(self):
-        """Save user changes"""
+        """Save user changes and sync user_roles"""
         new_password = self.password_var.get().strip()
         role = self.role_var.get()
 
         try:
-            with get_db_connection(self.db.users_db) as (conn, cursor):
-                # Update role
-                cursor.execute("UPDATE users SET role = ? WHERE username = ?",
-                               (role, self.username))
-
-                # Update password if provided
-                if new_password:
-                    from model.user import _hash_password_pbkdf2
-                    hashed_password, salt = _hash_password_pbkdf2(new_password)
-                    cursor.execute("UPDATE users SET password = ?, salt = ? WHERE username = ?",
-                                   (hashed_password, salt, self.username))
+            if hasattr(self.db, 'update_user') and self.user_id:
+                self.db.update_user(self.user_id, self.username, password=new_password or None, role=role)
+            else:
+                with get_db_connection(self.db.users_db) as (conn, cursor):
+                    cursor.execute("UPDATE users SET role = ? WHERE username = ?", (role, self.username))
+                    if new_password:
+                        from model.user import _hash_password_pbkdf2
+                        hashed_password, salt = _hash_password_pbkdf2(new_password)
+                        cursor.execute("UPDATE users SET password = ?, salt = ? WHERE username = ?",
+                                       (hashed_password, salt, self.username))
+                    conn.commit()
 
                 conn.commit()
 
@@ -1365,9 +1368,11 @@ class UserRoleDialog:
         role_frame.pack(fill="x")
 
         ttk.Label(role_frame, text="New Role:").pack(anchor="w")
+        db_obj = getattr(self.parent, 'db', None)
+        avail_roles = db_obj.get_available_roles() if db_obj and hasattr(db_obj, 'get_available_roles') else ["Admin", "User"]
         self.role_var = tk.StringVar(value=self.current_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
-                                  values=["user", "admin"], state="readonly")
+                                  values=avail_roles, state="readonly")
         role_combo.pack(fill="x", pady=(5, 0))
 
         # Buttons section with better visibility
@@ -1395,7 +1400,7 @@ class UserRoleDialog:
         change_btn.pack(side="right", ipadx=10)
 
     def change_role(self):
-        """Change user role"""
+        """Change user role and sync user_roles"""
         new_role = self.role_var.get()
 
         if new_role == self.current_role:
@@ -1403,9 +1408,18 @@ class UserRoleDialog:
             return
 
         try:
-            with get_db_connection(self.parent.db.users_db) as (conn, cursor):
+            db_obj = getattr(self.parent, 'db', None)
+            users_db = getattr(db_obj, 'users_db', 'users.db')
+
+            with get_db_connection(users_db) as (conn, cursor):
                 cursor.execute("UPDATE users SET role = ? WHERE username = ?",
                                (new_role, self.username))
+                cursor.execute("SELECT id FROM users WHERE username = ?", (self.username,))
+                urow = cursor.fetchone()
+                if urow:
+                    user_id = urow[0]
+                    if db_obj and hasattr(db_obj, '_sync_user_roles'):
+                        db_obj._sync_user_roles(cursor, user_id, new_role)
                 conn.commit()
 
             self.result = True

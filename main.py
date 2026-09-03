@@ -233,6 +233,22 @@ class CashbookApp:
             self.current_role = role
             self.current_user_id = user_id
 
+            # Set thread-local SecurityContext session for active user
+            try:
+                from security.security_context import SecurityContext
+                from security.rbac_manager import RBACManager
+                eff_perms = RBACManager.get_effective_permissions(user_id, db_path=self.db.users_db)
+                if role.lower() == "admin":
+                    eff_perms.add("*")
+                SecurityContext.set_current_session(
+                    user_id=user_id,
+                    username=username,
+                    role=role,
+                    permissions=eff_perms
+                )
+            except Exception as e:
+                logger.error(f"Error setting SecurityContext session: {e}")
+
             # Initialize activity timer on login
             import time
             self._last_activity = time.time()
@@ -254,6 +270,12 @@ class CashbookApp:
         if self.current_user:
             log_user_logout(self.current_user, self.db.users_db)
         
+        try:
+            from security.security_context import SecurityContext
+            SecurityContext.clear_session()
+        except Exception:
+            pass
+
         self.current_user = None
         self.current_role = None
         self.current_user_id = None

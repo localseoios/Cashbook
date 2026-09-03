@@ -3,6 +3,7 @@ import sqlite3
 import json
 from datetime import datetime
 from model.base_model import BaseModel
+from security.security_context import require_permission
 from utils.db_utils import get_db_connection, add_column_if_not_exists
 from utils.error_handling import DatabaseError
 
@@ -183,6 +184,7 @@ class BankReconciliationSession(BaseModel):
         except sqlite3.Error as e:
             logger.warning(f"Error creating enhanced tables: {e}")
 
+    @require_permission('reconciliation:perform')
     def create_reconciliation_session(self, account_id, statement_date, statement_balance, created_by=None):
         """Create a new bank reconciliation session"""
         try:
@@ -359,6 +361,7 @@ class BankReconciliationSession(BaseModel):
 
     # ==================== CLEARANCE TRACKING ====================
 
+    @require_permission('reconciliation:perform')
     def mark_transaction_cleared(self, transaction_id, session_id, cleared_date=None,
                                  bank_reference=None, notes=None, cleared_by=None):
         """Mark a book transaction as cleared (appeared on bank statement)"""
@@ -398,6 +401,7 @@ class BankReconciliationSession(BaseModel):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error marking transaction cleared: {str(e)}")
 
+    @require_permission('reconciliation:perform')
     def mark_transaction_outstanding(self, transaction_id, session_id, notes=None):
         """Mark a transaction as outstanding (not yet cleared)"""
         try:
@@ -518,6 +522,7 @@ class BankReconciliationSession(BaseModel):
 
     # ==================== LOCKING & COMPLIANCE ====================
 
+    @require_permission('reconciliation:approve')
     def lock_reconciliation(self, session_id, locked_by=None):
         """Lock a completed reconciliation to prevent modifications"""
         try:
