@@ -116,9 +116,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         from security.security_context import SecurityContext
 
         session = SecurityContext.get_current_session()
-        user_id = session.user_id if session else None
+        is_admin_or_owner = (session and session.is_admin()) or getattr(self, 'permission', None) == "owner"
 
-        # Resolve effective permission set
+        if is_admin_or_owner:
+            for attr in ('add_btn', 'edit_btn', 'delete_btn', 'import_tx_btn', 'accounts_btn', 'categories_btn', 'journal_btn', 'reconcile_btn', 'share_btn', 'import_co_btn', 'export_co_btn'):
+                btn = getattr(self, attr, None)
+                if btn:
+                    btn.configure(state="normal")
+            return
+
+        user_id = session.user_id if session else None
         eff_perms = RBACManager.get_effective_permissions(user_id, getattr(self, 'company_id', None))
 
         # Check permissions for buttons
@@ -153,12 +160,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         for attr, pcode in perm_map.items():
             btn = getattr(self, attr, None)
             if btn:
-                if pcode not in eff_perms and not (session and session.is_admin()):
+                if pcode not in eff_perms:
                     btn.configure(state="disabled")
                 else:
                     btn.configure(state="normal")
 
-        if 'transactions:update' not in eff_perms and not (session and session.is_admin()):
+        if 'transactions:update' not in eff_perms:
             self.title = f"Cashbook - {self.company_name} (View Only)"
 
     def _check_write_permission(self, permission_code="transactions:update", operation="modify"):
@@ -167,7 +174,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         from security.security_context import SecurityContext
 
         session = SecurityContext.get_current_session()
-        if session and session.is_admin():
+        if (session and session.is_admin()) or getattr(self, 'permission', None) == "owner":
             return True
 
         user_id = session.user_id if session else None
@@ -1423,8 +1430,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         menu.delete(0, "end")
 
         # Permission-aware state for menu items
-        _can_edit = "normal" if self.permission in ("owner", "editor") else "disabled"
-        _can_delete = "normal" if self.permission == "owner" else "disabled"
+        from security.security_context import SecurityContext
+        session = SecurityContext.get_current_session()
+        is_admin_or_owner = (session and session.is_admin()) or self.permission == "owner"
+        _can_edit = "normal" if (is_admin_or_owner or self.permission in ("owner", "editor")) else "disabled"
+        _can_delete = "normal" if (is_admin_or_owner or self.permission == "owner") else "disabled"
 
         if selected_count <= 1:
             # === Single transaction context menu ===
@@ -1485,8 +1495,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         menu.delete(0, "end")
 
         # Permission-aware state for keyboard context menu
-        _can_edit = "normal" if self.permission in ("owner", "editor") else "disabled"
-        _can_delete = "normal" if self.permission == "owner" else "disabled"
+        from security.security_context import SecurityContext
+        session = SecurityContext.get_current_session()
+        is_admin_or_owner = (session and session.is_admin()) or self.permission == "owner"
+        _can_edit = "normal" if (is_admin_or_owner or self.permission in ("owner", "editor")) else "disabled"
+        _can_delete = "normal" if (is_admin_or_owner or self.permission == "owner") else "disabled"
 
         if selected_count <= 1:
             menu.add_command(label="Edit Transaction", command=self.edit_transaction, state=_can_edit)
