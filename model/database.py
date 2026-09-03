@@ -228,6 +228,8 @@ class Database:
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash ON transactions(import_hash)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_account ON transactions(date, account_id)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_category ON transactions(date, category_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_date_type_account ON transactions(date, type, account_id)')
+                cursor.execute('CREATE INDEX IF NOT EXISTS idx_categories_id_type_gst ON categories(id, type, gst_percentage)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_import_hash_account ON transactions(import_hash, account_id)')
                 cursor.execute('CREATE INDEX IF NOT EXISTS idx_transactions_description ON transactions(description)')
 

@@ -60,6 +60,18 @@ def add_performance_indexes(db_path):
                     'table': 'transactions',
                     'columns': '(date, category_id)',
                     'reason': 'Report generation and category-based queries'
+                },
+                {
+                    'name': 'idx_transactions_date_type_account',
+                    'table': 'transactions',
+                    'columns': '(date, type, account_id)',
+                    'reason': 'Composite date, transaction type, and account filtering for financial reports'
+                },
+                {
+                    'name': 'idx_categories_id_type_gst',
+                    'table': 'categories',
+                    'columns': '(id, type, gst_percentage)',
+                    'reason': 'Composite category lookup with type and GST rate'
                 }
             ]
 
