@@ -130,7 +130,17 @@ class UserManagementMixin:
             style="Primary.TButton",
             width=20
         )
-        matrix_btn.pack(side="left", pady=5)
+        matrix_btn.pack(side="left", padx=(0, 10), pady=5)
+
+        # Security Audit Log button
+        audit_btn = ttk.Button(
+            btn_frame,
+            text="Security Audit Log",
+            command=self.show_security_audit_log,
+            style="Info.TButton",
+            width=18
+        )
+        audit_btn.pack(side="left", pady=5)
 
     def manage_role_matrix(self):
         """Open the Role and Permission Matrix configuration dialog."""
@@ -140,6 +150,13 @@ class UserManagementMixin:
         dialog.show()
         if dialog.result:
             self.load_users()
+
+    def show_security_audit_log(self):
+        """Open the Security Audit Log modal dialog."""
+        from view.admin.rbac_dialogs import SecurityAuditDialog
+        users_db = getattr(self.db, 'users_db', 'users.db')
+        dialog = SecurityAuditDialog(self, users_db)
+        dialog.show()
 
     def create_user_list(self):
         """Create user list with modern card-based interface"""

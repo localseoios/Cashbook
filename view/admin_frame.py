@@ -490,12 +490,6 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                                "users", "Manage user accounts and permissions",
                                icon_name='users')
 
-        # Security Audit
-        self.create_nav_button(nav_frame,
-                               "  Security Audit",
-                               "audit", "Real-time security audit trails and log export",
-                               icon_name='settings')
-
         # Company Management
         self.create_nav_button(nav_frame,
                                "  Company Management",

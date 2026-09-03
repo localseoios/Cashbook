@@ -449,3 +449,149 @@ class UserPermissionGrantDialog:
                     self.tree.insert("", "end", values=(cid, cname, perm_level))
         except Exception as e:
             logger.error(f"Error loading user companies: {e}")
+
+
+class SecurityAuditDialog:
+    """Modal dialog displaying security audit events, status metrics, and log export."""
+
+    def __init__(self, parent, db_path: str = "users.db"):
+        self.parent = parent
+        self.db_path = db_path
+
+    def show(self):
+        ensure_rbac_tables(self.db_path)
+        dialog = create_modal_dialog(self.parent, "Security Audit Log", 880, 620)
+
+        main_frame = ttk.Frame(dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        # Header
+        header_frame = ttk.Frame(main_frame)
+        header_frame.pack(fill="x", pady=(0, 15))
+
+        title = ttk.Label(
+            header_frame,
+            text="Security Audit Log & Capability Trail",
+            font=("TkDefaultFont", 15, "bold"),
+            style="Primary.TLabel"
+        )
+        title.pack(side="left")
+
+        export_btn = ttk.Button(
+            header_frame,
+            text="Export Audit CSV",
+            style="Success.TButton",
+            command=self._export_csv
+        )
+        export_btn.pack(side="right")
+
+        # Stat cards
+        stat_frame = ttk.Frame(main_frame)
+        stat_frame.pack(fill="x", pady=(0, 15))
+
+        self.lbl_total = ttk.Label(stat_frame, text="Total: 0", font=("TkDefaultFont", 10, "bold"))
+        self.lbl_total.pack(side="left", padx=(0, 20))
+
+        self.lbl_granted = ttk.Label(stat_frame, text="Granted: 0", font=("TkDefaultFont", 10, "bold"), foreground="green")
+        self.lbl_granted.pack(side="left", padx=(0, 20))
+
+        self.lbl_denied = ttk.Label(stat_frame, text="Denied: 0", font=("TkDefaultFont", 10, "bold"), foreground="red")
+        self.lbl_denied.pack(side="left")
+
+        # Table
+        tree_frame = ttk.Frame(main_frame)
+        tree_frame.pack(fill="both", expand=True, pady=(0, 15))
+
+        columns = ("timestamp", "user", "action", "resource", "permission", "status", "details")
+        self.tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=12)
+        self.tree.heading("timestamp", text="Timestamp")
+        self.tree.heading("user", text="User")
+        self.tree.heading("action", text="Action")
+        self.tree.heading("resource", text="Resource")
+        self.tree.heading("permission", text="Permission")
+        self.tree.heading("status", text="Status")
+        self.tree.heading("details", text="Details")
+
+        self.tree.column("timestamp", width=140, anchor="w")
+        self.tree.column("user", width=100, anchor="w")
+        self.tree.column("action", width=100, anchor="w")
+        self.tree.column("resource", width=110, anchor="w")
+        self.tree.column("permission", width=140, anchor="w")
+        self.tree.column("status", width=80, anchor="center")
+        self.tree.column("details", width=180, anchor="w")
+
+        self.tree.pack(side="left", fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscroll=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+
+        self._load_logs()
+
+        btn_bar = ttk.Frame(main_frame)
+        btn_bar.pack(fill="x")
+
+        close_btn = ttk.Button(btn_bar, text="Close", style="Secondary.TButton", width=10, command=dialog.destroy)
+        close_btn.pack(side="right")
+
+        dialog.wait_window()
+
+    def _load_logs(self):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+
+        try:
+            from security.security_audit import get_recent_security_audits
+            records = get_recent_security_audits(limit=100, db_path=self.db_path)
+
+            granted_cnt = sum(1 for r in records if r.get('granted'))
+            denied_cnt = sum(1 for r in records if not r.get('granted'))
+
+            self.lbl_total.config(text=f"Total Events: {len(records)}")
+            self.lbl_granted.config(text=f"Granted: {granted_cnt}")
+            self.lbl_denied.config(text=f"Denied: {denied_cnt}")
+
+            for r in records:
+                status_text = "GRANTED" if r.get('granted') else "DENIED"
+                self.tree.insert("", "end", values=(
+                    r.get('timestamp', ''),
+                    r.get('username', 'System'),
+                    r.get('action', ''),
+                    r.get('resource', ''),
+                    r.get('permission_checked', ''),
+                    status_text,
+                    r.get('details', '')
+                ))
+        except Exception as e:
+            logger.error(f"Error loading security audit logs for dialog: {e}")
+
+    def _export_csv(self):
+        try:
+            from tkinter import filedialog, messagebox
+            import csv
+            file_path = filedialog.asksaveasfilename(
+                title="Export Security Audit Logs to CSV",
+                defaultextension=".csv",
+                filetypes=[("CSV Files", "*.csv"), ("All Files", "*.*")]
+            )
+            if not file_path:
+                return
+
+            from security.security_audit import get_recent_security_audits
+            records = get_recent_security_audits(limit=1000, db_path=self.db_path)
+
+            with open(file_path, 'w', newline='', encoding='utf-8') as f:
+                writer = csv.writer(f)
+                writer.writerow(["Timestamp", "Username", "Action", "Resource", "Permission Checked", "Granted", "Details"])
+                for r in records:
+                    writer.writerow([
+                        r.get('timestamp', ''),
+                        r.get('username', ''),
+                        r.get('action', ''),
+                        r.get('resource', ''),
+                        r.get('permission_checked', ''),
+                        "YES" if r.get('granted') else "NO",
+                        r.get('details', '')
+                    ])
+            messagebox.showinfo("Export Complete", f"Successfully exported {len(records)} audit records to:\n{file_path}")
+        except Exception as e:
+            logger.error(f"Error exporting security audit logs: {e}")
