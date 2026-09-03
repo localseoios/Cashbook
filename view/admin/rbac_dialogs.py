@@ -56,11 +56,11 @@ class CustomRoleCreationDialog:
 
         # Base Template
         ttk.Label(main_frame, text="Initial Capability Template:").pack(anchor="w")
-        self.template_var = tk.StringVar(value="Standard Accountant")
+        self.template_var = tk.StringVar(value="User (Standard Access)")
         template_combo = ttk.Combobox(
             main_frame,
             textvariable=self.template_var,
-            values=["Standard Accountant", "Bookkeeper", "Read-Only Auditor", "Blank"],
+            values=["User (Standard Access)", "Admin (Full Access)", "Blank"],
             state="readonly"
         )
         template_combo.pack(fill="x", pady=(4, 20))
@@ -97,8 +97,9 @@ class CustomRoleCreationDialog:
 
                 # Copy permissions from template if selected
                 template = self.template_var.get()
-                if template != "Blank":
-                    cursor.execute("SELECT id FROM roles WHERE name = ?", (template,))
+                template_name = "User" if "User" in template else ("Admin" if "Admin" in template else None)
+                if template_name:
+                    cursor.execute("SELECT id FROM roles WHERE name = ?", (template_name,))
                     trow = cursor.fetchone()
                     if trow:
                         template_role_id = trow[0]

@@ -39,11 +39,9 @@ def temp_users_db():
 
     # Map roles
     with sqlite3.connect(path) as conn:
-        acct_role_id = conn.execute("SELECT id FROM roles WHERE name = 'Accountant'").fetchone()[0]
-        conn.execute("INSERT OR REPLACE INTO user_roles (user_id, role_id) VALUES (2, ?)", (acct_role_id,))
-
-        viewer_role_id = conn.execute("SELECT id FROM roles WHERE name = 'Client Viewer'").fetchone()[0]
-        conn.execute("INSERT OR REPLACE INTO user_roles (user_id, role_id) VALUES (3, ?)", (viewer_role_id,))
+        user_role_id = conn.execute("SELECT id FROM roles WHERE name = 'User'").fetchone()[0]
+        conn.execute("INSERT OR REPLACE INTO user_roles (user_id, role_id) VALUES (2, ?)", (user_role_id,))
+        conn.execute("INSERT OR REPLACE INTO user_roles (user_id, role_id) VALUES (3, ?)", (user_role_id,))
         conn.commit()
 
     yield path
@@ -64,9 +62,9 @@ class TestRBACEngine:
             perm_count = cursor.fetchone()[0]
             assert perm_count == len(ATOMIC_PERMISSIONS)
 
-            cursor.execute("SELECT COUNT(*) FROM roles")
+            cursor.execute("SELECT COUNT(*) FROM roles WHERE is_system_role = 1")
             role_count = cursor.fetchone()[0]
-            assert role_count == len(SYSTEM_ROLES)
+            assert role_count == 2  # Admin and User
 
     def test_admin_permissions(self, temp_users_db):
         """Admin role should have all atomic permissions."""
@@ -77,20 +75,12 @@ class TestRBACEngine:
 
         assert RBACManager.has_permission(1, 'transactions:delete', db_path=temp_users_db) is True
 
-    def test_accountant_permissions(self, temp_users_db):
-        """Accountant should have journal:post and transactions:create, but not admin:users_manage."""
+    def test_standard_user_permissions(self, temp_users_db):
+        """User role should have operational permissions, but not admin:users_manage."""
         perms = RBACManager.get_effective_permissions(user_id=2, db_path=temp_users_db)
         assert 'journal:post' in perms
         assert 'transactions:create' in perms
         assert 'admin:users_manage' not in perms
-
-    def test_client_viewer_permissions(self, temp_users_db):
-        """Client Viewer should have read permissions, but no write permissions."""
-        perms = RBACManager.get_effective_permissions(user_id=3, db_path=temp_users_db)
-        assert 'transactions:read' in perms
-        assert 'reports:view' in perms
-        assert 'transactions:create' not in perms
-        assert 'transactions:delete' not in perms
 
     def test_require_permission_decorator_allowed(self, temp_users_db):
         """Test decorator allowing execution when session has permission."""

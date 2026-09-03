@@ -633,7 +633,7 @@ class Database:
         except Exception as e:
             logger.error(f"Error fetching roles from DB: {e}")
 
-        return ["Admin", "Accountant", "Bookkeeper", "Auditor", "Client Viewer"]
+        return ["Admin", "User"]
 
     def _sync_user_roles(self, cursor, user_id: int, role_name: str):
         """Synchronize user_roles junction table for a user and role name."""
@@ -659,8 +659,8 @@ class Database:
         matched_role = next((r for r in avail_roles if r.lower() == role.lower()), None)
         if not matched_role:
             # Fallback legacy alias mapping
-            if role.lower() in ['user', 'client']:
-                matched_role = 'Client Viewer'
+            if role.lower() in ['user', 'client', 'client viewer']:
+                matched_role = 'User'
             elif role.lower() == 'admin':
                 matched_role = 'Admin'
             else:

@@ -386,8 +386,8 @@ class UserWizardDialog:
         role_frame.pack(fill="x", pady=(0, 15))
 
         ttk.Label(role_frame, text="Role:").pack(anchor="w")
-        avail_roles = self.db.get_available_roles() if hasattr(self.db, 'get_available_roles') else ["Admin", "Accountant", "Bookkeeper", "Auditor", "Client Viewer"]
-        default_role = avail_roles[-1] if avail_roles else "Client Viewer"
+        avail_roles = self.db.get_available_roles() if hasattr(self.db, 'get_available_roles') else ["Admin", "User"]
+        default_role = avail_roles[-1] if avail_roles else "User"
         self.role_var = tk.StringVar(value=default_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
                                   values=avail_roles, state="readonly")
@@ -1088,7 +1088,7 @@ class UserEditDialog:
         role_frame.pack(fill="x", pady=(0, 15))
 
         ttk.Label(role_frame, text="Role:").pack(anchor="w")
-        avail_roles = self.db.get_available_roles() if hasattr(self.db, 'get_available_roles') else ["Admin", "Accountant", "Bookkeeper", "Auditor", "Client Viewer"]
+        avail_roles = self.db.get_available_roles() if hasattr(self.db, 'get_available_roles') else ["Admin", "User"]
         self.role_var = tk.StringVar(value=self.current_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
                                   values=avail_roles, state="readonly")
@@ -1369,7 +1369,7 @@ class UserRoleDialog:
 
         ttk.Label(role_frame, text="New Role:").pack(anchor="w")
         db_obj = getattr(self.parent, 'db', None)
-        avail_roles = db_obj.get_available_roles() if db_obj and hasattr(db_obj, 'get_available_roles') else ["Admin", "Accountant", "Bookkeeper", "Auditor", "Client Viewer"]
+        avail_roles = db_obj.get_available_roles() if db_obj and hasattr(db_obj, 'get_available_roles') else ["Admin", "User"]
         self.role_var = tk.StringVar(value=self.current_role)
         role_combo = ttk.Combobox(role_frame, textvariable=self.role_var,
                                   values=avail_roles, state="readonly")

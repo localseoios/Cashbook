@@ -71,16 +71,20 @@ ATOMIC_PERMISSIONS = [
 # System Pre-defined Roles & Permission Mappings
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# System Pre-defined Roles & Permission Mappings
+# ---------------------------------------------------------------------------
+
 SYSTEM_ROLES = {
     'Admin': {
         'description': 'Full system and data administrative access',
         'permissions': [p[0] for p in ATOMIC_PERMISSIONS]
     },
-    'Accountant': {
-        'description': 'Full financial, journal posting, and reporting capabilities',
+    'User': {
+        'description': 'Standard application user role for managing financial transactions and reports',
         'permissions': [
             'company:read', 'company:manage', 'company:share',
-            'transactions:read', 'transactions:create', 'transactions:update', 'transactions:import',
+            'transactions:read', 'transactions:create', 'transactions:update', 'transactions:delete', 'transactions:import',
             'accounts:read', 'accounts:manage',
             'categories:read', 'categories:manage',
             'journal:read', 'journal:post',
@@ -88,42 +92,6 @@ SYSTEM_ROLES = {
             'bills:manage', 'invoices:manage',
             'reports:view', 'reports:export',
             'audit:view_trail'
-        ]
-    },
-    'Bookkeeper': {
-        'description': 'Transaction data entry, import, and reconciliation',
-        'permissions': [
-            'company:read',
-            'transactions:read', 'transactions:create', 'transactions:update', 'transactions:import',
-            'accounts:read',
-            'categories:read',
-            'journal:read', 'journal:post',
-            'reconciliation:read', 'reconciliation:perform',
-            'bills:manage', 'invoices:manage',
-            'reports:view'
-        ]
-    },
-    'Auditor': {
-        'description': 'Read-only access with full audit trail and report export',
-        'permissions': [
-            'company:read',
-            'transactions:read',
-            'accounts:read',
-            'categories:read',
-            'journal:read',
-            'reconciliation:read',
-            'reports:view', 'reports:export',
-            'audit:view_trail', 'audit:export_logs'
-        ]
-    },
-    'Client Viewer': {
-        'description': 'Strict read-only access to view transactions and basic reports',
-        'permissions': [
-            'company:read',
-            'transactions:read',
-            'accounts:read',
-            'categories:read',
-            'reports:view'
         ]
     }
 }
@@ -209,6 +177,9 @@ def ensure_rbac_tables(db_path: str):
                 )
             ''')
 
+            # Clean up obsolete system roles if present
+            cursor.execute("DELETE FROM roles WHERE is_system_role = 1 AND name NOT IN ('Admin', 'User')")
+
             # Seed Atomic Permissions
             for code, category, desc in ATOMIC_PERMISSIONS:
                 cursor.execute(
@@ -239,25 +210,29 @@ def ensure_rbac_tables(db_path: str):
 
             # Assign 'Admin' role to existing admin users
             cursor.execute("SELECT id FROM roles WHERE name = 'Admin'")
-            admin_role_id = cursor.fetchone()[0]
-            cursor.execute("SELECT id FROM users WHERE role = 'Admin'")
-            for row in cursor.fetchall():
-                user_id = row[0]
-                cursor.execute(
-                    "INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)",
-                    (user_id, admin_role_id)
-                )
+            admin_role_row = cursor.fetchone()
+            if admin_role_row:
+                admin_role_id = admin_role_row[0]
+                cursor.execute("SELECT id FROM users WHERE LOWER(role) = 'admin'")
+                for row in cursor.fetchall():
+                    user_id = row[0]
+                    cursor.execute(
+                        "INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)",
+                        (user_id, admin_role_id)
+                    )
 
-            # Assign 'Client Viewer' role to non-admin users if unassigned
-            cursor.execute("SELECT id FROM roles WHERE name = 'Client Viewer'")
-            client_role_id = cursor.fetchone()[0]
-            cursor.execute("SELECT id FROM users WHERE role != 'Admin'")
-            for row in cursor.fetchall():
-                user_id = row[0]
-                cursor.execute(
-                    "INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)",
-                    (user_id, client_role_id)
-                )
+            # Assign 'User' role to non-admin users if unassigned
+            cursor.execute("SELECT id FROM roles WHERE name = 'User'")
+            user_role_row = cursor.fetchone()
+            if user_role_row:
+                user_role_id = user_role_row[0]
+                cursor.execute("SELECT id FROM users WHERE LOWER(role) != 'admin'")
+                for row in cursor.fetchall():
+                    user_id = row[0]
+                    cursor.execute(
+                        "INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)",
+                        (user_id, user_role_id)
+                    )
 
             conn.commit()
             logger.info("RBAC schema tables initialized and seeded successfully.")

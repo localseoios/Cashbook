@@ -41,26 +41,23 @@ def temp_users_db():
 
 class TestRoleIntegration:
     def test_get_available_roles(self, temp_users_db):
-        """Verify Database.get_available_roles returns all system roles."""
+        """Verify Database.get_available_roles returns Admin and User system roles."""
         db = Database(users_db=temp_users_db)
         roles = db.get_available_roles()
         assert "Admin" in roles
-        assert "Accountant" in roles
-        assert "Bookkeeper" in roles
-        assert "Auditor" in roles
-        assert "Client Viewer" in roles
+        assert "User" in roles
 
     def test_add_user_with_system_role_syncs_junction_table(self, temp_users_db):
-        """Adding a user with 'Accountant' role should sync user_roles table."""
+        """Adding a user with 'User' role should sync user_roles table."""
         db = Database(users_db=temp_users_db)
-        user_id = db.add_user("acct_john", "Password123!", "Accountant")
+        user_id = db.add_user("std_user", "Password123!", "User")
         assert user_id > 0
 
         # Check users table
         with sqlite3.connect(temp_users_db) as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT role FROM users WHERE id = ?", (user_id,))
-            assert cursor.fetchone()[0] == "Accountant"
+            assert cursor.fetchone()[0] == "User"
 
             # Check user_roles junction table
             cursor.execute("""
@@ -71,7 +68,7 @@ class TestRoleIntegration:
             """, (user_id,))
             mapped_role = cursor.fetchone()
             assert mapped_role is not None
-            assert mapped_role[0] == "Accountant"
+            assert mapped_role[0] == "User"
 
         # Check effective permissions via RBACManager
         perms = RBACManager.get_effective_permissions(user_id, db_path=temp_users_db)
@@ -79,12 +76,12 @@ class TestRoleIntegration:
         assert "transactions:create" in perms
 
     def test_update_user_role_syncs_junction_table(self, temp_users_db):
-        """Updating user role from Client Viewer to Auditor syncs user_roles."""
+        """Updating user role from User to Admin syncs user_roles."""
         db = Database(users_db=temp_users_db)
-        user_id = db.add_user("audit_user", "Password123!", "Client Viewer")
+        user_id = db.add_user("test_user", "Password123!", "User")
 
-        # Update role to Auditor
-        db.update_user(user_id, "audit_user", role="Auditor")
+        # Update role to Admin
+        db.update_user(user_id, "test_user", role="Admin")
 
         with sqlite3.connect(temp_users_db) as conn:
             cursor = conn.cursor()
@@ -95,8 +92,7 @@ class TestRoleIntegration:
                 WHERE ur.user_id = ?
             """, (user_id,))
             mapped_role = cursor.fetchone()
-            assert mapped_role[0] == "Auditor"
+            assert mapped_role[0] == "Admin"
 
         perms = RBACManager.get_effective_permissions(user_id, db_path=temp_users_db)
-        assert "reports:export" in perms
-        assert "transactions:create" not in perms
+        assert "admin:users_manage" in perms
