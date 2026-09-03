@@ -100,20 +100,25 @@ class LoginFrame(ttk.Frame):
             try:
                 eye_path = get_resource_path(os.path.join("resources", "admin", "eye.png"))
                 hidden_path = get_resource_path(os.path.join("resources", "admin", "hidden.png"))
-                self._eye_icon = ImageTk.PhotoImage(Image.open(eye_path).resize((20, 20), Image.LANCZOS))
-                self._hidden_icon = ImageTk.PhotoImage(Image.open(hidden_path).resize((20, 20), Image.LANCZOS))
+                if os.path.exists(eye_path):
+                    self._eye_icon = ImageTk.PhotoImage(Image.open(eye_path).resize((18, 18), Image.LANCZOS))
+                if os.path.exists(hidden_path):
+                    self._hidden_icon = ImageTk.PhotoImage(Image.open(hidden_path).resize((18, 18), Image.LANCZOS))
             except Exception as e:
                 logger.debug(f"Could not load eye toggle icons: {e}")
 
+        initial_img = self._hidden_icon if self._hidden_icon else ""
+        initial_text = "" if self._hidden_icon else "\u25C9"
+
         self._pw_toggle_btn = ttk.Button(
             self.password_entry,
-            image=self._hidden_icon if self._hidden_icon else "",
-            text="" if self._hidden_icon else "\u25C9",
+            image=initial_img,
+            text=initial_text,
             command=self._toggle_password,
             bootstyle="link",
             cursor="hand2",
         )
-        self._pw_toggle_btn.place(relx=1.0, rely=0.5, anchor="e", x=-2)
+        self._pw_toggle_btn.place(relx=1.0, rely=0.5, anchor="e", x=-4)
 
         # Remember me
         self.remember_var = tk.BooleanVar(value=False)
