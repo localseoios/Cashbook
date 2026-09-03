@@ -2,6 +2,7 @@ import logging
 import sqlite3
 from datetime import datetime
 
+from security.security_context import require_permission
 from utils.db_utils import get_db_connection, recalculate_account_balance
 from utils.error_handling import DatabaseError, ValidationError
 
@@ -36,6 +37,7 @@ class TransactionManager:
         self.gst_manager = None  # Lazy loaded to avoid circular imports
         self._ensure_indexes()
 
+    @require_permission('transactions:import')
     def add_transactions_batch(self, transactions_data, account_id):
         """
         Add multiple transactions in a single database connection.
@@ -156,6 +158,7 @@ class TransactionManager:
         self.connection.close()
         self.connection = None
 
+    @require_permission('transactions:create')
     def add_transaction(self, date, amount, account_id, description="", category_id=None,
                         type_name="expense", reconciled=0, currency_code=None, exchange_rate=None,
                         base_amount=None, import_hash=None, skip_auto_categorize=False):
@@ -269,6 +272,7 @@ class TransactionManager:
             updates['reconciled'] = reconciled
         return self.edit_transaction(transaction_id, updates)
 
+    @require_permission('transactions:delete')
     def delete_transaction(self, transaction_id):
         """Delete a transaction by ID"""
         try:
@@ -302,6 +306,7 @@ class TransactionManager:
         except sqlite3.Error as e:
             raise DatabaseError(f"Error deleting transaction: {str(e)}")
 
+    @require_permission('transactions:create')
     def add_transfer(self, date, amount, from_account_id, to_account_id, description="Transfer",
                     exchange_rate=None, to_amount=None):
         """Add a transfer between accounts with multi-currency support"""
@@ -375,6 +380,7 @@ class TransactionManager:
         result = cursor.fetchone()
         return result[0] if result else "Unknown Account"
 
+    @require_permission('transactions:update')
     def edit_transaction(self, transaction_id, updates):
         """Edit an existing transaction"""
         try:

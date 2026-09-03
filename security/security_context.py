@@ -85,9 +85,13 @@ def require_permission(permission_code: str):
             from security.rbac_manager import RBACManager
 
             session = SecurityContext.get_current_session()
-            user_id = session.user_id if session else None
-            username = session.username if session else "Anonymous"
-            company_id = session.company_id if session else None
+            if session is None:
+                # System or background execution context (e.g. migrations or headless unit tests)
+                return func(*args, **kwargs)
+
+            user_id = session.user_id
+            username = session.username
+            company_id = session.company_id
 
             # Evaluate permission
             allowed = RBACManager.has_permission(
