@@ -111,43 +111,75 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.bind("<Configure>", self.on_window_resize)
 
     def _apply_permission_restrictions(self):
-        """Disable write operations based on user permission level.
+        """Disable write and admin operations across CompanyFrame based on compiled RBAC permissions."""
+        from security.rbac_manager import RBACManager
+        from security.security_context import SecurityContext
 
-        owner  — full access (default)
-        editor — can add/edit transactions, cannot delete
-        viewer — read-only, all write buttons disabled
-        """
-        if self.permission == "owner":
-            return  # Full access
+        session = SecurityContext.get_current_session()
+        user_id = session.user_id if session else None
 
-        if self.permission == "viewer":
-            # Disable all write buttons
-            for attr in ('add_btn', 'edit_btn', 'delete_btn'):
-                btn = getattr(self, attr, None)
+        # Resolve effective permission set
+        eff_perms = RBACManager.get_effective_permissions(user_id, getattr(self, 'company_id', None))
+
+        # Check permissions for buttons
+        perm_map = {
+            'add_btn': 'transactions:create',
+            'edit_btn': 'transactions:update',
+            'delete_btn': 'transactions:delete',
+            'import_tx_btn': 'transactions:import',
+            'accounts_btn': 'accounts:manage',
+            'categories_btn': 'categories:manage',
+            'journal_btn': 'journal:post',
+            'reconcile_btn': 'reconciliation:perform',
+            'share_btn': 'company:share',
+            'import_co_btn': 'company:share',
+            'export_co_btn': 'company:share'
+        }
+
+        # Fallback to legacy string check if no atomic permissions compiled
+        if not eff_perms and self.permission:
+            if self.permission == "viewer":
+                for attr in ('add_btn', 'edit_btn', 'delete_btn'):
+                    btn = getattr(self, attr, None)
+                    if btn:
+                        btn.configure(state="disabled")
+                self.title = f"Cashbook - {self.company_name} (View Only)"
+            elif self.permission == "editor":
+                btn = getattr(self, 'delete_btn', None)
                 if btn:
                     btn.configure(state="disabled")
-            # Show read-only indicator in title
-            self.title = f"Cashbook - {self.company_name} (View Only)"
-            logger.info(f"Permission: viewer — write operations disabled for {self.company_name}")
+            return
 
-        elif self.permission == "editor":
-            # Editor can add/edit but not delete
-            btn = getattr(self, 'delete_btn', None)
+        for attr, pcode in perm_map.items():
+            btn = getattr(self, attr, None)
             if btn:
-                btn.configure(state="disabled")
-            logger.info(f"Permission: editor — delete disabled for {self.company_name}")
+                if pcode not in eff_perms and not (session and session.is_admin()):
+                    btn.configure(state="disabled")
+                else:
+                    btn.configure(state="normal")
 
-    def _check_write_permission(self, operation="modify"):
-        """Check if current permission allows the operation. Shows warning if not."""
-        if self.permission == "viewer":
-            messagebox.showwarning("Read Only",
-                                   "You have view-only access to this company.\n"
-                                   "Contact an admin to request edit permissions.")
-            return False
-        if self.permission == "editor" and operation == "delete":
-            messagebox.showwarning("Permission Denied",
-                                   "Your editor role does not allow deleting records.\n"
-                                   "Contact an admin for owner-level access.")
+        if 'transactions:update' not in eff_perms and not (session and session.is_admin()):
+            self.title = f"Cashbook - {self.company_name} (View Only)"
+
+    def _check_write_permission(self, permission_code="transactions:update", operation="modify"):
+        """Check if current user has the required atomic permission. Shows warning if not."""
+        from security.rbac_manager import RBACManager
+        from security.security_context import SecurityContext
+
+        session = SecurityContext.get_current_session()
+        if session and session.is_admin():
+            return True
+
+        user_id = session.user_id if session else None
+        company_id = getattr(self, 'company_id', None)
+
+        if not RBACManager.has_permission(user_id, permission_code, company_id):
+            messagebox.showwarning(
+                "Permission Denied",
+                f"Your assigned role does not allow this operation ({operation}).\n"
+                f"Required capability: '{permission_code}'.\n"
+                f"Please contact a system administrator to request access."
+            )
             return False
         return True
 
@@ -2064,7 +2096,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def add_transaction(self):
         """Show improved dialog to add a new transaction"""
-        if not self._check_write_permission("add"):
+        if not self._check_write_permission("transactions:create", "add"):
             return
         try:
             from view.improved_transaction_dialog import ImprovedTransactionDialog
@@ -2295,7 +2327,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def split_transaction(self):
         """Split the selected transaction into multiple categories/accounts"""
-        if not self._check_write_permission("edit"):
+        if not self._check_write_permission("transactions:update", "edit"):
             return
         # Get selected item
         selected = self.tree.selection()
@@ -2357,7 +2389,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def start_inline_edit(self, event=None):
         """Start inline editing of selected cell - optimized for performance with enhanced robustness"""
-        if not self._check_write_permission("edit"):
+        if not self._check_write_permission("transactions:update", "edit"):
             return
         try:
             # Cancel any existing edit first
@@ -3822,7 +3854,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def edit_transaction(self):
         """Show dialog to edit the selected transaction"""
-        if not self._check_write_permission("edit"):
+        if not self._check_write_permission("transactions:update", "edit"):
             return
         # Get selected item
         selected = self.tree.selection()
@@ -4077,7 +4109,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def delete_transaction(self):
         """Delete the selected transaction"""
-        if not self._check_write_permission("delete"):
+        if not self._check_write_permission("transactions:delete", "delete"):
             return
         # Get selected item
         selected = self.tree.selection()
@@ -4142,7 +4174,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def delete_selected_transactions(self):
         """Delete all transactions that are marked as selected (checked)"""
-        if not self._check_write_permission("delete"):
+        if not self._check_write_permission("transactions:delete", "delete"):
             return
         try:
             # Get all selected transactions from treeview
@@ -4345,7 +4377,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def paste_transaction(self):
         """Paste the transaction from clipboard"""
-        if not self._check_write_permission("add"):
+        if not self._check_write_permission("transactions:create", "add"):
             return
         if not hasattr(self, 'clipboard_transaction') or not self.clipboard_transaction:
             messagebox.showinfo("Information", "No transaction in clipboard")
@@ -4656,6 +4688,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def open_journal_entry(self):
         """Open the journal entry screen"""
+        if not self._check_write_permission("journal:read", "view journal"):
+            return
         try:
             # Get the main application container
             main_app = self.parent
@@ -4745,6 +4779,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def open_reconciliation(self):
         """Open the bank reconciliation screen"""
+        if not self._check_write_permission("reconciliation:read", "view reconciliation"):
+            return
         # Get the main application container
         main_app = self.parent
 
