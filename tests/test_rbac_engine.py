@@ -109,7 +109,7 @@ class TestRBACEngine:
         """Test decorator raising PermissionDeniedError when session lacks capability."""
         SecurityContext.set_current_session(user_id=3, username='viewer_user', role='Client')
 
-        @require_permission('transactions:delete')
+        @require_permission('admin:users_manage')
         def delete_tx():
             return "SUCCESS"
 
@@ -117,14 +117,13 @@ class TestRBACEngine:
         def mock_has_perm(user_id, permission_code, company_id=None):
             return old_has_perm(user_id, permission_code, company_id, db_path=temp_users_db)
 
-        old_has_perm = RBACManager.has_permission
         RBACManager.has_permission = mock_has_perm
 
         try:
             with pytest.raises(PermissionDeniedError) as exc_info:
                 delete_tx()
             assert 'viewer_user' in str(exc_info.value)
-            assert 'transactions:delete' in str(exc_info.value)
+            assert 'admin:users_manage' in str(exc_info.value)
         finally:
             RBACManager.has_permission = old_has_perm
             SecurityContext.clear_session()
