@@ -1,5 +1,35 @@
 # Cashbook Application Update Log
 
+## September 3, 2026 - Version 5.0.0 - Enterprise NIST RBAC Architecture, Multi-Company Isolation & DuckDB Financial Reporting
+
+### NIST-Compliant RBAC Architecture & Security
+- **NIST RBAC Database Schema** — Added `permissions`, `roles`, `role_permissions`, `user_roles`, `user_company_permissions`, and `security_audit_log` tables to `users.db` with idempotent schema migrations.
+- **System Default Roles** — Streamlined built-in system roles strictly to **`Admin`** (Full System & Data Administrative Access) and **`User`** (Standard Operational Financial Access).
+- **Atomic Capabilities** — Defined 28 atomic permissions across 11 capability domains (`company:*`, `transactions:*`, `accounts:*`, `categories:*`, `journal:*`, `reconciliation:*`, `bills:*`, `invoices:*`, `reports:*`, `audit:*`, `admin:*`).
+- **Authorization Engine & Decorators** — Integrated `RBACManager` and `SecurityContext` session manager with `@require_permission` decorator for runtime permission enforcement.
+- **Automatic Junction Table Sync** — `Database.add_user`, `Database.update_user`, `UserWizardDialog`, `UserEditDialog`, and `UserRoleDialog` automatically synchronize the `user_roles` junction table on role assignments.
+
+### Role & Permission Matrix UI & Custom Roles
+- **Role & Permission Matrix Dialog** — Built `RolePermissionMatrixDialog` split-view interface displaying application roles on the left and category-grouped atomic capability checkboxes on the right with instant save capabilities.
+- **Modern Custom Role Creator** — Added `CustomRoleCreationDialog` modal enabling administrators to create tailored roles (e.g. `Tax Specialist`, `Billing Clerk`, `Auditor`) with pre-filled capability templates (`User (Standard Access)`, `Admin (Full Access)`, `Blank`).
+- **Granular Company Permissions** — Added `UserPermissionGrantDialog` for user-specific company access overrides.
+
+### Security Audit Trail & Logging
+- **Security Audit Logger** — Added `log_security_event()` logging authorization checks, permission grants, denials, and administrative actions with timestamps, user IDs, resources, and status.
+- **Admin Audit Trail Viewer** — Added `SecurityAuditMixin` tab to the Admin Panel with real-time log querying, filtering, and export capabilities.
+
+### High-Performance DuckDB Reporting Engine
+- **DuckDB Analytical Engine** — Built `DuckDBReportingEngine` executing high-speed financial aggregations (Profit & Loss, GST Returns, Cash Flow, Trial Balance) with automatic fallback to SQLite.
+
+### GUI Bug Fixes & Database Initialization Guarantees
+- **`user_mixin.py` Binding Fix** — Fixed `NameError: name 'card_frame' is not defined` by scoping context menu bindings inside `create_user_card()`.
+- **Automatic Table Initialization** — Added automatic `ensure_rbac_tables(db_path)` call to `Database.init_users_db()`, `security_audit.py`, and `rbac_dialogs.py`, eliminating `no such table: roles` and `no such table: security_audit_log` SQLite exceptions.
+
+### Automated Test Infrastructure
+- **Comprehensive Test Suites** — Added `tests/test_role_integration.py`, `tests/test_rbac_engine.py`, `tests/test_rbac_ui.py`, `tests/test_duckdb_reporting.py`, and `tests/test_gst_report.py` with 100% pass rate across 18 unit tests.
+
+---
+
 ## March 31, 2026 - Version 4.1.1 - Accounting Fixes, GST PDF & Permissions
 
 ### Accounting & Reports
