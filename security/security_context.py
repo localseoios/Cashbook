@@ -25,12 +25,12 @@ class PermissionDeniedError(Exception):
 class UserSession:
     """Represents an authenticated user session in the application."""
 
-    def __init__(self, user_id: int, username: str, role: str, company_id: Optional[int] = None):
+    def __init__(self, user_id: int, username: str, role: str, company_id: Optional[int] = None, permissions: Optional[Set[str]] = None):
         self.user_id = user_id
         self.username = username
         self.role = role
         self.company_id = company_id
-        self._effective_permissions: Optional[Set[str]] = None
+        self._effective_permissions: Optional[Set[str]] = permissions
 
     def is_admin(self) -> bool:
         return self.role == 'Admin'
@@ -45,9 +45,9 @@ class SecurityContext:
     _thread_local = threading.local()
 
     @classmethod
-    def set_current_session(cls, user_id: int, username: str, role: str, company_id: Optional[int] = None) -> UserSession:
+    def set_current_session(cls, user_id: int, username: str, role: str, company_id: Optional[int] = None, permissions: Optional[Set[str]] = None, **kwargs) -> UserSession:
         """Sets the current thread's active UserSession."""
-        session = UserSession(user_id=user_id, username=username, role=role, company_id=company_id)
+        session = UserSession(user_id=user_id, username=username, role=role, company_id=company_id, permissions=permissions)
         cls._thread_local.session = session
         logger.debug(f"SecurityContext: Active session set to {session}")
         return session
