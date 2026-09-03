@@ -415,6 +415,14 @@ class SettingsMixin:
             row=row, column=0, columnspan=2, sticky="w", pady=4)
         row += 1
 
+        # Enable Security Audit Trail Logging
+        if not hasattr(self, 'audit_logging_enabled_var'):
+            self.audit_logging_enabled_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(grid, text="Enable real-time RBAC security audit logging",
+                        variable=self.audit_logging_enabled_var).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=4)
+        row += 1
+
         # Two-factor authentication (disabled / coming soon)
         ttk.Checkbutton(grid, text="Enable two-factor authentication (coming soon)",
                         variable=self.enable_2fa, state="disabled").grid(
