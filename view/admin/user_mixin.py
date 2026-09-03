@@ -468,15 +468,15 @@ class UserManagementMixin:
         # Bind double-click to edit
         card_frame.bind("<Double-Button-1>", lambda e: self.edit_user_by_name(username))
 
+        # Bind right-click to context menu
+        card_frame.bind("<Button-3>", lambda e: self.show_user_context_menu_by_name(e, username))
+
     def manage_user_permissions_by_name(self, username):
         """Open company permissions dialog for a user."""
         from view.admin.rbac_dialogs import UserPermissionGrantDialog
         users_db = getattr(self.db, 'users_db', 'users.db')
         dialog = UserPermissionGrantDialog(self, username, users_db)
         dialog.show()
-
-        # Bind right-click to context menu
-        card_frame.bind("<Button-3>", lambda e: self.show_user_context_menu_by_name(e, username))
 
     def edit_user_by_name(self, username):
         """Edit user by username"""

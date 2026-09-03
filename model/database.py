@@ -48,6 +48,13 @@ class Database:
                 if 'salt' not in columns:
                     cursor.execute("ALTER TABLE users ADD COLUMN salt TEXT")
 
+            # Ensure all RBAC tables (roles, permissions, role_permissions, user_roles, user_company_permissions, security_audit_log) exist
+            try:
+                from model.rbac_schema import ensure_rbac_tables
+                ensure_rbac_tables(self.users_db)
+            except Exception as e:
+                logger.error(f"Error ensuring RBAC tables: {e}")
+
                 # Create company_categories table
                 cursor.execute('''
                 CREATE TABLE IF NOT EXISTS company_categories (

@@ -9,6 +9,8 @@ from utils.db_utils import get_db_connection
 logger = logging.getLogger(__name__)
 
 
+from model.rbac_schema import ensure_rbac_tables
+
 def log_security_event(
     user_id: Optional[int],
     username: str,
@@ -23,6 +25,7 @@ def log_security_event(
     Logs an authorization check (grant or denial) to security_audit_log.
     """
     try:
+        ensure_rbac_tables(db_path)
         with get_db_connection(db_path) as (conn, cursor):
             cursor.execute("""
                 INSERT INTO security_audit_log
@@ -41,6 +44,7 @@ def get_recent_security_audits(
 ) -> List[Dict[str, Any]]:
     """Fetches recent security audit log records."""
     try:
+        ensure_rbac_tables(db_path)
         with get_db_connection(db_path, row_factory=True) as (conn, cursor):
             cursor.execute("""
                 SELECT * FROM security_audit_log
