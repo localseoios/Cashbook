@@ -61,7 +61,7 @@ class LoginFrame(ttk.Frame):
             self.frame,
             text="Cashbook Login",
             font=FontHelper.get_segoe_ui_font(18, "bold"),
-            bootstyle="primary"
+            style="Primary.TLabel"
         )
         title_label.pack(pady=(0, 20))
 
@@ -144,7 +144,7 @@ class LoginFrame(ttk.Frame):
         ttk.Label(
             self.frame, text=version_text,
             font=FontHelper.get_segoe_ui_font(8),
-            bootstyle="secondary"
+            style="Secondary.TLabel"
         ).pack(side=tk.BOTTOM, pady=(10, 0))
 
         self.username_entry.focus_set()
