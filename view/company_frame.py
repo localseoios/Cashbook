@@ -5090,7 +5090,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.bind_all("<Control-s>", lambda e: self.save_current_changes())
         self.bind_all("<Control-f>", lambda e: self.toggle_search_panel())
         self.bind_all("<Control-e>", lambda e: self.export_company())
-        self.bind_all("<F1>", lambda e: self.show_context_help())
         self.bind_all("<F5>", lambda e: self.refresh_data())
         self.bind_all("<Escape>", lambda e: self.close_current_dialog())
 
@@ -5109,40 +5108,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.bind_all("<Control-u>", lambda e: self.edit_transaction())
         self.bind_all("<Control-r>", lambda e: self.reconcile_selected())
         self.bind_all("<Control-Shift-s>", lambda e: self.split_selected_transaction())
-        self.bind_all("<Delete>", lambda e: self.delete_transaction())
 
     def save_current_changes(self):
         """Save any pending changes"""
-        # This would save any unsaved changes
         self.status_var.set("Changes saved")
-
-    def show_context_help(self):
-        """Show context-sensitive help"""
-        HelpDialog.show_context_help("transactions", {
-            "title": "Transaction Management Help",
-            "content": """
-You are currently in the Transaction Management view.
-
-Here you can:
-- Add new transactions with Ctrl+N or the Add button
-- Edit transactions by double-clicking or using Ctrl+U
-- Delete transactions with Delete key or Ctrl+D
-- Search transactions with Ctrl+F
-- Filter by date, account, category, or type
-
-Quick Tips:
-- Use the search panel to find specific transactions
-- Double-click on any transaction to edit it
-- Right-click for additional options
-- Use keyboard shortcuts for faster navigation
-            """,
-            "shortcuts": [
-                "Ctrl+N: Add transaction",
-                "Ctrl+F: Search transactions",
-                "Ctrl+D: Delete transaction",
-                "F5: Refresh data"
-            ]
-        })
 
     def refresh_data(self):
         """Refresh all data"""
@@ -5186,22 +5155,3 @@ Quick Tips:
             self.split_transaction()
         else:
             messagebox.showinfo("No Selection", "Please select a transaction to split")
-
-    def show_help_menu(self):
-        """Show the main help menu"""
-        try:
-            HelpMenuManager.show_help_menu()
-        except ImportError:
-            messagebox.showerror(
-                "Error",
-                "The help system is not available. Please ensure all required modules are installed."
-            )
-        except Exception as e:
-            logger.exception("Failed to open help menu")
-
-            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
-
-    def start_guided_tour(self):
-        """Start the guided tour for new users"""
-        tour = GuidedTour(self)
-        tour.start_tour()
