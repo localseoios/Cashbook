@@ -11,11 +11,112 @@ from typing import Dict, List, Set, Optional
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
-from model.rbac_schema import ATOMIC_PERMISSIONS, SYSTEM_ROLES
+from model.rbac_schema import ATOMIC_PERMISSIONS, SYSTEM_ROLES, ensure_rbac_tables
 from security.rbac_manager import RBACManager
 from utils.db_utils import get_db_connection
+from utils.dialog_utils import create_modal_dialog
 
 logger = logging.getLogger(__name__)
+
+
+class CustomRoleCreationDialog:
+    """Modern dialog for creating a custom RBAC role with description and base template."""
+
+    def __init__(self, parent, db_path: str = "users.db"):
+        self.parent = parent
+        self.db_path = db_path
+        self.result = False
+        self.created_role_name = None
+
+    def show(self):
+        self.dialog = create_modal_dialog(self.parent, "Create Custom Role", 480, 320)
+
+        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        ttk.Label(
+            main_frame,
+            text="Create Custom Role",
+            font=("TkDefaultFont", 14, "bold"),
+            style="Primary.TLabel"
+        ).pack(anchor="w", pady=(0, 15))
+
+        # Role Name
+        ttk.Label(main_frame, text="Role Name:").pack(anchor="w")
+        self.name_var = tk.StringVar()
+        name_entry = ttk.Entry(main_frame, textvariable=self.name_var)
+        name_entry.pack(fill="x", pady=(4, 12))
+        name_entry.focus_set()
+
+        # Description
+        ttk.Label(main_frame, text="Description:").pack(anchor="w")
+        self.desc_var = tk.StringVar()
+        desc_entry = ttk.Entry(main_frame, textvariable=self.desc_var)
+        desc_entry.pack(fill="x", pady=(4, 12))
+
+        # Base Template
+        ttk.Label(main_frame, text="Initial Capability Template:").pack(anchor="w")
+        self.template_var = tk.StringVar(value="Standard Accountant")
+        template_combo = ttk.Combobox(
+            main_frame,
+            textvariable=self.template_var,
+            values=["Standard Accountant", "Bookkeeper", "Read-Only Auditor", "Blank"],
+            state="readonly"
+        )
+        template_combo.pack(fill="x", pady=(4, 20))
+
+        # Buttons
+        btn_bar = ttk.Frame(main_frame)
+        btn_bar.pack(fill="x", side="bottom")
+
+        save_btn = ttk.Button(btn_bar, text="Create Role", style="Success.TButton", width=12, command=self._save_role)
+        save_btn.pack(side="right", padx=(10, 0))
+
+        cancel_btn = ttk.Button(btn_bar, text="Cancel", style="Secondary.TButton", width=10, command=self.dialog.destroy)
+        cancel_btn.pack(side="right")
+
+        self.dialog.wait_window()
+        return self.result
+
+    def _save_role(self):
+        name = self.name_var.get().strip()
+        desc = self.desc_var.get().strip() or f"Custom role: {name}"
+
+        if not name:
+            messagebox.showwarning("Validation Error", "Please enter a role name.", parent=self.dialog)
+            return
+
+        ensure_rbac_tables(self.db_path)
+        try:
+            with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute(
+                    "INSERT INTO roles (name, is_system_role, description) VALUES (?, 0, ?)",
+                    (name, desc)
+                )
+                role_id = cursor.lastrowid
+
+                # Copy permissions from template if selected
+                template = self.template_var.get()
+                if template != "Blank":
+                    cursor.execute("SELECT id FROM roles WHERE name = ?", (template,))
+                    trow = cursor.fetchone()
+                    if trow:
+                        template_role_id = trow[0]
+                        cursor.execute("""
+                            INSERT INTO role_permissions (role_id, permission_id)
+                            SELECT ?, permission_id FROM role_permissions WHERE role_id = ?
+                        """, (role_id, template_role_id))
+                conn.commit()
+
+            self.created_role_name = name
+            self.result = True
+            messagebox.showinfo("Success", f"Custom role '{name}' created successfully.", parent=self.dialog)
+            self.dialog.destroy()
+        except sqlite3.IntegrityError:
+            messagebox.showerror("Error", f"A role named '{name}' already exists.", parent=self.dialog)
+        except Exception as e:
+            logger.error(f"Error creating custom role: {e}")
+            messagebox.showerror("Error", f"Could not create custom role: {e}", parent=self.dialog)
 
 
 class RolePermissionMatrixDialog:
@@ -28,6 +129,7 @@ class RolePermissionMatrixDialog:
         self.dialog = None
 
     def show(self):
+        ensure_rbac_tables(self.db_path)
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Role & Permission Matrix Configuration")
         self.dialog.geometry("850x650")
@@ -62,7 +164,7 @@ class RolePermissionMatrixDialog:
         split_frame.pack(fill="both", expand=True, pady=(0, 15))
 
         # Left: Roles List
-        roles_box = ttk.Labelframe(split_frame, text="System & Custom Roles", padding=10)
+        roles_box = ttk.Labelframe(split_frame, text="Application Roles", padding=10)
         roles_box.pack(side="left", fill="y", padx=(0, 15))
 
         self.roles_listbox = tk.Listbox(
@@ -166,6 +268,7 @@ class RolePermissionMatrixDialog:
         self.role_data = []
 
         try:
+            ensure_rbac_tables(self.db_path)
             with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
                 cursor.execute("SELECT id, name, is_system_role FROM roles ORDER BY id")
                 for row in cursor.fetchall():
@@ -239,23 +342,16 @@ class RolePermissionMatrixDialog:
             messagebox.showerror("Error", f"Failed to save role matrix: {e}")
 
     def _create_custom_role(self):
-        role_name = simpledialog.askstring("New Custom Role", "Enter new role name:\n(e.g., Tax Specialist, Billing Clerk)")
-        if not role_name or not role_name.strip():
-            return
-
-        role_name = role_name.strip()
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("INSERT INTO roles (name, is_system_role, description) VALUES (?, 0, ?)",
-                               (role_name, f"Custom user-created role: {role_name}"))
-                conn.commit()
-            messagebox.showinfo("Success", f"Custom role '{role_name}' created successfully.")
+        dialog = CustomRoleCreationDialog(self.dialog, self.db_path)
+        if dialog.show():
             self._load_roles()
-        except sqlite3.IntegrityError:
-            messagebox.showerror("Error", f"A role named '{role_name}' already exists.")
-        except Exception as e:
-            logger.error(f"Error creating custom role: {e}")
-            messagebox.showerror("Error", f"Could not create custom role: {e}")
+            if hasattr(self, 'role_data') and self.role_data:
+                for idx, rinfo in enumerate(self.role_data):
+                    if rinfo['name'] == dialog.created_role_name:
+                        self.roles_listbox.selection_clear(0, tk.END)
+                        self.roles_listbox.selection_set(idx)
+                        self._on_role_selected()
+                        break
 
 
 class UserPermissionGrantDialog:
