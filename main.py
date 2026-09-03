@@ -236,15 +236,10 @@ class CashbookApp:
             # Set thread-local SecurityContext session for active user
             try:
                 from security.security_context import SecurityContext
-                from security.rbac_manager import RBACManager
-                eff_perms = RBACManager.get_effective_permissions(user_id, db_path=self.db.users_db)
-                if role.lower() == "admin":
-                    eff_perms.add("*")
                 SecurityContext.set_current_session(
                     user_id=user_id,
                     username=username,
-                    role=role,
-                    permissions=eff_perms
+                    role=role
                 )
             except Exception as e:
                 logger.error(f"Error setting SecurityContext session: {e}")
