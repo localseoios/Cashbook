@@ -609,20 +609,57 @@ class Database:
             logger.error(f"Error getting users: {e}")
             return []
 
+    def get_available_roles(self):
+        """Get all available system and custom roles from the RBAC roles table."""
+        try:
+            from model.rbac_schema import ensure_rbac_tables
+            ensure_rbac_tables(self.users_db)
+
+            with get_db_connection(self.users_db, row_factory=True) as (conn, cursor):
+                cursor.execute("SELECT name FROM roles ORDER BY id")
+                roles = [row['name'] for row in cursor.fetchall()]
+                if roles:
+                    return roles
+        except Exception as e:
+            logger.error(f"Error fetching roles from DB: {e}")
+
+        return ["Admin", "Accountant", "Bookkeeper", "Auditor", "Client Viewer"]
+
+    def _sync_user_roles(self, cursor, user_id: int, role_name: str):
+        """Synchronize user_roles junction table for a user and role name."""
+        try:
+            from model.rbac_schema import ensure_rbac_tables
+            ensure_rbac_tables(self.users_db)
+
+            cursor.execute("SELECT id FROM roles WHERE LOWER(name) = LOWER(?)", (role_name,))
+            row = cursor.fetchone()
+            if row:
+                role_id = row[0]
+                cursor.execute("INSERT OR REPLACE INTO user_roles (user_id, role_id) VALUES (?, ?)", (user_id, role_id))
+        except Exception as e:
+            logger.error(f"Error syncing user_roles: {e}")
+
     def add_user(self, username, password, role):
-        """Add a new user to the database"""
+        """Add a new user to the database and sync RBAC roles"""
         if not username or not password or not role:
             raise ValueError("Username, password, and role are required")
 
-        if role not in ["Admin", "Client"]:
-            raise ValueError("Role must be 'Admin' or 'Client'")
+        avail_roles = self.get_available_roles()
+        # Case-insensitive match check
+        matched_role = next((r for r in avail_roles if r.lower() == role.lower()), None)
+        if not matched_role:
+            # Fallback legacy alias mapping
+            if role.lower() in ['user', 'client']:
+                matched_role = 'Client Viewer'
+            elif role.lower() == 'admin':
+                matched_role = 'Admin'
+            else:
+                matched_role = role
 
         hashed_password, salt = self._hash_password(password)
 
         try:
             with get_db_connection(self.users_db) as (conn, cursor):
-                # Set busy timeout
-
                 # Check if username already exists
                 cursor.execute("SELECT COUNT(*) FROM users WHERE username = ?", (username,))
                 if cursor.fetchone()[0] > 0:
@@ -631,14 +668,17 @@ class Database:
                 # Insert new user
                 cursor.execute(
                     "INSERT INTO users (username, password, role, salt) VALUES (?, ?, ?, ?)",
-                    (username, hashed_password, role, salt)
+                    (username, hashed_password, matched_role, salt)
                 )
+                user_id = cursor.lastrowid
+
+                # Sync user_roles junction table
+                self._sync_user_roles(cursor, user_id, matched_role)
 
                 conn.commit()
-                return cursor.lastrowid
+                return user_id
 
         except sqlite3.Error as e:
-            conn.rollback()
             logger.error(f"Error adding user: {e}")
             raise
 
@@ -686,6 +726,7 @@ class Database:
                 if role:
                     update_fields.append("role = ?")
                     params.append(role)
+                    self._sync_user_roles(cursor, user_id, role)
 
                 if not update_fields:
                     return False  # Nothing to update
