@@ -582,6 +582,13 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
                                 style="Professional.TButton")
         logout_btn.pack(fill="x")
 
+    def confirm_logout(self):
+        """Confirm logout with user."""
+        from tkinter import messagebox
+        if messagebox.askyesno("Confirm Logout", "Are you sure you want to logout?"):
+            if callable(self.logout_callback):
+                self.logout_callback()
+
     def create_nav_button(self, parent, text, section_id, tooltip, icon_name=None):
         """Create a navigation button with professional styling and optional PNG icon"""
         # Try to get PNG icon if icon_name provided
