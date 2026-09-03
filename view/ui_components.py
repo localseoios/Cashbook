@@ -10,6 +10,34 @@ import os
 logger = logging.getLogger(__name__)
 
 
+class DesignTokens:
+    """Centralized UI Design System Tokens for Cashbook."""
+    FONT_PAGE_TITLE = ("TkDefaultFont", 18, "bold")
+    FONT_SECTION_HEADER = ("TkDefaultFont", 14, "bold")
+    FONT_SUBTITLE = ("TkDefaultFont", 12, "bold")
+    FONT_BODY = ("TkDefaultFont", 10)
+    FONT_MUTED = ("TkDefaultFont", 9)
+    FONT_AMOUNT = ("TkDefaultFont", 11, "bold")
+
+    COLOR_PRIMARY = "#0078D4"
+    COLOR_SUCCESS = "#006400"
+    COLOR_DANGER = "#8B0000"
+    COLOR_WARNING = "#FFB900"
+    COLOR_MUTED = "#5E5E5E"
+
+    @staticmethod
+    def apply_treeview_theme(tree, row_height: int = 32):
+        """Applies a high-readability row height and clean styling to a Treeview widget."""
+        try:
+            style = ttk.Style()
+            style_name = f"CustomRow{row_height}.Treeview"
+            style.configure(style_name, rowheight=row_height, font=DesignTokens.FONT_BODY)
+            style.configure(f"{style_name}.Heading", font=DesignTokens.FONT_MUTED)
+            tree.configure(style=style_name)
+        except Exception as e:
+            logger.debug(f"Error configuring treeview style: {e}")
+
+
 class ModernUI:
     """
     Class to provide modern UI components for the dashboard

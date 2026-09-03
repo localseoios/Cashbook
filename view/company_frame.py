@@ -1092,7 +1092,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.sort_reverse = False
         self.original_data = []
 
-        apply_grid_style("Modern.Treeview", row_height=28)
+        apply_grid_style("Modern.Treeview", row_height=32)
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
                                  style="Modern.Treeview", selectmode="extended")
 
