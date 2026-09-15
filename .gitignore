@@ -92,3 +92,6 @@ refactor/
 # Speckit output (planning artifacts per feature)
 specs/
 users.db
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
