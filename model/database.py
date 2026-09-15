@@ -55,6 +55,7 @@ class Database:
             except Exception as e:
                 logger.error(f"Error ensuring RBAC tables: {e}")
 
+            with get_db_connection(self.users_db) as (conn, cursor):
                 # Create company_categories table
                 cursor.execute('''
                 CREATE TABLE IF NOT EXISTS company_categories (
