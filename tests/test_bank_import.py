@@ -263,7 +263,37 @@ class TestBankImport(unittest.TestCase):
             
         finally:
             os.unlink(test_csv.name)
-    
+
+    def test_csv_import_logs_and_counts_unparseable_amount_rows(self):
+        """A row with a genuinely malformed amount must be logged and
+        counted, not silently vanish with no trace."""
+        test_csv = tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.csv')
+        csv_writer = csv.writer(test_csv)
+        csv_writer.writerow(["Date", "Description", "Amount"])
+        csv_writer.writerow(["15/01/2024", "Grocery Store", "-25.50"])
+        csv_writer.writerow(["16/01/2024", "Corrupted Row", "N/A"])  # unparseable amount
+        test_csv.close()
+
+        try:
+            template_id = self.template_manager.create_template(
+                name="Test CSV Template 2",
+                bank_name="Test Bank",
+                file_type="CSV",
+                field_mapping={"date": 0, "description": 1, "amount": 2},
+                date_format="%d/%m/%Y",
+                delimiter=",",
+                has_header=True
+            )
+
+            transactions = self.importer.parse_csv_with_template(test_csv.name, template_id)
+
+            # The good row still comes through
+            self.assertEqual(len(transactions), 1)
+            # The bad row is counted, not silently dropped with no trace
+            self.assertEqual(self.importer._csv_amount_parse_failures, 1)
+        finally:
+            os.unlink(test_csv.name)
+
     def test_qif_import(self):
         """Test QIF file import"""
         # Create test QIF file

@@ -26,6 +26,7 @@ class BankStatementImporter:
         self.template_manager = BankFormatTemplate(db_path)
         self.rules_engine = RulesEngine(db_path)
         self.intelligent_parser = IntelligentQIFParser()
+        self._csv_amount_parse_failures = 0
     
     def parse_csv_with_template(self, file_path, template_id):
         """
@@ -37,7 +38,8 @@ class BankStatementImporter:
         
         transactions = []
         field_mapping = template['field_mapping']
-        
+        self._csv_amount_parse_failures = 0
+
         try:
             with open(file_path, 'r', encoding='utf-8', newline='') as csvfile:
                 # Skip lines if specified in template
@@ -62,9 +64,15 @@ class BankStatementImporter:
         
         except Exception as e:
             raise CashbookError(f"Error reading CSV file: {str(e)}")
-        
+
+        if self._csv_amount_parse_failures:
+            logger.warning(
+                f"CSV import: {self._csv_amount_parse_failures} row(s) skipped "
+                f"due to an unparseable amount (see warnings above for each row)"
+            )
+
         return transactions
-    
+
     def _parse_csv_row(self, row, field_mapping, template):
         """
         Parse a single CSV row using field mapping
@@ -102,6 +110,7 @@ class BankStatementImporter:
             
             # Parse amount (handle different formats)
             amount = 0.0
+            amount_parse_failed = False
             if 'amount' in field_mapping:
                 amount_col = field_mapping['amount']
                 if isinstance(amount_col, int) and amount_col < len(row):
@@ -111,29 +120,30 @@ class BankStatementImporter:
                             amount = float(amount_str)
                         except ValueError:
                             amount = 0.0
+                            amount_parse_failed = True
             elif 'debit' in field_mapping and 'credit' in field_mapping:
                 # Handle separate debit/credit columns
                 debit_col = field_mapping['debit']
                 credit_col = field_mapping['credit']
-                
+
                 debit_amount = 0.0
                 credit_amount = 0.0
-                
+
                 if isinstance(debit_col, int) and debit_col < len(row):
                     debit_str = row[debit_col].strip().replace(',', '')
                     if debit_str:
                         try:
                             debit_amount = float(debit_str)
                         except ValueError:
-                            pass
-                
+                            amount_parse_failed = True
+
                 if isinstance(credit_col, int) and credit_col < len(row):
                     credit_str = row[credit_col].strip().replace(',', '')
                     if credit_str:
                         try:
                             credit_amount = float(credit_str)
                         except ValueError:
-                            pass
+                            amount_parse_failed = True
                 
                 # Net amount (credit - debit for bank perspective)
                 amount = credit_amount - debit_amount
@@ -162,7 +172,11 @@ class BankStatementImporter:
             # Only return transaction if we have essential data
             if 'date' in transaction and 'amount' in transaction and transaction['amount'] != 0:
                 return transaction
-            
+
+            if amount_parse_failed:
+                self._csv_amount_parse_failures += 1
+                logger.warning(f"Skipping CSV row with unparseable amount: {row}")
+
         except Exception as e:
             raise CashbookError(f"Error parsing transaction data: {str(e)}")
         
