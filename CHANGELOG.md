@@ -1,5 +1,46 @@
 # Cashbook Application Update Log
 
+## September 16, 2026 - Code Review Fixes: RBAC Enforcement, Credential Security, Critical Crash Fixes (28 issues)
+
+Full-codebase review across security, model, utils/analytics, and view layers; every finding filed as a GitHub issue (#367-#394) and fixed on branch `fix/issue-review-batch` (PR #395), one commit per issue.
+
+### Critical — features that were actually broken
+- **Company-level RBAC never enforced** (#367) — a "viewer" assignment had zero effect because `company_id` was never propagated to permission checks, and per-company grants only ever added to the global role instead of restricting it. Both fixed: `SecurityContext.set_active_company()` now wired up in `main.py`, and `RBACManager.get_effective_permissions()` treats an explicit per-company assignment as authoritative for that company.
+- **Invoice create/update/delete always crashed** (#377) — called nonexistent `self.get_connection()` instead of `self._get_connection()`.
+- **Invoice payment add/delete always crashed** (#378) — same typo, plus a self-deadlock: `add_payment`/`delete_payment` called into `Invoice.update_invoice_status()` while still holding their own open transaction on the same DB file.
+- **`get_by_id()` was called everywhere but never defined** (#380) — added to `BaseModel` as an alias for the existing `read()`; fixes bill-marked-paid, invoice-template delete, and several view screens that called it.
+- **Bank reconciliation adjustments always crashed** (#379) — missing `row_factory=True` meant `dict(row)` on a plain tuple always raised.
+- **Trial Balance screen crashed on every load** (#381) — added the wrong column (`account_type` string) to a float balance; removed the erroneous term.
+
+### Security
+- **`admin`/`admin` login now actually works on fresh installs** (fixed 2026-09-15, same batch) — default-admin seeding was accidentally nested inside an unrelated `except` block, so it never ran on a successful `init_users_db()`.
+- **`require_permission` denies by default** (#369) — previously ran the guarded function with zero checks whenever no session was set; now requires an explicit opt-in (`SecurityContext.enable_system_mode()`) for test/migration contexts.
+- **Last-admin lockout guard fixed** (#370) — was checking for the legacy role name `"Client"`, which the live UI never produces; the sole Admin could self-demote and lock out admin functions.
+- **SMTP, cloud storage (Dropbox/Google/OneDrive/S3), and credential-file-fallback secrets** (#371, #372, #373) — moved off plaintext storage in `email_config.json`/`settings.db` and off base64 "obfuscation" onto the OS keyring / real Fernet encryption.
+- **Dropbox share links no longer forced public** (#374).
+- **`users.db` untracked from git going forward** (#368) — 83 commits of real password hashes were tracked despite being gitignored; history purge deferred as a coordinated follow-up (needs force-push + team re-clone).
+- **Zip Slip path traversal rejected on company import** (#389).
+- **CI release builds now publish a SHA256 checksum** (#376).
+- **Removed an unsafe manual `conn.rollback()`** in `update_user`/`delete_user` that could mask real DB errors (#375).
+
+### Correctness / data integrity
+- **Duplicate/Copy journal entry always crashed** (#382) — `create_journal_entry()` doesn't accept a `status` kwarg; also fixed `get_journal_entry()` never returning `status` at all, which silently broke the posted-entry warning and the already-reversed guard.
+- **Editing a split transaction's amount didn't update the parent transaction row** (#383) — account balances and reports silently diverged from the split total after an edit.
+- **QIF import parsed dates as MM/DD before DD/MM** (#385) — opposite of every other date parser in this NZ-locale app; corrupted imported dates whenever day <= 12.
+- **Malformed CSV amounts now logged and counted** instead of silently vanishing from an import with no trace (#391).
+- **Chart-generation and background-processor progress callbacks** were called directly from worker threads, touching Tk widgets unsafely; also fixed `on_complete`/`on_error` never actually firing for async chart generation, meaning the finished chart was never displayed (#386).
+- **DuckDB analytics connections leaked on every query failure** (#387).
+- **`ErrorHandler.repair_database` no longer destroys the schema** — it used to `DELETE FROM sqlite_master` + `VACUUM` on any integrity-check failure and report success; now attempts a real `iterdump()`-based recovery into a fresh file and fails honestly if that's not possible (#388).
+- **Fragile hardcoded column index** (`row[15]`) for `category_name` in bank reconciliation replaced with `row[-1]` (#390).
+- **Dead-code fix**: `delete_duplicate_transaction()` called a nonexistent `update_account_balance()` (#384).
+
+### UI
+- **Company's real currency symbol shown instead of hardcoded "$"** across ~20 screens (reconciliation, journal entries, invoices, bills, budgets, trial balance, split transactions) (#392).
+- **Background report/upload callbacks now guard against destroyed widgets** with `winfo_exists()`, matching the pattern already used in Settings/Overview (#393).
+- **Split-transaction duplicate check fails safe** instead of silently allowing a transaction to be split twice when the check itself errors (#394).
+
+---
+
 ## September 3, 2026 - Version 4.1.2 - Enterprise NIST RBAC Architecture, UI/UX Design System & DuckDB Reporting
 
 ### NIST-Compliant RBAC Architecture & Active Session Management
