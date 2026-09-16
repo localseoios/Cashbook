@@ -665,7 +665,7 @@ class Database:
             elif role.lower() == 'admin':
                 matched_role = 'Admin'
             else:
-                matched_role = role
+                raise ValueError(f"Unknown role '{role}'. Available roles: {', '.join(avail_roles)}")
 
         hashed_password, salt = self._hash_password(password)
 
@@ -714,7 +714,7 @@ class Database:
                         raise ValueError(f"Username '{username}' already exists")
 
                 # Check if this would remove the last admin
-                if role != current_role and current_role == "Admin" and role == "Client":
+                if role and role != current_role and current_role == "Admin" and role != "Admin":
                     cursor.execute("SELECT COUNT(*) FROM users WHERE role = 'Admin' AND id != ?", (user_id,))
                     if cursor.fetchone()[0] == 0:
                         raise ValueError("Cannot change the last admin user to a client")

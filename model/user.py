@@ -42,8 +42,8 @@ class User(BaseModel):
         if not self.password and not self.id:
             raise ValueError("Password is required")
 
-        if self.role not in ["Admin", "Client"]:
-            raise ValueError("Role must be 'Admin' or 'Client'")
+        if self.role not in ["Admin", "User"]:
+            raise ValueError("Role must be 'Admin' or 'User'")
 
         # Check if username already exists
         if not self.id:  # Only check for new users

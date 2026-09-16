@@ -115,7 +115,9 @@ class TestDatabase(unittest.TestCase):
 
         self.assertIsNotNone(result)
         self.assertEqual(result[0], "newuser")
-        self.assertEqual(result[1], "Client")
+        # add_user() maps the legacy "Client" alias to the live "User" role
+        # (see Database.add_user's legacy alias mapping)
+        self.assertEqual(result[1], "User")
 
         # Test adding user with invalid role
         with self.assertRaises(ValueError):
@@ -161,6 +163,27 @@ class TestDatabase(unittest.TestCase):
         # Try to delete the admin user
         with self.assertRaises(ValueError):
             self.db.delete_user(admin_id)
+
+    def test_update_user_blocks_demoting_last_admin(self):
+        # The seeded default admin from init_users_db is the only admin here.
+        conn = sqlite3.connect("test_users.db")
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM users WHERE role = 'Admin'")
+        admin_id = cursor.fetchone()[0]
+        conn.close()
+
+        # Demoting the last admin to the live "User" role must be blocked,
+        # not just the legacy "Client" role name.
+        with self.assertRaises(ValueError):
+            self.db.update_user(admin_id, "admin", role="User")
+
+        # Role must be unchanged
+        conn = sqlite3.connect("test_users.db")
+        cursor = conn.cursor()
+        cursor.execute("SELECT role FROM users WHERE id = ?", (admin_id,))
+        role = cursor.fetchone()[0]
+        conn.close()
+        self.assertEqual(role, "Admin")
 
 
 class TestTransactionManager(unittest.TestCase):
