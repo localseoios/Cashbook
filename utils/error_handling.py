@@ -16,6 +16,8 @@ from tkinter import messagebox
 
 from utils.db_utils import get_db_connection
 
+logger = logging.getLogger(__name__)
+
 
 class ErrorSeverity(Enum):
     """Error severity levels"""
@@ -336,29 +338,72 @@ class ErrorHandler:
             return False
     
     def repair_database(self, db_path: str) -> bool:
-        """Attempt to repair a corrupted database"""
+        """Attempt to recover a corrupted database's data into a fresh file.
+
+        Never deletes the original in place — sqlite_master rows describe
+        every table/index/trigger, so dropping them destroys the schema
+        (and with it the data) rather than repairing anything. Instead this
+        dumps whatever rows are still readable (via iterdump, which walks
+        row-by-row and can skip past corrupted pages) into a brand new
+        database file, and only swaps it in if that recovery actually
+        produced a real schema.
+        """
+        import shutil
+        import sqlite3
+
+        backup_path = f"{db_path}.backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         try:
-            # Create a backup first
-            backup_path = f"{db_path}.backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-            import shutil
             shutil.copy2(db_path, backup_path)
-            
-            # Attempt SQLite integrity check and repair
+        except Exception:
+            logger.error(f"Could not back up {db_path} before repair attempt, aborting")
+            return False
+
+        recovered_path = f"{db_path}.recovered_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        try:
             with get_db_connection(db_path) as (conn, cursor):
-                # Check integrity
                 cursor.execute("PRAGMA integrity_check")
                 result = cursor.fetchone()
+                if result[0] == "ok":
+                    return True  # Nothing to repair
 
-                if result[0] != "ok":
-                    # Attempt to dump and restore
-                    cursor.execute("PRAGMA writable_schema = 1")
-                    cursor.execute("DELETE FROM sqlite_master WHERE type IN ('table', 'index', 'trigger')")
-                    cursor.execute("PRAGMA writable_schema = 0")
-                    cursor.execute("VACUUM")
+                dump_statements = list(conn.iterdump())
 
+            if not dump_statements:
+                logger.error(f"Could not recover any data from {db_path}")
+                return False
+
+            recovered_conn = sqlite3.connect(recovered_path)
+            try:
+                for statement in dump_statements:
+                    recovered_conn.execute(statement)
+                recovered_conn.commit()
+
+                table_count = recovered_conn.execute(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
+                ).fetchone()[0]
+            finally:
+                recovered_conn.close()
+
+            if table_count == 0:
+                logger.error(f"Recovery of {db_path} produced no tables, keeping original")
+                os.remove(recovered_path)
+                return False
+
+            # Swap the recovered database in; the pre-repair copy stays at backup_path.
+            os.replace(recovered_path, db_path)
+            logger.warning(
+                f"Recovered {db_path} into a fresh database from {len(dump_statements)} "
+                f"statements; pre-repair copy kept at {backup_path}"
+            )
             return True
-        
-        except Exception:
+
+        except Exception as e:
+            logger.error(f"Database repair failed for {db_path}: {e}")
+            if os.path.exists(recovered_path):
+                try:
+                    os.remove(recovered_path)
+                except Exception:
+                    pass
             return False
     
     def show_user_error_dialog(self, error: Union[Exception, CashbookError], 
