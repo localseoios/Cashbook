@@ -43,7 +43,7 @@ class ReconciliationAdjustment:
 
     def _get_session(self, session_id):
         """Get a reconciliation session by ID"""
-        with get_db_connection(self.db_path) as (conn, cursor):
+        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
             cursor.execute('''
                 SELECT rs.id, rs.account_id, rs.statement_date,
                        rs.statement_balance, rs.book_balance, rs.difference,
