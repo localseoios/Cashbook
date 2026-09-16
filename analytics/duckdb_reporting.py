@@ -52,6 +52,7 @@ class DuckDBAnalyticsEngine:
         Calculates monthly category gross, net, and GST totals across a period.
         """
         if self.use_duckdb:
+            con = None
             try:
                 con = self._get_duckdb_connection()
                 where_clause = "WHERE v.date >= ? AND v.date <= ?"
@@ -78,10 +79,12 @@ class DuckDBAnalyticsEngine:
                 rel = con.execute(query, params)
                 cols = [desc[0] for desc in rel.description]
                 rows = rel.fetchall()
-                con.close()
                 return [dict(zip(cols, row)) for row in rows]
             except Exception as e:
                 logger.warning(f"DuckDB query failed, falling back to SQLite: {e}")
+            finally:
+                if con is not None:
+                    con.close()
 
         # Fallback: Native SQLite execution
         with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
@@ -119,6 +122,7 @@ class DuckDBAnalyticsEngine:
         Calculates income, expense, and net totals for a date range.
         """
         if self.use_duckdb:
+            con = None
             try:
                 con = self._get_duckdb_connection()
                 where_clause = "WHERE date >= ? AND date <= ?"
@@ -136,7 +140,6 @@ class DuckDBAnalyticsEngine:
                     {where_clause}
                 """
                 res = con.execute(query, params).fetchone()
-                con.close()
                 inc = res[0] or 0.0
                 exp = res[1] or 0.0
                 return {
@@ -146,6 +149,9 @@ class DuckDBAnalyticsEngine:
                 }
             except Exception as e:
                 logger.warning(f"DuckDB query failed, falling back to SQLite: {e}")
+            finally:
+                if con is not None:
+                    con.close()
 
         # Fallback: Native SQLite
         with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
