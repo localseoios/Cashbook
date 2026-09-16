@@ -9,6 +9,7 @@ import os
 import json
 
 logger = logging.getLogger(__name__)
+from utils.credential_manager import store_credential, get_credential
 from datetime import datetime
 from typing import List, Dict, Any, Optional
 from email.mime.multipart import MIMEMultipart
@@ -35,7 +36,7 @@ class EmailConfig:
             'smtp_server': self.smtp_server,
             'smtp_port': self.smtp_port,
             'username': self.username,
-            'password': self.password,  # In production, this should be encrypted
+            'password': self.password,
             'use_tls': self.use_tls,
             'sender_name': self.sender_name
         }
@@ -105,23 +106,32 @@ class EmailDistributionManager:
             self._create_default_templates()
     
     def _load_email_config(self) -> Optional[EmailConfig]:
-        """Load email configuration from file"""
+        """Load email configuration from file (password from secure storage)"""
         if os.path.exists(self.config_file):
             try:
                 with open(self.config_file, 'r') as f:
                     data = json.load(f)
+                # Password lives in the OS keyring, not the config file
+                secure_password = get_credential("smtp_distribution", data.get('username', 'default'))
+                if secure_password:
+                    data['password'] = secure_password
                 return EmailConfig.from_dict(data)
             except Exception as e:
                 logger.error(f"Error loading email config: {e}")
-        
+
         return None
-    
+
     def _save_email_config(self):
-        """Save email configuration to file"""
+        """Save email configuration to file (password stored securely, not in the file)"""
         if self.email_config:
             try:
+                if self.email_config.password:
+                    store_credential("smtp_distribution", self.email_config.username, self.email_config.password)
+
+                config_data = self.email_config.to_dict()
+                config_data['password'] = "***SECURED***"
                 with open(self.config_file, 'w') as f:
-                    json.dump(self.email_config.to_dict(), f, indent=2)
+                    json.dump(config_data, f, indent=2)
             except Exception as e:
                 logger.error(f"Error saving email config: {e}")
     
