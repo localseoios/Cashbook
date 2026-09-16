@@ -722,28 +722,42 @@ class CashbookApp:
             # Remove existing company frame
             self.main_app.remove_screen(company_key)
 
-        # Determine user's permission level for this company
+        # Resolve the company's numeric ID and the user's permission level for it
         user_permission = None
-        if self.current_role == "Admin":
-            user_permission = "owner"  # Admin always has full access
-        elif self.current_user_id and hasattr(self.db, 'users_db'):
+        company_id = None
+        if hasattr(self.db, 'users_db'):
             try:
-                from model.user import UserModel
                 from model.company_registry import CompanyRegistry
                 registry = CompanyRegistry(self.db.users_db)
                 company_data = registry.get_company_by_name(company_name)
                 if company_data:
-                    user_permission = UserModel.get_permission_level(
-                        self.db.users_db, self.current_user_id, company_data['id']
-                    )
+                    company_id = company_data['id']
+            except Exception as e:
+                logger.debug(f"Could not resolve company_id for {company_name}: {e}")
+
+        if self.current_role == "Admin":
+            user_permission = "owner"  # Admin always has full access
+        elif self.current_user_id and company_id is not None:
+            try:
+                from model.user import UserModel
+                user_permission = UserModel.get_permission_level(
+                    self.db.users_db, self.current_user_id, company_id
+                )
             except Exception as e:
                 logger.debug(f"Could not resolve permission for {company_name}: {e}")
             if not user_permission:
                 user_permission = "viewer"  # Default to most restrictive
 
+        # Set the active company on the security session so RBAC checks
+        # (RBACManager.get_effective_permissions/has_permission) actually
+        # evaluate this user's per-company assignment instead of only their
+        # global role.
+        from security.security_context import SecurityContext
+        SecurityContext.set_active_company(company_id)
+
         # Create new company frame
         company_frame = CompanyFrame(self.main_app, company_name, self.transaction_manager,
-                                     self.close_company, permission=user_permission)
+                                     self.close_company, permission=user_permission, company_id=company_id)
         self.main_app.add_screen(company_key, company_frame)
 
         # Show company frame
@@ -755,6 +769,9 @@ class CashbookApp:
     def close_company(self):
         self.current_company = None
         self.transaction_manager = None
+
+        from security.security_context import SecurityContext
+        SecurityContext.set_active_company(None)
 
         if self.current_role == "Admin":
             self.show_admin_dashboard()
