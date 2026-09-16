@@ -1,6 +1,6 @@
 # Cashbook Application Update Log
 
-## September 16, 2026 - Code Review Fixes: RBAC Enforcement, Credential Security, Critical Crash Fixes (28 issues)
+## September 16, 2026 - Version 4.1.3 - Code Review Fixes: RBAC Enforcement, Credential Security, Critical Crash Fixes (28 issues)
 
 Full-codebase review across security, model, utils/analytics, and view layers; every finding filed as a GitHub issue (#367-#394) and fixed on branch `fix/issue-review-batch` (PR #395), one commit per issue.
 
