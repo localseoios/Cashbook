@@ -170,8 +170,11 @@ class DropboxProvider(CloudStorageProvider):
         try:
             expiry_date = datetime.now() + timedelta(days=expires_in_days)
 
+            # No requested_visibility: let Dropbox apply the account/team's
+            # own default link-sharing policy instead of forcing the link
+            # public, which would expose company data to anyone who gets
+            # the URL regardless of the account's own sharing settings.
             settings = dropbox.sharing.SharedLinkSettings(
-                requested_visibility=dropbox.sharing.RequestedVisibility.public,
                 expires=expiry_date
             )
 
