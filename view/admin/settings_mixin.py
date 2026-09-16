@@ -15,8 +15,18 @@ from ttkbootstrap.constants import (
 
 from model.application_settings import SettingsManager
 from utils.db_utils import get_db_connection
+from utils.credential_manager import store_credential, get_credential
 
 logger = logging.getLogger(__name__)
+
+# Cloud storage secrets go through the OS keyring (credential_manager),
+# never into settings.db in plaintext.
+_CLOUD_SECRET_KEYS = (
+    'dropbox_secret', 'dropbox_token',
+    'google_client_secret',
+    'onedrive_client_secret',
+    'aws_secret_key',
+)
 
 
 class SettingsMixin:
@@ -912,8 +922,13 @@ class SettingsMixin:
 
             settings_manager = SettingsManager()
 
-            # Save all settings to the database (booleans as lowercase strings)
+            # Save all settings to the database (booleans as lowercase strings).
+            # Cloud storage secrets go to the OS keyring, never to settings.db.
             for key, value in settings.items():
+                if key in _CLOUD_SECRET_KEYS:
+                    if value:
+                        store_credential('cloud_storage', key, value)
+                    continue
                 if isinstance(value, bool):
                     settings_manager.set(key, str(value).lower())
                 else:
@@ -1050,15 +1065,15 @@ class SettingsMixin:
             # Cloud settings
             self.cloud_provider_var.set(settings_manager.get('cloud_provider', 'none'))
             self.dropbox_key_var.set(settings_manager.get('dropbox_key', ''))
-            self.dropbox_secret_var.set(settings_manager.get('dropbox_secret', ''))
-            self.dropbox_token_var.set(settings_manager.get('dropbox_token', ''))
+            self.dropbox_secret_var.set(get_credential('cloud_storage', 'dropbox_secret') or '')
+            self.dropbox_token_var.set(get_credential('cloud_storage', 'dropbox_token') or '')
             self.google_client_id_var.set(settings_manager.get('google_client_id', ''))
-            self.google_client_secret_var.set(settings_manager.get('google_client_secret', ''))
+            self.google_client_secret_var.set(get_credential('cloud_storage', 'google_client_secret') or '')
             self.google_creds_var.set(settings_manager.get('google_creds', ''))
             self.onedrive_client_id_var.set(settings_manager.get('onedrive_client_id', ''))
-            self.onedrive_client_secret_var.set(settings_manager.get('onedrive_client_secret', ''))
+            self.onedrive_client_secret_var.set(get_credential('cloud_storage', 'onedrive_client_secret') or '')
             self.aws_access_key_var.set(settings_manager.get('aws_access_key', ''))
-            self.aws_secret_key_var.set(settings_manager.get('aws_secret_key', ''))
+            self.aws_secret_key_var.set(get_credential('cloud_storage', 'aws_secret_key') or '')
             self.aws_bucket_var.set(settings_manager.get('aws_bucket', ''))
             self.aws_region_var.set(settings_manager.get('aws_region', 'us-east-1'))
 
