@@ -218,3 +218,28 @@ class TestDeleteJournalEntry:
 
     def test_delete_nonexistent_returns_false(self, journal):
         assert journal.delete_journal_entry(99999) is False
+
+
+@pytest.mark.unit
+class TestDuplicateJournalEntry:
+    def test_duplicate_as_draft(self, journal, accounts):
+        entry_id = journal.create_journal_entry(
+            date="2026-07-01",
+            description="Original entry",
+            lines=_balanced_lines(accounts),
+        )
+        new_id = journal.duplicate_journal_entry(entry_id, as_draft=True)
+        assert new_id != entry_id
+        new_entry = journal.get_journal_entry(new_id)
+        assert new_entry["status"] == journal.STATUS_DRAFT
+        assert new_entry["description"] == "Copy of: Original entry"
+
+    def test_duplicate_as_posted(self, journal, accounts):
+        entry_id = journal.create_journal_entry(
+            date="2026-07-02",
+            description="Original entry",
+            lines=_balanced_lines(accounts),
+        )
+        new_id = journal.duplicate_journal_entry(entry_id, as_draft=False)
+        new_entry = journal.get_journal_entry(new_id)
+        assert new_entry["status"] == journal.STATUS_POSTED

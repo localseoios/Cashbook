@@ -279,7 +279,7 @@ class JournalEntry(BaseModel):
                 cursor.execute('''
                     SELECT id, entry_number, date, description, reference,
                            total_debits, total_credits, is_balanced, created_by,
-                           tags, created_at, updated_at
+                           tags, created_at, updated_at, status
                     FROM journal_entries
                     WHERE id = ?
                 ''', (entry_id,))
@@ -300,7 +300,8 @@ class JournalEntry(BaseModel):
                     'created_by': entry_row[8],
                     'tags': entry_row[9],
                     'created_at': entry_row[10],
-                    'updated_at': entry_row[11]
+                    'updated_at': entry_row[11],
+                    'status': entry_row[12] if len(entry_row) > 12 else 'posted'
                 }
 
                 # Get journal lines
@@ -641,18 +642,22 @@ class JournalEntry(BaseModel):
                 'category_id': line.get('category_id')
             })
 
-        # Create the duplicate
-        status = self.STATUS_DRAFT if as_draft else self.STATUS_POSTED
-
-        return self.create_journal_entry(
+        # Create the duplicate. create_journal_entry() has no status
+        # parameter (new entries default to 'posted' in the DB schema), so
+        # set the draft status afterward via update_journal_entry() instead.
+        new_entry_id = self.create_journal_entry(
             date=new_date,
             description=f"Copy of: {original['description']}",
             lines=new_lines,
             reference=original.get('reference', ''),
             tags=original.get('tags', ''),
             created_by=original.get('created_by', ''),
-            status=status
         )
+
+        if as_draft:
+            self.update_journal_entry(new_entry_id, status=self.STATUS_DRAFT)
+
+        return new_entry_id
 
     # ==================== REVERSAL ENTRY FUNCTIONALITY ====================
 
