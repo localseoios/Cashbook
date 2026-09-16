@@ -23,6 +23,9 @@ class BillsDashboardFrame(DashboardBase):
     def __init__(self, parent, company_name, db_path, close_callback):
         super().__init__(parent, company_name, db_path, close_callback)
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Initialize models
         self.bill_model = Bill(db_path)
         self.account_model = Account(db_path)
@@ -219,7 +222,7 @@ class BillsDashboardFrame(DashboardBase):
 
         # Amount
         amount = bill.get("amount", 0.0)
-        amount_label = ttk.Label(row_frame, text=f"${amount:.2f}", width=10)
+        amount_label = ttk.Label(row_frame, text=f"{self.currency_symbol}{amount:.2f}", width=10)
         amount_label.pack(side="left", padx=(0, 10))
 
         # Status

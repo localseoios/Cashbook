@@ -27,6 +27,9 @@ class InvoiceEmailDialog(tk.Toplevel):
         self.client_model = Client(db_path)
         self.pdf_path = None
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Set dialog properties
         self.title("Send Invoice Email")
         self.geometry("600x700")
@@ -138,7 +141,7 @@ class InvoiceEmailDialog(tk.Toplevel):
         amount_label = ttk.Label(amount_frame, text="Amount:", width=15, anchor="w")
         amount_label.pack(side="left")
         
-        amount_value = ttk.Label(amount_frame, text=f"${self.invoice['total_amount']:.2f}")
+        amount_value = ttk.Label(amount_frame, text=f"{self.currency_symbol}{self.invoice['total_amount']:.2f}")
         amount_value.pack(side="left", fill="x", expand=True)
 
         # Email settings
@@ -251,7 +254,7 @@ class InvoiceEmailDialog(tk.Toplevel):
             'invoice_number': self.invoice['invoice_number'],
             'company_name': settings.get('from_name', ''),
             'client_name': self.client['name'],
-            'total_amount': f"${self.invoice['total_amount']:.2f}",
+            'total_amount': f"{self.currency_symbol}{self.invoice['total_amount']:.2f}",
             'due_date': self.invoice['due_date'],
             'signature': settings.get('signature', '')
         }

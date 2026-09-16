@@ -25,6 +25,9 @@ class SplitTransactionFrame(ttk.Frame):
         self.parent = parent
         self.close_callback = close_callback
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Initialize models
         self.split_transaction_model = SplitTransaction(db_path)
         self.account_model = Account(db_path)
@@ -282,7 +285,7 @@ class SplitTransactionFrame(ttk.Frame):
                     split['id'],
                     split['date'],
                     split['description'][:50] + "..." if len(split['description']) > 50 else split['description'],
-                    f"${split['total_amount']:.2f}",
+                    f"{self.currency_symbol}{split['total_amount']:.2f}",
                     split.get('account_name', ''),
                     split['type'].title(),
                     split.get('line_count', 0),
@@ -291,7 +294,7 @@ class SplitTransactionFrame(ttk.Frame):
 
             # Update status and summary
             self.status_var.set(f"Loaded {len(self.current_splits)} split transactions")
-            self.summary_var.set(f"Total Amount: ${total_amount:.2f}")
+            self.summary_var.set(f"Total Amount: {self.currency_symbol}{total_amount:.2f}")
 
         except Exception as e:
             logger.exception("Failed to load split transactions")
@@ -462,7 +465,7 @@ class SplitTransactionFrame(ttk.Frame):
                     0,
                     10),
                 pady=2)
-            ttk.Label(details_grid, text=f"${split_data['total_amount']:.2f}",
+            ttk.Label(details_grid, text=f"{self.currency_symbol}{split_data['total_amount']:.2f}",
                       font=("TkDefaultFont", 10, "bold"), foreground="green").grid(row=1, column=1, sticky="w", padx=(0, 30), pady=2)
 
             ttk.Label(
@@ -564,7 +567,7 @@ class SplitTransactionFrame(ttk.Frame):
 
                 lines_tree.insert("", "end", values=(
                     line.get('category_name', 'Uncategorized'),
-                    f"${abs(amount):.2f}",
+                    f"{self.currency_symbol}{abs(amount):.2f}",
                     f"{line.get('percentage', 0):.1f}%",
                     line_type,
                     line.get('description', '')
@@ -582,7 +585,7 @@ class SplitTransactionFrame(ttk.Frame):
 
             ttk.Label(summary_frame, text=f"Total Split Lines: {len(split_data.get('lines', []))}",
                       font=("TkDefaultFont", 10, "bold")).pack(side="left")
-            ttk.Label(summary_frame, text=f"Total Amount: ${split_data['total_amount']:.2f}",
+            ttk.Label(summary_frame, text=f"Total Amount: {self.currency_symbol}{split_data['total_amount']:.2f}",
                       font=("TkDefaultFont", 10, "bold"), foreground="green").pack(side="right")
 
             # Action buttons
@@ -760,7 +763,7 @@ class SplitTransactionFrame(ttk.Frame):
                     split['id'],
                     split['date'],
                     split['description'][:50] + "..." if len(split['description']) > 50 else split['description'],
-                    f"${split['total_amount']:.2f}",
+                    f"{self.currency_symbol}{split['total_amount']:.2f}",
                     split.get('account_name', 'N/A'),
                     split['type'].title(),
                     len(lines),

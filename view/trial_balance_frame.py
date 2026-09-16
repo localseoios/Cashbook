@@ -21,6 +21,9 @@ class TrialBalanceFrame(ttk.Frame):
         self.close_callback = close_callback
         self.title = f"Trial Balance - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(self.db_path)
+
         # Create model
         self.trial_balance_model = TrialBalance(self.db_path)
 
@@ -131,9 +134,9 @@ class TrialBalanceFrame(ttk.Frame):
         summary_frame.pack(fill="x", pady=(10, 0))
 
         # Summary labels
-        self.total_debits_var = tk.StringVar(value="Total Debits: $0.00")
-        self.total_credits_var = tk.StringVar(value="Total Credits: $0.00")
-        self.difference_var = tk.StringVar(value="Difference: $0.00")
+        self.total_debits_var = tk.StringVar(value=f"Total Debits: {self.currency_symbol}0.00")
+        self.total_credits_var = tk.StringVar(value=f"Total Credits: {self.currency_symbol}0.00")
+        self.difference_var = tk.StringVar(value=f"Difference: {self.currency_symbol}0.00")
         self.status_var = tk.StringVar(value="Ready")
 
         ttk.Label(summary_frame, textvariable=self.total_debits_var, font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 20))
@@ -172,15 +175,15 @@ class TrialBalanceFrame(ttk.Frame):
                             "",
                             "TOTALS",
                             "",
-                            f"${account['debit_balance']:.2f}",
-                            f"${account['credit_balance']:.2f}"
+                            f"{self.currency_symbol}{account['debit_balance']:.2f}",
+                            f"{self.currency_symbol}{account['credit_balance']:.2f}"
                         ),
                         tags=("totals",)
                     )
                 else:
                     # Add regular account row
-                    debit_str = f"${account['debit_balance']:.2f}" if account['debit_balance'] > 0 else ""
-                    credit_str = f"${account['credit_balance']:.2f}" if account['credit_balance'] > 0 else ""
+                    debit_str = f"{self.currency_symbol}{account['debit_balance']:.2f}" if account['debit_balance'] > 0 else ""
+                    credit_str = f"{self.currency_symbol}{account['credit_balance']:.2f}" if account['credit_balance'] > 0 else ""
                     row_tag = "evenrow" if row_counter % 2 == 0 else "oddrow"
                     row_counter += 1
 
@@ -200,14 +203,14 @@ class TrialBalanceFrame(ttk.Frame):
             self.trial_tree.tag_configure("totals", background="#e6f3ff", font=("TkDefaultFont", 10, "bold"))
 
             # Update summary
-            self.total_debits_var.set(f"Total Debits: ${trial_balance['total_debits']:.2f}")
-            self.total_credits_var.set(f"Total Credits: ${trial_balance['total_credits']:.2f}")
+            self.total_debits_var.set(f"Total Debits: {self.currency_symbol}{trial_balance['total_debits']:.2f}")
+            self.total_credits_var.set(f"Total Credits: {self.currency_symbol}{trial_balance['total_credits']:.2f}")
             
             difference = trial_balance['difference']
             if abs(difference) < 0.01:
-                self.difference_var.set("Difference: $0.00 OK")
+                self.difference_var.set(f"Difference: {self.currency_symbol}0.00 OK")
             else:
-                self.difference_var.set(f"Difference: ${difference:.2f} Error")
+                self.difference_var.set(f"Difference: {self.currency_symbol}{difference:.2f} Error")
 
             # Update status
             balance_status = "balanced" if trial_balance['is_balanced'] else "out of balance"
@@ -248,15 +251,15 @@ class TrialBalanceFrame(ttk.Frame):
 
             if validation['is_balanced']:
                 message = f"OK - Trial Balance is BALANCED!\n\n"
-                message += f"Total Debits: ${validation['total_debits']:.2f}\n"
-                message += f"Total Credits: ${validation['total_credits']:.2f}\n"
-                message += f"Difference: ${validation['difference']:.2f}"
+                message += f"Total Debits: {self.currency_symbol}{validation['total_debits']:.2f}\n"
+                message += f"Total Credits: {self.currency_symbol}{validation['total_credits']:.2f}\n"
+                message += f"Difference: {self.currency_symbol}{validation['difference']:.2f}"
                 messagebox.showinfo("Validation Result", message)
             else:
                 message = f"Error - Trial Balance is OUT OF BALANCE!\n\n"
-                message += f"Total Debits: ${validation['total_debits']:.2f}\n"
-                message += f"Total Credits: ${validation['total_credits']:.2f}\n"
-                message += f"Difference: ${validation['difference']:.2f}\n\n"
+                message += f"Total Debits: {self.currency_symbol}{validation['total_debits']:.2f}\n"
+                message += f"Total Credits: {self.currency_symbol}{validation['total_credits']:.2f}\n"
+                message += f"Difference: {self.currency_symbol}{validation['difference']:.2f}\n\n"
                 message += "Please review your transactions for errors."
                 messagebox.showwarning("Validation Result", message)
 

@@ -21,6 +21,9 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         self.close_callback = close_callback
         self.title = f"Account Management - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(self.db_path)
+
         # Create account model
         self.account_model = Account(self.db_path)
 
@@ -327,7 +330,7 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                         account.get("classification", ""),
                         account["type"],
                         account["currency"],
-                        f"${account['current_balance']:.2f}"
+                        f"{self.currency_symbol}{account['current_balance']:.2f}"
                     ),
                     tags=(row_tag,)
                 )

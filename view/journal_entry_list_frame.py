@@ -25,6 +25,9 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         self.close_callback = close_callback
         self.title = f"Journal Entries - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(self.db_path)
+
         # Create model
         self.journal_entry_model = JournalEntry(self.db_path)
 
@@ -291,8 +294,8 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
                         entry['date'],
                         entry['description'],
                         entry['reference'] or "",
-                        f"${entry['total_debits']:.2f}",
-                        f"${entry['total_credits']:.2f}",
+                        f"{self.currency_symbol}{entry['total_debits']:.2f}",
+                        f"{self.currency_symbol}{entry['total_credits']:.2f}",
                         status_display,
                         entry['created_by'] or ""
                     ),
@@ -424,8 +427,8 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
 
         # Add lines to treeview
         for i, line in enumerate(entry['lines']):
-            debit_str = f"${line['debit_amount']:.2f}" if line['debit_amount'] > 0 else ""
-            credit_str = f"${line['credit_amount']:.2f}" if line['credit_amount'] > 0 else ""
+            debit_str = f"{self.currency_symbol}{line['debit_amount']:.2f}" if line['debit_amount'] > 0 else ""
+            credit_str = f"{self.currency_symbol}{line['credit_amount']:.2f}" if line['credit_amount'] > 0 else ""
 
             row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             lines_tree.insert(
@@ -446,8 +449,8 @@ class JournalEntryListFrame(ContextMenuMixin, ResponsiveFrame):
         totals_frame = ttk.Frame(main_frame)
         totals_frame.pack(fill="x", pady=(0, 10))
 
-        ttk.Label(totals_frame, text=f"Total Debits: ${entry['total_debits']:.2f}", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 20))
-        ttk.Label(totals_frame, text=f"Total Credits: ${entry['total_credits']:.2f}", font=("TkDefaultFont", 10, "bold")).pack(side="left")
+        ttk.Label(totals_frame, text=f"Total Debits: {self.currency_symbol}{entry['total_debits']:.2f}", font=("TkDefaultFont", 10, "bold")).pack(side="left", padx=(0, 20))
+        ttk.Label(totals_frame, text=f"Total Credits: {self.currency_symbol}{entry['total_credits']:.2f}", font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Close button
         close_button = ttk.Button(main_frame, text="Close", command=_close_details, bootstyle=SECONDARY)

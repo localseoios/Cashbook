@@ -220,6 +220,9 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
         self.auto_categorization_service = auto_categorization_service
         self.result = None
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(getattr(auto_categorization_service, 'db_path', None))
+
         # Extract data
         self.target_transaction = suggestion_data['target_transaction']
         self.similar_transactions = suggestion_data['similar_transactions']
@@ -456,7 +459,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
         ttk.Label(details_frame, text="Amount:", font=("TkDefaultFont", 10, "bold")).grid(
             row=1, column=0, sticky="w", pady=4)
         amount = self.target_transaction.get('amount', 0)
-        amount_label = ttk.Label(details_frame, text=f"${amount:,.2f}",
+        amount_label = ttk.Label(details_frame, text=f"{self.currency_symbol}{amount:,.2f}",
                                  font=("TkDefaultFont", 10, "bold"), foreground="#2e7d32")
         amount_label.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=4)
 
@@ -574,7 +577,7 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
             # Format data
             date = transaction.get('date', 'N/A')
             amount = transaction.get('amount', 0)
-            amount_str = f"${amount:,.2f}"
+            amount_str = f"{self.currency_symbol}{amount:,.2f}"
             trans_type = transaction.get('type', 'N/A').title()
             desc = transaction.get('description', 'N/A')
             if len(desc) > 35:

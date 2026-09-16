@@ -22,6 +22,9 @@ class BudgetManagementFrame(ttk.Frame):
         self.close_callback = close_callback
         self.title = f"Budget Management - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(self.db_path)
+
         # Create models
         self.budget_model = BudgetManagement(self.db_path)
         self.account_model = Account(self.db_path)
@@ -251,7 +254,7 @@ class BudgetManagementFrame(ttk.Frame):
                     values=(
                         entry['category'],
                         entry['account_name'] or "General",
-                        f"${entry['budgeted_amount']:,.2f}",
+                        f"{self.currency_symbol}{entry['budgeted_amount']:,.2f}",
                         entry['description'] or ""
                     ),
                     tags=(str(entry['id']), row_tag)
@@ -323,7 +326,7 @@ class BudgetManagementFrame(ttk.Frame):
         
         # Get current values
         values = self.budget_tree.item(item)['values']
-        current_amount = float(values[2].replace('$', '').replace(',', ''))
+        current_amount = float(values[2].replace(self.currency_symbol, '').replace(',', ''))
         current_description = values[3]
         
         # Show edit dialog
@@ -404,9 +407,9 @@ class BudgetManagementFrame(ttk.Frame):
                     "", "end",
                     values=(
                         item['category'],
-                        f"${item['budget_amount']:,.2f}",
-                        f"${item['actual_amount']:,.2f}",
-                        f"${item['variance']:,.2f}",
+                        f"{self.currency_symbol}{item['budget_amount']:,.2f}",
+                        f"{self.currency_symbol}{item['actual_amount']:,.2f}",
+                        f"{self.currency_symbol}{item['variance']:,.2f}",
                         f"{item['variance_percentage']:,.1f}%"
                     ),
                     tags=(row_tag, variance_color)
@@ -440,10 +443,10 @@ Category Breakdown:
 """
             total_budget = 0
             for item in summary_data:
-                summary_text += f"{item['category']:<20} ${item['total_budget']:>10,.2f} ({item['item_count']} items)\n"
+                summary_text += f"{item['category']:<20} {self.currency_symbol}{item['total_budget']:>10,.2f} ({item['item_count']} items)\n"
                 total_budget += item['total_budget']
             
-            summary_text += f"\n{'Total Budget:':<20} ${total_budget:>10,.2f}"
+            summary_text += f"\n{'Total Budget:':<20} {self.currency_symbol}{total_budget:>10,.2f}"
             
             self.summary_text.insert(1.0, summary_text)
             
