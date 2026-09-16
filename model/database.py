@@ -755,7 +755,6 @@ class Database:
                 return cursor.rowcount > 0
 
         except sqlite3.Error as e:
-            conn.rollback()
             logger.error(f"Error updating user: {e}")
             raise
 
@@ -832,7 +831,6 @@ class Database:
                 return True
 
         except sqlite3.Error as e:
-            conn.rollback()
             logger.error(f"Error deleting user: {e}")
             raise
 
