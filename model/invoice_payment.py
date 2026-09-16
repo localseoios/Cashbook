@@ -92,7 +92,7 @@ class InvoicePayment(BaseModel):
             raise ValueError(f"Payment amount (${payment_data['amount']:.2f}) exceeds remaining balance (${remaining:.2f})")
 
         # Start a transaction
-        conn = self.get_connection()
+        conn = self._get_connection()
         conn.execute("BEGIN TRANSACTION")
 
         try:
@@ -121,28 +121,32 @@ class InvoicePayment(BaseModel):
             cursor = conn.cursor()
             cursor.execute(query, values)
             payment_id = cursor.lastrowid
-
-            # Update invoice status based on payment
-            new_total_paid = total_paid + payment_data['amount']
-            if new_total_paid >= invoice['total_amount']:
-                # Invoice is fully paid
-                self.invoice_model.update_invoice_status(payment_data['invoice_id'], Invoice.STATUS_PAID)
-            elif new_total_paid > 0:
-                # Invoice is partially paid (still marked as sent)
-                if invoice['status'] == Invoice.STATUS_OVERDUE:
-                    # If it was overdue, keep it as overdue
-                    pass
-                else:
-                    # Otherwise, mark as sent
-                    self.invoice_model.update_invoice_status(payment_data['invoice_id'], Invoice.STATUS_SENT)
-
             conn.commit()
-            return payment_id
         except Exception as e:
             conn.rollback()
             raise e
         finally:
             conn.close()
+
+        # Update invoice status based on payment. This must run on its own
+        # connection *after* the payment transaction above is committed and
+        # closed — invoice_model.update_invoice_status() opens a separate
+        # connection, and calling it while conn is still open self-deadlocks
+        # ("database is locked") since both target the same db file.
+        new_total_paid = total_paid + payment_data['amount']
+        if new_total_paid >= invoice['total_amount']:
+            # Invoice is fully paid
+            self.invoice_model.update_invoice_status(payment_data['invoice_id'], Invoice.STATUS_PAID)
+        elif new_total_paid > 0:
+            # Invoice is partially paid (still marked as sent)
+            if invoice['status'] == Invoice.STATUS_OVERDUE:
+                # If it was overdue, keep it as overdue
+                pass
+            else:
+                # Otherwise, mark as sent
+                self.invoice_model.update_invoice_status(payment_data['invoice_id'], Invoice.STATUS_SENT)
+
+        return payment_id
 
     def get_payments_for_invoice(self, invoice_id):
         """Get all payments for an invoice
@@ -220,7 +224,7 @@ class InvoicePayment(BaseModel):
             return False
 
         # Start a transaction
-        conn = self.get_connection()
+        conn = self._get_connection()
         conn.execute("BEGIN TRANSACTION")
 
         try:
@@ -231,23 +235,26 @@ class InvoicePayment(BaseModel):
             '''
             cursor = conn.cursor()
             cursor.execute(query, [payment_id])
-
-            # Update invoice status based on remaining payments
-            invoice_id = payment['invoice_id']
-            total_paid = self.get_total_paid(invoice_id)
-            invoice = self.invoice_model.get_by_id(invoice_id)
-
-            if total_paid <= 0:
-                # No payments left, revert to sent status
-                self.invoice_model.update_invoice_status(invoice_id, Invoice.STATUS_SENT)
-            elif total_paid < invoice['total_amount']:
-                # Partial payment, keep as sent
-                self.invoice_model.update_invoice_status(invoice_id, Invoice.STATUS_SENT)
-
             conn.commit()
-            return True
         except Exception as e:
             conn.rollback()
             raise e
         finally:
             conn.close()
+
+        # Update invoice status based on remaining payments. Runs after the
+        # delete above is committed/closed — get_total_paid/get_by_id/
+        # update_invoice_status each open their own connection, and doing
+        # that while conn is still open self-deadlocks ("database is locked").
+        invoice_id = payment['invoice_id']
+        total_paid = self.get_total_paid(invoice_id)
+        invoice = self.invoice_model.get_by_id(invoice_id)
+
+        if total_paid <= 0:
+            # No payments left, revert to sent status
+            self.invoice_model.update_invoice_status(invoice_id, Invoice.STATUS_SENT)
+        elif total_paid < invoice['total_amount']:
+            # Partial payment, keep as sent
+            self.invoice_model.update_invoice_status(invoice_id, Invoice.STATUS_SENT)
+
+        return True

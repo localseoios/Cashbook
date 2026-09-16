@@ -196,7 +196,7 @@ class Invoice(BaseModel):
         invoice_data['total_amount'] = total_amount
 
         # Start a transaction
-        conn = self.get_connection()
+        conn = self._get_connection()
         conn.execute("BEGIN TRANSACTION")
 
         try:
@@ -277,7 +277,7 @@ class Invoice(BaseModel):
             bool: True if the update was successful, False otherwise
         """
         # Start a transaction
-        conn = self.get_connection()
+        conn = self._get_connection()
         conn.execute("BEGIN TRANSACTION")
 
         try:
@@ -388,7 +388,7 @@ class Invoice(BaseModel):
             bool: True if the deletion was successful, False otherwise
         """
         # Start a transaction
-        conn = self.get_connection()
+        conn = self._get_connection()
         conn.execute("BEGIN TRANSACTION")
 
         try:
