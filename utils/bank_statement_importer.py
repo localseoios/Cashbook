@@ -220,7 +220,8 @@ class BankStatementImporter:
                     elif line.startswith('D'):
                         date_str = line[1:]
                         try:
-                            for fmt in ['%m/%d/%Y', '%m/%d/%y', '%d/%m/%Y', '%d/%m/%y', '%Y-%m-%d']:
+                            # DD/MM first to match the rest of the app (NZ/international locale)
+                            for fmt in ['%d/%m/%Y', '%d/%m/%y', '%m/%d/%Y', '%m/%d/%y', '%Y-%m-%d']:
                                 try:
                                     parsed_date = datetime.strptime(date_str, fmt)
                                     current_transaction['date'] = parsed_date.strftime('%Y-%m-%d')

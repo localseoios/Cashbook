@@ -305,7 +305,29 @@ MFuel for car
             
         finally:
             os.unlink(test_qif.name)
-    
+
+    def test_qif_import_ambiguous_date_prefers_day_month(self):
+        """Ambiguous dates (day <= 12) must parse as DD/MM, matching the
+        rest of the app's NZ/international locale — not MM/DD."""
+        test_qif = tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.qif')
+
+        qif_content = """!Type:Bank
+D03/04/2024
+T-10.00
+PAmbiguous Date Test
+^
+"""
+        test_qif.write(qif_content)
+        test_qif.close()
+
+        try:
+            transactions = self.importer.parse_qif_file(test_qif.name)
+            self.assertEqual(len(transactions), 1)
+            # 03/04/2024 must be 3 April (DD/MM), not 4 March (MM/DD)
+            self.assertEqual(transactions[0]['date'], "2024-04-03")
+        finally:
+            os.unlink(test_qif.name)
+
     def test_transaction_hash_generation(self):
         """Test transaction hash generation for duplicate detection"""
         hash1 = self.duplicate_detector.generate_transaction_hash(
