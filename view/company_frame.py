@@ -2348,8 +2348,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if existing_splits:
                 messagebox.showwarning("Warning", "This transaction has already been split")
                 return
-        except Exception:
-            pass
+        except Exception as e:
+            # Fail safe: if we can't verify whether it's already split, don't
+            # let the user create a second, conflicting split on top of an
+            # existing one — that would double-count the amount in reports.
+            logger.error(f"Failed to check existing splits for transaction {transaction_id}: {e}")
+            self._show_error(
+                "Error",
+                "Could not verify whether this transaction has already been split. Please try again.",
+                e
+            )
+            return
 
         # Import new simplified split dialog
         try:
