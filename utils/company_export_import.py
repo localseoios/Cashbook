@@ -20,6 +20,18 @@ from utils.db_utils import get_db_connection
 logger = logging.getLogger(__name__)
 
 
+def _safe_extractall(zipf: zipfile.ZipFile, dest_dir: str):
+    """Extract a ZIP file, rejecting any member whose path would resolve
+    outside dest_dir (Zip Slip / path traversal). The import file comes
+    from another user, so it's untrusted input."""
+    dest_root = os.path.realpath(dest_dir)
+    for member in zipf.namelist():
+        member_path = os.path.realpath(os.path.join(dest_dir, member))
+        if member_path != dest_root and not member_path.startswith(dest_root + os.sep):
+            raise ValueError(f"Unsafe path in import archive: {member}")
+    zipf.extractall(dest_dir)
+
+
 class CompanyExportImport:
     """
     Handles complete company data export and import for collaboration
@@ -239,7 +251,7 @@ For support, contact your system administrator.
             # Extract and validate ZIP file
             with tempfile.TemporaryDirectory() as temp_dir:
                 with zipfile.ZipFile(import_file_path, 'r') as zipf:
-                    zipf.extractall(temp_dir)
+                    _safe_extractall(zipf, temp_dir)
 
                 # Load metadata
                 metadata_file = os.path.join(temp_dir, 'export_metadata.json')

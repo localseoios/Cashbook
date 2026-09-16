@@ -67,8 +67,10 @@ class TrialBalance(BaseModel):
                 for account in accounts:
                     account_id, account_number, account_name, classification, account_type, current_balance, calculated_balance = account
 
-                    # Use calculated balance based on transactions up to the date
-                    balance = calculated_balance + (account[4] if account[4] else 0)  # opening_balance would be at index 4 if we selected it
+                    # calculated_balance already sums all transactions up to
+                    # as_of_date, including the 'initial' opening-balance
+                    # transaction, so it's the account balance as-is.
+                    balance = calculated_balance
 
                     # Determine if this account normally has a debit or credit balance
                     if classification in ['Asset', 'Expense']:

@@ -422,8 +422,10 @@ class IntelligentQIFParser:
 
     def _parse_date(self, date_str: str) -> str:
         """Parse date string to standard format"""
-        # Try different date formats
-        formats = ['%m/%d/%Y', '%d/%m/%Y', '%Y/%m/%d', '%m/%d/%y', '%d/%m/%y']
+        # Try different date formats. DD/MM first to match the rest of the
+        # app (NZ/international locale) — see view/import_frame.py and
+        # utils/bank_reconciliation_manager.py, which both prioritize it.
+        formats = ['%d/%m/%Y', '%m/%d/%Y', '%Y/%m/%d', '%d/%m/%y', '%m/%d/%y']
         
         for fmt in formats:
             try:

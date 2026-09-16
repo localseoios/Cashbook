@@ -122,6 +122,15 @@ class BaseModel(ABC):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error reading record: {str(e)}")
 
+    def get_by_id(self, record_id):
+        """
+        Alias for ``read`` — several subclasses and views call this name.
+
+        Returns:
+            Dictionary containing the record data or None if not found
+        """
+        return self.read(record_id)
+
     def update(self, record_id, data):
         """
         Update a record in the database

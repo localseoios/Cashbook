@@ -9,6 +9,7 @@ import ttkbootstrap as ttk
 from ttkbootstrap.constants import DANGER, INFO, PRIMARY, SECONDARY, SUCCESS
 from view.processing_dialog import ProcessingDialog
 from utils.db_utils import get_db_connection
+from utils.currency_utils import get_currency_symbol
 
 
 class ClientFrame(ttk.Frame):
@@ -199,6 +200,12 @@ class ClientFrame(ttk.Frame):
                     except Exception:
                         pass
 
+                    # Get currency symbol for this company's balance display
+                    try:
+                        company_info['currency_symbol'] = get_currency_symbol(db_file)
+                    except Exception:
+                        company_info['currency_symbol'] = "$"
+
                     # Get company currency
                     try:
                         cursor.execute("SELECT value FROM metadata WHERE key = 'currency_code'")
@@ -370,7 +377,7 @@ class ClientFrame(ttk.Frame):
             # Balance prominently
             balance = company['balance']
             balance_color = "#27AE60" if balance >= 0 else "#E74C3C"
-            ttk.Label(card_frame, text=f"${balance:,.2f}",
+            ttk.Label(card_frame, text=f"{company.get('currency_symbol', '$')}{balance:,.2f}",
                       font=("TkDefaultFont", 16, "bold"),
                       foreground=balance_color).pack(anchor="w")
 
@@ -489,6 +496,10 @@ class ClientFrame(ttk.Frame):
                 stats['monthly_expenses'] = result[1] or 0
 
             # Show stats in a message box
+            try:
+                symbol = get_currency_symbol(db_file)
+            except Exception:
+                symbol = "$"
             stats_text = f"""Company: {company_name}
 
 Quick Statistics:
@@ -496,9 +507,9 @@ Quick Statistics:
 • Recent Transactions (30 days): {stats['recent_transactions']}
 
 This Month:
-• Income: ${stats['monthly_income']:,.2f}
-• Expenses: ${stats['monthly_expenses']:,.2f}
-• Net: ${stats['monthly_income'] - stats['monthly_expenses']:,.2f}"""
+• Income: {symbol}{stats['monthly_income']:,.2f}
+• Expenses: {symbol}{stats['monthly_expenses']:,.2f}
+• Net: {symbol}{stats['monthly_income'] - stats['monthly_expenses']:,.2f}"""
 
             messagebox.showinfo("Company Statistics", stats_text)
 

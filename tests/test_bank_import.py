@@ -263,7 +263,37 @@ class TestBankImport(unittest.TestCase):
             
         finally:
             os.unlink(test_csv.name)
-    
+
+    def test_csv_import_logs_and_counts_unparseable_amount_rows(self):
+        """A row with a genuinely malformed amount must be logged and
+        counted, not silently vanish with no trace."""
+        test_csv = tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.csv')
+        csv_writer = csv.writer(test_csv)
+        csv_writer.writerow(["Date", "Description", "Amount"])
+        csv_writer.writerow(["15/01/2024", "Grocery Store", "-25.50"])
+        csv_writer.writerow(["16/01/2024", "Corrupted Row", "N/A"])  # unparseable amount
+        test_csv.close()
+
+        try:
+            template_id = self.template_manager.create_template(
+                name="Test CSV Template 2",
+                bank_name="Test Bank",
+                file_type="CSV",
+                field_mapping={"date": 0, "description": 1, "amount": 2},
+                date_format="%d/%m/%Y",
+                delimiter=",",
+                has_header=True
+            )
+
+            transactions = self.importer.parse_csv_with_template(test_csv.name, template_id)
+
+            # The good row still comes through
+            self.assertEqual(len(transactions), 1)
+            # The bad row is counted, not silently dropped with no trace
+            self.assertEqual(self.importer._csv_amount_parse_failures, 1)
+        finally:
+            os.unlink(test_csv.name)
+
     def test_qif_import(self):
         """Test QIF file import"""
         # Create test QIF file
@@ -305,7 +335,29 @@ MFuel for car
             
         finally:
             os.unlink(test_qif.name)
-    
+
+    def test_qif_import_ambiguous_date_prefers_day_month(self):
+        """Ambiguous dates (day <= 12) must parse as DD/MM, matching the
+        rest of the app's NZ/international locale — not MM/DD."""
+        test_qif = tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.qif')
+
+        qif_content = """!Type:Bank
+D03/04/2024
+T-10.00
+PAmbiguous Date Test
+^
+"""
+        test_qif.write(qif_content)
+        test_qif.close()
+
+        try:
+            transactions = self.importer.parse_qif_file(test_qif.name)
+            self.assertEqual(len(transactions), 1)
+            # 03/04/2024 must be 3 April (DD/MM), not 4 March (MM/DD)
+            self.assertEqual(transactions[0]['date'], "2024-04-03")
+        finally:
+            os.unlink(test_qif.name)
+
     def test_transaction_hash_generation(self):
         """Test transaction hash generation for duplicate detection"""
         hash1 = self.duplicate_detector.generate_transaction_hash(

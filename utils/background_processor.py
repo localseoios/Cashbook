@@ -42,6 +42,11 @@ class BackgroundProcessor:
             logger.import_logger.warning("Background process already running, cannot start new one")
             return None
 
+        # Stored so check_results() (polled on the main thread via
+        # tk_widget.after()) can invoke it — _handle_progress() runs on the
+        # background thread and must never call this directly.
+        self._progress_callback = callback_on_progress
+
         def thread_wrapper():
             """Wrapper that runs the target function and handles results"""
             self.is_running = True
@@ -56,7 +61,7 @@ class BackgroundProcessor:
                 # Add progress callback wrapper
                 if callback_on_progress:
                     kwargs['progress_callback'] = lambda current, total, **kw: self._handle_progress(
-                        current, total, callback_on_progress, **kw
+                        current, total, **kw
                     )
 
                 # Run the target function
@@ -98,7 +103,7 @@ class BackgroundProcessor:
         logger.import_logger.info(f"Background thread started: {target_func.__name__}")
         return self.current_thread
 
-    def _handle_progress(self, current, total, callback, **kwargs):
+    def _handle_progress(self, current, total, **kwargs):
         """Handle progress updates from background thread"""
         progress_data = {
             'current': current,
@@ -107,15 +112,10 @@ class BackgroundProcessor:
             **kwargs
         }
 
-        # Queue progress for main thread
+        # Queue progress for the main thread to pick up via check_results()
+        # — never call the UI callback directly, this runs on the
+        # background thread.
         self.progress_queue.put(progress_data)
-
-        # Call callback if in main thread context
-        if callback:
-            try:
-                callback(progress_data)
-            except Exception as e:
-                logger.error_logger.error(f"Progress callback error: {e}")
 
         # Check for cancellation
         return not self.cancel_requested
@@ -131,11 +131,16 @@ class BackgroundProcessor:
         Returns:
             True if still processing, False if done
         """
-        # Process all queued progress updates
+        # Process all queued progress updates on the main thread
+        progress_callback = getattr(self, '_progress_callback', None)
         try:
             while True:
                 progress_data = self.progress_queue.get_nowait()
-                # Progress data already handled by callback in _handle_progress
+                if progress_callback:
+                    try:
+                        progress_callback(progress_data)
+                    except Exception as e:
+                        logger.error_logger.error(f"Progress callback error: {e}")
         except queue.Empty:
             pass
 

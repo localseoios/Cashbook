@@ -147,3 +147,50 @@ class TestRBACEngine:
         assert latest['username'] == 'viewer_user'
         assert latest['permission_checked'] == 'transactions:delete'
         assert latest['granted'] == 0
+
+
+class TestCompanyScopedPermissions:
+    """A per-company assignment must actually restrict a user, not just add
+    on top of whatever their global role already grants everywhere."""
+
+    def _assign_company_permission(self, db_path, user_id, company_id, permission):
+        with sqlite3.connect(db_path) as conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS user_companies (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    company_id INTEGER NOT NULL,
+                    permission TEXT DEFAULT 'viewer',
+                    UNIQUE(user_id, company_id)
+                )
+            """)
+            conn.execute(
+                "INSERT INTO user_companies (user_id, company_id, permission) VALUES (?, ?, ?)",
+                (user_id, company_id, permission)
+            )
+            conn.commit()
+
+    def test_viewer_assignment_restricts_below_global_role(self, temp_users_db):
+        # viewer_user (id=3) holds the global 'User' role, which grants
+        # transactions:create/update/delete everywhere by default.
+        global_perms = RBACManager.get_effective_permissions(user_id=3, db_path=temp_users_db)
+        assert 'transactions:create' in global_perms
+
+        # Assigning them "viewer" on a specific company must cap them to
+        # read-only for THAT company, regardless of their global role.
+        self._assign_company_permission(temp_users_db, user_id=3, company_id=100, permission='viewer')
+
+        company_perms = RBACManager.get_effective_permissions(user_id=3, company_id=100, db_path=temp_users_db)
+        assert 'transactions:create' not in company_perms
+        assert 'transactions:read' in company_perms
+
+        # A company with no explicit assignment still falls back to the
+        # global role.
+        other_company_perms = RBACManager.get_effective_permissions(user_id=3, company_id=999, db_path=temp_users_db)
+        assert 'transactions:create' in other_company_perms
+
+    def test_owner_assignment_grants_full_company_access(self, temp_users_db):
+        self._assign_company_permission(temp_users_db, user_id=3, company_id=200, permission='owner')
+        perms = RBACManager.get_effective_permissions(user_id=3, company_id=200, db_path=temp_users_db)
+        assert 'transactions:delete' in perms
+        assert 'accounts:manage' in perms

@@ -1,4 +1,4 @@
-"""Secure credential storage using keyring with fallback to obfuscated file storage."""
+"""Secure credential storage using keyring with fallback to encrypted file storage."""
 
 import base64
 import json
@@ -10,6 +10,36 @@ logger = logging.getLogger(__name__)
 
 # Service name prefix for keyring entries
 SERVICE_PREFIX = "cashbook"
+
+
+def _get_key_file():
+    """Path to the local Fernet key used to encrypt the fallback credential file."""
+    return os.path.join(os.path.expanduser("~"), ".cashbook_credentials.key")
+
+
+def _get_fernet():
+    """Get (creating if needed) the Fernet cipher for the fallback credential file.
+
+    The key is a locally generated file, not a password — this protects
+    credentials at rest (e.g. from being read out of a backup or another
+    user account) but not from an attacker who can read both this key file
+    and the credential file on the same machine.
+    """
+    from cryptography.fernet import Fernet
+
+    key_file = _get_key_file()
+    if os.path.exists(key_file):
+        with open(key_file, 'rb') as f:
+            key = f.read()
+    else:
+        key = Fernet.generate_key()
+        with open(key_file, 'wb') as f:
+            f.write(key)
+        try:
+            os.chmod(key_file, 0o600)
+        except Exception:
+            logger.warning("Failed to set credential key file permissions", exc_info=True)
+    return Fernet(key)
 
 
 def _get_keyring():
@@ -71,7 +101,7 @@ def _get_cred_file():
 
 
 def _store_to_file(key, secret):
-    """Store credential in obfuscated file (fallback when keyring unavailable)."""
+    """Store credential in an encrypted file (fallback when keyring unavailable)."""
     cred_file = _get_cred_file()
     creds = {}
     if os.path.exists(cred_file):
@@ -81,7 +111,8 @@ def _store_to_file(key, secret):
         except Exception:
             logger.warning("Failed to read credential file, starting fresh", exc_info=True)
             creds = {}
-    creds[key] = base64.b64encode(secret.encode()).decode()
+    fernet = _get_fernet()
+    creds[key] = fernet.encrypt(secret.encode()).decode()
     with open(cred_file, 'w') as f:
         json.dump(creds, f)
     # Restrict file permissions (Unix only)
@@ -92,16 +123,22 @@ def _store_to_file(key, secret):
 
 
 def _load_from_file(key):
-    """Load credential from obfuscated file."""
+    """Load credential from the encrypted fallback file."""
     cred_file = _get_cred_file()
     if not os.path.exists(cred_file):
         return None
     try:
         with open(cred_file, 'r') as f:
             creds = json.load(f)
-        encoded = creds.get(key)
-        if encoded:
-            return base64.b64decode(encoded.encode()).decode()
+        stored = creds.get(key)
+        if not stored:
+            return None
+        try:
+            return _get_fernet().decrypt(stored.encode()).decode()
+        except Exception:
+            # Value predates the switch to Fernet encryption — it's plain
+            # base64. Decode it once; it will be re-encrypted on next store.
+            return base64.b64decode(stored.encode()).decode()
     except Exception:
         logger.warning("Failed to load credential from file", exc_info=True)
     return None

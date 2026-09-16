@@ -33,6 +33,9 @@ class InvoiceDashboardFrame(DashboardBase):
         super().__init__(parent, company_name, db_path, close_callback)
         self.title = f"Invoices - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Initialize models
         self.invoice_model = Invoice(db_path)
         self.client_model = Client(db_path)
@@ -412,7 +415,7 @@ class InvoiceDashboardFrame(DashboardBase):
                 status_display = payment_status + status_display
 
             # Format total amount
-            total_amount = f"${invoice['total_amount']:.2f}"
+            total_amount = f"{self.currency_symbol}{invoice['total_amount']:.2f}"
 
             # Add remaining balance if partially paid
             try:
@@ -420,7 +423,7 @@ class InvoiceDashboardFrame(DashboardBase):
                     total_paid = self.invoice_payment_model.get_total_paid(invoice["id"])
                     if total_paid > 0:
                         remaining = invoice['total_amount'] - total_paid
-                        total_amount = f"${remaining:.2f} (of ${invoice['total_amount']:.2f})"
+                        total_amount = f"{self.currency_symbol}{remaining:.2f} (of {self.currency_symbol}{invoice['total_amount']:.2f})"
             except Exception:
                 pass
 
@@ -1011,7 +1014,7 @@ class InvoiceDashboardFrame(DashboardBase):
         ttk.Label(details_frame, text="Total Amount:").grid(row=0, column=2, sticky="w", padx=5, pady=2)
         ttk.Label(
             details_frame,
-            text=f"${invoice['total_amount']:.2f}",
+            text=f"{self.currency_symbol}{invoice['total_amount']:.2f}",
             font=(
                 "TkDefaultFont",
                 10,
@@ -1032,7 +1035,7 @@ class InvoiceDashboardFrame(DashboardBase):
         ttk.Label(details_frame, text="Amount Paid:").grid(row=1, column=2, sticky="w", padx=5, pady=2)
         ttk.Label(
             details_frame,
-            text=f"${total_paid:.2f}",
+            text=f"{self.currency_symbol}{total_paid:.2f}",
             foreground="#006400").grid(
             row=1,
             column=3,
@@ -1041,7 +1044,7 @@ class InvoiceDashboardFrame(DashboardBase):
             pady=2)
 
         ttk.Label(details_frame, text="Remaining:").grid(row=2, column=2, sticky="w", padx=5, pady=2)
-        ttk.Label(details_frame, text=f"${remaining:.2f}",
+        ttk.Label(details_frame, text=f"{self.currency_symbol}{remaining:.2f}",
                   foreground="#8b0000" if remaining > 0 else "#006400").grid(row=2, column=3, sticky="w", padx=5, pady=2)
 
         # Payments list
@@ -1098,7 +1101,7 @@ class InvoiceDashboardFrame(DashboardBase):
                 values = (
                     payment['id'],
                     payment['payment_date'],
-                    f"${payment['amount']:.2f}",
+                    f"{self.currency_symbol}{payment['amount']:.2f}",
                     payment['payment_method'],
                     payment['notes'] or "",
                     transaction_info

@@ -21,6 +21,9 @@ class ChartOfAccountsFrame(ResponsiveFrame):
         self.close_callback = close_callback
         self.title = f"Chart of Accounts - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(self.db_path)
+
         # Create models
         self.chart_model = ChartOfAccounts(self.db_path)
         self.account_model = Account(self.db_path)
@@ -197,7 +200,7 @@ class ChartOfAccountsFrame(ResponsiveFrame):
                                 account['account_name'],
                                 account['classification'],
                                 account['account_type'],
-                                f"${balance:.2f}",
+                                f"{self.currency_symbol}{balance:.2f}",
                                 status
                             ),
                             tags=(row_tag,)
@@ -277,18 +280,18 @@ class ChartOfAccountsFrame(ResponsiveFrame):
             validation = self.chart_model.validate_accounting_equation()
             
             message = f"Accounting Equation Validation:\n\n"
-            message += f"Assets: ${validation['assets']:.2f}\n"
-            message += f"Liabilities: ${validation['liabilities']:.2f}\n"
-            message += f"Equity: ${validation['equity']:.2f}\n\n"
+            message += f"Assets: {self.currency_symbol}{validation['assets']:.2f}\n"
+            message += f"Liabilities: {self.currency_symbol}{validation['liabilities']:.2f}\n"
+            message += f"Equity: {self.currency_symbol}{validation['equity']:.2f}\n\n"
             message += f"Assets = Liabilities + Equity\n"
-            message += f"${validation['assets']:.2f} = ${validation['liabilities'] + validation['equity']:.2f}\n\n"
+            message += f"{self.currency_symbol}{validation['assets']:.2f} = {self.currency_symbol}{validation['liabilities'] + validation['equity']:.2f}\n\n"
             
             if validation['is_balanced']:
                 message += "✓ The accounting equation is BALANCED!"
                 messagebox.showinfo("Validation Result", message)
             else:
                 message += f"✗ The accounting equation is OUT OF BALANCE!\n"
-                message += f"Difference: ${validation['difference']:.2f}"
+                message += f"Difference: {self.currency_symbol}{validation['difference']:.2f}"
                 messagebox.showwarning("Validation Result", message)
                 
             self.status_var.set(f"Equation {'balanced' if validation['is_balanced'] else 'unbalanced'}")

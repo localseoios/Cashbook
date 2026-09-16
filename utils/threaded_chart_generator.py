@@ -50,6 +50,14 @@ class ThreadedChartGenerator:
                 on_error("Chart generation already in progress")
             return False
 
+        # Stored so check_generation_status() (polled on the main thread via
+        # tk_widget.after()) can invoke them — thread_worker must never call
+        # these directly, since it runs on a background thread and they
+        # touch Tk widgets.
+        self._on_complete = on_complete
+        self._on_error = on_error
+        self._on_progress = on_progress
+
         def thread_worker():
             """Worker thread for chart generation"""
             self.is_generating = True
@@ -61,9 +69,9 @@ class ThreadedChartGenerator:
                     f"Date range: {date_from} to {date_to}"
                 )
 
-                # Report progress
-                if on_progress:
-                    on_progress({"stage": "loading_data", "message": "Loading data..."})
+                # Report progress via the queue — never call on_progress()
+                # directly here, this runs on a background thread.
+                self.progress_queue.put({"stage": "loading_data", "message": "Loading data..."})
 
                 # Generate chart based on type
                 if chart_type == "income_vs_expenses":
@@ -149,6 +157,17 @@ class ThreadedChartGenerator:
         Returns:
             True if still generating, False if done
         """
+        # Drain progress updates first — safe here since this method only
+        # ever runs on the main thread (called directly or via .after()).
+        on_progress = getattr(self, '_on_progress', None)
+        while True:
+            try:
+                progress_data = self.progress_queue.get_nowait()
+            except queue.Empty:
+                break
+            if on_progress:
+                on_progress(progress_data)
+
         try:
             result_type, result_data, duration = self.result_queue.get_nowait()
 
@@ -156,11 +175,17 @@ class ThreadedChartGenerator:
                 logger.import_logger.info(
                     f"Chart '{result_data}' completed successfully in {duration:.2f}s"
                 )
+                on_complete = getattr(self, '_on_complete', None)
+                if on_complete:
+                    on_complete()
                 return False  # Done
 
             elif result_type == 'error':
                 logger.error_logger.error(f"Chart generation failed: {result_data}")
-                if tk_widget:
+                on_error = getattr(self, '_on_error', None)
+                if on_error:
+                    on_error(result_data)
+                elif tk_widget:
                     messagebox.showerror(
                         "Chart Error",
                         f"Failed to generate chart:\n\n{result_data}\n\n"

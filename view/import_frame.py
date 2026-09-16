@@ -194,6 +194,9 @@ class ImportFrame(ResponsiveFrame):
         self.refresh_callback = refresh_callback
         self.title = f"Import Transactions - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(self.db_path)
+
         # Create transaction manager
         self.transaction_manager = TransactionManager(self.db_path)
 
@@ -2355,7 +2358,7 @@ class ImportFrame(ResponsiveFrame):
         account_id_map = {}
         for i, account in enumerate(accounts):
             balance = account.get('current_balance', account.get('balance', 0.0))
-            balance_str = f"${balance:,.2f}" if balance else "$0.00"
+            balance_str = f"{self.currency_symbol}{balance:,.2f}" if balance else f"{self.currency_symbol}0.00"
 
             row_tag = "evenrow" if i % 2 == 0 else "oddrow"
             item = account_tree.insert("", "end", values=(
@@ -2434,6 +2437,9 @@ class DuplicateReviewDialog:
         self.db_path = db_path
         self.removed_from_duplicates = []  # Transactions to import despite being flagged as duplicates
         self.result = None  # Will be set to list of transactions to import
+
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
 
         # Combine all duplicates into a single list for display
         self.all_duplicates = []
@@ -2639,7 +2645,7 @@ class DuplicateReviewDialog:
                 if isinstance(dup['existing'][0], tuple):
                     # Format: (id, date, amount, description, import_hash)
                     existing = dup['existing'][0]
-                    existing_info = f"ID:{existing[0]} | {existing[1]} | ${existing[2]:,.2f}"
+                    existing_info = f"ID:{existing[0]} | {existing[1]} | {self.currency_symbol}{existing[2]:,.2f}"
                 elif isinstance(dup['existing'][0], dict):
                     existing = dup['existing'][0]
                     existing_info = f"ID:{existing.get('id', 'N/A')} | {existing.get('date', 'N/A')}"

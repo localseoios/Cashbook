@@ -711,7 +711,7 @@ class TransactionManager:
                     cursor.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
 
                     # Update account balance
-                    self.update_account_balance(account_id)
+                    recalculate_account_balance(cursor, account_id)
 
                     conn.commit()
 

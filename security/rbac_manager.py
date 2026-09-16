@@ -45,19 +45,12 @@ class RBACManager:
                     cursor.execute("SELECT code FROM permissions")
                     return {row['code'] for row in cursor.fetchall()}
 
-                # 2. Fetch permissions inherited from assigned roles (user_roles -> roles -> role_permissions)
-                query = """
-                    SELECT p.code
-                    FROM permissions p
-                    JOIN role_permissions rp ON p.id = rp.permission_id
-                    JOIN user_roles ur ON rp.role_id = ur.role_id
-                    WHERE ur.user_id = ?
-                """
-                cursor.execute(query, (user_id,))
-                for row in cursor.fetchall():
-                    permissions.add(row['code'])
-
-                # 3. Check legacy user_companies permission mapping for backwards compatibility
+                # 2. Check for an explicit per-company assignment (user_companies).
+                # This takes precedence over the blanket global role grant below —
+                # otherwise a company-scoped "viewer" assignment can never actually
+                # restrict a user who already holds write permissions via their
+                # global role, which is the whole point of assigning it.
+                company_level = None
                 if company_id is not None:
                     cursor.execute("""
                         SELECT permission FROM user_companies
@@ -65,32 +58,47 @@ class RBACManager:
                     """, (user_id, company_id))
                     uc_row = cursor.fetchone()
                     if uc_row:
-                        perm_level = (uc_row['permission'] or 'viewer').lower()
-                        if perm_level == 'owner':
-                            permissions.update({
-                                'company:read', 'company:manage', 'company:share',
-                                'transactions:read', 'transactions:create', 'transactions:update', 'transactions:delete', 'transactions:import',
-                                'accounts:read', 'accounts:manage', 'categories:read', 'categories:manage',
-                                'journal:read', 'journal:post', 'journal:delete',
-                                'reconciliation:read', 'reconciliation:perform', 'reconciliation:approve',
-                                'bills:manage', 'invoices:manage', 'reports:view', 'reports:export'
-                            })
-                        elif perm_level == 'editor':
-                            permissions.update({
-                                'company:read',
-                                'transactions:read', 'transactions:create', 'transactions:update', 'transactions:import',
-                                'accounts:read', 'categories:read',
-                                'journal:read', 'journal:post',
-                                'reconciliation:read', 'reconciliation:perform',
-                                'bills:manage', 'invoices:manage', 'reports:view'
-                            })
-                        elif perm_level == 'viewer':
-                            permissions.update({
-                                'company:read', 'transactions:read', 'accounts:read',
-                                'categories:read', 'reports:view'
-                            })
+                        company_level = (uc_row['permission'] or 'viewer').lower()
 
-                # 4. Fetch granular company-scoped override grants
+                if company_level is None:
+                    # No explicit per-company assignment for this company —
+                    # fall back to permissions inherited from assigned global
+                    # roles (user_roles -> roles -> role_permissions).
+                    query = """
+                        SELECT p.code
+                        FROM permissions p
+                        JOIN role_permissions rp ON p.id = rp.permission_id
+                        JOIN user_roles ur ON rp.role_id = ur.role_id
+                        WHERE ur.user_id = ?
+                    """
+                    cursor.execute(query, (user_id,))
+                    for row in cursor.fetchall():
+                        permissions.add(row['code'])
+                elif company_level == 'owner':
+                    permissions.update({
+                        'company:read', 'company:manage', 'company:share',
+                        'transactions:read', 'transactions:create', 'transactions:update', 'transactions:delete', 'transactions:import',
+                        'accounts:read', 'accounts:manage', 'categories:read', 'categories:manage',
+                        'journal:read', 'journal:post', 'journal:delete',
+                        'reconciliation:read', 'reconciliation:perform', 'reconciliation:approve',
+                        'bills:manage', 'invoices:manage', 'reports:view', 'reports:export'
+                    })
+                elif company_level == 'editor':
+                    permissions.update({
+                        'company:read',
+                        'transactions:read', 'transactions:create', 'transactions:update', 'transactions:import',
+                        'accounts:read', 'categories:read',
+                        'journal:read', 'journal:post',
+                        'reconciliation:read', 'reconciliation:perform',
+                        'bills:manage', 'invoices:manage', 'reports:view'
+                    })
+                elif company_level == 'viewer':
+                    permissions.update({
+                        'company:read', 'transactions:read', 'accounts:read',
+                        'categories:read', 'reports:view'
+                    })
+
+                # 3. Fetch granular company-scoped override grants
                 if company_id is not None:
                     cursor.execute("""
                         SELECT permission_code FROM user_company_permissions

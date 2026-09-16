@@ -34,6 +34,9 @@ class JournalEntryFrame(ttk.Frame):
         self.edit_entry_id = edit_entry_id  # If set, we're editing
         self.title = f"Journal Entry - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(self.db_path)
+
         # Create models
         self.account_model = Account(self.db_path)
         self.category_model = Category(self.db_path)
@@ -356,7 +359,7 @@ class JournalEntryFrame(ttk.Frame):
         ).pack(side="left", padx=5)
 
         # Debit total
-        self.debit_total_var = tk.StringVar(value="$0.00")
+        self.debit_total_var = tk.StringVar(value=f"{self.currency_symbol}0.00")
         ttk.Label(
             totals_frame,
             textvariable=self.debit_total_var,
@@ -366,7 +369,7 @@ class JournalEntryFrame(ttk.Frame):
         ).pack(side="left", padx=5)
 
         # Credit total
-        self.credit_total_var = tk.StringVar(value="$0.00")
+        self.credit_total_var = tk.StringVar(value=f"{self.currency_symbol}0.00")
         ttk.Label(
             totals_frame,
             textvariable=self.credit_total_var,
@@ -387,7 +390,7 @@ class JournalEntryFrame(ttk.Frame):
         )
         self.balance_indicator.pack()
 
-        self.difference_var = tk.StringVar(value="Difference: $0.00")
+        self.difference_var = tk.StringVar(value=f"Difference: {self.currency_symbol}0.00")
         ttk.Label(
             self.balance_frame,
             textvariable=self.difference_var,
@@ -635,8 +638,8 @@ class JournalEntryFrame(ttk.Frame):
                 pass
 
         # Update displays
-        self.debit_total_var.set(f"${debit_total:,.2f}")
-        self.credit_total_var.set(f"${credit_total:,.2f}")
+        self.debit_total_var.set(f"{self.currency_symbol}{debit_total:,.2f}")
+        self.credit_total_var.set(f"{self.currency_symbol}{credit_total:,.2f}")
 
         # Calculate difference and update balance indicator
         difference = debit_total - credit_total
@@ -653,9 +656,9 @@ class JournalEntryFrame(ttk.Frame):
                 text="NOT BALANCED",
                 foreground="red"
             )
-            self.difference_var.set(f"Difference: ${difference:,.2f}")
+            self.difference_var.set(f"Difference: {self.currency_symbol}{difference:,.2f}")
             self.status_var.set(
-                f"Entry not balanced - Difference: ${difference:,.2f}"
+                f"Entry not balanced - Difference: {self.currency_symbol}{difference:,.2f}"
             )
 
     def validate_form(self):
@@ -735,8 +738,8 @@ class JournalEntryFrame(ttk.Frame):
         if abs(debit_total - credit_total) > 0.01:
             messagebox.showerror(
                 "Validation Error",
-                f"Debits (${debit_total:,.2f}) must equal "
-                f"Credits (${credit_total:,.2f})"
+                f"Debits ({self.currency_symbol}{debit_total:,.2f}) must equal "
+                f"Credits ({self.currency_symbol}{credit_total:,.2f})"
             )
             return False
 
@@ -1113,9 +1116,9 @@ class JournalEntryFrame(ttk.Frame):
             line["frame"].destroy()
         self.entry_lines = []
 
-        self.debit_total_var.set("$0.00")
-        self.credit_total_var.set("$0.00")
-        self.difference_var.set("Difference: $0.00")
+        self.debit_total_var.set(f"{self.currency_symbol}0.00")
+        self.credit_total_var.set(f"{self.currency_symbol}0.00")
+        self.difference_var.set(f"Difference: {self.currency_symbol}0.00")
         self.balance_indicator.configure(text="Not Balanced", foreground="red")
 
         self.add_journal_line()

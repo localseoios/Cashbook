@@ -29,6 +29,9 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.refresh_callback = refresh_callback
         self.title = f"Smart Categorization - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Load models
         self.category_model = Category(db_path)
         self.transaction_manager = TransactionManager(db_path)
@@ -291,7 +294,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             amount = float(rep.get('amount', 0))
         except (ValueError, TypeError):
             amount = 0.0
-        amount_str = f"${amount:,.2f}".rjust(12)  # Right-pad to 12 characters
+        amount_str = f"{self.currency_symbol}{amount:,.2f}".rjust(12)  # Right-pad to 12 characters
 
         item_id = self.transaction_tree.insert(
             "",
@@ -318,7 +321,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 amount = float(t.get('amount', 0))
             except (ValueError, TypeError):
                 amount = 0.0
-            amount_str = f"${amount:,.2f}".rjust(12)  # Right-pad to 12 characters
+            amount_str = f"{self.currency_symbol}{amount:,.2f}".rjust(12)  # Right-pad to 12 characters
 
             row_tag = "evenrow" if (si + 1) % 2 == 0 else "oddrow"
             item_id = self.transaction_tree.insert(

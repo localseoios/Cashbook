@@ -25,6 +25,9 @@ class AccountDashboardFrame(ResponsiveFrame):
         self.open_account_callback = open_account_callback
         self.title = f"Account Dashboard - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(self.db_path)
+
         # Create account model
         self.account_model = Account(self.db_path)
         self.transaction_manager = TransactionManager(self.db_path)
@@ -290,7 +293,7 @@ class AccountDashboardFrame(ResponsiveFrame):
                 transaction_type = transaction.get('type', '')
 
                 # Format amount with currency symbol
-                amount = f"${transaction['amount']:.2f}"
+                amount = f"{self.currency_symbol}{transaction['amount']:.2f}"
 
                 # Get category name
                 category = transaction.get('category_name', 'Uncategorized')

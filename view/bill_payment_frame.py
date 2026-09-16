@@ -23,6 +23,9 @@ class BillPaymentFrame(ttk.Frame):
         self.close_callback = close_callback
         self.bill_id = bill_id
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Initialize models
         self.bill_model = Bill(db_path)
         self.account_model = Account(db_path)
@@ -70,7 +73,7 @@ class BillPaymentFrame(ttk.Frame):
         amount_frame.pack(fill="x", pady=5)
 
         ttk.Label(amount_frame, text="Amount Due:", width=15).pack(side="left")
-        ttk.Label(amount_frame, text=f"${self.bill_data.get('amount', 0.0):.2f}",
+        ttk.Label(amount_frame, text=f"{self.currency_symbol}{self.bill_data.get('amount', 0.0):.2f}",
                  font=("TkDefaultFont", 10, "bold")).pack(side="left")
 
         # Due date

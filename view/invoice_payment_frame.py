@@ -26,6 +26,9 @@ class InvoicePaymentFrame(ttk.Frame):
         self.invoice_id = invoice_id
         self.title = f"Record Payment - {company_name}"
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Initialize models
         self.invoice_model = Invoice(db_path)
         self.invoice_payment_model = InvoicePayment(db_path)
@@ -92,14 +95,14 @@ class InvoicePaymentFrame(ttk.Frame):
         amount_frame.pack(fill="x", pady=5)
 
         ttk.Label(amount_frame, text="Invoice Total:").grid(row=0, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(amount_frame, text=f"${self.invoice_data['total_amount']:.2f}", font=("TkDefaultFont", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
+        ttk.Label(amount_frame, text=f"{self.currency_symbol}{self.invoice_data['total_amount']:.2f}", font=("TkDefaultFont", 10, "bold")).grid(row=0, column=1, sticky="w", padx=5, pady=2)
 
         ttk.Label(amount_frame, text="Amount Paid:").grid(row=1, column=0, sticky="w", padx=5, pady=2)
         amount_paid = self.invoice_data['total_amount'] - self.remaining_balance
-        ttk.Label(amount_frame, text=f"${amount_paid:.2f}").grid(row=1, column=1, sticky="w", padx=5, pady=2)
+        ttk.Label(amount_frame, text=f"{self.currency_symbol}{amount_paid:.2f}").grid(row=1, column=1, sticky="w", padx=5, pady=2)
 
         ttk.Label(amount_frame, text="Remaining Balance:").grid(row=2, column=0, sticky="w", padx=5, pady=2)
-        ttk.Label(amount_frame, text=f"${self.remaining_balance:.2f}", font=("TkDefaultFont", 10, "bold"), foreground="red").grid(row=2, column=1, sticky="w", padx=5, pady=2)
+        ttk.Label(amount_frame, text=f"{self.currency_symbol}{self.remaining_balance:.2f}", font=("TkDefaultFont", 10, "bold"), foreground="red").grid(row=2, column=1, sticky="w", padx=5, pady=2)
 
         # Payment form
         payment_frame = ttk.Labelframe(main_frame, text="Payment Details", padding=10)
@@ -226,7 +229,7 @@ class InvoicePaymentFrame(ttk.Frame):
                 return
 
             if payment_amount > self.remaining_balance:
-                self.error_var.set(f"Payment amount cannot exceed remaining balance (${self.remaining_balance:.2f})")
+                self.error_var.set(f"Payment amount cannot exceed remaining balance ({self.currency_symbol}{self.remaining_balance:.2f})")
                 return
         except Exception:
             self.error_var.set("Invalid payment amount")
@@ -301,7 +304,7 @@ class InvoicePaymentFrame(ttk.Frame):
             payment_id = self.invoice_payment_model.add_payment(payment_data, transaction_id)
 
             # Show success message
-            messagebox.showinfo("Success", f"Payment of ${payment_amount:.2f} recorded successfully")
+            messagebox.showinfo("Success", f"Payment of {self.currency_symbol}{payment_amount:.2f} recorded successfully")
 
             # Return to previous screen
             self.close_callback()

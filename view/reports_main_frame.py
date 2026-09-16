@@ -738,12 +738,16 @@ class ReportsMainFrame(ttk.Frame):
 
     def _on_report_generated(self, report, results):
         """Handle successful report generation (called on main thread)"""
+        if not self.winfo_exists():
+            return
         self.current_report = report
         self._display_report(results)
         self.generate_btn.configure(text="Generate", state="normal")
 
     def _on_report_error(self, error):
         """Handle report generation error (called on main thread)"""
+        if not self.winfo_exists():
+            return
         self.generate_btn.configure(text="Generate", state="normal")
 
         self.report_text.configure(state="normal")

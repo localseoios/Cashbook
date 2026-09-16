@@ -60,6 +60,9 @@ class BankReconciliationFrame(ttk.Frame):
         self.user_role = user_role
         self.parent = parent
 
+        from utils.currency_utils import get_currency_symbol
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Initialize managers
         self.reconciliation_manager = BankReconciliationManager(db_path)
         self.reconciliation_session = BankReconciliationSession(db_path)
@@ -280,7 +283,7 @@ class BankReconciliationFrame(ttk.Frame):
         balance_frame = ttk.Frame(details_frame)
         balance_frame.grid(row=2, column=1, sticky="w", pady=5, padx=(10, 0))
 
-        ttk.Label(balance_frame, text="$", font=("TkDefaultFont", 11)).pack(side="left")
+        ttk.Label(balance_frame, text=self.currency_symbol, font=("TkDefaultFont", 11)).pack(side="left")
         self.balance_var = tk.StringVar()
         self.balance_entry = ttk.Entry(
             balance_frame,
@@ -398,7 +401,7 @@ class BankReconciliationFrame(ttk.Frame):
         ).pack(anchor="w")
         self.stmt_balance_label = ttk.Label(
             card1,
-            text="$0.00",
+            text=f"{self.currency_symbol}0.00",
             font=("TkDefaultFont", 16, "bold"),
             foreground=self.COLORS['info']
         )
@@ -416,7 +419,7 @@ class BankReconciliationFrame(ttk.Frame):
         ).pack(anchor="w")
         self.book_balance_label = ttk.Label(
             card2,
-            text="$0.00",
+            text=f"{self.currency_symbol}0.00",
             font=("TkDefaultFont", 16, "bold")
         )
         self.book_balance_label.pack(anchor="w")
@@ -433,7 +436,7 @@ class BankReconciliationFrame(ttk.Frame):
         ).pack(anchor="w")
         self.adjusted_balance_label = ttk.Label(
             card3,
-            text="$0.00",
+            text=f"{self.currency_symbol}0.00",
             font=("TkDefaultFont", 16, "bold")
         )
         self.adjusted_balance_label.pack(anchor="w")
@@ -450,7 +453,7 @@ class BankReconciliationFrame(ttk.Frame):
         ).pack(anchor="w")
         self.difference_label = ttk.Label(
             card4,
-            text="$0.00",
+            text=f"{self.currency_symbol}0.00",
             font=("TkDefaultFont", 16, "bold"),
             foreground=self.COLORS['exception']
         )
@@ -770,7 +773,7 @@ class BankReconciliationFrame(ttk.Frame):
         amount_frame = ttk.Frame(add_frame)
         amount_frame.grid(row=2, column=1, sticky="w", pady=5, padx=(10, 0))
 
-        ttk.Label(amount_frame, text="$").pack(side="left")
+        ttk.Label(amount_frame, text=self.currency_symbol).pack(side="left")
         self.adj_amount_var = tk.StringVar()
         ttk.Entry(
             amount_frame,
@@ -847,7 +850,7 @@ class BankReconciliationFrame(ttk.Frame):
 
         self.adj_total_label = ttk.Label(
             adj_footer,
-            text="Total Adjustments: $0.00",
+            text=f"Total Adjustments: {self.currency_symbol}0.00",
             font=("TkDefaultFont", 10, "bold")
         )
         self.adj_total_label.pack(side="left")
@@ -1161,7 +1164,7 @@ class BankReconciliationFrame(ttk.Frame):
             if last_recon:
                 self.prev_recon_label.configure(
                     text=f"Last reconciled: {last_recon['date']} | "
-                         f"Balance: ${last_recon['balance']:,.2f}",
+                         f"Balance: {self.currency_symbol}{last_recon['balance']:,.2f}",
                     foreground=self.COLORS['matched']
                 )
             else:
@@ -1288,10 +1291,10 @@ class BankReconciliationFrame(ttk.Frame):
             # Update summary cards
             session = dashboard['session']
             self.stmt_balance_label.configure(
-                text=f"${session['statement_balance']:,.2f}"
+                text=f"{self.currency_symbol}{session['statement_balance']:,.2f}"
             )
             self.book_balance_label.configure(
-                text=f"${session['book_balance']:,.2f}"
+                text=f"{self.currency_symbol}{session['book_balance']:,.2f}"
             )
 
             # Get adjusted balance from adjustments
@@ -1301,7 +1304,7 @@ class BankReconciliationFrame(ttk.Frame):
             adj_total = sum(a['amount'] for a in adjustments)
             adjusted = session['book_balance'] + adj_total
             self.adjusted_balance_label.configure(
-                text=f"${adjusted:,.2f}"
+                text=f"{self.currency_symbol}{adjusted:,.2f}"
             )
 
             difference = session['statement_balance'] - adjusted
@@ -1311,7 +1314,7 @@ class BankReconciliationFrame(ttk.Frame):
                 else self.COLORS['exception']
             )
             self.difference_label.configure(
-                text=f"${difference:,.2f}",
+                text=f"{self.currency_symbol}{difference:,.2f}",
                 foreground=diff_color
             )
 
@@ -1369,7 +1372,7 @@ class BankReconciliationFrame(ttk.Frame):
                     status,
                     trans['date'],
                     trans['description'][:40],
-                    f"${trans['amount']:,.2f}"
+                    f"{self.currency_symbol}{trans['amount']:,.2f}"
                 ),
                 tags=(row_tag, tag)
             )
@@ -1410,7 +1413,7 @@ class BankReconciliationFrame(ttk.Frame):
                     status,
                     trans['date'],
                     trans['description'][:35],
-                    f"${trans['amount']:,.2f}",
+                    f"{self.currency_symbol}{trans['amount']:,.2f}",
                     trans_type
                 ),
                 tags=(row_tag, tag)
@@ -1455,7 +1458,7 @@ class BankReconciliationFrame(ttk.Frame):
                         status,
                         trans['date'],
                         trans['description'][:40],
-                        f"${trans['amount']:,.2f}"
+                        f"{self.currency_symbol}{trans['amount']:,.2f}"
                     ),
                     tags=(row_tag, tag)
                 )
@@ -1502,7 +1505,7 @@ class BankReconciliationFrame(ttk.Frame):
                         status,
                         trans['date'],
                         trans['description'][:35],
-                        f"${trans['amount']:,.2f}",
+                        f"{self.currency_symbol}{trans['amount']:,.2f}",
                         trans_type
                     ),
                     tags=(row_tag, tag)
@@ -1744,7 +1747,7 @@ class BankReconciliationFrame(ttk.Frame):
                         f"{confidence:.0f}%",
                         trans['date'],
                         trans['description'][:45],
-                        f"${trans['amount']:,.2f}"
+                        f"{self.currency_symbol}{trans['amount']:,.2f}"
                     )
                 )
 
@@ -1870,7 +1873,7 @@ class BankReconciliationFrame(ttk.Frame):
                     values=(
                         adj['type'].replace('_', ' ').title(),
                         adj['description'],
-                        f"${adj['amount']:,.2f}",
+                        f"{self.currency_symbol}{adj['amount']:,.2f}",
                         adj['date']
                     ),
                     tags=(row_tag,)
@@ -1878,7 +1881,7 @@ class BankReconciliationFrame(ttk.Frame):
                 total += adj['amount']
 
             self.adj_total_label.configure(
-                text=f"Total Adjustments: ${total:,.2f}"
+                text=f"Total Adjustments: {self.currency_symbol}{total:,.2f}"
             )
 
         except Exception as e:
@@ -1955,7 +1958,7 @@ class BankReconciliationFrame(ttk.Frame):
                         item_type,
                         item['date'],
                         item['description'][:40],
-                        f"${item['amount']:,.2f}",
+                        f"{self.currency_symbol}{item['amount']:,.2f}",
                         f"{days} days",
                         item.get('reference', '')
                     ),
@@ -1968,8 +1971,8 @@ class BankReconciliationFrame(ttk.Frame):
                     deposit_total += item['amount']
 
             self.outstanding_summary.configure(
-                text=f"Outstanding Checks: ${check_total:,.2f} | "
-                     f"Deposits in Transit: ${deposit_total:,.2f} | "
+                text=f"Outstanding Checks: {self.currency_symbol}{check_total:,.2f} | "
+                     f"Deposits in Transit: {self.currency_symbol}{deposit_total:,.2f} | "
                      f"Total Items: {len(items)}"
             )
 
@@ -2011,8 +2014,8 @@ As of: {report['as_of_date']}
 
 SUMMARY
 -------
-Outstanding Checks: ${report['totals']['outstanding_checks']:,.2f}
-Deposits in Transit: ${report['totals']['deposits_in_transit']:,.2f}
+Outstanding Checks: {self.currency_symbol}{report['totals']['outstanding_checks']:,.2f}
+Deposits in Transit: {self.currency_symbol}{report['totals']['deposits_in_transit']:,.2f}
 Total Items: {report['totals']['total_items']}
 
 AGING ANALYSIS
@@ -2021,8 +2024,8 @@ AGING ANALYSIS
             for bucket, data in report['buckets'].items():
                 if data['items']:
                     content += f"\n{bucket}:\n"
-                    content += f"  Checks: ${data['outstanding_checks']:,.2f}\n"
-                    content += f"  Deposits: ${data['deposits_in_transit']:,.2f}\n"
+                    content += f"  Checks: {self.currency_symbol}{data['outstanding_checks']:,.2f}\n"
+                    content += f"  Deposits: {self.currency_symbol}{data['deposits_in_transit']:,.2f}\n"
                     content += f"  Count: {data['count']}\n"
 
             text.insert("1.0", content)
@@ -2060,7 +2063,7 @@ AGING ANALYSIS
             if abs(difference) > 0.01:
                 if not messagebox.askyesno(
                     "Unbalanced",
-                    f"Reconciliation has a difference of ${difference:,.2f}.\n\n"
+                    f"Reconciliation has a difference of {self.currency_symbol}{difference:,.2f}.\n\n"
                     "Complete anyway?"
                 ):
                     return
@@ -2138,8 +2141,8 @@ AGING ANALYSIS
                     values=(
                         session['account_name'],
                         session['statement_date'],
-                        f"${session['statement_balance']:,.2f}",
-                        f"${session['difference']:,.2f}",
+                        f"{self.currency_symbol}{session['statement_balance']:,.2f}",
+                        f"{self.currency_symbol}{session['difference']:,.2f}",
                         status.title(),
                         session['created_date'][:16] if session['created_date'] else '',
                         session.get('completed_date', '')[:16] if session.get('completed_date') else ''
@@ -2204,26 +2207,26 @@ Report Generated: {report['report_date']}
 
 RECONCILIATION
 --------------
-Bank Statement Balance:                    ${recon['bank_balance']:>12,.2f}
+Bank Statement Balance:                    {self.currency_symbol}{recon['bank_balance']:>12,.2f}
 
 Add: Deposits in Transit
-  Total ({len(recon['deposits_in_transit']['items'])} items):  ${recon['deposits_in_transit']['total']:>12,.2f}
+  Total ({len(recon['deposits_in_transit']['items'])} items):  {self.currency_symbol}{recon['deposits_in_transit']['total']:>12,.2f}
 
 Less: Outstanding Checks
-  Total ({len(recon['outstanding_checks']['items'])} items):  ${recon['outstanding_checks']['total']:>12,.2f}
+  Total ({len(recon['outstanding_checks']['items'])} items):  {self.currency_symbol}{recon['outstanding_checks']['total']:>12,.2f}
                                            ____________
-Adjusted Bank Balance:                     ${recon['adjusted_bank_balance']:>12,.2f}
+Adjusted Bank Balance:                     {self.currency_symbol}{recon['adjusted_bank_balance']:>12,.2f}
 
 
-Book Balance:                              ${recon['book_balance']:>12,.2f}
+Book Balance:                              {self.currency_symbol}{recon['book_balance']:>12,.2f}
 
 Add/Less: Adjustments
-  Total ({len(recon['adjustments']['items'])} items):         ${recon['adjustments']['total']:>12,.2f}
+  Total ({len(recon['adjustments']['items'])} items):         {self.currency_symbol}{recon['adjustments']['total']:>12,.2f}
                                            ____________
-Adjusted Book Balance:                     ${recon['adjusted_book_balance']:>12,.2f}
+Adjusted Book Balance:                     {self.currency_symbol}{recon['adjusted_book_balance']:>12,.2f}
 
 
-DIFFERENCE:                                ${recon['difference']:>12,.2f}
+DIFFERENCE:                                {self.currency_symbol}{recon['difference']:>12,.2f}
 
 Status: {'RECONCILED' if recon['is_reconciled'] else 'NOT RECONCILED'}
 """
