@@ -269,7 +269,11 @@ class BankReconciliationManager:
                         'account_id': row[5],
                         'reconciled': row[6],
                         'type': row[7],
-                        'category_name': row[15] if len(row) > 15 else None
+                        # category_name is always the last selected column
+                        # (the c.name AS category_name join alias) — a fixed
+                        # index like row[15] silently breaks whenever
+                        # transactions gains/loses a column.
+                        'category_name': row[-1]
                     }
                     transactions.append(transaction)
 
