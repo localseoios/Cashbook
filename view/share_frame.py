@@ -894,6 +894,8 @@ class ShareFrame(ttk.Frame):
 
     def _upload_success(self, upload_result, export_result):
         """Handle successful upload on main thread"""
+        if not self.winfo_exists():
+            return
         self.show_upload_success_dialog(upload_result, export_result)
         self.load_share_history()
         self.load_statistics()
@@ -902,12 +904,16 @@ class ShareFrame(ttk.Frame):
 
     def _upload_error(self, message):
         """Handle upload error on main thread"""
+        if not self.winfo_exists():
+            return
         self.hide_progress()
         self.upload_button.configure(state="normal")
         messagebox.showerror("Upload Error", message)
 
     def update_progress(self, value, text):
         """Update progress bar and label"""
+        if not self.winfo_exists():
+            return
         self.upload_progress['value'] = value
         self.upload_progress_label.configure(text=text)
         self.status_var.set(text)
