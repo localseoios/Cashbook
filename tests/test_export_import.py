@@ -310,3 +310,47 @@ def _create_empty_schema(db_path: str) -> None:
     conn.executescript(SCHEMA_SQL)
     conn.commit()
     conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Zip Slip protection on import
+# ---------------------------------------------------------------------------
+
+class TestSafeExtractall:
+    """import_company() extracts an externally-supplied (untrusted) ZIP —
+    it must reject path-traversal members instead of writing outside the
+    extraction directory."""
+
+    def test_rejects_path_traversal_member(self, tmp_path):
+        from utils.company_export_import import _safe_extractall
+
+        evil_zip_path = tmp_path / "evil.zip"
+        with zipfile.ZipFile(evil_zip_path, "w") as zf:
+            zf.writestr("../../../../tmp/evil_planted_file.txt", "pwned")
+
+        dest_dir = tmp_path / "extract_here"
+        dest_dir.mkdir()
+
+        with zipfile.ZipFile(evil_zip_path, "r") as zf:
+            with pytest.raises(ValueError, match="Unsafe path"):
+                _safe_extractall(zf, str(dest_dir))
+
+        # Nothing should have been planted outside dest_dir
+        assert not os.path.exists("/tmp/evil_planted_file.txt")
+
+    def test_extracts_normal_archive_unchanged(self, tmp_path):
+        from utils.company_export_import import _safe_extractall
+
+        good_zip_path = tmp_path / "good.zip"
+        with zipfile.ZipFile(good_zip_path, "w") as zf:
+            zf.writestr("export_metadata.json", '{"ok": true}')
+            zf.writestr("subdir/company_data.json", '{"data": []}')
+
+        dest_dir = tmp_path / "extract_here"
+        dest_dir.mkdir()
+
+        with zipfile.ZipFile(good_zip_path, "r") as zf:
+            _safe_extractall(zf, str(dest_dir))
+
+        assert (dest_dir / "export_metadata.json").exists()
+        assert (dest_dir / "subdir" / "company_data.json").exists()
