@@ -409,6 +409,15 @@ class SplitTransaction(BaseModel):
                         WHERE id = ?
                     ''', params)
 
+                # Keep the parent transaction's amount in sync, mirroring
+                # create_split_transaction() — otherwise account balances
+                # and reports keep summing the stale pre-edit amount.
+                if total_amount is not None and current_split.get('parent_transaction_id'):
+                    cursor.execute(
+                        'UPDATE transactions SET amount = ? WHERE id = ?',
+                        (total_amount, current_split['parent_transaction_id'])
+                    )
+
                 # Update split lines if provided
                 if split_lines is not None:
                     # Validate: net of lines must match total

@@ -315,3 +315,49 @@ class TestSplitLinesAssociation:
         result = split_model.get_split_transaction(split_id)
         percentages = sorted(line["percentage"] for line in result["lines"])
         assert percentages == pytest.approx([40.0, 60.0])
+
+
+@pytest.mark.unit
+class TestUpdateSplitTransaction:
+    """Editing an existing split keeps the parent transaction's amount in sync."""
+
+    def test_update_total_amount_syncs_parent_transaction(
+        self, split_model, seed_account_and_category, company_db
+    ):
+        from utils.db_utils import get_db_connection
+
+        account_id, cat1, cat2 = seed_account_and_category
+
+        with get_db_connection(company_db) as (conn, cursor):
+            cursor.execute(
+                "INSERT INTO transactions (date, description, amount, type, account_id, category_id) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                ("2026-08-01", "Original", 100.0, "expense", account_id, cat1),
+            )
+            parent_id = cursor.lastrowid
+            conn.commit()
+
+        split_id = split_model.create_split_transaction(
+            parent_transaction_id=parent_id,
+            date="2026-08-01",
+            description="Office supplies & travel",
+            total_amount=100.0,
+            account_id=account_id,
+            transaction_type="expense",
+            split_lines=_make_expense_lines(cat1, cat2),
+        )
+
+        split_model.update_split_transaction(
+            split_id,
+            total_amount=150.0,
+            split_lines=[
+                {"category_id": cat1, "amount": 90.0, "type": "expense", "description": "Pens"},
+                {"category_id": cat2, "amount": 60.0, "type": "expense", "description": "Taxi"},
+            ],
+        )
+
+        with get_db_connection(company_db) as (conn, cursor):
+            cursor.execute("SELECT amount FROM transactions WHERE id = ?", (parent_id,))
+            parent_amount = cursor.fetchone()[0]
+
+        assert parent_amount == pytest.approx(150.0)
