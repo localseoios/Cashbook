@@ -16,6 +16,13 @@ import pytest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from model.database import Database
+from security.security_context import SecurityContext
+
+# Most model-layer tests call @require_permission-guarded methods (add_transaction,
+# create_account, etc.) directly, with no authenticated SecurityContext session.
+# Production code denies that by default; explicitly opt the whole test suite
+# into the "system" bypass instead of requiring every test/fixture to log in.
+SecurityContext.enable_system_mode()
 
 
 # ---------------------------------------------------------------------------

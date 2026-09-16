@@ -44,6 +44,28 @@ class SecurityContext:
 
     _thread_local = threading.local()
 
+    # Explicit, process-wide opt-in for unauthenticated callers (test
+    # fixtures, one-off migration scripts). False means @require_permission
+    # denies by default when no session is set — see enable_system_mode().
+    _system_mode = False
+
+    @classmethod
+    def enable_system_mode(cls):
+        """Allow @require_permission-guarded calls with no active session.
+
+        Intended for test fixtures and migration/maintenance scripts only —
+        never call this from application UI code.
+        """
+        cls._system_mode = True
+
+    @classmethod
+    def disable_system_mode(cls):
+        cls._system_mode = False
+
+    @classmethod
+    def is_system_mode(cls) -> bool:
+        return cls._system_mode
+
     @classmethod
     def set_current_session(cls, user_id: int, username: str, role: str, company_id: Optional[int] = None, permissions: Optional[Set[str]] = None, **kwargs) -> UserSession:
         """Sets the current thread's active UserSession."""
@@ -86,8 +108,14 @@ def require_permission(permission_code: str):
 
             session = SecurityContext.get_current_session()
             if session is None:
-                # System or background execution context (e.g. migrations or headless unit tests)
-                return func(*args, **kwargs)
+                if SecurityContext.is_system_mode():
+                    # Explicitly opted-in system/test context — see enable_system_mode()
+                    return func(*args, **kwargs)
+                logger.warning(
+                    f"SECURITY DENIAL: '{func.__name__}' called with no active session "
+                    f"(capability '{permission_code}') — denying by default"
+                )
+                raise PermissionDeniedError(permission_code, user="Unauthenticated")
 
             user_id = session.user_id
             username = session.username
