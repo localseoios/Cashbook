@@ -1082,7 +1082,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.heading("id", text="ID", anchor="center")
         self.tree.heading("date", text="Date", anchor="center", command=lambda: self.sort_column("date"))
         self.tree.heading("type", text="Type", anchor="center")
-        self.tree.heading("category", text="Category", anchor="w")
+        self.tree.heading("category", text="Category", anchor="w", command=lambda: self.sort_column("category"))
         self.tree.heading("description", text="Notes", anchor="w", command=lambda: self.sort_column("description"))
         self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
         self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
@@ -1201,6 +1201,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             elif column == "description":
                 # Sort by description/notes (column index 4)
                 data.sort(key=lambda x: str(x[1][4]).lower(), reverse=self.sort_reverse)
+            elif column == "category":
+                # Sort by category (column index 3) - groups "Uncategorized" rows together
+                data.sort(key=lambda x: str(x[1][self.COL['category']]).lower(), reverse=self.sort_reverse)
 
             # Reorder in-place using tree.move() -avoids delete/re-insert overhead
             for row_index, (item, values) in enumerate(data):
@@ -1376,6 +1379,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.heading("date", text="Date" + arrow)
         elif self.sort_column_name == "description":
             self.tree.heading("description", text="Notes" + arrow)
+        elif self.sort_column_name == "category":
+            self.tree.heading("category", text="Category" + arrow)
         elif self.sort_column_name == "income":
             self.tree.heading("income", text="Income" + arrow)
         elif self.sort_column_name == "expense":
@@ -2344,7 +2349,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         try:
             from model.split_transaction import SplitTransaction
             split_model = SplitTransaction(self.transaction_manager.db_path)
-            existing_splits = split_model.get_split_lines(int(transaction_id))
+            existing_splits = split_model.get_transaction_splits(int(transaction_id))
             if existing_splits:
                 messagebox.showwarning("Warning", "This transaction has already been split")
                 return
@@ -4898,7 +4903,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.heading("id", text="ID", anchor="center")
             self.tree.heading("date", text="Date", anchor="center", command=lambda: self.sort_column("date"))
             self.tree.heading("type", text="Type", anchor="center")
-            self.tree.heading("category", text="Category", anchor="w")
+            self.tree.heading("category", text="Category", anchor="w", command=lambda: self.sort_column("category"))
             self.tree.heading("description", text="Notes", anchor="w",
                               command=lambda: self.sort_column("description"))
             self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
