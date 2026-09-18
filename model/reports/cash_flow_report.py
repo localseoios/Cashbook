@@ -241,6 +241,15 @@ class CashFlowReport(StandardReport):
             trans_type = trans.get('type', '').lower()
             amount = trans.get('amount', 0) or 0
 
+            # Inter-account transfers aren't real cash flow activity -
+            # excluded the same way IncomeExpenseReport.TRANSFER_FILTER
+            # excludes them from P&L/Trial Balance. Without this, a
+            # transfer landed in Operating income/expense, only netting
+            # to zero when "all accounts" was selected; for a single-
+            # account view it inflated (or deflated) operating cash flow.
+            if description.startswith('transfer (to ') or description.startswith('transfer (from '):
+                continue
+
             # Check if investing activity
             is_investing = any(
                 kw in category_name or kw in description
