@@ -41,6 +41,16 @@ class ReportCacheManager:
         # Ensure cache directory exists
         os.makedirs(self.cache_dir, exist_ok=True)
 
+        # Self-clean on construction (roughly once per company session,
+        # since a cache manager is created per report/company) - nothing
+        # else in the app ever calls clear_expired(), so reports/cache/
+        # grew unbounded instead of self-cleaning as the TTL design implies.
+        cleared = self.clear_expired()
+        if cleared:
+            logger.info(f"Cleared {cleared} expired report cache entries from {self.cache_dir}")
+        stats = self.get_cache_stats()
+        logger.debug(f"Report cache stats for {self.cache_dir}: {stats}")
+
     def get_cache_key(self, report_name: str, parameters: dict,
                       data_hash: str = None) -> str:
         """
