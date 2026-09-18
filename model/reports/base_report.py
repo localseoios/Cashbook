@@ -368,9 +368,19 @@ class IncomeExpenseReport(StandardReport):
     TRANSFER_FILTER = (" AND v.description NOT LIKE 'Transfer (to %'"
                        " AND v.description NOT LIKE 'Transfer (from %'")
 
+    # Real categories.type values for non-P&L (balance sheet) categories, as
+    # set by the category type dropdown (view/category_management_frame.py).
+    # 'Asset'/'Liability' alone never occur - only the qualified forms do.
+    BALANCE_SHEET_TYPES = (
+        'Equity', 'Current Asset', 'Non-Current Asset',
+        'Current Liability', 'Current/Non-Current Liability',
+    )
+
     # Exclude balance sheet category types from P&L reports
-    BALANCE_SHEET_FILTER = (" AND COALESCE(c.type, '') NOT IN"
-                            " ('Equity', 'Asset', 'Liability')")
+    BALANCE_SHEET_FILTER = (
+        " AND COALESCE(c.type, '') NOT IN "
+        "('" + "', '".join(BALANCE_SHEET_TYPES) + "')"
+    )
 
     def query_income_by_category(self) -> List[Dict]:
         """Query income transactions grouped by category"""
