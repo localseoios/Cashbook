@@ -90,7 +90,12 @@ class BaseReport(ABC):
             return self._db_manager.get_data_hash(
                 date_from, date_to, account_id
             )
-        return None
+        # Reports with no date range (e.g. Chart of Accounts) used to get
+        # None here, and cache_manager.load()'s `if current_data_hash`
+        # check treats None as "skip validation" - cache invalidation was
+        # silently disabled entirely for these reports, serving stale
+        # results for up to the cache TTL after data changed.
+        return self._db_manager.get_full_data_hash(account_id)
 
     def save_to_cache(self) -> bool:
         """Save report results to cache"""

@@ -160,6 +160,36 @@ class ReportDatabaseManager:
             data_str = f"{row['cnt']}:{row['total']}"
             return hashlib.md5(data_str.encode()).hexdigest()
 
+    def get_full_data_hash(self, account_id: int = None) -> str:
+        """Data hash for reports with no date range (e.g. Chart of
+        Accounts) - covers the whole transaction set plus the category
+        list itself, since those reports' figures depend on both."""
+        import hashlib
+
+        txn_query = "SELECT COUNT(*) as cnt, COALESCE(SUM(amount), 0) as total FROM transactions"
+        params = []
+        if account_id is not None:
+            txn_query += " WHERE account_id = ?"
+            params.append(account_id)
+
+        with self.get_cursor() as cursor:
+            cursor.execute(txn_query, params)
+            txn_row = cursor.fetchone()
+
+            # Full row content, not just count+sum - a rename or type
+            # change on an existing category (id/gst_percentage
+            # unchanged) still changes what a Chart of Accounts-style
+            # report shows.
+            cursor.execute(
+                "SELECT COALESCE(GROUP_CONCAT("
+                "id || ':' || name || ':' || type || ':' || gst_percentage"
+                "), '') as cats FROM categories ORDER BY id"
+            )
+            cat_row = cursor.fetchone()
+
+            data_str = f"{txn_row['cnt']}:{txn_row['total']}:{cat_row['cats']}"
+            return hashlib.md5(data_str.encode()).hexdigest()
+
 
 # One ReportDatabaseManager per company db_path, not one shared global -
 # a background report thread holding a manager for Company 1 must keep
