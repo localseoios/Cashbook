@@ -52,3 +52,49 @@ class TestDetailedReportPdfSummary:
 
         gst_row = summary_rows[row_labels.index("Total GST")]
         assert gst_row[1] == "150.00"
+
+
+def _find_category_table(elements):
+    from reportlab.platypus import Table
+    for el in elements:
+        if isinstance(el, Table):
+            return el._cellvalues
+    return None
+
+
+@pytest.mark.unit
+class TestDetailedReportPdfCategorySubtotalRounding:
+    """Issue #450: the PDF category subtotal recomputed Gross as
+    cat_total + cat_gst (sum of net + sum of gst), while the screen
+    formatter sums each transaction's own gross_amount directly.
+    net_amount/gst_amount/gross_amount are each independently rounded to
+    2dp per-row by the v_transaction_gst SQL view rather than one derived
+    from another, so summing net+gst can drift from summing gross_amount
+    directly whenever a row's own net+gst doesn't exactly equal its gross."""
+
+    def test_category_subtotal_gross_sums_gross_amount_not_net_plus_gst(self, company_db):
+        frame = _make_frame(company_db)
+        results = {
+            'header': {'date_from': '2026-01-01', 'date_to': '2026-01-31'},
+            'grouped_transactions': {
+                'income': {
+                    'Sales': [
+                        {'date': '2026-01-01', 'description': 'A',
+                         'net_amount': 10.00, 'gst_amount': 0.00, 'gross_amount': 10.01},
+                        {'date': '2026-01-02', 'description': 'B',
+                         'net_amount': 10.00, 'gst_amount': 0.00, 'gross_amount': 10.01},
+                    ],
+                },
+            },
+            'grand_totals': {},
+        }
+        styles = getSampleStyleSheet()
+        elements = frame._build_pdf_detailed(
+            results, [], styles['Title'], styles['Heading2'], styles
+        )
+
+        rows = _find_category_table(elements)
+        subtotal_row = next(r for r in rows if r[0] == 'Subtotal')
+        # Correct: sum of each row's own gross_amount (20.02), not
+        # cat_total + cat_gst (20.00 - the pre-fix, drifted value).
+        assert subtotal_row[4] == "20.02"

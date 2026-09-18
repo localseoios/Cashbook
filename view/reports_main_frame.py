@@ -3378,7 +3378,7 @@ class ReportsMainFrame(ttk.Frame):
                 elements.append(Paragraph(f"  {cat_display}", styles['Normal']))
 
                 data = [['Date', 'Description', 'Net Amount', 'GST', 'Gross']]
-                cat_total = cat_gst = 0
+                cat_total = cat_gst = cat_gross = 0
 
                 for trans in transactions:
                     data.append([
@@ -3390,8 +3390,9 @@ class ReportsMainFrame(ttk.Frame):
                     ])
                     cat_total += trans.get('net_amount', 0)
                     cat_gst += trans.get('gst_amount', 0)
+                    cat_gross += trans.get('gross_amount', 0)
 
-                data.append(['Subtotal', '', f"{cat_total:,.2f}", f"{cat_gst:,.2f}", f"{cat_total + cat_gst:,.2f}"])
+                data.append(['Subtotal', '', f"{cat_total:,.2f}", f"{cat_gst:,.2f}", f"{cat_gross:,.2f}"])
 
                 table = Table(data, colWidths=[70, 150, 70, 60, 70])
                 style = TableStyle([
