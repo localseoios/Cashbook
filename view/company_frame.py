@@ -2106,20 +2106,60 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         if from_date:
             try:
                 from utils.db_utils import get_db_connection
+                from model.split_transaction import SplitTransaction
+
+                split_model = SplitTransaction(self.transaction_manager.db_path)
+                split_parent_ids = set(split_model.get_all_split_parent_ids())
+
                 with get_db_connection(self.transaction_manager.db_path) as (conn, cursor):
                     # 'initial' (opening balance row) counted like recalculate_
                     # account_balance(); 'transfer' left at zero impact, same
                     # reasoning as populate_tree_with_transactions above.
+                    # Split-parent rows are excluded here entirely (#489):
+                    # their own stored amount/type doesn't reflect the true
+                    # net impact once split into lines with a different
+                    # income/expense mix, so we add that separately below.
                     q = """SELECT COALESCE(SUM(CASE WHEN type='income' THEN amount
                            WHEN type='expense' THEN -amount
                            WHEN type='initial' THEN amount ELSE 0 END), 0)
                            FROM transactions WHERE date < ?"""
                     params = [from_date]
+                    if split_parent_ids:
+                        placeholders = ",".join("?" * len(split_parent_ids))
+                        q += f" AND id NOT IN ({placeholders})"
+                        params.extend(split_parent_ids)
                     if sql_account_id is not None:
                         q += " AND account_id = ?"
                         params.append(sql_account_id)
                     cursor.execute(q, params)
                     opening_balance = cursor.fetchone()[0] or 0.0
+
+                    pre_range_parent_ids = []
+                    if split_parent_ids:
+                        placeholders = ",".join("?" * len(split_parent_ids))
+                        pq = f"""SELECT id FROM transactions
+                                 WHERE date < ? AND id IN ({placeholders})"""
+                        pq_params = [from_date] + list(split_parent_ids)
+                        if sql_account_id is not None:
+                            pq += " AND account_id = ?"
+                            pq_params.append(sql_account_id)
+                        cursor.execute(pq, pq_params)
+                        pre_range_parent_ids = [row[0] for row in cursor.fetchall()]
+
+                # True net impact of split-parent transactions dated before
+                # from_date, from their split lines - mirroring
+                # populate_tree_with_transactions / update_summary_for_
+                # filtered_transactions (#408).
+                if pre_range_parent_ids:
+                    splits_by_parent = split_model.get_splits_for_ids(pre_range_parent_ids)
+                    for splits in splits_by_parent.values():
+                        for split in splits:
+                            for line in split.get('lines', []):
+                                line_amount = float(line.get('amount', 0))
+                                if line.get('type', 'expense').lower() == 'income':
+                                    opening_balance += line_amount
+                                else:
+                                    opening_balance -= line_amount
             except Exception as e:
                 logger.warning(f"Could not calculate opening balance: {e}")
 
