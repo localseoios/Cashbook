@@ -123,3 +123,55 @@ class TestTrialBalancePdfNonPositiveRows(object):
         rows = _table_rows(elements)
         movement_row = next(r for r in rows if 'Movement in Bank Balance' in r[0])
         assert movement_row[1] == '-800.00'
+
+
+@pytest.mark.unit
+class TestTrialBalancePdfCategoryNameFallback:
+    """Issue #449: the PDF builder used item.get('category_name',
+    'Uncategorized'), which only substitutes when the key is MISSING - not
+    when it's present but None. The screen formatter's
+    (item.get('category_name') or 'Uncategorized')[:30] catches both cases
+    and also truncates long names; the PDF builder needs the same
+    normalization or a None category_name literally prints "None"."""
+
+    def test_none_category_name_falls_back_to_uncategorized(self, company_db):
+        frame = _make_frame(company_db)
+        results = {
+            'header': {'date_from': '2026-01-01', 'date_to': '2026-01-31'},
+            'income': [{'category_name': None, 'net_income': 100.0}],
+            'expense': [{'category_name': None, 'net_expense': 40.0}],
+            'balance_sheet': [{'category_name': None, 'debit': 0, 'credit': 60.0}],
+            'income_total': 100.0, 'expense_total': 40.0,
+            'balance_sheet_total': 0.0, 'balance_sheet_credit_total': 60.0,
+            'total_debits': 40.0, 'total_credits': 160.0,
+            'is_balanced': False,
+        }
+        styles = getSampleStyleSheet()
+        elements = frame._build_pdf_trial_balance(
+            results, [], styles['Title'], styles['Heading2'], styles
+        )
+
+        rows = _table_rows(elements)
+        cells = [cell for row in rows for cell in row]
+        assert not any('None' in cell for cell in cells)
+        assert sum('Uncategorized' in cell for cell in cells) == 3
+
+    def test_long_category_name_is_truncated_to_30_chars(self, company_db):
+        frame = _make_frame(company_db)
+        long_name = "A" * 50
+        results = {
+            'header': {'date_from': '2026-01-01', 'date_to': '2026-01-31'},
+            'income': [{'category_name': long_name, 'net_income': 100.0}],
+            'expense': [], 'balance_sheet': [],
+            'income_total': 100.0, 'expense_total': 0.0,
+            'total_debits': 100.0, 'total_credits': 100.0,
+            'is_balanced': True,
+        }
+        styles = getSampleStyleSheet()
+        elements = frame._build_pdf_trial_balance(
+            results, [], styles['Title'], styles['Heading2'], styles
+        )
+
+        rows = _table_rows(elements)
+        income_row = next(r for r in rows if 'A' * 30 in r[0])
+        assert 'A' * 50 not in income_row[0]

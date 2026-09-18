@@ -3194,7 +3194,7 @@ class ReportsMainFrame(ttk.Frame):
         income_start = len(data)
         data.append(['Income', '', ''])
         for item in results.get('income', []):
-            cat = item.get('category_name', 'Uncategorized')
+            cat = (item.get('category_name') or 'Uncategorized')[:30]
             credit = item.get('net_income', 0)
             data.append([f"    {cat}", '', f"{credit:,.2f}"])
         income_total = results.get('income_total', 0)
@@ -3205,7 +3205,7 @@ class ReportsMainFrame(ttk.Frame):
         expense_start = len(data)
         data.append(['Expense', '', ''])
         for item in results.get('expense', []):
-            cat = item.get('category_name', 'Uncategorized')
+            cat = (item.get('category_name') or 'Uncategorized')[:30]
             debit = item.get('net_expense', 0)
             data.append([f"    {cat}", f"{debit:,.2f}", ''])
         expense_total = results.get('expense_total', 0)
@@ -3220,7 +3220,7 @@ class ReportsMainFrame(ttk.Frame):
             bs_start = len(data)
             data.append(['Balance Sheet', '', ''])
             for item in balance_sheet:
-                cat = item.get('category_name', 'Uncategorized')
+                cat = (item.get('category_name') or 'Uncategorized')[:30]
                 debit = item.get('debit', 0) or 0
                 credit = item.get('credit', 0) or 0
                 if debit or credit:
