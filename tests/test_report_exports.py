@@ -112,7 +112,11 @@ class TestReportExports:
         assert report.export_to_csv(str(out))
 
         rows = _read_csv_rows(out)
-        assert len(rows) == 4
+        # Only the 2 P&L transactions (Sales income, Office Expenses) -
+        # the 2 balance-sheet transactions (Bank Loan, Equipment) are
+        # excluded so this report reconciles with P&L/Trial Balance (#445).
+        assert len(rows) == 2
+        assert {r['category'] for r in rows} == {'Sales', 'Office Expenses'}
         assert set(rows[0].keys()) == {
             'type', 'category', 'date', 'description',
             'gross_amount', 'gst_amount', 'net_amount', 'balance',

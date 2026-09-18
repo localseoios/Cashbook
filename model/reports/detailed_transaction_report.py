@@ -74,14 +74,24 @@ class DetailedTransactionReport(IncomeExpenseReport):
         return rows
 
     def _query_all_transactions(self) -> List[Dict]:
-        """Query all transactions with GST information using db_manager"""
+        """Query all transactions with GST information using db_manager.
+
+        Applies the same TRANSFER_FILTER/BALANCE_SHEET_FILTER as
+        query_income_by_category/query_expense_by_category so this
+        report's income/expense totals reconcile with P&L and Trial
+        Balance for the same period - without them, inter-account
+        transfers and balance-sheet-categorized transactions (loan
+        proceeds, asset purchases, etc.) were counted here as ordinary
+        income/expense.
+        """
         query = """
             SELECT
                 v.date, v.description, v.type, v.category_name,
                 v.gst_percentage, v.gross_amount, v.gst_amount, v.net_amount
             FROM v_transaction_gst v
+            LEFT JOIN categories c ON v.category_id = c.id
             WHERE v.date >= ? AND v.date <= ?
-        """
+        """ + self.TRANSFER_FILTER + self.BALANCE_SHEET_FILTER
         params = [self.date_from, self.date_to]
 
         if self.account_id is not None:
