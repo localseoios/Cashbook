@@ -128,23 +128,41 @@ class InvoiceEntryFrame(ResponsiveFrame):
         # Buttons
         button_frame = ttk.Frame(main_frame)
         button_frame.pack(fill="x")
-        
+
         self.save_btn = ttk.Button(button_frame, text="Save Invoice", command=self.save_invoice, bootstyle=SUCCESS)
         self.save_btn.pack(side="left", padx=(0, 10))
-        
-        if self.invoice_id:
-            # Additional buttons for existing invoices
-            if self.status_var.get() == Invoice.STATUS_DRAFT:
-                send_button = ttk.Button(button_frame, text="Mark as Sent", 
-                                       command=lambda: self.update_status(Invoice.STATUS_SENT), 
-                                       bootstyle=INFO)
-                send_button.pack(side="left", padx=(0, 10))
-            
-            if self.status_var.get() in [Invoice.STATUS_DRAFT, Invoice.STATUS_SENT]:
-                cancel_button = ttk.Button(button_frame, text="Cancel Invoice", 
-                                         command=lambda: self.update_status(Invoice.STATUS_CANCELLED), 
-                                         bootstyle=DANGER)
-                cancel_button.pack(side="left")
+
+        # Status-dependent action buttons (Mark as Sent / Cancel Invoice).
+        # For an existing invoice, status_var still holds its __init__
+        # default here - load_invoice_data() hasn't run yet - so this frame
+        # is rebuilt from the real status once it loads (see
+        # _refresh_action_buttons and its call at the end of
+        # load_invoice_data).
+        self.action_buttons_frame = ttk.Frame(button_frame)
+        self.action_buttons_frame.pack(side="left")
+        self._refresh_action_buttons()
+
+    def _refresh_action_buttons(self):
+        """(Re)build the Mark as Sent / Cancel Invoice buttons for the
+        invoice's current status_var. Safe to call again after
+        load_invoice_data() updates status_var from the database."""
+        for widget in self.action_buttons_frame.winfo_children():
+            widget.destroy()
+
+        if not self.invoice_id:
+            return
+
+        if self.status_var.get() == Invoice.STATUS_DRAFT:
+            send_button = ttk.Button(self.action_buttons_frame, text="Mark as Sent",
+                                   command=lambda: self.update_status(Invoice.STATUS_SENT),
+                                   bootstyle=INFO)
+            send_button.pack(side="left", padx=(0, 10))
+
+        if self.status_var.get() in [Invoice.STATUS_DRAFT, Invoice.STATUS_SENT]:
+            cancel_button = ttk.Button(self.action_buttons_frame, text="Cancel Invoice",
+                                     command=lambda: self.update_status(Invoice.STATUS_CANCELLED),
+                                     bootstyle=DANGER)
+            cancel_button.pack(side="left")
     
     def create_details_form(self, parent):
         """Create the invoice details form"""
@@ -375,6 +393,10 @@ class InvoiceEntryFrame(ResponsiveFrame):
         # Load invoice items
         for item in invoice.get("items", []):
             self.add_item(item)
+
+        # Rebuild action buttons now that status_var reflects the real,
+        # persisted status rather than the __init__ default.
+        self._refresh_action_buttons()
     
     def save_invoice(self):
         """Save the invoice"""
