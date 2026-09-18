@@ -8,13 +8,20 @@ valid_lines/debit_total/credit_total and the balance check passed - but
 _get_lines_data() then silently dropped that same line, since it does
 check membership. The entry actually saved could end up unbalanced or
 with fewer than 2 lines despite the form reporting successful validation.
+
+Exercises add_journal_line() directly via a minimally-constructed instance
+(bypassing __init__/create_widgets(), which also builds an unrelated
+ttkbootstrap round-toggle Checkbutton elsewhere in the form - a widget
+style ttkbootstrap has trouble rebuilding cleanly across the repeated
+Tk-root create/destroy cycles multiple test files produce; add_journal_line
+itself doesn't touch that widget at all).
 """
 
+import tkinter as tk
 import tkinter.ttk as ttk
 
 import pytest
 
-from model.account import Account
 from view.journal_entry_frame import JournalEntryFrame
 
 
@@ -25,19 +32,24 @@ def _find_account_combo(line_frame):
     return None
 
 
+def _make_bare_frame(tk_root):
+    frame = JournalEntryFrame.__new__(JournalEntryFrame)
+    frame.next_line_id = 1
+    frame.entry_lines = []
+    frame.account_display_list = ["1000 - Cash"]
+    frame.category_names = ["None"]
+    frame.lines_container = ttk.Frame(tk_root)
+    frame.canvas = tk.Canvas(tk_root)
+    return frame
+
+
 @pytest.mark.ui
 class TestJournalEntryAccountFieldIsReadonly:
-    def test_account_combobox_is_readonly(self, tk_root, company_db):
-        account_model = Account(company_db)
-        account_model.create_account(
-            name="Cash", account_type="Asset", currency="USD",
-            opening_balance=0.0, classification="Asset",
-        )
+    def test_account_combobox_is_readonly(self, tk_root):
+        frame = _make_bare_frame(tk_root)
+        frame.add_journal_line()
 
-        frame = JournalEntryFrame(tk_root, "Test Co", company_db, lambda: None)
-
-        assert frame.entry_lines, "Expected at least one entry line to be created"
-        for line in frame.entry_lines:
-            combo = _find_account_combo(line["frame"])
-            assert combo is not None, "Expected an account Combobox on the line"
-            assert str(combo.cget("state")) == "readonly"
+        assert frame.entry_lines, "Expected add_journal_line() to create a line"
+        combo = _find_account_combo(frame.entry_lines[0]["frame"])
+        assert combo is not None, "Expected an account Combobox on the line"
+        assert str(combo.cget("state")) == "readonly"
