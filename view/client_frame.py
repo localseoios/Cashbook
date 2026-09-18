@@ -575,11 +575,15 @@ This Month:
             # Show progress dialog
             progress = ProcessingDialog(self, "Importing Company Data", "Importing company data...")
 
-            # Perform import
-            importer = CompanyExportImport("")  # Empty path for import
-            result = importer.import_company(import_path, new_name)
-
-            progress.close()
+            # Perform import. Closing progress must happen even if
+            # import_company() raises, or the modal dialog is left stuck
+            # open (auto-closing only after its 120s timeout) and blocks
+            # the error message from ever being seen.
+            try:
+                importer = CompanyExportImport("")  # Empty path for import
+                result = importer.import_company(import_path, new_name)
+            finally:
+                progress.close()
 
             if result['success']:
                 messagebox.showinfo(

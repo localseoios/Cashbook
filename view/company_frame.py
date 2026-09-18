@@ -4375,11 +4375,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             progress = ProcessingDialog(self, "Exporting Company Data", "Exporting company data...")
 
-            # Perform export
-            exporter = CompanyExportImport(self.transaction_manager.db_path)
-            result = exporter.export_company(export_path)
-
-            progress.close()
+            # Perform export. Closing progress must happen even if
+            # export_company() raises, or the modal dialog is left stuck
+            # open (auto-closing only after its 120s timeout) and blocks
+            # the error message from ever being seen.
+            try:
+                exporter = CompanyExportImport(self.transaction_manager.db_path)
+                result = exporter.export_company(export_path)
+            finally:
+                progress.close()
 
             if result['success']:
                 messagebox.showinfo(
