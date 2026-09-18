@@ -5,6 +5,7 @@ from datetime import datetime
 from model.account import Account
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+from utils.currency_utils import get_currency_code
 
 logger = logging.getLogger(__name__)
 
@@ -171,11 +172,12 @@ class ChartOfAccounts(BaseModel):
                 chart_id = cursor.lastrowid
 
                 # Also insert into accounts table for backward compatibility
+                currency = get_currency_code(self.db_path)
                 cursor.execute('''
                     INSERT INTO accounts
                     (name, type, currency, opening_balance, current_balance, classification, account_number, parent_id, is_active, created_date)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (account_name, account_type, 'USD', 0.0, 0.0, classification, account_number, parent_id, True, datetime.now().strftime("%Y-%m-%d")))
+                ''', (account_name, account_type, currency, 0.0, 0.0, classification, account_number, parent_id, True, datetime.now().strftime("%Y-%m-%d")))
 
                 conn.commit()
                 return chart_id
