@@ -270,7 +270,37 @@ class BudgetManagement(BaseModel):
                 # Get budget data
                 budget_data = self.get_budget_summary_by_category(budget_year, budget_period)
 
-                # Get actual data from journal entries
+                actual_data = {}
+
+                # Actual spend from ordinary transactions - the path most
+                # companies use day to day. Only manual double-entry,
+                # recurring entries, templates, and bank-reconciliation
+                # adjustments write to journal_entries, so a company that
+                # never touches that feature would otherwise show 0 actual
+                # spend against every budget line regardless of real
+                # activity. Classified by categories.type (Revenue/Expense),
+                # matching the balance-sheet-category exclusion used
+                # elsewhere in reporting, so a transaction miscoded to a
+                # non-P&L category doesn't inflate "actual" spend either.
+                cursor.execute('''
+                    SELECT
+                        c.type as category,
+                        SUM(t.amount) as actual_amount
+                    FROM transactions t
+                    JOIN categories c ON t.category_id = c.id
+                    WHERE t.date >= ? AND t.date <= ?
+                      AND c.type IN ('Revenue', 'Expense')
+                    GROUP BY c.type
+                ''', (start_date, end_date))
+
+                for row in cursor.fetchall():
+                    actual_data[row[0]] = actual_data.get(row[0], 0.0) + (row[1] or 0.0)
+
+                # Actual data from journal entries - added on top of (not
+                # instead of) transaction-based actuals, since manual
+                # journal entries record separate financial events
+                # (adjustments, accruals) rather than duplicating ordinary
+                # transactions.
                 cursor.execute('''
                     SELECT
                         CASE
@@ -298,9 +328,8 @@ class BudgetManagement(BaseModel):
                         END
                 ''', (start_date, end_date))
 
-                actual_data = {}
                 for row in cursor.fetchall():
-                    actual_data[row[0]] = row[1]
+                    actual_data[row[0]] = actual_data.get(row[0], 0.0) + (row[1] or 0.0)
 
                 # Combine budget and actual data
                 comparison_data = []

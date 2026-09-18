@@ -1,8 +1,22 @@
 """Tests for the BudgetManagement model."""
 
+import sqlite3
+
 import pytest
 
 from model.budget_management import BudgetManagement
+from model.category import Category
+
+
+def _insert_transaction(db_path, category_id, amount, txn_type, date="2026-02-01"):
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "INSERT INTO transactions (date, description, amount, type, account_id, category_id, reconciled) "
+        "VALUES (?, 'Test', ?, ?, 1, ?, 0)",
+        (date, amount, txn_type, category_id),
+    )
+    conn.commit()
+    conn.close()
 
 
 @pytest.mark.unit
@@ -195,3 +209,62 @@ class TestBudgetVsActual:
         assert by_cat["Expense"]["budget_amount"] == 5000.00
         assert by_cat["Expense"]["actual_amount"] == 0.0
         assert by_cat["Expense"]["variance"] == pytest.approx(-5000.00)
+
+    def test_actuals_sourced_from_ordinary_transactions(self, company_db):
+        """Regression for #403: a company that never uses the manual
+        journal-entry feature (the vast majority of users, who just enter
+        transactions directly) must still get real actual_amount figures,
+        not a permanent 0 vs. every budget line."""
+        cat = Category(company_db)
+        office_id = cat.create_category("Office Expenses", "Expense")
+        sales_id = cat.create_category("Sales", "Revenue")
+
+        _insert_transaction(company_db, office_id, 1200.00, "expense")
+        _insert_transaction(company_db, sales_id, 3000.00, "income")
+
+        bm = BudgetManagement(company_db)
+        bm.create_budget("Expenses", 2026, "Q1", "Expense", 5000.00)
+        bm.create_budget("Revenue", 2026, "Q1", "Revenue", 10000.00)
+
+        comparison = bm.get_budget_vs_actual_data(2026, "Q1", "2026-01-01", "2026-03-31")
+        by_cat = {c["category"]: c for c in comparison}
+
+        assert by_cat["Expense"]["actual_amount"] == 1200.00
+        assert by_cat["Revenue"]["actual_amount"] == 3000.00
+
+    def test_transaction_and_journal_entry_actuals_are_additive(self, company_db):
+        """Both data sources represent real, separate financial events and
+        must be summed together, not one replacing the other."""
+        from model.journal_entry import JournalEntry
+        from model.account import Account
+
+        cat = Category(company_db)
+        office_id = cat.create_category("Office Expenses", "Expense")
+        _insert_transaction(company_db, office_id, 500.00, "expense")
+
+        acct = Account(company_db)
+        expense_acct = acct.create_account(
+            name="Office Supplies", account_type="Expense", currency="USD",
+            opening_balance=0.0, classification="Expense",
+        )
+        cash_acct = acct.create_account(
+            name="Cash", account_type="Asset", currency="USD",
+            opening_balance=0.0, classification="Asset",
+        )
+        je = JournalEntry(company_db)
+        je.create_journal_entry(
+            date="2026-02-15",
+            description="Manual adjustment",
+            lines=[
+                {"account_id": expense_acct, "debit_amount": 300.00, "credit_amount": 0.0},
+                {"account_id": cash_acct, "debit_amount": 0.0, "credit_amount": 300.00},
+            ],
+        )
+
+        bm = BudgetManagement(company_db)
+        bm.create_budget("Expenses", 2026, "Q1", "Expense", 5000.00)
+
+        comparison = bm.get_budget_vs_actual_data(2026, "Q1", "2026-01-01", "2026-03-31")
+        by_cat = {c["category"]: c for c in comparison}
+
+        assert by_cat["Expense"]["actual_amount"] == 800.00
