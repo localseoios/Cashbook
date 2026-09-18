@@ -11,6 +11,7 @@ from model.account import Account
 from view.mixins.context_menu_mixin import ContextMenuMixin
 from view.mixins.treeview_helpers import create_treeview
 from utils.treeview_grid import apply_grid_style
+from utils.currency_utils import get_currency_symbol
 
 
 class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
@@ -25,6 +26,7 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         self.user_role = user_role
         self.parent = parent
         self.close_callback = close_callback
+        self.currency_symbol = get_currency_symbol(db_path)
 
         # Initialize models
         self.split_transaction_model = SplitTransaction(db_path)
@@ -190,10 +192,10 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
                 if len(categories) > 3:
                     cat_display += f" (+{len(categories) - 3})"
 
-                income_display = f"${total_income:,.2f}" if total_income > 0 else ""
-                expense_display = f"${total_expense:,.2f}" if total_expense > 0 else ""
+                income_display = f"{self.currency_symbol}{total_income:,.2f}" if total_income > 0 else ""
+                expense_display = f"{self.currency_symbol}{total_expense:,.2f}" if total_expense > 0 else ""
                 balance = total_income - total_expense
-                balance_display = f"${balance:,.2f}"
+                balance_display = f"{self.currency_symbol}{balance:,.2f}"
 
                 self.tree.insert("", "end", iid=f"split_{split['id']}", values=(
                     f"S{split['id']}",
@@ -211,8 +213,8 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
                 for i, line in enumerate(split_lines):
                     amt = float(line.get('amount', 0))
                     line_type = line.get('type', 'expense').lower()
-                    inc = f"${amt:,.2f}" if line_type == 'income' else ""
-                    exp = f"${amt:,.2f}" if line_type == 'expense' else ""
+                    inc = f"{self.currency_symbol}{amt:,.2f}" if line_type == 'income' else ""
+                    exp = f"{self.currency_symbol}{amt:,.2f}" if line_type == 'expense' else ""
 
                     row_tag = 'evenrow' if row_index % 2 == 0 else 'oddrow'
                     desc = line.get('description', '')
