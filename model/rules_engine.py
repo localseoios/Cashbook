@@ -124,7 +124,7 @@ class RulesEngine:
         with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
             try:
                 cursor.execute("""
-                    SELECT r.*, c.name as category_name
+                    SELECT r.*, c.name as category_name, c.type as category_type
                     FROM import_rules r
                     LEFT JOIN categories c ON r.category_id = c.id
                     ORDER BY r.priority DESC, r.name
@@ -139,7 +139,17 @@ class RulesEngine:
     def apply_rules(self, transaction_type, description="", amount=None, cached_rules=None):
         """Apply rules to a transaction — matches on description only.
         Only active rules are considered.
-        Pass cached_rules for batch operations to avoid re-fetching per transaction."""
+        Pass cached_rules for batch operations to avoid re-fetching per transaction.
+
+        A matched rule is skipped (not returned) if its category's accounting
+        type is incompatible with the transaction's type — an Expense-type
+        category is never applied to an income transaction, and a Revenue-type
+        category is never applied to an expense transaction. This prevents a
+        description pattern that happens to match both income and expense
+        transactions (e.g. a generic bank descriptor) from miscoding one as
+        the other. Balance-sheet category types (Asset/Liability/Equity) are
+        unrestricted since they're legitimately used by both.
+        """
         try:
             rules = cached_rules if cached_rules is not None else self.get_all_rules()
 
@@ -152,8 +162,16 @@ class RulesEngine:
                 is_regex = bool(rule["is_regex"])
                 is_case_sensitive = bool(rule["is_case_sensitive"])
 
-                if description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive):
-                    return rule["category_id"]
+                if not (description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive)):
+                    continue
+
+                category_type = rule.get("category_type")
+                if transaction_type == 'income' and category_type == 'Expense':
+                    continue
+                if transaction_type == 'expense' and category_type == 'Revenue':
+                    continue
+
+                return rule["category_id"]
 
             return None
 

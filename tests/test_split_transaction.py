@@ -361,3 +361,53 @@ class TestUpdateSplitTransaction:
             parent_amount = cursor.fetchone()[0]
 
         assert parent_amount == pytest.approx(150.0)
+
+
+@pytest.mark.unit
+class TestAlreadySplitDetection:
+    """Regression test for a client-reported bug: the UI's "is this
+    transaction already split?" check called a method name
+    (`get_split_lines`) that never existed on SplitTransaction, so every
+    split attempt either silently bypassed the check (old behavior) or, after
+    a later fix made the check fail safe, was permanently blocked for every
+    transaction. `get_transaction_splits` is the correct, already-existing
+    method with the right semantics (looks up by the original transaction's
+    id, not a split record's own id)."""
+
+    def test_get_transaction_splits_detects_split_state(
+        self, split_model, seed_account_and_category, company_db
+    ):
+        from utils.db_utils import get_db_connection
+
+        account_id, cat1, cat2 = seed_account_and_category
+
+        with get_db_connection(company_db) as (conn, cursor):
+            cursor.execute(
+                "INSERT INTO transactions (date, description, amount, type, account_id, category_id) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                ("2026-08-01", "Rent", 100.0, "income", account_id, cat1),
+            )
+            parent_id = cursor.lastrowid
+            conn.commit()
+
+        # Before splitting: no existing splits for this transaction
+        assert split_model.get_transaction_splits(parent_id) == []
+
+        split_model.create_split_transaction(
+            parent_transaction_id=parent_id,
+            date="2026-08-01",
+            description="Rent split",
+            total_amount=100.0,
+            account_id=account_id,
+            transaction_type="income",
+            split_lines=[
+                {"category_id": cat1, "amount": 60.0, "type": "income", "description": "Unit A"},
+                {"category_id": cat2, "amount": 40.0, "type": "income", "description": "Unit B"},
+            ],
+        )
+
+        # After splitting: the check must detect it (this is what
+        # view/company_frame.py's split_transaction() relies on to show the
+        # "already split" warning instead of allowing a duplicate split)
+        existing_splits = split_model.get_transaction_splits(parent_id)
+        assert len(existing_splits) == 1

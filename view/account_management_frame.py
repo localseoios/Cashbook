@@ -513,6 +513,27 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
 
             # Save account
             if self.current_operation == "add":
+                # A non-zero opening balance silently creates a permanent,
+                # already-reconciled "Opening Balance" transaction in the
+                # ledger — confirm with the user so it's never a surprise
+                # later (a client reported finding one they didn't
+                # remember creating).
+                try:
+                    opening_balance_value = float(opening_balance) if opening_balance not in (None, "") else 0.0
+                except (TypeError, ValueError):
+                    opening_balance_value = 0.0
+
+                if opening_balance_value != 0:
+                    if not messagebox.askyesno(
+                        "Confirm Opening Balance",
+                        f"This will create a permanent 'Opening Balance' transaction of "
+                        f"{opening_balance_value:,.2f} dated today for account '{name}'.\n\n"
+                        f"Leave Opening Balance at 0 if you don't want this — you can enter "
+                        f"the account's starting transactions individually instead.\n\n"
+                        f"Continue?"
+                    ):
+                        return
+
                 # Create new account
                 self.account_model.create_account(
                     name=name,

@@ -221,22 +221,32 @@ class SmartCategorizationManager:
             return ([], 0)
 
         try:
-            # Build lookup: cleaned_description -> category_id from existing categorized transactions
+            # Build lookup: (cleaned_description, transaction_type) -> category_id, from
+            # existing categorized transactions. Partitioned by type (not just
+            # description) so an income and an expense transaction that happen to
+            # share a description (e.g. a generic bank descriptor) are evaluated
+            # independently — otherwise whichever type has more historical
+            # transactions for that description would silently win the category
+            # for the other type too, which is how income transactions have
+            # ended up miscoded to an expense category in the past.
             desc_to_category = {}
             with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
                 cursor.execute("""
-                    SELECT desc_clean, category_id FROM (
-                        SELECT LOWER(TRIM(description)) as desc_clean, category_id,
+                    SELECT desc_clean, txn_type, category_id FROM (
+                        SELECT LOWER(TRIM(description)) as desc_clean, type as txn_type, category_id,
                                COUNT(*) as cnt,
-                               ROW_NUMBER() OVER (PARTITION BY LOWER(TRIM(description)) ORDER BY COUNT(*) DESC) as rn
+                               ROW_NUMBER() OVER (
+                                   PARTITION BY LOWER(TRIM(description)), type
+                                   ORDER BY COUNT(*) DESC
+                               ) as rn
                         FROM transactions
                         WHERE category_id IS NOT NULL AND category_id != 1
                           AND description IS NOT NULL AND TRIM(description) != ''
-                        GROUP BY desc_clean, category_id
+                        GROUP BY desc_clean, txn_type, category_id
                     ) WHERE rn = 1
                 """)
                 for row in cursor.fetchall():
-                    desc_to_category[row['desc_clean']] = row['category_id']
+                    desc_to_category[(row['desc_clean'], row['txn_type'])] = row['category_id']
 
             if not desc_to_category:
                 perf_logger.import_logger.info("No categorized transactions found for auto-matching")
@@ -247,7 +257,8 @@ class SmartCategorizationManager:
 
             for group in groups:
                 rep_desc = group.representative.get('description', '').strip().lower()
-                matched_category = desc_to_category.get(rep_desc)
+                rep_type = group.representative.get('type', '')
+                matched_category = desc_to_category.get((rep_desc, rep_type))
 
                 if matched_category:
                     # Auto-apply category to all transactions in this group
@@ -422,7 +433,19 @@ class SmartCategorizationManager:
             return []
 
     def _bulk_update_categories(self, transaction_ids: List[int], category_id: int) -> int:
-        """Bulk update transaction categories in chunks to avoid SQLite variable limits."""
+        """Bulk update transaction categories in chunks to avoid SQLite variable limits.
+
+        Refuses to assign a category whose accounting type is incompatible with
+        a transaction's type — specifically, an Expense-type category is never
+        applied to an income transaction and a Revenue-type category is never
+        applied to an expense transaction. This is the safety net against
+        auto-categorization silently miscoding income transactions to an
+        expense category (or vice versa) when a rule or exact-description
+        match points at the wrong category. Balance-sheet category types
+        (Asset/Liability/Equity) are unrestricted since they're legitimately
+        used by both income and expense transactions (loan proceeds, drawings,
+        transfers, etc).
+        """
         if not transaction_ids:
             return 0
 
@@ -431,11 +454,21 @@ class SmartCategorizationManager:
 
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
+                cursor.execute("SELECT type FROM categories WHERE id = ?", (category_id,))
+                cat_row = cursor.fetchone()
+                target_category_type = cat_row[0] if cat_row else None
+
+                type_guard = ""
+                if target_category_type == 'Expense':
+                    type_guard = " AND type != 'income'"
+                elif target_category_type == 'Revenue':
+                    type_guard = " AND type != 'expense'"
+
                 for i in range(0, len(transaction_ids), CHUNK_SIZE):
                     chunk = transaction_ids[i:i + CHUNK_SIZE]
                     placeholders = ','.join('?' * len(chunk))
                     cursor.execute(
-                        f"UPDATE transactions SET category_id = ? WHERE id IN ({placeholders})",
+                        f"UPDATE transactions SET category_id = ? WHERE id IN ({placeholders}){type_guard}",
                         [category_id] + chunk
                     )
                     total_count += cursor.rowcount

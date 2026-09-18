@@ -399,8 +399,13 @@ class BankStatementImporter:
                 # Auto-categorize using rules engine if enabled
                 category_id = None
                 if auto_categorize:
-                    # Apply rules based on transaction type (from QIF L field) and description
-                    transaction_type = transaction.get('type', '')
+                    # Apply rules based on transaction type and description.
+                    # Prefer the normalized income/expense direction (set for
+                    # QIF imports based on amount sign) over the raw QIF type,
+                    # which can be a bank-specific code (POS, DD, etc.) rather
+                    # than 'income'/'expense' — the rules engine needs the
+                    # real direction to guard against cross-type miscoding.
+                    transaction_type = transaction.get('income_expense_type') or transaction.get('type', '')
                     description = transaction.get('description', '')
 
                     # Try rules engine with type as primary matching field
