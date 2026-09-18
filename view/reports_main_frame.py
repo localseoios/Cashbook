@@ -3393,6 +3393,7 @@ class ReportsMainFrame(ttk.Frame):
         summary_data = [
             ['Total Income', f"{grand_totals.get('total_income', 0):,.2f}"],
             ['Total Expense', f"{grand_totals.get('total_expense', 0):,.2f}"],
+            ['Total GST', f"{grand_totals.get('total_gst', 0):,.2f}"],
             ['Net Movement', f"{grand_totals.get('net_movement', 0):,.2f}"]
         ]
         summary_table = Table(summary_data, colWidths=[150, 100])
