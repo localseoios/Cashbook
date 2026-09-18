@@ -7,6 +7,8 @@ STATUS_DRAFT instead of the invoice's real status. Opening a PAID invoice
 incorrectly showed both action buttons.
 """
 
+from unittest import mock
+
 import pytest
 
 from model.client import Client
@@ -71,3 +73,24 @@ class TestInvoiceEntryActionButtons:
         frame = InvoiceEntryFrame(tk_root, "Test Co", company_db, lambda: None, invoice_id=None)
 
         assert _action_button_texts(frame) == []
+
+
+@pytest.mark.ui
+class TestInvoiceStatusUpdateDoesNotDoubleItems:
+    def test_update_status_does_not_double_count_totals(self, tk_root, company_db):
+        """Regression for #405: update_status() destroys the widget tree
+        and reloads invoice data, but invoice_items (a plain Python list,
+        not a tkinter widget) was never cleared first - load_invoice_data()
+        appended fresh items on top of the stale ones, doubling the total."""
+        client_id = _create_client(company_db)
+        invoice_id = _create_invoice(company_db, client_id, Invoice.STATUS_DRAFT)
+
+        frame = InvoiceEntryFrame(tk_root, "Test Co", company_db, lambda: None, invoice_id=invoice_id)
+        assert len(frame.invoice_items) == 1
+        assert frame.subtotal_var.get() == "100.00"
+
+        with mock.patch("view.invoice_entry_frame.messagebox.showinfo"):
+            frame.update_status(Invoice.STATUS_SENT)
+
+        assert len(frame.invoice_items) == 1
+        assert frame.subtotal_var.get() == "100.00"

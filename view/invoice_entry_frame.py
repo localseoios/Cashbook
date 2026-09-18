@@ -462,11 +462,19 @@ class InvoiceEntryFrame(ResponsiveFrame):
             
             # Update status in the form
             self.status_var.set(status)
-            
+
             # Recreate widgets to update buttons
             for widget in self.winfo_children():
                 widget.destroy()
-            
+
+            # invoice_items holds InvoiceItemEntry objects, not tkinter
+            # widgets - destroying the widget tree above does not clear it.
+            # Without resetting it here, load_invoice_data()'s add_item()
+            # calls append fresh entries on top of the stale (destroyed)
+            # ones still in the list, so calculate_totals() below double-
+            # counts amounts and touches destroyed widgets.
+            self.invoice_items = []
+
             self.create_widgets()
             self.load_invoice_data()
         except Exception as e:
