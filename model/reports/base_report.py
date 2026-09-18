@@ -135,65 +135,72 @@ class BaseReport(ABC):
     def format_gst_rate(self, gst_percentage: float) -> str:
         return format_gst_rate(gst_percentage)
 
+    def get_export_rows(self) -> List[Dict]:
+        """Return this report's results as a flat list of row dicts, ready
+        for CSV/Excel export. Every row must share the same set of keys.
+
+        Subclasses whose results dict isn't already a flat list of rows
+        (or the income+expense P&L shape handled by the default below) MUST
+        override this - guessing a row shape generically from dict keys
+        silently drops sections (e.g. a 'balance_sheet' list) and summary
+        totals that never happen to be a top-level list.
+        """
+        data = self.results
+        if not data:
+            return []
+
+        if isinstance(data, list):
+            return data if (data and isinstance(data[0], dict)) else []
+
+        if not isinstance(data, dict):
+            return []
+
+        # P&L shape: combine income and expense with a type column
+        if 'income' in data and 'expense' in data:
+            combined = []
+            for item in (data.get('income') or []):
+                row = dict(item) if isinstance(item, dict) else {'value': item}
+                row['type'] = 'income'
+                combined.append(row)
+            for item in (data.get('expense') or []):
+                row = dict(item) if isinstance(item, dict) else {'value': item}
+                row['type'] = 'expense'
+                combined.append(row)
+            if combined:
+                return combined
+
+        # Look for a list of row dicts under a common key
+        for key in ('transactions', 'items', 'rows', 'data', 'sections',
+                    'income', 'expense', 'categories', 'accounts'):
+            if key in data and isinstance(data[key], list) and data[key]:
+                return data[key]
+
+        for val in data.values():
+            if isinstance(val, list) and val and isinstance(val[0], dict):
+                return val
+
+        # Last resort: a single summary row so callers still get a file
+        # rather than nothing, for shapes with no list content at all.
+        return [{k: v for k, v in data.items() if not isinstance(v, (dict, list))}]
+
     def export_to_csv(self, file_path: str) -> bool:
         """Export report results to CSV."""
         if not self.results:
             return False
         try:
             import csv
-            import logging
-            _log = logging.getLogger(__name__)
 
-            data = self.results
-            # Handle dict results (e.g., {'sections': [...], 'summary': {...}})
-            if isinstance(data, dict):
-                # P&L special case: combine income and expense with type column
-                if 'income' in data and 'expense' in data:
-                    combined = []
-                    for item in (data.get('income') or []):
-                        row = dict(item) if isinstance(item, dict) else {'value': item}
-                        row['type'] = 'income'
-                        combined.append(row)
-                    for item in (data.get('expense') or []):
-                        row = dict(item) if isinstance(item, dict) else {'value': item}
-                        row['type'] = 'expense'
-                        combined.append(row)
-                    if combined:
-                        data = combined
-                    else:
-                        data = self.results
+            rows = self.get_export_rows()
+            if not rows:
+                return False
 
-                # Try to find a list of rows in common keys
-                if isinstance(data, dict):
-                    for key in ('transactions', 'items', 'rows', 'data', 'sections',
-                                'income', 'expense', 'categories', 'accounts'):
-                        if key in data and isinstance(data[key], list):
-                            data = data[key]
-                            break
-                    else:
-                        # Fallback: try to build a flat table from any list values
-                        for key, val in data.items():
-                            if isinstance(val, list) and len(val) > 0:
-                                data = val
-                                break
-                        else:
-                            # Flatten dict to single-row CSV
-                            with open(file_path, 'w', newline='', encoding='utf-8') as f:
-                                writer = csv.writer(f)
-                                writer.writerow(data.keys())
-                                writer.writerow(data.values())
-                            return True
-
-            if isinstance(data, list) and len(data) > 0:
-                if isinstance(data[0], dict):
-                    headers = list(data[0].keys())
-                    with open(file_path, 'w', newline='', encoding='utf-8') as f:
-                        writer = csv.DictWriter(f, fieldnames=headers)
-                        writer.writeheader()
-                        writer.writerows(data)
-                    return True
-            return False
-        except Exception as e:
+            headers = list(rows[0].keys())
+            with open(file_path, 'w', newline='', encoding='utf-8') as f:
+                writer = csv.DictWriter(f, fieldnames=headers, extrasaction='ignore')
+                writer.writeheader()
+                writer.writerows(rows)
+            return True
+        except Exception:
             import logging
             logging.getLogger(__name__).exception("CSV export failed")
             return False
@@ -205,52 +212,18 @@ class BaseReport(ABC):
         try:
             import pandas as pd
 
-            data = self.results
-            # Handle dict results
-            if isinstance(data, dict):
-                # P&L special case: combine income and expense with type column
-                if 'income' in data and 'expense' in data:
-                    combined = []
-                    for item in (data.get('income') or []):
-                        row = dict(item) if isinstance(item, dict) else {'value': item}
-                        row['type'] = 'income'
-                        combined.append(row)
-                    for item in (data.get('expense') or []):
-                        row = dict(item) if isinstance(item, dict) else {'value': item}
-                        row['type'] = 'expense'
-                        combined.append(row)
-                    if combined:
-                        data = combined
-                    else:
-                        data = self.results
+            rows = self.get_export_rows()
+            if not rows:
+                return False
 
-                if isinstance(data, dict):
-                    for key in ('transactions', 'items', 'rows', 'data', 'sections',
-                                'income', 'expense', 'categories', 'accounts'):
-                        if key in data and isinstance(data[key], list):
-                            data = data[key]
-                            break
-                    else:
-                        # Fallback: try to build a flat table from any list values
-                        for key, val in data.items():
-                            if isinstance(val, list) and len(val) > 0:
-                                data = val
-                                break
-                        else:
-                            df = pd.DataFrame([data])
-                            df.to_excel(file_path, index=False)
-                            return True
-
-            if isinstance(data, list) and len(data) > 0:
-                df = pd.DataFrame(data)
-                df.to_excel(file_path, index=False)
-                return True
-            return False
+            df = pd.DataFrame(rows)
+            df.to_excel(file_path, index=False)
+            return True
         except ImportError:
             import logging
             logging.getLogger(__name__).error("pandas/openpyxl not installed for Excel export")
             return False
-        except Exception as e:
+        except Exception:
             import logging
             logging.getLogger(__name__).exception("Excel export failed")
             return False

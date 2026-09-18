@@ -93,6 +93,16 @@ class ChartOfAccountsReport(StandardReport):
         self.save_to_cache()
         return self.results
 
+    def get_export_rows(self) -> List[Dict]:
+        """Flat category rows for CSV/Excel, income+expense+balance_sheet
+        combined - the generic P&L-shape guess in BaseReport only ever
+        picked up income+expense and silently dropped balance_sheet."""
+        if not self.results:
+            return []
+        return (self.results.get('income', []) +
+                self.results.get('expense', []) +
+                self.results.get('balance_sheet', []))
+
     def _query_categories_with_stats(self) -> List[Dict]:
         """Query all categories with transaction statistics.
 

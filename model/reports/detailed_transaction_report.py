@@ -47,6 +47,32 @@ class DetailedTransactionReport(IncomeExpenseReport):
         self.save_to_cache()
         return self.results
 
+    def get_export_rows(self) -> List[Dict]:
+        """Flatten grouped_transactions (dict of type -> category -> list of
+        transaction rows) into one transaction-per-row table for CSV/Excel.
+        Neither 'grouped_transactions' nor 'grand_totals' is a top-level
+        list, so the generic BaseReport guesser fell through to dumping the
+        whole nested dict as a single garbled row."""
+        if not self.results:
+            return []
+
+        rows = []
+        grouped = self.results.get('grouped_transactions', {})
+        for trans_type, categories in grouped.items():
+            for category, transactions in categories.items():
+                for trans in transactions:
+                    rows.append({
+                        'type': trans_type,
+                        'category': category,
+                        'date': trans.get('date', ''),
+                        'description': trans.get('description', ''),
+                        'gross_amount': trans.get('gross_amount', 0) or 0,
+                        'gst_amount': trans.get('gst_amount', 0) or 0,
+                        'net_amount': trans.get('net_amount', 0) or 0,
+                        'balance': trans.get('balance', 0) or 0,
+                    })
+        return rows
+
     def _query_all_transactions(self) -> List[Dict]:
         """Query all transactions with GST information using db_manager"""
         query = """

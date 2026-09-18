@@ -114,6 +114,46 @@ class CashFlowReport(StandardReport):
         self.save_to_cache()
         return self.results
 
+    def get_export_rows(self) -> List[Dict]:
+        """Flat section/category/amount rows for CSV/Excel. The results
+        dict has no top-level list at all (operating/investing/financing
+        are category-total dicts), so the generic BaseReport guesser fell
+        through to dumping the whole nested dict as one garbled row."""
+        if not self.results:
+            return []
+
+        rows = [{'section': 'Opening Balance', 'category': '',
+                'amount': self.results.get('opening_balance', 0)}]
+
+        def add_category_totals(section_label, by_category):
+            for category, amount in (by_category or {}).items():
+                rows.append({'section': section_label, 'category': category,
+                            'amount': amount})
+
+        operating = self.results.get('operating', {}) or {}
+        add_category_totals('Operating - Income', operating.get('income_by_category'))
+        add_category_totals('Operating - Expense', operating.get('expense_by_category'))
+        rows.append({'section': 'Operating - Net', 'category': '',
+                    'amount': self.results.get('net_operating', 0)})
+
+        investing = self.results.get('investing', {}) or {}
+        add_category_totals('Investing - Inflow', investing.get('inflow_by_category'))
+        add_category_totals('Investing - Outflow', investing.get('outflow_by_category'))
+        rows.append({'section': 'Investing - Net', 'category': '',
+                    'amount': self.results.get('net_investing', 0)})
+
+        financing = self.results.get('financing', {}) or {}
+        add_category_totals('Financing - Inflow', financing.get('inflow_by_category'))
+        add_category_totals('Financing - Outflow', financing.get('outflow_by_category'))
+        rows.append({'section': 'Financing - Net', 'category': '',
+                    'amount': self.results.get('net_financing', 0)})
+
+        rows.append({'section': 'Total Net Cash Flow', 'category': '',
+                    'amount': self.results.get('total_net_cash_flow', 0)})
+        rows.append({'section': 'Closing Balance', 'category': '',
+                    'amount': self.results.get('closing_balance', 0)})
+        return rows
+
     def _get_opening_balance(self) -> float:
         """Get account balance before period start"""
         try:

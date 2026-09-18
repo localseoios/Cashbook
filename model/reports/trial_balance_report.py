@@ -117,6 +117,45 @@ class TrialBalanceReport(IncomeExpenseReport):
         self.save_to_cache()
         return self.results
 
+    def get_export_rows(self) -> List[Dict]:
+        """Flat rows for CSV/Excel: every income/expense/balance-sheet
+        category line, plus the summary totals the screen shows - the
+        generic P&L-shape guess in BaseReport silently dropped both."""
+        if not self.results:
+            return []
+
+        rows = []
+        for item in self.results.get('income', []):
+            rows.append({
+                'section': 'Income', 'category': item.get('category_name', ''),
+                'debit': 0, 'credit': item.get('net_income', 0) or 0,
+            })
+        for item in self.results.get('expense', []):
+            rows.append({
+                'section': 'Expense', 'category': item.get('category_name', ''),
+                'debit': item.get('net_expense', 0) or 0, 'credit': 0,
+            })
+        for item in self.results.get('balance_sheet', []):
+            rows.append({
+                'section': 'Balance Sheet', 'category': item.get('category_name', ''),
+                'debit': item.get('debit', 0) or 0, 'credit': item.get('credit', 0) or 0,
+            })
+
+        summary = [
+            ('GST on Sales', 0, self.results.get('gst_on_sales', 0)),
+            ('GST on Expenses', self.results.get('gst_on_expenses', 0), 0),
+            ('Bank Movement',
+             max(-self.results.get('bank_movement', 0), 0),
+             max(self.results.get('bank_movement', 0), 0)),
+            ('Total', self.results.get('total_debits', 0), self.results.get('total_credits', 0)),
+            ('Balanced', 'Yes' if self.results.get('is_balanced') else 'No', ''),
+        ]
+        for category, debit, credit in summary:
+            rows.append({'section': 'Summary', 'category': category,
+                        'debit': debit, 'credit': credit})
+
+        return rows
+
     def _query_balance_sheet_items(self) -> List[Dict]:
         """Query balance sheet transactions using db_manager.
 
