@@ -4,7 +4,7 @@ Provides efficient connection management with context manager pattern
 """
 import sqlite3
 from contextlib import contextmanager
-from typing import Optional, Generator
+from typing import Generator
 import threading
 
 from utils.db_utils import get_db_connection, ensure_gst_view
@@ -12,34 +12,14 @@ from utils.db_utils import get_db_connection, ensure_gst_view
 
 class ReportDatabaseManager:
     """
-    Thread-safe database connection manager for report generation.
-    Uses context manager pattern for proper resource management.
+    Database connection manager for report generation, one instance per
+    company db_path (see get_db_manager()). Each instance's _db_path is set
+    once at construction and never mutated, so a background report thread
+    holding a reference can't have its target database silently swapped out
+    from under it by an unrelated company switch elsewhere in the app.
     """
 
-    _instance = None
-    _lock = threading.Lock()
-
-    def __new__(cls, db_path: str = None):
-        """Singleton pattern for connection management"""
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    cls._instance = super().__new__(cls)
-                    cls._instance._initialized = False
-        return cls._instance
-
     def __init__(self, db_path: str = None):
-        if self._initialized and self._db_path == db_path:
-            return
-
-        # Reset state when db_path changes (company switch)
-        self._db_path = db_path
-        self._local = threading.local()
-        self._view_created = False
-        self._initialized = True
-
-    def set_db_path(self, db_path: str):
-        """Update database path"""
         self._db_path = db_path
         self._view_created = False
 
@@ -147,7 +127,7 @@ class ReportDatabaseManager:
         """
         params = [date_from, date_to]
 
-        if account_id:
+        if account_id is not None:
             query += " AND account_id = ?"
             params.append(account_id)
 
@@ -170,7 +150,7 @@ class ReportDatabaseManager:
         """
         params = [date_from, date_to]
 
-        if account_id:
+        if account_id is not None:
             query += " AND account_id = ?"
             params.append(account_id)
 
@@ -181,15 +161,19 @@ class ReportDatabaseManager:
             return hashlib.md5(data_str.encode()).hexdigest()
 
 
-# Global instance getter
-_db_manager: Optional[ReportDatabaseManager] = None
+# One ReportDatabaseManager per company db_path, not one shared global -
+# a background report thread holding a manager for Company 1 must keep
+# talking to Company 1's file even if the user switches to Company 2 and
+# starts another report before the first one finishes.
+_managers_lock = threading.Lock()
+_managers: dict = {}
 
 
 def get_db_manager(db_path: str = None) -> ReportDatabaseManager:
-    """Get or create the global database manager instance"""
-    global _db_manager
-
-    if _db_manager is None or (db_path and db_path != _db_manager._db_path):
-        _db_manager = ReportDatabaseManager(db_path)
-
-    return _db_manager
+    """Get or create the database manager instance for this db_path."""
+    with _managers_lock:
+        manager = _managers.get(db_path)
+        if manager is None:
+            manager = ReportDatabaseManager(db_path)
+            _managers[db_path] = manager
+        return manager
