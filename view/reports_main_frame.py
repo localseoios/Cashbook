@@ -3293,6 +3293,24 @@ class ReportsMainFrame(ttk.Frame):
         elements.append(table)
         elements.append(Spacer(1, 15))
 
+        # Balance Status - matches the on-screen _format_trial_balance
+        # (the single most important line of this report: whether the
+        # books actually balance).
+        is_balanced = results.get('is_balanced', False)
+        diff = abs(total_debits - total_credits)
+        if is_balanced:
+            status_text = "Balance Status: BALANCED"
+            status_color = colors.black
+        else:
+            status_text = f"Balance Status: OUT OF BALANCE by {diff:,.2f}"
+            status_color = colors.HexColor('#8b0000')
+        status_style = ParagraphStyle(
+            'BalanceStatus', parent=styles['Normal'], fontSize=11,
+            fontName='Helvetica-Bold', textColor=status_color,
+        )
+        elements.append(Paragraph(status_text, status_style))
+        elements.append(Spacer(1, 12))
+
         # Footer note
         footer_style = ParagraphStyle(
             'Footer', parent=styles['Normal'], fontSize=8, textColor=colors.grey
