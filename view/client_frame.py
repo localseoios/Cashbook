@@ -435,11 +435,26 @@ class ClientFrame(ttk.Frame):
         # Call the original open company callback
         self.open_company_callback(company_name)
 
+    def _resolve_company_db_file(self, company_name):
+        """Look up a company's real database filename from the registry,
+        rather than re-deriving it from the display name - a name with
+        characters the creation-time sanitizer stripped/altered won't
+        match a guess, silently no-op'ing callers that guess instead."""
+        try:
+            from model.company_registry import CompanyRegistry
+            registry = CompanyRegistry(self.users_db)
+            company = registry.get_company_by_name(company_name)
+            if company and company.get('db_filename'):
+                return company['db_filename']
+        except Exception as e:
+            logger.error(f"Error resolving db filename for '{company_name}': {e}")
+        return None
+
     def update_last_accessed(self, company_name):
         """Update the last accessed timestamp for a company"""
         try:
-            db_file = company_name.lower().replace(' ', '_') + '.db'
-            if os.path.exists(db_file):
+            db_file = self._resolve_company_db_file(company_name)
+            if db_file and os.path.exists(db_file):
                 with get_db_connection(db_file) as (conn, cursor):
                     # Create metadata table if it doesn't exist
                     cursor.execute('''
@@ -463,8 +478,8 @@ class ClientFrame(ttk.Frame):
     def show_quick_stats(self, company_name):
         """Show quick statistics for a company"""
         try:
-            db_file = company_name.lower().replace(' ', '_') + '.db'
-            if not os.path.exists(db_file):
+            db_file = self._resolve_company_db_file(company_name)
+            if not db_file or not os.path.exists(db_file):
                 messagebox.showerror("Error", "Company database not found")
                 return
 
