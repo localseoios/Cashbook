@@ -17,11 +17,17 @@ Tk-root create/destroy cycles multiple test files produce; add_journal_line
 itself doesn't touch that widget at all).
 """
 
+from datetime import datetime
+from unittest import mock
+
 import tkinter as tk
 import tkinter.ttk as ttk
 
 import pytest
 
+from model.account import Account
+from model.category import Category
+from model.journal_entry import JournalEntry
 from view.journal_entry_frame import JournalEntryFrame
 
 
@@ -91,3 +97,126 @@ class TestDebitCreditMutualExclusion:
 
         assert line["credit_var"].get() == "50.00"
         assert line["debit_var"].get() == ""
+
+
+class _StubDatePicker:
+    def get_date(self):
+        return datetime.now()
+
+
+def _make_editable_frame(tk_root, db_path, edit_entry_id):
+    """A JournalEntryFrame in 'edit' mode with just enough real state
+    for _save_form_changes()/_update_entry()/_post_entry() to run,
+    without the full ttkbootstrap-heavy __init__/create_widgets()."""
+    frame = JournalEntryFrame.__new__(JournalEntryFrame)
+    frame.db_path = db_path
+    frame.edit_entry_id = edit_entry_id
+    frame.journal_entry_model = JournalEntry(db_path)
+    frame.account_model = Account(db_path)
+    frame.category_model = Category(db_path)
+    frame.currency_symbol = "$"
+    frame._load_accounts()
+    frame._load_categories()
+    frame.date_picker = _StubDatePicker()
+    frame.description_var = tk.StringVar(value="Test Entry")
+    frame.reference_var = tk.StringVar(value="")
+    frame.memo_var = tk.StringVar(value="")
+    frame.status_var = tk.StringVar()
+    frame.status_badge = ttk.Label(tk_root)
+    frame.entry_lines = []
+    return frame
+
+
+def _add_line(frame, account_display, debit=0.0, credit=0.0):
+    frame.entry_lines.append({
+        "account_var": tk.StringVar(value=account_display),
+        "debit_var": tk.StringVar(value=f"{debit:.2f}" if debit else ""),
+        "credit_var": tk.StringVar(value=f"{credit:.2f}" if credit else ""),
+        "category_var": tk.StringVar(value="None"),
+        "description_var": tk.StringVar(value=""),
+    })
+
+
+@pytest.mark.ui
+class TestPostEntrySavesFormFirst:
+    """Regression for #411: _post_entry() posted self.edit_entry_id
+    straight from the database without saving in-progress form edits
+    first - editing lines then clicking Post Entry (instead of Update
+    Entry first) posted the old saved data and silently discarded the
+    user's edits."""
+
+    def test_post_entry_saves_edited_amounts_before_posting(self, tk_root, company_db):
+        account_model = Account(company_db)
+        cash_id = account_model.create_account(
+            name="Cash", account_type="Asset", currency="USD",
+            opening_balance=0.0, classification="Asset",
+        )
+        revenue_id = account_model.create_account(
+            name="Revenue", account_type="Revenue", currency="USD",
+            opening_balance=0.0, classification="Revenue",
+        )
+
+        je = JournalEntry(company_db)
+        entry_id = je.create_journal_entry(
+            date="2026-01-01",
+            description="Original entry",
+            lines=[
+                {"account_id": cash_id, "debit_amount": 100.0, "credit_amount": 0.0},
+                {"account_id": revenue_id, "debit_amount": 0.0, "credit_amount": 100.0},
+            ],
+            status=JournalEntry.STATUS_DRAFT,
+        )
+
+        frame = _make_editable_frame(tk_root, company_db, entry_id)
+        cash_display = next(d for d in frame.account_display_list if "Cash" in d)
+        revenue_display = next(d for d in frame.account_display_list if "Revenue" in d)
+        # User edits the amount from 100 to 250 in the form, then clicks
+        # Post Entry directly (not Update Entry first).
+        _add_line(frame, cash_display, debit=250.0)
+        _add_line(frame, revenue_display, credit=250.0)
+
+        with mock.patch("view.journal_entry_frame.messagebox.showinfo"):
+            frame._post_entry()
+
+        posted = je.get_journal_entry(entry_id)
+        assert posted["status"] == JournalEntry.STATUS_POSTED
+        assert posted["total_debits"] == 250.0
+        assert posted["total_credits"] == 250.0
+
+    def test_post_entry_aborts_if_edited_form_is_unbalanced(self, tk_root, company_db):
+        """Posting must not silently post the old data when the current
+        form fails validation - it must fail loudly instead."""
+        account_model = Account(company_db)
+        cash_id = account_model.create_account(
+            name="Cash", account_type="Asset", currency="USD",
+            opening_balance=0.0, classification="Asset",
+        )
+        revenue_id = account_model.create_account(
+            name="Revenue", account_type="Revenue", currency="USD",
+            opening_balance=0.0, classification="Revenue",
+        )
+
+        je = JournalEntry(company_db)
+        entry_id = je.create_journal_entry(
+            date="2026-01-01",
+            description="Original entry",
+            lines=[
+                {"account_id": cash_id, "debit_amount": 100.0, "credit_amount": 0.0},
+                {"account_id": revenue_id, "debit_amount": 0.0, "credit_amount": 100.0},
+            ],
+            status=JournalEntry.STATUS_DRAFT,
+        )
+
+        frame = _make_editable_frame(tk_root, company_db, entry_id)
+        cash_display = next(d for d in frame.account_display_list if "Cash" in d)
+        revenue_display = next(d for d in frame.account_display_list if "Revenue" in d)
+        # Edited into an unbalanced state.
+        _add_line(frame, cash_display, debit=250.0)
+        _add_line(frame, revenue_display, credit=100.0)
+
+        with mock.patch("view.journal_entry_frame.messagebox.showerror"):
+            frame._post_entry()
+
+        still_draft = je.get_journal_entry(entry_id)
+        assert still_draft["status"] == JournalEntry.STATUS_DRAFT
+        assert still_draft["total_debits"] == 100.0
