@@ -172,9 +172,15 @@ class GSTManager:
             # Box 7: Subtract Box 6 from Box 5
             box_7 = round(box_5 - box_6, 2)
 
-            # Box 8: Multiply the amount in Box 7 by 3 then divide by 23 (IR372 formula)
-            # This matches the actual NZ GST formula for 15% standard rate
-            box_8 = round(box_7 * 3 / 23, 2)
+            # Box 8: GST collected on sales. The IR372 3/23 formula only
+            # back-calculates 15% GST correctly when every transaction
+            # shares that one rate. categories.gst_percentage is a
+            # free-form 0-100 field, so income_gst (already summed per
+            # transaction using each one's own real rate, including
+            # zero-rated rows which contribute 0) is the actual figure -
+            # reapplying 3/23 to the gross total silently produced the
+            # wrong number for any category on a non-15% rate.
+            box_8 = round(income_gst, 2)
 
             # Box 9: Adjustments from calculation sheet (default 0.00)
             box_9 = 0.00
@@ -185,8 +191,10 @@ class GSTManager:
             # Box 11: Total purchases and expenses (including GST)
             box_11 = round(expense_gross, 2)
 
-            # Box 12: Multiply the amount in Box 11 by 3 then divide by 23 (IR372 formula)
-            box_12 = round(box_11 * 3 / 23, 2)
+            # Box 12: GST credit on purchases. Same fix as Box 8 - use the
+            # already-computed expense_gst (real per-transaction rates)
+            # instead of reapplying the flat 15% 3/23 formula.
+            box_12 = round(expense_gst, 2)
 
             # Box 13: Credit adjustments from calculation sheet (default 0.00)
             box_13 = 0.00
