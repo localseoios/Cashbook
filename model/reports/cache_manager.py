@@ -324,15 +324,21 @@ class ReportCacheManager:
         return stats
 
 
-# Global cache manager instance
-_cache_manager: Optional[ReportCacheManager] = None
+# One ReportCacheManager per cache_dir, not one shared global - the same
+# fix as ReportDatabaseManager's cross-company singleton (#399). Each
+# BaseReport passes its own company's cache_dir (base_report.py), so a
+# bare singleton meant every company after the first silently reused the
+# first company's on-disk cache directory instead of its own.
+_cache_managers: dict = {}
 
 
-def get_cache_manager(cache_dir: str = None) -> ReportCacheManager:
-    """Get or create global cache manager instance"""
-    global _cache_manager
+def get_cache_manager(cache_dir: str = None) -> Optional[ReportCacheManager]:
+    """Get or create the cache manager instance for this cache_dir."""
+    if not cache_dir:
+        return None
 
-    if _cache_manager is None and cache_dir:
-        _cache_manager = ReportCacheManager(cache_dir)
-
-    return _cache_manager
+    manager = _cache_managers.get(cache_dir)
+    if manager is None:
+        manager = ReportCacheManager(cache_dir)
+        _cache_managers[cache_dir] = manager
+    return manager
