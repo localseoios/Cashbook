@@ -3489,22 +3489,23 @@ class ReportsMainFrame(ttk.Frame):
 
         end_str = f"({abs(ending):,.2f})" if ending < 0 else f"{ending:,.2f}"
 
-        # GST Amt and Net Amt columns show income and expense on separate conceptual lines
-        # but in one row we show net totals: income_gst - expense_gst, income_net - expense_net
-        total_gst = income_gst - expense_gst
-        total_net = income_net - expense_net
-        gst_str = f"({abs(total_gst):,.2f})" if total_gst < 0 else f"{total_gst:,.2f}"
-        net_str = f"({abs(total_net):,.2f})" if total_net < 0 else f"{total_net:,.2f}"
+        # Two rows, matching the on-screen layout exactly: income GST/Net on
+        # the Grand Totals row, expense GST/Net (parenthesized) on a second
+        # row directly below it. Netting these into one figure (as before)
+        # made the PDF disagree with the screen preview of the same report.
+        exp_gst_str = f"({expense_gst:,.2f})" if expense_gst > 0 else "0.00"
+        exp_net_str = f"({expense_net:,.2f})" if expense_net > 0 else "0.00"
 
         data.append([
             'Grand Totals', '', '', '',
             f"{total_income:,.2f}",
             f"{total_expense:,.2f}",
             '',
-            gst_str,
-            net_str,
+            f"{income_gst:,.2f}",
+            f"{income_net:,.2f}",
             end_str
         ])
+        data.append(['', '', '', '', '', '', '', exp_gst_str, exp_net_str, ''])
 
         # Build table with narrower columns
         col_widths = [50, 35, 60, 80, 50, 50, 30, 45, 50, 55]
@@ -3528,9 +3529,9 @@ class ReportsMainFrame(ttk.Frame):
             ('TOPPADDING', (0, 0), (-1, -1), 2),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
 
-            # Grand total row
-            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-            ('LINEABOVE', (4, -1), (-1, -1), 0.5, colors.black),
+            # Grand total rows (income GST/Net, then expense GST/Net below)
+            ('FONTNAME', (0, -2), (-1, -1), 'Helvetica-Bold'),
+            ('LINEABOVE', (4, -2), (-1, -2), 0.5, colors.black),
             ('LINEBELOW', (4, -1), (-1, -1), 1.5, colors.black),
         ]
 
