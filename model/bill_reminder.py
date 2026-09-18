@@ -176,19 +176,26 @@ class BillReminder:
             # Calculate date range
             today = datetime.now().date()
             reminder_date = today + timedelta(days=days_before)
-            
+
             # Update last check time
             self.update_settings({"last_check": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
-            
-            # Get bills due on reminder date
+
+            # Get bills due within the reminder window (today through
+            # reminder_date), not just on the single exact reminder_date.
+            # This is only triggered manually (no scheduler), so an exact-
+            # date match meant a bill's entire reminder window silently
+            # passed with no reminder if the user didn't click Check for
+            # Due Bills on that one specific day. reminder_history's own
+            # per-day dedup (below) still prevents duplicate reminders once
+            # caught up.
             with get_db_connection(self.db_path) as (conn, cursor):
                 cursor.execute("""
                     SELECT b.*, c.name as category_name, a.name as account_name
                     FROM bills b
                     LEFT JOIN categories c ON b.category_id = c.id
                     LEFT JOIN accounts a ON b.account_id = a.id
-                    WHERE b.due_date = ? AND b.status = 'unpaid'
-                """, (reminder_date.strftime("%Y-%m-%d"),))
+                    WHERE b.due_date BETWEEN ? AND ? AND b.status = 'unpaid'
+                """, (today.strftime("%Y-%m-%d"), reminder_date.strftime("%Y-%m-%d")))
 
                 bills = cursor.fetchall()
 
