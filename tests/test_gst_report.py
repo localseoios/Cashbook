@@ -158,6 +158,40 @@ class TestGSTReturnReport:
         assert len(results["details"]) == 1
         assert results["details"][0]["description"] == "In range"
 
+    def test_transfers_excluded_from_details_and_category_breakdown(self, company_db):
+        """Regression for #446: the detailed listing and category
+        breakdown must exclude 'Transfer (to/from %' rows just like the
+        box totals (GSTManager.calculate_period_gst) already do, or the
+        box summary and the detail/breakdown sections of the same report
+        disagree whenever transfers exist in the period."""
+        with get_db_connection(company_db, row_factory=True) as (conn, cursor):
+            _seed_metadata(cursor)
+            acct = _seed_account(cursor)
+            cat = _seed_category(cursor, 1, "Sales", 15.0)
+
+            _seed_transaction(cursor, account_id=acct, category_id=cat,
+                              amount=1150.00, date="2025-09-05",
+                              description="Client payment", trans_type="income")
+            _seed_transaction(cursor, account_id=acct, category_id=None,
+                              amount=500.00, date="2025-09-06",
+                              description="Transfer (to Savings)", trans_type="expense")
+
+            ensure_gst_view(conn, db_path=company_db)
+            conn.commit()
+
+        report = GSTReturnReport(
+            db_path=company_db,
+            date_from="2025-09-01",
+            date_to="2025-09-30",
+        )
+        results = report.generate()
+
+        detail_descriptions = [d["description"] for d in results["details"]]
+        assert "Transfer (to Savings)" not in detail_descriptions
+
+        breakdown_types = {row["type"] for row in results["by_category"]}
+        assert "expense" not in breakdown_types
+
     def test_join_no_ambiguous_column_error(self, company_db):
         """Regression: the JOIN between v_transaction_gst and categories
         must not raise an ambiguous column error.  The fix qualifies all

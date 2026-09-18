@@ -133,6 +133,8 @@ class GSTReturnReport(Report):
                     FROM v_transaction_gst v
                     LEFT JOIN categories c ON v.category_id = c.id
                     WHERE v.date >= ? AND v.date <= ?
+                      AND v.description NOT LIKE 'Transfer (to %'
+                      AND v.description NOT LIKE 'Transfer (from %'
                 """
                 params = [self.date_from, self.date_to]
 
@@ -198,6 +200,8 @@ class GSTReturnReport(Report):
                         SUM(v.net_amount) as total_net
                     FROM v_transaction_gst v
                     WHERE v.date >= ? AND v.date <= ?
+                      AND v.description NOT LIKE 'Transfer (to %'
+                      AND v.description NOT LIKE 'Transfer (from %'
                 """ + (" AND v.account_id = ?" if self.account_id is not None else "") + """
                     GROUP BY COALESCE(v.category_name, 'Uncategorized'), v.type, v.gst_percentage
                     ORDER BY v.type, COALESCE(v.category_name, 'Uncategorized')
