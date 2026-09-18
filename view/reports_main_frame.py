@@ -1623,15 +1623,21 @@ class ReportsMainFrame(ttk.Frame):
             for item in balance_sheet:
                 cat_name = (item.get('category_name') or 'Uncategorized')[:30]
                 debit = item.get('debit', 0) or 0
-                if debit > 0:
+                credit = item.get('credit', 0) or 0
+                if debit or credit:
+                    debit_str = f"{debit:,.2f}" if debit else ""
+                    credit_str = f"{credit:,.2f}" if credit else ""
                     self.report_text.insert(
-                        "end", f"\t{cat_name}\t{debit:,.2f}\n", "data"
+                        "end", f"\t{cat_name}\t{debit_str}\t{credit_str}\n", "data"
                     )
 
-            bs_total = results.get('balance_sheet_total', 0)
-            if bs_total > 0:
+            bs_debit_total = results.get('balance_sheet_total', 0)
+            bs_credit_total = results.get('balance_sheet_credit_total', 0)
+            if bs_debit_total or bs_credit_total:
+                debit_str = f"{bs_debit_total:,.2f}" if bs_debit_total else ""
+                credit_str = f"{bs_credit_total:,.2f}" if bs_credit_total else ""
                 self.report_text.insert(
-                    "end", f"\tBalance Sheet Total\t{bs_total:,.2f}\n", "subtotal"
+                    "end", f"\tBalance Sheet Total\t{debit_str}\t{credit_str}\n", "subtotal"
                 )
 
         # === GST AND BANK MOVEMENT ===
@@ -1642,19 +1648,22 @@ class ReportsMainFrame(ttk.Frame):
         bank_movement = results.get('bank_movement', 0)
 
         # GST on Sales / Income (Credit)
-        if gst_on_sales > 0:
+        if gst_on_sales:
             self.report_text.insert(
                 "end", f"\tGST on Sales / Income\t\t{gst_on_sales:,.2f}\n", "data"
             )
 
         # GST on Expenses (Debit)
-        if gst_on_expenses > 0:
+        if gst_on_expenses:
             self.report_text.insert(
                 "end", f"\tGST on Expenses\t{gst_on_expenses:,.2f}\n", "data"
             )
 
-        # Movement in Bank Balance (Debit)
-        if bank_movement > 0:
+        # Movement in Bank Balance (Debit) - added straight into
+        # total_debits below regardless of sign, so it must stay visible
+        # (and in this column) whenever non-zero, negative included, or the
+        # printed lines stop summing to the Grand Total.
+        if bank_movement:
             self.report_text.insert(
                 "end", f"\tMovement in Bank Balance\t{bank_movement:,.2f}\n", "data"
             )
@@ -3213,23 +3222,32 @@ class ReportsMainFrame(ttk.Frame):
             for item in balance_sheet:
                 cat = item.get('category_name', 'Uncategorized')
                 debit = item.get('debit', 0) or 0
-                if debit > 0:
-                    data.append([f"    {cat}", f"{debit:,.2f}", ''])
-            bs_total = results.get('balance_sheet_total', 0)
-            if bs_total > 0:
+                credit = item.get('credit', 0) or 0
+                if debit or credit:
+                    debit_str = f"{debit:,.2f}" if debit else ''
+                    credit_str = f"{credit:,.2f}" if credit else ''
+                    data.append([f"    {cat}", debit_str, credit_str])
+            bs_debit_total = results.get('balance_sheet_total', 0)
+            bs_credit_total = results.get('balance_sheet_credit_total', 0)
+            if bs_debit_total or bs_credit_total:
                 bs_total_row = len(data)
-                data.append(['    Balance Sheet Total', f"{bs_total:,.2f}", ''])
+                debit_str = f"{bs_debit_total:,.2f}" if bs_debit_total else ''
+                credit_str = f"{bs_credit_total:,.2f}" if bs_credit_total else ''
+                data.append(['    Balance Sheet Total', debit_str, credit_str])
 
-        # GST and Bank Movement rows
+        # GST and Bank Movement rows - shown whenever non-zero (not just
+        # positive): all three feed straight into total_debits/total_credits
+        # below regardless of sign, so hiding a negative value here means
+        # the printed lines silently stop reconciling against Grand Total.
         gst_sales = results.get('gst_on_sales', 0)
         gst_expenses = results.get('gst_on_expenses', 0)
         bank_movement = results.get('bank_movement', 0)
 
-        if gst_sales > 0:
+        if gst_sales:
             data.append(['GST on Sales / Income', '', f"{gst_sales:,.2f}"])
-        if gst_expenses > 0:
+        if gst_expenses:
             data.append(['GST on Expenses', f"{gst_expenses:,.2f}", ''])
-        if bank_movement > 0:
+        if bank_movement:
             data.append(['Movement in Bank Balance', f"{bank_movement:,.2f}", ''])
 
         # Grand Total

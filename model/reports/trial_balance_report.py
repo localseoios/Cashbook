@@ -98,6 +98,7 @@ class TrialBalanceReport(IncomeExpenseReport):
             'expense_total': expense_total,
             'balance_sheet': balance_sheet_data,
             'balance_sheet_total': balance_sheet_debits,
+            'balance_sheet_credit_total': balance_sheet_credits,
             'gst_on_sales': gst_on_sales,
             'gst_on_expenses': gst_on_expenses,
             'bank_movement': bank_movement,
@@ -141,12 +142,16 @@ class TrialBalanceReport(IncomeExpenseReport):
                 'debit': item.get('debit', 0) or 0, 'credit': item.get('credit', 0) or 0,
             })
 
+        # Bank Movement is added straight into total_debits (see generate()),
+        # positive or negative - a net cash increase is a debit (asset
+        # increase), same as any other debit-normal balance. Splitting it
+        # across debit/credit by sign (as this used to) put positive
+        # movement in the credit column, which doesn't match total_debits'
+        # formula and breaks visual reconciliation against the Total row.
         summary = [
             ('GST on Sales', 0, self.results.get('gst_on_sales', 0)),
             ('GST on Expenses', self.results.get('gst_on_expenses', 0), 0),
-            ('Bank Movement',
-             max(-self.results.get('bank_movement', 0), 0),
-             max(self.results.get('bank_movement', 0), 0)),
+            ('Bank Movement', self.results.get('bank_movement', 0), 0),
             ('Total', self.results.get('total_debits', 0), self.results.get('total_credits', 0)),
             ('Balanced', 'Yes' if self.results.get('is_balanced') else 'No', ''),
         ]

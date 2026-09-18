@@ -138,6 +138,53 @@ class TestReportExports:
         assert 'Summary' in sections
         assert any(r['category'] == 'Balanced' for r in rows)
 
+    def test_trial_balance_csv_bank_movement_column_matches_debit_total(
+        self, company_db, tmp_path
+    ):
+        """Issue #448 (export side): get_export_rows() used to split Bank
+        Movement across debit/credit by max(-x,0)/max(x,0), putting a
+        POSITIVE movement in the credit column - but generate() adds the
+        raw signed bank_movement straight into total_debits, never
+        total_credits. That mismatch meant the visible debit/credit rows
+        never summed to the Total row whenever bank_movement was non-zero.
+        Here expense (1000) exceeds income (200), so bank_movement is
+        negative (-800); it must appear in the debit column so the debit
+        rows sum to total_debits."""
+        with get_db_connection(company_db, row_factory=True) as (conn, cursor):
+            _seed_metadata(cursor)
+            acct = _seed_account(cursor)
+            sales = _seed_category(cursor, 1, "Sales", "Revenue")
+            office = _seed_category(cursor, 2, "Office Expenses", "Expense")
+
+            _seed_transaction(cursor, account_id=acct, category_id=sales,
+                              amount=200.0, date="2025-09-05",
+                              description="Client payment", trans_type="income")
+            _seed_transaction(cursor, account_id=acct, category_id=office,
+                              amount=1000.0, date="2025-09-10",
+                              description="Stationery", trans_type="expense")
+
+            ensure_gst_view(conn, db_path=company_db)
+            conn.commit()
+
+        report = TrialBalanceReport(company_db, "2025-09-01", "2025-09-30")
+        results = report.generate()
+        assert results["bank_movement"] == -800.0
+
+        rows = report.get_export_rows()
+        bank_row = next(r for r in rows if r['category'] == 'Bank Movement')
+        assert bank_row['debit'] == -800.0
+        assert bank_row['credit'] == 0
+
+        total_row = next(r for r in rows if r['category'] == 'Total')
+        summary_debit = sum(
+            r['debit'] for r in rows
+            if r['section'] == 'Summary' and r['category'] not in ('Total', 'Balanced')
+        )
+        line_item_debit = sum(
+            (r['debit'] or 0) for r in rows if r['section'] in ('Expense', 'Balance Sheet')
+        )
+        assert line_item_debit + summary_debit == total_row['debit']
+
     def test_chart_of_accounts_csv_export_includes_balance_sheet_categories(
         self, company_db, tmp_path
     ):
