@@ -3317,7 +3317,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Refresh tree preserving scroll position and selection
                 def _refresh_preserving_state():
                     try:
-                        tree = self.transaction_tree
+                        tree = self.tree
                         yview = tree.yview()
                         selection = tree.selection()
                         focus_item = tree.focus()
