@@ -1652,6 +1652,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                             running_balance += t['amount']
                         elif t.get('type') == 'expense':
                             running_balance -= t['amount']
+                        elif t.get('type') == 'initial':
+                            running_balance += t['amount']
 
             # Build category GST cache for GST column display
             gst_cache = {}  # category_id -> gst_percentage
@@ -1717,7 +1719,23 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     running_balance -= amount
                     income_amount = ""
                     expense_amount = self.format_currency(amount)
+                elif transaction_type == 'initial':
+                    # The account's opening balance, recorded as its own
+                    # ledger row (model/account.py create_account). Every
+                    # call site here seeds running_balance at 0, so this row
+                    # is what actually carries the opening balance into the
+                    # displayed running total - matches
+                    # utils.db_utils.recalculate_account_balance(), which
+                    # adds accounts.opening_balance (this row's amount)
+                    # exactly once, outside the income/expense sum.
+                    running_balance += amount
+                    income_amount = ""
+                    expense_amount = ""
                 else:
+                    # 'transfer' intentionally left at zero balance impact,
+                    # matching recalculate_account_balance() which also
+                    # treats it as a no-op - keeping this running balance
+                    # reconciled with the account's real current_balance.
                     income_amount = ""
                     expense_amount = ""
 
@@ -2053,8 +2071,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             try:
                 from utils.db_utils import get_db_connection
                 with get_db_connection(self.transaction_manager.db_path) as (conn, cursor):
+                    # 'initial' (opening balance row) counted like recalculate_
+                    # account_balance(); 'transfer' left at zero impact, same
+                    # reasoning as populate_tree_with_transactions above.
                     q = """SELECT COALESCE(SUM(CASE WHEN type='income' THEN amount
-                           WHEN type='expense' THEN -amount ELSE 0 END), 0)
+                           WHEN type='expense' THEN -amount
+                           WHEN type='initial' THEN amount ELSE 0 END), 0)
                            FROM transactions WHERE date < ?"""
                     params = [from_date]
                     if sql_account_id is not None:
