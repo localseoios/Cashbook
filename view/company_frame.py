@@ -2014,10 +2014,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         except Exception as e:
             logger.error(f"Error updating summary: {e}")
-            # Set default values on error
-            self.income_label.config(text=self.format_currency(0))
-            self.expenses_label.config(text=self.format_currency(0))
-            self.balance_label.config(text=self.format_currency(0), foreground="black")
+            # Show an error indicator, not a fabricated $0 - a transient
+            # DB error must never look like a genuine zero balance to the
+            # user (they'd have no way to tell the two apart otherwise).
+            self.income_label.config(text="—")
+            self.expenses_label.config(text="—")
+            self.balance_label.config(text="Error", foreground="orange")
 
     def _debounced_filter(self):
         """Debounce search input to avoid filtering on every keystroke"""
