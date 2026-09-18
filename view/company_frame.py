@@ -590,10 +590,40 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def update_summary_for_filtered_transactions(self, transactions):
         """Update summary labels based on filtered transactions"""
+        from model.split_transaction import SplitTransaction
+
         total_income = 0.0
         total_expenses = 0.0
+        opening_balance_carry = 0.0
+
+        try:
+            split_model = SplitTransaction(self.transaction_manager.db_path)
+            split_parent_ids = set(split_model.get_all_split_parent_ids())
+            relevant_split_ids = [t['id'] for t in transactions if t['id'] in split_parent_ids]
+            split_details_cache = (
+                split_model.get_splits_for_ids(relevant_split_ids) if relevant_split_ids else {}
+            )
+        except Exception as e:
+            logger.error(f"Error loading split details for summary: {e}")
+            split_parent_ids = set()
+            split_details_cache = {}
 
         for transaction in transactions:
+            # Split parents: use the true net income/expense from their
+            # lines instead of the parent row's own (misleading) type/amount -
+            # same logic as populate_tree_with_transactions.
+            if transaction['id'] in split_parent_ids:
+                splits = split_details_cache.get(transaction['id'])
+                if splits:
+                    for split in splits:
+                        for line in split.get('lines', []):
+                            line_amount = float(line.get('amount', 0))
+                            if line.get('type', 'expense').lower() == 'income':
+                                total_income += line_amount
+                            else:
+                                total_expenses += line_amount
+                    continue
+
             trans_type = transaction.get('type', '').lower()
             amount = float(transaction.get('amount', 0))
 
@@ -601,8 +631,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 total_income += amount
             elif trans_type == 'expense':
                 total_expenses += amount
+            elif trans_type == 'initial':
+                opening_balance_carry += amount
+            # 'transfer' intentionally contributes zero here, matching
+            # utils.db_utils.recalculate_account_balance()'s convention.
 
-        balance = total_income - total_expenses
+        balance = total_income - total_expenses + opening_balance_carry
 
         # Update labels
         self.income_label.config(text=self.format_currency(total_income))
