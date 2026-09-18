@@ -2973,10 +2973,8 @@ class CompanyManagementMixin:
 
             orphaned_companies = []
             for company in companies:
-                company_name = company['name']
-                db_file = f"{company_name.lower().replace(' ', '_')}.db"
-
-                if not os.path.exists(db_file):
+                db_file = company.get('db_filename')
+                if not db_file or not os.path.exists(db_file):
                     orphaned_companies.append(company)
 
             if orphaned_companies:
@@ -3056,6 +3054,52 @@ class CompanyManagementMixin:
         dialog = CompanyBackupDialog(self, company_name)
         dialog.show()
 
+    def _delete_company_completely(self, company_name):
+        """Delete a company's database file and registry entry.
+
+        Resolves the filename from the registry's own db_filename column
+        rather than re-deriving it by guessing name.lower().replace(' ',
+        '_') + '.db' - that guess can drift from the real filename (the
+        sanitizer used at company-creation time is a separate code path),
+        which previously let the registry entry get deleted while the real
+        .db file (with all transactions) silently survived, orphaned on
+        disk, or vice versa.
+
+        Returns (success: bool, message: str). success is True whenever the
+        registry entry was resolved and removed; the message says whether
+        the on-disk file was actually found and deleted, or was already
+        missing, so callers never report "deleted successfully" for data
+        that was never touched.
+        """
+        from model.company_registry import CompanyRegistry
+        company_registry = CompanyRegistry(self.db.users_db)
+        company = company_registry.get_company_by_name(company_name)
+
+        if not company:
+            return False, f"Company '{company_name}' not found in registry."
+
+        db_filename = company.get('db_filename')
+        file_existed = bool(db_filename) and os.path.exists(db_filename)
+
+        if file_existed:
+            os.remove(db_filename)
+            logger.info(f"Deleted database file: {db_filename}")
+        else:
+            logger.warning(
+                f"Database file not found for '{company_name}' "
+                f"(registry db_filename={db_filename!r})"
+            )
+
+        company_registry.delete_company(company['id'])
+        logger.info(f"Removed company '{company_name}' from registry")
+
+        if file_existed:
+            return True, f"Company '{company_name}' deleted successfully!"
+        return True, (
+            f"Company '{company_name}' was removed from the list, but its "
+            f"database file was already missing on disk - no data was deleted."
+        )
+
     def delete_company_by_name(self, company_name):
         """Delete company by name - removes both database file and registry entry"""
 
@@ -3065,40 +3109,11 @@ class CompanyManagementMixin:
                                "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
                                "This action cannot be undone!"):
             try:
-                # Get company database file
-                company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
-
-                # Remove from registry first
-                try:
-                    from model.company_registry import CompanyRegistry
-                    company_registry = CompanyRegistry(self.db.users_db)
-                    companies = company_registry.get_all_companies()
-
-                    # Find the company in registry
-                    company_id = None
-                    for company in companies:
-                        if company['name'] == company_name:
-                            company_id = company['id']
-                            break
-
-                    if company_id:
-                        company_registry.delete_company(company_id)
-                        logger.info(f"Removed company '{company_name}' from registry")
-                    else:
-                        logger.info(f"Company '{company_name}' not found in registry")
-
-                except Exception as e:
-                    logger.error(f"Error removing from registry: {e}")
-                    # Continue with file deletion even if registry removal fails
-
-                # Delete the database file
-                if os.path.exists(company_db_filename):
-                    os.remove(company_db_filename)
-                    logger.info(f"Deleted database file: {company_db_filename}")
+                success, message = self._delete_company_completely(company_name)
+                if success:
+                    messagebox.showinfo("Success", message)
                 else:
-                    logger.info(f"Database file not found: {company_db_filename}")
-
-                messagebox.showinfo("Success", f"Company '{company_name}' deleted successfully!")
+                    messagebox.showerror("Error", message)
                 self.load_companies()
                 self.update_sidebar_stats()
 
@@ -3527,17 +3542,13 @@ class CompanyManagementMixin:
                                "• All transactions\n• All accounts\n• All invoices\n• All reports\n\n" +
                                "This action cannot be undone!"):
             try:
-                # Get company database file
-                company_db_filename = f"{company_name.lower().replace(' ', '_')}.db"
-
-                # Delete the database file
-                if os.path.exists(company_db_filename):
-                    os.remove(company_db_filename)
-                    messagebox.showinfo("Success", f"Company '{company_name}' deleted successfully!")
-                    self.load_companies()
-                    self.update_sidebar_stats()
+                success, message = self._delete_company_completely(company_name)
+                if success:
+                    messagebox.showinfo("Success", message)
                 else:
-                    messagebox.showwarning("Warning", f"Company database file not found: {company_db_filename}")
+                    messagebox.showwarning("Warning", message)
+                self.load_companies()
+                self.update_sidebar_stats()
 
             except Exception as e:
                 logger.exception("Failed to delete company")
