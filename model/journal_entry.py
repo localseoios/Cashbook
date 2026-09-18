@@ -158,7 +158,7 @@ class JournalEntry(BaseModel):
             # Fallback to timestamp-based number
             return f"JE{datetime.now().strftime('%Y%m%d%H%M%S')}"
 
-    def create_journal_entry(self, date, description, lines, reference="", tags="", created_by=""):
+    def create_journal_entry(self, date, description, lines, reference="", tags="", created_by="", status=None):
         """
         Create a new journal entry with multiple lines
 
@@ -170,6 +170,9 @@ class JournalEntry(BaseModel):
             reference (str): Optional reference number
             tags (str): Optional tags for categorization
             created_by (str): User who created the entry
+            status (str): Entry status (STATUS_DRAFT or STATUS_POSTED). Defaults
+                to STATUS_POSTED so existing callers that never passed a status
+                keep their current behavior unchanged.
 
         Returns:
             int: Journal entry ID if successful, None otherwise
@@ -184,6 +187,9 @@ class JournalEntry(BaseModel):
         if abs(total_debits - total_credits) > 0.01:  # Allow for small rounding differences
             raise ValueError(f"Debits ({total_debits:.2f}) must equal credits ({total_credits:.2f})")
 
+        if status is None:
+            status = self.STATUS_POSTED
+
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Generate entry number
@@ -193,10 +199,10 @@ class JournalEntry(BaseModel):
                 cursor.execute('''
                     INSERT INTO journal_entries
                     (entry_number, date, description, reference, total_debits, total_credits,
-                     is_balanced, created_by, tags, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     is_balanced, created_by, tags, status, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (entry_number, date, description, reference, total_debits, total_credits,
-                      True, created_by, tags, datetime.now(), datetime.now()))
+                      True, created_by, tags, status, datetime.now(), datetime.now()))
 
                 journal_entry_id = cursor.lastrowid
 
@@ -642,9 +648,6 @@ class JournalEntry(BaseModel):
                 'category_id': line.get('category_id')
             })
 
-        # Create the duplicate. create_journal_entry() has no status
-        # parameter (new entries default to 'posted' in the DB schema), so
-        # set the draft status afterward via update_journal_entry() instead.
         new_entry_id = self.create_journal_entry(
             date=new_date,
             description=f"Copy of: {original['description']}",
@@ -652,10 +655,8 @@ class JournalEntry(BaseModel):
             reference=original.get('reference', ''),
             tags=original.get('tags', ''),
             created_by=original.get('created_by', ''),
+            status=self.STATUS_DRAFT if as_draft else self.STATUS_POSTED,
         )
-
-        if as_draft:
-            self.update_journal_entry(new_entry_id, status=self.STATUS_DRAFT)
 
         return new_entry_id
 
