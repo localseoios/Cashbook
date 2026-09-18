@@ -3253,6 +3253,28 @@ class CompanyManagementMixin:
 
             messagebox.showerror("Import Error", "Could not import data. Please check the file and try again.")
 
+    @staticmethod
+    def _find_archive_candidates(company_registry, cutoff_date):
+        """Return registered companies whose db file exists and is older
+        than cutoff_date. Sources candidates from the registry's own
+        db_filename + real file mtime, not a filename guess - company
+        files are named "<slug>.db" with no 'company_' substring in the
+        real naming convention (main.py / dialogs.py), so the old
+        os.walk + "'company_' in file" check matched nothing, ever.
+        """
+        candidates = []
+        for company in company_registry.get_all_companies():
+            db_filename = company.get('db_filename')
+            if not db_filename or not os.path.exists(db_filename):
+                continue
+            try:
+                mod_time = datetime.fromtimestamp(os.path.getmtime(db_filename))
+                if mod_time < cutoff_date:
+                    candidates.append(company)
+            except OSError:
+                pass
+        return candidates
+
     def archive_companies(self):
         """Archive old companies"""
         try:
@@ -3320,19 +3342,9 @@ class CompanyManagementMixin:
             # Get cutoff date
             cutoff_date = datetime.now() - timedelta(days=days_old)
 
-            # Find companies to archive
-            companies_to_archive = []
-            for root, dirs, files in os.walk("."):
-                for file in files:
-                    if file.endswith('.db') and 'company_' in file:
-                        file_path = os.path.join(root, file)
-                        try:
-                            # Check last modified time
-                            mod_time = datetime.fromtimestamp(os.path.getmtime(file_path))
-                            if mod_time < cutoff_date:
-                                companies_to_archive.append(file_path)
-                        except Exception:
-                            pass
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            companies_to_archive = self._find_archive_candidates(company_registry, cutoff_date)
 
             if not companies_to_archive:
                 messagebox.showinfo("Archive Complete", f"No companies found older than {days_old} days.")
@@ -3344,13 +3356,18 @@ class CompanyManagementMixin:
                                        f"These will be moved to '{archive_dir}' folder. Continue?"):
                 return
 
-            # Archive companies
+            # Archive companies. The registry's db_filename is updated to
+            # the new location (not deleted) so the entry stays consistent
+            # with an on-disk file, instead of becoming an orphaned
+            # registry row pointing at a path that no longer exists.
             archived_count = 0
-            for company_file in companies_to_archive:
+            for company in companies_to_archive:
+                company_file = company['db_filename']
                 try:
                     filename = os.path.basename(company_file)
                     archive_path = os.path.join(archive_dir, filename)
                     shutil.move(company_file, archive_path)
+                    company_registry.update_company(company['id'], db_filename=archive_path)
                     archived_count += 1
                 except Exception as e:
                     logger.error(f"Failed to archive {company_file}: {e}")

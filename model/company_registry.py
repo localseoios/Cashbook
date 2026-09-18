@@ -61,7 +61,8 @@ class CompanyRegistry(BaseModel):
             raise
 
     def update_company(self, company_id, name=None, address=None, phone=None, email=None,
-                      trd_no=None, description=None, category_id=None, currency_code=None):
+                      trd_no=None, description=None, category_id=None, currency_code=None,
+                      db_filename=None):
         """Update an existing company"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
@@ -74,6 +75,9 @@ class CompanyRegistry(BaseModel):
                 if name is not None:
                     updates.append("name = ?")
                     params.append(name)
+                if db_filename is not None:
+                    updates.append("db_filename = ?")
+                    params.append(db_filename)
                 if address is not None:
                     updates.append("address = ?")
                     params.append(address)
