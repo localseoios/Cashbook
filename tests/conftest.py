@@ -6,6 +6,7 @@ continue to work unchanged — these fixtures are for new pytest-style tests
 and can be gradually adopted.
 """
 
+import locale
 import os
 import sys
 import tempfile
@@ -14,6 +15,24 @@ import pytest
 
 # Ensure project root is importable
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+# ttkbootstrap.dialogs.dialogs calls locale.setlocale(LC_TIME, "") at import
+# time to read the environment's default locale; on a system without that
+# locale installed (common in minimal CI/sandbox images) this raises
+# locale.Error and breaks collection for every test that imports any
+# view.* module touching ttkbootstrap - unrelated to the code under test.
+# Fall back to the always-available 'C' locale instead of crashing.
+_original_setlocale = locale.setlocale
+
+
+def _setlocale_with_fallback(category, loc=None):
+    try:
+        return _original_setlocale(category, loc)
+    except locale.Error:
+        return _original_setlocale(category, 'C')
+
+
+locale.setlocale = _setlocale_with_fallback
 
 from model.database import Database
 from security.security_context import SecurityContext
