@@ -112,3 +112,67 @@ class TestRuleApplication:
 
         result = engine.apply_all_rules()
         assert result["updated"] >= 1
+
+
+class TestCrossTypeGuard:
+    """A rule matching an income transaction's description must never assign
+    an Expense-type category (and vice versa for expense/Revenue) — this is
+    the fix for a client-reported bug where all income transactions got
+    coded to an expense category via an overly-broad description rule."""
+
+    def test_income_transaction_not_coded_to_expense_category(self, company_db):
+        cat = Category(company_db)
+        expense_cat_id = cat.create_category("Office Expenses", "Expense")
+
+        engine = RulesEngine(company_db)
+        # A broad rule intended for expense payments, matching a generic word
+        engine.add_rule("Payment catch-all", "Payment", expense_cat_id, priority=10)
+
+        result = engine.apply_rules("income", description="Payment received from tenant")
+        assert result is None
+
+    def test_expense_transaction_not_coded_to_revenue_category(self, company_db):
+        cat = Category(company_db)
+        income_cat_id = cat.create_category("Rental Income", "Revenue")
+
+        engine = RulesEngine(company_db)
+        engine.add_rule("Payment catch-all", "Payment", income_cat_id, priority=10)
+
+        result = engine.apply_rules("expense", description="Payment to office supplier")
+        assert result is None
+
+    def test_matching_type_still_works(self, company_db):
+        cat = Category(company_db)
+        expense_cat_id = cat.create_category("Office Expenses", "Expense")
+
+        engine = RulesEngine(company_db)
+        engine.add_rule("Payment catch-all", "Payment", expense_cat_id, priority=10)
+
+        result = engine.apply_rules("expense", description="Payment to office supplier")
+        assert result == expense_cat_id
+
+    def test_balance_sheet_category_unrestricted_for_either_type(self, company_db):
+        cat = Category(company_db)
+        loan_cat_id = cat.create_category("Loan Account", "Current Liability")
+
+        engine = RulesEngine(company_db)
+        engine.add_rule("Loan rule", "Loan", loan_cat_id, priority=10)
+
+        # Loan proceeds received (income) and a loan repayment (expense) can
+        # both legitimately be coded to a balance-sheet category.
+        assert engine.apply_rules("income", description="Loan proceeds") == loan_cat_id
+        assert engine.apply_rules("expense", description="Loan repayment") == loan_cat_id
+
+    def test_lower_priority_rule_used_when_higher_priority_blocked(self, company_db):
+        cat = Category(company_db)
+        expense_cat_id = cat.create_category("Office Expenses", "Expense")
+        income_cat_id = cat.create_category("Other Income", "Revenue")
+
+        engine = RulesEngine(company_db)
+        engine.add_rule("Broad expense rule", "Payment", expense_cat_id, priority=10)
+        engine.add_rule("Fallback income rule", "Payment", income_cat_id, priority=1)
+
+        # The higher-priority rule matches by description but is blocked by
+        # the type guard, so the lower-priority rule should be used instead.
+        result = engine.apply_rules("income", description="Payment received")
+        assert result == income_cat_id
