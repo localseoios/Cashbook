@@ -3558,16 +3558,12 @@ class ReportsMainFrame(ttk.Frame):
         elements.append(table)
         elements.append(Spacer(1, 10))
 
-        # Footer
-        printed = SettingsManager().format_date(datetime.now())
-        footer_style = ParagraphStyle(
-            'Footer', parent=styles['Normal'], fontSize=8, textColor=colors.grey
-        )
-        elements.append(Paragraph(
-            f"Page 1 of 1 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
-            f"Printed: {printed}",
-            footer_style
-        ))
+        # No inline page-count footer here: NumberedCanvas (see
+        # _create_numbered_canvas, applied to every PDF report by the
+        # shared build() call) already draws an accurate "page/total" and
+        # print-date footer on every physical page. A hardcoded "Page 1 of
+        # 1" Paragraph duplicated that and was wrong on any multi-page
+        # audit trail.
 
         return elements
 
