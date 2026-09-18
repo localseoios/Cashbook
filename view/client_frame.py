@@ -501,8 +501,8 @@ class ClientFrame(ttk.Frame):
                 # Income vs Expenses this month
                 cursor.execute("""
                     SELECT
-                        SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) as income,
-                        SUM(CASE WHEN type = 'Expense' THEN amount ELSE 0 END) as expenses
+                        SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
+                        SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expenses
                     FROM transactions
                     WHERE date >= date('now', 'start of month')
                 """)
