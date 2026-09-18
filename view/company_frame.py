@@ -4501,10 +4501,19 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # In a real implementation, this would check spelling in the description field
 
     def sort_transactions(self):
-        """Sort transactions alphabetically by description"""
-        # Reload transactions with different sort order
-        self.load_transactions()
-        self.status_var.set("Transactions sorted by date")
+        """Sort transactions alphabetically by description (A-Z), bound to
+        the "Sort A - Z" context menu command.
+
+        Previously just reloaded the default date sort and claimed
+        "sorted by date" - a no-op relative to the normal view that did
+        not match what the menu label promised.
+        """
+        # Force ascending regardless of any prior column-header sort
+        # state: bypass sort_column()'s same-column toggle by clearing
+        # sort_column_name first, so this menu item always sorts A-Z, not
+        # whatever direction the description column last happened to be in.
+        self.sort_column_name = None
+        self.sort_column("description")
 
     def find_transaction(self):
         """Find a transaction by search criteria"""
