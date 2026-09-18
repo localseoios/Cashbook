@@ -469,7 +469,8 @@ class JournalEntryFrame(ttk.Frame):
             line_frame,
             textvariable=account_var,
             values=self.account_display_list,
-            width=25
+            width=25,
+            state="readonly"
         )
         account_combo.pack(side="left", padx=2)
 
