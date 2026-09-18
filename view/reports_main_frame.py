@@ -2739,8 +2739,8 @@ class ReportsMainFrame(ttk.Frame):
 
             # Total rows - bold
             ('FONTNAME', (0, len(income_items) + 2), (-1, len(income_items) + 2), 'Helvetica-Bold'),
-            ('FONTNAME', (0, len(income_items) + len(expense_items) + 6),
-             (-1, len(income_items) + len(expense_items) + 6), 'Helvetica-Bold'),
+            ('FONTNAME', (0, len(income_items) + len(expense_items) + 5),
+             (-1, len(income_items) + len(expense_items) + 5), 'Helvetica-Bold'),
 
             # Grand Total row
             ('FONTNAME', (0, -3), (-1, -3), 'Helvetica-Bold'),
