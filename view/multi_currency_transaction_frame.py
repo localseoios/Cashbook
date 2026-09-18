@@ -331,6 +331,10 @@ class MultiCurrencyTransactionFrame(ttk.Frame):
                 messagebox.showerror("Error", "Please enter a valid amount")
                 return
 
+            if self.exchange_rate_var.get() <= 0:
+                messagebox.showerror("Error", "Please enter a valid exchange rate")
+                return
+
             # Get account ID
             selected_account = self.account_var.get()
             account_name = selected_account.split(" (")[0]
