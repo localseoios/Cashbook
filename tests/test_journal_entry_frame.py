@@ -40,6 +40,13 @@ def _make_bare_frame(tk_root):
     frame.category_names = ["None"]
     frame.lines_container = ttk.Frame(tk_root)
     frame.canvas = tk.Canvas(tk_root)
+    # update_totals() (wired via trace_add on debit/credit vars) needs these.
+    frame.currency_symbol = "$"
+    frame.debit_total_var = tk.StringVar()
+    frame.credit_total_var = tk.StringVar()
+    frame.difference_var = tk.StringVar()
+    frame.status_var = tk.StringVar()
+    frame.balance_indicator = ttk.Label(tk_root)
     return frame
 
 
@@ -53,3 +60,34 @@ class TestJournalEntryAccountFieldIsReadonly:
         combo = _find_account_combo(frame.entry_lines[0]["frame"])
         assert combo is not None, "Expected an account Combobox on the line"
         assert str(combo.cget("state")) == "readonly"
+
+
+@pytest.mark.ui
+class TestDebitCreditMutualExclusion:
+    """Regression for #410: _handle_debit_credit_exclusion was a no-op
+    despite being wired via trace_add on both debit and credit vars to
+    enforce "only debit or credit, not both" - entering a value in one
+    field never cleared the other, so users only found out they'd
+    entered both at save time via the validation error."""
+
+    def test_entering_debit_clears_existing_credit(self, tk_root):
+        frame = _make_bare_frame(tk_root)
+        frame.add_journal_line()
+        line = frame.entry_lines[0]
+
+        line["credit_var"].set("50.00")
+        line["debit_var"].set("100.00")
+
+        assert line["debit_var"].get() == "100.00"
+        assert line["credit_var"].get() == ""
+
+    def test_entering_credit_clears_existing_debit(self, tk_root):
+        frame = _make_bare_frame(tk_root)
+        frame.add_journal_line()
+        line = frame.entry_lines[0]
+
+        line["debit_var"].set("100.00")
+        line["credit_var"].set("50.00")
+
+        assert line["credit_var"].get() == "50.00"
+        assert line["debit_var"].get() == ""

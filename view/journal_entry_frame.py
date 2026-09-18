@@ -592,9 +592,20 @@ class JournalEntryFrame(ttk.Frame):
                     break
 
     def _handle_debit_credit_exclusion(self, debit_var, credit_var, changed):
-        """Ensure only debit or credit is entered, not both"""
-        # This is handled by validation - just a soft guide
-        pass
+        """Ensure only debit or credit is entered, not both - clear the
+        other field as soon as the user starts typing in this one.
+
+        Each var's own trace re-enters this method when .set("") clears
+        it below, but that re-entrant call's own condition is then false
+        (the field it's checking is now empty), so this always settles
+        after one bounce - no explicit re-entrancy guard needed.
+        """
+        if changed == 'debit':
+            if debit_var.get().strip() and credit_var.get().strip():
+                credit_var.set("")
+        else:
+            if credit_var.get().strip() and debit_var.get().strip():
+                debit_var.set("")
 
     def delete_journal_line(self, line_id):
         """Delete a journal line"""
