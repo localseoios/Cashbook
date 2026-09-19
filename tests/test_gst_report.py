@@ -5,9 +5,12 @@ the fix that qualified column references with the `v.` alias to prevent
 ambiguous column errors in JOIN queries.
 """
 
+import csv
+
 import pytest
 
 from model.gst_report import GSTReturnReport
+from model.report_framework import Report
 from utils.db_utils import get_db_connection, ensure_gst_view
 
 
@@ -228,3 +231,62 @@ class TestGSTReturnReport:
                      if d["zero_rated"] > 0]
         assert len(zero_rows) == 1
         assert abs(zero_rows[0]["zero_rated"] - 200.0) < 0.01
+
+
+@pytest.mark.unit
+class TestReportFrameworkDeadCodeCleanup:
+    """Issues #427/#468: model/report_framework.py's Report base class is
+    NOT fully dead code, despite both issues recommending deletion of the
+    whole file - GSTReturnReport(Report) is the live, default-loaded
+    report in view/reports_main_frame.py (loaded first, via
+    create_report('gst_return', ...) from the reports registry), and
+    genuinely uses Report.set_parameter/generate/get_cache_key/
+    save_to_cache/load_from_cache, plus export_to_csv/export_to_excel
+    (called polymorphically by the report screen's export dispatch on
+    whatever report is active). Only get_parameter, get_parameters,
+    generate_with_logging, get_results, clear_cache, export_to_pdf, and
+    the entirely-unused TransactionReport/FinancialReport/ReportManager
+    were actually dead and have been removed."""
+
+    def test_export_to_csv_method_itself_still_works_for_list_results(self, tmp_path):
+        """Report.export_to_csv is inherited by GSTReturnReport and called
+        polymorphically by the reports screen's export dispatch, so this
+        cleanup must not break it. Uses a synthetic list-shaped results
+        value to prove the surviving method still works correctly for the
+        input shape it's designed for.
+
+        Separately discovered (filed as #492, not fixed here - out of
+        scope for this dead-code cleanup): GSTReturnReport.generate()
+        always sets self.results to a DICT, which this method's
+        `isinstance(self.results, list)` check rejects - so real GST
+        Return CSV/Excel export always silently fails today, regardless
+        of this cleanup."""
+        report = GSTReturnReport.__new__(GSTReturnReport)
+        report.results = [{"category": "Sales", "amount": 1150.0}]
+
+        out = tmp_path / "gst.csv"
+        assert report.export_to_csv(str(out))
+        with open(out, newline='', encoding='utf-8') as f:
+            rows = list(csv.DictReader(f))
+        assert rows == [{"category": "Sales", "amount": "1150.0"}]
+
+    def test_dead_methods_and_classes_are_gone(self):
+        assert not hasattr(Report, 'get_parameter')
+        assert not hasattr(Report, 'get_parameters')
+        assert not hasattr(Report, 'generate_with_logging')
+        assert not hasattr(Report, 'get_results')
+        assert not hasattr(Report, 'clear_cache')
+        assert not hasattr(Report, 'export_to_pdf')
+
+        import model.report_framework as rf
+        assert not hasattr(rf, 'TransactionReport')
+        assert not hasattr(rf, 'FinancialReport')
+        assert not hasattr(rf, 'ReportManager')
+
+    def test_surviving_methods_remain(self):
+        """Sanity check the fix didn't over-delete: the methods
+        GSTReturnReport actually depends on must still be there."""
+        for name in ('set_parameter', 'generate', 'get_cache_key',
+                     'save_to_cache', 'load_from_cache',
+                     'export_to_csv', 'export_to_excel'):
+            assert hasattr(Report, name), f"{name} should not have been removed"

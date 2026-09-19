@@ -1,10 +1,7 @@
 import os
 import json
 import datetime
-import time
-from contextlib import contextmanager
 from abc import ABC, abstractmethod
-from utils.db_utils import get_db_connection
 from utils.performance_logger import logger
 
 
@@ -27,50 +24,11 @@ class Report(ABC):
         """Set a report parameter"""
         self.parameters[name] = value
     
-    def get_parameter(self, name, default=None):
-        """Get a report parameter"""
-        return self.parameters.get(name, default)
-    
-    def get_parameters(self):
-        """Get all report parameters"""
-        return self.parameters
-    
     @abstractmethod
     def generate(self):
         """Generate the report (must be implemented by subclasses)"""
         pass
 
-    def generate_with_logging(self):
-        """Generate report with performance logging (wrapper for generate)"""
-        start_time = time.time()
-
-        try:
-            logger.import_logger.info(f"Starting report generation: {self.report_name}")
-
-            # Call the actual generate method
-            results = self.generate()
-
-            duration = time.time() - start_time
-            logger.performance_logger.info(
-                f"Report '{self.report_name}' generated in {duration:.2f}s"
-            )
-
-            return results
-
-        except Exception as e:
-            duration = time.time() - start_time
-            logger.log_error(
-                e,
-                context=f"generate_report.{self.report_name}",
-                parameters=self.parameters,
-                duration=duration
-            )
-            raise
-
-    def get_results(self):
-        """Get the report results"""
-        return self.results
-    
     def get_cache_key(self):
         """Generate a cache key based on report name and parameters"""
         # Sort parameters to ensure consistent cache keys
@@ -123,20 +81,6 @@ class Report(ABC):
             logger.log_error(e, context="load_from_cache")
             return False
     
-    def clear_cache(self):
-        """Clear the report cache"""
-        cache_key = self.get_cache_key()
-        cache_file = os.path.join(self.cache_dir, f"{cache_key}.json")
-        
-        if os.path.exists(cache_file):
-            try:
-                os.remove(cache_file)
-                return True
-            except Exception as e:
-                logger.log_error(e, context="clear_cache")
-                return False
-        return True
-    
     def export_to_csv(self, file_path):
         """Export report results to CSV"""
         if not self.results:
@@ -178,159 +122,4 @@ class Report(ABC):
             return False
         except Exception as e:
             logger.log_error(e, context="export_to_excel")
-            return False
-    
-    def export_to_pdf(self, file_path):
-        """Export report results to PDF"""
-        if not self.results:
-            return False
-        
-        try:
-            from reportlab.lib import colors
-            from reportlab.lib.pagesizes import letter
-            from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-            from reportlab.lib.styles import getSampleStyleSheet
-            
-            # Create PDF document
-            doc = SimpleDocTemplate(file_path, pagesize=letter)
-            elements = []
-            
-            # Add title
-            styles = getSampleStyleSheet()
-            elements.append(Paragraph(self.report_name, styles['Title']))
-            
-            # Add description
-            if self.description:
-                elements.append(Paragraph(self.description, styles['Normal']))
-            
-            # Add parameters
-            if self.parameters:
-                param_text = "Parameters: " + ", ".join([f"{k}={v}" for k, v in self.parameters.items()])
-                elements.append(Paragraph(param_text, styles['Normal']))
-            
-            elements.append(Spacer(1, 12))
-            
-            # Add results table
-            if isinstance(self.results, list) and len(self.results) > 0:
-                if isinstance(self.results[0], dict):
-                    # Get headers
-                    headers = list(self.results[0].keys())
-                    
-                    # Create data for table
-                    data = [headers]
-                    for row in self.results:
-                        data.append([str(row.get(h, "")) for h in headers])
-                    
-                    # Create table
-                    table = Table(data)
-                    
-                    # Add style
-                    style = TableStyle([
-                        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-                        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
-                        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                        ('FONTSIZE', (0, 0), (-1, 0), 12),
-                        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
-                        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
-                        ('TEXTCOLOR', (0, 1), (-1, -1), colors.black),
-                        ('ALIGN', (0, 1), (-1, -1), 'CENTER'),
-                        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
-                        ('FONTSIZE', (0, 1), (-1, -1), 10),
-                        ('GRID', (0, 0), (-1, -1), 1, colors.black)
-                    ])
-                    table.setStyle(style)
-                    
-                    # Add table to elements
-                    elements.append(table)
-            
-            # Build PDF
-            doc.build(elements)
-            return True
-            
-        except Exception as e:
-            logger.log_error(e, context="export_to_pdf")
-            return False
-
-
-class TransactionReport(Report):
-    """Base class for transaction reports"""
-
-    def __init__(self, db_path, report_name, description=""):
-        super().__init__(db_path, report_name, description)
-        self.transaction_manager = None
-
-    @contextmanager
-    def _get_connection(self):
-        """Get a database connection with proper settings"""
-        try:
-            with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-
-                logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
-
-                yield conn, cursor
-        except Exception as e:
-            logger.log_error(e, context=f"_get_connection.{self.report_name}", db_path=self.db_path)
-            raise
-
-
-class FinancialReport(Report):
-    """Base class for financial reports"""
-
-    def __init__(self, db_path, report_name, description=""):
-        super().__init__(db_path, report_name, description)
-
-    @contextmanager
-    def _get_connection(self):
-        """Get a database connection with proper settings"""
-        try:
-            with get_db_connection(self.db_path, timeout=30, row_factory=True) as (conn, cursor):
-
-                logger.db_logger.debug(f"Database connection established for report: {self.report_name}")
-
-                yield conn, cursor
-        except Exception as e:
-            logger.log_error(e, context=f"_get_connection.{self.report_name}", db_path=self.db_path)
-            raise
-
-
-class ReportManager:
-    """Manager for report generation and caching"""
-    
-    def __init__(self, db_path):
-        self.db_path = db_path
-        self.reports = {}
-        self.cache_dir = os.path.join(os.path.dirname(db_path), "reports", "cache")
-        
-        # Create cache directory if it doesn't exist
-        os.makedirs(self.cache_dir, exist_ok=True)
-    
-    def register_report(self, report_class, report_id=None):
-        """Register a report class"""
-        if report_id is None:
-            report_id = report_class.__name__
-        
-        self.reports[report_id] = report_class
-    
-    def get_report(self, report_id, **kwargs):
-        """Get a report instance"""
-        if report_id not in self.reports:
-            raise ValueError(f"Report '{report_id}' not registered")
-        
-        report_class = self.reports[report_id]
-        return report_class(self.db_path, **kwargs)
-    
-    def get_available_reports(self):
-        """Get a list of available reports"""
-        return list(self.reports.keys())
-    
-    def clear_all_cache(self):
-        """Clear all report caches"""
-        try:
-            for file in os.listdir(self.cache_dir):
-                if file.endswith(".json"):
-                    os.remove(os.path.join(self.cache_dir, file))
-            return True
-        except Exception as e:
-            logger.log_error(e, context="clear_all_cache")
             return False
