@@ -566,16 +566,6 @@ class OverviewMixin:
 
     # ── Health check methods ────────────────────────────────────
 
-    def create_metric_card(self, parent, title, value, subtitle, style, row, col):
-        """Create a metric display card (legacy — kept for compatibility)."""
-        card = ttk.Labelframe(parent, text=title, padding=15, bootstyle=style)
-        card.grid(row=row, column=col, padx=8, pady=5, sticky="nsew")
-        value_label = ttk.Label(card, text=value, font=("TkDefaultFont", 18, "bold"))
-        value_label.pack()
-        subtitle_label = ttk.Label(card, text=subtitle, font=("TkDefaultFont", 9),
-                                   bootstyle="secondary")
-        subtitle_label.pack(pady=(3, 0))
-
     def _compute_system_status(self):
         """Compute actual system status."""
         db_health = self.check_database_health()
