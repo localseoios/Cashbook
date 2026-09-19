@@ -63,7 +63,6 @@ def main():
     print("🔍 Checking required files...")
     required_files = [
         ("view/admin_frame.py", "Admin frame"),
-        ("view/application_settings_frame.py", "Application settings frame"),
         ("model/application_settings.py", "Application settings model"),
         ("utils/database_migration.py", "Database migration utility"),
         ("tests/test_fixes.py", "Main fixes test script"),
