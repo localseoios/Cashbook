@@ -29,9 +29,6 @@ class SimilarityDetectionEngine:
         self.db_path = db_path
         self.similarity_threshold = DEFAULT_SIMILARITY_THRESHOLD
         self.exact_match_score = 1.0
-        self.partial_match_score = 0.9  # Higher score for partial matches
-        self.pattern_match_score = 0.8  # Higher score for pattern matches
-        self.min_partial_length = 4  # Minimum length for partial matches
 
     def find_similar_transactions(self, target_transaction: Dict, limit: int = 10) -> List[Dict]:
         """
@@ -289,123 +286,6 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
     - Caching of common patterns
     """
 
-    def __init__(self, db_path):
-        super().__init__(db_path)
-        self.description_cache = {}  # Cache cleaned descriptions
-
-    @log_performance("similarity_engine")
-    def find_similar_transactions_optimized(self, target_transaction: Dict,
-                                           limit: int = 10,
-                                           max_candidates: int = 500) -> List[Dict]:
-        """
-        OPTIMIZED: Find similar transactions with pagination and filtering
-
-        Args:
-            target_transaction: Transaction to find similarities for
-            limit: Maximum number of similar transactions to return
-            max_candidates: Maximum transactions to load from DB (pagination)
-
-        Returns:
-            List of similar transactions with similarity scores
-        """
-        try:
-            start_time = time.time()
-
-            target_id = target_transaction.get('id')
-            target_desc = str(target_transaction.get('description', '')).strip()
-            target_amount = float(target_transaction.get('amount', 0))
-
-            # Only load categorized transactions (learning examples)
-            # and limit to recent transactions for better relevance
-            query = """
-                SELECT t.*, c.name as category_name
-                FROM transactions t
-                LEFT JOIN categories c ON t.category_id = c.id
-                WHERE t.category_id IS NOT NULL
-            """
-            params = []
-
-            if target_id:
-                query += " AND t.id != ?"
-                params.append(target_id)
-
-            query += " ORDER BY t.date DESC LIMIT ?"
-            params.append(max_candidates)
-
-            perf_logger.db_logger.debug(
-                f"Loading candidates: limit {max_candidates}"
-            )
-
-            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
-                cursor.execute(query, params)
-                candidates = [dict(row) for row in cursor.fetchall()]
-
-            perf_logger.performance_logger.info(
-                f"Loaded {len(candidates)} candidate transactions in "
-                f"{time.time() - start_time:.2f}s"
-            )
-
-            # OPTIMIZATION 3: Calculate similarities with caching
-            calc_start = time.time()
-            similar_transactions = []
-            target_desc_clean = self._get_cached_clean_text(target_desc)
-
-            for candidate in candidates:
-                cand_desc = str(candidate.get('description', '')).strip()
-                cand_desc_clean = self._get_cached_clean_text(cand_desc)
-
-                # Quick rejection: if cleaned descriptions differ too much in length
-                if abs(len(target_desc_clean) - len(cand_desc_clean)) > 50:
-                    continue
-
-                similarity_score = self._calculate_similarity(
-                    target_desc, "", target_amount,
-                    cand_desc,
-                    "",
-                    float(candidate.get('amount', 0))
-                )
-
-                if similarity_score >= self.similarity_threshold:
-                    candidate['similarity_score'] = similarity_score
-                    similar_transactions.append(candidate)
-
-            perf_logger.performance_logger.info(
-                f"Calculated {len(candidates)} similarities in "
-                f"{time.time() - calc_start:.2f}s | "
-                f"Found {len(similar_transactions)} matches"
-            )
-
-            # Sort and limit
-            similar_transactions.sort(key=lambda x: x['similarity_score'], reverse=True)
-            result = similar_transactions[:limit]
-
-            total_time = time.time() - start_time
-            perf_logger.performance_logger.info(
-                f"find_similar_transactions_optimized completed in {total_time:.2f}s"
-            )
-
-            return result
-
-        except Exception as e:
-            perf_logger.log_error(e, context="find_similar_transactions_optimized")
-            raise DatabaseError(f"Error finding similar transactions: {str(e)}")
-
-    def _get_cached_clean_text(self, text: str) -> str:
-        """Get cleaned text from cache or compute and cache it (LRU eviction)"""
-        if text in self.description_cache:
-            # Move to end (most recently used)
-            self.description_cache[text] = self.description_cache.pop(text)
-            return self.description_cache[text]
-
-        cleaned = self._clean_text(text)
-        self.description_cache[text] = cleaned
-
-        # LRU eviction: remove oldest entries when cache exceeds limit
-        while len(self.description_cache) > 1000:
-            self.description_cache.pop(next(iter(self.description_cache)))
-
-        return cleaned
-
     @log_performance("similarity_engine")
     def group_similar_transactions_optimized(self, transactions: List[Dict],
                                             max_group_size: int = 50,
@@ -436,7 +316,7 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
             desc_groups[desc_clean].append((i, transaction))
 
         # Process exact-match groups first
-        for desc_key, members in desc_groups.items():
+        for members in desc_groups.values():
             if len(members) >= 2:
                 group_key = f"group_{len(groups)}"
                 group = []
@@ -517,104 +397,3 @@ class OptimizedSimilarityEngine(SimilarityDetectionEngine):
         )
 
         return dict(groups)
-
-    @log_performance("similarity_engine")
-    def batch_find_categories_optimized(self, uncategorized_transactions: List[Dict],
-                                       batch_size: int = 50,
-                                       progress_callback=None) -> Dict[int, Dict]:
-        """
-        OPTIMIZED: Find categories for batch of transactions efficiently
-
-        Args:
-            uncategorized_transactions: Transactions needing categories
-            batch_size: Process this many at a time
-            progress_callback: Progress updates
-
-        Returns:
-            Dict mapping transaction index to {category, confidence}
-        """
-        start_time = time.time()
-        results = {}
-
-        perf_logger.import_logger.info(
-            f"Finding categories for {len(uncategorized_transactions)} transactions "
-            f"in batches of {batch_size}"
-        )
-
-        # Load categorized examples once
-        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
-            cursor.execute("""
-                SELECT t.*, c.name as category_name, c.id as category_id
-                FROM transactions t
-                JOIN categories c ON t.category_id = c.id
-                WHERE t.category_id IS NOT NULL
-                ORDER BY t.date DESC
-                LIMIT 1000
-            """)
-
-            categorized_examples = [dict(row) for row in cursor.fetchall()]
-
-        perf_logger.performance_logger.info(
-            f"Loaded {len(categorized_examples)} categorized examples"
-        )
-
-        # Process in batches
-        for batch_start in range(0, len(uncategorized_transactions), batch_size):
-            batch_end = min(batch_start + batch_size, len(uncategorized_transactions))
-            batch = uncategorized_transactions[batch_start:batch_end]
-
-            perf_logger.import_logger.info(
-                f"Processing batch {batch_start//batch_size + 1}: "
-                f"transactions {batch_start}-{batch_end}"
-            )
-
-            for idx, transaction in enumerate(batch):
-                global_idx = batch_start + idx
-
-                # Find best matching category
-                best_category = None
-                best_confidence = 0.0
-
-                trans_desc = str(transaction.get('description', '')).strip()
-                trans_amount = float(transaction.get('amount', 0))
-
-                # Find similar categorized transactions
-                for example in categorized_examples:
-                    similarity = self._calculate_similarity(
-                        trans_desc, "", trans_amount,
-                        str(example.get('description', '')).strip(),
-                        "",
-                        float(example.get('amount', 0))
-                    )
-
-                    if similarity > best_confidence:
-                        best_confidence = similarity
-                        best_category = {
-                            'category_id': example.get('category_id'),
-                            'category_name': example.get('category_name'),
-                            'confidence': similarity
-                        }
-
-                if best_category and best_confidence >= self.similarity_threshold:
-                    results[global_idx] = best_category
-
-                # Progress callback
-                if progress_callback and (idx + 1) % 10 == 0:
-                    progress_callback(batch_end, len(uncategorized_transactions))
-
-        duration = time.time() - start_time
-        perf_logger.log_import_stage(
-            "batch_categorization",
-            "completed",
-            uncategorized=len(uncategorized_transactions),
-            found_categories=len(results),
-            duration=f"{duration:.2f}s",
-            throughput=f"{len(uncategorized_transactions)/duration:.1f} trans/sec"
-        )
-
-        return results
-
-
-def get_optimized_engine(db_path):
-    """Factory function to get optimized engine instance"""
-    return OptimizedSimilarityEngine(db_path)
