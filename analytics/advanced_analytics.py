@@ -13,12 +13,9 @@ import numpy as np
 logger = logging.getLogger(__name__)
 import pandas as pd
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
 import sqlite3
-from sklearn.linear_model import LinearRegression
-from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import mean_absolute_error, mean_squared_error
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -39,16 +36,6 @@ class AnalyticsMetric:
     period: str
     timestamp: str
 
-@dataclass
-class PredictionResult:
-    """Prediction result data structure"""
-    metric: str
-    predicted_value: float
-    confidence_interval: Tuple[float, float]
-    accuracy_score: float
-    prediction_date: str
-    model_type: str
-
 class AdvancedAnalytics:
     """Advanced analytics engine for financial data"""
     
@@ -61,8 +48,6 @@ class AdvancedAnalytics:
         try:
             # Get current date ranges
             today = datetime.now().date()
-            this_month_start = today.replace(day=1)
-            last_month_start = (this_month_start - timedelta(days=1)).replace(day=1)
             # Use fiscal year start from admin settings
             try:
                 from model.application_settings import SettingsManager
@@ -339,240 +324,6 @@ class AdvancedAnalytics:
             'average_daily_transactions': float(avg_daily_transactions),
             'trend_direction': 'positive' if monthly_growth.mean() > 0 else 'negative'
         }
-
-    def predict_cash_flow(self, days_ahead: int = 30) -> Dict[str, Any]:
-        """Predict future cash flow using machine learning"""
-        try:
-            transactions = self.tm.get_all_transactions()
-            df = pd.DataFrame(transactions)
-
-            if df.empty or len(df) < 10:
-                return {'error': 'Insufficient data for prediction'}
-
-            # Prepare data
-            df['date'] = pd.to_datetime(df['date'])
-            df['amount'] = pd.to_numeric(df['amount'], errors='coerce')
-            df = df.dropna()
-
-            # Create daily aggregates
-            daily_data = df.groupby(df['date'].dt.date)['amount'].sum().reset_index()
-            daily_data['date_ordinal'] = pd.to_datetime(daily_data['date']).map(datetime.toordinal)
-
-            if len(daily_data) < 7:
-                return {'error': 'Need at least 7 days of data for prediction'}
-
-            # Prepare features
-            X = daily_data[['date_ordinal']].values
-            y = daily_data['amount'].values
-
-            # Train model
-            model = LinearRegression()
-            scaler = StandardScaler()
-            X_scaled = scaler.fit_transform(X)
-            model.fit(X_scaled, y)
-
-            # Generate predictions
-            last_date = daily_data['date'].max()
-            future_dates = [last_date + timedelta(days=i) for i in range(1, days_ahead + 1)]
-            future_ordinals = [[pd.to_datetime(date).toordinal()] for date in future_dates]
-            future_scaled = scaler.transform(future_ordinals)
-
-            predictions = model.predict(future_scaled)
-
-            # Calculate confidence intervals (simple approach)
-            residuals = y - model.predict(X_scaled)
-            std_error = np.std(residuals)
-            confidence_interval = 1.96 * std_error  # 95% confidence
-
-            # Calculate accuracy metrics
-            y_pred = model.predict(X_scaled)
-            mae = mean_absolute_error(y, y_pred)
-            rmse = np.sqrt(mean_squared_error(y, y_pred))
-
-            return {
-                'predictions': [
-                    {
-                        'date': date.isoformat(),
-                        'predicted_amount': float(pred),
-                        'confidence_lower': float(pred - confidence_interval),
-                        'confidence_upper': float(pred + confidence_interval)
-                    }
-                    for date, pred in zip(future_dates, predictions)
-                ],
-                'model_metrics': {
-                    'mean_absolute_error': float(mae),
-                    'root_mean_square_error': float(rmse),
-                    'r_squared': float(model.score(X_scaled, y))
-                },
-                'summary': {
-                    'total_predicted': float(np.sum(predictions)),
-                    'average_daily': float(np.mean(predictions)),
-                    'trend': 'positive' if np.mean(predictions) > 0 else 'negative'
-                }
-            }
-
-        except Exception as e:
-            return {'error': f'Prediction failed: {str(e)}'}
-
-    def analyze_spending_patterns(self) -> Dict[str, Any]:
-        """Analyze spending patterns and identify anomalies"""
-        try:
-            transactions = self.tm.get_all_transactions()
-            df = pd.DataFrame(transactions)
-
-            if df.empty:
-                return {'error': 'No transaction data available'}
-
-            df['date'] = pd.to_datetime(df['date'])
-            df['amount'] = pd.to_numeric(df['amount'], errors='coerce')
-            df = df.dropna()
-
-            # Analyze spending patterns
-            expenses = df[df['amount'] < 0].copy()
-            expenses['amount'] = expenses['amount'].abs()
-
-            # Day of week patterns
-            expenses['day_of_week'] = expenses['date'].dt.day_name()
-            dow_spending = expenses.groupby('day_of_week')['amount'].mean()
-
-            # Monthly patterns
-            expenses['month'] = expenses['date'].dt.month_name()
-            monthly_spending = expenses.groupby('month')['amount'].mean()
-
-            # Category patterns
-            category_patterns = expenses.groupby('category_id').agg({
-                'amount': ['mean', 'std', 'count']
-            }).round(2)
-
-            # Detect anomalies (transactions > 2 standard deviations from mean)
-            mean_amount = expenses['amount'].mean()
-            std_amount = expenses['amount'].std()
-            threshold = mean_amount + (2 * std_amount)
-
-            anomalies = expenses[expenses['amount'] > threshold]
-
-            return {
-                'day_of_week_patterns': {
-                    'labels': dow_spending.index.tolist(),
-                    'values': dow_spending.values.tolist()
-                },
-                'monthly_patterns': {
-                    'labels': monthly_spending.index.tolist(),
-                    'values': monthly_spending.values.tolist()
-                },
-                'category_insights': {
-                    cat: {
-                        'average_amount': float(row[('amount', 'mean')]),
-                        'volatility': float(row[('amount', 'std')]),
-                        'frequency': int(row[('amount', 'count')])
-                    }
-                    for cat, row in category_patterns.iterrows()
-                },
-                'anomalies': {
-                    'count': len(anomalies),
-                    'threshold': float(threshold),
-                    'transactions': [
-                        {
-                            'date': row['date'].isoformat(),
-                            'amount': float(row['amount']),
-                            'description': row.get('description', ''),
-                            'category': row.get('category_id', '')
-                        }
-                        for _, row in anomalies.head(10).iterrows()
-                    ]
-                },
-                'summary': {
-                    'average_expense': float(mean_amount),
-                    'expense_volatility': float(std_amount),
-                    'total_expenses': float(expenses['amount'].sum()),
-                    'transaction_count': len(expenses)
-                }
-            }
-
-        except Exception as e:
-            return {'error': f'Pattern analysis failed: {str(e)}'}
-
-    def generate_financial_forecast(self, months_ahead: int = 6) -> Dict[str, Any]:
-        """Generate comprehensive financial forecast"""
-        try:
-            # Get historical data
-            transactions = self.tm.get_all_transactions()
-            df = pd.DataFrame(transactions)
-
-            if df.empty:
-                return {'error': 'No transaction data available'}
-
-            df['date'] = pd.to_datetime(df['date'])
-            df['amount'] = pd.to_numeric(df['amount'], errors='coerce')
-            df = df.dropna()
-
-            # Monthly aggregates
-            monthly_data = df.groupby(df['date'].dt.to_period('M')).agg({
-                'amount': 'sum'
-            }).reset_index()
-
-            if len(monthly_data) < 3:
-                return {'error': 'Need at least 3 months of data for forecasting'}
-
-            # Separate income and expenses
-            monthly_income = df[df['amount'] > 0].groupby(df['date'].dt.to_period('M'))['amount'].sum()
-            monthly_expenses = df[df['amount'] < 0].groupby(df['date'].dt.to_period('M'))['amount'].sum().abs()
-
-            # Calculate trends
-            income_trend = np.polyfit(range(len(monthly_income)), monthly_income.values, 1)[0]
-            expense_trend = np.polyfit(range(len(monthly_expenses)), monthly_expenses.values, 1)[0]
-
-            # Generate forecasts
-            forecast_periods = []
-            forecast_income = []
-            forecast_expenses = []
-            forecast_net = []
-
-            last_period = monthly_data['date'].max()
-            last_income = monthly_income.iloc[-1] if len(monthly_income) > 0 else 0
-            last_expense = monthly_expenses.iloc[-1] if len(monthly_expenses) > 0 else 0
-
-            for i in range(1, months_ahead + 1):
-                future_period = last_period + i
-
-                # Simple linear projection with seasonal adjustment
-                projected_income = last_income + (income_trend * i)
-                projected_expense = last_expense + (expense_trend * i)
-                projected_net = projected_income - projected_expense
-
-                forecast_periods.append(str(future_period))
-                forecast_income.append(float(max(0, projected_income)))
-                forecast_expenses.append(float(max(0, projected_expense)))
-                forecast_net.append(float(projected_net))
-
-            # Calculate forecast confidence
-            income_volatility = monthly_income.std() if len(monthly_income) > 1 else 0
-            expense_volatility = monthly_expenses.std() if len(monthly_expenses) > 1 else 0
-
-            return {
-                'forecast': {
-                    'periods': forecast_periods,
-                    'income': forecast_income,
-                    'expenses': forecast_expenses,
-                    'net_income': forecast_net
-                },
-                'trends': {
-                    'income_trend': float(income_trend),
-                    'expense_trend': float(expense_trend),
-                    'income_volatility': float(income_volatility),
-                    'expense_volatility': float(expense_volatility)
-                },
-                'insights': {
-                    'projected_total_income': float(sum(forecast_income)),
-                    'projected_total_expenses': float(sum(forecast_expenses)),
-                    'projected_net_income': float(sum(forecast_net)),
-                    'average_monthly_net': float(np.mean(forecast_net)),
-                    'forecast_confidence': 'high' if income_volatility < last_income * 0.2 else 'medium' if income_volatility < last_income * 0.5 else 'low'
-                }
-            }
-
-        except Exception as e:
-            return {'error': f'Forecast generation failed: {str(e)}'}
 
     def get_performance_benchmarks(self) -> Dict[str, Any]:
         """Calculate performance benchmarks and KPIs"""
