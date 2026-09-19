@@ -98,3 +98,57 @@ class TestDetailedReportPdfCategorySubtotalRounding:
         # Correct: sum of each row's own gross_amount (20.02), not
         # cat_total + cat_gst (20.00 - the pre-fix, drifted value).
         assert subtotal_row[4] == "20.02"
+
+
+@pytest.mark.unit
+class TestDetailedReportPdfNetMovementLabel:
+    """Issue #454: the PDF summary showed the raw signed net_movement
+    value labeled "Net Movement", while the screen formatter labels it
+    "Net Profit"/"Net Loss" and displays abs(net_movement) - a negative
+    PDF figure with no profit/loss label read ambiguously next to the
+    labeled, absolute-value screen figure."""
+
+    def test_negative_net_movement_shows_net_loss_label_and_abs_value(self, company_db):
+        frame = _make_frame(company_db)
+        results = {
+            'header': {'date_from': '2026-01-01', 'date_to': '2026-01-31'},
+            'grouped_transactions': {},
+            'grand_totals': {
+                'total_income': 100.0,
+                'total_expense': 300.0,
+                'total_gst': 20.0,
+                'net_movement': -200.0,
+            },
+        }
+        styles = getSampleStyleSheet()
+        elements = frame._build_pdf_detailed(
+            results, [], styles['Title'], styles['Heading2'], styles
+        )
+
+        summary_rows = _find_summary_table(elements)
+        row_labels = [row[0] for row in summary_rows]
+        assert "Net Loss" in row_labels
+        assert "Net Movement" not in row_labels
+        assert summary_rows[row_labels.index("Net Loss")][1] == "200.00"
+
+    def test_positive_net_movement_shows_net_profit_label(self, company_db):
+        frame = _make_frame(company_db)
+        results = {
+            'header': {'date_from': '2026-01-01', 'date_to': '2026-01-31'},
+            'grouped_transactions': {},
+            'grand_totals': {
+                'total_income': 300.0,
+                'total_expense': 100.0,
+                'total_gst': 20.0,
+                'net_movement': 200.0,
+            },
+        }
+        styles = getSampleStyleSheet()
+        elements = frame._build_pdf_detailed(
+            results, [], styles['Title'], styles['Heading2'], styles
+        )
+
+        summary_rows = _find_summary_table(elements)
+        row_labels = [row[0] for row in summary_rows]
+        assert "Net Profit" in row_labels
+        assert summary_rows[row_labels.index("Net Profit")][1] == "200.00"

@@ -3447,11 +3447,13 @@ class ReportsMainFrame(ttk.Frame):
         # Summary
         elements.append(Spacer(1, 12))
         elements.append(Paragraph("SUMMARY", styles['Heading3']))
+        net_movement = grand_totals.get('net_movement', 0)
+        net_label = "Net Profit" if net_movement >= 0 else "Net Loss"
         summary_data = [
             ['Total Income', f"{grand_totals.get('total_income', 0):,.2f}"],
             ['Total Expense', f"{grand_totals.get('total_expense', 0):,.2f}"],
             ['Total GST', f"{grand_totals.get('total_gst', 0):,.2f}"],
-            ['Net Movement', f"{grand_totals.get('net_movement', 0):,.2f}"]
+            [net_label, f"{abs(net_movement):,.2f}"]
         ]
         summary_table = Table(summary_data, colWidths=[150, 100])
         summary_table.setStyle(TableStyle([
