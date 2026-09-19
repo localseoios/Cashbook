@@ -77,8 +77,6 @@ class BankReconciliationFrame(ttk.Frame):
         # UI state
         self.bank_transactions = []
         self.book_transactions = []
-        self.selected_bank_items = set()
-        self.selected_book_items = set()
 
         # Data storage
         self.accounts = {}

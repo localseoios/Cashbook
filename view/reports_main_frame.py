@@ -828,7 +828,6 @@ class ReportsMainFrame(ttk.Frame):
         elif preset in ("Last FY", "Last Year"):
             from model.application_settings import SettingsManager
             # Date in previous FY
-            fy_start_m = SettingsManager().get_financial_year_start_month()
             start_str, _ = SettingsManager().get_financial_year_dates(today)
             prev_fy_date = datetime.strptime(start_str, '%Y-%m-%d') - timedelta(days=1)
             return SettingsManager().get_financial_year_dates(prev_fy_date)
@@ -2539,8 +2538,6 @@ class ReportsMainFrame(ttk.Frame):
         # Store footer attributes for the NumberedCanvas
         self._pdf_footer_company = company_name
         self._pdf_footer_title   = report_title
-        if report_title == 'GST return':
-            self._gst_footer_company = company_name
 
         # ── Header elements ────────────────────────────────────────
         elements.append(Paragraph(report_title, title_st))
@@ -2567,7 +2564,7 @@ class ReportsMainFrame(ttk.Frame):
             from reportlab.lib.units import mm
             from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
             from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-            from reportlab.lib.enums import TA_LEFT, TA_RIGHT, TA_CENTER
+            from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 
             results = self.current_report.results
             if not results:
@@ -2765,7 +2762,7 @@ class ReportsMainFrame(ttk.Frame):
         from reportlab.lib import colors
         from reportlab.platypus import Table, TableStyle, Paragraph, Spacer, PageBreak
         from reportlab.lib.styles import ParagraphStyle
-        from reportlab.lib.enums import TA_LEFT, TA_RIGHT, TA_CENTER
+        from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 
         summary = results.get('summary', {})
         boxes = summary.get('boxes', {})
@@ -2778,11 +2775,6 @@ class ReportsMainFrame(ttk.Frame):
 
         date_from = self._format_date(period.get('from', ''))
         date_to = self._format_date(period.get('to', ''))
-
-        # Store company info for footer (accessed by _create_numbered_canvas)
-        from datetime import datetime
-        self._gst_footer_company = company_name
-        self._gst_footer_date = SettingsManager().format_date(datetime.now())
 
         # ── Colour palette (matches reference image) ───────────────
         dark_text   = colors.Color(0.10, 0.10, 0.10)
@@ -2802,10 +2794,6 @@ class ReportsMainFrame(ttk.Frame):
         def _style(name, **kw):
             return ParagraphStyle(name, parent=styles['Normal'], **kw)
 
-        big_title = _style('GSTBigTitle',
-            fontName='Helvetica-Bold', fontSize=22,
-            textColor=dark_text, spaceAfter=6, alignment=TA_LEFT)
-
         company_style = _style('GSTCompany',
             fontName='Helvetica-Bold', fontSize=12,
             textColor=dark_text, spaceAfter=2, alignment=TA_LEFT)
@@ -2814,11 +2802,6 @@ class ReportsMainFrame(ttk.Frame):
             fontName='Helvetica', fontSize=10,
             textColor=colors.Color(0.30, 0.30, 0.30),
             spaceAfter=2, alignment=TA_LEFT)
-
-        reg_style = _style('GSTReg',
-            fontName='Helvetica', fontSize=9,
-            textColor=colors.Color(0.45, 0.45, 0.45),
-            spaceAfter=0, alignment=TA_LEFT)
 
         section_hdr = _style('GSTSecHdr',
             fontName='Helvetica-Bold', fontSize=10,

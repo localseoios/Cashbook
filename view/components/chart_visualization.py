@@ -3,7 +3,6 @@ Interactive Data Visualization Components for Cashbook Application
 Provides Chart.js integration with interactive dashboards and drill-down capabilities
 """
 import tkinter as tk
-from tkinter import ttk as tkinter_ttk
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 import json
@@ -27,7 +26,6 @@ class ChartVisualization:
         self.height = height
         self.data = {}
         self.options = {}
-        self.plugins = []
         
         # Default Chart.js options
         self.options = {
@@ -913,7 +911,7 @@ class FinancialDashboard:
         chart_configs = {}
         chart_index = 0
         
-        for chart_name, chart in self.charts.items():
+        for chart in self.charts.values():
             chart_id = f"chart{chart_index}"
             chart_configs[chart_id] = {
                 'type': chart.chart_type,
@@ -1110,40 +1108,6 @@ class FinancialDashboard:
 
         except Exception as e:
             logger.error(f"Error getting category breakdown data: {e}")
-            return []
-
-    def _get_cash_flow_data(self):
-        """Get cash flow trend data"""
-        try:
-            from datetime import datetime, timedelta
-
-            # Get daily cash flow for last 30 days
-            query = """
-            SELECT
-                date,
-                SUM(amount) as daily_flow,
-                SUM(SUM(amount)) OVER (ORDER BY date) as cumulative_flow
-            FROM transactions
-            WHERE date >= date('now', '-30 days')
-            GROUP BY date
-            ORDER BY date
-            """
-
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute(query)
-                results = cursor.fetchall()
-
-            return [
-                {
-                    'date': row[0],
-                    'daily_flow': float(row[1] or 0),
-                    'cumulative_flow': float(row[2] or 0)
-                }
-                for row in results
-            ]
-
-        except Exception as e:
-            logger.error(f"Error getting cash flow data: {e}")
             return []
 
     def _get_kpi_data(self):

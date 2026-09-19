@@ -12,7 +12,7 @@ from model.category import Category
 from model.service_manager import setup_auto_categorization
 from view.components.date_picker import DatePicker
 from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedTour
-from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
+from utils.responsive_utils import ResponsiveFrame
 from model.application_settings import SettingsManager
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from utils.tooltip_utils import add_tooltip
@@ -31,8 +31,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         'id': 0, 'date': 1, 'type': 2, 'category': 3,
         'description': 4, 'income': 5, 'expense': 6, 'gst': 7, 'balance': 8,
     }
-    # Reverse: index to column name
-    COL_NAME = {v: k for k, v in COL.items()}
 
     def __init__(self, parent, company_name, transaction_manager, close_callback,
                  permission=None, company_id=None):
@@ -446,16 +444,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Track current layout mode
         self.current_layout_mode = "normal"  # "normal", "compact", "minimal"
 
-        # Group sizes for responsive calculations
-        self.group_min_widths = {
-            "Transaction": 200,
-            "Data Management": 250,
-            "Operations": 450,
-            "Analysis": 150,
-            "Import/Export": 300,
-            "Help": 80
-        }
-
     def on_toolbar_resize(self, event=None):
         """Handle toolbar resize events to apply responsive layout"""
         if event and event.widget == self.toolbar_frame:
@@ -699,10 +687,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             component.grid(row=i, column=0, sticky="ew", padx=5, pady=2)
             self.summary_frame.grid_columnconfigure(0, weight=1)
 
-    def force_responsive_update(self):
-        """Force a complete responsive layout update - useful for external calls"""
-        self.after_idle(self.check_toolbar_layout)
-
     def toggle_search_panel(self):
         """Toggle the visibility of the search panel"""
         self.search_panel_visible = not self.search_panel_visible
@@ -723,18 +707,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.filter_frame.pack_forget()
 
     # === PHASE 2: Notification System Methods ===
-
-    def toggle_notification_panel(self):
-        """Toggle the visibility of the notification panel"""
-        try:
-            # Show/hide notification panel anchored to notification button
-            self.notification_panel.show_panel(self.notification_button)
-
-            # Update badge after showing panel (counts may change)
-            self.after(100, self.update_notification_badge)
-
-        except Exception as e:
-            logger.error(f"Error toggling notification panel: {e}")
 
     def show_toast(self, message: str, action_text: str = None,
                    action_callback=None, style: str = "info",
@@ -941,13 +913,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.after(100, self.check_toolbar_layout)
 
         # Transaction Management
-        self.add_btn, self.add_btn_frame = self.create_toolbar_button(
+        self.add_btn, _ = self.create_toolbar_button(
             self.transaction_group, self.add_icon, "Add", self.add_transaction,
             "Add a new transaction (Ctrl+N)", bootstyle=SUCCESS)
-        self.edit_btn, self.edit_btn_frame = self.create_toolbar_button(
+        self.edit_btn, _ = self.create_toolbar_button(
             self.transaction_group, self.edit_icon, "Edit", self.edit_transaction,
             "Edit the selected transaction (Ctrl+U)")
-        self.delete_btn, self.delete_btn_frame = self.create_toolbar_button(
+        self.delete_btn, _ = self.create_toolbar_button(
             self.transaction_group, self.delete_icon, "Delete", self.delete_transaction,
             "Delete the selected transaction (Del)", bootstyle=DANGER)
         # Start with selection-dependent buttons disabled
@@ -1116,7 +1088,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         columns = ("id", "date", "type", "category", "description", "income", "expense", "gst", "balance")
         self.sort_column_name = "date"
         self.sort_reverse = False
-        self.original_data = []
 
         apply_grid_style("Modern.Treeview", row_height=32)
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
@@ -2589,10 +2560,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # plus our custom autocomplete popup on typing
             self.edit_widget = ttk.Combobox(self.tree, values=self._cached_categories_selectable)
 
-            # Store full category list for search filtering
-            self._category_search_list = self._cached_categories_flat.copy()
-            self._category_search_text = ""
-
             # Set current value
             if current_value and current_value in self._cached_categories_flat:
                 self.edit_widget.set(current_value)
@@ -3223,10 +3190,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Create Entry widget instead of Combobox
             self.edit_widget = ttk.Entry(self.tree)
 
-            # Store full category list for search filtering
-            self._category_search_list = self._cached_categories_flat.copy()
-            self._category_search_text = ""
-
             # Start empty for typing
             self.edit_widget.insert(0, "")
 
@@ -3384,250 +3347,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         except Exception as e:
             logger.error(f"Error in auto-apply: {e}")
             return 0
-
-    def _check_and_apply_to_similar(self, transaction_id, category_id, category_name):
-        """
-        === PHASE 4: Smart Category Auto-Apply ===
-        Check if transaction has similar uncategorized transactions and auto-apply category
-        """
-        try:
-            from model.smart_categorization_manager import get_smart_categorization_manager
-            from utils.background_worker import run_in_background
-
-            # Get smart categorization manager
-            manager = get_smart_categorization_manager(self.transaction_manager.db_path)
-
-            # Check if this transaction is in a similarity group
-            group = manager.find_similar_to_transaction(transaction_id)
-
-            if not group:
-                # No existing group, let's check if there are similar uncategorized transactions
-                def find_similar_task():
-                    """Background: Find similar transactions"""
-                    # Targeted SQL query instead of loading all transactions
-                    from utils.db_utils import get_db_connection
-                    uncategorized_ids = []
-                    try:
-                        with get_db_connection(self.transaction_manager.db_path) as (conn, cursor):
-                            cursor.execute(
-                                "SELECT id FROM transactions "
-                                "WHERE (category_id IS NULL OR category_id = 1) "
-                                "AND id != ? LIMIT 100",
-                                (transaction_id,)
-                            )
-                            uncategorized_ids = [row[0] for row in cursor.fetchall()]
-                    except Exception:
-                        pass
-
-                    if uncategorized_ids:
-                        # Quick scan for this specific transaction
-                        groups, stats = manager.scan_for_similar_groups([transaction_id] + uncategorized_ids)
-                        return (groups, stats)
-                    return ([], {})
-
-                def on_similar_found(result):
-                    """Handle found similar transactions"""
-                    if not self.winfo_exists():
-                        return
-                    groups, stats = result
-                    if groups and len(groups) > 0:
-                        first_group = groups[0]
-                        if first_group.get_total_count() > 1:
-                            # Found similar transactions!
-                            similar_count = len(first_group.similar_transactions)
-
-                            # Auto-apply category to similar transactions
-                            applied_count = manager.apply_category_to_group(
-                                first_group.group_id,
-                                category_id,
-                                exclude_transaction_ids=[transaction_id]
-                            )
-
-                            if applied_count > 0:
-                                # Show success toast
-                                self.show_toast(
-                                    message=f"OK: Category '{category_name}' applied to {applied_count} similar transaction(s)!",
-                                    action_text="Review",
-                                    action_callback=lambda cname=category_name, g=first_group: self._show_applied_transactions(
-                                        g, cname),
-                                    style="success",
-                                    duration=7000
-                                )
-
-                                # Refresh transaction list to show updated categories
-                                self._safe_after(500, self.load_transactions)
-
-                # Run similarity check in background
-                run_in_background(
-                    task=find_similar_task,
-                    on_success=on_similar_found,
-                    on_error=lambda e: logger.error(f"Error finding similar transactions: {e}"),
-                    name="find_similar_after_category_change"
-                )
-            else:
-                # Transaction is in existing group, apply to all in group
-                applied_count = manager.apply_category_to_group(
-                    group.group_id,
-                    category_id,
-                    exclude_transaction_ids=[transaction_id]
-                )
-
-                if applied_count > 0:
-                    self.show_toast(
-                        message=f"OK: Category '{category_name}' applied to {applied_count} similar transaction(s)!",
-                        action_text="Undo",
-                        action_callback=lambda: self._undo_category_application(group, transaction_id),
-                        style="success",
-                        duration=7000
-                    )
-
-                    # Refresh transaction list
-                    self._safe_after(500, self.load_transactions)
-
-        except Exception as e:
-            logger.exception("Error in _check_and_apply_to_similar")
-
-    def _show_applied_transactions(self, group, category_name=""):
-        """Show a detailed review dialog of transactions that had category applied"""
-        try:
-            transactions = list(group.similar_transactions)
-            count = len(transactions)
-            currency = getattr(self, 'currency_symbol', '$')
-
-            dialog = tk.Toplevel(self)
-            dialog.title("Categorized Transactions")
-            dialog.geometry("750x420")
-            dialog.transient(self.winfo_toplevel())
-            dialog.grab_set()
-            dialog.focus_force()
-            dialog.resizable(True, True)
-
-            def _close_applied():
-                self.focus_set()
-                dialog.destroy()
-
-            dialog.protocol("WM_DELETE_WINDOW", _close_applied)
-            dialog.bind("<Escape>", lambda e: _close_applied())
-
-            # Center on parent window
-            self.winfo_toplevel().update_idletasks()
-            px = self.winfo_toplevel().winfo_x()
-            py = self.winfo_toplevel().winfo_y()
-            pw = self.winfo_toplevel().winfo_width()
-            ph = self.winfo_toplevel().winfo_height()
-            dialog.geometry(f"750x420+{px + (pw - 750) // 2}+{py + (ph - 420) // 2}")
-
-            # Header with count
-            header_frame = ttk.Frame(dialog)
-            header_frame.pack(fill="x", padx=15, pady=(12, 4))
-
-            header_text = f"{count} transaction(s) categorized as '{category_name}'" if category_name else f"{count} transaction(s) categorized"
-            self._review_header_var = tk.StringVar(value=header_text)
-            header = ttk.Label(header_frame, textvariable=self._review_header_var, font=("TkDefaultFont", 11, "bold"))
-            header.pack(side="left")
-
-            # Hint label
-            hint = ttk.Label(dialog, text="Select a transaction and click Remove to exclude it from this category.",
-                             font=("TkDefaultFont", 9), foreground="#888888")
-            hint.pack(padx=15, pady=(0, 6), anchor="w")
-
-            # Treeview with scrollbar
-            tree_frame = ttk.Frame(dialog)
-            tree_frame.pack(fill="both", expand=True, padx=15, pady=(0, 8))
-
-            columns = ("id", "date", "type", "description", "amount")
-            review_tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=12, selectmode="extended")
-
-            review_tree.heading("id", text="ID", anchor="w")
-            review_tree.heading("date", text="Date", anchor="w")
-            review_tree.heading("type", text="Type", anchor="w")
-            review_tree.heading("description", text="Description", anchor="w")
-            review_tree.heading("amount", text="Amount", anchor="e")
-
-            review_tree.column("id", width=45, minwidth=40, stretch=False)
-            review_tree.column("date", width=85, minwidth=75, stretch=False)
-            review_tree.column("type", width=75, minwidth=60, stretch=False)
-            review_tree.column("description", width=350, minwidth=200, stretch=True)
-            review_tree.column("amount", width=110, minwidth=90, stretch=False, anchor="e")
-
-            scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=review_tree.yview)
-            review_tree.configure(yscrollcommand=scrollbar.set)
-
-            review_tree.pack(side="left", fill="both", expand=True)
-            scrollbar.pack(side="right", fill="y")
-
-            # Populate rows -hoist format outside loop
-            _disp_fmt = SettingsManager().get_date_format()
-            for t in transactions:
-                tid = t.get('id', '')
-                raw_date = t.get('date', '')
-                date_str = raw_date
-                if raw_date:
-                    try:
-                        from datetime import datetime as dt
-                        _parse_fmts = ["%Y-%m-%d"]
-                        if _disp_fmt and _disp_fmt not in _parse_fmts:
-                            _parse_fmts.append(_disp_fmt)
-                        _parse_fmts.extend(["%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"])
-                        for fmt in dict.fromkeys(_parse_fmts):
-                            try:
-                                parsed = dt.strptime(
-                                    str(raw_date).split(' ')[0] if ' ' in str(raw_date) else str(raw_date), fmt)
-                                date_str = parsed.strftime(_disp_fmt)
-                                break
-                            except ValueError:
-                                continue
-                    except Exception:
-                        pass
-                ttype = t.get('type', '')
-                desc = t.get('description', 'Unknown')
-                amount = t.get('amount', 0)
-                try:
-                    amount_str = f"{currency} {float(amount):,.2f}"
-                except (ValueError, TypeError):
-                    amount_str = str(amount)
-
-                review_tree.insert("", "end", iid=str(tid), values=(tid, date_str, ttype, desc, amount_str))
-
-            # Button frame
-            btn_frame = ttk.Frame(dialog)
-            btn_frame.pack(fill="x", padx=15, pady=(0, 12))
-
-            def remove_selected():
-                """Remove selected transactions from this category (reset to uncategorized)"""
-                selected = review_tree.selection()
-                if not selected:
-                    return
-                try:
-                    removed_count = 0
-                    for item_id in selected:
-                        tid = int(item_id)
-                        self.transaction_manager.update_transaction_category(tid, 1)
-                        review_tree.delete(item_id)
-                        removed_count += 1
-
-                    # Update header count
-                    remaining = len(review_tree.get_children())
-                    new_text = f"{remaining} transaction(s) categorized as '{category_name}'" if category_name else f"{remaining} transaction(s) categorized"
-                    self._review_header_var.set(new_text)
-
-                    self.show_toast(
-                        message=f"{removed_count} transaction(s) removed from '{category_name}'",
-                        style="info"
-                    )
-                    self._safe_after(500, self.load_transactions)
-
-                except Exception as e:
-                    logger.error(f"Error removing transactions: {e}")
-
-            remove_btn = ttk.Button(btn_frame, text="Remove Selected", command=remove_selected, bootstyle="danger-outline", width=16)
-            remove_btn.pack(side="left")
-
-            close_btn = ttk.Button(btn_frame, text="Close", command=_close_applied, width=10)
-            close_btn.pack(side="right")
-
-        except Exception as e:
-            logger.exception("Error showing applied transactions")
 
     def _undo_category_application(self, group, source_transaction_id):
         """Undo category application to similar transactions"""
@@ -4631,35 +4350,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.exception("Failed to mark transaction as reconciled")
 
             messagebox.showerror("Error", "Could not mark transaction as reconciled. Please try again.")
-
-    def mark_as_unreconciled(self):
-        """Mark the selected transaction as unreconciled"""
-        # Get selected item
-        selected = self.tree.selection()
-        if not selected:
-            messagebox.showerror("Error", "Please select a transaction to mark as unreconciled")
-            return
-
-        # Get transaction ID (now in column 0 after removing checkbox)
-        values = self.tree.item(selected[0], "values")
-        if not values:
-            return
-        transaction_id = values[self.COL['id']]
-
-        try:
-            # Mark as unreconciled
-            self.transaction_manager.mark_as_reconciled(transaction_id, 0)
-
-            # Refresh transaction list
-            self.load_transactions()
-
-            # Show success message
-            self.status_var.set(f"Marked transaction {transaction_id} as unreconciled")
-
-        except Exception as e:
-            logger.exception("Failed to mark transaction as unreconciled")
-
-            messagebox.showerror("Error", "Could not mark transaction as unreconciled. Please try again.")
 
     def manage_accounts(self):
         """Open the account management screen"""

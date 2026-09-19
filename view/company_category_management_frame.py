@@ -8,7 +8,7 @@ from ttkbootstrap.constants import *
 logger = logging.getLogger(__name__)
 
 from model.company_category import CompanyCategory
-from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
+from utils.responsive_utils import ResponsiveFrame
 
 
 class CompanyCategoryManagementFrame(ResponsiveFrame):

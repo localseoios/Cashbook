@@ -4,7 +4,6 @@ from tkinter import filedialog, messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
-from ttkbootstrap.dialogs import Messagebox
 
 from model.client import Client
 from model.invoice import Invoice

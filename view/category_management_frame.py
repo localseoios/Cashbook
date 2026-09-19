@@ -7,7 +7,7 @@ import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
 from model.category import Category
-from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
+from utils.responsive_utils import ResponsiveFrame
 
 
 class CategoryManagementFrame(ResponsiveFrame):
@@ -26,7 +26,6 @@ class CategoryManagementFrame(ResponsiveFrame):
 
         # Store selected category info
         self.selected_category_id = None
-        self.selected_column = None
 
         self.create_widgets()
         self.load_categories()
@@ -137,12 +136,12 @@ class CategoryManagementFrame(ResponsiveFrame):
         tree.tag_configure("evenrow", background="#ffffff")
 
         # Bind selection event
-        tree.bind("<<TreeviewSelect>>", lambda e: self.on_category_select(tree, category_filter))
+        tree.bind("<<TreeviewSelect>>", lambda e: self.on_category_select(tree))
         tree.bind("<Double-1>", lambda e: self.edit_category())
 
         return tree
 
-    def on_category_select(self, tree, category_filter):
+    def on_category_select(self, tree):
         """Handle category selection in a column"""
         selection = tree.selection()
         if selection:
@@ -150,7 +149,6 @@ class CategoryManagementFrame(ResponsiveFrame):
             values = tree.item(item, "values")
             if values:
                 self.selected_category_id = values[0]  # ID is first column
-                self.selected_column = category_filter
 
     def load_categories(self):
         """Load categories into the three columns"""
@@ -287,7 +285,6 @@ class CategoryManagementFrame(ResponsiveFrame):
 
             # Clear selection
             self.selected_category_id = None
-            self.selected_column = None
 
             # Refresh category list
             self.load_categories()

@@ -28,7 +28,6 @@ class ProcessingDialog:
         """
         self.parent = parent
         self.result = None
-        self.cancelled = False
         self._timeout_id = None
 
         # Create minimal dialog
@@ -132,13 +131,11 @@ class ProcessingDialog:
 
     def _on_cancel(self):
         """Handle cancel button click or window close."""
-        self.cancelled = True
         logger.info("Processing cancelled by user")
         self.close()
 
     def _on_timeout(self):
         """Handle auto-close after timeout expires."""
-        self.cancelled = True
         logger.warning("Processing dialog timed out — auto-closing")
         try:
             if self.dialog and self.dialog.winfo_exists():

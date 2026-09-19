@@ -22,7 +22,6 @@ from view.invoice_email_dialog import InvoiceEmailDialog
 from view.invoice_entry_frame import InvoiceEntryFrame
 from view.invoice_payment_frame import InvoicePaymentFrame
 from view.invoice_template_frame import InvoiceTemplateFrame
-from utils.responsive_utils import responsive_grid, responsive_pack
 from view.dashboard_base import DashboardBase
 
 
@@ -925,7 +924,7 @@ class InvoiceDashboardFrame(DashboardBase):
             return
 
         # Open email dialog
-        email_dialog = InvoiceEmailDialog(self, self.db_path, invoice_id, self.load_invoices)
+        InvoiceEmailDialog(self, self.db_path, invoice_id, self.load_invoices)
 
     def view_email_history(self, status):
         """View email history for the selected invoice"""

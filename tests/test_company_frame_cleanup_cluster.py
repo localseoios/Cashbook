@@ -5,8 +5,10 @@ Four independent small fixes in the same file:
 1. _resize_after_id (scheduled in on_window_resize) was never cancelled
    in _cancel_all_pending, unlike _search_after_id/_split_popup_after_id,
    so check_toolbar_layout could fire after the frame was destroyed.
-2. The "find similar transactions" background-thread error handler used
-   print() instead of logger, so failures never reached the log file.
+2. (Removed in issue #485) The "find similar transactions" error handler
+   fix applied to _check_and_apply_to_similar, which was later confirmed
+   to have zero real callers and deleted as dead code; its regression
+   test (TestFindSimilarErrorHandlerUsesLogger) was removed with it.
 3. _undo_category_application scheduled self.after(500, ...) directly
    instead of self._safe_after, so it wasn't cancelled on destroy.
 4. handle_double_click was a fully-implemented method (routes to inline
@@ -85,14 +87,6 @@ class TestHandleDoubleClickWiring:
         source = inspect.getsource(CompanyFrame)
         assert '"<Double-1>", self.handle_double_click)' in source
         assert '"<Double-1>", self.start_inline_edit)' not in source
-
-
-@pytest.mark.unit
-class TestFindSimilarErrorHandlerUsesLogger:
-    def test_no_print_in_error_handler(self):
-        source = inspect.getsource(CompanyFrame)
-        assert 'print(f"Error finding similar transactions' not in source
-        assert 'logger.error(f"Error finding similar transactions' in source
 
 
 @pytest.mark.unit
