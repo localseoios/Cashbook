@@ -118,23 +118,6 @@ class ReportDatabaseManager:
                     break
                 yield [dict(row) for row in rows]
 
-    def get_transaction_count(self, date_from: str, date_to: str,
-                              account_id: int = None) -> int:
-        """Get count of transactions for pagination"""
-        query = """
-            SELECT COUNT(*) as count FROM transactions
-            WHERE date >= ? AND date <= ?
-        """
-        params = [date_from, date_to]
-
-        if account_id is not None:
-            query += " AND account_id = ?"
-            params.append(account_id)
-
-        with self.get_cursor() as cursor:
-            cursor.execute(query, params)
-            return cursor.fetchone()['count']
-
     def get_data_hash(self, date_from: str, date_to: str,
                       account_id: int = None) -> str:
         """

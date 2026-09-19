@@ -329,13 +329,6 @@ class StandardReport(BaseReport):
         """Generate standard footer matching PDF samples"""
         return ReportFormatter.format_footer(page_num, total_pages)
 
-    def get_transaction_count(self) -> int:
-        """Get count of transactions for the report period"""
-        return self._db_manager.get_transaction_count(
-            self.date_from, self.date_to, self.account_id
-        )
-
-
 class IncomeExpenseReport(StandardReport):
     """
     Base class for reports that deal with income and expenses.
@@ -471,20 +464,6 @@ class IncomeExpenseReport(StandardReport):
         yield from self._db_manager.execute_chunked(
             query, tuple(params), chunk_size
         )
-
-    def calculate_running_balance(self, transactions: List[Dict],
-                                  initial_balance: float = 0.0) -> List[Dict]:
-        """Add running balance to transaction list"""
-        balance = initial_balance
-
-        for transaction in transactions:
-            if transaction.get('net_income'):
-                balance += transaction['net_income']
-            if transaction.get('net_expense'):
-                balance -= transaction['net_expense']
-            transaction['balance'] = balance
-
-        return transactions
 
     def group_by_category(self,
                           transactions: List[Dict]) -> Dict[str, List[Dict]]:
