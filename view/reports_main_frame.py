@@ -3946,6 +3946,11 @@ class ReportsMainFrame(ttk.Frame):
             ('LINEABOVE', (0, -1), (-1, -1), 0.5, colors.black),
             ('LINEBELOW', (0, -1), (-1, -1), 1.5, colors.black),
             ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            # Summary block (Net Increase/(Decrease), Opening, Closing
+            # Balance) - shaded as one unit, matching section headers'
+            # background treatment elsewhere in this table.
+            ('BACKGROUND', (0, summary_start), (-1, -1),
+             colors.Color(0.95, 0.95, 0.95)),
         ]
 
         # Style section headers
