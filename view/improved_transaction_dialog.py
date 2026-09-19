@@ -560,10 +560,6 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         return self.autocomplete_enter(event, available,
                                        self.category_combo, self.category_var)
 
-    def _on_category_dropdown_click(self):
-        """Legacy handler — no longer used with Entry-based editor"""
-        pass
-
     def _validate_numeric(self, entry, field_name="Value"):
         """Validate that entry contains a valid number on focus out."""
         val = entry.get().strip()
