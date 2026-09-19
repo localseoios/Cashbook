@@ -404,16 +404,19 @@ class ClientFrame(ttk.Frame):
                        command=lambda n=name: self.show_quick_stats(n),
                        bootstyle="info-outline").grid(row=0, column=1, sticky="ew")
 
+            self.add_card_interactions(card_frame, company)
+
     def add_card_interactions(self, card_frame, company):
         """Add interactive features to company cards"""
-        # Store original relief for hover effect
+        # Store original relief/border for hover effect
         original_relief = card_frame.cget("relief")
+        original_borderwidth = card_frame.cget("borderwidth")
 
         def on_enter(event):
             card_frame.configure(relief="solid", borderwidth=3)
 
         def on_leave(event):
-            card_frame.configure(relief=original_relief, borderwidth=2)
+            card_frame.configure(relief=original_relief, borderwidth=original_borderwidth)
 
         # Bind hover events to the card frame and all its children
         def bind_hover_recursive(widget):
@@ -634,6 +637,3 @@ This Month:
         # Refresh the company list
         self.load_companies()
 
-    def open_company(self):
-        """Legacy method - now handled by open_company_by_name"""
-        messagebox.showinfo("Info", "Please click the 'Open' button on a company card to open it.")
