@@ -119,7 +119,7 @@ class TestReportExports:
         assert {r['category'] for r in rows} == {'Sales', 'Office Expenses'}
         assert set(rows[0].keys()) == {
             'type', 'category', 'date', 'description',
-            'gross_amount', 'gst_amount', 'net_amount', 'balance',
+            'gross_amount', 'gst_amount', 'net_amount',
         }
 
     def test_trial_balance_csv_export_includes_balance_sheet_and_totals(

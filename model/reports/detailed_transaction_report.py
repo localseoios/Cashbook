@@ -35,9 +35,6 @@ class DetailedTransactionReport(IncomeExpenseReport):
         # Group by type and category
         grouped = self._group_transactions(transactions)
 
-        # Calculate running balances
-        self._calculate_running_balances(grouped)
-
         self.results = {
             'grouped_transactions': grouped,
             'header': self.format_header(),
@@ -69,7 +66,6 @@ class DetailedTransactionReport(IncomeExpenseReport):
                         'gross_amount': trans.get('gross_amount', 0) or 0,
                         'gst_amount': trans.get('gst_amount', 0) or 0,
                         'net_amount': trans.get('net_amount', 0) or 0,
-                        'balance': trans.get('balance', 0) or 0,
                     })
         return rows
 
@@ -119,18 +115,6 @@ class DetailedTransactionReport(IncomeExpenseReport):
             grouped[trans_type][category].append(trans)
 
         return grouped
-
-    def _calculate_running_balances(self, grouped: Dict):
-        """Calculate running balances for each section"""
-        for trans_type in grouped:
-            balance = 0
-            for category in grouped[trans_type]:
-                for trans in grouped[trans_type][category]:
-                    if trans['type'] == 'income':
-                        balance += trans['net_amount'] or 0
-                    elif trans['type'] == 'expense':
-                        balance -= trans['net_amount'] or 0
-                    trans['balance'] = balance
 
     def _calculate_grand_totals(self, grouped: Dict) -> Dict:
         """Calculate grand totals across all transactions"""
