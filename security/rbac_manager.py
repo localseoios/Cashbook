@@ -126,39 +126,3 @@ class RBACManager:
         effective = cls.get_effective_permissions(user_id, company_id, db_path)
         return permission_code in effective
 
-    @classmethod
-    def grant_company_permission(
-        cls, user_id: int, company_id: int, permission_code: str, granted_by: Optional[int] = None, db_path: str = "users.db"
-    ) -> bool:
-        """Grants a specific atomic permission to a user for a specific company."""
-        cls._ensure_tables(db_path)
-        try:
-            with get_db_connection(db_path) as (conn, cursor):
-                cursor.execute("""
-                    INSERT OR REPLACE INTO user_company_permissions
-                    (user_id, company_id, permission_code, granted_by)
-                    VALUES (?, ?, ?, ?)
-                """, (user_id, company_id, permission_code, granted_by))
-                conn.commit()
-                return True
-        except Exception as e:
-            logger.error(f"Error granting permission {permission_code}: {e}")
-            return False
-
-    @classmethod
-    def revoke_company_permission(
-        cls, user_id: int, company_id: int, permission_code: str, db_path: str = "users.db"
-    ) -> bool:
-        """Revokes a specific atomic permission from a user for a company."""
-        cls._ensure_tables(db_path)
-        try:
-            with get_db_connection(db_path) as (conn, cursor):
-                cursor.execute("""
-                    DELETE FROM user_company_permissions
-                    WHERE user_id = ? AND company_id = ? AND permission_code = ?
-                """, (user_id, company_id, permission_code))
-                conn.commit()
-                return True
-        except Exception as e:
-            logger.error(f"Error revoking permission {permission_code}: {e}")
-            return False
