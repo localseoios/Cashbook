@@ -9,26 +9,6 @@ from utils.error_handling import DatabaseError, ValidationError
 logger = logging.getLogger(__name__)
 
 
-class Transaction:
-    def __init__(self, id, date, amount, description, category_id, account_id, reconciled):
-        self.id = id
-        self.date = date
-        self.amount = amount
-        self.description = description
-        self.category_id = category_id
-        self.account_id = account_id
-        self.reconciled = reconciled
-
-    def validate(self):
-        if self.amount <= 0:
-            raise ValueError("Transaction amount must be positive")
-        if not self.date:
-            raise ValueError("Transaction date is required")
-
-    def __str__(self):
-        return f"Transaction({self.date}, {self.amount}, {self.description})"
-
-
 class TransactionManager:
     def __init__(self, db_path):
         self.db_path = db_path
@@ -130,33 +110,6 @@ class TransactionManager:
         except sqlite3.Error:
             conn.close()
             raise
-
-    def begin_transaction(self):
-        """Begin a database transaction"""
-        if self.connection is not None:
-            raise ValueError("Transaction already in progress")
-
-        self.connection = sqlite3.connect(self.db_path)
-        cursor = self.connection.cursor()
-        self.connection.execute("BEGIN TRANSACTION")
-
-    def commit_transaction(self):
-        """Commit the current transaction"""
-        if self.connection is None:
-            raise ValueError("No transaction in progress")
-
-        self.connection.commit()
-        self.connection.close()
-        self.connection = None
-
-    def rollback_transaction(self):
-        """Rollback the current transaction"""
-        if self.connection is None:
-            raise ValueError("No transaction in progress")
-
-        self.connection.rollback()
-        self.connection.close()
-        self.connection = None
 
     @require_permission('transactions:create')
     def add_transaction(self, date, amount, account_id, description="", category_id=None,
@@ -305,80 +258,6 @@ class TransactionManager:
                 return cursor.rowcount > 0
         except sqlite3.Error as e:
             raise DatabaseError(f"Error deleting transaction: {str(e)}")
-
-    @require_permission('transactions:create')
-    def add_transfer(self, date, amount, from_account_id, to_account_id, description="Transfer",
-                    exchange_rate=None, to_amount=None):
-        """Add a transfer between accounts with multi-currency support"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                # Get account currencies
-                cursor.execute("SELECT currency FROM accounts WHERE id = ?", (from_account_id,))
-                row = cursor.fetchone()
-                from_currency = row[0] if row else 'USD'
-
-                cursor.execute("SELECT currency FROM accounts WHERE id = ?", (to_account_id,))
-                row = cursor.fetchone()
-                to_currency = row[0] if row else 'USD'
-
-                # Calculate amounts for different currencies
-                if from_currency != to_currency:
-                    if exchange_rate is None:
-                        # Try to get exchange rate from currency model
-                        try:
-                            from model.currency import Currency
-                            currency_model = Currency(self.db_path)
-                            exchange_rate = currency_model.get_exchange_rate(from_currency, to_currency)
-                        except Exception:
-                            exchange_rate = 1.0
-
-                    if to_amount is None:
-                        to_amount = float(amount) * exchange_rate
-                else:
-                    exchange_rate = 1.0
-                    to_amount = amount
-
-                # Add withdrawal transaction from source account
-                cursor.execute(
-                    """INSERT INTO transactions
-                       (date, amount, account_id, description, type, reconciled,
-                        currency_code, exchange_rate, base_amount)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (date, amount, from_account_id,
-                     f"{description} (to {self._get_account_name(cursor, to_account_id)})",
-                     "expense", 0, from_currency, 1.0, amount)
-                )
-
-                from_transaction_id = cursor.lastrowid
-
-                # Add deposit transaction to destination account
-                cursor.execute(
-                    """INSERT INTO transactions
-                       (date, amount, account_id, description, type, reconciled,
-                        currency_code, exchange_rate, base_amount)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (date, to_amount, to_account_id,
-                     f"{description} (from {self._get_account_name(cursor, from_account_id)})",
-                     "income", 0, to_currency, exchange_rate, amount)
-                )
-
-                to_transaction_id = cursor.lastrowid
-
-                # Update account balances
-                recalculate_account_balance(cursor, from_account_id)
-                recalculate_account_balance(cursor, to_account_id)
-
-                conn.commit()
-                return (from_transaction_id, to_transaction_id)
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error adding transfer: {str(e)}")
-
-    def _get_account_name(self, cursor, account_id):
-        """Get the name of an account"""
-        cursor.execute("SELECT name FROM accounts WHERE id = ?", (account_id,))
-        result = cursor.fetchone()
-        return result[0] if result else "Unknown Account"
 
     @require_permission('transactions:update')
     def edit_transaction(self, transaction_id, updates):
@@ -687,38 +566,6 @@ class TransactionManager:
 
         except Exception as e:
             raise DatabaseError(f"Error checking for duplicate transaction: {str(e)}")
-
-    def delete_duplicate_transaction(self, date, amount, description, account_id):
-        """Delete a transaction with the same date, amount, and description"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                # Find the transaction
-                query = """
-                SELECT id
-                FROM transactions
-                WHERE date = ? AND amount = ? AND description = ? AND account_id = ?
-                LIMIT 1
-                """
-
-                cursor.execute(query, (date, amount, description, account_id))
-                result = cursor.fetchone()
-
-                if result:
-                    transaction_id = result[0]
-
-                    # Delete the transaction
-                    cursor.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
-
-                    # Update account balance
-                    recalculate_account_balance(cursor, account_id)
-
-                    conn.commit()
-
-                return True
-
-        except Exception as e:
-            raise DatabaseError(f"Error deleting duplicate transaction: {str(e)}")
 
     def get_category_by_name(self, name):
         """Get a category by name"""
