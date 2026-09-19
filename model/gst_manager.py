@@ -3,16 +3,13 @@ GST Manager - Manages GST calculations with intelligent caching
 Provides NZ GST Return box calculations and period summaries
 """
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 from model.gst_calculator import GSTCalculator
 from utils.db_utils import get_db_connection, ensure_gst_view
 
 
 class GSTManager:
     """Manages GST calculations with intelligent caching"""
-
-    # Track which db paths have had the view ensured (per-database)
-    _view_ensured_for: set = set()
 
     def __init__(self, db_path: str):
         self.db_path = db_path
@@ -313,31 +310,3 @@ class GSTManager:
 
             conn.commit()
 
-    def get_gst_rate_history(self, category_id: Optional[int] = None) -> List[Dict]:
-        """
-        Get GST rate change history
-
-        Args:
-            category_id: Optional category ID filter
-
-        Returns:
-            List of GST rate changes
-        """
-        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
-            if category_id:
-                cursor.execute("""
-                    SELECT h.*, c.name as category_name
-                    FROM gst_rate_history h
-                    LEFT JOIN categories c ON h.category_id = c.id
-                    WHERE h.category_id = ?
-                    ORDER BY h.changed_date DESC
-                """, (category_id,))
-            else:
-                cursor.execute("""
-                    SELECT h.*, c.name as category_name
-                    FROM gst_rate_history h
-                    LEFT JOIN categories c ON h.category_id = c.id
-                    ORDER BY h.changed_date DESC
-                """)
-
-            return [dict(row) for row in cursor.fetchall()]
