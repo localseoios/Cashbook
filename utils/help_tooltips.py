@@ -2,9 +2,6 @@
 """Tooltip management for the Cashbook help system."""
 
 import logging
-import os
-
-from PIL import Image, ImageTk
 
 from utils.tooltip_utils import SafeToolTip
 
@@ -15,24 +12,7 @@ class HelpTooltipManager:
     """Manages help-aware tooltips throughout the application."""
 
     def __init__(self):
-        self.help_icon = None
         self.tooltips = {}
-
-    def _ensure_icon(self):
-        """Lazy-load the help icon (requires a Tk root to exist)."""
-        if self.help_icon is not None:
-            return
-        try:
-            import tkinter as tk
-            if not tk._default_root:
-                return
-            icon_path = os.path.join("resources", "Help", "icons8-help-48.png")
-            if os.path.exists(icon_path):
-                image = Image.open(icon_path)
-                image = image.resize((16, 16), Image.Resampling.LANCZOS)
-                self.help_icon = ImageTk.PhotoImage(image)
-        except Exception:
-            pass
 
     def add_help_tooltip(self, widget, help_text: str, context: str = None):
         """Add a help tooltip to a widget with optional F1 context link."""
@@ -66,10 +46,6 @@ class HelpTooltipManager:
         except Exception as e:
             logger.error("Error adding tooltip: %s", e)
 
-    def add_button_help(self, button, help_text: str, context: str = None):
-        """Add help tooltip specifically for buttons."""
-        self.add_help_tooltip(button, help_text, context)
-
     def show_context_help(self, context: str):
         """Show context-sensitive help via the Help Center."""
         try:
@@ -86,10 +62,3 @@ class HelpTooltipManager:
                     HelpDialog.show_context_help(context, article)
             except Exception as e:
                 logger.error("Error showing context help: %s", e)
-
-    def remove_tooltip(self, widget):
-        """Remove tooltip from a widget and clean up bindings."""
-        widget_id = id(widget)
-        tip = self.tooltips.pop(widget_id, None)
-        if tip:
-            tip._cleanup()

@@ -33,9 +33,7 @@ class SafeToolTip(ToolTip):
 
         # Bind <Destroy> so the tooltip is cleaned up when the widget dies.
         # Use a unique binding tag to avoid clobbering other <Destroy> handlers.
-        self._destroy_binding = widget.bind(
-            "<Destroy>", self._on_widget_destroy, add="+"
-        )
+        widget.bind("<Destroy>", self._on_widget_destroy, add="+")
 
     def _on_widget_destroy(self, event=None):
         """Called when the host widget is destroyed."""
@@ -100,13 +98,6 @@ def add_tooltip(widget, text):
     """Add a tooltip to a widget if tooltips are enabled in settings."""
     if SettingsManager().should_show_tooltips():
         SafeToolTip(widget, text=text)
-
-
-def cleanup_all_tooltips():
-    """Destroy every tracked tooltip.  Call during view switches or shutdown."""
-    for tip in list(_active_tooltips.values()):
-        tip._cleanup()
-    _active_tooltips.clear()
 
 
 def cleanup_orphaned_tooltips():

@@ -12,7 +12,7 @@ from utils.cloud_storage_base import CloudStorageProvider
 # Import AWS S3 libraries with fallback handling
 try:
     import boto3
-    from botocore.exceptions import ClientError, NoCredentialsError
+    from botocore.exceptions import ClientError
     from botocore.config import Config as BotoConfig
     AWS_S3_AVAILABLE = True
 except ImportError:

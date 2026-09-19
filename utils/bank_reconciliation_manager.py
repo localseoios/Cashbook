@@ -414,25 +414,3 @@ class BankReconciliationManager:
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error unmarking reconciled transactions: {str(e)}")
-
-    def get_reconciliation_report(self, session_id):
-        """Generate a comprehensive reconciliation report"""
-        try:
-            dashboard = self.get_reconciliation_dashboard(session_id)
-            
-            report = {
-                'session_info': dashboard['session'],
-                'summary': dashboard['summary'],
-                'reconciliation_items': {
-                    'matched_transactions': dashboard['matched_transactions'],
-                    'unmatched_bank_transactions': dashboard['unmatched_bank_transactions'],
-                    'unreconciled_book_transactions': dashboard['unreconciled_book_transactions']
-                },
-                'reconciliation_difference': dashboard['reconciliation_difference'],
-                'generated_date': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            }
-            
-            return report
-            
-        except Exception as e:
-            raise CashbookError(f"Error generating reconciliation report: {str(e)}")

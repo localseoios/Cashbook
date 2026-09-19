@@ -53,13 +53,6 @@ class PerformanceLogger:
             level=logging.INFO
         )
 
-        # Database logger
-        self.db_logger = self._create_logger(
-            'database',
-            'database.log',
-            level=logging.DEBUG
-        )
-
         # Error logger
         self.error_logger = self._create_logger(
             'error',
@@ -135,17 +128,6 @@ class PerformanceLogger:
             msg += f" | {details}"
         self.performance_logger.info(msg)
 
-    def log_db_query(self, query, params=None, duration=None, rows=None):
-        """Log database query execution"""
-        msg = f"Query: {query[:100]}..."
-        if params:
-            msg += f" | Params: {params}"
-        if duration is not None:
-            msg += f" | Duration: {duration:.3f}s"
-        if rows is not None:
-            msg += f" | Rows: {rows:,}"
-        self.db_logger.debug(msg)
-
     def log_error(self, error, context=None, **kwargs):
         """Log error with full traceback"""
         self.error_logger.error("=" * 80)
@@ -157,16 +139,6 @@ class PerformanceLogger:
                 self.error_logger.error(f"{key}: {value}")
         self.error_logger.error(traceback.format_exc())
         self.error_logger.error("=" * 80)
-
-    def get_session_summary(self):
-        """Get summary of current logging session"""
-        summary = {
-            'log_dir': str(self.log_dir),
-            'log_files': [
-                str(f) for f in self.log_dir.glob('*.log')
-            ]
-        }
-        return summary
 
 
 # Singleton instance
@@ -201,36 +173,6 @@ def log_performance(operation_name):
     return decorator
 
 
-def log_db_operation(func):
-    """Decorator to log database operations"""
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        start_time = time.time()
-        try:
-            result = func(*args, **kwargs)
-            duration = time.time() - start_time
-
-            # Try to extract query info
-            query = None
-            if len(args) > 0:
-                if isinstance(args[0], str):
-                    query = args[0]
-
-            logger.log_db_query(
-                query if query else func.__name__,
-                duration=duration
-            )
-            return result
-        except Exception as e:
-            duration = time.time() - start_time
-            logger.log_error(
-                e,
-                context=f"DB Operation: {func.__name__}",
-                duration=duration
-            )
-            raise
-    return wrapper
-
 
 # Convenience functions
 def log_import_start(filename, file_size, row_count):
@@ -251,8 +193,3 @@ def log_import_complete(imported_count, skipped_count, duration):
 def log_error(error, context=None, **kwargs):
     """Log error"""
     logger.log_error(error, context, **kwargs)
-
-
-def log_performance_metric(operation, duration, count=None, **metrics):
-    """Log performance metric"""
-    logger.log_performance(operation, duration, count, **metrics)

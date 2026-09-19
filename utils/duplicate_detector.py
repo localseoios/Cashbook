@@ -71,70 +71,6 @@ class DuplicateDetector:
         """Reset the import session tracking"""
         self.import_session_hashes.clear()
 
-    def check_bulk_import_duplicates(self, transactions, account_id):
-        """
-        Check for duplicates in a bulk import operation
-        Returns: (clean_transactions, duplicate_report)
-        """
-        clean_transactions = []
-        duplicate_report = {
-            'total_transactions': len(transactions),
-            'exact_duplicates': [],
-            'session_duplicates': [],
-            'potential_duplicates': [],
-            'clean_count': 0
-        }
-
-        # Reset session tracking for new import
-        self.reset_import_session()
-
-        for i, transaction in enumerate(transactions):
-            try:
-                date = transaction.get('date')
-                amount = transaction.get('amount')
-                description = transaction.get('description', '')
-
-                # Check session duplicates first (within this import)
-                is_session_dup, session_msg = self.check_import_session_duplicate(date, amount, description, account_id)
-                if is_session_dup:
-                    duplicate_report['session_duplicates'].append({
-                        'index': i,
-                        'transaction': transaction,
-                        'reason': session_msg
-                    })
-                    continue
-
-                # Check exact duplicates in database
-                is_exact_dup, exact_dups = self.check_exact_duplicate(date, amount, description, account_id)
-                if is_exact_dup:
-                    duplicate_report['exact_duplicates'].append({
-                        'index': i,
-                        'transaction': transaction,
-                        'existing_transactions': exact_dups
-                    })
-                    continue
-
-                # Check fuzzy duplicates
-                potential_dups = self.check_fuzzy_duplicates(date, amount, description, account_id)
-                if potential_dups[0] and len(potential_dups[1]) > 0:
-                    duplicate_report['potential_duplicates'].append({
-                        'index': i,
-                        'transaction': transaction,
-                        'similar_transactions': potential_dups[1]
-                    })
-                    # Still add to clean transactions for user review
-
-                # Add to clean transactions
-                clean_transactions.append(transaction)
-                duplicate_report['clean_count'] += 1
-
-            except Exception as e:
-                logger.import_logger.error(f"Error checking transaction {i}: {e}")
-                # Add to clean transactions if error occurs
-                clean_transactions.append(transaction)
-                duplicate_report['clean_count'] += 1
-
-        return clean_transactions, duplicate_report
     
     def check_fuzzy_duplicates(self, date, amount, description, account_id, 
                               date_tolerance_days=2, amount_tolerance_percent=0.01,
@@ -248,33 +184,6 @@ class DuplicateDetector:
         
         return duplicate_reports
     
-    def get_duplicate_statistics(self, duplicate_reports):
-        """
-        Generate statistics from duplicate reports
-        """
-        stats = {
-            'total_transactions': len(duplicate_reports),
-            'exact_duplicates': 0,
-            'fuzzy_duplicates': 0,
-            'recommended_imports': 0,
-            'recommended_skips': 0,
-            'recommended_reviews': 0
-        }
-        
-        for report in duplicate_reports:
-            if report['has_exact_duplicates']:
-                stats['exact_duplicates'] += 1
-            if report['has_fuzzy_duplicates']:
-                stats['fuzzy_duplicates'] += 1
-            
-            if report['recommendation'] == 'import':
-                stats['recommended_imports'] += 1
-            elif report['recommendation'] == 'skip':
-                stats['recommended_skips'] += 1
-            elif report['recommendation'] == 'review':
-                stats['recommended_reviews'] += 1
-        
-        return stats
     
     @log_performance("duplicate_detection")
     def check_bulk_import_duplicates_optimized(self, transactions, account_id, progress_callback=None):
@@ -509,45 +418,3 @@ class DuplicateDetector:
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error updating transaction hash: {str(e)}")
-    
-    def bulk_update_transaction_hashes(self, account_id=None):
-        """
-        Update import hashes for all existing transactions
-        Useful for migrating existing data
-        """
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                # Get transactions to update
-                if account_id:
-                    cursor.execute('''
-                        SELECT id, date, amount, description, account_id
-                        FROM transactions
-                        WHERE account_id = ? AND (import_hash IS NULL OR import_hash = '')
-                    ''', (account_id,))
-                else:
-                    cursor.execute('''
-                        SELECT id, date, amount, description, account_id
-                        FROM transactions
-                        WHERE import_hash IS NULL OR import_hash = ''
-                    ''')
-
-                transactions = cursor.fetchall()
-                updated_count = 0
-
-                for transaction in transactions:
-                    trans_id, date, amount, description, acc_id = transaction
-                    transaction_hash = self.generate_transaction_hash(date, amount, description, acc_id)
-
-                    cursor.execute('''
-                        UPDATE transactions
-                        SET import_hash = ?
-                        WHERE id = ?
-                    ''', (transaction_hash, trans_id))
-
-                    updated_count += 1
-
-                conn.commit()
-                return updated_count
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error bulk updating transaction hashes: {str(e)}")

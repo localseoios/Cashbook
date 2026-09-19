@@ -7,7 +7,7 @@ import os
 import time
 from tkinter import messagebox
 
-from utils.performance_logger import logger, log_import_start, log_import_stage, log_import_complete
+from utils.performance_logger import logger, log_import_start, log_import_stage
 from utils.performance_indexes import add_performance_indexes
 from utils.duplicate_detector import DuplicateDetector
 
@@ -209,50 +209,6 @@ class OptimizedImportManager:
                 transaction_count=len(transactions)
             )
             return imported_count, error_count
-
-    def run_import_with_progress(self, transactions, account_id, transaction_manager,
-                                ui_progress_callback=None, on_complete=None):
-        """
-        Run complete import process with progress tracking
-
-        Args:
-            transactions: Transactions to import (after duplicate check)
-            account_id: Account ID
-            transaction_manager: TransactionManager
-            ui_progress_callback: UI progress function
-            on_complete: Callback when complete (imported_count, error_count, duration)
-        """
-        start_time = time.time()
-
-        try:
-            imported_count, error_count = self.import_transactions_batch(
-                transactions,
-                account_id,
-                transaction_manager,
-                progress_callback=ui_progress_callback
-            )
-
-            duration = time.time() - start_time
-
-            log_import_complete(imported_count, len(transactions) - imported_count, duration)
-
-            if on_complete:
-                on_complete(imported_count, error_count, duration)
-
-            return imported_count, error_count
-
-        except Exception as e:
-            duration = time.time() - start_time
-            logger.log_error(
-                e,
-                context="run_import_with_progress",
-                duration=duration
-            )
-
-            if on_complete:
-                on_complete(0, len(transactions), duration)
-
-            raise
 
     def get_log_file_path(self):
         """Get path to current import log file"""

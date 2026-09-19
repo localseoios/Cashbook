@@ -282,18 +282,6 @@ class ActivityLogger:
             db_path=db_path
         )
     
-    def log_report_generation(self, user_id: str, company_name: str, 
-                            report_type: str, db_path: str = None):
-        """Log report generation activity."""
-        self.log_company_activity(
-            user_id=user_id,
-            company_name=company_name,
-            activity_type="REPORT_GENERATED",
-            description=f"Generated {report_type} report",
-            details={"report_type": report_type},
-            db_path=db_path
-        )
-    
     def log_backup_activity(self, user_id: str, backup_type: str, 
                           status: str, db_path: str = None):
         """Log backup activity."""
@@ -313,16 +301,6 @@ class ActivityLogger:
             db_path=db_path
         )
     
-    def log_user_management(self, admin_user: str, action: str, 
-                          target_user: str, db_path: str = None):
-        """Log user management activities."""
-        self.log_user_activity(
-            user_id=admin_user,
-            activity_type=f"USER_{action.upper()}",
-            description=f"Admin '{admin_user}' {action.lower()} user '{target_user}'",
-            details={"target_user": target_user, "admin_action": action},
-            db_path=db_path
-        )
 
 # Global activity logger instance
 _activity_logger = ActivityLogger()
@@ -343,14 +321,6 @@ def log_user_logout(user_id: str, db_path: str = None):
 def log_company_selection(user_id: str, company_name: str, db_path: str = None):
     """Log company selection."""
     get_activity_logger().log_company_selection(user_id, company_name, db_path)
-
-def log_transaction_created(user_id: str, company_name: str, 
-                          transaction_details: Dict = None, db_path: str = None):
-    """Log transaction creation."""
-    get_activity_logger().log_transaction_activity(
-        user_id, company_name, "TRANSACTION_CREATED", 
-        "Created new transaction", transaction_details, db_path
-    )
 
 def log_system_startup(db_path: str = None):
     """Log system startup."""

@@ -205,22 +205,6 @@ class ThreadedChartGenerator:
 
         return self.is_generating
 
-    def cancel_generation(self):
-        """
-        Cancel current chart generation
-        Note: Thread cannot be forcefully stopped, but flag is set
-        """
-        if self.is_generating:
-            logger.import_logger.info("Chart generation cancellation requested")
-            # Thread will complete, but we mark it as cancelled
-            self.is_generating = False
-            return True
-        return False
-
-    def is_busy(self):
-        """Check if currently generating a chart"""
-        return self.is_generating
-
     # Synchronous chart generation methods (for backward compatibility)
     # These delegate to the wrapped ChartGenerator
 
