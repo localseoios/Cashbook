@@ -69,6 +69,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Debounce timer for search
         self._search_after_id = None
 
+        # Debounce timer for window-resize toolbar layout check
+        self._resize_after_id = None
+
         # Track all pending after() callbacks for safe cancellation
         self._pending_after_ids = []
 
@@ -225,6 +228,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             except Exception:
                 pass
             self._split_popup_after_id = None
+        if self._resize_after_id is not None:
+            try:
+                self.after_cancel(self._resize_after_id)
+            except Exception:
+                pass
+            self._resize_after_id = None
 
     def destroy(self):
         """Clean up all pending callbacks before destroying the frame."""
@@ -521,7 +530,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Only trigger if this is the main frame resize, not child widgets
         if event and event.widget == self:
             # Cancel any pending resize operations to prevent excessive calls
-            if hasattr(self, '_resize_after_id'):
+            if self._resize_after_id is not None:
                 self.after_cancel(self._resize_after_id)
 
             # Schedule a toolbar layout check with debouncing
@@ -1167,7 +1176,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.bind("<Shift-F10>", self._show_transaction_context_menu_keyboard)
         self.tree.bind("<Menu>", self._show_transaction_context_menu_keyboard)
 
-        self.tree.bind("<Double-1>", self.start_inline_edit)
+        self.tree.bind("<Double-1>", self.handle_double_click)
         self.tree.bind("<Return>", self.start_inline_edit)
         self.tree.bind("<Down>", self._on_tree_down_arrow)
 
@@ -3452,7 +3461,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 run_in_background(
                     task=find_similar_task,
                     on_success=on_similar_found,
-                    on_error=lambda e: print(f"Error finding similar transactions: {e}"),
+                    on_error=lambda e: logger.error(f"Error finding similar transactions: {e}"),
                     name="find_similar_after_category_change"
                 )
             else:
@@ -3642,7 +3651,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 )
 
                 # Refresh transaction list
-                self.after(500, self.load_transactions)
+                self._safe_after(500, self.load_transactions)
 
         except Exception as e:
             logger.error(f"Error undoing category application: {e}")
