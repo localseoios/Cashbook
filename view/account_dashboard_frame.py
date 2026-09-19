@@ -1,5 +1,4 @@
 import logging
-import tkinter as tk
 from tkinter import messagebox
 import datetime
 
@@ -8,20 +7,16 @@ from ttkbootstrap.constants import *
 
 from model.account import Account
 from model.transaction import TransactionManager
-from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
+from view.dashboard_base import DashboardBase
 
 logger = logging.getLogger(__name__)
 
 
-class AccountDashboardFrame(ResponsiveFrame):
+class AccountDashboardFrame(DashboardBase):
     """Account dashboard frame for viewing account summaries and recent transactions"""
 
     def __init__(self, parent, company_name, db_path, close_callback, open_account_callback):
-        super().__init__(parent)
-        self.parent = parent
-        self.company_name = company_name
-        self.db_path = db_path
-        self.close_callback = close_callback
+        super().__init__(parent, company_name, db_path, close_callback)
         self.open_account_callback = open_account_callback
         self.title = f"Account Dashboard - {company_name}"
 
@@ -55,14 +50,7 @@ class AccountDashboardFrame(ResponsiveFrame):
         main_frame.pack(fill="both", expand=True)
 
         # Header with title and close button
-        header_frame = ttk.Frame(main_frame)
-        header_frame.pack(fill="x", pady=(0, 20))
-
-        title_label = ttk.Label(header_frame, text="Account Dashboard", font=("TkDefaultFont", 18, "bold"))
-        title_label.pack(side="left")
-
-        close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER)
-        close_button.pack(side="right")
+        header_frame = self.create_header(main_frame, "Account Dashboard")
 
         # Account summary section
         summary_frame = ttk.Labelframe(main_frame, text="Account Summaries", padding=10)
@@ -113,9 +101,14 @@ class AccountDashboardFrame(ResponsiveFrame):
         self.tree.tag_configure("expense", foreground="red")
 
         # Status bar
-        self.status_var = tk.StringVar(value="Ready")
-        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief="sunken", anchor="w")
-        status_bar.pack(fill="x", pady=(10, 0))
+        self.status_var = self.create_status_bar(main_frame)
+
+    @property
+    def dashboard_key(self):
+        return f"account_dashboard_{self.company_name}"
+
+    def load_data(self):
+        self.load_accounts()
 
     def load_accounts(self):
         """Load accounts and create summary cards"""
