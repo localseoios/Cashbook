@@ -19,11 +19,6 @@ class ReconciliationAdjustment:
     # Adjustment types
     ADJ_BANK_FEE = 'bank_fee'
     ADJ_INTEREST_EARNED = 'interest_earned'
-    ADJ_INTEREST_PAID = 'interest_paid'
-    ADJ_NSF_CHECK = 'nsf_check'
-    ADJ_DEPOSIT_ERROR = 'deposit_error'
-    ADJ_WITHDRAWAL_ERROR = 'withdrawal_error'
-    ADJ_OTHER = 'other'
 
     def __init__(self, db_path):
         self.db_path = db_path

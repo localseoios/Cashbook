@@ -25,25 +25,13 @@ class BankReconciliationSession(BaseModel):
     """
 
     # Status constants
-    STATUS_PENDING = 'pending'
-    STATUS_IN_PROGRESS = 'in_progress'
     STATUS_COMPLETED = 'completed'
     STATUS_CANCELLED = 'cancelled'
     STATUS_LOCKED = 'locked'
 
-    # Adjustment types
-    ADJ_BANK_FEE = 'bank_fee'
-    ADJ_INTEREST_EARNED = 'interest_earned'
-    ADJ_INTEREST_PAID = 'interest_paid'
-    ADJ_NSF_CHECK = 'nsf_check'
-    ADJ_DEPOSIT_ERROR = 'deposit_error'
-    ADJ_WITHDRAWAL_ERROR = 'withdrawal_error'
-    ADJ_OTHER = 'other'
-
     # Transaction clearance status
     CLEAR_CLEARED = 'cleared'
     CLEAR_OUTSTANDING = 'outstanding'
-    CLEAR_IN_TRANSIT = 'in_transit'
 
     def __init__(self, db_path, id=None, account_id=None, statement_date=None,
                  statement_balance=0.0, book_balance=0.0, difference=0.0,
@@ -341,24 +329,6 @@ class BankReconciliationSession(BaseModel):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error updating reconciliation status: {str(e)}")
 
-    def delete_reconciliation_session(self, session_id):
-        """Delete a reconciliation session and all related data"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                # Enable foreign keys
-
-                # Delete related records first
-                cursor.execute("DELETE FROM reconciliation_matches WHERE reconciliation_session_id = ?", (session_id,))
-                cursor.execute("DELETE FROM bank_statement_transactions WHERE reconciliation_session_id = ?", (session_id,))
-                cursor.execute("DELETE FROM bank_reconciliation_sessions WHERE id = ?", (session_id,))
-
-                conn.commit()
-                return cursor.rowcount > 0
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error deleting reconciliation session: {str(e)}")
-
     # ==================== CLEARANCE TRACKING ====================
 
     @require_permission('reconciliation:perform')
@@ -487,94 +457,6 @@ class BankReconciliationSession(BaseModel):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error getting outstanding items: {str(e)}")
 
-    def get_cleared_items(self, session_id):
-        """Get all cleared transactions for a session"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                cursor.execute('''
-                    SELECT t.id, t.date, t.description, t.amount, t.type,
-                           tc.cleared_date, tc.bank_reference, tc.notes
-                    FROM transactions t
-                    JOIN transaction_clearance tc ON t.id = tc.transaction_id
-                    WHERE tc.reconciliation_session_id = ?
-                      AND tc.clearance_status = 'cleared'
-                    ORDER BY tc.cleared_date, t.date
-                ''', (session_id,))
-
-                items = []
-                for row in cursor.fetchall():
-                    items.append({
-                        'id': row[0],
-                        'date': row[1],
-                        'description': row[2],
-                        'amount': row[3],
-                        'type': row[4],
-                        'cleared_date': row[5],
-                        'bank_reference': row[6],
-                        'notes': row[7]
-                    })
-
-                return items
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error getting cleared items: {str(e)}")
-
-    # ==================== LOCKING & COMPLIANCE ====================
-
-    @require_permission('reconciliation:approve')
-    def lock_reconciliation(self, session_id, locked_by=None):
-        """Lock a completed reconciliation to prevent modifications"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                # Verify session is completed
-                session = self.get_reconciliation_session(session_id)
-                if not session:
-                    raise ValueError(f"Session {session_id} not found")
-                if session['status'] != self.STATUS_COMPLETED:
-                    raise ValueError("Only completed reconciliations can be locked")
-
-                cursor.execute('''
-                    UPDATE bank_reconciliation_sessions
-                    SET is_locked = 1, locked_by = ?, locked_at = ?, status = ?
-                    WHERE id = ?
-                ''', (locked_by, datetime.now(), self.STATUS_LOCKED, session_id))
-
-                self._log_audit(cursor, session_id, 'LOCK',
-                               "Reconciliation locked for audit compliance",
-                               performed_by=locked_by)
-
-                conn.commit()
-                return True
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error locking reconciliation: {str(e)}")
-
-    def unlock_reconciliation(self, session_id, unlocked_by=None, reason=None):
-        """Unlock a reconciliation (requires audit reason)"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-
-                if not reason:
-                    raise ValueError("Reason required to unlock a reconciliation")
-
-                cursor.execute('''
-                    UPDATE bank_reconciliation_sessions
-                    SET is_locked = 0, locked_by = NULL, locked_at = NULL, status = ?
-                    WHERE id = ?
-                ''', (self.STATUS_COMPLETED, session_id))
-
-                self._log_audit(cursor, session_id, 'UNLOCK',
-                               f"Reconciliation unlocked. Reason: {reason}",
-                               performed_by=unlocked_by)
-
-                conn.commit()
-                return True
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error unlocking reconciliation: {str(e)}")
-
     # ==================== AUDIT LOGGING ====================
 
     def _log_audit(self, cursor, session_id, action, details,
@@ -615,42 +497,6 @@ class BankReconciliationSession(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error getting last reconciled balance: {str(e)}")
-
-    def verify_opening_balance(self, account_id, expected_opening_balance):
-        """
-        Verify that opening balance matches last reconciled balance.
-        Returns discrepancy if any.
-        """
-        last_recon = self.get_last_reconciled_balance(account_id)
-
-        if last_recon is None:
-            # First reconciliation - nothing to verify
-            return {
-                'verified': True,
-                'is_first_reconciliation': True,
-                'message': 'First reconciliation for this account'
-            }
-
-        difference = expected_opening_balance - last_recon['balance']
-
-        if abs(difference) < 0.01:
-            return {
-                'verified': True,
-                'is_first_reconciliation': False,
-                'last_reconciled_date': last_recon['date'],
-                'last_reconciled_balance': last_recon['balance']
-            }
-        else:
-            return {
-                'verified': False,
-                'is_first_reconciliation': False,
-                'last_reconciled_date': last_recon['date'],
-                'last_reconciled_balance': last_recon['balance'],
-                'expected': expected_opening_balance,
-                'difference': difference,
-                'message': f"Opening balance (${expected_opening_balance:.2f}) doesn't match "
-                          f"last reconciled balance (${last_recon['balance']:.2f})"
-            }
 
     # ==================== DELEGATED METHODS ====================
     # These methods delegate to the extracted classes for backward compatibility.
