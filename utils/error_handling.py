@@ -11,7 +11,6 @@ import json
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Callable, Union
 from enum import Enum
-import tkinter as tk
 from tkinter import messagebox
 
 from utils.db_utils import get_db_connection
@@ -33,10 +32,8 @@ class ErrorCategory(Enum):
     VALIDATION = "validation"
     NETWORK = "network"
     FILE_IO = "file_io"
-    USER_INPUT = "user_input"
     SYSTEM = "system"
     BUSINESS_LOGIC = "business_logic"
-    UI = "ui"
 
 
 class CashbookError(Exception):
@@ -439,138 +436,6 @@ class ErrorHandler:
             messagebox.showinfo(title, detailed_message)
 
 
-class ErrorRecoveryDialog:
-    """Dialog for showing error details and recovery options"""
-    
-    def __init__(self, parent, error: Union[Exception, CashbookError], 
-                 recovery_options: List[Dict[str, Any]] = None):
-        self.parent = parent
-        self.error = error
-        self.recovery_options = recovery_options or []
-        self.result = None
-        
-        self.create_dialog()
-    
-    def create_dialog(self):
-        """Create the error recovery dialog"""
-        self.dialog = tk.Toplevel(self.parent)
-        self.dialog.title("Error Recovery")
-        self.dialog.geometry("600x400")
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        self.dialog.protocol("WM_DELETE_WINDOW", self._close)
-        self.dialog.bind("<Escape>", lambda e: self._close())
-
-        # Center the dialog
-        self.dialog.update_idletasks()
-        x = (self.dialog.winfo_screenwidth() // 2) - (self.dialog.winfo_width() // 2)
-        y = (self.dialog.winfo_screenheight() // 2) - (self.dialog.winfo_height() // 2)
-        self.dialog.geometry(f"+{x}+{y}")
-        
-        self.setup_ui()
-    
-    def setup_ui(self):
-        """Setup the dialog UI"""
-        main_frame = tk.Frame(self.dialog)
-        main_frame.pack(fill="both", expand=True, padx=20, pady=20)
-        
-        # Error icon and title
-        header_frame = tk.Frame(main_frame)
-        header_frame.pack(fill="x", pady=(0, 20))
-        
-        error_icon = tk.Label(header_frame, text="Warning", font=("Segoe UI", 14, "bold"))
-        error_icon.pack(side="left", padx=(0, 10))
-        
-        title_label = tk.Label(
-            header_frame,
-            text="An Error Occurred",
-            font=("Segoe UI", 16, "bold")
-        )
-        title_label.pack(side="left")
-        
-        # Error message
-        message_frame = tk.Labelframe(main_frame, text="Error Details", padding=10)
-        message_frame.pack(fill="x", pady=(0, 20))
-        
-        message_text = tk.Text(
-            message_frame,
-            height=6,
-            wrap="word",
-            font=("Segoe UI", 10),
-            state="disabled"
-        )
-        message_text.pack(fill="both", expand=True)
-        
-        # Insert error message
-        error_message = str(self.error)
-        if isinstance(self.error, CashbookError) and self.error.technical_details:
-            error_message += f"\n\nTechnical Details:\n{self.error.technical_details}"
-        
-        message_text.config(state="normal")
-        message_text.insert("1.0", error_message)
-        message_text.config(state="disabled")
-        
-        # Recovery options
-        if self.recovery_options:
-            options_frame = tk.Labelframe(main_frame, text="Recovery Options", padding=10)
-            options_frame.pack(fill="x", pady=(0, 20))
-            
-            for i, option in enumerate(self.recovery_options):
-                btn = tk.Button(
-                    options_frame,
-                    text=option['text'],
-                    command=lambda opt=option: self.select_option(opt),
-                    width=30
-                )
-                btn.pack(pady=5)
-        
-        # Buttons
-        button_frame = tk.Frame(main_frame)
-        button_frame.pack(fill="x")
-        
-        tk.Button(
-            button_frame,
-            text="Close",
-            command=self._close,
-            width=10
-        ).pack(side="right")
-        
-        tk.Button(
-            button_frame,
-            text="Copy Error",
-            command=self.copy_error,
-            width=10
-        ).pack(side="right", padx=(0, 10))
-    
-    def _close(self):
-        self.parent.focus_set()
-        self.dialog.destroy()
-
-    def select_option(self, option: Dict[str, Any]):
-        """Handle recovery option selection"""
-        self.result = option
-        if 'callback' in option:
-            option['callback']()
-        self.parent.focus_set()
-        self.dialog.destroy()
-    
-    def copy_error(self):
-        """Copy error details to clipboard"""
-        error_text = f"Error: {str(self.error)}\n"
-        error_text += f"Time: {datetime.now().isoformat()}\n"
-        
-        if isinstance(self.error, CashbookError):
-            error_text += f"Category: {self.error.category.value}\n"
-            error_text += f"Severity: {self.error.severity.value}\n"
-            if self.error.technical_details:
-                error_text += f"Technical Details: {self.error.technical_details}\n"
-        
-        self.dialog.clipboard_clear()
-        self.dialog.clipboard_append(error_text)
-        messagebox.showinfo("Copied", "Error details copied to clipboard")
-
-
 # Global error handler instance
 _global_error_handler = None
 
@@ -587,92 +452,3 @@ def handle_error(error: Union[Exception, CashbookError],
     """Convenience function to handle errors using the global handler"""
     return get_error_handler().handle_error(error, context, show_dialog)
 
-
-def error_handler(show_dialog: bool = True,
-                 category: ErrorCategory = None,
-                 severity: ErrorSeverity = ErrorSeverity.MEDIUM,
-                 recovery_suggestions: List[str] = None):
-    """
-    Decorator for automatic error handling
-
-    Usage:
-        @error_handler(show_dialog=True, category=ErrorCategory.DATABASE)
-        def some_database_function():
-            # Function code here
-            pass
-    """
-    def decorator(func):
-        def wrapper(*args, **kwargs):
-            try:
-                return func(*args, **kwargs)
-            except CashbookError as e:
-                # Already a CashbookError, just handle it
-                handle_error(e, {'function': func.__name__}, show_dialog)
-                return None
-            except Exception as e:
-                # Convert to CashbookError if category is specified
-                if category:
-                    cashbook_error = CashbookError(
-                        message=str(e),
-                        category=category,
-                        severity=severity,
-                        recovery_suggestions=recovery_suggestions,
-                        technical_details=traceback.format_exc()
-                    )
-                    handle_error(cashbook_error, {'function': func.__name__}, show_dialog)
-                else:
-                    handle_error(e, {'function': func.__name__}, show_dialog)
-                return None
-
-        return wrapper
-    return decorator
-
-
-def safe_execute(func: Callable, *args, default_return=None,
-                context: Dict[str, Any] = None, **kwargs):
-    """
-    Safely execute a function with automatic error handling
-
-    Args:
-        func: Function to execute
-        *args: Function arguments
-        default_return: Value to return if function fails
-        context: Additional context for error handling
-        **kwargs: Function keyword arguments
-
-    Returns:
-        Function result or default_return if error occurs
-    """
-    try:
-        return func(*args, **kwargs)
-    except Exception as e:
-        handle_error(e, context or {'function': func.__name__})
-        return default_return
-
-
-class ErrorContext:
-    """Context manager for error handling"""
-
-    def __init__(self, operation_name: str, show_dialog: bool = True,
-                 category: ErrorCategory = ErrorCategory.SYSTEM):
-        self.operation_name = operation_name
-        self.show_dialog = show_dialog
-        self.category = category
-        self.context = {'operation': operation_name}
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        if exc_type is not None:
-            if not isinstance(exc_val, CashbookError):
-                # Convert to CashbookError
-                exc_val = CashbookError(
-                    message=str(exc_val),
-                    category=self.category,
-                    technical_details=traceback.format_exc()
-                )
-
-            handle_error(exc_val, self.context, self.show_dialog)
-            return True  # Suppress the exception
-        return False
