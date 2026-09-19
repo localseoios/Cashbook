@@ -294,8 +294,7 @@ class BillReminder:
         try:
             from icalendar import Calendar, Event
             from datetime import datetime, timedelta
-            import pytz
-            
+
             # Get upcoming bills
             with get_db_connection(self.db_path) as (conn, cursor):
                 cursor.execute("""

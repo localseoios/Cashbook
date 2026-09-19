@@ -243,22 +243,6 @@ class ServiceManager:
         except Exception as e:
             logger.error(f"Error notifying categorization: {str(e)}")
     
-    def enable_auto_categorization(self, enabled=True):
-        """Enable or disable auto-categorization"""
-        auto_service = self.get_auto_categorization_service()
-        if auto_service:
-            auto_service.enable_service(enabled)
-    
-    def is_auto_categorization_enabled(self):
-        """Check if auto-categorization is enabled"""
-        auto_service = self.get_auto_categorization_service()
-        return auto_service.is_enabled if auto_service else False
-    
-    def get_auto_categorization_stats(self):
-        """Get auto-categorization statistics"""
-        auto_service = self.get_auto_categorization_service()
-        return auto_service.get_statistics() if auto_service else {}
-    
     def process_imported_transactions(self, transaction_ids, progress_callback=None):
         """Process imported transactions for batch auto-categorization"""
         auto_service = self.get_auto_categorization_service()
@@ -274,11 +258,6 @@ class ServiceManager:
 
 # Global service manager instance
 service_manager = ServiceManager()
-
-
-def get_service_manager():
-    """Get the global service manager instance"""
-    return service_manager
 
 
 def initialize_services(db_path, main_window=None):

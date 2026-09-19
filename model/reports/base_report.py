@@ -4,13 +4,13 @@ Provides common formatting utilities for all standard reports
 Refactored with improved architecture
 """
 import os
-from typing import Dict, List, Optional, Generator
+from typing import Dict, List, Optional
 from abc import ABC, abstractmethod
 
 from model.reports.db_manager import get_db_manager
 from model.reports.cache_manager import get_cache_manager, ReportCacheManager
 from model.reports.formatters import (
-    ReportFormatter, GSTCalculator,
+    ReportFormatter,
     format_currency, format_date, format_percentage, format_gst_rate
 )
 
@@ -25,9 +25,6 @@ class BaseReport(ABC):
     - Unified formatting utilities
     - Support for large dataset pagination
     """
-
-    # Class-level configuration
-    CHUNK_SIZE = 1000  # For paginated queries
 
     def __init__(self, db_path: str, report_name: str, description: str = ""):
         """
@@ -54,10 +51,6 @@ class BaseReport(ABC):
     def set_parameter(self, name: str, value) -> None:
         """Set a report parameter"""
         self.parameters[name] = value
-
-    def get_parameter(self, name: str, default=None):
-        """Get a report parameter"""
-        return self.parameters.get(name, default)
 
     @abstractmethod
     def generate(self) -> Dict:
@@ -287,20 +280,6 @@ class StandardReport(BaseReport):
         except Exception:
             return {'company_name': 'Company Name'}
 
-    def get_account_name(self) -> str:
-        """Get account name or return '*** ALL ***' for all accounts"""
-        if self.account_id is None:
-            return "*** ALL ***"
-
-        try:
-            query = "SELECT name FROM accounts WHERE id = ?"
-            results = self._db_manager.execute_query(query, (self.account_id,))
-            if results:
-                return results[0]['name']
-            return "*** ALL ***"
-        except Exception:
-            return "*** ALL ***"
-
     def get_account_number(self) -> str:
         """Get account number or return '*** ALL ***' for all accounts"""
         if self.account_id is None:
@@ -410,83 +389,3 @@ class IncomeExpenseReport(StandardReport):
         )
 
         return self._db_manager.execute_query(query, tuple(params))
-
-    def query_balance_sheet_transactions(self) -> List[Dict]:
-        """Query balance sheet transactions (not income/expense)"""
-        query = """
-            SELECT
-                c.name AS category_name,
-                c.type AS category_type,
-                SUM(t.amount) AS amount,
-                COUNT(*) AS transaction_count
-            FROM transactions t
-            LEFT JOIN categories c ON t.category_id = c.id
-            WHERE t.type NOT IN ('income', 'expense')
-              AND t.date >= ? AND t.date <= ?
-        """
-        params = [self.date_from, self.date_to]
-
-        if self.account_id is not None:
-            query += " AND t.account_id = ?"
-            params.append(self.account_id)
-
-        query += " GROUP BY c.name, c.type ORDER BY c.name"
-
-        return self._db_manager.execute_query(query, tuple(params))
-
-    def query_all_transactions_chunked(self, chunk_size: int = None
-                                       ) -> Generator[List[Dict], None, None]:
-        """
-        Query all transactions in chunks for memory efficiency.
-
-        Yields:
-            Lists of transaction dicts (chunk_size at a time)
-        """
-        if chunk_size is None:
-            chunk_size = self.CHUNK_SIZE
-
-        query = """
-            SELECT
-                v.date, v.description, v.type, v.category_name,
-                v.gst_percentage, v.gross_amount, v.gst_amount, v.net_amount,
-                v.account_id
-            FROM v_transaction_gst v
-            WHERE v.date >= ? AND v.date <= ?
-        """
-        params = [self.date_from, self.date_to]
-
-        if self.account_id is not None:
-            query += " AND v.account_id = ?"
-            params.append(self.account_id)
-
-        query += " ORDER BY v.type, v.category_name, v.date"
-
-        yield from self._db_manager.execute_chunked(
-            query, tuple(params), chunk_size
-        )
-
-    def group_by_category(self,
-                          transactions: List[Dict]) -> Dict[str, List[Dict]]:
-        """Group transactions by category"""
-        grouped = {}
-
-        for transaction in transactions:
-            category = transaction.get('category_name', 'Uncategorized')
-            category = category or 'Uncategorized'
-            if category not in grouped:
-                grouped[category] = []
-            grouped[category].append(transaction)
-
-        return grouped
-
-    def calculate_subtotal(self,
-                           transactions: List[Dict], field: str) -> float:
-        """Calculate subtotal for a specific field"""
-        return sum(t.get(field, 0.0) or 0.0 for t in transactions)
-
-    # GST calculations (delegate to GSTCalculator)
-    def get_gst_on_amount(self, amount: float, gst_percentage: float) -> float:
-        return GSTCalculator.calculate_gst_from_gross(amount, gst_percentage)
-
-    def get_net_amount(self, gross_amount: float, gst_amount: float) -> float:
-        return round(gross_amount - gst_amount, 2)

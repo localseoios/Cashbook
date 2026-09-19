@@ -93,31 +93,6 @@ class ReportDatabaseManager:
                 return [dict(row) for row in cursor.fetchall()]
             return cursor
 
-    def execute_chunked(self, query: str, params: tuple = None,
-                        chunk_size: int = 1000) -> Generator[list, None, None]:
-        """
-        Execute query and yield results in chunks for memory efficiency.
-
-        Args:
-            query: SQL query string
-            params: Query parameters
-            chunk_size: Number of rows per chunk
-
-        Yields:
-            List of dict results (chunk_size at a time)
-        """
-        with self.get_cursor() as cursor:
-            if params:
-                cursor.execute(query, params)
-            else:
-                cursor.execute(query)
-
-            while True:
-                rows = cursor.fetchmany(chunk_size)
-                if not rows:
-                    break
-                yield [dict(row) for row in rows]
-
     def get_data_hash(self, date_from: str, date_to: str,
                       account_id: int = None) -> str:
         """

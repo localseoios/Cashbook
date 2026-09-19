@@ -28,20 +28,14 @@ class ShareHistory(BaseModel):
     METHOD_CLOUD_UPLOAD = 'cloud_upload'
     METHOD_DIRECT_EXPORT = 'direct_export'
     METHOD_CLOUD_BACKUP = 'cloud_backup'
-    METHOD_EMAIL_SHARE = 'email_share'
 
     # Share status
     STATUS_ACTIVE = 'active'
     STATUS_EXPIRED = 'expired'
     STATUS_REVOKED = 'revoked'
     STATUS_COMPLETED = 'completed'
-    STATUS_FAILED = 'failed'
 
     # Cloud providers
-    PROVIDER_DROPBOX = 'dropbox'
-    PROVIDER_GDRIVE = 'gdrive'
-    PROVIDER_ONEDRIVE = 'onedrive'
-    PROVIDER_S3 = 's3'
     PROVIDER_LOCAL = 'local'
 
     def __init__(self, db_path: str):

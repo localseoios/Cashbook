@@ -90,18 +90,6 @@ class User(BaseModel):
             self.id = self.create(data)
             return self.id is not None
 
-    def change_password(self, new_password):
-        """Change the user's password"""
-        if not self.id:
-            raise ValueError("User must be saved before changing password")
-
-        if not new_password:
-            raise ValueError("New password is required")
-
-        hashed_password, salt = _hash_password_pbkdf2(new_password)
-
-        return self.update(self.id, {"password": hashed_password, "salt": salt})
-
     def delete(self):
         """Delete the user, with special handling for admin users"""
         if not self.id:
@@ -227,87 +215,3 @@ class User(BaseModel):
                 return row[0] if row else None
         except _sqlite3.Error:
             return None
-
-    @classmethod
-    def authenticate(cls, db_path, username, password):
-        """
-        Authenticate a user with username and password
-
-        Returns:
-            User object if authentication successful, None otherwise
-        """
-        model = cls(db_path)
-
-        try:
-            conn = model._get_connection()
-            cursor = conn.cursor()
-
-            cursor.execute(
-                "SELECT id, username, role, password, salt FROM users WHERE username = ?",
-                (username,)
-            )
-
-            result = cursor.fetchone()
-
-            if result:
-                user_id, uname, role, stored_hash, salt = result
-
-                # Verify password: PBKDF2 if salt exists, legacy SHA-256 otherwise
-                if salt:
-                    candidate = hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100000).hex()
-                    match = (candidate == stored_hash)
-                else:
-                    legacy_hash = hashlib.sha256(password.encode()).hexdigest()
-                    match = (legacy_hash == stored_hash)
-
-                if match:
-                    # Migrate legacy SHA-256 hash to PBKDF2 on successful login
-                    if not salt:
-                        new_hash, new_salt = _hash_password_pbkdf2(password)
-                        cursor.execute(
-                            "UPDATE users SET password = ?, salt = ? WHERE id = ?",
-                            (new_hash, new_salt, user_id)
-                        )
-                        conn.commit()
-
-                    return cls(db_path, id=user_id, username=uname, role=role)
-
-            return None
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Authentication error: {str(e)}")
-        finally:
-            if conn:
-                conn.close()
-
-    @classmethod
-    def get_by_username(cls, db_path, username):
-        """Get a user by username"""
-        model = cls(db_path)
-
-        try:
-            conn = model._get_connection()
-            cursor = conn.cursor()
-
-            cursor.execute(
-                "SELECT id, username, role FROM users WHERE username = ?",
-                (username,)
-            )
-
-            result = cursor.fetchone()
-
-            if result:
-                # Create and return a user object
-                user = cls(
-                    db_path,
-                    id=result[0],
-                    username=result[1],
-                    role=result[2]
-                )
-                return user
-
-            return None
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error fetching user: {str(e)}")
-        finally:
-            if conn:
-                conn.close()

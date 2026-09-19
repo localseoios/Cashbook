@@ -346,51 +346,10 @@ class SmartCategorizationManager:
             perf_logger.log_error(e, context=f"apply_category_to_group({group_id})")
             return 0
 
-    def apply_category_to_similar(self,
-                                  source_transaction_id: int,
-                                  category_id: int
-                                  ) -> int:
-        """
-        When user manually categorizes a transaction, auto-apply to similar ones.
-
-        Args:
-            source_transaction_id: The transaction user just categorized
-            category_id: The category they selected
-
-        Returns:
-            Number of similar transactions auto-categorized
-        """
-        # Find group
-        group = self.find_similar_to_transaction(source_transaction_id)
-        if not group:
-            return 0
-
-        # Apply to all EXCEPT the source (already categorized)
-        count = self.apply_category_to_group(
-            group.group_id,
-            category_id,
-            exclude_transaction_ids=[source_transaction_id]
-        )
-
-        return count
-
     def get_pending_groups(self) -> List[SimilarityGroup]:
         """Get all pending (not yet categorized) similarity groups"""
         with self._groups_lock:
             return [g for g in self.pending_groups.values() if g.status == 'pending']
-
-    def get_group_by_id(self, group_id: str) -> Optional[SimilarityGroup]:
-        """Get group by ID"""
-        with self._groups_lock:
-            return self.pending_groups.get(group_id)
-
-    def dismiss_group(self, group_id: str):
-        """Mark a group as dismissed (user chose not to categorize)"""
-        with self._groups_lock:
-            group = self.pending_groups.get(group_id)
-            if group:
-                group.status = 'dismissed'
-        perf_logger.import_logger.info(f"Group {group_id} dismissed")
 
     def clear_pending_groups(self):
         """Clear all pending groups (e.g., after user reviews all)"""
@@ -501,22 +460,3 @@ def get_smart_categorization_manager(db_path: str) -> SmartCategorizationManager
         if db_path not in _manager_instances:
             _manager_instances[db_path] = SmartCategorizationManager(db_path)
         return _manager_instances[db_path]
-
-
-def cleanup_manager(db_path: str):
-    """Remove manager instance for a database (call on company switch/close)"""
-    with _instance_lock:
-        instance = _manager_instances.pop(db_path, None)
-    # Call clear outside _instance_lock to avoid ABBA deadlock with _groups_lock
-    if instance:
-        instance.clear_pending_groups()
-
-
-def cleanup_all_managers():
-    """Remove all manager instances (call on application exit)"""
-    with _instance_lock:
-        instances = list(_manager_instances.values())
-        _manager_instances.clear()
-    # Call clear outside _instance_lock to avoid ABBA deadlock with _groups_lock
-    for instance in instances:
-        instance.clear_pending_groups()

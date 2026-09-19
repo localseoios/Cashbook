@@ -138,23 +138,6 @@ class BankStatementTransaction(BaseModel):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error retrieving bank statement transactions: {str(e)}")
 
-    def update_match_status(self, transaction_id, match_status, matched_transaction_id=None,
-                           match_confidence=0.0):
-        """Update the match status of a bank statement transaction"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute('''
-                    UPDATE bank_statement_transactions
-                    SET match_status = ?, matched_transaction_id = ?, match_confidence = ?
-                    WHERE id = ?
-                ''', (match_status, matched_transaction_id, match_confidence, transaction_id))
-
-                conn.commit()
-                return cursor.rowcount > 0
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error updating match status: {str(e)}")
-
     def get_unmatched_transactions(self, reconciliation_session_id):
         """Get all unmatched bank statement transactions"""
         return self.get_bank_statement_transactions(reconciliation_session_id, 'unmatched')
@@ -162,18 +145,6 @@ class BankStatementTransaction(BaseModel):
     def get_matched_transactions(self, reconciliation_session_id):
         """Get all matched bank statement transactions"""
         return self.get_bank_statement_transactions(reconciliation_session_id, 'matched')
-
-    def delete_bank_statement_transaction(self, transaction_id):
-        """Delete a bank statement transaction"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute("DELETE FROM bank_statement_transactions WHERE id = ?", (transaction_id,))
-
-                conn.commit()
-                return cursor.rowcount > 0
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error deleting bank statement transaction: {str(e)}")
 
     def get_transaction_by_id(self, transaction_id):
         """Get a specific bank statement transaction by ID"""
@@ -206,75 +177,3 @@ class BankStatementTransaction(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error retrieving bank statement transaction: {str(e)}")
-
-    def get_transactions_by_amount_range(self, reconciliation_session_id, min_amount, max_amount):
-        """Get bank statement transactions within an amount range"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute('''
-                    SELECT bst.*, t.description as matched_description
-                    FROM bank_statement_transactions bst
-                    LEFT JOIN transactions t ON bst.matched_transaction_id = t.id
-                    WHERE bst.reconciliation_session_id = ?
-                    AND bst.amount BETWEEN ? AND ?
-                    ORDER BY bst.date, bst.amount
-                ''', (reconciliation_session_id, min_amount, max_amount))
-
-                transactions = []
-                for row in cursor.fetchall():
-                    transaction = {
-                        'id': row[0],
-                        'reconciliation_session_id': row[1],
-                        'date': row[2],
-                        'description': row[3],
-                        'amount': row[4],
-                        'reference': row[5],
-                        'transaction_type': row[6],
-                        'matched_transaction_id': row[7],
-                        'match_confidence': row[8],
-                        'match_status': row[9],
-                        'created_date': row[10],
-                        'matched_description': row[11]
-                    }
-                    transactions.append(transaction)
-
-                return transactions
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error retrieving transactions by amount range: {str(e)}")
-
-    def get_transactions_by_date_range(self, reconciliation_session_id, start_date, end_date):
-        """Get bank statement transactions within a date range"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute('''
-                    SELECT bst.*, t.description as matched_description
-                    FROM bank_statement_transactions bst
-                    LEFT JOIN transactions t ON bst.matched_transaction_id = t.id
-                    WHERE bst.reconciliation_session_id = ?
-                    AND bst.date BETWEEN ? AND ?
-                    ORDER BY bst.date, bst.amount
-                ''', (reconciliation_session_id, start_date, end_date))
-
-                transactions = []
-                for row in cursor.fetchall():
-                    transaction = {
-                        'id': row[0],
-                        'reconciliation_session_id': row[1],
-                        'date': row[2],
-                        'description': row[3],
-                        'amount': row[4],
-                        'reference': row[5],
-                        'transaction_type': row[6],
-                        'matched_transaction_id': row[7],
-                        'match_confidence': row[8],
-                        'match_status': row[9],
-                        'created_date': row[10],
-                        'matched_description': row[11]
-                    }
-                    transactions.append(transaction)
-
-                return transactions
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error retrieving transactions by date range: {str(e)}")

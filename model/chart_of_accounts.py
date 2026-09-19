@@ -204,17 +204,6 @@ class ChartOfAccounts(BaseModel):
         '''
         return self.execute_query(query)
 
-    def get_accounts_by_classification(self, classification):
-        """Get all accounts for a specific classification"""
-        query = '''
-        SELECT id, account_number, account_name, classification, account_type,
-               parent_id, level, is_active, description
-        FROM chart_of_accounts
-        WHERE classification = ? AND is_active = 1
-        ORDER BY account_number
-        '''
-        return self.execute_query(query, [classification])
-
     def validate_accounting_equation(self):
         """Validate that the accounting equation (Assets = Liabilities + Equity) is balanced"""
         # Get balances by classification

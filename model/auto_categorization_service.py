@@ -1,5 +1,4 @@
 import logging
-import threading
 import time
 from typing import Dict, List, Optional, Callable
 from model.similarity_engine import OptimizedSimilarityEngine
@@ -31,9 +30,7 @@ class AutoCategorizationService:
         
         # State
         self.is_enabled = True
-        self.processing_queue = []
-        self.processing_lock = threading.Lock()
-        
+
     def register_suggestion_callback(self, callback: Callable):
         """Register a callback function for categorization suggestions"""
         self.suggestion_callbacks.append(callback)

@@ -788,33 +788,6 @@ class JournalEntry(BaseModel):
         except sqlite3.Error as e:
             raise DatabaseError(f"Error posting journal entry: {str(e)}")
 
-    def unpost_entry(self, entry_id):
-        """Unpost an entry (change status from posted to draft)"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                # Verify entry exists and is posted
-                cursor.execute("SELECT status, entry_number FROM journal_entries WHERE id = ?", (entry_id,))
-                result = cursor.fetchone()
-
-                if not result:
-                    raise ValueError(f"Journal entry {entry_id} not found")
-
-                if result[0] != self.STATUS_POSTED:
-                    raise ValueError(f"Entry {result[1]} is not posted (status: {result[0]})")
-
-                # Update status
-                cursor.execute('''
-                    UPDATE journal_entries
-                    SET status = ?, approved_by = NULL, approved_at = NULL, updated_at = ?
-                    WHERE id = ?
-                ''', (self.STATUS_DRAFT, datetime.now(), entry_id))
-
-                conn.commit()
-                return True
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error unposting journal entry: {str(e)}")
-
     # --- Delegation to JournalEntryTemplate for backward compatibility ---
 
     def _get_template_manager(self):

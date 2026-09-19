@@ -242,28 +242,6 @@ class GSTManager:
             )
             conn.commit()
 
-    def invalidate_category_cache(self, category_id: int):
-        """
-        Invalidate cache for all transactions in a category
-
-        Args:
-            category_id: ID of the category
-        """
-        with get_db_connection(self.db_path) as (conn, cursor):
-            cursor.execute(
-                "DELETE FROM gst_report_cache WHERE category_id = ?",
-                (category_id,)
-            )
-            conn.commit()
-
-    def clear_all_cache(self):
-        """Clear all cached GST calculations"""
-        with get_db_connection(self.db_path) as (conn, cursor):
-            cursor.execute("DELETE FROM gst_report_cache")
-            conn.commit()
-            rows_deleted = cursor.rowcount
-            return rows_deleted
-
     def _get_from_cache(self, transaction_id: int) -> Optional[Dict]:
         """
         Get cached GST calculation
