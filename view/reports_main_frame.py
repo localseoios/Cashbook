@@ -2482,7 +2482,8 @@ class ReportsMainFrame(ttk.Frame):
                     'company_name': meta.get('company_name', ''),
                     'trd_no': meta.get('trd_no', ''),
                 }
-        except Exception:
+        except Exception as e:
+            logger.log_error(e, context="get_report_company_info", db_path=self.db_path)
             return {'company_name': '', 'trd_no': ''}
 
     def _build_pdf_report_header(self, elements, styles,
