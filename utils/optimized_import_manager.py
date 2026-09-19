@@ -9,7 +9,6 @@ from tkinter import messagebox
 
 from utils.performance_logger import logger, log_import_start, log_import_stage, log_import_complete
 from utils.performance_indexes import add_performance_indexes
-from utils.background_processor import background_processor, ProgressTracker
 from utils.duplicate_detector import DuplicateDetector
 
 
