@@ -3,7 +3,7 @@ Cloud Storage Base - Abstract base class for cloud storage providers
 """
 
 import logging
-from typing import Dict, Any, List
+from typing import Dict, Any
 from abc import ABC, abstractmethod
 
 # Setup logging
@@ -34,20 +34,6 @@ class CloudStorageProvider(ABC):
         pass
 
     @abstractmethod
-    def list_files(self, folder_path: str = "/") -> List[Dict[str, Any]]:
-        """List files in a folder"""
-        pass
-
-    @abstractmethod
-    def delete_file(self, remote_path: str) -> bool:
-        """Delete a file from cloud storage"""
-        pass
-
-    @abstractmethod
     def is_connected(self) -> bool:
         """Check if connected to the provider"""
         pass
-
-    def get_provider_name(self) -> str:
-        """Get the provider name"""
-        return self.__class__.__name__.replace('Provider', '').lower()

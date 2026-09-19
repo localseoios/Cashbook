@@ -5,7 +5,7 @@ Cloud Storage - AWS S3 Provider Implementation
 import os
 import logging
 from datetime import datetime
-from typing import Dict, Any, List
+from typing import Dict, Any
 
 from utils.cloud_storage_base import CloudStorageProvider
 
@@ -161,51 +161,6 @@ class AWSS3Provider(CloudStorageProvider):
         except Exception as e:
             logger.error(f"AWS S3 presigned URL error: {e}")
             return ""
-
-    def list_files(self, folder_path: str = "/") -> List[Dict[str, Any]]:
-        """List files in S3 bucket/folder"""
-        if not self.is_connected():
-            return []
-
-        try:
-            prefix = folder_path.strip('/') + '/' if folder_path and folder_path != '/' else ''
-
-            response = self.client.list_objects_v2(
-                Bucket=self.bucket_name,
-                Prefix=prefix
-            )
-
-            files = []
-            for item in response.get('Contents', []):
-                files.append({
-                    'name': os.path.basename(item['Key']),
-                    'path': '/' + item['Key'],
-                    'size': item['Size'],
-                    'modified': item['LastModified'].isoformat(),
-                    'type': 'file',
-                    'etag': item.get('ETag', '').strip('"')
-                })
-
-            return files
-
-        except Exception as e:
-            logger.error(f"AWS S3 list files error: {e}")
-            return []
-
-    def delete_file(self, remote_path: str) -> bool:
-        """Delete file from AWS S3"""
-        if not self.is_connected():
-            return False
-
-        try:
-            s3_key = remote_path.lstrip('/')
-            self.client.delete_object(Bucket=self.bucket_name, Key=s3_key)
-            logger.info(f"Deleted from S3: {s3_key}")
-            return True
-
-        except Exception as e:
-            logger.error(f"AWS S3 delete error: {e}")
-            return False
 
     def is_connected(self) -> bool:
         """Check if connected to AWS S3"""

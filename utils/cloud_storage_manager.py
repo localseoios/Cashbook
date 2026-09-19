@@ -129,62 +129,6 @@ class CloudStorageManager:
             }
         return status
 
-    def test_dropbox_connection(self, app_key: str, app_secret: str, access_token: str) -> bool:
-        """Test Dropbox connection with credentials"""
-        try:
-            credentials = {
-                'app_key': app_key,
-                'app_secret': app_secret,
-                'access_token': access_token
-            }
-            provider = DropboxProvider()
-            return provider.connect(credentials)
-        except Exception:
-            return False
-
-    def test_google_drive_connection(self, client_id: str, client_secret: str,
-                                     credentials_file: str) -> bool:
-        """Test Google Drive connection with credentials"""
-        try:
-            credentials = {
-                'client_id': client_id,
-                'client_secret': client_secret,
-                'credentials_file': credentials_file
-            }
-            provider = GoogleDriveProvider()
-            return provider.connect(credentials)
-        except Exception:
-            return False
-
-    def test_onedrive_connection(self, client_id: str, client_secret: str,
-                                 tenant_id: str = 'common') -> bool:
-        """Test OneDrive connection with credentials"""
-        try:
-            credentials = {
-                'client_id': client_id,
-                'client_secret': client_secret,
-                'tenant_id': tenant_id
-            }
-            provider = OneDriveProvider()
-            return provider.connect(credentials)
-        except Exception:
-            return False
-
-    def test_s3_connection(self, access_key: str, secret_key: str,
-                          bucket: str, region: str = 'us-east-1') -> bool:
-        """Test AWS S3 connection with credentials"""
-        try:
-            credentials = {
-                'access_key': access_key,
-                'secret_key': secret_key,
-                'bucket': bucket,
-                'region': region
-            }
-            provider = AWSS3Provider()
-            return provider.connect(credentials)
-        except Exception:
-            return False
-
     def get_available_providers(self) -> Dict[str, bool]:
         """Get available providers based on installed libraries"""
         return {

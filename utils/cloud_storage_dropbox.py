@@ -5,7 +5,7 @@ Cloud Storage - Dropbox Provider Implementation
 import os
 import logging
 from datetime import datetime, timedelta
-from typing import Dict, Any, List
+from typing import Dict, Any
 
 from utils.cloud_storage_base import CloudStorageProvider
 
@@ -198,62 +198,6 @@ class DropboxProvider(CloudStorageProvider):
         except Exception as e:
             logger.error(f"Dropbox share link error: {e}")
             return ""
-
-    def list_files(self, folder_path: str = "/") -> List[Dict[str, Any]]:
-        """List files in Dropbox folder"""
-        if not self.is_connected():
-            return []
-
-        try:
-            if folder_path == "/":
-                folder_path = ""
-
-            result = self.client.files_list_folder(folder_path)
-            files = []
-
-            for entry in result.entries:
-                if isinstance(entry, dropbox.files.FileMetadata):
-                    files.append({
-                        'name': entry.name,
-                        'path': entry.path_lower,
-                        'size': entry.size,
-                        'modified': entry.client_modified.isoformat() if entry.client_modified else None,
-                        'type': 'file',
-                        'id': entry.id
-                    })
-                elif isinstance(entry, dropbox.files.FolderMetadata):
-                    files.append({
-                        'name': entry.name,
-                        'path': entry.path_lower,
-                        'type': 'folder',
-                        'id': entry.id
-                    })
-
-            return files
-
-        except ApiError as e:
-            logger.error(f"Dropbox list files error: {e}")
-            return []
-        except Exception as e:
-            logger.error(f"Dropbox list files error: {e}")
-            return []
-
-    def delete_file(self, remote_path: str) -> bool:
-        """Delete file from Dropbox"""
-        if not self.is_connected():
-            return False
-
-        try:
-            self.client.files_delete_v2(remote_path)
-            logger.info(f"Successfully deleted {remote_path} from Dropbox")
-            return True
-
-        except ApiError as e:
-            logger.error(f"Dropbox delete API error: {e}")
-            return False
-        except Exception as e:
-            logger.error(f"Dropbox delete error: {e}")
-            return False
 
     def is_connected(self) -> bool:
         """Check if connected to Dropbox"""
