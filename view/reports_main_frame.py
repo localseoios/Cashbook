@@ -3157,6 +3157,44 @@ class ReportsMainFrame(ttk.Frame):
                 "Total GST 0.00",
                 no_gst_rows))
 
+        # GST Breakdown by Category - matches the on-screen
+        # _format_gst_return's equivalent section, previously silently
+        # dropped from the PDF (#453).
+        by_category = results.get('by_category', [])
+        if by_category:
+            elements.append(Spacer(1, 16))
+            elements.append(Paragraph("GST Breakdown by Category", section_hdr))
+
+            cat_data = [['Category', 'Type', 'Count', 'Gross', 'GST', 'Net']]
+            for cat in by_category:
+                cat_name = (cat.get('category_name') or 'Uncategorized')[:28]
+                cat_data.append([
+                    cat_name,
+                    cat.get('type', ''),
+                    str(cat.get('transaction_count', 0) or 0),
+                    fmt(cat.get('total_gross', 0) or 0),
+                    fmt(cat.get('total_gst', 0) or 0),
+                    fmt(cat.get('total_net', 0) or 0),
+                ])
+
+            cat_col_w = [140, 90, 50, 75, 75, 75]
+            cat_table = Table(cat_data, colWidths=cat_col_w)
+            cat_style = list(header_row_style)
+            cat_style.extend([
+                ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+                ('FONTSIZE', (0, 1), (-1, -1), 8),
+                ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('TOPPADDING', (0, 1), (-1, -1), 3),
+                ('BOTTOMPADDING', (0, 1), (-1, -1), 3),
+            ])
+            for i in range(1, len(cat_data)):
+                if i % 2 == 0:
+                    cat_style.append(
+                        ('BACKGROUND', (0, i), (-1, i), light_grey))
+            cat_table.setStyle(TableStyle(cat_style))
+            elements.append(cat_table)
+
         elements.append(Spacer(1, 16))
         elements.append(Paragraph(
             "Only transactions which affect the GST return are shown.",
