@@ -45,8 +45,14 @@ class DatabaseMigration:
                 DatabaseMigration._update_metadata(cursor, db_path)
 
                 conn.commit()
-                logger.info(f"Successfully migrated {db_path}")
-                return True
+
+            # GST cache tables/triggers depend on categories/transactions,
+            # which the block above guarantees exist - run this migration
+            # on its own connection only after that one has closed.
+            DatabaseMigration.migrate_gst_system(db_path)
+
+            logger.info(f"Successfully migrated {db_path}")
+            return True
 
         except sqlite3.Error as e:
             logger.error(f"Error migrating {db_path}: {e}")
