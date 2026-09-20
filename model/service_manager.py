@@ -12,9 +12,10 @@ from model.auto_categorization_service import AutoCategorizationService
 
 # Use existing performance logger
 from utils.performance_logger import logger as perf_logger
+from utils.singleton import Singleton
 
 
-class ServiceManager:
+class ServiceManager(Singleton):
     """
     Singleton service manager for managing application-wide services.
 
@@ -23,13 +24,7 @@ class ServiceManager:
     view modules directly.
     """
 
-    _instance = None
     _services = {}
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(ServiceManager, cls).__new__(cls)
-        return cls._instance
 
     def __init__(self):
         if not hasattr(self, 'initialized'):

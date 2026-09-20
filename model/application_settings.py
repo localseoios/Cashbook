@@ -6,6 +6,7 @@ from datetime import datetime
 
 from model.base_model import BaseModel
 from utils.db_utils import get_db_connection
+from utils.singleton import Singleton
 
 logger = logging.getLogger(__name__)
 
@@ -335,16 +336,10 @@ class ApplicationSettings(BaseModel):
         }
 
 
-class SettingsManager:
+class SettingsManager(Singleton):
     """Singleton class to manage application settings throughout the app"""
 
-    _instance = None
     _settings_model = None
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(SettingsManager, cls).__new__(cls)
-        return cls._instance
 
     def __init__(self):
         if self._settings_model is None:
