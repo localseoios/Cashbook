@@ -19,6 +19,7 @@ from utils.responsive_utils import ResponsiveFrame
 from utils.optimized_import_manager import get_import_manager
 from utils.performance_logger import logger
 from utils.error_handling import CashbookError
+from utils.treeview_grid import apply_grid_style
 
 
 class GradientProgressBar(tk.Canvas):
@@ -2254,17 +2255,20 @@ class DuplicateReviewDialog:
         # Columns definition
         columns = ("select", "date", "description", "amount", "type", "reason", "existing_info")
 
+        apply_grid_style("DuplicateReview.Treeview", row_height=32)
         self.tree = ttk.Treeview(tree_container, columns=columns, show="headings",
-                                 selectmode="extended", height=15)
+                                 selectmode="extended", height=15,
+                                 style="DuplicateReview.Treeview")
 
-        # Column headings and widths
-        self.tree.heading("select", text="Sel")
-        self.tree.heading("date", text="Date")
-        self.tree.heading("description", text="Description")
-        self.tree.heading("amount", text="Amount")
-        self.tree.heading("type", text="Type")
-        self.tree.heading("reason", text="Duplicate Reason")
-        self.tree.heading("existing_info", text="Existing Transaction")
+        # Column headings and widths - anchor matches each column's data
+        # anchor (set below) so header text lines up with its own values.
+        self.tree.heading("select", text="Sel", anchor="center")
+        self.tree.heading("date", text="Date", anchor="center")
+        self.tree.heading("description", text="Description", anchor="w")
+        self.tree.heading("amount", text="Amount", anchor="e")
+        self.tree.heading("type", text="Type", anchor="center")
+        self.tree.heading("reason", text="Duplicate Reason", anchor="w")
+        self.tree.heading("existing_info", text="Existing Transaction", anchor="w")
 
         self.tree.column("select", width=50, anchor="center", stretch=False)
         self.tree.column("date", width=100, anchor="center", stretch=False)
@@ -2385,13 +2389,16 @@ class DuplicateReviewDialog:
             dup['item_id'] = item_id
 
     def _on_click(self, event):
-        """Handle click on treeview"""
+        """Handle click on treeview - toggle the row's checkbox no matter
+        which cell was clicked, not just the narrow "Sel" column. Native
+        ttk row-selection highlighting fires on a click anywhere in the
+        row regardless, so restricting the actual checkbox toggle to one
+        50px-wide cell let a user click through several rows expecting
+        them "selected" for import while none of the checkboxes changed."""
         region = self.tree.identify("region", event.x, event.y)
         if region == "cell":
-            column = self.tree.identify_column(event.x)
             item = self.tree.identify_row(event.y)
-
-            if item and column == "#1":  # Click on checkbox column
+            if item:
                 self._toggle_item(item)
 
     def _toggle_item(self, item):
