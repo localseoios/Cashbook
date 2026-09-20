@@ -2208,14 +2208,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Update status
         self.status_var.set(f"Showing {len(filtered_transactions)} of {len(all_transactions)} transactions")
 
-    def reset_filters(self):
-        """Reset all filters"""
-        self.search_var.set("")
-        self.from_date_var.set("")
-        self.to_date_var.set("")
-        self.account_filter_var.set("All Accounts")
-        self.filter_transactions()
-
     def add_transaction(self):
         """Show improved dialog to add a new transaction"""
         if not self._check_write_permission("transactions:create", "add"):
@@ -3730,13 +3722,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             messagebox.showerror("Error", "Could not open rules management. Please try again.")
 
-    def return_to_company(self):
-        """Return to company view from rules management"""
-        main_app = self.parent
-        company_key = f"company_{self.company_name}"
-        if company_key in main_app.screens:
-            main_app.show_screen(company_key)
-
     def edit_transaction(self):
         """Show dialog to edit the selected transaction"""
         if not self._check_write_permission("transactions:update", "edit"):
@@ -4462,27 +4447,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self.quick_account_var.set("All Accounts")
         except Exception as e:
             logger.error(f"Error refreshing account switcher: {e}")
-
-    def return_to_company(self):
-        """Return to company view, preserving current filter/sort state"""
-        # Get the main application container
-        main_app = self.parent
-
-        # Refresh account switcher in case accounts were added/deleted
-        self.refresh_account_switcher()
-
-        # Invalidate cache so fresh data is fetched, but preserve filter vars
-        self._filter_cache_key = None
-        self._filter_cache_data = None
-        self.clear_category_cache()
-
-        # Re-apply current filters (preserves search/filter state across view switches)
-        self.filter_transactions()
-        self.update_summary()
-
-        # Show company frame
-        company_key = f"company_{self.company_name}"
-        main_app.show_screen(company_key)
 
     def manage_categories(self):
         """Open the category management screen"""
