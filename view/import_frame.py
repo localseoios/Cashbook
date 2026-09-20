@@ -12,7 +12,6 @@ log = logging.getLogger(__name__)
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
-from model.bank_format_template import BankFormatTemplate
 from model.transaction import TransactionManager
 from utils.bank_statement_importer import BankStatementImporter
 from utils.duplicate_detector import DuplicateDetector
@@ -181,7 +180,6 @@ class ImportFrame(ResponsiveFrame):
         self.transaction_manager = TransactionManager(self.db_path)
 
         # Create bank import components
-        self.bank_template_manager = BankFormatTemplate(self.db_path)
         self.bank_importer = BankStatementImporter(self.db_path)
         self.duplicate_detector = DuplicateDetector(self.db_path)
 
@@ -195,9 +193,6 @@ class ImportFrame(ResponsiveFrame):
         self.file_path = None
         self.csv_data = []
         self.headers = []
-        self.mapping = {}
-        self.bank_templates = {}
-        self.selected_template_id = None
         self.detected_format = None
 
         # Step tracking
@@ -213,9 +208,6 @@ class ImportFrame(ResponsiveFrame):
 
         # Create widgets
         self.create_widgets()
-
-        # Initialize bank templates
-        self.load_bank_templates()
 
     def destroy(self):
         """Cancel any pending after() polling callbacks and shut down thread pool before destroying."""
@@ -266,7 +258,6 @@ class ImportFrame(ResponsiveFrame):
         # Create tabs
         self.create_file_selection_tab()
         self.create_preview_tab()
-        self.create_mapping_tab()
 
         # Action buttons section
         action_frame = ttk.Frame(self, padding=(20, 10, 20, 15))
@@ -463,50 +454,6 @@ class ImportFrame(ResponsiveFrame):
 
         self.preview_frame.grid_rowconfigure(0, weight=1)
         self.preview_frame.grid_columnconfigure(0, weight=1)
-
-    def create_mapping_tab(self):
-        """Create field mapping tab"""
-        mapping_tab = ttk.Frame(self.notebook)
-        self.notebook.add(mapping_tab, text="Field Mapping", state="disabled")
-
-        # Content frame
-        content_frame = ttk.Frame(mapping_tab, padding=20)
-        content_frame.pack(fill="both", expand=True)
-        content_frame.grid_rowconfigure(1, weight=1)
-        content_frame.grid_columnconfigure(0, weight=1)
-
-        # Instructions
-        instructions_frame = ttk.Frame(content_frame)
-        instructions_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
-
-        instructions_label = ttk.Label(instructions_frame,
-                                       text="Map your file columns to transaction fields:",
-                                       font=("TkDefaultFont", 12, "bold"))
-        instructions_label.pack(anchor="w")
-
-        help_label = ttk.Label(instructions_frame,
-                               text="We've automatically detected most mappings. Adjust if needed.",
-                               font=("TkDefaultFont", 10), bootstyle="secondary")
-        help_label.pack(anchor="w", pady=(5, 0))
-
-        # Mapping frame
-        self.mapping_frame = ttk.Frame(content_frame)
-        self.mapping_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 15))
-
-        # Template selection
-        template_frame = ttk.Labelframe(content_frame, text="Bank Template (Optional)",
-                                        padding=15)
-        template_frame.grid(row=2, column=0, sticky="ew")
-        template_frame.grid_columnconfigure(1, weight=1)
-
-        ttk.Label(template_frame, text="Template:").grid(row=0, column=0, sticky="w",
-                                                         padx=(0, 10))
-
-        self.template_var = tk.StringVar()
-        self.template_combo = ttk.Combobox(template_frame, textvariable=self.template_var,
-                                           state="readonly")
-        self.template_combo.grid(row=0, column=1, sticky="ew")
-        self.template_combo.bind('<<ComboboxSelected>>', self.on_template_selected)
 
     def setup_drag_drop(self):
         """Setup drag and drop functionality"""
@@ -1987,42 +1934,6 @@ class ImportFrame(ResponsiveFrame):
 
         except Exception as e:
             log.exception("Error triggering background categorization")
-
-    def load_bank_templates(self):
-        """Load available bank templates"""
-        try:
-            # Get all templates as a list
-            templates_list = self.bank_template_manager.get_all_templates()
-
-            # Convert to dictionary format for easier access
-            self.bank_templates = {}
-            for template in templates_list:
-                template_key = f"{template['bank_name']} - {template['name']}"
-                self.bank_templates[template_key] = template
-
-            # Update combobox with template names
-            template_names = ["Auto-detect"] + list(self.bank_templates.keys())
-            self.template_combo.config(values=template_names)
-            self.template_var.set("Auto-detect")
-        except Exception as e:
-            log.error(f"Error loading bank templates: {e}")
-            # Initialize empty templates dict to prevent further errors
-            self.bank_templates = {}
-
-    def on_template_selected(self, event=None):
-        """Handle template selection"""
-        template_name = self.template_var.get()
-        if template_name and template_name != "Auto-detect" and template_name in self.bank_templates:
-            template = self.bank_templates[template_name]
-            # Apply template mappings
-            self.apply_template_mappings(template)
-
-    def apply_template_mappings(self, template):
-        """Apply template mappings to field mappings"""
-        if hasattr(template, 'mapping') and self.field_mappings:
-            for field, column in template.mapping.items():
-                if field in self.field_mappings and column in self.headers:
-                    self.field_mappings[field].set(column)
 
     def get_account_for_import(self):
         """Ask user to select account for importing transactions"""
