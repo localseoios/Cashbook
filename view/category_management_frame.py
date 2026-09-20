@@ -9,6 +9,24 @@ from ttkbootstrap.constants import *
 from model.category import Category
 from utils.responsive_utils import ResponsiveFrame
 
+# Raw value -> display label for the "Category Type" dropdown. The stored
+# values are the 7 granular strings other modules depend on (see issue
+# #523: model/reports/base_report.py's BALANCE_SHEET_TYPES and
+# utils/chart_analysis.py's cash-flow classification both key off these
+# exact strings) - only the on-screen label is grouped to match the
+# Income/Expense/Balance Sheet columns this screen displays.
+CATEGORY_TYPE_OPTIONS = [
+    ("Revenue", "Revenue (Income)"),
+    ("Expense", "Expense"),
+    ("Current Asset", "Current Asset (Balance Sheet)"),
+    ("Non-Current Asset", "Non-Current Asset (Balance Sheet)"),
+    ("Current Liability", "Current Liability (Balance Sheet)"),
+    ("Current/Non-Current Liability", "Current/Non-Current Liability (Balance Sheet)"),
+    ("Equity", "Equity (Balance Sheet)"),
+]
+CATEGORY_TYPE_VALUE_TO_LABEL = dict(CATEGORY_TYPE_OPTIONS)
+CATEGORY_TYPE_LABEL_TO_VALUE = {label: value for value, label in CATEGORY_TYPE_OPTIONS}
+
 
 class CategoryManagementFrame(ResponsiveFrame):
     """Category management frame for creating, editing, and deleting categories"""
@@ -364,16 +382,15 @@ class CategoryDialog(tk.Toplevel):
             row=1, column=0, sticky="w", pady=12, padx=(0, 15)
         )
         self.type_var = tk.StringVar()
-        category_types = [
-            "Current Asset", "Non-Current Asset", "Current Liability",
-            "Current/Non-Current Liability", "Equity", "Revenue", "Expense"
-        ]
+        self.type_display_var = tk.StringVar()
+        self.type_display_var.trace_add("write", self._on_type_display_changed)
         self.type_combo = ttk.Combobox(
-            main_frame, textvariable=self.type_var, values=category_types,
+            main_frame, textvariable=self.type_display_var,
+            values=[label for _, label in CATEGORY_TYPE_OPTIONS],
             state="readonly", font=("TkDefaultFont", 11)
         )
         self.type_combo.grid(row=1, column=1, sticky="ew", pady=12)
-        self.type_combo.set("Expense")
+        self.type_display_var.set(CATEGORY_TYPE_VALUE_TO_LABEL["Expense"])
 
         # GST Percentage
         ttk.Label(main_frame, text="GST %:", font=("TkDefaultFont", 11, "bold")).grid(
@@ -407,13 +424,21 @@ class CategoryDialog(tk.Toplevel):
         # Configure grid
         main_frame.columnconfigure(1, weight=1)
 
+    def _on_type_display_changed(self, *_args):
+        """Keep the raw stored type in sync with the friendly dropdown label."""
+        label = self.type_display_var.get()
+        self.type_var.set(CATEGORY_TYPE_LABEL_TO_VALUE.get(label, label))
+
     def load_category_data(self):
         """Load existing category data for editing"""
         try:
             category = self.category_model.get_category(self.category_id)
             if category:
                 self.name_var.set(category["name"])
-                self.type_var.set(category["type"])
+                # Setting the display var triggers _on_type_display_changed,
+                # which keeps type_var (the raw stored value) in sync.
+                self.type_display_var.set(
+                    CATEGORY_TYPE_VALUE_TO_LABEL.get(category["type"], category["type"]))
                 self.gst_var.set(str(category.get("gst_percentage", 0.0)))
         except Exception as e:
             logger.exception("Failed to load category")
