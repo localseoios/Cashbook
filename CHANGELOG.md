@@ -1,5 +1,41 @@
 # Cashbook Application Update Log
 
+## September 20, 2026 - Version 4.1.4 - Report Accuracy Fixes, Data-Integrity Corrections & Major Dead-Code Cleanup
+
+A large follow-up pass covering everything from real correctness bugs in reports, transactions, and invoicing to a full dead-code audit of the model/view/utils layers. Filed as GitHub issues #396-#494 and fixed on branch `fix/github-issues-critical-batch`, one commit per issue.
+
+### Reports — accuracy and export fixes
+- **Trial Balance** — hidden credit-only and negative-balance rows now show up; the BALANCED/OUT OF BALANCE verdict is now a real accounting identity instead of a broken comparison; PDF category names now match what the screen shows.
+- **GST Return** — Box 8/12 now use each transaction's real GST rate instead of assuming a flat 15% for everyone; zero-rated income and inter-account transfers are correctly excluded from both the box totals and the detail listing; the missing "GST Breakdown by Category" table is back in the PDF; CSV/Excel export (previously always failed silently, every time, for the app's default report) now actually works.
+- **Detailed Transaction Report, Cash Flow, Audit Trail & Profit and Loss PDFs** — added a missing GST subtotal row, fixed incorrect income/expense netting, removed a stale hardcoded "Page 1 of 1" footer, fixed an off-by-one that bolded the wrong total row, and applied a shading variable that was computed but never actually used.
+- Every report type now produces its own correct CSV/Excel row shape, instead of one generic exporter silently guessing wrong (or failing outright) for several report types.
+- Report caching no longer silently disables itself for reports with no date range, and no longer shares one cache directory or database connection across different companies.
+
+### Transactions, ledger & invoicing
+- The account dropdown in the transaction dialog was silently failing to populate, and editing a transaction was dropping its reconciled flag.
+- Running balances now correctly include the opening balance row and reflect a split transaction's true line-level impact instead of a stale parent-row sign.
+- Currency symbols: accounts, bill reminders, and split transactions now show each company's or account's real configured currency instead of a hardcoded `$`/USD.
+- Invoice status changes now properly rebuild the action buttons and item list instead of leaving stale state on screen.
+- Journal entries: fixed debit/credit fields not clearing each other out, unsaved edits being lost on posting, recurring entries double-processing, and a save/validate mismatch caused by an editable account field.
+- Ledger quick-filter summary cards are now split-aware and count the opening balance; "Sort A-Z" now actually sorts alphabetically; a wrong attribute name that broke scroll/selection preservation is fixed; a fabricated $0 balance on error is now a real error state.
+
+### Admin, bills & budgets
+- Company database export/backup/archive actions now resolve the real filename from the company registry instead of guessing it from the display name.
+- Bill reminders now catch up on missed days with a proper date-range query instead of only ever checking "today".
+- Budget actuals now include ordinary transactions, not just journal entries.
+- Background export/import progress dialogs now close correctly on failure, not just on success.
+
+### GST cache migration - a bug affecting every installation
+- The database migration that creates the GST caching tables and their invalidation triggers was fully written but never actually wired into the app's live migration path, so **no company database, new or existing, ever received them**. The per-transaction GST cache had silently never been active on any installation - reports still computed correctly, just without the intended caching. It's now created automatically as part of every company database migration, fixing existing companies retroactively as well as new ones.
+
+### Dead-code cleanup
+A full audit across `model/`, `view/`, and `utils/` found and removed roughly 250 confirmed-dead methods, attributes, classes, and entire unused files (old duplicate screens, abandoned UI refactors, superseded managers, dead imports) - each one verified to have zero real callers before removal, with the full test suite re-run after every change. Net effect across the release: about 16,000 lines removed against roughly 5,000 added, with no behavior change for anything actually in use.
+
+### Testing
+The pytest suite grew alongside the fixes and now stands at 410 passing tests, including new regression coverage added for every fix in this release.
+
+---
+
 ## September 16, 2026 - Version 4.1.3 - Code Review Fixes: RBAC Enforcement, Credential Security, Critical Crash Fixes (28 issues)
 
 Full-codebase review across security, model, utils/analytics, and view layers; every finding filed as a GitHub issue (#367-#394) and fixed on branch `fix/issue-review-batch` (PR #395), one commit per issue.
