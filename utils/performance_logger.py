@@ -53,6 +53,13 @@ class PerformanceLogger:
             level=logging.INFO
         )
 
+        # Database logger
+        self.db_logger = self._create_logger(
+            'database',
+            'database.log',
+            level=logging.DEBUG
+        )
+
         # Error logger
         self.error_logger = self._create_logger(
             'error',
