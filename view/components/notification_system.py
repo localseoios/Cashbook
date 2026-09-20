@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Callable, Optional, List, Dict
 import threading
 import logging
+from utils.singleton import Singleton
 logger = logging.getLogger(__name__)
 
 
@@ -420,19 +421,12 @@ class NotificationPanel:
         self.panel_visible = False
 
 
-class NotificationManager:
+class NotificationManager(Singleton):
     """
     Global notification manager.
     Coordinates toasts and notification panel.
     """
 
-    _instance = None
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
 
     def __init__(self):
         if self._initialized:

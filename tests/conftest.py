@@ -159,10 +159,11 @@ def settings_manager():
     Resets the singleton after the test to avoid leaking state.
     """
     from model.application_settings import SettingsManager
+    from utils.singleton import Singleton
     sm = SettingsManager()
     yield sm
     # Reset singleton so other tests get a fresh instance
-    SettingsManager._instance = None
+    Singleton._instances.pop(SettingsManager, None)
 
 
 # ---------------------------------------------------------------------------

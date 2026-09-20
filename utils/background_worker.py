@@ -10,9 +10,10 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional, Any
 from utils.performance_logger import logger as perf_logger
+from utils.singleton import Singleton
 
 
-class BackgroundWorker:
+class BackgroundWorker(Singleton):
     """
     Thread-safe background task executor for non-blocking operations.
 
@@ -23,18 +24,6 @@ class BackgroundWorker:
     - Task queue management
     - Graceful shutdown
     """
-
-    _instance = None
-    _lock = threading.Lock()
-
-    def __new__(cls):
-        """Singleton pattern for worker management"""
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    cls._instance = super().__new__(cls)
-                    cls._instance._initialized = False
-        return cls._instance
 
     def __init__(self):
         """Initialize the background worker"""

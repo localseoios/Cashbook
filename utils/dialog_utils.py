@@ -40,8 +40,17 @@ def create_modal_dialog(parent, title, width, height, *, resizable=False):
     dialog.update_idletasks()
     sw = dialog.winfo_screenwidth()
     sh = dialog.winfo_screenheight()
-    x = (sw - width) // 2
-    y = (sh - height) // 2
+
+    # Clamp the requested size to a safe fraction of the screen so a dialog
+    # taller/wider than the display (or a display shorter than the dialog,
+    # e.g. a laptop at 1366x768 with a tall dialog) can't be placed with a
+    # negative x/y - which pushes content, including the button row, off
+    # the visible screen entirely.
+    width = min(width, int(sw * 0.9))
+    height = min(height, int(sh * 0.9))
+
+    x = max((sw - width) // 2, 0)
+    y = max((sh - height) // 2, 0)
     dialog.geometry(f"{width}x{height}+{x}+{y}")
 
     def _close():

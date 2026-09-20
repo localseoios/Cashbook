@@ -11,6 +11,7 @@ from model.account import Account
 from model.category import Category
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
 from utils.tooltip_utils import add_tooltip
+from utils.treeview_grid import apply_grid_style
 
 
 class SimpleSplitDialog(CategoryAutocompleteMixin):
@@ -61,19 +62,50 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
     # ── grab-aware autocomplete overrides ─────────────────────────────
 
     def show_autocomplete(self, matches, entry_widget, string_var=None, on_select=None):
-        """Release dialog grab so the popup Toplevel can receive events."""
-        try:
-            self.dialog.grab_release()
-        except Exception:
-            pass
+        """Release dialog grab so the popup Toplevel can receive events.
+
+        If a re-grab from a very recent hide_autocomplete() is still
+        pending, cancel it instead of releasing again - avoids cycling
+        grab_release()/grab_set() on every keystroke while a user
+        backspaces the field to empty and immediately types again
+        (issue #525: rapid grab cycling was a candidate cause of the
+        category field intermittently losing keyboard focus).
+        """
+        pending = getattr(self, '_regrab_after_id', None)
+        if pending is not None:
+            try:
+                self.dialog.after_cancel(pending)
+            except Exception:
+                pass
+            self._regrab_after_id = None
+        else:
+            try:
+                self.dialog.grab_release()
+            except Exception:
+                pass
         super().show_autocomplete(matches, entry_widget, string_var, on_select)
 
     def hide_autocomplete(self):
-        """Hide popup and re-grab the dialog."""
+        """Hide popup and re-grab the dialog after a short delay.
+
+        Debouncing the re-grab (instead of doing it immediately) means a
+        quick empty-then-retype - which calls hide_autocomplete() on every
+        backspace down to an empty field - coalesces into a single
+        eventual grab_set() instead of a grab_release()/grab_set() pair
+        per keystroke.
+        """
         super().hide_autocomplete()
+
+        def _regrab():
+            self._regrab_after_id = None
+            try:
+                if self.dialog.winfo_exists():
+                    self.dialog.grab_set()
+            except Exception:
+                pass
+
         try:
-            if self.dialog.winfo_exists():
-                self.dialog.grab_set()
+            self._regrab_after_id = self.dialog.after(150, _regrab)
         except Exception:
             pass
 
@@ -154,11 +186,7 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
         columns = ("category", "notes", "income", "expense", "gst")
 
-        style = ttk.Style()
-        style.configure("Split.Treeview", rowheight=26, borderwidth=1, relief="solid")
-        style.configure("Split.Treeview.Heading",
-                        font=("TkDefaultFont", 10, "bold"),
-                        background="#e0e0e0", foreground="#000000")
+        apply_grid_style("Split.Treeview", row_height=26)
 
         self.tree = ttk.Treeview(tree_frame, columns=columns, show="headings", height=10,
                                  style="Split.Treeview")
@@ -191,23 +219,26 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.tree.bind("<Menu>", self._show_tree_context_menu_keyboard)
 
         # ── Totals row (below treeview) ──
-        totals_bar = ttk.Frame(main)
+        totals_bar = ttk.Frame(main, bootstyle="secondary", padding=(8, 5))
         totals_bar.pack(fill="x", pady=(0, 8))
 
         # Push totals to the right to align with Income/Expense columns
-        ttk.Label(totals_bar, text="Totals", font=("TkDefaultFont", 10, "bold")).pack(side="left")
-        spacer = ttk.Frame(totals_bar)
+        ttk.Label(totals_bar, text="Totals", font=("TkDefaultFont", 10, "bold"),
+                  bootstyle="inverse-secondary").pack(side="left")
+        spacer = ttk.Frame(totals_bar, bootstyle="secondary")
         spacer.pack(side="left", fill="x", expand=True)
 
         self.total_income_var = tk.StringVar(value="0.00")
         self.total_expense_var = tk.StringVar(value="0.00")
 
         ttk.Label(totals_bar, textvariable=self.total_income_var,
-                  font=("TkDefaultFont", 10, "bold"), width=14, anchor="e").pack(side="left", padx=(0, 5))
+                  font=("TkDefaultFont", 10, "bold"), width=14, anchor="e",
+                  bootstyle="inverse-secondary").pack(side="left", padx=(0, 5))
         ttk.Label(totals_bar, textvariable=self.total_expense_var,
-                  font=("TkDefaultFont", 10, "bold"), width=14, anchor="e").pack(side="left", padx=(0, 5))
+                  font=("TkDefaultFont", 10, "bold"), width=14, anchor="e",
+                  bootstyle="inverse-secondary").pack(side="left", padx=(0, 5))
         # GST spacer
-        ttk.Label(totals_bar, text="", width=6).pack(side="left")
+        ttk.Label(totals_bar, text="", width=6, bootstyle="inverse-secondary").pack(side="left")
 
         # ── Quick Add Line form ──
         self._build_inline_form(main)
@@ -230,6 +261,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self._net_label = ttk.Label(for_bar, textvariable=self._net_amount_var,
                   font=("TkDefaultFont", 12, "bold"), foreground="#2c3e50")
         self._net_label.pack(side="left", padx=(0, 15))
+
+        ttk.Separator(for_bar, orient="vertical").pack(side="left", fill="y", padx=(0, 15))
 
         # Income / Expense / Balance summary
         self._for_summary_var = tk.StringVar(value="")
@@ -308,6 +341,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                                               bootstyle="info-outline", width=13)
         self._use_remaining_btn.pack(side="left")
 
+        ttk.Separator(form_frame, orient="horizontal").pack(fill="x", pady=(8, 6))
+
         # Row 2: Notes + Remaining indicator + Buttons
         row2 = ttk.Frame(form_frame)
         row2.pack(fill="x")
@@ -383,8 +418,11 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         expense_amount = f"{amount_float:,.2f}" if transaction_type == "expense" else ""
         gst_display = self._get_gst_display(category)
 
+        # validate_split_line_data() above already hard-blocks an empty
+        # category with an early return, so `category` is guaranteed
+        # non-empty here - no fallback needed.
         row_values = (
-            category or "Uncategorized",
+            category,
             notes,
             income_amount,
             expense_amount,
@@ -463,12 +501,22 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                         total_expense -= float(values[col].replace(",", "")) if col == 3 else 0
                     except ValueError:
                         pass
-        allocated = total_income + total_expense
+        # See update_totals() for why this nets rather than sums.
+        allocated = abs(total_income - total_expense)
         remaining = original - allocated
-        if remaining > 0:
+        if remaining > 0.005:
             self._inline_amount_var.set(f"{remaining:.2f}")
             self._inline_amount_entry.focus()
             self._inline_amount_entry.select_range(0, tk.END)
+        elif remaining < -0.005:
+            messagebox.showwarning(
+                "Over-Allocated",
+                f"Split lines already exceed the original amount by "
+                f"{self.currency_symbol}{abs(remaining):,.2f}.")
+        else:
+            messagebox.showinfo(
+                "Fully Allocated",
+                "The full amount has already been allocated across split lines.")
 
     def _on_double_click_edit(self, event):
         selection = self.tree.selection()
@@ -614,7 +662,12 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                                        on_select=self._on_category_selected)
 
     def _filter_categories_by_text(self, combo_widget, typed_text):
+        # Pass the StringVar explicitly (matching _toggle_category_dropdown's
+        # call), so a selection made from a type-to-filter popup goes
+        # through string_var.set() rather than _ac_set_value's raw
+        # entry_widget.delete()/.insert() fallback.
         self.filter_and_show(typed_text, self._cached_categories_selectable, combo_widget,
+                             string_var=self._inline_category_var,
                              on_select=self._on_category_selected)
 
     def _on_grouped_category_keypress(self, event, combo_widget):
@@ -799,7 +852,11 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
         # Update remaining balance indicator
         original = getattr(self, 'original_amount', 0.0)
-        allocated = total_income + total_expense
+        # original_amount is always stored unsigned (abs), so compare it
+        # against the split's net magnitude, not the raw sum - income and
+        # expense lines must net against each other (e.g. a purchase with
+        # a same-day refund folded into one split), not add together.
+        allocated = abs(total_income - total_expense)
         remaining = original - allocated
         if original > 0:
             self._remaining_var.set(
@@ -1188,5 +1245,11 @@ TIPS:
     # ── close ─────────────────────────────────────────────────────────
 
     def close_dialog(self):
+        pending = getattr(self, '_regrab_after_id', None)
+        if pending is not None:
+            try:
+                self.dialog.after_cancel(pending)
+            except Exception:
+                pass
         self.parent.focus_set()
         self.dialog.destroy()

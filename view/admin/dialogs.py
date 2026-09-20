@@ -164,8 +164,8 @@ class CompanyWizardDialog:
 
     def show(self):
         """Show the company creation dialog"""
-        self.dialog = create_modal_dialog(self.parent, "Create New Company", 650, 850, resizable=True)
-        self.dialog.minsize(600, 800)
+        self.dialog = create_modal_dialog(self.parent, "Create New Company", 650, 700, resizable=True)
+        self.dialog.minsize(600, 650)
         self.create_form()
         self.dialog.wait_window()
 
@@ -187,10 +187,17 @@ class CompanyWizardDialog:
         name_frame = ttk.Frame(form_card)
         name_frame.pack(fill="x", pady=(0, 15))
 
-        ttk.Label(name_frame, text="Company Name:").pack(anchor="w")
+        ttk.Label(name_frame, text="Company Name: * (Required)", foreground="#c62828").pack(anchor="w")
         self.company_name_var = tk.StringVar()
-        company_entry = ttk.Entry(name_frame, textvariable=self.company_name_var)
-        company_entry.pack(fill="x", pady=(5, 0))
+        self.company_name_entry = ttk.Entry(name_frame, textvariable=self.company_name_var)
+        self.company_name_entry.pack(fill="x", pady=(5, 0))
+        company_entry = self.company_name_entry
+
+        self.name_error_var = tk.StringVar(value="")
+        self.name_error_label = ttk.Label(name_frame, textvariable=self.name_error_var,
+                                           foreground="#c62828", font=("TkDefaultFont", 8))
+        self.name_error_label.pack(anchor="w")
+        self.company_name_var.trace_add("write", lambda *a: self._clear_name_error())
 
         # IRD No (moved to second position)
         trd_frame = ttk.Frame(form_card)
@@ -248,7 +255,7 @@ class CompanyWizardDialog:
         ttk.Label(currency_frame, text="Default Currency:").pack(anchor="w")
         # Ensure currency_var is properly initialized
         if not hasattr(self, 'currency_var'):
-            self.currency_var = tk.StringVar(value="NZD - New Zealand Dollar ($)")
+            self.currency_var = tk.StringVar(value="NZD - New Zealand Dollar (NZ$)")
         self.currency_combo = ttk.Combobox(currency_frame, textvariable=self.currency_var,
                                            state="readonly")
         self.currency_combo.pack(fill="x", pady=(5, 0))
@@ -256,13 +263,9 @@ class CompanyWizardDialog:
         # Load currencies
         self.load_currencies()
 
-        # Spacer to push buttons to bottom
-        spacer_frame = ttk.Frame(main_frame)
-        spacer_frame.pack(fill="both", expand=True, pady=(20, 0))
-
-        # Buttons section - fixed at bottom
+        # Buttons section
         button_section = ttk.Frame(main_frame)
-        button_section.pack(side="bottom", fill="x", pady=(10, 20))
+        button_section.pack(fill="x", pady=(20, 20))
 
         # Button container with background
         button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
@@ -327,11 +330,11 @@ class CompanyWizardDialog:
         except Exception as e:
             logger.error(f"Error loading currencies: {e}")
             self.currency_combo['values'] = [
-                "NZD - New Zealand Dollar ($)",
+                "NZD - New Zealand Dollar (NZ$)",
                 "USD - US Dollar ($)",
                 "EUR - Euro (€)",
                 "GBP - British Pound (£)"]
-            self.currency_var.set("NZD - New Zealand Dollar ($)")
+            self.currency_var.set("NZD - New Zealand Dollar (NZ$)")
 
     def load_categories(self):
         """Load available company categories into the combobox"""
@@ -355,6 +358,12 @@ class CompanyWizardDialog:
             self.category_combo['values'] = [""]
             self.category_var.set("")
 
+    def _clear_name_error(self):
+        """Clear the inline required-field error as soon as the user types."""
+        if self.name_error_var.get():
+            self.name_error_var.set("")
+            self.company_name_entry.configure(bootstyle="default")
+
     def create_company(self):
         """Create the company with progress indication"""
         company_name = self.company_name_var.get().strip()
@@ -369,7 +378,9 @@ class CompanyWizardDialog:
         currency_code = currency_selection.split(' - ')[0] if currency_selection else 'NZD'
 
         if not company_name:
-            messagebox.showerror("Error", "Please enter a company name")
+            self.name_error_var.set("Company name is required")
+            self.company_name_entry.configure(bootstyle="danger")
+            self.company_name_entry.focus()
             return
 
         # Show progress dialog

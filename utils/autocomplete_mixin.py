@@ -28,14 +28,31 @@ class CategoryAutocompleteMixin:
     # ── helpers ──────────────────────────────────────────────────────
 
     def _ac_after(self, ms, func):
-        """Schedule *func* after *ms* milliseconds, regardless of class type."""
+        """Schedule *func* after *ms* milliseconds, regardless of class type.
+
+        Returns the scheduled id (for _ac_after_cancel), or None if run
+        immediately.
+        """
         if hasattr(self, 'after'):
-            self.after(ms, func)
+            return self.after(ms, func)
         elif hasattr(self, 'dialog') and self.dialog:
-            self.dialog.after(ms, func)
+            return self.dialog.after(ms, func)
         else:
             # last resort – run immediately
             func()
+            return None
+
+    def _ac_after_cancel(self, after_id):
+        """Cancel a pending _ac_after() callback, regardless of class type."""
+        if after_id is None:
+            return
+        try:
+            if hasattr(self, 'after_cancel'):
+                self.after_cancel(after_id)
+            elif hasattr(self, 'dialog') and self.dialog:
+                self.dialog.after_cancel(after_id)
+        except Exception:
+            pass
 
     def _ac_toplevel(self, entry_widget):
         """Return the Toplevel to use as popup parent."""
@@ -263,22 +280,21 @@ class CategoryAutocompleteMixin:
             logger.error(f"Error in autocomplete enter: {e}")
 
     def autocomplete_keypress(self, event, entry_widget, filter_callback):
-        """Handle KeyRelease: ignore specials, defer BackSpace/Delete, call *filter_callback*.
+        """Handle KeyRelease: ignore specials, call *filter_callback* after
+        a short delay.
 
-        *filter_callback* is called with no arguments after a short delay.
+        Cancels any previous pending call first, so rapid typing (or a
+        paste) coalesces into a single lookup instead of stacking several
+        overlapping filter_callback/show_autocomplete calls back-to-back.
         """
         try:
             if event.keysym in ('Return', 'Escape', 'Up', 'Down', 'Left', 'Right', 'Tab',
                                 'Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R'):
                 return
 
-            if event.keysym in ('BackSpace', 'Delete'):
-                self._ac_arrow_original = None
-                self._ac_after(10, filter_callback)
-                return
-
+            self._ac_after_cancel(getattr(self, '_ac_keypress_after_id', None))
             self._ac_arrow_original = None
-            self._ac_after(10, filter_callback)
+            self._ac_keypress_after_id = self._ac_after(10, filter_callback)
         except Exception as e:
             logger.error(f"Error in autocomplete keypress: {e}")
 

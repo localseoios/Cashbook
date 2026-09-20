@@ -11,18 +11,13 @@ from datetime import datetime
 from functools import wraps
 from pathlib import Path
 
+from utils.singleton import Singleton
 
-class PerformanceLogger:
+
+class PerformanceLogger(Singleton):
     """Centralized logger for performance tracking and debugging"""
 
-    _instance = None
     _loggers = {}
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
 
     def __init__(self):
         if self._initialized:
