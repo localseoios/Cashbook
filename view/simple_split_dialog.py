@@ -61,19 +61,50 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
     # ── grab-aware autocomplete overrides ─────────────────────────────
 
     def show_autocomplete(self, matches, entry_widget, string_var=None, on_select=None):
-        """Release dialog grab so the popup Toplevel can receive events."""
-        try:
-            self.dialog.grab_release()
-        except Exception:
-            pass
+        """Release dialog grab so the popup Toplevel can receive events.
+
+        If a re-grab from a very recent hide_autocomplete() is still
+        pending, cancel it instead of releasing again - avoids cycling
+        grab_release()/grab_set() on every keystroke while a user
+        backspaces the field to empty and immediately types again
+        (issue #525: rapid grab cycling was a candidate cause of the
+        category field intermittently losing keyboard focus).
+        """
+        pending = getattr(self, '_regrab_after_id', None)
+        if pending is not None:
+            try:
+                self.dialog.after_cancel(pending)
+            except Exception:
+                pass
+            self._regrab_after_id = None
+        else:
+            try:
+                self.dialog.grab_release()
+            except Exception:
+                pass
         super().show_autocomplete(matches, entry_widget, string_var, on_select)
 
     def hide_autocomplete(self):
-        """Hide popup and re-grab the dialog."""
+        """Hide popup and re-grab the dialog after a short delay.
+
+        Debouncing the re-grab (instead of doing it immediately) means a
+        quick empty-then-retype - which calls hide_autocomplete() on every
+        backspace down to an empty field - coalesces into a single
+        eventual grab_set() instead of a grab_release()/grab_set() pair
+        per keystroke.
+        """
         super().hide_autocomplete()
+
+        def _regrab():
+            self._regrab_after_id = None
+            try:
+                if self.dialog.winfo_exists():
+                    self.dialog.grab_set()
+            except Exception:
+                pass
+
         try:
-            if self.dialog.winfo_exists():
-                self.dialog.grab_set()
+            self._regrab_after_id = self.dialog.after(150, _regrab)
         except Exception:
             pass
 
@@ -463,7 +494,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                         total_expense -= float(values[col].replace(",", "")) if col == 3 else 0
                     except ValueError:
                         pass
-        allocated = total_income + total_expense
+        # See update_totals() for why this nets rather than sums.
+        allocated = abs(total_income - total_expense)
         remaining = original - allocated
         if remaining > 0:
             self._inline_amount_var.set(f"{remaining:.2f}")
@@ -799,7 +831,11 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
         # Update remaining balance indicator
         original = getattr(self, 'original_amount', 0.0)
-        allocated = total_income + total_expense
+        # original_amount is always stored unsigned (abs), so compare it
+        # against the split's net magnitude, not the raw sum - income and
+        # expense lines must net against each other (e.g. a purchase with
+        # a same-day refund folded into one split), not add together.
+        allocated = abs(total_income - total_expense)
         remaining = original - allocated
         if original > 0:
             self._remaining_var.set(
@@ -1188,5 +1224,11 @@ TIPS:
     # ── close ─────────────────────────────────────────────────────────
 
     def close_dialog(self):
+        pending = getattr(self, '_regrab_after_id', None)
+        if pending is not None:
+            try:
+                self.dialog.after_cancel(pending)
+            except Exception:
+                pass
         self.parent.focus_set()
         self.dialog.destroy()
