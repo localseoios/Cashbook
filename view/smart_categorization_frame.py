@@ -10,6 +10,7 @@ from ttkbootstrap.constants import *
 from ttkbootstrap.scrolled import ScrolledFrame
 from utils.responsive_utils import ResponsiveFrame
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
+from utils.treeview_grid import apply_grid_style
 from model.category import Category
 from model.transaction import TransactionManager
 import logging
@@ -75,13 +76,20 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             style="danger.TButton"
         ).pack(side="right")
 
-        # Progress info
+        # Progress info - a bar alongside the "Group X of Y" text, matching
+        # the visual step-through-progress convention the import screen
+        # and duplicate-review dialog already use elsewhere in the app.
+        self.progress_bar = ttk.Progressbar(
+            header_frame, mode="determinate", length=150, bootstyle="success"
+        )
+        self.progress_bar.pack(side="right", padx=(0, 10))
+
         self.progress_label = ttk.Label(
             header_frame,
             text="",
             font=("TkDefaultFont", 12)
         )
-        self.progress_label.pack(side="right", padx=20)
+        self.progress_label.pack(side="right", padx=(20, 10))
 
         # Content area
         content_frame = ttk.Frame(main_frame)
@@ -94,15 +102,20 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         # Transaction list with Type column
         tree_scroll = ttk.Scrollbar(left_frame, orient="vertical")
 
-        # Create style for the treeview
+        # Grid-style borders (matches the reference implementation already
+        # used by company_frame.py's ledger) instead of a bare rowheight
+        # with no border.
         try:
-            style = ttk.Style()
-            style.configure("Smart.Treeview", rowheight=25)
+            apply_grid_style("Smart.Treeview", row_height=25)
             tree_style = "Smart.Treeview"
         except Exception as e:
             logger.debug(f"Suppressed: {e}")
             tree_style = "Treeview"
 
+        # height is set dynamically per-group in load_current_group() to
+        # match the actual transaction count (min 3, max 15) - a fixed
+        # height=15 here would always reserve room for 15 rows even when
+        # a group only has 2 or 3, producing a large dead area below them.
         self.transaction_tree = ttk.Treeview(
             left_frame,
             columns=("date", "type", "description", "amount"),
@@ -170,6 +183,34 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         )
         self.category_combo.pack(fill="x", pady=(0, 20))
 
+        # Placeholder hint overlay - this is a plain ttk.Entry (unlike
+        # company_frame.py's inline editor, which uses a real Combobox
+        # with a native dropdown arrow), so nothing on the field itself
+        # signals it drives a fuzzy-search popup. Shown as a separate
+        # overlaid label (not put into category_var itself, which would
+        # corrupt the real "is a category selected" checks elsewhere)
+        # whenever the field is empty, hidden the instant it isn't.
+        self._category_placeholder = ttk.Label(
+            self.category_combo, text="Type to search categories...",
+            font=("TkDefaultFont", 10), foreground="#999999", background="white"
+        )
+        self._category_placeholder.place(x=4, y=0, relheight=1.0)
+        # The label sits on top of the entry - forward clicks through to
+        # it so clicking the placeholder text still focuses the field.
+        self._category_placeholder.bind("<Button-1>", lambda e: self.category_combo.focus_set())
+
+        def _sync_category_placeholder(*_args):
+            if self.category_var.get():
+                self._category_placeholder.place_forget()
+            else:
+                self._category_placeholder.place(x=4, y=0, relheight=1.0)
+
+        # Content-driven only (not tied to focus) - load_current_group()
+        # auto-focuses this field on every new group via _restore_focus(),
+        # so a focus-hides-placeholder rule would mean it almost never
+        # shows at all.
+        self.category_var.trace_add("write", _sync_category_placeholder)
+
         # Bind events for category search and filtering
         self.category_combo.bind("<KeyRelease>", self._on_category_keypress)
         self.category_combo.bind("<Up>", self._on_category_arrow)
@@ -189,7 +230,16 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             style="success.TCheckbutton"
         ).pack(anchor="w", pady=(0, 20))
 
-        # Action buttons
+        # Action buttons. width= is dropped - fill="x" already stretches
+        # every button to the container width, making a fixed character
+        # width redundant/dead configuration.
+        #
+        # "Apply & Next"/"Skip Group" (single-group actions, used on
+        # nearly every group) are grouped together; "Apply All Remaining"
+        # (recategorizes every remaining group at once) gets a divider and
+        # an outline style so it doesn't carry the same visual weight as
+        # the two routine actions above it, even though it already has its
+        # own confirmation dialog.
         button_frame = ttk.Frame(right_scrolled)
         button_frame.pack(fill="x", pady=(10, 0))
 
@@ -198,7 +248,6 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             text="Apply & Next",
             command=self.apply_and_next,
             style="success.TButton",
-            width=20
         ).pack(fill="x", pady=5)
 
         ttk.Button(
@@ -206,15 +255,15 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             text="Skip Group",
             command=self.skip_group,
             style="secondary.TButton",
-            width=20
         ).pack(fill="x", pady=5)
+
+        ttk.Separator(button_frame, orient="horizontal").pack(fill="x", pady=(10, 10))
 
         ttk.Button(
             button_frame,
             text="Apply All Remaining",
             command=self.apply_all_remaining,
-            style="info.TButton",
-            width=20
+            style="info.Outline.TButton",
         ).pack(fill="x", pady=5)
 
         # Statistics at bottom
@@ -261,6 +310,9 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         self.progress_label.config(
             text=f"Group {self.current_group_index + 1} of {len(self.groups)}"
         )
+        total_groups = len(self.groups)
+        self.progress_bar.configure(maximum=max(total_groups, 1))
+        self.progress_bar['value'] = self.current_group_index
 
         # Reset category selection and autocomplete state for new group
         self.category_var.set("")
@@ -282,6 +334,14 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         # Clear transaction tree
         for item in self.transaction_tree.get_children():
             self.transaction_tree.delete(item)
+
+        # Size the tree to the actual number of transactions in this group
+        # (min 3 so tiny groups don't look cramped, max 15 to cap the
+        # dialog's height) instead of always reserving room for 15 rows -
+        # a 3-transaction group used to leave a large dead area below the
+        # real rows with no visual distinction from "still loading."
+        row_count = max(3, min(group.get_total_count(), 15))
+        self.transaction_tree.configure(height=row_count)
 
         # Reset current group transactions
         self.current_group_transactions = []
