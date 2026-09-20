@@ -459,8 +459,18 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self.apply_responsive_toolbar_layout()
 
     def determine_layout_mode(self, width):
-        """Determine the appropriate layout mode based on available width"""
-        return "normal"
+        """Determine the appropriate layout mode based on available width.
+
+        Thresholds are sized against the 5 toolbar groups (Transaction,
+        Data Management, Operations, Analysis, Import/Export) rendered in
+        icon style: "normal" fits all 5 side-by-side, "compact" splits them
+        into two rows (3+2), "minimal" stacks them two-per-row.
+        """
+        if width >= 1200:
+            return "normal"
+        elif width >= 750:
+            return "compact"
+        return "minimal"
 
     def apply_responsive_toolbar_layout(self):
         """Apply the appropriate layout based on current mode"""
