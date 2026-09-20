@@ -565,14 +565,22 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         # Apply category to all transactions currently in the group (after any removals)
         transaction_ids = [t['transaction'].get('id') for t in self.current_group_transactions if t['transaction'].get('id') is not None]
 
-        # Update transactions
-        for tid in transaction_ids:
-            self.transaction_manager.update_transaction_category(tid, category_id)
+        try:
+            # Update transactions
+            for tid in transaction_ids:
+                self.transaction_manager.update_transaction_category(tid, category_id)
 
-        # Create rule if requested (use original group representative)
-        if self.create_rule_var.get():
-            group = self.groups[self.current_group_index]
-            self.create_categorization_rule(group, category_id)
+            # Create rule if requested (use original group representative)
+            if self.create_rule_var.get():
+                group = self.groups[self.current_group_index]
+                self.create_categorization_rule(group, category_id)
+        except Exception as e:
+            logger.error(f"Error applying category: {e}")
+            messagebox.showerror("Error", f"Could not apply category: {e}")
+            # Don't advance - restore focus so the user can retry
+            self.category_combo.focus_set()
+            self.category_combo.icursor("end")
+            return
 
         self.applied_count += 1
 
@@ -609,20 +617,29 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             return
 
         # Apply to all remaining groups
-        while self.current_group_index < len(self.groups):
-            group = self.groups[self.current_group_index]
-            transaction_ids = group.get_transaction_ids()
+        try:
+            while self.current_group_index < len(self.groups):
+                group = self.groups[self.current_group_index]
+                transaction_ids = group.get_transaction_ids()
 
-            for tid in transaction_ids:
-                if tid is not None:
-                    self.transaction_manager.update_transaction_category(tid, category_id)
+                for tid in transaction_ids:
+                    if tid is not None:
+                        self.transaction_manager.update_transaction_category(tid, category_id)
 
-            if self.create_rule_var.get():
-                self.create_categorization_rule(group, category_id)
+                if self.create_rule_var.get():
+                    self.create_categorization_rule(group, category_id)
 
-            self.applied_count += 1
-            self.current_group_index += 1
+                self.applied_count += 1
+                self.current_group_index += 1
+        except Exception as e:
+            logger.error(f"Error applying category to all remaining groups: {e}")
+            messagebox.showerror(
+                "Error",
+                f"Could not apply category to all remaining groups: {e}\n\n"
+                "Some groups may have already been updated before this error occurred."
+            )
 
+        # Always refresh - restores focus even if the loop above failed partway
         self.load_current_group()
 
     def create_categorization_rule(self, group, category_id):
