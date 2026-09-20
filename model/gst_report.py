@@ -6,14 +6,14 @@ Matches official IR372 GST Return format exactly
 import logging
 from datetime import datetime
 from typing import Dict, List
-from model.report_framework import Report
+from model.reports.base_report import BaseReport
 from model.gst_manager import GSTManager
 from utils.db_utils import get_db_connection
 
 logger = logging.getLogger(__name__)
 
 
-class GSTReturnReport(Report):
+class GSTReturnReport(BaseReport):
     """
     NZ-style GST Return Report (IR372 format)
     Generates boxes 5-15 and detailed transaction listing

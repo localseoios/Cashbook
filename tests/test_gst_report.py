@@ -10,7 +10,7 @@ import csv
 import pytest
 
 from model.gst_report import GSTReturnReport
-from model.report_framework import Report
+from model.reports.base_report import BaseReport
 from utils.db_utils import get_db_connection, ensure_gst_view
 
 
@@ -234,36 +234,22 @@ class TestGSTReturnReport:
 
 
 @pytest.mark.unit
-class TestReportFrameworkDeadCodeCleanup:
-    """Issues #427/#468: model/report_framework.py's Report base class is
-    NOT fully dead code, despite both issues recommending deletion of the
-    whole file - GSTReturnReport(Report) is the live, default-loaded
-    report in view/reports_main_frame.py (loaded first, via
-    create_report('gst_return', ...) from the reports registry), and
-    genuinely uses Report.set_parameter/generate/get_cache_key/
-    save_to_cache/load_from_cache, plus export_to_csv/export_to_excel
-    (called polymorphically by the report screen's export dispatch on
-    whatever report is active). Only get_parameter, get_parameters,
-    generate_with_logging, get_results, clear_cache, export_to_pdf, and
-    the entirely-unused TransactionReport/FinancialReport/ReportManager
-    were actually dead and have been removed."""
+class TestGSTReturnReportBaseReportMigration:
+    """Issue #530: model/report_framework.py's Report class existed as a
+    second, parallel report framework (duplicate caching/export logic)
+    for the sole benefit of GSTReturnReport - every other report type
+    already extends model/reports/base_report.py's BaseReport. Migrated
+    GSTReturnReport onto BaseReport and deleted report_framework.py."""
 
-    def test_export_to_csv_method_itself_still_works_for_list_results(self, tmp_path):
-        """Report.export_to_csv is inherited by GSTReturnReport and called
-        polymorphically by the reports screen's export dispatch, so this
-        cleanup must not break it. Uses a synthetic list-shaped results
-        value to prove the surviving method still works correctly for the
-        input shape it's designed for.
+    def test_gst_return_report_extends_base_report(self):
+        assert issubclass(GSTReturnReport, BaseReport)
 
-        Separately discovered here and filed as #492 (fixed in
-        TestGSTReturnReportExportRows below, via get_export_rows()):
-        GSTReturnReport.generate() always sets self.results to a DICT,
-        which this method's old `isinstance(self.results, list)` check
-        rejected outright - so real GST Return CSV/Excel export always
-        silently failed. export_to_csv/export_to_excel now delegate to
-        get_export_rows(), which GSTReturnReport overrides for its dict
-        shape while this base-class list case (exercised here) still
-        goes through the unchanged default implementation."""
+    def test_export_to_csv_still_works_for_list_results(self, tmp_path):
+        """export_to_csv is now inherited from BaseReport (previously
+        Report) and is called polymorphically by the reports screen's
+        export dispatch, so the migration must not break it. Uses a
+        synthetic list-shaped results value to prove the inherited
+        method still works correctly for that input shape."""
         report = GSTReturnReport.__new__(GSTReturnReport)
         report.results = [{"category": "Sales", "amount": 1150.0}]
 
@@ -273,26 +259,16 @@ class TestReportFrameworkDeadCodeCleanup:
             rows = list(csv.DictReader(f))
         assert rows == [{"category": "Sales", "amount": "1150.0"}]
 
-    def test_dead_methods_and_classes_are_gone(self):
-        assert not hasattr(Report, 'get_parameter')
-        assert not hasattr(Report, 'get_parameters')
-        assert not hasattr(Report, 'generate_with_logging')
-        assert not hasattr(Report, 'get_results')
-        assert not hasattr(Report, 'clear_cache')
-        assert not hasattr(Report, 'export_to_pdf')
+    def test_surviving_methods_are_now_provided_by_base_report(self):
+        """The methods GSTReturnReport depends on must still be there,
+        now sourced from BaseReport instead of the deleted Report class."""
+        for name in ('set_parameter', 'generate', 'save_to_cache',
+                     'load_from_cache', 'export_to_csv', 'export_to_excel'):
+            assert hasattr(GSTReturnReport, name), f"{name} should still be available"
 
-        import model.report_framework as rf
-        assert not hasattr(rf, 'TransactionReport')
-        assert not hasattr(rf, 'FinancialReport')
-        assert not hasattr(rf, 'ReportManager')
-
-    def test_surviving_methods_remain(self):
-        """Sanity check the fix didn't over-delete: the methods
-        GSTReturnReport actually depends on must still be there."""
-        for name in ('set_parameter', 'generate', 'get_cache_key',
-                     'save_to_cache', 'load_from_cache',
-                     'export_to_csv', 'export_to_excel'):
-            assert hasattr(Report, name), f"{name} should not have been removed"
+    def test_report_framework_module_is_gone(self):
+        with pytest.raises(ImportError):
+            import model.report_framework  # noqa: F401
 
 
 @pytest.mark.unit

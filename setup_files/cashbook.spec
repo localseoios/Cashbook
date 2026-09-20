@@ -171,7 +171,6 @@ a = Analysis(
         'model.invoice_payment',
         'model.invoice_template',
         'model.journal_entry',
-        'model.report_framework',
         'model.rules_engine',
         'model.split_transaction',
         'model.trial_balance',
