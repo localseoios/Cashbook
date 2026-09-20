@@ -378,8 +378,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 button.image = icon  # Keep reference
                 button.pack()
 
-                # Create label below icon -uses theme-aware color
-                label = ttk.Label(button_frame, text=text, font=("TkDefaultFont", 8), bootstyle="info")
+                # Create label below icon -uses theme-aware color. Fixed
+                # width (sized to the longest toolbar label, "Export Co.")
+                # keeps icon spacing visually even across a group instead
+                # of each button's footprint following its own label length.
+                label = ttk.Label(button_frame, text=text, font=("TkDefaultFont", 8),
+                                  bootstyle="info", width=10, anchor="center")
                 label.pack()
 
                 # Add enhanced help tooltip with context
@@ -652,9 +656,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Update balance color
         if balance >= 0:
-            self.balance_label.config(foreground="#006400")
+            self.balance_label.config(bootstyle=SUCCESS)
         else:
-            self.balance_label.config(foreground="#8b0000")
+            self.balance_label.config(bootstyle=DANGER)
 
     def check_search_layout(self):
         """Check and apply responsive layout for search panel"""
@@ -851,12 +855,20 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.error(f"Error loading toolbar style: {e}")
             self.toolbar_style = 'icons'
 
+        # Visible "Search"/"Filter" captions next to the icons, matching
+        # the icon+label convention every toolbar button below uses -
+        # these were previously icon-only, relying entirely on a
+        # hover tooltip to explain what they do.
         search_frame = ttk.Frame(controls_frame, style="TFrame")
         search_frame.pack(side="left", padx=5)
         search_button = ttk.Button(search_frame, image=search_icon, style="Transparent.TButton",
                                    command=self.toggle_search_panel)
         search_button.image = search_icon
         search_button.pack(side="left")
+        search_caption = ttk.Label(search_frame, text="Search", font=("TkDefaultFont", 8),
+                                   bootstyle="info", cursor="hand2")
+        search_caption.pack(side="left", padx=(2, 0))
+        search_caption.bind("<Button-1>", lambda e: self.toggle_search_panel())
         add_tooltip(search_button, "Search transactions")
 
         filter_frame = ttk.Frame(controls_frame, style="TFrame")
@@ -865,6 +877,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                                    command=self.toggle_filter_panel)
         filter_button.image = filter_icon
         filter_button.pack(side="left")
+        filter_caption = ttk.Label(filter_frame, text="Filter", font=("TkDefaultFont", 8),
+                                   bootstyle="info", cursor="hand2")
+        filter_caption.pack(side="left", padx=(2, 0))
+        filter_caption.bind("<Button-1>", lambda e: self.toggle_filter_panel())
         add_tooltip(filter_button, "Filter transactions")
 
         close_button = ttk.Button(controls_frame, text="Close Company",
@@ -884,14 +900,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.income_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=2)
         self.income_label = ttk.Label(
             self.income_frame, text=self.format_currency(0), font=(
-                "TkDefaultFont", 14, "bold"), foreground="#006400")
+                "TkDefaultFont", 14, "bold"), bootstyle=SUCCESS)
         self.income_label.pack(pady=10)
 
         self.expenses_frame = ttk.Labelframe(self.summary_frame, text="Expenses", bootstyle=DEFAULT)
         self.expenses_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
         self.expenses_label = ttk.Label(
             self.expenses_frame, text=self.format_currency(0), font=(
-                "TkDefaultFont", 14, "bold"), foreground="#8b0000")
+                "TkDefaultFont", 14, "bold"), bootstyle=DANGER)
         self.expenses_label.pack(pady=10)
 
         self.balance_frame = ttk.Labelframe(self.summary_frame, text="Balance", bootstyle=DEFAULT)
@@ -1103,14 +1119,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
                                  style="Modern.Treeview", selectmode="extended")
 
-        self.tree.heading("id", text="ID", anchor="center")
+        self.tree.heading("id", text="ID", anchor="center", command=lambda: self.sort_column("id"))
         self.tree.heading("date", text="Date", anchor="center", command=lambda: self.sort_column("date"))
-        self.tree.heading("type", text="Type", anchor="center")
+        self.tree.heading("type", text="Type", anchor="center", command=lambda: self.sort_column("type"))
         self.tree.heading("category", text="Category", anchor="w", command=lambda: self.sort_column("category"))
         self.tree.heading("description", text="Notes", anchor="w", command=lambda: self.sort_column("description"))
         self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
         self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
-        self.tree.heading("gst", text="GST", anchor="center")
+        self.tree.heading("gst", text="GST", anchor="center", command=lambda: self.sort_column("gst"))
         self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
 
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
@@ -1205,20 +1221,30 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if column == "date":
                 # Sort by date
                 data.sort(key=lambda x: self._parse_date(x[1][1]), reverse=self.sort_reverse)
+            elif column == "id":
+                # Sort by transaction ID (column index 0)
+                data.sort(key=lambda x: self._parse_amount(x[1][0]), reverse=self.sort_reverse)
+            elif column == "type":
+                # Sort by transaction type (column index 2)
+                data.sort(key=lambda x: str(x[1][2]).lower(), reverse=self.sort_reverse)
+            elif column == "gst":
+                # Sort by GST rate (column index 7) - "-" (no GST/uncategorized)
+                # goes to the bottom, same zero-to-bottom logic as income/expense.
+                data.sort(key=lambda x: self._parse_amount(str(x[1][7]).replace("%", "")), reverse=self.sort_reverse)
+                data.sort(key=lambda x: str(x[1][7]).strip() in ("-", "", "0%"))
             elif column == "income":
-                # Sort by income amount (column index 5) - empty values go to bottom
-                data.sort(
-                    key=lambda x: (
-                        self._parse_amount(
-                            x[1][5]) == 0.0, self._parse_amount(
-                            x[1][5])), reverse=self.sort_reverse)
+                # Sort by income amount (column index 5) - empty/zero values
+                # always go to the bottom, in both ascending and descending
+                # order. Two stable sorts: value first (direction-aware),
+                # then a zero/non-zero pass that only reorders across that
+                # boundary, leaving the value ordering within each group intact.
+                data.sort(key=lambda x: self._parse_amount(x[1][5]), reverse=self.sort_reverse)
+                data.sort(key=lambda x: self._parse_amount(x[1][5]) == 0.0)
             elif column == "expense":
-                # Sort by expense amount (column index 6) - empty values go to bottom
-                data.sort(
-                    key=lambda x: (
-                        self._parse_amount(
-                            x[1][6]) == 0.0, self._parse_amount(
-                            x[1][6])), reverse=self.sort_reverse)
+                # Sort by expense amount (column index 6) - same zero-to-bottom
+                # logic as income above.
+                data.sort(key=lambda x: self._parse_amount(x[1][6]), reverse=self.sort_reverse)
+                data.sort(key=lambda x: self._parse_amount(x[1][6]) == 0.0)
             elif column == "balance":
                 # Sort by balance amount (column index 8)
                 data.sort(key=lambda x: self._parse_amount(x[1][8]), reverse=self.sort_reverse)
@@ -1395,12 +1421,26 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.heading("description", text="Notes")
         self.tree.heading("income", text="Income")
         self.tree.heading("expense", text="Expense")
-        self.tree.heading("balance", text="Balance")
+        self.tree.heading("gst", text="GST")
 
-        # Add sort indicator to current column
-        arrow = " (DESC)" if self.sort_reverse else " (ASC)"
+        # Balance is a running/cumulative total only meaningful in date
+        # order - flag the header whenever a different sort is active so
+        # a reordered column doesn't read as if it were still a running
+        # total.
+        is_date_sorted = self.sort_column_name == "date"
+        balance_text = "Balance" if is_date_sorted else "Balance ⚠"
+        self.tree.heading("balance", text=balance_text)
+
+        # Add a compact sort-direction glyph to the active column
+        arrow = " ▼" if self.sort_reverse else " ▲"
         if self.sort_column_name == "date":
             self.tree.heading("date", text="Date" + arrow)
+        elif self.sort_column_name == "id":
+            self.tree.heading("id", text="ID" + arrow)
+        elif self.sort_column_name == "type":
+            self.tree.heading("type", text="Type" + arrow)
+        elif self.sort_column_name == "gst":
+            self.tree.heading("gst", text="GST" + arrow)
         elif self.sort_column_name == "description":
             self.tree.heading("description", text="Notes" + arrow)
         elif self.sort_column_name == "category":
@@ -1410,7 +1450,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         elif self.sort_column_name == "expense":
             self.tree.heading("expense", text="Expense" + arrow)
         elif self.sort_column_name == "balance":
-            self.tree.heading("balance", text="Balance" + arrow)
+            self.tree.heading("balance", text=balance_text + arrow)
 
     def on_selection_change(self, event=None):
         """Handle selection changes with enhanced visual feedback.
@@ -1999,7 +2039,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.expenses_label.config(text=self.format_currency(expenses))
             self.balance_label.config(
                 text=self.format_currency(balance),
-                foreground="green" if balance >= 0 else "red"
+                bootstyle=SUCCESS if balance >= 0 else DANGER
             )
 
         except Exception as e:
@@ -2009,7 +2049,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # user (they'd have no way to tell the two apart otherwise).
             self.income_label.config(text="—")
             self.expenses_label.config(text="—")
-            self.balance_label.config(text="Error", foreground="orange")
+            self.balance_label.config(text="Error", bootstyle=WARNING)
 
     def _debounced_filter(self):
         """Debounce search input to avoid filtering on every keystroke"""
@@ -3386,18 +3426,24 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.error(f"Error undoing category application: {e}")
 
     def _update_type_efficiently(self, transaction_id, new_value, values):
-        """Efficiently update type with robust error handling"""
+        """Update type, then fully refresh - unlike category, a type
+        change moves the amount between the Income/Expense columns and
+        changes the running Balance of every subsequent row, so a narrow
+        single-cell patch (the category-edit pattern) would leave the
+        rest of the table showing stale data."""
         try:
             # Update in database
             self.transaction_manager.update_transaction_type(transaction_id, new_value)
 
-            # Update tree item directly for immediate feedback
-            updated_values = list(values)
-            updated_values[2] = new_value
-            self.tree.item(self.editing_item, values=updated_values)
-
             # Provide user feedback
             self.status_var.set(f"OK: Type updated to '{new_value}'")
+
+            # Full refresh (preserving any active filter) - a type change
+            # affects the Income/Expense column placement and every
+            # subsequent row's running balance, not just this one cell.
+            self._filter_cache_key = None
+            self._filter_cache_data = None
+            self.filter_transactions()
 
         except Exception as e:
             logger.error(f"Error updating transaction type: {e}")
