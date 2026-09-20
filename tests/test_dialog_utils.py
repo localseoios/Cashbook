@@ -53,3 +53,34 @@ def test_dialog_taller_than_screen_keeps_button_row_reachable(tk_root):
         assert dialog.winfo_height() <= int(sh * 0.9)
     finally:
         dialog.destroy()
+
+
+@pytest.mark.ui
+def test_grab_is_deferred_until_after_caller_builds_content(tk_root):
+    """Regression: create_modal_dialog() used to call grab_set() on the
+    empty window before the caller adds any content. On macOS, grabbing
+    input before widgets exist and have been painted is a known Tk timing
+    bug - widgets the caller adds afterward (typically a button row, built
+    last) can end up painted with a background but no visible text until
+    the user interacts with the window. The grab must not be active the
+    instant create_modal_dialog() returns, only once the event loop has
+    had a chance to run (i.e. after the caller's own widget-creation code
+    has finished)."""
+    dialog = create_modal_dialog(tk_root, "Test", 400, 300)
+    try:
+        # Simulate the caller building its content synchronously, exactly
+        # as every real dialog's create_form() does before wait_window().
+        import tkinter as tk
+        tk.Button(dialog, text="Cancel").pack()
+
+        assert dialog.grab_current() is not dialog, (
+            "grab_set() must not fire before the caller has built the "
+            "dialog's content")
+
+        # Let the event loop process the deferred after_idle callback.
+        dialog.update()
+
+        assert dialog.grab_current() is dialog
+    finally:
+        dialog.grab_release()
+        dialog.destroy()
