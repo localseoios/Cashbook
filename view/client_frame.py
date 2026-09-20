@@ -404,16 +404,19 @@ class ClientFrame(ttk.Frame):
                        command=lambda n=name: self.show_quick_stats(n),
                        bootstyle="info-outline").grid(row=0, column=1, sticky="ew")
 
+            self.add_card_interactions(card_frame, company)
+
     def add_card_interactions(self, card_frame, company):
         """Add interactive features to company cards"""
-        # Store original relief for hover effect
+        # Store original relief/border for hover effect
         original_relief = card_frame.cget("relief")
+        original_borderwidth = card_frame.cget("borderwidth")
 
         def on_enter(event):
             card_frame.configure(relief="solid", borderwidth=3)
 
         def on_leave(event):
-            card_frame.configure(relief=original_relief, borderwidth=2)
+            card_frame.configure(relief=original_relief, borderwidth=original_borderwidth)
 
         # Bind hover events to the card frame and all its children
         def bind_hover_recursive(widget):
@@ -435,11 +438,26 @@ class ClientFrame(ttk.Frame):
         # Call the original open company callback
         self.open_company_callback(company_name)
 
+    def _resolve_company_db_file(self, company_name):
+        """Look up a company's real database filename from the registry,
+        rather than re-deriving it from the display name - a name with
+        characters the creation-time sanitizer stripped/altered won't
+        match a guess, silently no-op'ing callers that guess instead."""
+        try:
+            from model.company_registry import CompanyRegistry
+            registry = CompanyRegistry(self.users_db)
+            company = registry.get_company_by_name(company_name)
+            if company and company.get('db_filename'):
+                return company['db_filename']
+        except Exception as e:
+            logger.error(f"Error resolving db filename for '{company_name}': {e}")
+        return None
+
     def update_last_accessed(self, company_name):
         """Update the last accessed timestamp for a company"""
         try:
-            db_file = company_name.lower().replace(' ', '_') + '.db'
-            if os.path.exists(db_file):
+            db_file = self._resolve_company_db_file(company_name)
+            if db_file and os.path.exists(db_file):
                 with get_db_connection(db_file) as (conn, cursor):
                     # Create metadata table if it doesn't exist
                     cursor.execute('''
@@ -463,8 +481,8 @@ class ClientFrame(ttk.Frame):
     def show_quick_stats(self, company_name):
         """Show quick statistics for a company"""
         try:
-            db_file = company_name.lower().replace(' ', '_') + '.db'
-            if not os.path.exists(db_file):
+            db_file = self._resolve_company_db_file(company_name)
+            if not db_file or not os.path.exists(db_file):
                 messagebox.showerror("Error", "Company database not found")
                 return
 
@@ -486,8 +504,8 @@ class ClientFrame(ttk.Frame):
                 # Income vs Expenses this month
                 cursor.execute("""
                     SELECT
-                        SUM(CASE WHEN type = 'Income' THEN amount ELSE 0 END) as income,
-                        SUM(CASE WHEN type = 'Expense' THEN amount ELSE 0 END) as expenses
+                        SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
+                        SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as expenses
                     FROM transactions
                     WHERE date >= date('now', 'start of month')
                 """)
@@ -575,11 +593,15 @@ This Month:
             # Show progress dialog
             progress = ProcessingDialog(self, "Importing Company Data", "Importing company data...")
 
-            # Perform import
-            importer = CompanyExportImport("")  # Empty path for import
-            result = importer.import_company(import_path, new_name)
-
-            progress.close()
+            # Perform import. Closing progress must happen even if
+            # import_company() raises, or the modal dialog is left stuck
+            # open (auto-closing only after its 120s timeout) and blocks
+            # the error message from ever being seen.
+            try:
+                importer = CompanyExportImport("")  # Empty path for import
+                result = importer.import_company(import_path, new_name)
+            finally:
+                progress.close()
 
             if result['success']:
                 messagebox.showinfo(
@@ -615,6 +637,3 @@ This Month:
         # Refresh the company list
         self.load_companies()
 
-    def open_company(self):
-        """Legacy method - now handled by open_company_by_name"""
-        messagebox.showinfo("Info", "Please click the 'Open' button on a company card to open it.")

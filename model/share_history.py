@@ -28,20 +28,14 @@ class ShareHistory(BaseModel):
     METHOD_CLOUD_UPLOAD = 'cloud_upload'
     METHOD_DIRECT_EXPORT = 'direct_export'
     METHOD_CLOUD_BACKUP = 'cloud_backup'
-    METHOD_EMAIL_SHARE = 'email_share'
 
     # Share status
     STATUS_ACTIVE = 'active'
     STATUS_EXPIRED = 'expired'
     STATUS_REVOKED = 'revoked'
     STATUS_COMPLETED = 'completed'
-    STATUS_FAILED = 'failed'
 
     # Cloud providers
-    PROVIDER_DROPBOX = 'dropbox'
-    PROVIDER_GDRIVE = 'gdrive'
-    PROVIDER_ONEDRIVE = 'onedrive'
-    PROVIDER_S3 = 's3'
     PROVIDER_LOCAL = 'local'
 
     def __init__(self, db_path: str):
@@ -331,65 +325,6 @@ class ShareHistory(BaseModel):
 
         except sqlite3.Error as e:
             raise DatabaseError(f"Error revoking share: {str(e)}")
-
-    def log_access(self, share_id: int, access_type: str = 'view',
-                   ip_address: str = None, user_agent: str = None,
-                   success: bool = True) -> int:
-        """Log an access attempt to a shared file"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute('''
-                    INSERT INTO share_access_log (share_id, access_type, ip_address,
-                                                 user_agent, accessed_at, success)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                ''', (share_id, access_type, ip_address, user_agent,
-                      datetime.now().isoformat(), success))
-
-                log_id = cursor.lastrowid
-
-                # Update download count and last accessed
-                if success and access_type == 'download':
-                    cursor.execute('''
-                        UPDATE share_history
-                        SET download_count = download_count + 1,
-                            last_accessed_at = ?
-                        WHERE id = ?
-                    ''', (datetime.now().isoformat(), share_id))
-
-                conn.commit()
-                return log_id
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error logging access: {str(e)}")
-
-    def get_access_log(self, share_id: int) -> List[Dict[str, Any]]:
-        """Get access log for a specific share"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute('''
-                    SELECT id, share_id, access_type, ip_address,
-                           user_agent, accessed_at, success
-                    FROM share_access_log
-                    WHERE share_id = ?
-                    ORDER BY accessed_at DESC
-                ''', (share_id,))
-
-                logs = []
-                for row in cursor.fetchall():
-                    logs.append({
-                        'id': row[0],
-                        'share_id': row[1],
-                        'access_type': row[2],
-                        'ip_address': row[3],
-                        'user_agent': row[4],
-                        'accessed_at': row[5],
-                        'success': bool(row[6])
-                    })
-
-                return logs
-
-        except sqlite3.Error as e:
-            raise DatabaseError(f"Error getting access log: {str(e)}")
 
     # Backup Schedule Methods
 

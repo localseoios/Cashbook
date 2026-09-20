@@ -22,7 +22,6 @@ from view.invoice_email_dialog import InvoiceEmailDialog
 from view.invoice_entry_frame import InvoiceEntryFrame
 from view.invoice_payment_frame import InvoicePaymentFrame
 from view.invoice_template_frame import InvoiceTemplateFrame
-from utils.responsive_utils import responsive_grid, responsive_pack
 from view.dashboard_base import DashboardBase
 
 
@@ -781,10 +780,15 @@ class InvoiceDashboardFrame(DashboardBase):
                 try:
                     pdf_generator = InvoicePDFGenerator(template, invoice, file_path)
                     pdf_path = pdf_generator.generate_pdf()
-                    self.after(0, lambda: self._on_pdf_generated(pdf_path))
+                    # Guard before scheduling: closing the invoice dashboard
+                    # while a PDF is generating destroys this widget, and
+                    # self.after() itself requires it to still exist.
+                    if self.winfo_exists():
+                        self.after(0, lambda: self._on_pdf_generated(pdf_path))
                 except Exception as e:
                     logger.exception("Failed to generate PDF")
-                    self.after(0, lambda: messagebox.showerror("PDF Error", "Could not generate PDF. Please try again."))
+                    if self.winfo_exists():
+                        self.after(0, lambda: messagebox.showerror("PDF Error", "Could not generate PDF. Please try again."))
 
             thread = threading.Thread(target=_generate_pdf_worker, daemon=True)
             thread.start()
@@ -795,6 +799,8 @@ class InvoiceDashboardFrame(DashboardBase):
 
     def _on_pdf_generated(self, pdf_path):
         """Handle PDF generation completion on main thread"""
+        if not self.winfo_exists():
+            return
         if messagebox.askyesno("PDF Generated",
                                f"PDF invoice has been generated successfully.\n\n"
                                f"Would you like to open it now?"):
@@ -918,7 +924,7 @@ class InvoiceDashboardFrame(DashboardBase):
             return
 
         # Open email dialog
-        email_dialog = InvoiceEmailDialog(self, self.db_path, invoice_id, self.load_invoices)
+        InvoiceEmailDialog(self, self.db_path, invoice_id, self.load_invoices)
 
     def view_email_history(self, status):
         """View email history for the selected invoice"""

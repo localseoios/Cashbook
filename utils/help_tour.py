@@ -20,7 +20,6 @@ class GuidedTour:
         self.parent = parent_window
         self.current_step = 0
         self.tour_window = None
-        self.overlay = None
         self.highlight_frame = None
         self.is_active = False
 

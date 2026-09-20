@@ -132,50 +132,6 @@ class ChartPerformanceOptimizer:
                 'failed': failed_count
             }
 
-    def optimize_chart_query(self, query, params):
-        """
-        Log and optimize chart queries
-
-        Args:
-            query: SQL query string
-            params: Query parameters
-
-        Returns:
-            (query, params) - potentially optimized
-        """
-        start_time = time.time()
-
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                logger.db_logger.debug(f"Chart query: {query[:100]}...")
-
-                cursor.execute(query, params)
-                results = cursor.fetchall()
-
-                duration = time.time() - start_time
-
-                logger.performance_logger.info(
-                    f"Chart query executed: {duration:.3f}s | {len(results)} rows"
-                )
-
-                if duration > 1.0:
-                    logger.performance_logger.warning(
-                        f"Slow chart query detected: {duration:.2f}s | "
-                        f"Query: {query[:100]}..."
-                    )
-
-                return results
-
-        except Exception as e:
-            duration = time.time() - start_time
-            logger.log_error(
-                e,
-                context="optimize_chart_query",
-                query=query[:200],
-                duration=duration
-            )
-            raise
-
     def get_transaction_count_estimate(self):
         """Get quick estimate of transaction count"""
         try:
@@ -185,34 +141,6 @@ class ChartPerformanceOptimizer:
         except Exception as e:
             logger.log_error(e, context="get_transaction_count_estimate")
             return 0
-
-    def suggest_query_optimization(self, query):
-        """
-        Analyze query and suggest optimizations
-
-        Returns:
-            List of optimization suggestions
-        """
-        suggestions = []
-
-        # Check for missing WHERE clause
-        if 'WHERE' not in query.upper():
-            suggestions.append("Add WHERE clause to filter results")
-
-        # Check for missing LIMIT
-        if 'LIMIT' not in query.upper() and 'GROUP BY' not in query.upper():
-            suggestions.append("Consider adding LIMIT clause for large result sets")
-
-        # Check for SELECT *
-        if 'SELECT *' in query.upper():
-            suggestions.append("SELECT specific columns instead of * for better performance")
-
-        # Check for ORDER BY without index
-        if 'ORDER BY' in query.upper() and 'date' in query.lower():
-            if not self._indexes_initialized:
-                suggestions.append("Create index on date column for ORDER BY optimization")
-
-        return suggestions
 
 
 def get_chart_optimizer(db_path):

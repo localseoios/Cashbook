@@ -54,7 +54,6 @@ class ChartsFrame(ttk.Frame):
         self.threaded_generator = get_threaded_chart_generator(self.db_path, None)
 
         # Current chart state
-        self.current_chart_type = None
         self.chart_canvas = None
 
         # Create widgets
@@ -329,9 +328,6 @@ class ChartsFrame(ttk.Frame):
             if value == chart_type:
                 self.description_var.set(description)
                 break
-
-        # Update current chart type
-        self.current_chart_type = chart_type
 
     def on_date_range_changed(self, event=None):
         """Handle date range change"""

@@ -5,7 +5,7 @@ Uses PNG icons where available, with text-based fallbacks
 """
 import logging
 import os
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -211,39 +211,6 @@ class AdminIconManager:
         # Default to empty square
         return self.TEXT_ICONS.get(icon_name, '[ ]')
 
-    def get_nav_text(self, icon_name: str, label: str) -> str:
-        """
-        Get navigation button text with icon prefix
-
-        Args:
-            icon_name: Name of the icon
-            label: Text label for the button
-
-        Returns:
-            Formatted text with icon prefix
-        """
-        icon = self.get_text_icon(icon_name)
-        return f"  {icon}   {label}"
-
-    def get_status_indicator(self, status: str) -> Tuple[str, str]:
-        """
-        Get status indicator symbol and color
-
-        Args:
-            status: Status type ('good', 'warning', 'error', 'online')
-
-        Returns:
-            Tuple of (symbol, color_name)
-        """
-        status_map = {
-            'good': ('(o)', '#28a745'),
-            'online': ('(o)', '#28a745'),
-            'warning': ('(!)', '#ffc107'),
-            'error': ('(x)', '#dc3545'),
-            'offline': ('( )', '#6c757d'),
-        }
-        return status_map.get(status, ('(o)', '#6c757d'))
-
     def get_button_icon(
         self, icon_name: str
     ) -> Optional['ImageTk.PhotoImage']:
@@ -257,20 +224,6 @@ class AdminIconManager:
             PhotoImage or None if not available
         """
         return self.get_icon(icon_name, 'button')
-
-    def get_card_icon(
-        self, icon_name: str
-    ) -> Optional['ImageTk.PhotoImage']:
-        """
-        Get a PNG icon sized for cards (24x24)
-
-        Args:
-            icon_name: Name of the icon
-
-        Returns:
-            PhotoImage or None if not available
-        """
-        return self.get_icon(icon_name, 'card')
 
 
 # Singleton instance

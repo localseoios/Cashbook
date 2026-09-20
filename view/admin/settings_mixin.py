@@ -527,7 +527,7 @@ class SettingsMixin:
         try:
             # Get all database files
             db_files = []
-            for root, dirs, files in os.walk("."):
+            for root, _dirs, files in os.walk("."):
                 for file in files:
                     if file.endswith(('.db', '.sqlite', '.sqlite3')):
                         db_files.append(os.path.join(root, file))
@@ -581,7 +581,7 @@ class SettingsMixin:
         try:
             # Get all database files
             db_files = []
-            for root, dirs, files in os.walk("."):
+            for root, _dirs, files in os.walk("."):
                 for file in files:
                     if file.endswith(('.db', '.sqlite', '.sqlite3')):
                         db_files.append(os.path.join(root, file))
@@ -660,7 +660,7 @@ class SettingsMixin:
         try:
             # Get all database files
             db_files = []
-            for root, dirs, files in os.walk("."):
+            for root, _dirs, files in os.walk("."):
                 for file in files:
                     if file.endswith(('.db', '.sqlite', '.sqlite3')):
                         db_files.append(os.path.join(root, file))
@@ -743,7 +743,7 @@ class SettingsMixin:
 
             # Get all database files
             db_files = []
-            for root, dirs, files in os.walk("."):
+            for root, _dirs, files in os.walk("."):
                 for file in files:
                     if file.endswith(('.db', '.sqlite', '.sqlite3')):
                         db_files.append(os.path.join(root, file))
@@ -804,19 +804,6 @@ class SettingsMixin:
             if hasattr(self, 'last_optimize_label'):
                 self.last_optimize_label.config(text="Last optimization: Error")
             logger.error(f"Failed to update database info: {e}")
-
-    def create_save_settings_button(self):
-        """Create save settings button"""
-        save_frame = ttk.Frame(self.content_frame)
-        save_frame.pack(fill="x", pady=20)
-
-        save_button = ttk.Button(save_frame, text="Save All Settings",
-                                 command=self.save_all_settings, bootstyle="success")
-        save_button.pack(side="right", padx=20)
-
-        reset_button = ttk.Button(save_frame, text="Reset to Defaults",
-                                  command=self.reset_to_defaults, bootstyle="warning")
-        reset_button.pack(side="right", padx=(0, 10))
 
     def save_all_settings(self):
         """Save all settings to configuration file"""
@@ -1080,7 +1067,3 @@ class SettingsMixin:
         except Exception as e:
             logger.error(f"Error loading settings from database: {e}")
             # Use default values if database loading fails
-
-    def reset_settings(self):
-        """Reset all settings to defaults -- delegates to reset_to_defaults()"""
-        self.reset_to_defaults()

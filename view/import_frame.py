@@ -12,12 +12,10 @@ log = logging.getLogger(__name__)
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
-from model.bank_format_template import BankFormatTemplate
 from model.transaction import TransactionManager
 from utils.bank_statement_importer import BankStatementImporter
 from utils.duplicate_detector import DuplicateDetector
-from utils.responsive_utils import ResponsiveFrame, responsive_pack
-from utils.intelligent_qif_parser import IntelligentQIFParser
+from utils.responsive_utils import ResponsiveFrame
 from utils.optimized_import_manager import get_import_manager
 from utils.performance_logger import logger
 from utils.error_handling import CashbookError
@@ -125,25 +123,6 @@ class GradientProgressBar(tk.Canvas):
         self._draw()
         self.update_idletasks()
 
-    def set_status(self, text):
-        """Set status text without changing progress"""
-        self._status_text = text
-        self._draw()
-        self.update_idletasks()
-
-    def reset(self):
-        """Reset progress bar to initial state"""
-        self._progress = 0
-        self._maximum = 100
-        self._status_text = ""
-        self._draw()
-
-    def complete(self):
-        """Set progress to 100%"""
-        self._progress = self._maximum
-        self._draw()
-        self.update_idletasks()
-
     # Compatibility with ttk.Progressbar interface
     def config(self, **kwargs):
         """Handle config for compatibility with ttk.Progressbar"""
@@ -201,10 +180,8 @@ class ImportFrame(ResponsiveFrame):
         self.transaction_manager = TransactionManager(self.db_path)
 
         # Create bank import components
-        self.bank_template_manager = BankFormatTemplate(self.db_path)
         self.bank_importer = BankStatementImporter(self.db_path)
         self.duplicate_detector = DuplicateDetector(self.db_path)
-        self.intelligent_qif_parser = IntelligentQIFParser()
 
         # Initialize optimized import manager
         self.import_manager = get_import_manager(self.db_path)
@@ -216,14 +193,7 @@ class ImportFrame(ResponsiveFrame):
         self.file_path = None
         self.csv_data = []
         self.headers = []
-        self.preview_data = []
-        self.mapping = {}
-        self.mapping_profiles = {}
-        self.bank_templates = {}
-        self.selected_template_id = None
         self.detected_format = None
-        self.detected_delimiter = None
-        self.detected_template = None
 
         # Step tracking
         self.current_step = 0
@@ -238,9 +208,6 @@ class ImportFrame(ResponsiveFrame):
 
         # Create widgets
         self.create_widgets()
-
-        # Initialize bank templates
-        self.load_bank_templates()
 
     def destroy(self):
         """Cancel any pending after() polling callbacks and shut down thread pool before destroying."""
@@ -291,7 +258,6 @@ class ImportFrame(ResponsiveFrame):
         # Create tabs
         self.create_file_selection_tab()
         self.create_preview_tab()
-        self.create_mapping_tab()
 
         # Action buttons section
         action_frame = ttk.Frame(self, padding=(20, 10, 20, 15))
@@ -489,50 +455,6 @@ class ImportFrame(ResponsiveFrame):
         self.preview_frame.grid_rowconfigure(0, weight=1)
         self.preview_frame.grid_columnconfigure(0, weight=1)
 
-    def create_mapping_tab(self):
-        """Create field mapping tab"""
-        mapping_tab = ttk.Frame(self.notebook)
-        self.notebook.add(mapping_tab, text="Field Mapping", state="disabled")
-
-        # Content frame
-        content_frame = ttk.Frame(mapping_tab, padding=20)
-        content_frame.pack(fill="both", expand=True)
-        content_frame.grid_rowconfigure(1, weight=1)
-        content_frame.grid_columnconfigure(0, weight=1)
-
-        # Instructions
-        instructions_frame = ttk.Frame(content_frame)
-        instructions_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
-
-        instructions_label = ttk.Label(instructions_frame,
-                                       text="Map your file columns to transaction fields:",
-                                       font=("TkDefaultFont", 12, "bold"))
-        instructions_label.pack(anchor="w")
-
-        help_label = ttk.Label(instructions_frame,
-                               text="We've automatically detected most mappings. Adjust if needed.",
-                               font=("TkDefaultFont", 10), bootstyle="secondary")
-        help_label.pack(anchor="w", pady=(5, 0))
-
-        # Mapping frame
-        self.mapping_frame = ttk.Frame(content_frame)
-        self.mapping_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 15))
-
-        # Template selection
-        template_frame = ttk.Labelframe(content_frame, text="Bank Template (Optional)",
-                                        padding=15)
-        template_frame.grid(row=2, column=0, sticky="ew")
-        template_frame.grid_columnconfigure(1, weight=1)
-
-        ttk.Label(template_frame, text="Template:").grid(row=0, column=0, sticky="w",
-                                                         padx=(0, 10))
-
-        self.template_var = tk.StringVar()
-        self.template_combo = ttk.Combobox(template_frame, textvariable=self.template_var,
-                                           state="readonly")
-        self.template_combo.grid(row=0, column=1, sticky="ew")
-        self.template_combo.bind('<<ComboboxSelected>>', self.on_template_selected)
-
     def setup_drag_drop(self):
         """Setup drag and drop functionality"""
         # Enable drag and drop on the drop frame
@@ -644,55 +566,6 @@ class ImportFrame(ResponsiveFrame):
                     child.dnd_bind('<<Drop>>', on_drop)
                 except (ImportError, Exception):
                     pass  # Silently fail for child widgets
-
-    def setup_alternative_drag_drop(self):
-        """Alternative drag and drop setup using native OS integration"""
-        try:
-            import tkinterdnd2 as tkdnd
-
-            # Create a hidden DnD-enabled window for handling drops
-            self.dnd_window = tkdnd.Tk()
-            self.dnd_window.withdraw()  # Hide the window
-
-            # Register the main drop frame with the hidden window
-            self.drop_frame.drop_target_register(tkdnd.DND_FILES)
-            self.drop_frame.dnd_bind('<<Drop>>', self.handle_alternative_drop)
-
-            self.drag_drop_enabled = True
-        except Exception as e:
-            # Alternative drag and drop not available
-            log.debug(f"Suppressed: {e}")
-            raise
-
-    def handle_alternative_drop(self, event):
-        """Handle drop events from alternative setup"""
-        try:
-            # Process the drop event similar to the main handler
-            file_data = event.data
-
-            # Handle different data formats
-            if isinstance(file_data, str):
-                files = file_data.split()
-                if files:
-                    file_path = files[0].strip('{}').strip('"').strip("'")
-                else:
-                    file_path = file_data.strip('{}').strip('"').strip("'")
-            else:
-                file_path = str(file_data).strip('{}').strip('"').strip("'")
-
-            # Validate and process file
-            if os.path.exists(file_path):
-                ext = os.path.splitext(file_path)[1].lower()
-                if ext in ['.csv', '.qif', '.xlsx', '.xls']:
-                    self.process_selected_file(file_path)
-                else:
-                    messagebox.showerror("Error", f"Unsupported file format: {ext}\nSupported formats: CSV, QIF, Excel")
-            else:
-                messagebox.showerror("Error", f"File not found: {file_path}")
-        except Exception as e:
-            log.exception("Error processing dropped file")
-
-            messagebox.showerror("Error", "Could not process the dropped file. Please check the file and try again.")
 
     def setup_clipboard_monitoring(self):
         """Setup basic clipboard monitoring as fallback for drag and drop"""
@@ -855,7 +728,6 @@ class ImportFrame(ResponsiveFrame):
                     max_count = count
                     delimiter = test_delimiter
 
-            self.detected_delimiter = delimiter
             log.info(f"Detected delimiter: '{delimiter}' (count: {max_count})")
 
             # Parse CSV content
@@ -1537,93 +1409,6 @@ class ImportFrame(ResponsiveFrame):
             self.back_button.config(state="disabled")
             self.next_button.config(text="Select File" if not self.file_path else "Preview →")
 
-    def create_mapping_fields(self):
-        """Create field mapping interface"""
-        # Clear existing mapping widgets
-        for widget in self.mapping_frame.winfo_children():
-            widget.destroy()
-
-        if not self.headers:
-            return
-
-        # Required transaction fields
-        required_fields = {
-            "Date": "Transaction date",
-            "Amount": "Transaction amount",
-            "Description": "Transaction description"
-        }
-
-        optional_fields = {
-            "Category": "Transaction category",
-            "Account": "Account name",
-            "Reference": "Reference number",
-            "Notes": "Additional notes"
-        }
-
-        # Create mapping variables
-        self.field_mappings = {}
-
-        # Header
-        header_frame = ttk.Frame(self.mapping_frame)
-        header_frame.pack(fill="x", pady=(0, 15))
-
-        ttk.Label(header_frame, text="Transaction Field",
-                  font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, sticky="w")
-        ttk.Label(header_frame, text="Your File Column",
-                  font=("TkDefaultFont", 10, "bold")).grid(row=0, column=1, sticky="w", padx=(150, 0))
-
-        # Required fields
-        req_frame = ttk.Labelframe(self.mapping_frame, text="Required Fields", padding=15)
-        req_frame.pack(fill="x", pady=(0, 10))
-
-        for i, (field, description) in enumerate(required_fields.items()):
-            self.create_mapping_row(req_frame, field, description, i, required=True)
-
-        # Optional fields
-        opt_frame = ttk.Labelframe(self.mapping_frame, text="Optional Fields", padding=15)
-        opt_frame.pack(fill="x")
-
-        for i, (field, description) in enumerate(optional_fields.items()):
-            self.create_mapping_row(opt_frame, field, description, i, required=False)
-
-    def create_mapping_row(self, parent, field_name, description, row, required=False):
-        """Create a mapping row"""
-        # Field label
-        field_frame = ttk.Frame(parent)
-        field_frame.grid(row=row, column=0, sticky="ew", pady=5, padx=(0, 20))
-
-        field_label = ttk.Label(field_frame, text=field_name,
-                                font=("TkDefaultFont", 10, "bold" if required else "normal"))
-        field_label.pack(anchor="w")
-
-        desc_label = ttk.Label(field_frame, text=description,
-                               font=("TkDefaultFont", 9), bootstyle="secondary")
-        desc_label.pack(anchor="w")
-
-        # Column selection
-        self.field_mappings[field_name] = tk.StringVar()
-
-        # Auto-detect mapping
-        auto_value = "None"
-        field_lower = field_name.lower()
-        for header in self.headers:
-            header_lower = header.lower()
-            if (field_lower in header_lower or
-                (field_name == "Amount" and any(word in header_lower for word in ["amount", "value", "total", "sum"])) or
-                (field_name == "Date" and any(word in header_lower for word in ["date", "time"])) or
-                    (field_name == "Description" and any(word in header_lower for word in ["desc", "details", "memo", "narration"]))):
-                auto_value = header
-                break
-
-        self.field_mappings[field_name].set(auto_value)
-
-        combo_values = ["None"] + self.headers
-        combo = ttk.Combobox(parent, textvariable=self.field_mappings[field_name],
-                             values=combo_values, state="readonly", width=30)
-        combo.grid(row=row, column=1, sticky="w", pady=5)
-
-        parent.grid_columnconfigure(0, weight=1)
-
     def import_transactions(self):
         """Import transactions with progress feedback - runs heavy work in background thread"""
         import_start_time = None
@@ -1920,7 +1705,6 @@ class ImportFrame(ResponsiveFrame):
             _refresh_callback = self.refresh_callback
             _close_callback = self.close_callback
 
-            bg_scan_started = False
             if imported_count > 0:
                 transactions = self.transaction_manager.get_transactions()
                 uncategorized_ids = [t['id'] for t in transactions
@@ -1929,7 +1713,6 @@ class ImportFrame(ResponsiveFrame):
                 log.debug(f"Found {len(uncategorized_ids)} uncategorized transactions after import")
 
                 if uncategorized_ids:
-                    bg_scan_started = True
                     self._trigger_background_categorization_safe(
                         uncategorized_ids, _main_app, _db_path,
                         _company_name, _refresh_callback, _close_callback)
@@ -1968,12 +1751,6 @@ class ImportFrame(ResponsiveFrame):
                 error_msg += f"\n\nCheck log file for details:\n{log_file}"
 
             messagebox.showerror("Import Error", error_msg)
-
-    def _trigger_background_categorization(self, transaction_ids):
-        """Legacy method — delegates to safe version with captured references."""
-        self._trigger_background_categorization_safe(
-            transaction_ids, self.parent, self.db_path,
-            self.company_name, self.refresh_callback, self.close_callback)
 
     def _trigger_background_categorization_safe(self, transaction_ids, main_app,
                                                  db_path, company_name,
@@ -2157,67 +1934,6 @@ class ImportFrame(ResponsiveFrame):
 
         except Exception as e:
             log.exception("Error triggering background categorization")
-
-    def _trigger_manual_auto_categorization(self):
-        """OLD METHOD - Kept for backward compatibility but not used in Phase 3+"""
-        # This method is no longer called - replaced by _trigger_background_categorization
-        pass
-
-    def validate_transaction_data(self, data):
-        """Validate transaction data"""
-        try:
-            # Check required fields
-            if not data.get('date') or not data.get('amount') or not data.get('description'):
-                return False
-
-            # Validate amount is numeric
-            float(data.get('amount', 0))
-
-            # Basic date validation - should be implemented more thoroughly
-            date_str = data.get('date', '')
-            if len(date_str) < 8:  # Basic check
-                return False
-
-            return True
-
-        except (ValueError, TypeError):
-            return False
-
-    def load_bank_templates(self):
-        """Load available bank templates"""
-        try:
-            # Get all templates as a list
-            templates_list = self.bank_template_manager.get_all_templates()
-
-            # Convert to dictionary format for easier access
-            self.bank_templates = {}
-            for template in templates_list:
-                template_key = f"{template['bank_name']} - {template['name']}"
-                self.bank_templates[template_key] = template
-
-            # Update combobox with template names
-            template_names = ["Auto-detect"] + list(self.bank_templates.keys())
-            self.template_combo.config(values=template_names)
-            self.template_var.set("Auto-detect")
-        except Exception as e:
-            log.error(f"Error loading bank templates: {e}")
-            # Initialize empty templates dict to prevent further errors
-            self.bank_templates = {}
-
-    def on_template_selected(self, event=None):
-        """Handle template selection"""
-        template_name = self.template_var.get()
-        if template_name and template_name != "Auto-detect" and template_name in self.bank_templates:
-            template = self.bank_templates[template_name]
-            # Apply template mappings
-            self.apply_template_mappings(template)
-
-    def apply_template_mappings(self, template):
-        """Apply template mappings to field mappings"""
-        if hasattr(template, 'mapping') and self.field_mappings:
-            for field, column in template.mapping.items():
-                if field in self.field_mappings and column in self.headers:
-                    self.field_mappings[field].set(column)
 
     def get_account_for_import(self):
         """Ask user to select account for importing transactions"""
@@ -2758,13 +2474,6 @@ class DuplicateReviewDialog:
         self.result = 'import_selected'
         self.parent.focus_set()
         self.dialog.destroy()
-
-    def get_transactions_to_import(self):
-        """
-        Returns the list of transactions that were marked for import.
-        Call this after dialog is closed.
-        """
-        return self.removed_from_duplicates
 
     def show(self):
         """Show the dialog and wait for user action"""

@@ -828,7 +828,6 @@ class ReportsMainFrame(ttk.Frame):
         elif preset in ("Last FY", "Last Year"):
             from model.application_settings import SettingsManager
             # Date in previous FY
-            fy_start_m = SettingsManager().get_financial_year_start_month()
             start_str, _ = SettingsManager().get_financial_year_dates(today)
             prev_fy_date = datetime.strptime(start_str, '%Y-%m-%d') - timedelta(days=1)
             return SettingsManager().get_financial_year_dates(prev_fy_date)
@@ -1623,15 +1622,21 @@ class ReportsMainFrame(ttk.Frame):
             for item in balance_sheet:
                 cat_name = (item.get('category_name') or 'Uncategorized')[:30]
                 debit = item.get('debit', 0) or 0
-                if debit > 0:
+                credit = item.get('credit', 0) or 0
+                if debit or credit:
+                    debit_str = f"{debit:,.2f}" if debit else ""
+                    credit_str = f"{credit:,.2f}" if credit else ""
                     self.report_text.insert(
-                        "end", f"\t{cat_name}\t{debit:,.2f}\n", "data"
+                        "end", f"\t{cat_name}\t{debit_str}\t{credit_str}\n", "data"
                     )
 
-            bs_total = results.get('balance_sheet_total', 0)
-            if bs_total > 0:
+            bs_debit_total = results.get('balance_sheet_total', 0)
+            bs_credit_total = results.get('balance_sheet_credit_total', 0)
+            if bs_debit_total or bs_credit_total:
+                debit_str = f"{bs_debit_total:,.2f}" if bs_debit_total else ""
+                credit_str = f"{bs_credit_total:,.2f}" if bs_credit_total else ""
                 self.report_text.insert(
-                    "end", f"\tBalance Sheet Total\t{bs_total:,.2f}\n", "subtotal"
+                    "end", f"\tBalance Sheet Total\t{debit_str}\t{credit_str}\n", "subtotal"
                 )
 
         # === GST AND BANK MOVEMENT ===
@@ -1642,19 +1647,22 @@ class ReportsMainFrame(ttk.Frame):
         bank_movement = results.get('bank_movement', 0)
 
         # GST on Sales / Income (Credit)
-        if gst_on_sales > 0:
+        if gst_on_sales:
             self.report_text.insert(
                 "end", f"\tGST on Sales / Income\t\t{gst_on_sales:,.2f}\n", "data"
             )
 
         # GST on Expenses (Debit)
-        if gst_on_expenses > 0:
+        if gst_on_expenses:
             self.report_text.insert(
                 "end", f"\tGST on Expenses\t{gst_on_expenses:,.2f}\n", "data"
             )
 
-        # Movement in Bank Balance (Debit)
-        if bank_movement > 0:
+        # Movement in Bank Balance (Debit) - added straight into
+        # total_debits below regardless of sign, so it must stay visible
+        # (and in this column) whenever non-zero, negative included, or the
+        # printed lines stop summing to the Grand Total.
+        if bank_movement:
             self.report_text.insert(
                 "end", f"\tMovement in Bank Balance\t{bank_movement:,.2f}\n", "data"
             )
@@ -2473,7 +2481,8 @@ class ReportsMainFrame(ttk.Frame):
                     'company_name': meta.get('company_name', ''),
                     'trd_no': meta.get('trd_no', ''),
                 }
-        except Exception:
+        except Exception as e:
+            logger.log_error(e, context="get_report_company_info", db_path=self.db_path)
             return {'company_name': '', 'trd_no': ''}
 
     def _build_pdf_report_header(self, elements, styles,
@@ -2529,8 +2538,6 @@ class ReportsMainFrame(ttk.Frame):
         # Store footer attributes for the NumberedCanvas
         self._pdf_footer_company = company_name
         self._pdf_footer_title   = report_title
-        if report_title == 'GST return':
-            self._gst_footer_company = company_name
 
         # ── Header elements ────────────────────────────────────────
         elements.append(Paragraph(report_title, title_st))
@@ -2557,7 +2564,7 @@ class ReportsMainFrame(ttk.Frame):
             from reportlab.lib.units import mm
             from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
             from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-            from reportlab.lib.enums import TA_LEFT, TA_RIGHT, TA_CENTER
+            from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 
             results = self.current_report.results
             if not results:
@@ -2730,8 +2737,8 @@ class ReportsMainFrame(ttk.Frame):
 
             # Total rows - bold
             ('FONTNAME', (0, len(income_items) + 2), (-1, len(income_items) + 2), 'Helvetica-Bold'),
-            ('FONTNAME', (0, len(income_items) + len(expense_items) + 6),
-             (-1, len(income_items) + len(expense_items) + 6), 'Helvetica-Bold'),
+            ('FONTNAME', (0, len(income_items) + len(expense_items) + 5),
+             (-1, len(income_items) + len(expense_items) + 5), 'Helvetica-Bold'),
 
             # Grand Total row
             ('FONTNAME', (0, -3), (-1, -3), 'Helvetica-Bold'),
@@ -2755,7 +2762,7 @@ class ReportsMainFrame(ttk.Frame):
         from reportlab.lib import colors
         from reportlab.platypus import Table, TableStyle, Paragraph, Spacer, PageBreak
         from reportlab.lib.styles import ParagraphStyle
-        from reportlab.lib.enums import TA_LEFT, TA_RIGHT, TA_CENTER
+        from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 
         summary = results.get('summary', {})
         boxes = summary.get('boxes', {})
@@ -2768,11 +2775,6 @@ class ReportsMainFrame(ttk.Frame):
 
         date_from = self._format_date(period.get('from', ''))
         date_to = self._format_date(period.get('to', ''))
-
-        # Store company info for footer (accessed by _create_numbered_canvas)
-        from datetime import datetime
-        self._gst_footer_company = company_name
-        self._gst_footer_date = SettingsManager().format_date(datetime.now())
 
         # ── Colour palette (matches reference image) ───────────────
         dark_text   = colors.Color(0.10, 0.10, 0.10)
@@ -2792,10 +2794,6 @@ class ReportsMainFrame(ttk.Frame):
         def _style(name, **kw):
             return ParagraphStyle(name, parent=styles['Normal'], **kw)
 
-        big_title = _style('GSTBigTitle',
-            fontName='Helvetica-Bold', fontSize=22,
-            textColor=dark_text, spaceAfter=6, alignment=TA_LEFT)
-
         company_style = _style('GSTCompany',
             fontName='Helvetica-Bold', fontSize=12,
             textColor=dark_text, spaceAfter=2, alignment=TA_LEFT)
@@ -2804,11 +2802,6 @@ class ReportsMainFrame(ttk.Frame):
             fontName='Helvetica', fontSize=10,
             textColor=colors.Color(0.30, 0.30, 0.30),
             spaceAfter=2, alignment=TA_LEFT)
-
-        reg_style = _style('GSTReg',
-            fontName='Helvetica', fontSize=9,
-            textColor=colors.Color(0.45, 0.45, 0.45),
-            spaceAfter=0, alignment=TA_LEFT)
 
         section_hdr = _style('GSTSecHdr',
             fontName='Helvetica-Bold', fontSize=10,
@@ -3148,6 +3141,44 @@ class ReportsMainFrame(ttk.Frame):
                 "Total GST 0.00",
                 no_gst_rows))
 
+        # GST Breakdown by Category - matches the on-screen
+        # _format_gst_return's equivalent section, previously silently
+        # dropped from the PDF (#453).
+        by_category = results.get('by_category', [])
+        if by_category:
+            elements.append(Spacer(1, 16))
+            elements.append(Paragraph("GST Breakdown by Category", section_hdr))
+
+            cat_data = [['Category', 'Type', 'Count', 'Gross', 'GST', 'Net']]
+            for cat in by_category:
+                cat_name = (cat.get('category_name') or 'Uncategorized')[:28]
+                cat_data.append([
+                    cat_name,
+                    cat.get('type', ''),
+                    str(cat.get('transaction_count', 0) or 0),
+                    fmt(cat.get('total_gross', 0) or 0),
+                    fmt(cat.get('total_gst', 0) or 0),
+                    fmt(cat.get('total_net', 0) or 0),
+                ])
+
+            cat_col_w = [140, 90, 50, 75, 75, 75]
+            cat_table = Table(cat_data, colWidths=cat_col_w)
+            cat_style = list(header_row_style)
+            cat_style.extend([
+                ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+                ('FONTSIZE', (0, 1), (-1, -1), 8),
+                ('ALIGN', (2, 0), (-1, -1), 'RIGHT'),
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('TOPPADDING', (0, 1), (-1, -1), 3),
+                ('BOTTOMPADDING', (0, 1), (-1, -1), 3),
+            ])
+            for i in range(1, len(cat_data)):
+                if i % 2 == 0:
+                    cat_style.append(
+                        ('BACKGROUND', (0, i), (-1, i), light_grey))
+            cat_table.setStyle(TableStyle(cat_style))
+            elements.append(cat_table)
+
         elements.append(Spacer(1, 16))
         elements.append(Paragraph(
             "Only transactions which affect the GST return are shown.",
@@ -3185,7 +3216,7 @@ class ReportsMainFrame(ttk.Frame):
         income_start = len(data)
         data.append(['Income', '', ''])
         for item in results.get('income', []):
-            cat = item.get('category_name', 'Uncategorized')
+            cat = (item.get('category_name') or 'Uncategorized')[:30]
             credit = item.get('net_income', 0)
             data.append([f"    {cat}", '', f"{credit:,.2f}"])
         income_total = results.get('income_total', 0)
@@ -3196,7 +3227,7 @@ class ReportsMainFrame(ttk.Frame):
         expense_start = len(data)
         data.append(['Expense', '', ''])
         for item in results.get('expense', []):
-            cat = item.get('category_name', 'Uncategorized')
+            cat = (item.get('category_name') or 'Uncategorized')[:30]
             debit = item.get('net_expense', 0)
             data.append([f"    {cat}", f"{debit:,.2f}", ''])
         expense_total = results.get('expense_total', 0)
@@ -3211,25 +3242,34 @@ class ReportsMainFrame(ttk.Frame):
             bs_start = len(data)
             data.append(['Balance Sheet', '', ''])
             for item in balance_sheet:
-                cat = item.get('category_name', 'Uncategorized')
+                cat = (item.get('category_name') or 'Uncategorized')[:30]
                 debit = item.get('debit', 0) or 0
-                if debit > 0:
-                    data.append([f"    {cat}", f"{debit:,.2f}", ''])
-            bs_total = results.get('balance_sheet_total', 0)
-            if bs_total > 0:
+                credit = item.get('credit', 0) or 0
+                if debit or credit:
+                    debit_str = f"{debit:,.2f}" if debit else ''
+                    credit_str = f"{credit:,.2f}" if credit else ''
+                    data.append([f"    {cat}", debit_str, credit_str])
+            bs_debit_total = results.get('balance_sheet_total', 0)
+            bs_credit_total = results.get('balance_sheet_credit_total', 0)
+            if bs_debit_total or bs_credit_total:
                 bs_total_row = len(data)
-                data.append(['    Balance Sheet Total', f"{bs_total:,.2f}", ''])
+                debit_str = f"{bs_debit_total:,.2f}" if bs_debit_total else ''
+                credit_str = f"{bs_credit_total:,.2f}" if bs_credit_total else ''
+                data.append(['    Balance Sheet Total', debit_str, credit_str])
 
-        # GST and Bank Movement rows
+        # GST and Bank Movement rows - shown whenever non-zero (not just
+        # positive): all three feed straight into total_debits/total_credits
+        # below regardless of sign, so hiding a negative value here means
+        # the printed lines silently stop reconciling against Grand Total.
         gst_sales = results.get('gst_on_sales', 0)
         gst_expenses = results.get('gst_on_expenses', 0)
         bank_movement = results.get('bank_movement', 0)
 
-        if gst_sales > 0:
+        if gst_sales:
             data.append(['GST on Sales / Income', '', f"{gst_sales:,.2f}"])
-        if gst_expenses > 0:
+        if gst_expenses:
             data.append(['GST on Expenses', f"{gst_expenses:,.2f}", ''])
-        if bank_movement > 0:
+        if bank_movement:
             data.append(['Movement in Bank Balance', f"{bank_movement:,.2f}", ''])
 
         # Grand Total
@@ -3293,6 +3333,24 @@ class ReportsMainFrame(ttk.Frame):
         elements.append(table)
         elements.append(Spacer(1, 15))
 
+        # Balance Status - matches the on-screen _format_trial_balance
+        # (the single most important line of this report: whether the
+        # books actually balance).
+        is_balanced = results.get('is_balanced', False)
+        diff = abs(total_debits - total_credits)
+        if is_balanced:
+            status_text = "Balance Status: BALANCED"
+            status_color = colors.black
+        else:
+            status_text = f"Balance Status: OUT OF BALANCE by {diff:,.2f}"
+            status_color = colors.HexColor('#8b0000')
+        status_style = ParagraphStyle(
+            'BalanceStatus', parent=styles['Normal'], fontSize=11,
+            fontName='Helvetica-Bold', textColor=status_color,
+        )
+        elements.append(Paragraph(status_text, status_style))
+        elements.append(Spacer(1, 12))
+
         # Footer note
         footer_style = ParagraphStyle(
             'Footer', parent=styles['Normal'], fontSize=8, textColor=colors.grey
@@ -3342,7 +3400,7 @@ class ReportsMainFrame(ttk.Frame):
                 elements.append(Paragraph(f"  {cat_display}", styles['Normal']))
 
                 data = [['Date', 'Description', 'Net Amount', 'GST', 'Gross']]
-                cat_total = cat_gst = 0
+                cat_total = cat_gst = cat_gross = 0
 
                 for trans in transactions:
                     data.append([
@@ -3354,8 +3412,9 @@ class ReportsMainFrame(ttk.Frame):
                     ])
                     cat_total += trans.get('net_amount', 0)
                     cat_gst += trans.get('gst_amount', 0)
+                    cat_gross += trans.get('gross_amount', 0)
 
-                data.append(['Subtotal', '', f"{cat_total:,.2f}", f"{cat_gst:,.2f}", f"{cat_total + cat_gst:,.2f}"])
+                data.append(['Subtotal', '', f"{cat_total:,.2f}", f"{cat_gst:,.2f}", f"{cat_gross:,.2f}"])
 
                 table = Table(data, colWidths=[70, 150, 70, 60, 70])
                 style = TableStyle([
@@ -3372,10 +3431,13 @@ class ReportsMainFrame(ttk.Frame):
         # Summary
         elements.append(Spacer(1, 12))
         elements.append(Paragraph("SUMMARY", styles['Heading3']))
+        net_movement = grand_totals.get('net_movement', 0)
+        net_label = "Net Profit" if net_movement >= 0 else "Net Loss"
         summary_data = [
             ['Total Income', f"{grand_totals.get('total_income', 0):,.2f}"],
             ['Total Expense', f"{grand_totals.get('total_expense', 0):,.2f}"],
-            ['Net Movement', f"{grand_totals.get('net_movement', 0):,.2f}"]
+            ['Total GST', f"{grand_totals.get('total_gst', 0):,.2f}"],
+            [net_label, f"{abs(net_movement):,.2f}"]
         ]
         summary_table = Table(summary_data, colWidths=[150, 100])
         summary_table.setStyle(TableStyle([
@@ -3470,22 +3532,23 @@ class ReportsMainFrame(ttk.Frame):
 
         end_str = f"({abs(ending):,.2f})" if ending < 0 else f"{ending:,.2f}"
 
-        # GST Amt and Net Amt columns show income and expense on separate conceptual lines
-        # but in one row we show net totals: income_gst - expense_gst, income_net - expense_net
-        total_gst = income_gst - expense_gst
-        total_net = income_net - expense_net
-        gst_str = f"({abs(total_gst):,.2f})" if total_gst < 0 else f"{total_gst:,.2f}"
-        net_str = f"({abs(total_net):,.2f})" if total_net < 0 else f"{total_net:,.2f}"
+        # Two rows, matching the on-screen layout exactly: income GST/Net on
+        # the Grand Totals row, expense GST/Net (parenthesized) on a second
+        # row directly below it. Netting these into one figure (as before)
+        # made the PDF disagree with the screen preview of the same report.
+        exp_gst_str = f"({expense_gst:,.2f})" if expense_gst > 0 else "0.00"
+        exp_net_str = f"({expense_net:,.2f})" if expense_net > 0 else "0.00"
 
         data.append([
             'Grand Totals', '', '', '',
             f"{total_income:,.2f}",
             f"{total_expense:,.2f}",
             '',
-            gst_str,
-            net_str,
+            f"{income_gst:,.2f}",
+            f"{income_net:,.2f}",
             end_str
         ])
+        data.append(['', '', '', '', '', '', '', exp_gst_str, exp_net_str, ''])
 
         # Build table with narrower columns
         col_widths = [50, 35, 60, 80, 50, 50, 30, 45, 50, 55]
@@ -3509,9 +3572,9 @@ class ReportsMainFrame(ttk.Frame):
             ('TOPPADDING', (0, 0), (-1, -1), 2),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
 
-            # Grand total row
-            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
-            ('LINEABOVE', (4, -1), (-1, -1), 0.5, colors.black),
+            # Grand total rows (income GST/Net, then expense GST/Net below)
+            ('FONTNAME', (0, -2), (-1, -1), 'Helvetica-Bold'),
+            ('LINEABOVE', (4, -2), (-1, -2), 0.5, colors.black),
             ('LINEBELOW', (4, -1), (-1, -1), 1.5, colors.black),
         ]
 
@@ -3519,16 +3582,12 @@ class ReportsMainFrame(ttk.Frame):
         elements.append(table)
         elements.append(Spacer(1, 10))
 
-        # Footer
-        printed = SettingsManager().format_date(datetime.now())
-        footer_style = ParagraphStyle(
-            'Footer', parent=styles['Normal'], fontSize=8, textColor=colors.grey
-        )
-        elements.append(Paragraph(
-            f"Page 1 of 1 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
-            f"Printed: {printed}",
-            footer_style
-        ))
+        # No inline page-count footer here: NumberedCanvas (see
+        # _create_numbered_canvas, applied to every PDF report by the
+        # shared build() call) already draws an accurate "page/total" and
+        # print-date footer on every physical page. A hardcoded "Page 1 of
+        # 1" Paragraph duplicated that and was wrong on any multi-page
+        # audit trail.
 
         return elements
 
@@ -3871,6 +3930,11 @@ class ReportsMainFrame(ttk.Frame):
             ('LINEABOVE', (0, -1), (-1, -1), 0.5, colors.black),
             ('LINEBELOW', (0, -1), (-1, -1), 1.5, colors.black),
             ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            # Summary block (Net Increase/(Decrease), Opening, Closing
+            # Balance) - shaded as one unit, matching section headers'
+            # background treatment elsewhere in this table.
+            ('BACKGROUND', (0, summary_start), (-1, -1),
+             colors.Color(0.95, 0.95, 0.95)),
         ]
 
         # Style section headers

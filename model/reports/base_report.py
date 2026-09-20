@@ -4,13 +4,13 @@ Provides common formatting utilities for all standard reports
 Refactored with improved architecture
 """
 import os
-from typing import Dict, List, Optional, Generator
+from typing import Dict, List, Optional
 from abc import ABC, abstractmethod
 
 from model.reports.db_manager import get_db_manager
 from model.reports.cache_manager import get_cache_manager, ReportCacheManager
 from model.reports.formatters import (
-    ReportFormatter, GSTCalculator,
+    ReportFormatter,
     format_currency, format_date, format_percentage, format_gst_rate
 )
 
@@ -25,9 +25,6 @@ class BaseReport(ABC):
     - Unified formatting utilities
     - Support for large dataset pagination
     """
-
-    # Class-level configuration
-    CHUNK_SIZE = 1000  # For paginated queries
 
     def __init__(self, db_path: str, report_name: str, description: str = ""):
         """
@@ -54,10 +51,6 @@ class BaseReport(ABC):
     def set_parameter(self, name: str, value) -> None:
         """Set a report parameter"""
         self.parameters[name] = value
-
-    def get_parameter(self, name: str, default=None):
-        """Get a report parameter"""
-        return self.parameters.get(name, default)
 
     @abstractmethod
     def generate(self) -> Dict:
@@ -90,7 +83,12 @@ class BaseReport(ABC):
             return self._db_manager.get_data_hash(
                 date_from, date_to, account_id
             )
-        return None
+        # Reports with no date range (e.g. Chart of Accounts) used to get
+        # None here, and cache_manager.load()'s `if current_data_hash`
+        # check treats None as "skip validation" - cache invalidation was
+        # silently disabled entirely for these reports, serving stale
+        # results for up to the cache TTL after data changed.
+        return self._db_manager.get_full_data_hash(account_id)
 
     def save_to_cache(self) -> bool:
         """Save report results to cache"""
@@ -135,65 +133,72 @@ class BaseReport(ABC):
     def format_gst_rate(self, gst_percentage: float) -> str:
         return format_gst_rate(gst_percentage)
 
+    def get_export_rows(self) -> List[Dict]:
+        """Return this report's results as a flat list of row dicts, ready
+        for CSV/Excel export. Every row must share the same set of keys.
+
+        Subclasses whose results dict isn't already a flat list of rows
+        (or the income+expense P&L shape handled by the default below) MUST
+        override this - guessing a row shape generically from dict keys
+        silently drops sections (e.g. a 'balance_sheet' list) and summary
+        totals that never happen to be a top-level list.
+        """
+        data = self.results
+        if not data:
+            return []
+
+        if isinstance(data, list):
+            return data if (data and isinstance(data[0], dict)) else []
+
+        if not isinstance(data, dict):
+            return []
+
+        # P&L shape: combine income and expense with a type column
+        if 'income' in data and 'expense' in data:
+            combined = []
+            for item in (data.get('income') or []):
+                row = dict(item) if isinstance(item, dict) else {'value': item}
+                row['type'] = 'income'
+                combined.append(row)
+            for item in (data.get('expense') or []):
+                row = dict(item) if isinstance(item, dict) else {'value': item}
+                row['type'] = 'expense'
+                combined.append(row)
+            if combined:
+                return combined
+
+        # Look for a list of row dicts under a common key
+        for key in ('transactions', 'items', 'rows', 'data', 'sections',
+                    'income', 'expense', 'categories', 'accounts'):
+            if key in data and isinstance(data[key], list) and data[key]:
+                return data[key]
+
+        for val in data.values():
+            if isinstance(val, list) and val and isinstance(val[0], dict):
+                return val
+
+        # Last resort: a single summary row so callers still get a file
+        # rather than nothing, for shapes with no list content at all.
+        return [{k: v for k, v in data.items() if not isinstance(v, (dict, list))}]
+
     def export_to_csv(self, file_path: str) -> bool:
         """Export report results to CSV."""
         if not self.results:
             return False
         try:
             import csv
-            import logging
-            _log = logging.getLogger(__name__)
 
-            data = self.results
-            # Handle dict results (e.g., {'sections': [...], 'summary': {...}})
-            if isinstance(data, dict):
-                # P&L special case: combine income and expense with type column
-                if 'income' in data and 'expense' in data:
-                    combined = []
-                    for item in (data.get('income') or []):
-                        row = dict(item) if isinstance(item, dict) else {'value': item}
-                        row['type'] = 'income'
-                        combined.append(row)
-                    for item in (data.get('expense') or []):
-                        row = dict(item) if isinstance(item, dict) else {'value': item}
-                        row['type'] = 'expense'
-                        combined.append(row)
-                    if combined:
-                        data = combined
-                    else:
-                        data = self.results
+            rows = self.get_export_rows()
+            if not rows:
+                return False
 
-                # Try to find a list of rows in common keys
-                if isinstance(data, dict):
-                    for key in ('transactions', 'items', 'rows', 'data', 'sections',
-                                'income', 'expense', 'categories', 'accounts'):
-                        if key in data and isinstance(data[key], list):
-                            data = data[key]
-                            break
-                    else:
-                        # Fallback: try to build a flat table from any list values
-                        for key, val in data.items():
-                            if isinstance(val, list) and len(val) > 0:
-                                data = val
-                                break
-                        else:
-                            # Flatten dict to single-row CSV
-                            with open(file_path, 'w', newline='', encoding='utf-8') as f:
-                                writer = csv.writer(f)
-                                writer.writerow(data.keys())
-                                writer.writerow(data.values())
-                            return True
-
-            if isinstance(data, list) and len(data) > 0:
-                if isinstance(data[0], dict):
-                    headers = list(data[0].keys())
-                    with open(file_path, 'w', newline='', encoding='utf-8') as f:
-                        writer = csv.DictWriter(f, fieldnames=headers)
-                        writer.writeheader()
-                        writer.writerows(data)
-                    return True
-            return False
-        except Exception as e:
+            headers = list(rows[0].keys())
+            with open(file_path, 'w', newline='', encoding='utf-8') as f:
+                writer = csv.DictWriter(f, fieldnames=headers, extrasaction='ignore')
+                writer.writeheader()
+                writer.writerows(rows)
+            return True
+        except Exception:
             import logging
             logging.getLogger(__name__).exception("CSV export failed")
             return False
@@ -205,52 +210,18 @@ class BaseReport(ABC):
         try:
             import pandas as pd
 
-            data = self.results
-            # Handle dict results
-            if isinstance(data, dict):
-                # P&L special case: combine income and expense with type column
-                if 'income' in data and 'expense' in data:
-                    combined = []
-                    for item in (data.get('income') or []):
-                        row = dict(item) if isinstance(item, dict) else {'value': item}
-                        row['type'] = 'income'
-                        combined.append(row)
-                    for item in (data.get('expense') or []):
-                        row = dict(item) if isinstance(item, dict) else {'value': item}
-                        row['type'] = 'expense'
-                        combined.append(row)
-                    if combined:
-                        data = combined
-                    else:
-                        data = self.results
+            rows = self.get_export_rows()
+            if not rows:
+                return False
 
-                if isinstance(data, dict):
-                    for key in ('transactions', 'items', 'rows', 'data', 'sections',
-                                'income', 'expense', 'categories', 'accounts'):
-                        if key in data and isinstance(data[key], list):
-                            data = data[key]
-                            break
-                    else:
-                        # Fallback: try to build a flat table from any list values
-                        for key, val in data.items():
-                            if isinstance(val, list) and len(val) > 0:
-                                data = val
-                                break
-                        else:
-                            df = pd.DataFrame([data])
-                            df.to_excel(file_path, index=False)
-                            return True
-
-            if isinstance(data, list) and len(data) > 0:
-                df = pd.DataFrame(data)
-                df.to_excel(file_path, index=False)
-                return True
-            return False
+            df = pd.DataFrame(rows)
+            df.to_excel(file_path, index=False)
+            return True
         except ImportError:
             import logging
             logging.getLogger(__name__).error("pandas/openpyxl not installed for Excel export")
             return False
-        except Exception as e:
+        except Exception:
             import logging
             logging.getLogger(__name__).exception("Excel export failed")
             return False
@@ -309,20 +280,6 @@ class StandardReport(BaseReport):
         except Exception:
             return {'company_name': 'Company Name'}
 
-    def get_account_name(self) -> str:
-        """Get account name or return '*** ALL ***' for all accounts"""
-        if self.account_id is None:
-            return "*** ALL ***"
-
-        try:
-            query = "SELECT name FROM accounts WHERE id = ?"
-            results = self._db_manager.execute_query(query, (self.account_id,))
-            if results:
-                return results[0]['name']
-            return "*** ALL ***"
-        except Exception:
-            return "*** ALL ***"
-
     def get_account_number(self) -> str:
         """Get account number or return '*** ALL ***' for all accounts"""
         if self.account_id is None:
@@ -351,13 +308,6 @@ class StandardReport(BaseReport):
         """Generate standard footer matching PDF samples"""
         return ReportFormatter.format_footer(page_num, total_pages)
 
-    def get_transaction_count(self) -> int:
-        """Get count of transactions for the report period"""
-        return self._db_manager.get_transaction_count(
-            self.date_from, self.date_to, self.account_id
-        )
-
-
 class IncomeExpenseReport(StandardReport):
     """
     Base class for reports that deal with income and expenses.
@@ -368,9 +318,19 @@ class IncomeExpenseReport(StandardReport):
     TRANSFER_FILTER = (" AND v.description NOT LIKE 'Transfer (to %'"
                        " AND v.description NOT LIKE 'Transfer (from %'")
 
+    # Real categories.type values for non-P&L (balance sheet) categories, as
+    # set by the category type dropdown (view/category_management_frame.py).
+    # 'Asset'/'Liability' alone never occur - only the qualified forms do.
+    BALANCE_SHEET_TYPES = (
+        'Equity', 'Current Asset', 'Non-Current Asset',
+        'Current Liability', 'Current/Non-Current Liability',
+    )
+
     # Exclude balance sheet category types from P&L reports
-    BALANCE_SHEET_FILTER = (" AND COALESCE(c.type, '') NOT IN"
-                            " ('Equity', 'Asset', 'Liability')")
+    BALANCE_SHEET_FILTER = (
+        " AND COALESCE(c.type, '') NOT IN "
+        "('" + "', '".join(BALANCE_SHEET_TYPES) + "')"
+    )
 
     def query_income_by_category(self) -> List[Dict]:
         """Query income transactions grouped by category"""
@@ -429,97 +389,3 @@ class IncomeExpenseReport(StandardReport):
         )
 
         return self._db_manager.execute_query(query, tuple(params))
-
-    def query_balance_sheet_transactions(self) -> List[Dict]:
-        """Query balance sheet transactions (not income/expense)"""
-        query = """
-            SELECT
-                c.name AS category_name,
-                c.type AS category_type,
-                SUM(t.amount) AS amount,
-                COUNT(*) AS transaction_count
-            FROM transactions t
-            LEFT JOIN categories c ON t.category_id = c.id
-            WHERE t.type NOT IN ('income', 'expense')
-              AND t.date >= ? AND t.date <= ?
-        """
-        params = [self.date_from, self.date_to]
-
-        if self.account_id is not None:
-            query += " AND t.account_id = ?"
-            params.append(self.account_id)
-
-        query += " GROUP BY c.name, c.type ORDER BY c.name"
-
-        return self._db_manager.execute_query(query, tuple(params))
-
-    def query_all_transactions_chunked(self, chunk_size: int = None
-                                       ) -> Generator[List[Dict], None, None]:
-        """
-        Query all transactions in chunks for memory efficiency.
-
-        Yields:
-            Lists of transaction dicts (chunk_size at a time)
-        """
-        if chunk_size is None:
-            chunk_size = self.CHUNK_SIZE
-
-        query = """
-            SELECT
-                v.date, v.description, v.type, v.category_name,
-                v.gst_percentage, v.gross_amount, v.gst_amount, v.net_amount,
-                v.account_id
-            FROM v_transaction_gst v
-            WHERE v.date >= ? AND v.date <= ?
-        """
-        params = [self.date_from, self.date_to]
-
-        if self.account_id is not None:
-            query += " AND v.account_id = ?"
-            params.append(self.account_id)
-
-        query += " ORDER BY v.type, v.category_name, v.date"
-
-        yield from self._db_manager.execute_chunked(
-            query, tuple(params), chunk_size
-        )
-
-    def calculate_running_balance(self, transactions: List[Dict],
-                                  initial_balance: float = 0.0) -> List[Dict]:
-        """Add running balance to transaction list"""
-        balance = initial_balance
-
-        for transaction in transactions:
-            if transaction.get('net_income'):
-                balance += transaction['net_income']
-            if transaction.get('net_expense'):
-                balance -= transaction['net_expense']
-            transaction['balance'] = balance
-
-        return transactions
-
-    def group_by_category(self,
-                          transactions: List[Dict]) -> Dict[str, List[Dict]]:
-        """Group transactions by category"""
-        grouped = {}
-
-        for transaction in transactions:
-            category = transaction.get('category_name', 'Uncategorized')
-            category = category or 'Uncategorized'
-            if category not in grouped:
-                grouped[category] = []
-            grouped[category].append(transaction)
-
-        return grouped
-
-    def calculate_subtotal(self,
-                           transactions: List[Dict], field: str) -> float:
-        """Calculate subtotal for a specific field"""
-        return sum(t.get(field, 0.0) or 0.0 for t in transactions)
-
-    # GST calculations (delegate to GSTCalculator)
-    def get_gst_on_amount(self, amount: float, gst_percentage: float) -> float:
-        return GSTCalculator.calculate_gst_from_gross(amount, gst_percentage)
-
-    def get_net_amount(self, gross_amount: float, gst_amount: float) -> float:
-        return round(gross_amount - gst_amount, 2)

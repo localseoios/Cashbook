@@ -270,27 +270,3 @@ class Category(BaseModel):
         except sqlite3.Error as e:
             logger.error(f"Database error: {e}")
             raise
-
-    @require_permission('categories:manage')
-    def clear_all_categories(self):
-        """Clear all categories from the database"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                # Enable foreign keys
-
-                # First, set all transactions with categories to NULL (uncategorized)
-                cursor.execute('''
-                    UPDATE transactions SET category_id = NULL WHERE category_id IS NOT NULL
-                ''')
-
-                # Then delete all categories
-                cursor.execute('''
-                    DELETE FROM categories
-                ''')
-
-                conn.commit()
-                return True
-
-        except sqlite3.Error as e:
-            logger.error(f"Database error: {e}")
-            raise

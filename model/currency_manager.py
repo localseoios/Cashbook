@@ -7,7 +7,7 @@ import logging
 import os
 import sqlite3
 import json
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 from decimal import Decimal
 from utils.db_utils import get_db_connection
 
@@ -272,34 +272,6 @@ class CurrencyManager:
             logger.error(f"Error getting currency by code: {e}")
             return None
     
-    def get_currency_by_id(self, currency_id: int) -> Optional[Dict]:
-        """Get currency by ID"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute('''
-                    SELECT id, code, name, symbol, decimal_places, is_active, created_at, updated_at
-                    FROM currencies
-                    WHERE id = ?
-                ''', (currency_id,))
-
-                row = cursor.fetchone()
-
-                if row:
-                    return {
-                        'id': row[0],
-                        'code': row[1],
-                        'name': row[2],
-                        'symbol': row[3],
-                        'decimal_places': row[4],
-                        'is_active': bool(row[5]),
-                        'created_at': row[6],
-                        'updated_at': row[7]
-                    }
-                return None
-        except Exception as e:
-            logger.error(f"Error getting currency by ID: {e}")
-            return None
-    
     def format_amount(self, amount: float, currency_code: str = 'USD', show_symbol: bool = True) -> str:
         """Format amount with currency symbol and proper decimal places"""
         try:
@@ -325,12 +297,6 @@ class CurrencyManager:
             logger.error(f"Error formatting amount: {e}")
             return f"${amount:,.2f}"  # Fallback formatting
     
-    def get_currency_choices(self) -> List[Tuple[str, str]]:
-        """Get currency choices for dropdowns (code, display_name)"""
-        currencies = self.get_all_currencies()
-        return [(curr['code'], f"{curr['code']} - {curr['name']} ({curr['symbol']})") for curr in currencies]
-
-
 class CurrencyService:
     """Service class for currency operations throughout the application"""
     

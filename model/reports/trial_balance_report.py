@@ -50,20 +50,35 @@ class TrialBalanceReport(IncomeExpenseReport):
         gst_on_sales = sum(row['gst_amount'] or 0 for row in income_data)
         gst_on_expenses = sum(row['gst_amount'] or 0 for row in expense_data)
 
-        # Balance sheet totals
+        # Balance sheet totals. 'debit' = cash paid OUT against a balance
+        # sheet category (asset purchase, loan repayment, drawings - a real
+        # accounting debit to that account); 'credit' = cash received IN
+        # against one (loan proceeds, capital injection - a real credit).
         balance_sheet_debits = sum(
             item['debit'] or 0 for item in balance_sheet_data
         )
+        balance_sheet_credits = sum(
+            item['credit'] or 0 for item in balance_sheet_data
+        )
 
-        # Bank movement (net cash flow for the period)
+        # Bank movement: total net cash flow for the period across EVERY
+        # category (P&L and balance sheet alike), transfers excluded. This
+        # must cover the same universe of transactions as the income/expense/
+        # balance-sheet totals above, or the balance check below is either
+        # tautological (misses real data problems) or spuriously unbalanced.
         bank_movement = self._calculate_bank_movement()
 
-        # Grand totals for balancing
-        # Debits: Expenses + Balance Sheet Debits + GST on Expenses + Bank Movement
-        # Credits: Income + GST on Sales
+        # Grand totals for balancing. This holds as an algebraic identity
+        # whenever every transaction is captured in exactly one of income,
+        # expense, or balance-sheet-debit/credit above:
+        #   bank_movement == (income_total + gst_on_sales + balance_sheet_credits)
+        #                  - (expense_total + gst_on_expenses + balance_sheet_debits)
+        # so total_debits - total_credits is zero unless a transaction fell
+        # through the categorization (e.g. an unrecognized category type) -
+        # which is exactly the data problem this check exists to catch.
         total_debits = (expense_total + balance_sheet_debits +
                         gst_on_expenses + bank_movement)
-        total_credits = income_total + gst_on_sales
+        total_credits = income_total + gst_on_sales + balance_sheet_credits
 
         is_balanced = abs(total_debits - total_credits) < 0.01
 
@@ -83,6 +98,7 @@ class TrialBalanceReport(IncomeExpenseReport):
             'expense_total': expense_total,
             'balance_sheet': balance_sheet_data,
             'balance_sheet_total': balance_sheet_debits,
+            'balance_sheet_credit_total': balance_sheet_credits,
             'gst_on_sales': gst_on_sales,
             'gst_on_expenses': gst_on_expenses,
             'bank_movement': bank_movement,
@@ -102,20 +118,71 @@ class TrialBalanceReport(IncomeExpenseReport):
         self.save_to_cache()
         return self.results
 
+    def get_export_rows(self) -> List[Dict]:
+        """Flat rows for CSV/Excel: every income/expense/balance-sheet
+        category line, plus the summary totals the screen shows - the
+        generic P&L-shape guess in BaseReport silently dropped both."""
+        if not self.results:
+            return []
+
+        rows = []
+        for item in self.results.get('income', []):
+            rows.append({
+                'section': 'Income', 'category': item.get('category_name', ''),
+                'debit': 0, 'credit': item.get('net_income', 0) or 0,
+            })
+        for item in self.results.get('expense', []):
+            rows.append({
+                'section': 'Expense', 'category': item.get('category_name', ''),
+                'debit': item.get('net_expense', 0) or 0, 'credit': 0,
+            })
+        for item in self.results.get('balance_sheet', []):
+            rows.append({
+                'section': 'Balance Sheet', 'category': item.get('category_name', ''),
+                'debit': item.get('debit', 0) or 0, 'credit': item.get('credit', 0) or 0,
+            })
+
+        # Bank Movement is added straight into total_debits (see generate()),
+        # positive or negative - a net cash increase is a debit (asset
+        # increase), same as any other debit-normal balance. Splitting it
+        # across debit/credit by sign (as this used to) put positive
+        # movement in the credit column, which doesn't match total_debits'
+        # formula and breaks visual reconciliation against the Total row.
+        summary = [
+            ('GST on Sales', 0, self.results.get('gst_on_sales', 0)),
+            ('GST on Expenses', self.results.get('gst_on_expenses', 0), 0),
+            ('Bank Movement', self.results.get('bank_movement', 0), 0),
+            ('Total', self.results.get('total_debits', 0), self.results.get('total_credits', 0)),
+            ('Balanced', 'Yes' if self.results.get('is_balanced') else 'No', ''),
+        ]
+        for category, debit, credit in summary:
+            rows.append({'section': 'Summary', 'category': category,
+                        'debit': debit, 'credit': credit})
+
+        return rows
+
     def _query_balance_sheet_items(self) -> List[Dict]:
-        """Query balance sheet transactions using db_manager"""
-        query = """
+        """Query balance sheet transactions using db_manager.
+
+        transactions.amount is always non-negative (direction comes from
+        transactions.type), so 'debit'/'credit' are split by type, not by
+        amount sign: an 'expense'-type transaction against a balance sheet
+        category is cash paid OUT (a real debit - asset purchase, loan
+        repayment, drawings); an 'income'-type transaction against one is
+        cash received IN (a real credit - loan proceeds, capital injection).
+        """
+        placeholders = ", ".join("?" * len(self.BALANCE_SHEET_TYPES))
+        query = f"""
             SELECT
                 c.name AS category_name,
-                SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END) AS debit,
-                SUM(CASE WHEN t.amount < 0 THEN ABS(t.amount) ELSE 0 END)
-                    AS credit
+                SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END) AS debit,
+                SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END) AS credit
             FROM transactions t
             LEFT JOIN categories c ON t.category_id = c.id
-            WHERE COALESCE(c.type, 'other') NOT IN ('income', 'expense')
+            WHERE c.type IN ({placeholders})
               AND t.date >= ? AND t.date <= ?
         """
-        params = [self.date_from, self.date_to]
+        params = list(self.BALANCE_SHEET_TYPES) + [self.date_from, self.date_to]
 
         if self.account_id is not None:
             query += " AND t.account_id = ?"
@@ -129,6 +196,11 @@ class TrialBalanceReport(IncomeExpenseReport):
         """Calculate net bank movement for the period via v_transaction_gst.
 
         Uses the GST view so split lines are correctly handled per-line type.
+        Intentionally covers the SAME universe of transactions as
+        income_total + expense_total + balance_sheet_debits/credits combined
+        (everything except inter-account transfers) so the is_balanced check
+        in generate() is a real identity, not a tautology restricted to one
+        subset of transactions.
         """
         query = """
             SELECT SUM(CASE
@@ -138,7 +210,7 @@ class TrialBalanceReport(IncomeExpenseReport):
             END) AS movement
             FROM v_transaction_gst v
             WHERE v.date >= ? AND v.date <= ?
-        """
+        """ + self.TRANSFER_FILTER
         params = [self.date_from, self.date_to]
 
         if self.account_id is not None:

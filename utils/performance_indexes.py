@@ -129,61 +129,6 @@ def add_performance_indexes(db_path):
         }
 
 
-def analyze_database_performance(db_path):
-    """
-    Analyze database and provide performance statistics
-    """
-    try:
-        with get_db_connection(db_path) as (conn, cursor):
-            stats = {
-                'table_row_counts': {},
-                'indexes': [],
-                'database_size': 0
-            }
-
-            tables = ['transactions', 'accounts', 'categories']
-            for table in tables:
-                try:
-                    cursor.execute(f"SELECT COUNT(*) FROM {table}")
-                    count = cursor.fetchone()[0]
-                    stats['table_row_counts'][table] = count
-                except Exception:
-                    stats['table_row_counts'][table] = 'N/A'
-
-            cursor.execute("""
-                SELECT name, tbl_name, sql
-                FROM sqlite_master
-                WHERE type='index'
-            """)
-
-            for row in cursor.fetchall():
-                stats['indexes'].append({
-                    'name': row[0],
-                    'table': row[1],
-                    'sql': row[2]
-                })
-
-            cursor.execute("PRAGMA page_count")
-            page_count = cursor.fetchone()[0]
-
-            cursor.execute("PRAGMA page_size")
-            page_size = cursor.fetchone()[0]
-
-            stats['database_size'] = page_count * page_size
-
-            logger.performance_logger.info(
-                f"Database stats: {stats['table_row_counts']['transactions']} transactions, "
-                f"{len(stats['indexes'])} indexes, "
-                f"{stats['database_size'] / (1024*1024):.2f} MB"
-            )
-
-        return stats
-
-    except Exception as e:
-        logger.log_error(e, context="analyze_database_performance", db_path=db_path)
-        return {'error': str(e)}
-
-
 def optimize_database(db_path):
     """
     Run VACUUM and ANALYZE to optimize database performance

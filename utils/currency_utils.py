@@ -84,12 +84,6 @@ class CurrencyAwareWidget:
         """Get currency code for this widget's company"""
         return self.currency_formatter.get_currency_code(self.company_db_path)
     
-    def set_company_db_path(self, company_db_path: str):
-        """Update the company database path"""
-        self.company_db_path = company_db_path
-        # Clear currency cache to ensure fresh data
-        currency_service.clear_cache()
-
 
 def format_currency(amount: float, company_db_path: str = None, show_symbol: bool = True) -> str:
     """
@@ -170,57 +164,13 @@ def format_amount_input(amount_str: str, company_db_path: str = None) -> str:
         return amount_str  # Return original if invalid
 
 
-class CurrencyConfig:
-    """Configuration class for currency settings"""
-    
-    @staticmethod
-    def get_decimal_places(company_db_path: str = None) -> int:
-        """Get decimal places for currency formatting"""
-        try:
-            currency_code = get_currency_code(company_db_path)
-            from model.currency_manager import CurrencyManager
-            currency_manager = CurrencyManager()
-            currency = currency_manager.get_currency_by_code(currency_code)
-            return currency['decimal_places'] if currency else 2
-        except Exception:
-            return 2  # Default to 2 decimal places
-    
-    @staticmethod
-    def should_show_decimals(company_db_path: str = None) -> bool:
-        """Check if currency should show decimal places"""
-        return CurrencyConfig.get_decimal_places(company_db_path) > 0
-    
-    @staticmethod
-    def get_currency_info(company_db_path: str = None) -> dict:
-        """Get complete currency information"""
-        try:
-            currency_code = get_currency_code(company_db_path)
-            from model.currency_manager import CurrencyManager
-            currency_manager = CurrencyManager()
-            currency = currency_manager.get_currency_by_code(currency_code)
-            return currency if currency else {
-                'code': 'USD',
-                'name': 'US Dollar',
-                'symbol': '$',
-                'decimal_places': 2
-            }
-        except Exception:
-            return {
-                'code': 'USD',
-                'name': 'US Dollar', 
-                'symbol': '$',
-                'decimal_places': 2
-            }
-
-
 # Export commonly used functions
 __all__ = [
     'CurrencyFormatter',
-    'CurrencyAwareWidget', 
+    'CurrencyAwareWidget',
     'format_currency',
     'get_currency_symbol',
     'get_currency_code',
     'validate_amount',
     'format_amount_input',
-    'CurrencyConfig'
 ]

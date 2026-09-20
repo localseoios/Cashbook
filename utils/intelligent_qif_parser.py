@@ -9,7 +9,7 @@ from datetime import datetime
 
 logger = logging.getLogger(__name__)
 from typing import Dict, List, Tuple, Optional, Any
-from collections import defaultdict, Counter
+from collections import defaultdict
 from utils.db_utils import get_db_connection
 from utils.error_handling import CashbookError
 

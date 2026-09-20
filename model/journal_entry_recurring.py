@@ -161,6 +161,8 @@ class RecurringJournalEntry:
         from model.journal_entry import JournalEntry
 
         try:
+            reference = f"REC-{recurring_id}"
+
             # First connection: read recurring entry details
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Get recurring entry details
@@ -175,6 +177,18 @@ class RecurringJournalEntry:
 
                 name, description, frequency, next_run_date, auto_post = rec
 
+                # Idempotency check: the entry for this run may already
+                # exist if a previous run crashed after creating it but
+                # before advancing the schedule below (two separate
+                # writes, not one atomic transaction - create_journal_entry
+                # opens its own connection). Without this, a retry would
+                # create a second entry for the same recurring_id/date.
+                cursor.execute('''
+                    SELECT id FROM journal_entries
+                    WHERE reference = ? AND date = ?
+                ''', (reference, next_run_date))
+                existing = cursor.fetchone()
+
                 # Get lines
                 cursor.execute('''
                     SELECT account_id, description, debit_amount, credit_amount, category_id
@@ -185,15 +199,23 @@ class RecurringJournalEntry:
                 lines = [{'account_id': r[0], 'description': r[1], 'debit_amount': r[2],
                           'credit_amount': r[3], 'category_id': r[4]} for r in cursor.fetchall()]
 
-            # Create the entry using JournalEntry
-            je = JournalEntry(self.db_path)
-            entry_id = je.create_journal_entry(
-                date=next_run_date,
-                description=f"{description} (Recurring: {name})",
-                lines=lines,
-                reference=f"REC-{recurring_id}",
-                status=JournalEntry.STATUS_POSTED if auto_post else JournalEntry.STATUS_DRAFT
-            )
+            if existing:
+                entry_id = existing[0]
+                logger.warning(
+                    "Recurring entry %s already created journal entry %s for %s "
+                    "(schedule wasn't advanced last run) - reusing it instead of "
+                    "creating a duplicate.", recurring_id, entry_id, next_run_date
+                )
+            else:
+                # Create the entry using JournalEntry
+                je = JournalEntry(self.db_path)
+                entry_id = je.create_journal_entry(
+                    date=next_run_date,
+                    description=f"{description} (Recurring: {name})",
+                    lines=lines,
+                    reference=reference,
+                    status=JournalEntry.STATUS_POSTED if auto_post else JournalEntry.STATUS_DRAFT
+                )
 
             # Calculate next run date
             next_date = datetime.strptime(next_run_date, "%Y-%m-%d")

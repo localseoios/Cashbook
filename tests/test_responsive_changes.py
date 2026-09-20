@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 def test_responsive_utils():
     """Test that the responsive utils module can be imported"""
-    from utils.responsive_utils import ResponsiveFrame, responsive_grid, responsive_pack
+    from utils.responsive_utils import ResponsiveFrame
 
 def test_frame_imports():
     """Test that all fixed frames can be imported"""

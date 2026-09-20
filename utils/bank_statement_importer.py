@@ -9,7 +9,6 @@ logger = logging.getLogger(__name__)
 from model.bank_format_template import BankFormatTemplate
 from utils.error_handling import DatabaseError, CashbookError
 from model.rules_engine import RulesEngine
-from model.service_manager import get_service_manager
 from utils.db_utils import get_db_connection
 from utils.duplicate_detector import DuplicateDetector
 from utils.intelligent_qif_parser import IntelligentQIFParser

@@ -1,7 +1,7 @@
 import logging
 logger = logging.getLogger(__name__)
 import tkinter as tk
-from tkinter import messagebox, ttk as tkinter_ttk
+from tkinter import messagebox
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from datetime import datetime, date
@@ -24,10 +24,6 @@ class CurrencyManagementFrame(ResponsiveFrame):
 
         # Create currency model
         self.currency_model = Currency(db_path)
-
-        # Variables
-        self.selected_currency = None
-        self.selected_rate = None
 
         self.create_widgets()
         self.load_currencies()

@@ -83,18 +83,6 @@ def get_credential(service, key):
     return _load_from_file(full_key)
 
 
-def delete_credential(service, key):
-    """Delete a stored credential."""
-    full_key = f"{SERVICE_PREFIX}_{service}_{key}"
-    kr = _get_keyring()
-    if kr:
-        try:
-            kr.delete_password(SERVICE_PREFIX, full_key)
-        except Exception:
-            logger.warning("Failed to delete credential from keyring", exc_info=True)
-    _delete_from_file(full_key)
-
-
 def _get_cred_file():
     """Get the path to the fallback credential file."""
     return os.path.join(os.path.expanduser("~"), ".cashbook_credentials")
@@ -142,19 +130,3 @@ def _load_from_file(key):
     except Exception:
         logger.warning("Failed to load credential from file", exc_info=True)
     return None
-
-
-def _delete_from_file(key):
-    """Delete credential from obfuscated file."""
-    cred_file = _get_cred_file()
-    if not os.path.exists(cred_file):
-        return
-    try:
-        with open(cred_file, 'r') as f:
-            creds = json.load(f)
-        if key in creds:
-            del creds[key]
-            with open(cred_file, 'w') as f:
-                json.dump(creds, f)
-    except Exception:
-        logger.warning("Failed to delete credential from file", exc_info=True)

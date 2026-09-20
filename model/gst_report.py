@@ -42,47 +42,6 @@ class GSTReturnReport(Report):
         if account_id is not None:
             self.set_parameter('account_id', account_id)
 
-    def _get_company_info(self) -> Dict:
-        """Get company information from metadata"""
-        try:
-            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
-                cursor.execute("SELECT key, value FROM metadata")
-                metadata = {row['key']: row['value'] for row in cursor.fetchall()}
-
-                return {
-                    'company_name': metadata.get('company_name', 'Company Name'),
-                    'gst_number': metadata.get('company_trd_no', ''),
-                    'address': metadata.get('company_address', ''),
-                    'gst_basis': metadata.get('gst_basis', 'Payments')
-                }
-        except Exception:
-            return {
-                'company_name': 'Company Name',
-                'gst_number': '',
-                'address': '',
-                'gst_basis': 'Payments'
-            }
-
-    def _get_account_display(self) -> str:
-        """Get account display name"""
-        if self.account_id is None:
-            return "*** ALL ***"
-
-        try:
-            with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
-                cursor.execute(
-                    "SELECT account_number, name FROM accounts WHERE id = ?",
-                    (self.account_id,)
-                )
-                row = cursor.fetchone()
-                if row and row['account_number']:
-                    return row['account_number']
-                elif row:
-                    return row['name']
-                return "*** ALL ***"
-        except Exception:
-            return "*** ALL ***"
-
     def generate(self) -> Dict:
         """Generate GST return report matching IR372 format"""
         if self.load_from_cache():
@@ -133,6 +92,8 @@ class GSTReturnReport(Report):
                     FROM v_transaction_gst v
                     LEFT JOIN categories c ON v.category_id = c.id
                     WHERE v.date >= ? AND v.date <= ?
+                      AND v.description NOT LIKE 'Transfer (to %'
+                      AND v.description NOT LIKE 'Transfer (from %'
                 """
                 params = [self.date_from, self.date_to]
 
@@ -198,6 +159,8 @@ class GSTReturnReport(Report):
                         SUM(v.net_amount) as total_net
                     FROM v_transaction_gst v
                     WHERE v.date >= ? AND v.date <= ?
+                      AND v.description NOT LIKE 'Transfer (to %'
+                      AND v.description NOT LIKE 'Transfer (from %'
                 """ + (" AND v.account_id = ?" if self.account_id is not None else "") + """
                     GROUP BY COALESCE(v.category_name, 'Uncategorized'), v.type, v.gst_percentage
                     ORDER BY v.type, COALESCE(v.category_name, 'Uncategorized')
@@ -231,95 +194,16 @@ class GSTReturnReport(Report):
             # Return error info so the UI can display it
             return {'error': str(e)}
 
-    def get_summary_boxes(self) -> Dict:
-        """Get NZ GST Return boxes"""
-        if not self.results:
-            self.generate()
+    def get_export_rows(self):
+        """CSV/Excel export needs a flat row list, but self.results is a
+        dict of nested sections (summary/details/detailed_report/...).
+        Export the same Page 2 "detailed listing" rows the PDF shows, since
+        that's the one flat, self-contained table in the results.
+        """
+        if isinstance(self.results, dict):
+            return self.results.get('detailed_report') or []
+        return super().get_export_rows()
 
-        return self.results.get('summary', {}).get('boxes', {})
-
-    def get_detailed_listing(self) -> List[Dict]:
-        """Get detailed transaction listing for GST return"""
-        if not self.results:
-            self.generate()
-
-        return self.results.get('detailed_report', [])
-
-    def get_category_breakdown(self) -> List[Dict]:
-        """Get GST breakdown by category"""
-        if not self.results:
-            self.generate()
-
-        return self.results.get('by_category', [])
-
-    def format_for_print(self) -> str:
-        """Format report for printing (text output)"""
-        if not self.results:
-            self.generate()
-
-        boxes = self.get_summary_boxes()
-        summary = self.results.get('summary', {}).get('summary', {})
-        company = self.results.get('company_info', {})
-
-        output = []
-        output.append("=" * 80)
-        output.append("GST RETURN")
-        output.append(f"Company: {company.get('company_name', '')}")
-        gst_num = company.get('gst_number')
-        if gst_num:
-            output.append(f"GST Registration Number: {gst_num}")
-        # Format period dates using admin date format setting
-        try:
-            from datetime import datetime
-            from model.application_settings import SettingsManager
-            _date_fmt = SettingsManager().get_date_format()
-            period_from = datetime.strptime(self.date_from, '%Y-%m-%d').strftime(_date_fmt)
-            period_to = datetime.strptime(self.date_to, '%Y-%m-%d').strftime(_date_fmt)
-        except Exception:
-            period_from = self.date_from
-            period_to = self.date_to
-        output.append(f"Period: {period_from} to {period_to}")
-        basis = company.get('gst_basis', 'Payments').upper()
-        output.append(f"Basis: {basis} BASIS")
-        output.append("=" * 80)
-        output.append("")
-
-        output.append("GOODS AND SERVICES TAX ON YOUR SALES AND INCOME")
-        output.append("-" * 80)
-        b5 = boxes.get('box_5', 0)
-        output.append(f"Box 5:  Total sales and income (incl GST): ${b5:,.2f}")
-        b6 = boxes.get('box_6', 0)
-        output.append(f"Box 6:  Zero rated supplies: ${b6:,.2f}")
-        b7 = boxes.get('box_7', 0)
-        output.append(f"Box 7:  Subtract Box 6 from Box 5: ${b7:,.2f}")
-        b8 = boxes.get('box_8', 0)
-        output.append(f"Box 8:  GST on sales (Box 7 x 3/23): ${b8:,.2f}")
-        b9 = boxes.get('box_9', 0)
-        output.append(f"Box 9:  Adjustments: ${b9:,.2f}")
-        b10 = boxes.get('box_10', 0)
-        output.append(f"Box 10: Total GST collected: ${b10:,.2f}")
-        output.append("")
-
-        output.append("GOODS AND SERVICES TAX ON YOUR PURCHASES AND EXPENSES")
-        output.append("-" * 80)
-        b11 = boxes.get('box_11', 0)
-        output.append(f"Box 11: Total purchases/expenses (incl GST): ${b11:,.2f}")
-        b12 = boxes.get('box_12', 0)
-        output.append(f"Box 12: GST on purchases (Box 11 x 3/23): ${b12:,.2f}")
-        b13 = boxes.get('box_13', 0)
-        output.append(f"Box 13: Credit adjustments: ${b13:,.2f}")
-        b14 = boxes.get('box_14', 0)
-        output.append(f"Box 14: Total GST credit: ${b14:,.2f}")
-        output.append("")
-
-        output.append("GST TO PAY")
-        output.append("-" * 80)
-        gst_amount = boxes.get('box_15', 0)
-        gst_status = summary.get('gst_status', 'Nil')
-        output.append(f"Box 15: {gst_status}: ${abs(gst_amount):.2f}")
-        output.append("")
-
-        return "\n".join(output)
 
 
 # Test function

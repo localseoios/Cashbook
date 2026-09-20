@@ -61,7 +61,8 @@ class CompanyRegistry(BaseModel):
             raise
 
     def update_company(self, company_id, name=None, address=None, phone=None, email=None,
-                      trd_no=None, description=None, category_id=None, currency_code=None):
+                      trd_no=None, description=None, category_id=None, currency_code=None,
+                      db_filename=None):
         """Update an existing company"""
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
@@ -74,6 +75,9 @@ class CompanyRegistry(BaseModel):
                 if name is not None:
                     updates.append("name = ?")
                     params.append(name)
+                if db_filename is not None:
+                    updates.append("db_filename = ?")
+                    params.append(db_filename)
                 if address is not None:
                     updates.append("address = ?")
                     params.append(address)
@@ -293,46 +297,6 @@ class CompanyRegistry(BaseModel):
                         'category_name': row[12],
                         'category_color': row[13],
                         'permission': row[14],
-                    })
-
-                return companies
-
-        except sqlite3.Error as e:
-            logger.error(f"Database error: {e}")
-            raise
-
-    def get_companies_by_category(self, category_id):
-        """Get all companies in a specific category"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute('''
-                    SELECT c.id, c.name, c.db_filename, c.address, c.phone, c.email,
-                           c.trd_no, c.description, c.category_id, c.currency_code,
-                           c.created_at, c.updated_at,
-                           cat.name as category_name, cat.color as category_color
-                    FROM companies c
-                    LEFT JOIN company_categories cat ON c.category_id = cat.id
-                    WHERE c.category_id = ?
-                    ORDER BY c.name
-                ''', (category_id,))
-
-                companies = []
-                for row in cursor.fetchall():
-                    companies.append({
-                        'id': row[0],
-                        'name': row[1],
-                        'db_filename': row[2],
-                        'address': row[3],
-                        'phone': row[4],
-                        'email': row[5],
-                        'trd_no': row[6],
-                        'description': row[7],
-                        'category_id': row[8],
-                        'currency_code': row[9],
-                        'created_at': row[10],
-                        'updated_at': row[11],
-                        'category_name': row[12],
-                        'category_color': row[13]
                     })
 
                 return companies

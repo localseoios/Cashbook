@@ -192,33 +192,6 @@ class ApplicationSettings(BaseModel):
             logger.error(f"Error setting {setting_key}: {e}")
             return False
 
-    def get_settings_by_category(self, category):
-        """Get all settings for a specific category"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                cursor.execute('''
-                    SELECT setting_key, setting_value, setting_type, description, default_value
-                    FROM application_settings
-                    WHERE category = ?
-                    ORDER BY setting_key
-                ''', (category,))
-
-                settings = {}
-                for row in cursor.fetchall():
-                    key, value, setting_type, description, default_value = row
-                    settings[key] = {
-                        'value': self._convert_setting_value(value, setting_type),
-                        'type': setting_type,
-                        'description': description,
-                        'default': self._convert_setting_value(default_value, setting_type)
-                    }
-
-            return settings
-
-        except sqlite3.Error as e:
-            logger.error(f"Error getting settings for category {category}: {e}")
-            return {}
-
     def get_all_settings(self):
         """Get all application settings grouped by category"""
         try:
@@ -441,10 +414,6 @@ class SettingsManager:
         """Format date using current date format setting"""
         date_format = self.get_date_format()
         return date_obj.strftime(date_format)
-
-    def should_auto_save(self):
-        """Check if auto-save is enabled"""
-        return self.get('auto_save', True)
 
     def should_confirm_delete(self):
         """Check if delete confirmation is enabled"""

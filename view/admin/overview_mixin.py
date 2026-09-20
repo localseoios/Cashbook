@@ -4,7 +4,7 @@ import os
 import shutil
 import sqlite3
 import tkinter as tk
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import (
@@ -432,10 +432,6 @@ class OverviewMixin:
         self._quick_action_tile(parent, "Backup Now", "Create backup",
                                 lambda: self.quick_backup(), row=3, col=2)
 
-    def _create_bottom_row(self, parent, palette, colors):
-        """Legacy method — no longer used, kept for compatibility."""
-        pass
-
     def _quick_action_tile(self, parent, title, subtitle, command, row=0, col=0):
         """Create a quick action button tile."""
         btn = ttk.Button(parent, text=f"{title}\n{subtitle}",
@@ -454,59 +450,6 @@ class OverviewMixin:
             logger.error(f"Error refreshing overview stats: {e}")
 
     # ── Data retrieval helpers ──────────────────────────────────
-
-    def _get_weekly_transaction_data(self):
-        """Get transaction counts per day for the last 7 days across all companies."""
-        try:
-            from model.company_registry import CompanyRegistry
-
-            today = datetime.now().date()
-            dates = [(today - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(6, -1, -1)]
-            counts = {d: 0 for d in dates}
-            start_date = dates[0]
-
-            registry = CompanyRegistry(self.db.users_db)
-            companies = registry.get_all_companies()
-
-            for company in companies:
-                db_file = company.get('db_filename', '')
-                if not db_file or not os.path.exists(db_file):
-                    continue
-                try:
-                    with get_db_connection(db_file) as (conn, cursor):
-                        cursor.execute("SELECT date FROM transactions LIMIT 1")
-                        sample = cursor.fetchone()
-                        if not sample or not sample[0]:
-                            continue
-
-                        sample_date = sample[0]
-                        if '/' in sample_date:
-                            date_expr = (
-                                "substr(date,7,4)||'-'||substr(date,4,2)||'-'||substr(date,1,2)"
-                            )
-                        else:
-                            date_expr = "date"
-
-                        query = (
-                            f"SELECT {date_expr} as norm_date, COUNT(*) "
-                            f"FROM transactions "
-                            f"WHERE {date_expr} >= ? "
-                            f"GROUP BY norm_date"
-                        )
-                        cursor.execute(query, (start_date,))
-                        for row in cursor.fetchall():
-                            d = row[0]
-                            if d in counts:
-                                counts[d] += row[1]
-                except Exception as e:
-                    logger.debug(f"Error querying {db_file}: {e}")
-                    continue
-
-            return counts
-
-        except Exception as e:
-            logger.warning(f"Error getting weekly transaction data: {e}")
-            return {}
 
     def _get_company_transaction_counts(self):
         """Get total transaction count per company."""
@@ -566,16 +509,6 @@ class OverviewMixin:
 
     # ── Health check methods ────────────────────────────────────
 
-    def create_metric_card(self, parent, title, value, subtitle, style, row, col):
-        """Create a metric display card (legacy — kept for compatibility)."""
-        card = ttk.Labelframe(parent, text=title, padding=15, bootstyle=style)
-        card.grid(row=row, column=col, padx=8, pady=5, sticky="nsew")
-        value_label = ttk.Label(card, text=value, font=("TkDefaultFont", 18, "bold"))
-        value_label.pack()
-        subtitle_label = ttk.Label(card, text=subtitle, font=("TkDefaultFont", 9),
-                                   bootstyle="secondary")
-        subtitle_label.pack(pady=(3, 0))
-
     def _compute_system_status(self):
         """Compute actual system status."""
         db_health = self.check_database_health()
@@ -601,8 +534,7 @@ class OverviewMixin:
     def check_disk_space(self):
         """Check available disk space"""
         try:
-            total, used, free = shutil.disk_usage(".")
-            free_gb = free // (1024**3)
+            free_gb = shutil.disk_usage(".").free // (1024**3)
             if free_gb > 5:
                 return "good"
             elif free_gb > 1:

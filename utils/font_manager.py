@@ -88,8 +88,7 @@ class FontManager:
         """Load font on Windows system."""
         try:
             import ctypes
-            from ctypes import wintypes
-            
+
             # Load the font into memory
             gdi32 = ctypes.windll.gdi32
             FR_PRIVATE = 0x10
@@ -217,19 +216,6 @@ class FontManager:
         
         return sorted(list(available))
     
-    def is_font_available(self, font_family: str) -> bool:
-        """Check if a font family is available."""
-        return font_family in self.get_available_fonts()
-    
-    def get_font_info(self) -> Dict[str, any]:
-        """Get information about loaded fonts."""
-        return {
-            'embedded_fonts': len(self.loaded_fonts),
-            'system_fonts': len(self.system_fonts),
-            'loaded_font_files': list(self.loaded_fonts.keys()),
-            'available_families': self.get_available_fonts()
-        }
-
 
 # Global font manager instance
 _font_manager = None

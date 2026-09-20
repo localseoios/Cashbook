@@ -46,8 +46,6 @@ class BackgroundWorker:
         self._workers = []
         self._max_workers = 3
         self._shutdown = False
-        self._active_tasks = 0
-        self._active_tasks_lock = threading.Lock()
         self._tk_root = None  # Explicit tk root reference for thread-safe callbacks
         self._executor = ThreadPoolExecutor(max_workers=self._max_workers, thread_name_prefix="BGWorker")
 
@@ -79,16 +77,8 @@ class BackgroundWorker:
                 if task_data is None:  # Shutdown signal
                     break
 
-                # Increment active tasks
-                with self._active_tasks_lock:
-                    self._active_tasks += 1
-
                 # Execute task
                 self._execute_task(task_data, thread_name)
-
-                # Decrement active tasks
-                with self._active_tasks_lock:
-                    self._active_tasks -= 1
 
                 # Mark task as done
                 self._task_queue.task_done()
@@ -118,7 +108,7 @@ class BackgroundWorker:
 
             # Call success callback on main thread if provided
             if success_callback:
-                self._schedule_callback(success_callback, result, is_error=False)
+                self._schedule_callback(success_callback, result)
 
             perf_logger.import_logger.debug(f"[{thread_name}] Completed task: {task_name} in {duration:.2f}s")
 
@@ -128,7 +118,7 @@ class BackgroundWorker:
 
             # Call error callback on main thread if provided
             if error_callback:
-                self._schedule_callback(error_callback, e, is_error=True)
+                self._schedule_callback(error_callback, e)
             else:
                 # Log error if no error callback
                 perf_logger.import_logger.error(f"ERROR in background task '{task_name}': {str(e)}", exc_info=True)
@@ -142,7 +132,7 @@ class BackgroundWorker:
         """
         self._tk_root = root
 
-    def _schedule_callback(self, callback: Callable, arg: Any, is_error: bool):
+    def _schedule_callback(self, callback: Callable, arg: Any):
         """Schedule callback on the main tkinter thread.
 
         IMPORTANT: Never calls callback directly from the worker thread.
@@ -210,31 +200,6 @@ class BackgroundWorker:
 
         self._task_queue.put(task_data)
         perf_logger.import_logger.debug(f"Queued background task: {task_name}")
-
-    def get_active_task_count(self) -> int:
-        """Get number of currently executing tasks"""
-        with self._active_tasks_lock:
-            return self._active_tasks
-
-    def get_queued_task_count(self) -> int:
-        """Get number of tasks waiting in queue"""
-        return self._task_queue.qsize()
-
-    def wait_for_completion(self, timeout: Optional[float] = None):
-        """
-        Wait for all queued tasks to complete.
-
-        Args:
-            timeout: Maximum time to wait in seconds (None = wait forever)
-
-        Returns:
-            True if all tasks completed, False if timeout occurred
-        """
-        try:
-            self._task_queue.join()
-            return True
-        except Exception:
-            return False
 
     def shutdown(self, wait: bool = True):
         """

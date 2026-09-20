@@ -228,25 +228,3 @@ def get_db_connection(db_path, timeout=30, row_factory=False):
         yield conn, cursor
     finally:
         conn.close()
-
-
-def with_db_retry(max_retries=3, backoff_sec=0.2):
-    """Decorator to retry SQLite operational errors (database locked/busy)."""
-    import time
-    from functools import wraps
-
-    def decorator(func):
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            retries = 0
-            while True:
-                try:
-                    return func(*args, **kwargs)
-                except sqlite3.OperationalError as e:
-                    if ("locked" in str(e).lower() or "busy" in str(e).lower()) and retries < max_retries:
-                        retries += 1
-                        time.sleep(backoff_sec * retries)
-                    else:
-                        raise
-        return wrapper
-    return decorator

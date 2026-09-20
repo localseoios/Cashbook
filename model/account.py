@@ -77,11 +77,6 @@ class Account(BaseModel):
     def primary_key(self):
         return "id"
 
-    def deposit(self, amount):
-        if amount <= 0:
-            raise ValueError("Deposit amount must be positive")
-        self.current_balance += amount
-
     def withdraw(self, amount):
         if amount <= 0:
             raise ValueError("Withdrawal amount must be positive")
@@ -151,14 +146,6 @@ class Account(BaseModel):
             return "credit"
         else:
             return "debit"  # Default to debit
-
-    def is_debit_account(self):
-        """Check if this is a debit account"""
-        return self.get_normal_balance_side() == "debit"
-
-    def is_credit_account(self):
-        """Check if this is a credit account"""
-        return self.get_normal_balance_side() == "credit"
 
     def _ensure_new_columns_exist(self, cursor):
         """Ensure new columns exist in the accounts table for backward compatibility"""

@@ -119,37 +119,6 @@ class TrialBalance(BaseModel):
             logger.error(f"Error generating trial balance: {e}")
             raise
 
-    def generate_trial_balance_by_classification(self, as_of_date=None):
-        """Generate trial balance grouped by account classification"""
-        trial_balance = self.generate_trial_balance(as_of_date)
-
-        # Group by classification
-        classifications = {}
-        for account in trial_balance['accounts']:
-            if account['account_name'] == 'TOTALS':
-                continue
-
-            classification = account['classification']
-            if classification not in classifications:
-                classifications[classification] = {
-                    'accounts': [],
-                    'total_debits': 0.0,
-                    'total_credits': 0.0
-                }
-
-            classifications[classification]['accounts'].append(account)
-            classifications[classification]['total_debits'] += account['debit_balance']
-            classifications[classification]['total_credits'] += account['credit_balance']
-
-        return {
-            'as_of_date': trial_balance['as_of_date'],
-            'classifications': classifications,
-            'total_debits': trial_balance['total_debits'],
-            'total_credits': trial_balance['total_credits'],
-            'difference': trial_balance['difference'],
-            'is_balanced': trial_balance['is_balanced']
-        }
-
     def validate_trial_balance(self, as_of_date=None):
         """Validate that the trial balance is in balance"""
         trial_balance = self.generate_trial_balance(as_of_date)
@@ -172,73 +141,6 @@ class TrialBalance(BaseModel):
             validation_result['message'] = "Trial balance is in balance"
 
         return validation_result
-
-    def get_account_activity_summary(self, account_id, start_date=None, end_date=None):
-        """Get activity summary for a specific account"""
-        try:
-            with get_db_connection(self.db_path) as (conn, cursor):
-                # Build date filter
-                date_filter = ""
-                params = [account_id]
-
-                if start_date and end_date:
-                    date_filter = "AND t.date BETWEEN ? AND ?"
-                    params.extend([start_date, end_date])
-                elif start_date:
-                    date_filter = "AND t.date >= ?"
-                    params.append(start_date)
-                elif end_date:
-                    date_filter = "AND t.date <= ?"
-                    params.append(end_date)
-
-                query = f'''
-                SELECT
-                    COUNT(*) as transaction_count,
-                    SUM(CASE WHEN t.type = 'income' OR t.type = 'initial' THEN t.amount ELSE 0 END) as total_debits,
-                    SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END) as total_credits,
-                    MIN(t.date) as first_transaction_date,
-                    MAX(t.date) as last_transaction_date
-                FROM transactions t
-                WHERE t.account_id = ? {date_filter}
-                '''
-
-                cursor.execute(query, params)
-                result = cursor.fetchone()
-
-                if result:
-                    return {
-                        'transaction_count': result[0],
-                        'total_debits': result[1] or 0.0,
-                        'total_credits': result[2] or 0.0,
-                        'net_change': (result[1] or 0.0) - (result[2] or 0.0),
-                        'first_transaction_date': result[3],
-                        'last_transaction_date': result[4]
-                    }
-                else:
-                    return {
-                        'transaction_count': 0,
-                        'total_debits': 0.0,
-                        'total_credits': 0.0,
-                        'net_change': 0.0,
-                        'first_transaction_date': None,
-                        'last_transaction_date': None
-                    }
-
-        except sqlite3.Error as e:
-            logger.error(f"Error getting account activity: {e}")
-            raise
-
-    def generate_aged_trial_balance(self, as_of_date=None, aging_periods=None):
-        """Generate an aged trial balance (useful for accounts receivable/payable)"""
-        if aging_periods is None:
-            aging_periods = [30, 60, 90, 120]  # Default aging periods in days
-
-        trial_balance = self.generate_trial_balance(as_of_date)
-
-        # For now, return the regular trial balance
-        # In a full implementation, this would analyze transaction dates
-        # and age the balances accordingly
-        return trial_balance
 
     def export_trial_balance_to_csv(self, file_path, as_of_date=None):
         """Export trial balance to CSV file"""

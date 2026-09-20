@@ -627,34 +627,6 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
         self.rules_tree.bind("<Shift-F10>", lambda e: self.show_context_menu_keyboard(e, self.rules_tree, self.context_menu))
         self.rules_tree.bind("<Menu>", lambda e: self.show_context_menu_keyboard(e, self.rules_tree, self.context_menu))
 
-    def toggle_rule_status(self, event=None):
-        """Toggle rule active/inactive status on double-click"""
-        selection = self.rules_tree.selection()
-        if not selection:
-            return
-
-        try:
-            item = selection[0]
-            rule_id = int(self.rules_tree.item(item, "tags")[0])
-
-            # Get current status
-            values = self.rules_tree.item(item, "values")
-            current_status = values[5]  # Status column
-
-            # Toggle status
-            new_status = 0 if current_status == "Active" else 1
-
-            # Update in database
-            self._update_rule_status(rule_id, new_status)
-
-            # Refresh display
-            self.load_rules()
-
-        except Exception as e:
-            logger.exception("Failed to toggle rule status")
-
-            messagebox.showerror("Error", "Could not toggle rule status. Please try again.")
-
     def enable_selected_rule(self):
         """Enable selected rule"""
         self._set_rule_status(1)

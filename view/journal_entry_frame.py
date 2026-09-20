@@ -469,7 +469,8 @@ class JournalEntryFrame(ttk.Frame):
             line_frame,
             textvariable=account_var,
             values=self.account_display_list,
-            width=25
+            width=25,
+            state="readonly"
         )
         account_combo.pack(side="left", padx=2)
 
@@ -591,9 +592,20 @@ class JournalEntryFrame(ttk.Frame):
                     break
 
     def _handle_debit_credit_exclusion(self, debit_var, credit_var, changed):
-        """Ensure only debit or credit is entered, not both"""
-        # This is handled by validation - just a soft guide
-        pass
+        """Ensure only debit or credit is entered, not both - clear the
+        other field as soon as the user starts typing in this one.
+
+        Each var's own trace re-enters this method when .set("") clears
+        it below, but that re-entrant call's own condition is then false
+        (the field it's checking is now empty), so this always settles
+        after one bounce - no explicit re-entrancy guard needed.
+        """
+        if changed == 'debit':
+            if debit_var.get().strip() and credit_var.get().strip():
+                credit_var.set("")
+        else:
+            if credit_var.get().strip() and debit_var.get().strip():
+                debit_var.set("")
 
     def delete_journal_line(self, line_id):
         """Delete a journal line"""
@@ -835,22 +847,28 @@ class JournalEntryFrame(ttk.Frame):
 
             messagebox.showerror("Error", "Could not save. Please try again.")
 
-    def _update_entry(self):
-        """Update an existing journal entry"""
-        if not self.edit_entry_id:
-            return
+    def _save_form_changes(self):
+        """Validate and persist the current form state to self.edit_entry_id.
+
+        Shared by _update_entry() and _post_entry() so posting can never
+        act on stale saved data while the form itself holds unsaved edits
+        - it always saves the current form first, exactly like clicking
+        Update Entry would.
+
+        Returns True on success. Returns False if validation failed (no
+        dialog shown here - validate_form() already showed one) or the
+        save itself errored (an error dialog is shown here in that case).
+        """
+        if not self.validate_form():
+            return False
 
         try:
-            if not self.validate_form():
-                return
-
             date = self.date_picker.get_date()
             reference = self.reference_var.get().strip()
             description = self.description_var.get().strip()
             memo = self.memo_var.get().strip()
             lines = self._get_lines_data()
 
-            # Update the entry
             self.journal_entry_model.update_journal_entry(
                 self.edit_entry_id,
                 date=date.strftime("%Y-%m-%d"),
@@ -859,24 +877,43 @@ class JournalEntryFrame(ttk.Frame):
                 reference=reference,
                 memo=memo
             )
-
-            entry = self.journal_entry_model.get_journal_entry(self.edit_entry_id)
-            entry_number = entry['entry_number'] if entry else str(self.edit_entry_id)
-
-            messagebox.showinfo(
-                "Success",
-                f"Journal entry {entry_number} updated successfully!"
-            )
-            self.status_var.set(f"Entry {entry_number} updated")
+            return True
 
         except Exception as e:
             logger.exception("Failed to update")
 
             messagebox.showerror("Error", "Could not update. Please try again.")
+            return False
+
+    def _update_entry(self):
+        """Update an existing journal entry"""
+        if not self.edit_entry_id:
+            return
+
+        if not self._save_form_changes():
+            return
+
+        entry = self.journal_entry_model.get_journal_entry(self.edit_entry_id)
+        entry_number = entry['entry_number'] if entry else str(self.edit_entry_id)
+
+        messagebox.showinfo(
+            "Success",
+            f"Journal entry {entry_number} updated successfully!"
+        )
+        self.status_var.set(f"Entry {entry_number} updated")
 
     def _post_entry(self):
-        """Post a draft entry"""
+        """Save any in-progress form edits, then post the entry.
+
+        Posting used to read self.edit_entry_id straight from the
+        database without saving first, so editing lines and clicking
+        Post Entry (instead of Update Entry first) posted the old saved
+        data and silently discarded the user's edits.
+        """
         if not self.edit_entry_id:
+            return
+
+        if not self._save_form_changes():
             return
 
         try:

@@ -338,7 +338,7 @@ class EmailHistoryFrame(ttk.Frame):
 
         # Open email dialog
         from view.invoice_email_dialog import InvoiceEmailDialog
-        email_dialog = InvoiceEmailDialog(self, self.db_path, invoice_id, self.load_history)
+        InvoiceEmailDialog(self, self.db_path, invoice_id, self.load_history)
 
     def show_context_menu(self, event):
         """Show context menu on right-click"""

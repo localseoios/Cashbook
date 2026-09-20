@@ -54,7 +54,6 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
 
         # Initialize UI state
         self.current_section = None  # Start with None to force initial load
-        self.pending_tasks = []
         self._activity_refresh_id = None
 
         # Initialize settings variables early to prevent attribute errors
@@ -907,11 +906,8 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
 
 # Backward-compatible re-exports for dialog classes moved to view.admin.dialogs
 from view.admin.dialogs import (  # noqa: E402, F401
-    CurrencyManagementDialog,
-    CurrencyEditDialog,
     UserWizardDialog,
     CompanyWizardDialog,
-    BackupProgressDialog,
     BackupScheduleDialog,
     UserEditDialog,
     UserRoleDialog,

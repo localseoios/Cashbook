@@ -5,7 +5,7 @@ Cloud Storage - OneDrive Provider Implementation
 import os
 import logging
 from datetime import datetime, timedelta
-from typing import Dict, Any, List, Callable
+from typing import Dict, Any, Callable
 
 from utils.cloud_storage_base import CloudStorageProvider
 
@@ -222,52 +222,6 @@ class OneDriveProvider(CloudStorageProvider):
         except Exception as e:
             logger.error(f"OneDrive share link error: {e}")
             return ""
-
-    def list_files(self, folder_path: str = "/") -> List[Dict[str, Any]]:
-        """List files in OneDrive folder"""
-        if not self.is_connected():
-            return []
-
-        try:
-            if folder_path == "/" or not folder_path:
-                url = f"{self.GRAPH_API_ENDPOINT}/me/drive/root/children"
-            else:
-                url = f"{self.GRAPH_API_ENDPOINT}/me/drive/root:{folder_path}:/children"
-
-            response = http_requests.get(url, headers=self._get_headers())
-
-            if response.status_code == 200:
-                files = []
-                for item in response.json().get('value', []):
-                    files.append({
-                        'name': item['name'],
-                        'path': f"{folder_path}/{item['name']}".replace('//', '/'),
-                        'size': item.get('size', 0),
-                        'modified': item.get('lastModifiedDateTime'),
-                        'type': 'folder' if 'folder' in item else 'file',
-                        'id': item['id']
-                    })
-                return files
-
-            return []
-
-        except Exception as e:
-            logger.error(f"OneDrive list files error: {e}")
-            return []
-
-    def delete_file(self, remote_path: str) -> bool:
-        """Delete file from OneDrive"""
-        if not self.is_connected():
-            return False
-
-        try:
-            url = f"{self.GRAPH_API_ENDPOINT}/me/drive/root:{remote_path}"
-            response = http_requests.delete(url, headers=self._get_headers())
-            return response.status_code == 204
-
-        except Exception as e:
-            logger.error(f"OneDrive delete error: {e}")
-            return False
 
     def is_connected(self) -> bool:
         """Check if connected to OneDrive"""

@@ -8,18 +8,20 @@ import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
 from model.bill_reminder import BillReminder
+from utils.currency_utils import get_currency_symbol
 
 
 class ReminderSettingsFrame(ttk.Frame):
     """Frame for configuring bill reminder settings"""
-    
+
     def __init__(self, parent, company_name, db_path, close_callback):
         super().__init__(parent)
         self.parent = parent
         self.company_name = company_name
         self.db_path = db_path
         self.close_callback = close_callback
-        
+        self.currency_symbol = get_currency_symbol(db_path)
+
         # Initialize models
         self.reminder_model = BillReminder(db_path)
         
@@ -227,7 +229,7 @@ class ReminderSettingsFrame(ttk.Frame):
         
         # Amount
         amount = reminder.get("amount", 0.0)
-        amount_label = ttk.Label(row_frame, text=f"${amount:.2f}", width=10)
+        amount_label = ttk.Label(row_frame, text=f"{self.currency_symbol}{amount:.2f}", width=10)
         amount_label.pack(side="left", padx=(0, 10))
         
         # Due date

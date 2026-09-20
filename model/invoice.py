@@ -378,44 +378,6 @@ class Invoice(BaseModel):
         finally:
             conn.close()
 
-    def delete_invoice(self, invoice_id):
-        """Delete an invoice and its items
-
-        Args:
-            invoice_id (int): ID of the invoice to delete
-
-        Returns:
-            bool: True if the deletion was successful, False otherwise
-        """
-        # Start a transaction
-        conn = self._get_connection()
-        conn.execute("BEGIN TRANSACTION")
-
-        try:
-            # Delete invoice items
-            query = '''
-            DELETE FROM invoice_items WHERE invoice_id = ?
-            '''
-            conn.execute(query, [invoice_id])
-
-            # Delete invoice
-            query = f'''
-            DELETE FROM {self.table_name()} WHERE id = ?
-            '''
-            cursor = conn.execute(query, [invoice_id])
-            success = cursor.rowcount > 0
-
-            # Commit the transaction
-            conn.commit()
-            return success
-
-        except Exception as e:
-            # Rollback the transaction in case of error
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-
     def get_invoice(self, invoice_id):
         """Get an invoice by ID with its items
 

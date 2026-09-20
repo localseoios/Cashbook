@@ -308,6 +308,19 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
             # Get default account ID
             default_account_id = self.account_model.get_default_account()
 
+            # Map each account's OWN stored currency code to its symbol,
+            # rather than formatting every row with self.currency_symbol
+            # (the company's *current* default). An account keeps the
+            # currency it was created with even after the company's
+            # default currency is later changed, so using the company-wide
+            # symbol for every row could show a currency code and symbol
+            # that disagree (e.g. code says USD, symbol shows euros).
+            from model.currency import Currency
+            currency_symbols = {
+                c['code']: c.get('symbol', '')
+                for c in Currency(self.db_path).get_all_currencies(active_only=False)
+            }
+
             # Add to treeview with enhanced styling
             for index, account in enumerate(accounts):
                 account_id = account["id"]
@@ -321,6 +334,7 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                     row_tag = "even_row" if index % 2 == 0 else "odd_row"
                     account_name = account["name"]
 
+                account_symbol = currency_symbols.get(account["currency"], self.currency_symbol)
                 self.account_tree.insert(
                     "", "end",
                     values=(
@@ -330,7 +344,7 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                         account.get("classification", ""),
                         account["type"],
                         account["currency"],
-                        f"{self.currency_symbol}{account['current_balance']:.2f}"
+                        f"{account_symbol}{account['current_balance']:.2f}"
                     ),
                     tags=(row_tag,)
                 )

@@ -5,7 +5,7 @@ Cloud Storage - Google Drive Provider Implementation
 import os
 import logging
 from datetime import datetime
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional
 
 from utils.cloud_storage_base import CloudStorageProvider
 
@@ -33,7 +33,6 @@ class GoogleDriveProvider(CloudStorageProvider):
         self.service = None
         self.credentials = None
         self._connected = False
-        self.root_folder_id = None
 
     def connect(self, credentials: Dict[str, Any]) -> bool:
         """Connect to Google Drive using credentials"""
@@ -287,63 +286,6 @@ class GoogleDriveProvider(CloudStorageProvider):
         except Exception as e:
             logger.error(f"Google Drive share link error: {e}")
             return ""
-
-    def list_files(self, folder_path: str = "/") -> List[Dict[str, Any]]:
-        """List files in Google Drive folder"""
-        if not self.is_connected():
-            return []
-
-        try:
-            folder_id = None
-            if folder_path and folder_path != '/':
-                folder_id = self._find_file_by_path(folder_path)
-
-            query = "trashed=false"
-            if folder_id:
-                query = f"'{folder_id}' in parents and " + query
-
-            results = self.service.files().list(
-                q=query,
-                spaces='drive',
-                fields='files(id, name, size, modifiedTime, mimeType)'
-            ).execute()
-
-            files = []
-            for item in results.get('files', []):
-                file_type = 'folder' if item['mimeType'] == 'application/vnd.google-apps.folder' else 'file'
-                files.append({
-                    'name': item['name'],
-                    'path': f"{folder_path}/{item['name']}".replace('//', '/'),
-                    'size': int(item.get('size', 0)),
-                    'modified': item.get('modifiedTime'),
-                    'type': file_type,
-                    'id': item['id']
-                })
-
-            return files
-
-        except Exception as e:
-            logger.error(f"Google Drive list files error: {e}")
-            return []
-
-    def delete_file(self, remote_path: str) -> bool:
-        """Delete file from Google Drive"""
-        if not self.is_connected():
-            return False
-
-        try:
-            file_id = self._find_file_by_path(remote_path)
-            if not file_id:
-                logger.error(f"File not found for deletion: {remote_path}")
-                return False
-
-            self.service.files().delete(fileId=file_id).execute()
-            logger.info(f"Successfully deleted from Google Drive: {remote_path}")
-            return True
-
-        except Exception as e:
-            logger.error(f"Google Drive delete error: {e}")
-            return False
 
     def is_connected(self) -> bool:
         """Check if connected to Google Drive"""

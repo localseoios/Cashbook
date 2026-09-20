@@ -561,7 +561,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
 
             self.income_categories.sort()
             self.expense_categories.sort()
-            self.all_categories = sorted(self.categories.keys())
 
             accounts = self.account_model.get_all_accounts()
             self.accounts = {acc['name']: acc['id'] for acc in accounts}
@@ -578,7 +577,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             logger.error(f"Error loading data: {e}")
             self.categories = {"Uncategorized": 1}
             self.category_gst = {"Uncategorized": 0}
-            self.all_categories = ["Uncategorized"]
             self.income_categories = []
             self.expense_categories = ["Uncategorized"]
             self.accounts = {"Default": 1}
@@ -643,7 +641,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             self.ref_var.set(self.transaction_data.get('description', '')[:20])
 
             self.original_amount = abs(float(self.transaction_data.get('amount', 0)))
-            self.original_transaction_type = self.transaction_data.get('type', 'expense').lower()
             self._amount_display_var.set(f"{self.currency_symbol}{self.original_amount:,.2f}")
 
             # Set account if available
@@ -683,10 +680,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             # Open the first line in the inline edit form so user can modify it
             if item:
                 self.dialog.after(100, lambda: self._start_inline_edit(item))
-
-    def add_initial_line(self):
-        """Public API — add the first line with the original transaction amount"""
-        self._add_initial_line()
 
     def load_existing_split(self):
         try:
@@ -744,12 +737,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.tree.delete(selected_item)
         self.update_totals()
 
-    def on_double_click_edit(self, event):
-        self._on_double_click_edit(event)
-
-    def edit_line(self, event):
-        self.edit_split_line()
-
     def edit_split_line(self):
         selection = self.tree.selection()
         if not selection:
@@ -798,7 +785,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self.total_expense_var.set(f"{total_expense:,.2f}")
 
         net_amount = total_income - total_expense
-        self.current_net_amount = net_amount
         self._net_amount_var.set(f"{self.currency_symbol}{abs(net_amount):,.2f}")
 
         # Update the summary in the For bar
@@ -833,14 +819,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         self._line_count_var.set(f"{line_count} line{'s' if line_count != 1 else ''}")
 
     # ── category management ───────────────────────────────────────────
-
-    def _update_category_filter_on_type_change(self, combo_widget, type_var):
-        try:
-            combo_widget.delete(0, tk.END)
-            self.hide_autocomplete()
-            combo_widget.focus()
-        except Exception as e:
-            logger.error(f"Error updating category filter: {e}")
 
     def add_new_category(self, category_var):
         cat_dialog = tk.Toplevel(self.dialog)
@@ -933,7 +911,6 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
                     self.expense_categories.append(name)
                     self.expense_categories.sort()
 
-                self.all_categories = sorted(self.categories.keys())
                 self._build_grouped_category_cache()
                 category_var.set(name)
                 self.dialog.focus_set()

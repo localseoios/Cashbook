@@ -263,8 +263,7 @@ class UserManagementMixin:
         """Get storage information"""
         try:
             import shutil
-            total, used, free = shutil.disk_usage(".")
-            free_gb = free // (1024**3)
+            free_gb = shutil.disk_usage(".").free // (1024**3)
             return f"{free_gb} GB free"
         except Exception:
             return "Unknown"

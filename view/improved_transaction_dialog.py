@@ -320,9 +320,11 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             categories = self.category_model.get_all_categories()
             self.categories = {cat['name']: cat['id'] for cat in categories}
 
-            # Initialize category list (will be filtered by type when type is selected)
-            category_names = sorted(self.categories.keys())
-            self.category_combo.config(values=category_names)
+            # category_combo is a plain ttk.Entry (custom autocomplete popup,
+            # see _on_category_keyrelease/_update_category_list_by_type) -
+            # it has no -values option. The autocomplete candidate list is
+            # maintained separately via self._available_categories, filtered
+            # by transaction type in _update_category_list_by_type().
 
             # Load accounts
             accounts = self.account_model.get_all_accounts()
@@ -451,7 +453,8 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                     account_id=data['account_id'],
                     description=data['description'],
                     category_id=data['category_id'],
-                    type_name=data['type']
+                    type_name=data['type'],
+                    reconciled=data['reconciled']
                 )
 
                 self.result = {
@@ -556,10 +559,6 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         available = getattr(self, '_available_categories', [])
         return self.autocomplete_enter(event, available,
                                        self.category_combo, self.category_var)
-
-    def _on_category_dropdown_click(self):
-        """Legacy handler — no longer used with Entry-based editor"""
-        pass
 
     def _validate_numeric(self, entry, field_name="Value"):
         """Validate that entry contains a valid number on focus out."""

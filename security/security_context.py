@@ -30,7 +30,6 @@ class UserSession:
         self.username = username
         self.role = role
         self.company_id = company_id
-        self._effective_permissions: Optional[Set[str]] = permissions
 
     def is_admin(self) -> bool:
         return self.role == 'Admin'
@@ -57,10 +56,6 @@ class SecurityContext:
         never call this from application UI code.
         """
         cls._system_mode = True
-
-    @classmethod
-    def disable_system_mode(cls):
-        cls._system_mode = False
 
     @classmethod
     def is_system_mode(cls) -> bool:

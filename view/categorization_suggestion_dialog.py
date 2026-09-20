@@ -226,7 +226,6 @@ class CategorizationSuggestionDialog(CategoryAutocompleteMixin):
         # Extract data
         self.target_transaction = suggestion_data['target_transaction']
         self.similar_transactions = suggestion_data['similar_transactions']
-        self.suggested_patterns = suggestion_data['suggested_patterns']
         self.available_categories = suggestion_data['available_categories']
 
         # Validate minimum similar transactions

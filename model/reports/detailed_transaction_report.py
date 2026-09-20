@@ -35,9 +35,6 @@ class DetailedTransactionReport(IncomeExpenseReport):
         # Group by type and category
         grouped = self._group_transactions(transactions)
 
-        # Calculate running balances
-        self._calculate_running_balances(grouped)
-
         self.results = {
             'grouped_transactions': grouped,
             'header': self.format_header(),
@@ -47,15 +44,50 @@ class DetailedTransactionReport(IncomeExpenseReport):
         self.save_to_cache()
         return self.results
 
+    def get_export_rows(self) -> List[Dict]:
+        """Flatten grouped_transactions (dict of type -> category -> list of
+        transaction rows) into one transaction-per-row table for CSV/Excel.
+        Neither 'grouped_transactions' nor 'grand_totals' is a top-level
+        list, so the generic BaseReport guesser fell through to dumping the
+        whole nested dict as a single garbled row."""
+        if not self.results:
+            return []
+
+        rows = []
+        grouped = self.results.get('grouped_transactions', {})
+        for trans_type, categories in grouped.items():
+            for category, transactions in categories.items():
+                for trans in transactions:
+                    rows.append({
+                        'type': trans_type,
+                        'category': category,
+                        'date': trans.get('date', ''),
+                        'description': trans.get('description', ''),
+                        'gross_amount': trans.get('gross_amount', 0) or 0,
+                        'gst_amount': trans.get('gst_amount', 0) or 0,
+                        'net_amount': trans.get('net_amount', 0) or 0,
+                    })
+        return rows
+
     def _query_all_transactions(self) -> List[Dict]:
-        """Query all transactions with GST information using db_manager"""
+        """Query all transactions with GST information using db_manager.
+
+        Applies the same TRANSFER_FILTER/BALANCE_SHEET_FILTER as
+        query_income_by_category/query_expense_by_category so this
+        report's income/expense totals reconcile with P&L and Trial
+        Balance for the same period - without them, inter-account
+        transfers and balance-sheet-categorized transactions (loan
+        proceeds, asset purchases, etc.) were counted here as ordinary
+        income/expense.
+        """
         query = """
             SELECT
                 v.date, v.description, v.type, v.category_name,
                 v.gst_percentage, v.gross_amount, v.gst_amount, v.net_amount
             FROM v_transaction_gst v
+            LEFT JOIN categories c ON v.category_id = c.id
             WHERE v.date >= ? AND v.date <= ?
-        """
+        """ + self.TRANSFER_FILTER + self.BALANCE_SHEET_FILTER
         params = [self.date_from, self.date_to]
 
         if self.account_id is not None:
@@ -83,18 +115,6 @@ class DetailedTransactionReport(IncomeExpenseReport):
             grouped[trans_type][category].append(trans)
 
         return grouped
-
-    def _calculate_running_balances(self, grouped: Dict):
-        """Calculate running balances for each section"""
-        for trans_type in grouped:
-            balance = 0
-            for category in grouped[trans_type]:
-                for trans in grouped[trans_type][category]:
-                    if trans['type'] == 'income':
-                        balance += trans['net_amount'] or 0
-                    elif trans['type'] == 'expense':
-                        balance -= trans['net_amount'] or 0
-                    trans['balance'] = balance
 
     def _calculate_grand_totals(self, grouped: Dict) -> Dict:
         """Calculate grand totals across all transactions"""

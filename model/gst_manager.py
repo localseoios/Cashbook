@@ -3,16 +3,13 @@ GST Manager - Manages GST calculations with intelligent caching
 Provides NZ GST Return box calculations and period summaries
 """
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 from model.gst_calculator import GSTCalculator
 from utils.db_utils import get_db_connection, ensure_gst_view
 
 
 class GSTManager:
     """Manages GST calculations with intelligent caching"""
-
-    # Track which db paths have had the view ensured (per-database)
-    _view_ensured_for: set = set()
 
     def __init__(self, db_path: str):
         self.db_path = db_path
@@ -172,9 +169,15 @@ class GSTManager:
             # Box 7: Subtract Box 6 from Box 5
             box_7 = round(box_5 - box_6, 2)
 
-            # Box 8: Multiply the amount in Box 7 by 3 then divide by 23 (IR372 formula)
-            # This matches the actual NZ GST formula for 15% standard rate
-            box_8 = round(box_7 * 3 / 23, 2)
+            # Box 8: GST collected on sales. The IR372 3/23 formula only
+            # back-calculates 15% GST correctly when every transaction
+            # shares that one rate. categories.gst_percentage is a
+            # free-form 0-100 field, so income_gst (already summed per
+            # transaction using each one's own real rate, including
+            # zero-rated rows which contribute 0) is the actual figure -
+            # reapplying 3/23 to the gross total silently produced the
+            # wrong number for any category on a non-15% rate.
+            box_8 = round(income_gst, 2)
 
             # Box 9: Adjustments from calculation sheet (default 0.00)
             box_9 = 0.00
@@ -185,8 +188,10 @@ class GSTManager:
             # Box 11: Total purchases and expenses (including GST)
             box_11 = round(expense_gross, 2)
 
-            # Box 12: Multiply the amount in Box 11 by 3 then divide by 23 (IR372 formula)
-            box_12 = round(box_11 * 3 / 23, 2)
+            # Box 12: GST credit on purchases. Same fix as Box 8 - use the
+            # already-computed expense_gst (real per-transaction rates)
+            # instead of reapplying the flat 15% 3/23 formula.
+            box_12 = round(expense_gst, 2)
 
             # Box 13: Credit adjustments from calculation sheet (default 0.00)
             box_13 = 0.00
@@ -237,28 +242,6 @@ class GSTManager:
             )
             conn.commit()
 
-    def invalidate_category_cache(self, category_id: int):
-        """
-        Invalidate cache for all transactions in a category
-
-        Args:
-            category_id: ID of the category
-        """
-        with get_db_connection(self.db_path) as (conn, cursor):
-            cursor.execute(
-                "DELETE FROM gst_report_cache WHERE category_id = ?",
-                (category_id,)
-            )
-            conn.commit()
-
-    def clear_all_cache(self):
-        """Clear all cached GST calculations"""
-        with get_db_connection(self.db_path) as (conn, cursor):
-            cursor.execute("DELETE FROM gst_report_cache")
-            conn.commit()
-            rows_deleted = cursor.rowcount
-            return rows_deleted
-
     def _get_from_cache(self, transaction_id: int) -> Optional[Dict]:
         """
         Get cached GST calculation
@@ -305,31 +288,3 @@ class GSTManager:
 
             conn.commit()
 
-    def get_gst_rate_history(self, category_id: Optional[int] = None) -> List[Dict]:
-        """
-        Get GST rate change history
-
-        Args:
-            category_id: Optional category ID filter
-
-        Returns:
-            List of GST rate changes
-        """
-        with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
-            if category_id:
-                cursor.execute("""
-                    SELECT h.*, c.name as category_name
-                    FROM gst_rate_history h
-                    LEFT JOIN categories c ON h.category_id = c.id
-                    WHERE h.category_id = ?
-                    ORDER BY h.changed_date DESC
-                """, (category_id,))
-            else:
-                cursor.execute("""
-                    SELECT h.*, c.name as category_name
-                    FROM gst_rate_history h
-                    LEFT JOIN categories c ON h.category_id = c.id
-                    ORDER BY h.changed_date DESC
-                """)
-
-            return [dict(row) for row in cursor.fetchall()]

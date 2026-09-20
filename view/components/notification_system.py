@@ -32,7 +32,6 @@ class ToastNotification:
     def __init__(self, parent, message: str,
                  action_text: Optional[str] = None,
                  action_callback: Optional[Callable] = None,
-                 dismiss_text: str = "Dismiss",
                  duration: int = 5000,
                  style: str = "info"):
         self.parent = parent

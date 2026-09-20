@@ -243,3 +243,49 @@ class TestDuplicateJournalEntry:
         new_id = journal.duplicate_journal_entry(entry_id, as_draft=False)
         new_entry = journal.get_journal_entry(new_id)
         assert new_entry["status"] == journal.STATUS_POSTED
+
+
+@pytest.mark.unit
+class TestCreateJournalEntryStatusParam:
+    """Regression coverage: recurring entries, templates, and the manual
+    entry screen all call create_journal_entry(..., status=...). Before this
+    fix the method had no status parameter at all, so every one of those
+    call sites raised TypeError on save."""
+
+    def test_status_kwarg_accepted_and_stored(self, journal, accounts):
+        entry_id = journal.create_journal_entry(
+            date="2026-08-01",
+            description="Recurring rent",
+            lines=_balanced_lines(accounts),
+            status=journal.STATUS_DRAFT,
+        )
+        entry = journal.get_journal_entry(entry_id)
+        assert entry["status"] == journal.STATUS_DRAFT
+
+    def test_status_defaults_to_posted_when_omitted(self, journal, accounts):
+        entry_id = journal.create_journal_entry(
+            date="2026-08-02",
+            description="Cash sale",
+            lines=_balanced_lines(accounts),
+        )
+        entry = journal.get_journal_entry(entry_id)
+        assert entry["status"] == journal.STATUS_POSTED
+
+    def test_status_set_atomically_no_separate_update_call(self, journal, accounts, monkeypatch):
+        """The entry must be written with its final status in the INSERT
+        itself, not via a follow-up update_journal_entry() call — a crash
+        between those two writes would otherwise leave a real financial
+        record in the wrong status."""
+        original_update = journal.update_journal_entry
+        calls = []
+        monkeypatch.setattr(journal, "update_journal_entry",
+                             lambda *a, **k: calls.append((a, k)) or original_update(*a, **k))
+
+        journal.create_journal_entry(
+            date="2026-08-03",
+            description="Template-generated entry",
+            lines=_balanced_lines(accounts),
+            status=journal.STATUS_DRAFT,
+        )
+
+        assert calls == []
