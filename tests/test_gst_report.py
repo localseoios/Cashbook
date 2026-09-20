@@ -255,12 +255,15 @@ class TestReportFrameworkDeadCodeCleanup:
         value to prove the surviving method still works correctly for the
         input shape it's designed for.
 
-        Separately discovered (filed as #492, not fixed here - out of
-        scope for this dead-code cleanup): GSTReturnReport.generate()
-        always sets self.results to a DICT, which this method's
-        `isinstance(self.results, list)` check rejects - so real GST
-        Return CSV/Excel export always silently fails today, regardless
-        of this cleanup."""
+        Separately discovered here and filed as #492 (fixed in
+        TestGSTReturnReportExportRows below, via get_export_rows()):
+        GSTReturnReport.generate() always sets self.results to a DICT,
+        which this method's old `isinstance(self.results, list)` check
+        rejected outright - so real GST Return CSV/Excel export always
+        silently failed. export_to_csv/export_to_excel now delegate to
+        get_export_rows(), which GSTReturnReport overrides for its dict
+        shape while this base-class list case (exercised here) still
+        goes through the unchanged default implementation."""
         report = GSTReturnReport.__new__(GSTReturnReport)
         report.results = [{"category": "Sales", "amount": 1150.0}]
 
@@ -290,3 +293,70 @@ class TestReportFrameworkDeadCodeCleanup:
                      'save_to_cache', 'load_from_cache',
                      'export_to_csv', 'export_to_excel'):
             assert hasattr(Report, name), f"{name} should not have been removed"
+
+
+@pytest.mark.unit
+class TestGSTReturnReportExportRows:
+    """Issue #492: GSTReturnReport.generate() always sets self.results to a
+    dict, but Report.export_to_csv/export_to_excel only ever handled list
+    results, so CSV/Excel export always silently failed for the GST Return
+    report - the default, first-loaded report on the Reports screen."""
+
+    def _report_with_dict_results(self, detailed_report):
+        report = GSTReturnReport.__new__(GSTReturnReport)
+        report.results = {
+            'summary': {'boxes': {}},
+            'details': [],
+            'detailed_report': detailed_report,
+        }
+        return report
+
+    def test_get_export_rows_returns_detailed_report_rows(self):
+        rows = [
+            {'date': '2025-09-05', 'details': 'Client payment',
+             'gst_rate': '15%', 'income_gst': 150.0, 'expense_gst': 0.0,
+             'zero_rated': 0.0},
+        ]
+        report = self._report_with_dict_results(rows)
+        assert report.get_export_rows() == rows
+
+    def test_get_export_rows_empty_when_no_detail_rows(self):
+        report = self._report_with_dict_results([])
+        assert report.get_export_rows() == []
+
+    def test_export_to_csv_succeeds_for_dict_results(self, tmp_path):
+        rows = [
+            {'date': '2025-09-05', 'details': 'Client payment',
+             'income_gst': 150.0},
+        ]
+        report = self._report_with_dict_results(rows)
+
+        out = tmp_path / "gst_return.csv"
+        assert report.export_to_csv(str(out))
+        with open(out, newline='', encoding='utf-8') as f:
+            written = list(csv.DictReader(f))
+        assert written == [
+            {'date': '2025-09-05', 'details': 'Client payment',
+             'income_gst': '150.0'},
+        ]
+
+    def test_export_to_excel_succeeds_for_dict_results(self, tmp_path):
+        pytest.importorskip("openpyxl")
+        pd = pytest.importorskip("pandas")
+        rows = [
+            {'date': '2025-09-05', 'details': 'Client payment',
+             'income_gst': 150.0},
+        ]
+        report = self._report_with_dict_results(rows)
+
+        out = tmp_path / "gst_return.xlsx"
+        assert report.export_to_excel(str(out))
+        df = pd.read_excel(out)
+        assert df.iloc[0]['details'] == 'Client payment'
+        assert df.iloc[0]['income_gst'] == 150.0
+
+    def test_export_fails_gracefully_when_no_detail_rows(self, tmp_path):
+        report = self._report_with_dict_results([])
+        out = tmp_path / "gst_return.csv"
+        assert report.export_to_csv(str(out)) is False
+        assert not out.exists()

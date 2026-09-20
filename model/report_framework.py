@@ -81,45 +81,54 @@ class Report(ABC):
             logger.log_error(e, context="load_from_cache")
             return False
     
+    def get_export_rows(self):
+        """Return this report's results as a flat list of row dicts, ready
+        for CSV/Excel export. Default handles the plain list-of-dicts shape;
+        subclasses whose results aren't already a flat list (e.g. a dict
+        with nested sections) must override this.
+        """
+        if isinstance(self.results, list) and len(self.results) > 0 \
+                and isinstance(self.results[0], dict):
+            return self.results
+        return []
+
     def export_to_csv(self, file_path):
         """Export report results to CSV"""
         if not self.results:
             return False
-        
+
         try:
             import csv
-            
-            # Get headers from the first result
-            if isinstance(self.results, list) and len(self.results) > 0:
-                if isinstance(self.results[0], dict):
-                    headers = list(self.results[0].keys())
-                    
-                    with open(file_path, 'w', newline='') as f:
-                        writer = csv.DictWriter(f, fieldnames=headers)
-                        writer.writeheader()
-                        writer.writerows(self.results)
-                    return True
-            
-            return False
+
+            rows = self.get_export_rows()
+            if not rows:
+                return False
+
+            headers = list(rows[0].keys())
+            with open(file_path, 'w', newline='') as f:
+                writer = csv.DictWriter(f, fieldnames=headers)
+                writer.writeheader()
+                writer.writerows(rows)
+            return True
         except Exception as e:
             logger.log_error(e, context="export_to_csv")
             return False
-    
+
     def export_to_excel(self, file_path):
         """Export report results to Excel"""
         if not self.results:
             return False
-        
+
         try:
             import pandas as pd
-            
-            # Convert results to DataFrame
-            if isinstance(self.results, list) and len(self.results) > 0:
-                df = pd.DataFrame(self.results)
-                df.to_excel(file_path, index=False)
-                return True
-            
-            return False
+
+            rows = self.get_export_rows()
+            if not rows:
+                return False
+
+            df = pd.DataFrame(rows)
+            df.to_excel(file_path, index=False)
+            return True
         except Exception as e:
             logger.log_error(e, context="export_to_excel")
             return False

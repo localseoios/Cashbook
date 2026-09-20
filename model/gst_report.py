@@ -194,6 +194,16 @@ class GSTReturnReport(Report):
             # Return error info so the UI can display it
             return {'error': str(e)}
 
+    def get_export_rows(self):
+        """CSV/Excel export needs a flat row list, but self.results is a
+        dict of nested sections (summary/details/detailed_report/...).
+        Export the same Page 2 "detailed listing" rows the PDF shows, since
+        that's the one flat, self-contained table in the results.
+        """
+        if isinstance(self.results, dict):
+            return self.results.get('detailed_report') or []
+        return super().get_export_rows()
+
 
 
 # Test function
