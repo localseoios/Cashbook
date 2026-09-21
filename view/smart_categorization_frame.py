@@ -175,13 +175,24 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 0,
                 5))
 
+        # Search icon beside the field, matching the app's one existing
+        # convention for "this is an interactive search field" (e.g.
+        # client_management_frame.py's search box) - there is no
+        # border/bootstyle precedent anywhere in this codebase for
+        # signaling that on the field itself.
+        category_entry_frame = ttk.Frame(right_scrolled)
+        category_entry_frame.pack(fill="x", pady=(0, 20))
+
+        ttk.Label(category_entry_frame, text="🔍", font=("TkDefaultFont", 11)
+                  ).pack(side="left", padx=(0, 5))
+
         self.category_var = tk.StringVar()
         self.category_combo = ttk.Entry(
-            right_scrolled,
+            category_entry_frame,
             textvariable=self.category_var,
             width=28
         )
-        self.category_combo.pack(fill="x", pady=(0, 20))
+        self.category_combo.pack(side="left", fill="x", expand=True)
 
         self._setup_category_placeholder()
 
@@ -239,6 +250,14 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             command=self.apply_all_remaining,
             style="info.Outline.TButton",
         ).pack(fill="x", pady=5)
+
+        # Mixed income/expense warning, set per-group in load_current_group()
+        self.mixed_type_warning_var = tk.StringVar(value="")
+        ttk.Label(
+            button_frame, textvariable=self.mixed_type_warning_var,
+            foreground="#e65100", font=("TkDefaultFont", 9, "bold"),
+            wraplength=200, justify="right"
+        ).pack(fill="x", pady=(10, 0), anchor="e")
 
         # Statistics at bottom
         stats_frame = ttk.Frame(main_frame)
@@ -413,6 +432,21 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 'transaction': t,
                 'is_representative': False
             })
+
+        # Warn if this group mixes Income and Expense transactions -
+        # grouping is purely description-based (see similarity_engine.py),
+        # so two transactions can end up grouped together despite being
+        # opposite types (e.g. a charge and its refund sharing
+        # near-identical description text). Applying one category to the
+        # whole group in that case miscategorizes whichever type doesn't
+        # match - non-blocking, Skip Group is the existing way around it.
+        group_types = {self._determine_transaction_type(e['transaction'])
+                       for e in self.current_group_transactions}
+        if len(group_types) > 1:
+            self.mixed_type_warning_var.set(
+                "⚠ This group mixes Income and Expense transactions")
+        else:
+            self.mixed_type_warning_var.set("")
 
         # Highlight representative
         self.transaction_tree.tag_configure("representative", background="#e8f5e9")
@@ -765,10 +799,16 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             "Transactions have been updated."
         )
 
-        # Refresh parent view and close
-        if self.refresh_callback:
-            self.refresh_callback()
+        # Show the company screen first, THEN refresh it. Calling
+        # refresh_callback (which reconfigures the transaction tree's
+        # column widths) while this frame is still the current, visible
+        # screen runs that reconfigure before the company screen has
+        # become the real, current geometry - reproducing the same
+        # first-load column-stretch gap (see company_frame.py's
+        # _create_transaction_tree) every time all groups finish.
         self.close_frame()
+        if self.refresh_callback:
+            self.after_idle(self.refresh_callback)
 
     def close_frame(self):
         """Close the frame and return to company view"""

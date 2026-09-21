@@ -1795,6 +1795,20 @@ class ImportFrame(ResponsiveFrame):
                                 try:
                                     company_frame.load_transactions()
                                     company_frame.update_summary()
+                                    # Recompute stretch-column widths once
+                                    # this screen is actually the current,
+                                    # visible geometry (deferred via
+                                    # after_idle) - show_screen() alone
+                                    # doesn't retrigger ttk's column-stretch
+                                    # distribution, so without this the same
+                                    # first-load column gap (see
+                                    # company_frame.py's
+                                    # _create_transaction_tree) reappears
+                                    # every time Smart Categorization is
+                                    # closed via its manual Close button.
+                                    if hasattr(company_frame, 'reconfigure_tree_columns'):
+                                        company_frame.after_idle(
+                                            company_frame.reconfigure_tree_columns)
                                 except Exception as e:
                                     log.debug(f"Suppressed: {e}")
 
