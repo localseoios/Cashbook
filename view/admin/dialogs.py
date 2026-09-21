@@ -292,6 +292,36 @@ class CompanyWizardDialog:
         # Focus on company name
         company_entry.focus()
 
+        # TEMPORARY DIAGNOSTIC (issue: Cancel/Create Company button text
+        # not visible on open, still unresolved after the grab-timing fix
+        # in PR #535). Logs the buttons' actual resolved rendering state
+        # once the dialog has had time to fully paint, to pinpoint the
+        # real cause on the next reproduction instead of another guess.
+        # Safe in production: log-only, wrapped in try/except, no
+        # behavior change. Remove once the root cause is confirmed fixed.
+        def _log_button_diagnostics():
+            try:
+                style = ttk.Style()
+                for name, btn in (("Cancel", cancel_btn), ("Create Company", create_btn)):
+                    btn_style = btn.cget("style")
+                    logger.info(
+                        "BUTTON_DIAGNOSTIC %s: text=%r style=%r mapped=%s viewable=%s "
+                        "width=%s height=%s fg=%r bg=%r font=%r",
+                        name, btn.cget("text"), btn_style,
+                        btn.winfo_ismapped(), btn.winfo_viewable(),
+                        btn.winfo_width(), btn.winfo_height(),
+                        style.lookup(btn_style, "foreground"),
+                        style.lookup(btn_style, "background"),
+                        style.lookup(btn_style, "font"),
+                    )
+                logger.info(
+                    "BUTTON_DIAGNOSTIC theme=%r windowingsystem=%r",
+                    style.theme_use(), self.dialog.tk.call("tk", "windowingsystem"))
+            except Exception as e:
+                logger.error(f"BUTTON_DIAGNOSTIC failed: {e}")
+
+        self.dialog.after(300, _log_button_diagnostics)
+
     def load_currencies(self):
         """Load available currencies into the combobox, using admin default"""
 
