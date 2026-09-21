@@ -34,12 +34,13 @@ def _make_frame(representative, similar_transactions):
     frame.applied_count = 0
     frame.skipped_count = 0
     frame.mixed_type_warning_var = mock.Mock()
+    frame.mixed_type_warning_frame = mock.Mock()
     return frame
 
 
 @pytest.mark.unit
 class TestMixedTypeWarning:
-    def test_warning_shown_when_group_mixes_income_and_expense(self):
+    def test_warning_card_shown_when_group_mixes_income_and_expense(self):
         frame = _make_frame(
             representative={'id': 1, 'type': 'income', 'amount': 100,
                              'date': '2025-01-01', 'description': 'x'},
@@ -50,8 +51,10 @@ class TestMixedTypeWarning:
 
         frame.mixed_type_warning_var.set.assert_called_once()
         assert "mixes" in frame.mixed_type_warning_var.set.call_args[0][0].lower()
+        frame.mixed_type_warning_frame.pack.assert_called_once()
+        frame.mixed_type_warning_frame.pack_forget.assert_not_called()
 
-    def test_no_warning_when_group_is_all_expense(self):
+    def test_warning_card_hidden_when_group_is_all_expense(self):
         frame = _make_frame(
             representative={'id': 1, 'type': 'expense', 'amount': -100,
                              'date': '2025-01-01', 'description': 'x'},
@@ -60,9 +63,10 @@ class TestMixedTypeWarning:
 
         SmartCategorizationFrame.load_current_group(frame)
 
-        frame.mixed_type_warning_var.set.assert_called_once_with("")
+        frame.mixed_type_warning_frame.pack_forget.assert_called_once()
+        frame.mixed_type_warning_frame.pack.assert_not_called()
 
-    def test_no_warning_for_single_transaction_group(self):
+    def test_warning_card_hidden_for_single_transaction_group(self):
         frame = _make_frame(
             representative={'id': 1, 'type': 'income', 'amount': 100,
                              'date': '2025-01-01', 'description': 'x'},
@@ -70,4 +74,5 @@ class TestMixedTypeWarning:
 
         SmartCategorizationFrame.load_current_group(frame)
 
-        frame.mixed_type_warning_var.set.assert_called_once_with("")
+        frame.mixed_type_warning_frame.pack_forget.assert_called_once()
+        frame.mixed_type_warning_frame.pack.assert_not_called()

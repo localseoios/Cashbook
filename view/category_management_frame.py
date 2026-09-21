@@ -1,13 +1,14 @@
 import logging
 logger = logging.getLogger(__name__)
 import tkinter as tk
-from tkinter import messagebox, simpledialog
+from tkinter import messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
 from model.category import Category
 from utils.responsive_utils import ResponsiveFrame
+from utils.dialog_utils import create_modal_dialog
 
 # Raw value -> display label for the "Category Type" dropdown. The stored
 # values are the 7 granular strings other modules depend on (see issue
@@ -158,8 +159,24 @@ class CategoryManagementFrame(ResponsiveFrame):
         # Bind selection event
         tree.bind("<<TreeviewSelect>>", lambda e: self.on_category_select(tree))
         tree.bind("<Double-1>", lambda e: self.edit_category())
+        tree.bind("<Button-1>", lambda e, t=tree: self._on_tree_click(e, t))
 
         return tree
+
+    def _on_tree_click(self, event, tree):
+        """Toggle deselection: a plain click on an already-selected row
+        removes it from selection, instead of ttk's default (a plain
+        click always resets selection to just that row, with no way to
+        clear it). Needed so a category can be removed from a batch-GST
+        selection - or a single selection cleared entirely - without
+        having to click some other row first."""
+        region = tree.identify("region", event.x, event.y)
+        if region not in ("cell", "tree"):
+            return
+        item = tree.identify_row(event.y)
+        if item and item in tree.selection():
+            tree.selection_remove(item)
+            return "break"
 
     def on_category_select(self, tree):
         """Handle category selection in a column"""
@@ -348,21 +365,10 @@ class CategoryManagementFrame(ResponsiveFrame):
             return
 
         count = len(category_ids)
-        gst_str = simpledialog.askstring(
-            "Batch Set GST %",
-            f"Enter GST percentage to apply to {count} selected "
-            f"categor{'y' if count == 1 else 'ies'}:",
-            parent=self)
-        if gst_str is None:
+        dialog = BatchGstDialog(self, count)
+        if dialog.result is None:
             return
-
-        try:
-            gst_percentage = float(gst_str.strip())
-            if gst_percentage < 0 or gst_percentage > 100:
-                raise ValueError
-        except ValueError:
-            messagebox.showerror("Error", "GST percentage must be a number between 0 and 100")
-            return
+        gst_percentage = dialog.result
 
         updated = 0
         failed = 0
@@ -388,6 +394,65 @@ class CategoryManagementFrame(ResponsiveFrame):
                 f"Updated GST to {gst_percentage:.0f}% for {updated} "
                 f"categor{'y' if updated == 1 else 'ies'}",
                 style="success")
+
+
+class BatchGstDialog:
+    """Styled prompt for entering one GST % to apply to several selected
+    categories at once - replaces the generic OS-native
+    simpledialog.askstring() dialog, which didn't match this screen's
+    ttkbootstrap styling (font, buttons, colors) or give inline
+    validation feedback the way CategoryDialog's own GST field does.
+    """
+
+    def __init__(self, parent, category_count):
+        self.result = None
+        self.dialog = create_modal_dialog(parent, "Batch Set GST %", 380, 200)
+
+        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame.pack(fill="both", expand=True)
+
+        noun = "category" if category_count == 1 else "categories"
+        ttk.Label(
+            main_frame, text=f"Apply GST % to {category_count} selected {noun}:",
+            font=("TkDefaultFont", 10, "bold")
+        ).pack(anchor="w", pady=(0, 10))
+
+        self.gst_var = tk.StringVar(value="0")
+        gst_entry = ttk.Entry(main_frame, textvariable=self.gst_var, font=("TkDefaultFont", 11))
+        gst_entry.pack(fill="x")
+        gst_entry.focus()
+        gst_entry.select_range(0, tk.END)
+        gst_entry.bind("<Return>", lambda e: self._apply())
+
+        self.error_var = tk.StringVar()
+        ttk.Label(main_frame, textvariable=self.error_var, foreground="red",
+                  font=("TkDefaultFont", 9)).pack(anchor="w", pady=(5, 0))
+
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill="x", pady=(15, 0))
+        ttk.Button(button_frame, text="Apply", command=self._apply,
+                   bootstyle=SUCCESS, width=10).pack(side="right")
+        ttk.Button(button_frame, text="Cancel", command=self._cancel,
+                   bootstyle=SECONDARY, width=10).pack(side="right", padx=(0, 5))
+
+        self.dialog.protocol("WM_DELETE_WINDOW", self._cancel)
+        self.dialog.bind("<Escape>", lambda e: self._cancel())
+        self.dialog.wait_window()
+
+    def _apply(self):
+        try:
+            gst_percentage = float(self.gst_var.get().strip())
+            if gst_percentage < 0 or gst_percentage > 100:
+                raise ValueError
+        except ValueError:
+            self.error_var.set("Enter a number between 0 and 100")
+            return
+        self.result = gst_percentage
+        self.dialog.destroy()
+
+    def _cancel(self):
+        self.result = None
+        self.dialog.destroy()
 
 
 class CategoryDialog(tk.Toplevel):

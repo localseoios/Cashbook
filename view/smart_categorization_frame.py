@@ -251,13 +251,30 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             style="info.Outline.TButton",
         ).pack(fill="x", pady=5)
 
-        # Mixed income/expense warning, set per-group in load_current_group()
+        # Mixed income/expense warning - a bordered accent card (left
+        # color bar + icon + message), matching the visual language
+        # view/components/notification_system.py's ToastNotification
+        # already establishes for warnings elsewhere in this app, instead
+        # of a bare label with no visual weight. Shown/hidden per-group in
+        # load_current_group() via pack/pack_forget (not just clearing
+        # the text), since an empty label inside a bordered box would
+        # still show as an empty box.
+        self.mixed_type_warning_frame = tk.Frame(
+            button_frame, bg="#fff3e0", highlightbackground="#e65100",
+            highlightthickness=1, bd=0
+        )
+        tk.Frame(self.mixed_type_warning_frame, bg="#e65100", width=4
+                 ).pack(side="left", fill="y")
+        tk.Label(
+            self.mixed_type_warning_frame, text="⚠", bg="#fff3e0",
+            fg="#e65100", font=("TkDefaultFont", 16, "bold")
+        ).pack(side="left", padx=(8, 6), pady=6)
         self.mixed_type_warning_var = tk.StringVar(value="")
-        ttk.Label(
-            button_frame, textvariable=self.mixed_type_warning_var,
-            foreground="#e65100", font=("TkDefaultFont", 9, "bold"),
-            wraplength=200, justify="right"
-        ).pack(fill="x", pady=(10, 0), anchor="e")
+        tk.Label(
+            self.mixed_type_warning_frame, textvariable=self.mixed_type_warning_var,
+            bg="#fff3e0", fg="#7a3b00", font=("TkDefaultFont", 9),
+            wraplength=190, justify="left", anchor="w"
+        ).pack(side="left", fill="both", expand=True, pady=6, padx=(0, 8))
 
         # Statistics at bottom
         stats_frame = ttk.Frame(main_frame)
@@ -443,10 +460,10 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         group_types = {self._determine_transaction_type(e['transaction'])
                        for e in self.current_group_transactions}
         if len(group_types) > 1:
-            self.mixed_type_warning_var.set(
-                "⚠ This group mixes Income and Expense transactions")
+            self.mixed_type_warning_var.set("This group mixes Income and Expense transactions")
+            self.mixed_type_warning_frame.pack(fill="x", pady=(10, 0))
         else:
-            self.mixed_type_warning_var.set("")
+            self.mixed_type_warning_frame.pack_forget()
 
         # Highlight representative
         self.transaction_tree.tag_configure("representative", background="#e8f5e9")

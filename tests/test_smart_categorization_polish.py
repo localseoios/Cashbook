@@ -76,6 +76,7 @@ class TestDynamicTreeHeight:
         frame.applied_count = 0
         frame.skipped_count = 0
         frame.mixed_type_warning_var = mock.Mock()
+        frame.mixed_type_warning_frame = mock.Mock()
         return frame
 
     def test_small_group_gets_minimum_height_not_fifteen(self):
@@ -116,6 +117,7 @@ class TestProgressBarTracksGroupIndex:
         frame.applied_count = 0
         frame.skipped_count = 0
         frame.mixed_type_warning_var = mock.Mock()
+        frame.mixed_type_warning_frame = mock.Mock()
 
         SmartCategorizationFrame.load_current_group(frame)
 
