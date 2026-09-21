@@ -7,7 +7,8 @@ Full UI/UX audit across the Create New Company dialog, Duplicate Transactions re
 ### Dialogs & modal windows
 - **Modal dialogs could render larger than the screen** - `create_modal_dialog()` now clamps requested width/height to 90% of the usable screen and floors x/y at 0, so a tall dialog on a small display no longer gets placed with its button row off-screen (#499).
 - **Create New Company dialog** - removed an oversized empty gap between the form and its buttons, added a visible required-field indicator on Company Name, switched popup-only validation to inline feedback with a red entry border, and fixed a currency-fallback string that showed `$` instead of `NZ$` for NZD (#498, #500-502).
-- **Modal dialogs could open with blank-looking buttons** - `create_modal_dialog()` was granting the window's input grab before the caller had built any content; on macOS this could leave later-built widgets (a button row, always built last) painted with a background but no visible label. The grab is now deferred until the dialog's content actually exists. This specific symptom was still reported afterward for the Create New Company dialog; a temporary diagnostic log was added since two other hypotheses (font fallback, button color resolution) were ruled out with direct evidence - not yet resolved, pending reproduction with the diagnostic build.
+- **Modal dialogs could open with blank-looking buttons** - `create_modal_dialog()` was granting the window's input grab before the caller had built any content; on macOS this could leave later-built widgets (a button row, always built last) painted with a background but no visible label. The grab is now deferred until the dialog's content actually exists.
+- **Create New Company dialog buttons still showed no visible text after the grab-timing fix above** - the real cause was unrelated: an earlier fix (#498) had shrunk this dialog's fixed height from 850 to 700px to remove an oversized gap, but 700px was a hand estimate that fell short of the form's real required height on some systems (font metrics, DPI scaling, theme padding all vary), silently clipping the button row below the visible window with its centered label text landing in the clipped-off part. Added a reusable `ensure_dialog_fits_content()` helper that measures a dialog's actual required height after its content is built and grows the window (clamped to 90% of screen height) if the fixed estimate fell short; wired into this dialog.
 - **"Create Rule from Reference"** (Company Dashboard's transaction context menu) opened its dialog in a screen corner instead of centered - it had never been migrated to the shared `create_modal_dialog()` utility; now it is.
 
 ### Company Dashboard
@@ -41,8 +42,17 @@ Full UI/UX audit across the Create New Company dialog, Duplicate Transactions re
 - Migrated `GSTReturnReport` off a second, parallel report framework (`model/report_framework.py`, used only by this one report) onto the same `BaseReport` every other report already extends, then deleted the now-unused file (#530).
 - Five files hand-rolling the identical `__new__`-based singleton pattern now share one `Singleton` mixin (#532).
 
+### Company Dashboard toolbar - Dashboard button removed
+- The "Dashboard" button (Data Management toolbar group) opened a separate per-account financial dashboard screen that duplicated information already available elsewhere; removed the button, its Ctrl+1 shortcut, the screen it opened, and every related code path. Toolbar groups now size themselves in proportion to how many buttons they actually hold, so the Data Management group (now 2 buttons instead of 3) no longer claims the same width as busier groups and leaves dead space.
+
+### EXE build pipeline - critical fixes
+- **Real admin credentials were being shipped to every customer install** - the build scripts copied the developer machine's live `users.db` (containing real password hashes) into the distributed EXE; removed from all three build scripts. The app already creates a fresh `users.db` automatically on first run, so nothing is lost - customers just no longer receive the build machine's actual account data.
+- **Stale report-cache files could ship to customers** - the PyInstaller spec was bundling the entire `reports/` folder, a machine-local, auto-generated report cache; whatever happened to be cached on the build machine at build time would ship to every customer. Removed from the bundle; the folder is recreated automatically as needed.
+- **Missing module bundling gaps found and fixed** - the security/permissions package (`security/`) was not bundled into the EXE at all despite being used throughout the app's permission checks; added. Several report-framework modules and 17 confirmed-dead, already-deleted module references were also corrected in the bundle list, and a genuinely used but previously unlisted dependency (`psutil`, powering the admin dashboard's health indicator) was added to `requirements.txt`.
+- Version numbers were out of sync between `version_info.py` and `setup_files/file_version_info.txt` (the file Windows itself reads for the EXE's right-click "Properties" version); both now correctly show 4.1.5.
+
 ### Testing
-40+ new regression tests added across this batch of fixes, each verified to fail against its pre-fix code before being committed. Full suite: 498 passing.
+40+ new regression tests added across this batch of fixes, each verified to fail against its pre-fix code before being committed. Full suite: 507 passing.
 
 ---
 
