@@ -78,8 +78,9 @@ REM Copy resource files
 copy "%PROJECT_ROOT%\resources\*.*" "dist\resources\" /Y
 copy "%PROJECT_ROOT%\resources\icons\*.*" "dist\resources\icons\" /Y
 
-REM Copy database files (if they exist)
-if exist "%PROJECT_ROOT%\users.db" copy "%PROJECT_ROOT%\users.db" "dist\" /Y
+REM Copy database files (if they exist). Never copy users.db - it
+REM contains real password hashes from whatever machine runs this
+REM build script; the app creates it automatically on first run.
 if exist "%PROJECT_ROOT%\settings.db" copy "%PROJECT_ROOT%\settings.db" "dist\" /Y
 
 REM Create a README file for the distribution
