@@ -1,5 +1,61 @@
 # Cashbook Application Update Log
 
+## September 21, 2026 - Version 4.1.5 - UX Review Batch, Post-Merge Fixes & GST Batch Editing
+
+Full UI/UX audit across the Create New Company dialog, Duplicate Transactions review, Smart Categorization, Company Dashboard, Category Management, Split Transaction dialog, and a repo-wide complexity audit. All 36 findings filed as GitHub issues (#498-533) and fixed on branch `fix/ux-review-batch` (PR #534), followed by two more rounds of fixes for regressions and UX gaps found during manual verification (PRs #535, #536).
+
+### Dialogs & modal windows
+- **Modal dialogs could render larger than the screen** - `create_modal_dialog()` now clamps requested width/height to 90% of the usable screen and floors x/y at 0, so a tall dialog on a small display no longer gets placed with its button row off-screen (#499).
+- **Create New Company dialog** - removed an oversized empty gap between the form and its buttons, added a visible required-field indicator on Company Name, switched popup-only validation to inline feedback with a red entry border, and fixed a currency-fallback string that showed `$` instead of `NZ$` for NZD (#498, #500-502).
+- **Modal dialogs could open with blank-looking buttons** - `create_modal_dialog()` was granting the window's input grab before the caller had built any content; on macOS this could leave later-built widgets (a button row, always built last) painted with a background but no visible label. The grab is now deferred until the dialog's content actually exists.
+- **Create New Company dialog buttons still showed no visible text after the grab-timing fix above** - the real cause was unrelated: an earlier fix (#498) had shrunk this dialog's fixed height from 850 to 700px to remove an oversized gap, but 700px was a hand estimate that fell short of the form's real required height on some systems (font metrics, DPI scaling, theme padding all vary), silently clipping the button row below the visible window with its centered label text landing in the clipped-off part. Added a reusable `ensure_dialog_fits_content()` helper that measures a dialog's actual required height after its content is built and grows the window (clamped to 90% of screen height) if the fixed estimate fell short; wired into this dialog.
+- **"Create Rule from Reference"** (Company Dashboard's transaction context menu) opened its dialog in a screen corner instead of centered - it had never been migrated to the shared `create_modal_dialog()` utility; now it is.
+
+### Company Dashboard
+- Toolbar responsive layout was dead code (`determine_layout_mode()` always returned `"normal"`); now has real width thresholds (#520).
+- Fixed inline Type-edit leaving Income/Expense/Balance stale on screen, descending Income/Expense sort putting zero-value rows at the top instead of the bottom, ID/Type/GST columns not being sortable at all, and a text-only sort indicator replaced with a compact arrow glyph (#514-518).
+- Summary cards and balance coloring now use theme-aware bootstyles instead of hardcoded hex colors (#519); toolbar icon spacing evened out and Search/Filter buttons given visible captions instead of icon-only (#521, #522).
+- **First-load and post-Smart-Categorization column gap** - the transaction table's stretch columns were sized before the window had its real final width, leaving dead space after the Balance column on first open, and reappearing every time Smart Categorization closed (both its "Close" button and "finish all groups" paths skipped or mistimed the same recompute). Fixed by deferring a `reconfigure_tree_columns()` recompute via `after_idle()` at each of these points; also completed that method, which was silently missing the GST column.
+- Two dead duplicate `return_to_company`/`reset_filters` method bodies removed (Python only ever ran the last definition in each case, so the earlier ones were unreachable) (#531).
+
+### Duplicate Transactions review
+- Added Excel-style grid styling, fixed header/column anchor misalignment, and made clicking anywhere in a row toggle its checkbox instead of requiring the checkbox cell specifically (#503-505).
+
+### Smart Categorization
+- Fixed a caught-but-unlogged exception in `apply_and_next`/`apply_all_remaining` that could strand keyboard focus with no visible error (#506).
+- Debounced the category autocomplete so rapid typing cancels the previous pending lookup instead of stacking overlapping ones (#507).
+- Added a "type to search categories" placeholder hint and a search icon beside the field - the placeholder initially only covered a left-anchored strip of the entry, exposing part of its border and looking broken; now covers the full field with the icon added as its permanent visual affordance (#508).
+- Grid-styled the transaction list and sized it dynamically to the actual group size (min 3, max 15 rows) instead of a fixed 15 that left large dead space for small groups (#509, #510).
+- Removed dead `width=` config on action buttons, added a divider and outline style so "Apply All Remaining" doesn't carry the same visual weight as the routine actions above it, and added a real progress bar next to the "Group X of Y" text (#511-513).
+- **New**: a non-blocking warning card (bordered, colored accent bar + icon, matching the app's existing toast-notification visual language) now shows when a group mixes Income and Expense transactions - similarity grouping is purely description-based, so this can legitimately happen and silently miscategorize whichever type doesn't match. Skip Group remains the way around it.
+
+### Split Transaction dialog
+- Fixed the net income/expense calculation for splits mixing Income and Expense lines, and debounced modal-grab cycling that could strand keyboard focus and make the category field appear to "lock" (#524, #525).
+- Fixed the inline category filter dropping a typed selection because it didn't pass its StringVar explicitly, removed a dead `"Uncategorized"` fallback that could never execute, made "Use Remaining" give feedback instead of silently doing nothing once fully allocated, and applied the shared grid-styling utility plus visual grouping to the Quick Add Line form (#526-529, #533).
+
+### Category Management
+- The "Category Type" dropdown showed 7 raw database values with no indication of which of the 3 displayed columns (Income/Expense/Balance Sheet) each maps to; grouped the display labels without touching the underlying stored values other reports depend on (#523).
+- **New: Batch GST % editing** - select any number of categories across all three columns and set one GST value for all of them in a single step, instead of editing one category at a time. Reuses the existing validated, audit-trailed `update_gst_percentage()` per category, with a dialog styled to match the rest of this screen instead of a generic system prompt.
+- Category rows had no way to be deselected once selected (a plain click always reset selection to just that row); clicking an already-selected row now removes it from selection.
+
+### Consolidation (repo-wide complexity audit)
+- Migrated `GSTReturnReport` off a second, parallel report framework (`model/report_framework.py`, used only by this one report) onto the same `BaseReport` every other report already extends, then deleted the now-unused file (#530).
+- Five files hand-rolling the identical `__new__`-based singleton pattern now share one `Singleton` mixin (#532).
+
+### Company Dashboard toolbar - Dashboard button removed
+- The "Dashboard" button (Data Management toolbar group) opened a separate per-account financial dashboard screen that duplicated information already available elsewhere; removed the button, its Ctrl+1 shortcut, the screen it opened, and every related code path. Toolbar groups now size themselves in proportion to how many buttons they actually hold, so the Data Management group (now 2 buttons instead of 3) no longer claims the same width as busier groups and leaves dead space.
+
+### EXE build pipeline - critical fixes
+- **Real admin credentials were being shipped to every customer install** - the build scripts copied the developer machine's live `users.db` (containing real password hashes) into the distributed EXE; removed from all three build scripts. The app already creates a fresh `users.db` automatically on first run, so nothing is lost - customers just no longer receive the build machine's actual account data.
+- **Stale report-cache files could ship to customers** - the PyInstaller spec was bundling the entire `reports/` folder, a machine-local, auto-generated report cache; whatever happened to be cached on the build machine at build time would ship to every customer. Removed from the bundle; the folder is recreated automatically as needed.
+- **Missing module bundling gaps found and fixed** - the security/permissions package (`security/`) was not bundled into the EXE at all despite being used throughout the app's permission checks; added. Several report-framework modules and 17 confirmed-dead, already-deleted module references were also corrected in the bundle list, and a genuinely used but previously unlisted dependency (`psutil`, powering the admin dashboard's health indicator) was added to `requirements.txt`.
+- Version numbers were out of sync between `version_info.py` and `setup_files/file_version_info.txt` (the file Windows itself reads for the EXE's right-click "Properties" version); both now correctly show 4.1.5.
+
+### Testing
+40+ new regression tests added across this batch of fixes, each verified to fail against its pre-fix code before being committed. Full suite: 507 passing.
+
+---
+
 ## September 20, 2026 - Version 4.1.4 - Report Accuracy Fixes, Data-Integrity Corrections & Major Dead-Code Cleanup
 
 A large follow-up pass covering everything from real correctness bugs in reports, transactions, and invoicing to a full dead-code audit of the model/view/utils layers. Filed as GitHub issues #396-#494 and fixed on branch `fix/github-issues-critical-batch`, one commit per issue.

@@ -72,8 +72,10 @@ def create_manual_distribution():
                 shutil.copytree(src_path, dst_path)
                 print(f"Copied resource directory: {item}")
     
-    # Copy essential database files
-    db_files = ["users.db", "settings.db"]
+    # Copy essential database files. Never ship users.db - it contains
+    # real password hashes from whatever machine builds this
+    # distribution. The app creates it automatically on first run.
+    db_files = ["settings.db"]
     for db_file in db_files:
         if os.path.exists(db_file):
             shutil.copy2(db_file, os.path.join(dist_dir, db_file))

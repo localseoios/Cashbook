@@ -61,7 +61,12 @@ for db_file in ['settings.db', 'qif_patterns.db']:
         datas_list.append(item)
 
 # Add application modules (required for dynamic imports)
-for module_dir in ['model', 'view', 'view/admin', 'view/components', 'controller', 'utils', 'analytics', 'reports']:
+# NOTE: 'reports' (project-root) is intentionally NOT bundled here - it's
+# a runtime-created report-cache output directory (gitignored, populated
+# per-machine as reports are generated), not source code. Bundling it
+# would ship whatever cache files happen to exist on the build machine
+# to every customer install.
+for module_dir in ['model', 'view', 'view/admin', 'view/components', 'security', 'utils', 'analytics']:
     item = add_data_dir(module_dir, module_dir)
     if item:
         datas_list.append(item)
@@ -163,7 +168,6 @@ a = Analysis(
         'model.bank_statement_transaction',
         'model.bill',
         'model.bill_reminder',
-        'model.budget_management',
         'model.chart_of_accounts',
         'model.client',
         'model.currency',
@@ -198,25 +202,18 @@ a = Analysis(
         'view.admin.dialogs',
         'view.client_frame',
         'view.reports_main_frame',
-        'view.account_dashboard_frame',
         'view.account_management_frame',
-        'view.application_settings_frame',
         'view.bank_reconciliation_frame',
         'view.bill_entry_frame',
         'view.bill_payment_frame',
         'view.bills_dashboard_frame',
-        'view.budget_management_frame',
         'view.category_management_frame',
         'view.chart_of_accounts_frame',
         'view.charts_frame',
         'view.client_management_frame',
-        'view.components.advanced_search_dialog',
         'view.components.chart_visualization',
         'view.components.date_picker',
-        'view.components.global_search_widget',
         'view.components.invoice_item_entry',
-        'view.components.search_results_manager',
-        'view.components.validation_widgets',
         'view.currency_management_frame',
         'view.dashboard_base',
         'view.email_history_frame',
@@ -230,18 +227,12 @@ a = Analysis(
         'view.invoice_template_frame',
         'view.journal_entry_frame',
         'view.journal_entry_list_frame',
-        'view.multi_currency_transaction_frame',
         'view.reminder_settings_frame',
-        'view.rules_frame',
         'view.share_frame',
         'view.simple_split_dialog',
         'view.split_transaction_frame',
-        'view.trial_balance_frame',
-        'view.ui_components',
-        'view.visualization',
         'view.company_category_management_frame',
         'view.improved_transaction_dialog',
-        'view.simple_rules_frame',
         'view.simple_split_management_frame',
         'view.categorization_suggestion_dialog',
         'view.processing_dialog',
@@ -249,7 +240,6 @@ a = Analysis(
         'view.smart_categorization_frame',
         'utils.database_migration',
         'utils.bank_statement_importer',
-        'utils.import_handlers',
 
         'utils.font_manager',
         'utils.font_helper',
@@ -259,11 +249,9 @@ a = Analysis(
         'utils.cloud_storage',
         'utils.company_export_import',
         'utils.duplicate_detector',
-        'utils.email_distribution',
         'utils.email_service',
 
         'utils.error_handling',
-        'utils.global_search',
         'utils.help_system',
         'utils.help_content',
         'utils.help_dialogs',
@@ -273,7 +261,6 @@ a = Analysis(
         'utils.pdf_generator',
         'utils.responsive_utils',
         'utils.transaction_matcher',
-        'utils.validation_framework',
         'utils.visualization',
         'utils.admin_icons',
         'utils.intelligent_qif_parser',
@@ -292,6 +279,25 @@ a = Analysis(
         'utils.background_worker',
         'model.smart_categorization_manager',
         'view.components.notification_system',
+        # Security / RBAC - permission checks throughout model/ route
+        # through require_permission(), which does a deferred, in-function
+        # import of RBACManager; listed explicitly rather than relying on
+        # PyInstaller's static analysis to always catch it.
+        'security.security_context',
+        'security.rbac_manager',
+        'security.security_audit',
+        # Report framework (model/reports/) - GSTReturnReport and every
+        # standard report extend BaseReport from here.
+        'model.reports.base_report',
+        'model.reports.db_manager',
+        'model.reports.cache_manager',
+        'model.reports.formatters',
+        'model.reports.audit_trail_report',
+        'model.reports.cash_flow_report',
+        'model.reports.chart_of_accounts_report',
+        'model.reports.detailed_transaction_report',
+        'model.reports.profit_loss_report',
+        'model.reports.trial_balance_report',
     ],
     hookspath=[],
     hooksconfig={},

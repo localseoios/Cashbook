@@ -175,41 +175,26 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 0,
                 5))
 
+        # Search icon beside the field, matching the app's one existing
+        # convention for "this is an interactive search field" (e.g.
+        # client_management_frame.py's search box) - there is no
+        # border/bootstyle precedent anywhere in this codebase for
+        # signaling that on the field itself.
+        category_entry_frame = ttk.Frame(right_scrolled)
+        category_entry_frame.pack(fill="x", pady=(0, 20))
+
+        ttk.Label(category_entry_frame, text="🔍", font=("TkDefaultFont", 11)
+                  ).pack(side="left", padx=(0, 5))
+
         self.category_var = tk.StringVar()
         self.category_combo = ttk.Entry(
-            right_scrolled,
+            category_entry_frame,
             textvariable=self.category_var,
             width=28
         )
-        self.category_combo.pack(fill="x", pady=(0, 20))
+        self.category_combo.pack(side="left", fill="x", expand=True)
 
-        # Placeholder hint overlay - this is a plain ttk.Entry (unlike
-        # company_frame.py's inline editor, which uses a real Combobox
-        # with a native dropdown arrow), so nothing on the field itself
-        # signals it drives a fuzzy-search popup. Shown as a separate
-        # overlaid label (not put into category_var itself, which would
-        # corrupt the real "is a category selected" checks elsewhere)
-        # whenever the field is empty, hidden the instant it isn't.
-        self._category_placeholder = ttk.Label(
-            self.category_combo, text="Type to search categories...",
-            font=("TkDefaultFont", 10), foreground="#999999", background="white"
-        )
-        self._category_placeholder.place(x=4, y=0, relheight=1.0)
-        # The label sits on top of the entry - forward clicks through to
-        # it so clicking the placeholder text still focuses the field.
-        self._category_placeholder.bind("<Button-1>", lambda e: self.category_combo.focus_set())
-
-        def _sync_category_placeholder(*_args):
-            if self.category_var.get():
-                self._category_placeholder.place_forget()
-            else:
-                self._category_placeholder.place(x=4, y=0, relheight=1.0)
-
-        # Content-driven only (not tied to focus) - load_current_group()
-        # auto-focuses this field on every new group via _restore_focus(),
-        # so a focus-hides-placeholder rule would mean it almost never
-        # shows at all.
-        self.category_var.trace_add("write", _sync_category_placeholder)
+        self._setup_category_placeholder()
 
         # Bind events for category search and filtering
         self.category_combo.bind("<KeyRelease>", self._on_category_keypress)
@@ -266,6 +251,31 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             style="info.Outline.TButton",
         ).pack(fill="x", pady=5)
 
+        # Mixed income/expense warning - a bordered accent card (left
+        # color bar + icon + message), matching the visual language
+        # view/components/notification_system.py's ToastNotification
+        # already establishes for warnings elsewhere in this app, instead
+        # of a bare label with no visual weight. Shown/hidden per-group in
+        # load_current_group() via pack/pack_forget (not just clearing
+        # the text), since an empty label inside a bordered box would
+        # still show as an empty box.
+        self.mixed_type_warning_frame = tk.Frame(
+            button_frame, bg="#fff3e0", highlightbackground="#e65100",
+            highlightthickness=1, bd=0
+        )
+        tk.Frame(self.mixed_type_warning_frame, bg="#e65100", width=4
+                 ).pack(side="left", fill="y")
+        tk.Label(
+            self.mixed_type_warning_frame, text="⚠", bg="#fff3e0",
+            fg="#e65100", font=("TkDefaultFont", 16, "bold")
+        ).pack(side="left", padx=(8, 6), pady=6)
+        self.mixed_type_warning_var = tk.StringVar(value="")
+        tk.Label(
+            self.mixed_type_warning_frame, textvariable=self.mixed_type_warning_var,
+            bg="#fff3e0", fg="#7a3b00", font=("TkDefaultFont", 9),
+            wraplength=190, justify="left", anchor="w"
+        ).pack(side="left", fill="both", expand=True, pady=6, padx=(0, 8))
+
         # Statistics at bottom
         stats_frame = ttk.Frame(main_frame)
         stats_frame.pack(fill="x", pady=(20, 0))
@@ -296,6 +306,45 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self._cached_categories_selectable = []
             self._cached_categories_grouped = {}
             self.category_map = {}
+
+    def _setup_category_placeholder(self):
+        """Build the "Type to search categories..." hint overlay.
+
+        This is a plain ttk.Entry (unlike company_frame.py's inline
+        editor, which uses a real Combobox with a native dropdown arrow),
+        so nothing on the field itself signals it drives a fuzzy-search
+        popup. Shown as a separate overlaid label (not put into
+        category_var itself, which would corrupt the real "is a category
+        selected" checks elsewhere) whenever the field is empty, hidden
+        the instant it isn't.
+        """
+        self._category_placeholder = ttk.Label(
+            self.category_combo, text="Type to search categories...",
+            font=("TkDefaultFont", 10), foreground="#999999", background="white",
+            padding=(6, 0)
+        )
+        # Cover the entry's full area (not just a left-anchored strip) so
+        # none of the entry's own border/focus-ring peeks out from behind
+        # the placeholder on one side but not the other - a partial
+        # overlay is what made this look visually broken instead of like
+        # native placeholder text. Internal left padding is handled by the
+        # label's own `padding`, not a guessed x-offset into the entry.
+        self._category_placeholder.place(x=0, y=0, relwidth=1.0, relheight=1.0)
+        # The label sits on top of the entry - forward clicks through to
+        # it so clicking the placeholder text still focuses the field.
+        self._category_placeholder.bind("<Button-1>", lambda e: self.category_combo.focus_set())
+
+        def _sync_category_placeholder(*_args):
+            if self.category_var.get():
+                self._category_placeholder.place_forget()
+            else:
+                self._category_placeholder.place(x=0, y=0, relwidth=1.0, relheight=1.0)
+
+        # Content-driven only (not tied to focus) - load_current_group()
+        # auto-focuses this field on every new group via _restore_focus(),
+        # so a focus-hides-placeholder rule would mean it almost never
+        # shows at all.
+        self.category_var.trace_add("write", _sync_category_placeholder)
 
     def load_current_group(self):
         """Load the current similarity group"""
@@ -400,6 +449,21 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
                 'transaction': t,
                 'is_representative': False
             })
+
+        # Warn if this group mixes Income and Expense transactions -
+        # grouping is purely description-based (see similarity_engine.py),
+        # so two transactions can end up grouped together despite being
+        # opposite types (e.g. a charge and its refund sharing
+        # near-identical description text). Applying one category to the
+        # whole group in that case miscategorizes whichever type doesn't
+        # match - non-blocking, Skip Group is the existing way around it.
+        group_types = {self._determine_transaction_type(e['transaction'])
+                       for e in self.current_group_transactions}
+        if len(group_types) > 1:
+            self.mixed_type_warning_var.set("This group mixes Income and Expense transactions")
+            self.mixed_type_warning_frame.pack(fill="x", pady=(10, 0))
+        else:
+            self.mixed_type_warning_frame.pack_forget()
 
         # Highlight representative
         self.transaction_tree.tag_configure("representative", background="#e8f5e9")
@@ -752,10 +816,16 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             "Transactions have been updated."
         )
 
-        # Refresh parent view and close
-        if self.refresh_callback:
-            self.refresh_callback()
+        # Show the company screen first, THEN refresh it. Calling
+        # refresh_callback (which reconfigures the transaction tree's
+        # column widths) while this frame is still the current, visible
+        # screen runs that reconfigure before the company screen has
+        # become the real, current geometry - reproducing the same
+        # first-load column-stretch gap (see company_frame.py's
+        # _create_transaction_tree) every time all groups finish.
         self.close_frame()
+        if self.refresh_callback:
+            self.after_idle(self.refresh_callback)
 
     def close_frame(self):
         """Close the frame and return to company view"""

@@ -8,7 +8,7 @@ from datetime import datetime
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 from utils.db_utils import get_db_connection
-from utils.dialog_utils import create_modal_dialog
+from utils.dialog_utils import create_modal_dialog, ensure_dialog_fits_content
 from model.application_settings import SettingsManager
 from view.processing_dialog import ProcessingDialog
 
@@ -167,6 +167,10 @@ class CompanyWizardDialog:
         self.dialog = create_modal_dialog(self.parent, "Create New Company", 650, 700, resizable=True)
         self.dialog.minsize(600, 650)
         self.create_form()
+        # This form's fields can need more height than the 700px estimate
+        # above on some systems, which used to clip the button row below
+        # the window's bottom edge - see ensure_dialog_fits_content().
+        ensure_dialog_fits_content(self.dialog)
         self.dialog.wait_window()
 
     def create_form(self):
