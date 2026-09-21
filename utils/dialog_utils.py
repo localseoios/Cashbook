@@ -29,7 +29,6 @@ def create_modal_dialog(parent, title, width, height, *, resizable=False):
     dialog = tk.Toplevel(parent)
     dialog.title(title)
     dialog.transient(parent)
-    dialog.grab_set()
 
     if isinstance(resizable, tuple):
         dialog.resizable(*resizable)
@@ -59,5 +58,17 @@ def create_modal_dialog(parent, title, width, height, *, resizable=False):
 
     dialog.protocol("WM_DELETE_WINDOW", _close)
     dialog.bind("<Escape>", lambda e: _close())
+
+    # Defer the input grab until after the caller finishes building the
+    # dialog's content (labels, entries, buttons, ...), which runs
+    # synchronously right after this function returns. Grabbing
+    # immediately on an empty window is a known macOS/Tk timing issue:
+    # widgets added afterward - notably a button row, always built last -
+    # can end up with their background painted but no initial text-paint
+    # pass scheduled, appearing as a blank colored rectangle until the
+    # user interacts with the window. By the time this fires, the caller's
+    # widget-creation code has already run, so the grab no longer races
+    # against the dialog's own content.
+    dialog.after_idle(dialog.grab_set)
 
     return dialog
