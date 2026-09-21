@@ -72,6 +72,8 @@ class CategoryManagementFrame(ResponsiveFrame):
             bootstyle=WARNING, width=10).pack(side="left", padx=3)
         ttk.Button(button_container, text="Delete", command=self.delete_category,
             bootstyle="danger-outline", width=10).pack(side="left", padx=3)
+        ttk.Button(button_container, text="Batch GST %", command=self.batch_set_gst,
+            bootstyle="info-outline", width=12).pack(side="left", padx=3)
 
         # Close button (far right, red)
         ttk.Button(button_container, text="Close", command=self.close_callback,
@@ -314,6 +316,78 @@ class CategoryManagementFrame(ResponsiveFrame):
             logger.exception("Failed to delete category")
 
             messagebox.showerror("Error", "Could not delete item. Please try again.")
+
+    def _get_all_selected_category_ids(self):
+        """Aggregate selected category IDs across all three columns.
+
+        Each column is a separate Treeview with its own independent
+        selection state (ctrl/shift-click already works within a column
+        via ttk's default "extended" selectmode), so a batch action needs
+        to check all three rather than just whichever one last fired
+        <<TreeviewSelect>>.
+        """
+        category_ids = []
+        for tree in (self.income_tree, self.expense_tree, self.balance_tree):
+            for item_id in tree.selection():
+                values = tree.item(item_id, "values")
+                if values:
+                    category_ids.append(values[0])
+        return category_ids
+
+    def batch_set_gst(self):
+        """Set GST % for every selected category across all three columns.
+
+        Setting GST one category at a time is time-consuming - this
+        applies one value to as many categories as are selected in a
+        single step, reusing update_gst_percentage() (validated range,
+        audit trail) per category rather than a new bulk-SQL path.
+        """
+        category_ids = self._get_all_selected_category_ids()
+        if not category_ids:
+            messagebox.showerror("Error", "Please select one or more categories to update")
+            return
+
+        count = len(category_ids)
+        gst_str = simpledialog.askstring(
+            "Batch Set GST %",
+            f"Enter GST percentage to apply to {count} selected "
+            f"categor{'y' if count == 1 else 'ies'}:",
+            parent=self)
+        if gst_str is None:
+            return
+
+        try:
+            gst_percentage = float(gst_str.strip())
+            if gst_percentage < 0 or gst_percentage > 100:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Error", "GST percentage must be a number between 0 and 100")
+            return
+
+        updated = 0
+        failed = 0
+        for category_id in category_ids:
+            try:
+                self.category_model.update_gst_percentage(category_id, gst_percentage)
+                updated += 1
+            except Exception as e:
+                logger.exception(f"Failed to update GST for category {category_id}")
+                failed += 1
+
+        self.load_categories()
+
+        if failed:
+            messagebox.showwarning(
+                "Partial Update",
+                f"Updated {updated} of {count} categories.\n\n"
+                f"Failed: {failed}. See the log for details.")
+        else:
+            from view.components.notification_system import NotificationManager
+            NotificationManager().show_toast(
+                self.winfo_toplevel(),
+                f"Updated GST to {gst_percentage:.0f}% for {updated} "
+                f"categor{'y' if updated == 1 else 'ies'}",
+                style="success")
 
 
 class CategoryDialog(tk.Toplevel):
