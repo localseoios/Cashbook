@@ -183,33 +183,7 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
         )
         self.category_combo.pack(fill="x", pady=(0, 20))
 
-        # Placeholder hint overlay - this is a plain ttk.Entry (unlike
-        # company_frame.py's inline editor, which uses a real Combobox
-        # with a native dropdown arrow), so nothing on the field itself
-        # signals it drives a fuzzy-search popup. Shown as a separate
-        # overlaid label (not put into category_var itself, which would
-        # corrupt the real "is a category selected" checks elsewhere)
-        # whenever the field is empty, hidden the instant it isn't.
-        self._category_placeholder = ttk.Label(
-            self.category_combo, text="Type to search categories...",
-            font=("TkDefaultFont", 10), foreground="#999999", background="white"
-        )
-        self._category_placeholder.place(x=4, y=0, relheight=1.0)
-        # The label sits on top of the entry - forward clicks through to
-        # it so clicking the placeholder text still focuses the field.
-        self._category_placeholder.bind("<Button-1>", lambda e: self.category_combo.focus_set())
-
-        def _sync_category_placeholder(*_args):
-            if self.category_var.get():
-                self._category_placeholder.place_forget()
-            else:
-                self._category_placeholder.place(x=4, y=0, relheight=1.0)
-
-        # Content-driven only (not tied to focus) - load_current_group()
-        # auto-focuses this field on every new group via _restore_focus(),
-        # so a focus-hides-placeholder rule would mean it almost never
-        # shows at all.
-        self.category_var.trace_add("write", _sync_category_placeholder)
+        self._setup_category_placeholder()
 
         # Bind events for category search and filtering
         self.category_combo.bind("<KeyRelease>", self._on_category_keypress)
@@ -296,6 +270,45 @@ class SmartCategorizationFrame(CategoryAutocompleteMixin, ResponsiveFrame):
             self._cached_categories_selectable = []
             self._cached_categories_grouped = {}
             self.category_map = {}
+
+    def _setup_category_placeholder(self):
+        """Build the "Type to search categories..." hint overlay.
+
+        This is a plain ttk.Entry (unlike company_frame.py's inline
+        editor, which uses a real Combobox with a native dropdown arrow),
+        so nothing on the field itself signals it drives a fuzzy-search
+        popup. Shown as a separate overlaid label (not put into
+        category_var itself, which would corrupt the real "is a category
+        selected" checks elsewhere) whenever the field is empty, hidden
+        the instant it isn't.
+        """
+        self._category_placeholder = ttk.Label(
+            self.category_combo, text="Type to search categories...",
+            font=("TkDefaultFont", 10), foreground="#999999", background="white",
+            padding=(6, 0)
+        )
+        # Cover the entry's full area (not just a left-anchored strip) so
+        # none of the entry's own border/focus-ring peeks out from behind
+        # the placeholder on one side but not the other - a partial
+        # overlay is what made this look visually broken instead of like
+        # native placeholder text. Internal left padding is handled by the
+        # label's own `padding`, not a guessed x-offset into the entry.
+        self._category_placeholder.place(x=0, y=0, relwidth=1.0, relheight=1.0)
+        # The label sits on top of the entry - forward clicks through to
+        # it so clicking the placeholder text still focuses the field.
+        self._category_placeholder.bind("<Button-1>", lambda e: self.category_combo.focus_set())
+
+        def _sync_category_placeholder(*_args):
+            if self.category_var.get():
+                self._category_placeholder.place_forget()
+            else:
+                self._category_placeholder.place(x=0, y=0, relwidth=1.0, relheight=1.0)
+
+        # Content-driven only (not tied to focus) - load_current_group()
+        # auto-focuses this field on every new group via _restore_focus(),
+        # so a focus-hides-placeholder rule would mean it almost never
+        # shows at all.
+        self.category_var.trace_add("write", _sync_category_placeholder)
 
     def load_current_group(self):
         """Load the current similarity group"""

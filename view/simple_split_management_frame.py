@@ -21,7 +21,11 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
     """
 
     def __init__(self, parent, db_path, user_role="admin", close_callback=None):
-        super().__init__(parent)
+        # Matches every other full-screen view's outer margin (e.g.
+        # CompanyFrame's padding=20) - this frame is packed edge-to-edge by
+        # main_app.show_screen() with no padding of its own, so without this
+        # its content sits flush against the window border.
+        super().__init__(parent, padding=20)
         self.db_path = db_path
         self.user_role = user_role
         self.parent = parent

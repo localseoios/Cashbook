@@ -20,6 +20,7 @@ from utils.app_initialization import get_resource_path
 from view.processing_dialog import ProcessingDialog
 from view.mixins.context_menu_mixin import ContextMenuMixin
 from utils.treeview_grid import apply_grid_style
+from utils.dialog_utils import create_modal_dialog
 
 
 class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame):
@@ -1145,6 +1146,17 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         scrollbar_y.pack(side="right", fill="y")
         scrollbar_x.pack(side="bottom", fill="x")
         self.tree.pack(fill="both", expand=True)
+
+        # On the very first screen shown after app launch, the tree is
+        # given its column widths/stretch before this frame has its real,
+        # final width from the window's geometry manager, so ttk computes
+        # the stretch columns' share of space against a too-small width -
+        # leaving dead space after the last column. Re-applying the same
+        # column config once the event loop is idle (i.e. once this
+        # screen's real geometry is settled) forces ttk to recompute
+        # correctly. Reuses reconfigure_tree_columns(), the same fix
+        # already used after an import refresh.
+        self.after_idle(self.reconfigure_tree_columns)
 
         # Summary panel
         self.summary_panel = ttk.Frame(transaction_section, padding=5)
@@ -3483,18 +3495,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
     def show_create_rule_dialog(self, pattern, category, description):
         """Show dialog to create a new rule"""
-        rule_dialog = tk.Toplevel(self)
-        rule_dialog.title("Create Transaction Rule")
-        rule_dialog.geometry("500x500")
-        rule_dialog.transient(self)
-        rule_dialog.grab_set()
+        rule_dialog = create_modal_dialog(self, "Create Transaction Rule", 500, 500)
 
         def _close_rule():
             self.focus_set()
             rule_dialog.destroy()
-
-        rule_dialog.protocol("WM_DELETE_WINDOW", _close_rule)
-        rule_dialog.bind("<Escape>", lambda e: _close_rule())
 
         main_frame = ttk.Frame(rule_dialog, padding=20)
         main_frame.pack(fill="both", expand=True)
@@ -4727,6 +4732,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
             self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
             self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
+            self.tree.column("gst", width=60, anchor="center", stretch=False, minwidth=50)
             self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
             # Ensure headings are properly configured (removed selected column)
@@ -4738,6 +4744,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                               command=lambda: self.sort_column("description"))
             self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
             self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
+            self.tree.heading("gst", text="GST", anchor="center")
             self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
 
         except Exception as e:
