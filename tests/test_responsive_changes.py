@@ -24,7 +24,6 @@ def test_frame_imports():
     frames_to_test = [
         ('view.company_frame', 'CompanyFrame'),
         ('view.category_management_frame', 'CategoryManagementFrame'),
-        ('view.account_dashboard_frame', 'AccountDashboardFrame'),
         ('view.invoice_dashboard_frame', 'InvoiceDashboardFrame'),
         ('view.invoice_template_frame', 'InvoiceTemplateFrame'),
         ('view.invoice_entry_frame', 'InvoiceEntryFrame'),
@@ -84,7 +83,6 @@ def test_syntax_errors():
     files_to_check = [
         'view/company_frame.py',
         'view/category_management_frame.py',
-        'view/account_dashboard_frame.py',
         'view/invoice_dashboard_frame.py',
         'view/invoice_template_frame.py',
         'view/invoice_entry_frame.py',

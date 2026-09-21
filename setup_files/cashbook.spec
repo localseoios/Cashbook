@@ -202,7 +202,6 @@ a = Analysis(
         'view.admin.dialogs',
         'view.client_frame',
         'view.reports_main_frame',
-        'view.account_dashboard_frame',
         'view.account_management_frame',
         'view.bank_reconciliation_frame',
         'view.bill_entry_frame',

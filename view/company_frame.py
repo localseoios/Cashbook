@@ -343,7 +343,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Data Management icons
         self.accounts_icon = self.load_icon("resources/Data Management/icons8-bank-account-48.png", icon_size)
         self.categories_icon = self.load_icon("resources/Data Management/icons8-categories-48.png", icon_size)
-        self.dashboard_icon = self.load_icon("resources/Data Management/icons8-dashboard-48.png", icon_size)
 
         # Operations icons
         self.journal_icon = self.load_icon("resources/Operations/icons8-journal-48.png", icon_size)
@@ -425,7 +424,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             "Delete": "transactions",
             "Accounts": "accounts",
             "Categories": "categories",
-            "Dashboard": "dashboard",
             "Reports": "reports",
             "Charts": "reports",
             "Import Tx": "import_export",
@@ -495,22 +493,33 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         else:
             self.apply_minimal_layout()
 
+    def _toolbar_group_weight(self, group):
+        """Grid stretch weight for a toolbar group, proportional to how
+        many buttons it actually holds. Groups used to all get an equal
+        weight=1 share regardless of content, so a group with few buttons
+        (e.g. Data Management after removing one) was stretched to the
+        same width as a group with many (e.g. Operations), leaving
+        visible dead space in the smaller one instead of that space going
+        to the group that actually needs it.
+        """
+        return max(len(group.winfo_children()), 1)
+
     def apply_normal_layout(self):
         """Apply normal single-row layout"""
         for i, group in enumerate(self.toolbar_groups):
-            self.toolbar_frame.grid_columnconfigure(i, weight=1)
+            self.toolbar_frame.grid_columnconfigure(i, weight=self._toolbar_group_weight(group))
             group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
     def apply_compact_layout(self):
         """Apply compact two-row layout"""
         primary_groups = [self.transaction_group, self.data_group, self.operations_group]
         for i, group in enumerate(primary_groups):
-            self.toolbar_frame.grid_columnconfigure(i, weight=1)
+            self.toolbar_frame.grid_columnconfigure(i, weight=self._toolbar_group_weight(group))
             group.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
         secondary_groups = [self.analysis_group, self.import_export_group]
         for i, group in enumerate(secondary_groups):
-            self.toolbar_frame.grid_columnconfigure(i, weight=1)
+            self.toolbar_frame.grid_columnconfigure(i, weight=self._toolbar_group_weight(group))
             group.grid(row=1, column=i, sticky="ew", padx=(0 if i == 0 else 5, 5), pady=2)
 
     def apply_minimal_layout(self):
@@ -518,12 +527,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         row = 0
         for i in range(0, len(self.toolbar_groups), 2):
             group1 = self.toolbar_groups[i]
-            self.toolbar_frame.grid_columnconfigure(0, weight=1)
+            self.toolbar_frame.grid_columnconfigure(0, weight=self._toolbar_group_weight(group1))
             group1.grid(row=row, column=0, sticky="ew", padx=(0, 5), pady=2)
 
             if i + 1 < len(self.toolbar_groups):
                 group2 = self.toolbar_groups[i + 1]
-                self.toolbar_frame.grid_columnconfigure(1, weight=1)
+                self.toolbar_frame.grid_columnconfigure(1, weight=self._toolbar_group_weight(group2))
                 group2.grid(row=row, column=1, sticky="ew", padx=(5, 0), pady=2)
 
             row += 1
@@ -958,8 +967,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                                    "Manage bank accounts and credit cards (Ctrl+3)")
         self.create_toolbar_button(self.data_group, self.categories_icon, "Categories", self.manage_categories,
                                    "Manage income and expense categories (Ctrl+4)")
-        self.create_toolbar_button(self.data_group, self.dashboard_icon, "Dashboard", self.open_account_dashboard,
-                                   "View account dashboard with balances and statistics (Ctrl+1)")
 
         # Financial Operations
         self.create_toolbar_button(self.operations_group, self.journal_icon, "Journal", self.open_journal_entry,
@@ -995,6 +1002,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.rules_icon = None
         self.create_toolbar_button(self.import_export_group, self.rules_icon, "Rules", self.open_rules_management,
                                    "Manage transaction categorization rules", bootstyle=WARNING)
+
+        # Re-apply the layout now that every group actually has its
+        # buttons - the earlier call in this method ran before any button
+        # existed, so per-group weighting (_toolbar_group_weight) had
+        # nothing to measure yet. Without this, groups only get correctly
+        # weighted if a later resize happens to also cross a layout-mode
+        # threshold (see on_toolbar_resize), which isn't guaranteed.
+        self.apply_responsive_toolbar_layout()
 
     def _create_search_and_filter(self, parent):
         """Create search bar and filter panel (both initially hidden)."""
@@ -4488,42 +4503,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             messagebox.showerror("Error", "Could not open category management. Please try again.")
 
-    def open_account_dashboard(self):
-        """Open the account dashboard"""
-        try:
-            # Get the main application container
-            main_app = self.parent
-
-            # Create account dashboard frame
-            from view.account_dashboard_frame import AccountDashboardFrame
-            dashboard_key = f"account_dashboard_{self.company_name}"
-
-            if dashboard_key in main_app.screens:
-                # Remove existing dashboard frame
-                main_app.remove_screen(dashboard_key)
-
-            # Create new dashboard frame
-            dashboard_frame = AccountDashboardFrame(
-                main_app,
-                self.company_name,
-                self.transaction_manager.db_path,
-                self.return_to_company,
-                self.filter_by_account
-            )
-            main_app.add_screen(dashboard_key, dashboard_frame)
-
-            # Show dashboard frame
-            main_app.show_screen(dashboard_key)
-        except ImportError:
-            messagebox.showerror(
-                "Error",
-                "The account dashboard functionality is not available. Please ensure all required modules are installed."
-            )
-        except Exception as e:
-            logger.exception("Failed to open account dashboard")
-
-            messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
-
     def open_journal_entry(self):
         """Open the journal entry screen"""
         if not self._check_write_permission("journal:read", "view journal"):
@@ -4560,17 +4539,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             logger.exception("Failed to open journal entry scree")
 
             messagebox.showerror("Error", "An unexpected error occurred. Please try again.")
-
-    def filter_by_account(self, _, account_name):
-        """Filter transactions by account and return to company view"""
-        # Return to company view
-        self.return_to_company()
-
-        # Set account filter
-        self.account_filter_var.set(account_name)
-
-        # Apply filter
-        self.filter_transactions()
 
     def reset_filters(self):
         """Reset all filters"""
@@ -4946,7 +4914,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.bind_all("<Escape>", lambda e: self.close_current_dialog())
 
         # Navigation shortcuts
-        self.bind_all("<Control-Key-1>", lambda e: self.open_account_dashboard())
         self.bind_all("<Control-Key-2>", lambda e: self.focus_transactions())
         self.bind_all("<Control-Key-3>", lambda e: self.manage_accounts())
         self.bind_all("<Control-Key-4>", lambda e: self.manage_categories())
