@@ -3,9 +3,11 @@ requested width/height to the usable screen size, so a dialog taller/wider
 than the display could be placed with a negative x/y - pushing content
 (often the button row, since it's pinned to the bottom) off-screen.
 """
+import tkinter as tk
+
 import pytest
 
-from utils.dialog_utils import create_modal_dialog
+from utils.dialog_utils import create_modal_dialog, ensure_dialog_fits_content
 
 
 @pytest.mark.ui
@@ -84,3 +86,57 @@ def test_grab_is_deferred_until_after_caller_builds_content(tk_root):
     finally:
         dialog.grab_release()
         dialog.destroy()
+
+
+@pytest.mark.ui
+class TestEnsureDialogFitsContent:
+    """Regression: a dialog with a hand-estimated fixed height (e.g.
+    CompanyWizardDialog's Create New Company form) could be shorter than
+    its actual content on some systems, silently clipping the bottom of
+    the window - most visibly, a button row losing its label text since
+    it's vertically centered in the clipped-off part. This is what
+    ensure_dialog_fits_content() fixes: measure the real required height
+    after content is built and grow the window if it falls short.
+    """
+
+    def test_grows_the_dialog_when_content_needs_more_height(self, tk_root):
+        dialog = create_modal_dialog(tk_root, "Test", 300, 100)
+        try:
+            # Content far taller than the requested 100px height.
+            for _ in range(20):
+                tk.Label(dialog, text="row", height=1).pack()
+            dialog.update_idletasks()
+
+            ensure_dialog_fits_content(dialog)
+
+            assert dialog.winfo_height() >= dialog.winfo_reqheight()
+            assert dialog.winfo_height() > 100
+        finally:
+            dialog.destroy()
+
+    def test_leaves_dialog_unchanged_when_content_already_fits(self, tk_root):
+        dialog = create_modal_dialog(tk_root, "Test", 300, 400)
+        try:
+            tk.Label(dialog, text="one row").pack()
+            dialog.update_idletasks()
+            height_before = dialog.winfo_height()
+
+            ensure_dialog_fits_content(dialog)
+
+            assert dialog.winfo_height() == height_before
+        finally:
+            dialog.destroy()
+
+    def test_clamps_growth_to_the_screen_height(self, tk_root):
+        dialog = create_modal_dialog(tk_root, "Test", 300, 50)
+        try:
+            screen_height = dialog.winfo_screenheight()
+            # A single widget taller than the whole screen.
+            tk.Frame(dialog, height=screen_height * 2, width=10).pack()
+            dialog.update_idletasks()
+
+            ensure_dialog_fits_content(dialog)
+
+            assert dialog.winfo_height() <= int(screen_height * 0.9)
+        finally:
+            dialog.destroy()

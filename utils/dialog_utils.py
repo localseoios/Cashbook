@@ -72,3 +72,32 @@ def create_modal_dialog(parent, title, width, height, *, resizable=False):
     dialog.after_idle(dialog.grab_set)
 
     return dialog
+
+
+def ensure_dialog_fits_content(dialog):
+    """Grow a dialog if its actual content needs more height than it was
+    given.
+
+    Some dialogs pick a fixed initial height by hand-estimating how tall
+    their content will be. That estimate can fall short on some systems
+    (different font metrics, DPI scaling, theme padding), and without a
+    scrollable container the shortfall silently clips content at the
+    bottom of the window - most visibly, a button row can end up with
+    only its top few pixels visible and no readable label text, since
+    the label is vertically centered in the clipped-off part.
+
+    Call this after the caller has finished building the dialog's
+    content, before ``wait_window()``.
+    """
+    dialog.update_idletasks()
+    required_height = dialog.winfo_reqheight()
+    if required_height > dialog.winfo_height():
+        screen_height = dialog.winfo_screenheight()
+        new_height = min(required_height, int(screen_height * 0.9))
+        dialog.geometry(
+            f"{dialog.winfo_width()}x{new_height}"
+            f"+{dialog.winfo_x()}+{dialog.winfo_y()}")
+        # Settle the new geometry so callers querying winfo_height()
+        # right after this call see the updated value immediately,
+        # instead of whatever was current before the resize.
+        dialog.update_idletasks()
