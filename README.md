@@ -12,12 +12,11 @@
   <a href="#features">Features</a> •
   <a href="#installation">Installation</a> •
   <a href="#quick-start">Quick Start</a> •
-  <a href="#screenshots">Screenshots</a> •
   <a href="#documentation">Documentation</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-3.52.0-blue.svg" alt="Version">
+  <img src="https://img.shields.io/badge/version-4.1.5-blue.svg" alt="Version">
   <img src="https://img.shields.io/badge/python-3.8+-green.svg" alt="Python">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg" alt="Platform">
   <img src="https://img.shields.io/badge/license-Proprietary-red.svg" alt="License">
@@ -27,7 +26,7 @@
 
 ## Overview
 
-**Cashbook** is a comprehensive desktop finance application designed for personal and small-business use. Built with Python and featuring a modern GUI, it provides everything you need to manage your finances efficiently.
+**Cashbook** is an easy Windows desktop accounting application for small businesses, clubs, and sole traders — in the same spirit as long-standing cashbook software like [Cashbook Complete](https://www.acclaimsoftware.com) from Acclaim Software, but simplified and modernized: a cleaner interface, multi-company management, smart bank-import categorization, automatic categorization rules, and built-in GST reporting, all without requiring an accounting background. Built with Python and featuring a modern GUI, it provides everything you need to manage your finances efficiently.
 
 ```
                                  ____          _     _                 _
@@ -198,8 +197,8 @@ The project includes GitHub Actions workflow for automated Windows builds:
 
 ```bash
 # Tag a release to trigger automatic build
-git tag v3.52.0
-git push origin v3.52.0
+git tag v4.1.5
+git push origin v4.1.5
 ```
 
 Or build manually:
@@ -248,10 +247,18 @@ The application automatically detects and adapts to:
 
 This is a private repository. For contributors:
 
-1. Branch from `mac` (main branch)
+1. Branch from `master` (the default branch)
 2. Create a feature branch
 3. Implement changes with tests
 4. Submit a merge request with clear description
+
+---
+
+## Documentation
+
+- **[Cashbook User Guide](Docs/Cashbook_User_Guide.pdf)** — a complete, non-technical walkthrough of every feature, from first login to running reports
+- **`CHANGELOG.md`** — detailed version-by-version change history
+- **`Docs/PROJECT_ARCHITECTURE.md`** — technical architecture reference
 
 ---
 
