@@ -1,5 +1,20 @@
 # Cashbook Application Update Log
 
+## September 26, 2026 - Version 4.1.5 (build 2) - Windows Field Fixes
+
+Follow-up fixes from testing the first 4.1.5 build on a real Windows machine (PR #537), on top of everything below.
+
+### System Settings
+- **Crash**: System Settings > Application had a "Manage Currencies" button wired to a method that didn't exist on the admin screen, confirmed via a live Windows error log. Because that reference is resolved the moment the button is built (not when clicked), it silently aborted the rest of the Application section - Date Format, delete-confirmation, and auto-save checkboxes never appeared, with no visible error to the user. Removed rather than wired up: the screen it would have opened tracks currencies in a way that conflicts with the one the Default Currency dropdown (right next to it, unaffected) already uses, so connecting it as-is would trade a silent crash for real data errors.
+
+### Company Dashboard performance
+- The transaction table's reload paths (opening a company, applying a filter, finishing an import) cleared and rebuilt their internal list a row at a time instead of in one step, with an extra inefficiency in restoring your selection afterward. Fixed across all four reload paths - noticeably snappier on companies with a large transaction history. Sorting, the right-click menu, and inline category editing are unaffected.
+
+### Create Company dialog - still open
+- The Cancel/Create Company buttons were again reported with invisible text, and the dialog itself rendered oversized, on a real Windows build - despite the earlier fix for this in the first 4.1.5 build. Root cause not yet confirmed (leading theory is a Windows display-scaling mismatch that can't be verified without a real scaled Windows display); temporary diagnostic logging was added to pin it down on the next test run rather than shipping another unverified guess.
+
+---
+
 ## September 21, 2026 - Version 4.1.5 - UX Review Batch, Post-Merge Fixes & GST Batch Editing
 
 Full UI/UX audit across the Create New Company dialog, Duplicate Transactions review, Smart Categorization, Company Dashboard, Category Management, Split Transaction dialog, and a repo-wide complexity audit. All 36 findings filed as GitHub issues (#498-533) and fixed on branch `fix/ux-review-batch` (PR #534), followed by two more rounds of fixes for regressions and UX gaps found during manual verification (PRs #535, #536).
