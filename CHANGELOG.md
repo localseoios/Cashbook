@@ -10,8 +10,8 @@ Follow-up fixes from testing the first 4.1.5 build on a real Windows machine (PR
 ### Company Dashboard performance
 - The transaction table's reload paths (opening a company, applying a filter, finishing an import) cleared and rebuilt their internal list a row at a time instead of in one step, with an extra inefficiency in restoring your selection afterward. Fixed across all four reload paths - noticeably snappier on companies with a large transaction history. Sorting, the right-click menu, and inline category editing are unaffected.
 
-### Create Company dialog - still open
-- The Cancel/Create Company buttons were again reported with invisible text, and the dialog itself rendered oversized, on a real Windows build - despite the earlier fix for this in the first 4.1.5 build. Root cause not yet confirmed (leading theory is a Windows display-scaling mismatch that can't be verified without a real scaled Windows display); temporary diagnostic logging was added to pin it down on the next test run rather than shipping another unverified guess.
+### Create Company dialog
+- **Root cause found and fixed**: the Cancel/Create Company buttons were still reported missing (and the dialog oversized) on a real Windows build even after the earlier fix in the first 4.1.5 build. Diagnostic logging confirmed it: on a common 1366x768 screen, this form's fields genuinely need about 796px of height, but the dialog's built-in 90%-of-screen safety cap can only ever grow it to 691px there - so the button row (packed last, in a plain non-scrolling layout) was never given room to appear at all, not just rendered with invisible text. Fixed properly: the buttons are now anchored to the bottom of the dialog first, guaranteeing them space, and the form fields scroll internally above them - working correctly on any screen size instead of depending on how tall the content happens to be.
 
 ---
 

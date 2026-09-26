@@ -7,6 +7,7 @@ from tkinter import messagebox, filedialog
 from datetime import datetime
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
+from ttkbootstrap.scrolled import ScrolledFrame
 from utils.db_utils import get_db_connection
 from utils.dialog_utils import create_modal_dialog, ensure_dialog_fits_content
 from model.application_settings import SettingsManager
@@ -171,45 +172,48 @@ class CompanyWizardDialog:
         # above on some systems, which used to clip the button row below
         # the window's bottom edge - see ensure_dialog_fits_content().
         ensure_dialog_fits_content(self.dialog)
-        # TEMPORARY DIAGNOSTIC (issue: invisible button text + oversized
-        # dialog reported on a real Windows build; not reproducible on the
-        # dev machine). Logs to cashbook_error.log in a frozen build.
-        # Remove once the real cause is confirmed from this output.
-        try:
-            self.dialog.update_idletasks()
-            scaling = self.dialog.tk.call('tk', 'scaling')
-            logger.error(
-                "CREATE_COMPANY_DIAG screen=%sx%s tk_scaling=%s "
-                "dialog_req=%sx%s dialog_actual=%sx%s",
-                self.dialog.winfo_screenwidth(), self.dialog.winfo_screenheight(),
-                scaling,
-                self.dialog.winfo_reqwidth(), self.dialog.winfo_reqheight(),
-                self.dialog.winfo_width(), self.dialog.winfo_height(),
-            )
-            logger.error(
-                "CREATE_COMPANY_DIAG category_combo_req=%sx%s "
-                "currency_combo_req=%sx%s create_btn_req=%sx%s",
-                self.category_combo.winfo_reqwidth(), self.category_combo.winfo_reqheight(),
-                self.currency_combo.winfo_reqwidth(), self.currency_combo.winfo_reqheight(),
-                self.create_btn.winfo_reqwidth(), self.create_btn.winfo_reqheight(),
-            )
-            logger.error(
-                "CREATE_COMPANY_DIAG create_btn actual=%sx%s at (%s,%s) "
-                "mapped=%s cancel_btn actual=%sx%s mapped=%s",
-                self.create_btn.winfo_width(), self.create_btn.winfo_height(),
-                self.create_btn.winfo_x(), self.create_btn.winfo_y(),
-                self.create_btn.winfo_ismapped(),
-                self.cancel_btn.winfo_width(), self.cancel_btn.winfo_height(),
-                self.cancel_btn.winfo_ismapped(),
-            )
-        except Exception as diag_err:
-            logger.error("CREATE_COMPANY_DIAG failed: %s", diag_err)
         self.dialog.wait_window()
 
     def create_form(self):
         """Create company form"""
-        main_frame = ttk.Frame(self.dialog, padding=25)
-        main_frame.pack(fill="both", expand=True)
+        # Button row is packed FIRST, anchored to the bottom of the dialog
+        # itself (not inside the scrollable content below) - this is what
+        # actually fixes the invisible-button bug. Root cause, confirmed via
+        # diagnostic logging on a real 1366x768 Windows machine: this form's
+        # natural content needs ~796px, but create_modal_dialog()'s 90%-of-
+        # screen-height safety clamp caps the window at 691px there - short
+        # no matter how ensure_dialog_fits_content() tries to grow it, since
+        # it's bound by that same clamp. With every field packed top-to-
+        # bottom in one plain frame, pack() ran out of room and never
+        # mapped the last-packed widgets at all (winfo_ismapped() was 0,
+        # not just "text invisible"). Anchoring the buttons to the bottom
+        # first, then giving the fields a scrollable area for whatever
+        # space remains, means the buttons always have guaranteed space on
+        # any screen height, and the fields simply scroll if they don't fit.
+        button_section = ttk.Frame(self.dialog)
+        button_section.pack(side="bottom", fill="x", padx=25, pady=(0, 25))
+
+        button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
+        button_container.pack(fill="x")
+
+        button_frame = ttk.Frame(button_container)
+        button_frame.pack(fill="x")
+
+        spacer = ttk.Frame(button_frame)
+        spacer.pack(side="left", fill="x", expand=True)
+
+        self.cancel_btn = ttk.Button(button_frame, text="Cancel",
+                                command=self.cancel, bootstyle="secondary",
+                                width=15)
+        self.cancel_btn.pack(side="right", padx=(15, 0), pady=5)
+
+        self.create_btn = ttk.Button(button_frame, text="Create Company",
+                                command=self.create_company, bootstyle="success",
+                                width=15)
+        self.create_btn.pack(side="right", pady=5)
+
+        main_frame = ScrolledFrame(self.dialog, autohide=True, padding=25)
+        main_frame.pack(side="top", fill="both", expand=True)
 
         # Title
         title_label = ttk.Label(main_frame, text="Create New Company Database",
@@ -299,32 +303,6 @@ class CompanyWizardDialog:
 
         # Load currencies
         self.load_currencies()
-
-        # Buttons section
-        button_section = ttk.Frame(main_frame)
-        button_section.pack(fill="x", pady=(20, 20))
-
-        # Button container with background
-        button_container = ttk.Frame(button_section, style="AdminCard.TFrame", padding=15)
-        button_container.pack(fill="x")
-
-        # Button frame
-        button_frame = ttk.Frame(button_container)
-        button_frame.pack(fill="x")
-
-        # Add spacer
-        spacer = ttk.Frame(button_frame)
-        spacer.pack(side="left", fill="x", expand=True)
-
-        self.cancel_btn = ttk.Button(button_frame, text="Cancel",
-                                command=self.cancel, bootstyle="secondary",
-                                width=15)
-        self.cancel_btn.pack(side="right", padx=(15, 0), pady=5)
-
-        self.create_btn = ttk.Button(button_frame, text="Create Company",
-                                command=self.create_company, bootstyle="success",
-                                width=15)
-        self.create_btn.pack(side="right", pady=5)
 
         # Focus on company name
         company_entry.focus()

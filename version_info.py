@@ -19,7 +19,7 @@ VERSION_BUILD = "20260926"  # YYYYMMDD format
 # Build Information
 BUILD_DATE = "September 26, 2026"
 BUILD_TIME = "12:00:00 UTC"
-BUILD_NUMBER = "2026.09.26.001"
+BUILD_NUMBER = "2026.09.26.002"
 
 # Application Information
 APP_NAME = "Cashbook"
