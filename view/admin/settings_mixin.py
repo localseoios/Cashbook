@@ -7,7 +7,6 @@ from tkinter import messagebox
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import (
-    INFO,
     SECONDARY,
     SUCCESS,
     WARNING,
@@ -219,9 +218,17 @@ class SettingsMixin:
             state="readonly", width=12)
         self.currency_combo.pack(side="left", padx=(0, 8))
 
-        ttk.Button(currency_frame, text="Manage Currencies",
-                   command=self.open_currency_management,
-                   bootstyle=INFO, width=18).pack(side="left")
+        # A "Manage Currencies" button used to sit here, wired to a
+        # nonexistent AdminFrame.open_currency_management method. That
+        # AttributeError aborted this whole section mid-build (it fires
+        # while the button widget is constructed, not on click), silently
+        # hiding every setting below it (Date Format, delete-confirmation,
+        # auto-save checkboxes). The screen it would have opened
+        # (CurrencyManagementFrame) also writes through a separate Currency
+        # model whose schema conflicts with the one CurrencyManager already
+        # maintains in settings.db, so it isn't safe to wire up as-is.
+        # Removed rather than left dangling; this combo (backed by
+        # CurrencyManager) remains the working way to set the default.
         row += 1
 
         # Load currencies into the combo
