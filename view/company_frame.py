@@ -1664,9 +1664,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 except Exception:
                     pass
 
-            # Clear existing items
-            for item in self.tree.get_children():
-                self.tree.delete(item)
+            # Clear existing items (single bulk call - Treeview.delete() accepts
+            # every item id at once, avoiding one Tcl round-trip per row)
+            children = self.tree.get_children()
+            if children:
+                self.tree.delete(*children)
 
             # Get ALL transactions and populate
             all_transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
@@ -1674,11 +1676,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Load all transactions into tree
             self.populate_tree_with_transactions(all_transactions, 0)
 
-            # Restore selection after refresh
+            # Restore selection after refresh (set computed once, not per row,
+            # so this is O(n) instead of O(n * selected_ids))
             if selected_ids:
+                selected_ids_str = {str(sid) for sid in selected_ids}
                 for item in self.tree.get_children():
                     try:
-                        if str(self.tree.item(item, 'values')[0]) in [str(sid) for sid in selected_ids]:
+                        if str(self.tree.item(item, 'values')[0]) in selected_ids_str:
                             self.tree.selection_add(item)
                     except Exception:
                         pass
@@ -1706,20 +1710,22 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             except Exception:
                 pass
 
-        # Clear existing items
-        for item in self.tree.get_children():
-            self.tree.delete(item)
+        # Clear existing items (single bulk call - see load_transactions_optimized)
+        children = self.tree.get_children()
+        if children:
+            self.tree.delete(*children)
 
         # Get all transactions and populate
         if self.transaction_manager:
             transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
             self.populate_tree_with_transactions(transactions, 0)
 
-        # Restore selection after refresh
+        # Restore selection after refresh (set computed once, not per row)
         if selected_ids:
+            selected_ids_str = {str(sid) for sid in selected_ids}
             for item in self.tree.get_children():
                 try:
-                    if str(self.tree.item(item, 'values')[0]) in [str(sid) for sid in selected_ids]:
+                    if str(self.tree.item(item, 'values')[0]) in selected_ids_str:
                         self.tree.selection_add(item)
                 except Exception:
                     pass
@@ -2154,9 +2160,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
             filtered_transactions.append(transaction)
 
-        # Clear existing items efficiently
-        for item in self.tree.get_children():
-            self.tree.delete(item)
+        # Clear existing items efficiently (single bulk call)
+        children = self.tree.get_children()
+        if children:
+            self.tree.delete(*children)
 
         # Calculate opening balance for date-filtered views
         opening_balance = 0.0
@@ -4660,11 +4667,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if hasattr(self, 'quick_account_var'):
                 self.quick_account_var.set("All Accounts")
 
-            # Clear any existing data first
-            for item in self.tree.get_children():
-                self.tree.delete(item)
-
-            # Force reload transactions from database
+            # Force reload transactions from database - load_transactions()
+            # already clears every existing row itself, so clearing here
+            # first was redundant duplicate work.
             self.load_transactions()
 
             # Update summary information

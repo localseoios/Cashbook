@@ -171,6 +171,39 @@ class CompanyWizardDialog:
         # above on some systems, which used to clip the button row below
         # the window's bottom edge - see ensure_dialog_fits_content().
         ensure_dialog_fits_content(self.dialog)
+        # TEMPORARY DIAGNOSTIC (issue: invisible button text + oversized
+        # dialog reported on a real Windows build; not reproducible on the
+        # dev machine). Logs to cashbook_error.log in a frozen build.
+        # Remove once the real cause is confirmed from this output.
+        try:
+            self.dialog.update_idletasks()
+            scaling = self.dialog.tk.call('tk', 'scaling')
+            logger.error(
+                "CREATE_COMPANY_DIAG screen=%sx%s tk_scaling=%s "
+                "dialog_req=%sx%s dialog_actual=%sx%s",
+                self.dialog.winfo_screenwidth(), self.dialog.winfo_screenheight(),
+                scaling,
+                self.dialog.winfo_reqwidth(), self.dialog.winfo_reqheight(),
+                self.dialog.winfo_width(), self.dialog.winfo_height(),
+            )
+            logger.error(
+                "CREATE_COMPANY_DIAG category_combo_req=%sx%s "
+                "currency_combo_req=%sx%s create_btn_req=%sx%s",
+                self.category_combo.winfo_reqwidth(), self.category_combo.winfo_reqheight(),
+                self.currency_combo.winfo_reqwidth(), self.currency_combo.winfo_reqheight(),
+                self.create_btn.winfo_reqwidth(), self.create_btn.winfo_reqheight(),
+            )
+            logger.error(
+                "CREATE_COMPANY_DIAG create_btn actual=%sx%s at (%s,%s) "
+                "mapped=%s cancel_btn actual=%sx%s mapped=%s",
+                self.create_btn.winfo_width(), self.create_btn.winfo_height(),
+                self.create_btn.winfo_x(), self.create_btn.winfo_y(),
+                self.create_btn.winfo_ismapped(),
+                self.cancel_btn.winfo_width(), self.cancel_btn.winfo_height(),
+                self.cancel_btn.winfo_ismapped(),
+            )
+        except Exception as diag_err:
+            logger.error("CREATE_COMPANY_DIAG failed: %s", diag_err)
         self.dialog.wait_window()
 
     def create_form(self):
@@ -283,15 +316,15 @@ class CompanyWizardDialog:
         spacer = ttk.Frame(button_frame)
         spacer.pack(side="left", fill="x", expand=True)
 
-        cancel_btn = ttk.Button(button_frame, text="Cancel",
+        self.cancel_btn = ttk.Button(button_frame, text="Cancel",
                                 command=self.cancel, bootstyle="secondary",
                                 width=15)
-        cancel_btn.pack(side="right", padx=(15, 0), pady=5)
+        self.cancel_btn.pack(side="right", padx=(15, 0), pady=5)
 
-        create_btn = ttk.Button(button_frame, text="Create Company",
+        self.create_btn = ttk.Button(button_frame, text="Create Company",
                                 command=self.create_company, bootstyle="success",
                                 width=15)
-        create_btn.pack(side="right", pady=5)
+        self.create_btn.pack(side="right", pady=5)
 
         # Focus on company name
         company_entry.focus()
