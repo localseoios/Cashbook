@@ -1703,6 +1703,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Save current selection before refresh
         selected = self.tree.selection()
+        scroll_position = self.tree.yview()[0]
+        focused_item = self.tree.focus()
+        focused_id = (str(self.tree.item(focused_item, 'values')[0])
+                      if focused_item and self.tree.item(focused_item, 'values') else None)
+        sort_name, sort_reverse = self.sort_column_name, self.sort_reverse
         selected_ids = []
         for s in selected:
             try:
@@ -1716,19 +1721,33 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.delete(*children)
 
         # Get all transactions and populate
-        if self.transaction_manager:
+        if self.transaction_manager and any((
+            self.search_var.get(), self.from_date_var.get(), self.to_date_var.get(),
+            self.account_filter_var.get() != 'All Accounts',
+            self.category_filter_var.get() != 'All Categories',
+            self.type_filter_var.get() != 'All Types',
+            self.status_filter_var.get() != 'All',
+        )):
+            self.filter_transactions()
+        elif self.transaction_manager:
             transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
             self.populate_tree_with_transactions(transactions, 0)
 
+        if sort_name and (sort_name != 'date' or sort_reverse):
+            self.sort_column_name = None
+            self.sort_column(sort_name)
+            if sort_reverse:
+                self.sort_column(sort_name)
+
         # Restore selection after refresh (set computed once, not per row)
-        if selected_ids:
-            selected_ids_str = {str(sid) for sid in selected_ids}
-            for item in self.tree.get_children():
-                try:
-                    if str(self.tree.item(item, 'values')[0]) in selected_ids_str:
-                        self.tree.selection_add(item)
-                except Exception:
-                    pass
+        selected_ids_str = {str(sid) for sid in selected_ids}
+        for item in self.tree.get_children():
+            item_id = str(self.tree.item(item, 'values')[0])
+            if item_id in selected_ids_str:
+                self.tree.selection_add(item)
+            if item_id == focused_id:
+                self.tree.focus(item)
+        self.tree.yview_moveto(scroll_position)
 
     def populate_tree_with_transactions(self, transactions, start_index=0,
                                          opening_balance=0.0):
