@@ -208,7 +208,7 @@ class RulesEngine:
                 # Get uncategorized transactions
                 cursor.execute("""
                     SELECT id, type, description FROM transactions
-                    WHERE category_id IS NULL OR category_id = 0
+                    WHERE category_id IS NULL OR category_id IN (0, 1)
                 """)
                 uncategorized = [dict(row) for row in cursor.fetchall()]
 
@@ -218,17 +218,9 @@ class RulesEngine:
                 batch_updates = []
 
                 for txn in uncategorized:
-                    matched_category = None
-                    for rule in rules:
-                        pattern = rule["pattern"]
-                        is_regex = bool(rule["is_regex"])
-                        is_case_sensitive = bool(rule["is_case_sensitive"])
-
-                        desc = txn.get("description", "")
-
-                        if desc and self._test_pattern_match(pattern, desc, is_regex, is_case_sensitive):
-                            matched_category = rule["category_id"]
-                            break
+                    matched_category = self.apply_rules(
+                        txn['type'], txn.get('description', ''), cached_rules=rules
+                    )
 
                     if matched_category:
                         batch_updates.append((matched_category, txn["id"]))
@@ -238,7 +230,7 @@ class RulesEngine:
 
                 if batch_updates:
                     cursor.executemany(
-                        "UPDATE transactions SET category_id = ? WHERE id = ?",
+                        "UPDATE transactions SET category_id = ? WHERE id = ? AND (category_id IS NULL OR category_id IN (0, 1))",
                         batch_updates
                     )
                 conn.commit()
