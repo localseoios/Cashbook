@@ -1,5 +1,27 @@
 # Cashbook Application Update Log
 
+## December 3, 2026 - Version 4.1.6 - Transaction Coding and Split Safeguards
+
+This update addresses feedback from a client testing an older build. The preceding client build is [Cashbook v4.1.5](https://github.com/localseoios/Cashbook/releases/tag/v4.1.5). The changes below were merged in PR #538. A 4.1.6 Windows package is available only after the release workflow is run successfully.
+
+### Transaction coding
+- The GST column shows the calculated currency amount alongside the category rate while coding, including a total for split lines. Applicable categories need a GST percentage set in Categories; categories set to 0% show zero GST.
+- Categorising transactions with matching descriptions updates visible rows without reloading the table. Other transaction refreshes restore filters, sort order, selection, focus, and scroll position.
+- The Category column can be sorted in either direction. Sorting is currently limited to the first 5,000 displayed transactions when a company exceeds that limit.
+
+### Rules and splits
+- The Edit Company dialog now accepts changes to the company name while retaining the same company ID, IRD number, and database file. Company opening, cards, backups and exports use the registered database filename after a rename.
+- Category choices can be typed and filtered in Rules Management and Create Rule from Reference.
+- Apply to Uncategorized no longer targets transactions that were already coded. Batch rules use the same income/expense category compatibility check as individual rules.
+- Existing bank transactions retain their original amount, date, type, and account when split. Split allocations must match the original amount, and a duplicate split is rejected.
+- Changing the category of an already coded transaction is available through Edit Transaction or its inline Category cell. Splitting is available through the transaction's Split Transaction action; existing splits can be edited in split management.
+
+### Verification
+- 71 focused transaction, rules, split, GST, and sorting tests passed. The packaged Windows interface still requires a live visual check before distribution.
+- The Windows tag build now includes an Inno Setup installer and its SHA256 checksum alongside the portable ZIP. The installer uses a writable per-user directory because Cashbook stores its databases beside the executable; portable data is not automatically moved to that directory.
+
+---
+
 ## September 26, 2026 - Version 4.1.5 (build 2) - Windows Field Fixes
 
 Follow-up fixes from testing the first 4.1.5 build on a real Windows machine (PR #537), on top of everything below.

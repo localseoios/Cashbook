@@ -6,6 +6,9 @@ on:
       - 'v*'
   workflow_dispatch:  # Allow manual trigger
 
+permissions:
+  contents: write  # Required to attach release files on a tag build.
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -87,6 +90,20 @@ jobs:
         }
       shell: pwsh
 
+    - name: Build Windows installer
+      env:
+        APP_VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        choco install innosetup --yes --no-progress
+        $compiler = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+        if (-not (Test-Path $compiler)) { throw "Inno Setup compiler not found" }
+        & $compiler setup_files\cashbook_installer.iss
+        if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed" }
+        $setup = "setup_files\Output\Cashbook_Setup.exe"
+        if (-not (Test-Path $setup)) { throw "Installer output not found: $setup" }
+        Copy-Item $setup "Cashbook-Setup-v${env:APP_VERSION}.exe"
+      shell: pwsh
+
     - name: Create Release Package
       env:
         APP_VERSION: ${{ steps.version.outputs.version }}
@@ -138,6 +155,9 @@ jobs:
         $zipName = "Cashbook-Windows-v${env:APP_VERSION}.zip"
         $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
         "$hash  $zipName" | Out-File -FilePath "$zipName.sha256" -Encoding ascii
+        $setupName = "Cashbook-Setup-v${env:APP_VERSION}.exe"
+        $setupHash = (Get-FileHash -Path $setupName -Algorithm SHA256).Hash.ToLower()
+        "$setupHash  $setupName" | Out-File -FilePath "$setupName.sha256" -Encoding ascii
         echo "sha256=$hash" >> $env:GITHUB_OUTPUT
         Get-Content "$zipName.sha256"
       shell: pwsh
@@ -150,6 +170,8 @@ jobs:
         path: |
           Cashbook-Windows-v${{ steps.version.outputs.version }}.zip
           Cashbook-Windows-v${{ steps.version.outputs.version }}.zip.sha256
+          Cashbook-Setup-v${{ steps.version.outputs.version }}.exe
+          Cashbook-Setup-v${{ steps.version.outputs.version }}.exe.sha256
         retention-days: 30
 
     - name: Create GitHub Release
@@ -159,24 +181,28 @@ jobs:
         files: |
           Cashbook-Windows-v${{ steps.version.outputs.version }}.zip
           Cashbook-Windows-v${{ steps.version.outputs.version }}.zip.sha256
+          Cashbook-Setup-v${{ steps.version.outputs.version }}.exe
+          Cashbook-Setup-v${{ steps.version.outputs.version }}.exe.sha256
         name: Cashbook v${{ steps.version.outputs.version }}
         body: |
           ## Cashbook v${{ steps.version.outputs.version }}
 
           ### Installation
-          1. Download and extract the ZIP file
-          2. Run `Launch_Cashbook.bat` or `Cashbook\Cashbook.exe`
-          3. Default login: `admin` / `admin`
+          - Installer: download and run `Cashbook-Setup-v${{ steps.version.outputs.version }}.exe`.
+          - Portable ZIP: extract it, then run `Launch_Cashbook.bat` or `Cashbook\Cashbook.exe`.
+          - Default login: `admin` / `admin`.
+          - Existing portable data is not moved automatically into the installer location. Back up or export it before switching packages.
 
           ### Package Contents
           - `Launch_Cashbook.bat` - Quick launcher
           - `Cashbook/Cashbook.exe` - Main application (directory mode)
           - `Cashbook/*.db` - Database files
           - `Cashbook/CHANGELOG.md` - Full change history
+          - `Cashbook-Setup-v${{ steps.version.outputs.version }}.exe` - Windows installer
 
           ### Verify your download
-          SHA256: `${{ steps.checksum.outputs.sha256 }}`
-          (also published as `Cashbook-Windows-v${{ steps.version.outputs.version }}.zip.sha256` below)
+          ZIP SHA256: `${{ steps.checksum.outputs.sha256 }}`
+          Both packages have a matching `.sha256` file attached below.
 
           See CHANGELOG.md for full technical details.
         draft: false

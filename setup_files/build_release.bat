@@ -1,30 +1,31 @@
 @echo off
-echo ===================================================
-echo Cashbook Release Builder
-echo ===================================================
-echo.
-echo This script will build the Cashbook executable and installer.
-echo.
-echo Prerequisites:
-echo - Python 3.x with required packages installed
-echo - Inno Setup installed
-echo.
-echo Press any key to continue or Ctrl+C to cancel...
-pause > nul
+setlocal
+pushd "%~dp0"
+if errorlevel 1 exit /b 1
 
-echo.
-echo Step 1: Running the build script...
-call build_exe.bat
+python -m PyInstaller --clean --noconfirm cashbook.spec
+if errorlevel 1 goto failed
 
-echo.
-echo Step 2: Creating the installer...
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup_files/cashbook_installer.iss
+if not exist "dist\Cashbook\Cashbook.exe" (
+    echo ERROR: Cashbook.exe was not created.
+    goto failed
+)
 
-echo.
-echo ===================================================
-echo Build process completed!
-echo ===================================================
-echo.
-echo If successful, the installer is located in the Output directory.
-echo.
-pause
+set "ISCC_EXE=C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+if not exist "%ISCC_EXE%" (
+    echo ERROR: Inno Setup 6 was not found at "%ISCC_EXE%".
+    echo Install Inno Setup 6, then run this script again.
+    goto failed
+)
+
+"%ISCC_EXE%" cashbook_installer.iss
+if errorlevel 1 goto failed
+
+echo Windows app: %CD%\dist\Cashbook\Cashbook.exe
+echo Installer: %CD%\Output\Cashbook_Setup.exe
+popd
+exit /b 0
+
+:failed
+popd
+exit /b 1

@@ -61,6 +61,56 @@ class TestRetrieveCompany:
 
 
 class TestUpdateCompany:
+    def test_renamed_company_uses_original_database_file(self, registry, users_db, tmp_path):
+        from model.database import Database
+
+        company_file = tmp_path / "old_name.db"
+        company_file.touch()
+        company_id = registry.register_company("Old Name", str(company_file))
+        registry.update_company(company_id, name="New Name")
+
+        assert Database(users_db).get_company_db_path("New Name") == str(company_file)
+        assert registry.get_company_by_name("New Name")["id"] == company_id
+
+    def test_edit_dialog_renames_company_without_changing_ird_or_file(
+        self, registry, users_db, tmp_path
+    ):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from model.database import Database
+        from utils.db_utils import get_db_connection
+        from view.admin.dialogs import CompanyEditDialog
+
+        company_file = tmp_path / "original.db"
+        with get_db_connection(str(company_file)) as (conn, cursor):
+            cursor.execute("CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT)")
+            cursor.execute("INSERT INTO metadata VALUES ('company_name', 'Old Name')")
+            cursor.execute("INSERT INTO metadata VALUES ('company_trd_no', '123456789')")
+            conn.commit()
+        company_id = registry.register_company("Old Name", str(company_file), trd_no="123456789")
+        dialog = CompanyEditDialog.__new__(CompanyEditDialog)
+        dialog.db = Database(users_db)
+        dialog.parent = SimpleNamespace()
+        dialog.dialog = SimpleNamespace(destroy=Mock())
+        dialog.company_name = "Old Name"
+        for field, value in {
+            "name_var": "New Name", "phone_var": "", "email_var": "",
+            "trd_no_var": "123456789", "description_var": "",
+            "category_var": "", "currency_var": "NZD - New Zealand Dollar",
+        }.items():
+            setattr(dialog, field, SimpleNamespace(get=lambda value=value: value))
+
+        with patch("model.currency_manager.CurrencyService"), patch("view.admin.dialogs.messagebox"):
+            dialog.save_changes()
+
+        assert dialog.result is True
+        assert registry.get_company_by_name("New Name")["id"] == company_id
+        assert registry.get_company_by_name("New Name")["trd_no"] == "123456789"
+        assert dialog.db.get_company_db_path("New Name") == str(company_file)
+        with get_db_connection(str(company_file)) as (conn, cursor):
+            cursor.execute("SELECT value FROM metadata WHERE key = 'company_name'")
+            assert cursor.fetchone()[0] == "New Name"
+
     def test_update_name(self, registry):
         cid = registry.register_company("Old Corp", "old.db")
         result = registry.update_company(cid, name="New Corp")

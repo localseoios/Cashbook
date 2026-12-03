@@ -793,8 +793,11 @@ class Database:
 
     def get_company_db_path(self, company_name):
         """Get the database path for a company"""
-        # Convert company name to database file name
-        db_path = f"{company_name.lower().replace(' ', '_')}.db"
+        from model.company_registry import CompanyRegistry
+        company = CompanyRegistry(self.users_db).get_company_by_name(company_name)
+        if not company:
+            raise ValueError(f"Company '{company_name}' not found")
+        db_path = company['db_filename']
 
         # Check if database exists
         if not os.path.exists(db_path):

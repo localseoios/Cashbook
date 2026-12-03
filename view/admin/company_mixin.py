@@ -1541,7 +1541,7 @@ class CompanyManagementMixin:
             active_count = 0
             for company in companies:
                 company_name = company['name']
-                db_file = f"{company_name.lower().replace(' ', '_')}.db"
+                db_file = company['db_filename']
                 if os.path.exists(db_file):
                     active_count += 1
             return active_count
@@ -1594,7 +1594,7 @@ class CompanyManagementMixin:
             valid_companies = []
             for company in companies:
                 company_name = company['name']
-                db_file = f"{company_name.lower().replace(' ', '_')}.db"
+                db_file = company['db_filename']
                 if os.path.exists(db_file):
                     valid_companies.append(company)
 
@@ -1650,7 +1650,7 @@ class CompanyManagementMixin:
             valid_companies = []
             for company in companies:
                 company_name = company['name']
-                db_file = f"{company_name.lower().replace(' ', '_')}.db"
+                db_file = company['db_filename']
                 if os.path.exists(db_file):
                     valid_companies.append(company)
 
@@ -2060,7 +2060,7 @@ class CompanyManagementMixin:
         try:
             company_name = company['name']
             # Check if database file exists
-            db_file = f"{company_name.lower().replace(' ', '_')}.db"
+            db_file = company['db_filename']
 
             # Only create card if database file exists
             if not os.path.exists(db_file):
@@ -2550,7 +2550,7 @@ class CompanyManagementMixin:
             import datetime
 
             # Get the database file path
-            db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+            db_filename = self.db.get_company_db_path(company_name)
             db_path = os.path.join(os.getcwd(), db_filename)
 
             if not os.path.exists(db_path):
@@ -2592,9 +2592,7 @@ class CompanyManagementMixin:
 
     def export_company_by_name(self, company_name):
         """Export a company by name as a portable .cbx file."""
-        import re
-        safe_name = re.sub(r'[^a-z0-9_]', '', company_name.lower().replace(' ', '_'))
-        db_filename = f"{safe_name}.db"
+        db_filename = self.db.get_company_db_path(company_name)
 
         if not os.path.exists(db_filename):
             messagebox.showerror("Error", f"Company database file not found: {db_filename}")

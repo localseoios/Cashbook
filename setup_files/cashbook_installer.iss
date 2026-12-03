@@ -1,5 +1,5 @@
 #define MyAppName "Cashbook"
-#define MyAppVersion "3.55.0"
+#define MyAppVersion "4.1.6"
 #define MyAppPublisher "LocalSEO.lk"
 #define MyAppURL "https://localseo.lk"
 #define MyAppExeName "Cashbook.exe"
@@ -25,13 +25,16 @@ VersionInfoProductVersion={#MyAppVersion}
 VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoTextVersion={#MyAppVersion}
 VersionInfoVersion={#MyAppVersion}
-DefaultDirName={autopf}\{#MyAppName}
+; Cashbook stores its databases beside the executable, so install in a
+; per-user writable location instead of Program Files.
+DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
+UsePreviousAppDir=no
 OutputBaseFilename=Cashbook_Setup
 Compression=lzma
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64
-PrivilegesRequired=admin
+PrivilegesRequired=lowest
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

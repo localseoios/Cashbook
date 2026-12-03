@@ -320,8 +320,8 @@ class AdminFrame(OverviewMixin, UserManagementMixin, CompanyManagementMixin, Set
     def get_company_currency(self, company_name):
         """Get the currency for a specific company"""
         try:
-            # Convert company name to database filename
-            db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+            # Resolve the registered filename in case the company was renamed.
+            db_filename = self.db.get_company_db_path(company_name)
 
             if not os.path.exists(db_filename):
                 return "NZD"  # Default fallback

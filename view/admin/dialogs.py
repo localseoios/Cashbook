@@ -1072,7 +1072,7 @@ class UserRoleDialog:
             import datetime
 
             # Get the database file path
-            db_filename = f"{company_name.lower().replace(' ', '_')}.db"
+            db_filename = self.parent.db.get_company_db_path(company_name)
             db_path = os.path.join(os.getcwd(), db_filename)
 
             if not os.path.exists(db_path):
@@ -1133,7 +1133,7 @@ class CompanyEditDialog:
     def load_company_data(self):
         """Load current company data"""
         try:
-            company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
+            company_db_filename = self.db.get_company_db_path(self.company_name)
             with get_db_connection(company_db_filename) as (conn, cursor):
                 # Get metadata
                 cursor.execute("SELECT key, value FROM metadata")
@@ -1187,13 +1187,13 @@ class CompanyEditDialog:
         form_card = ttk.Frame(main_frame, style="AdminCard.TFrame", padding=20)
         form_card.pack(fill="x", pady=(0, 20))
 
-        # Company name (readonly)
+        # Company name
         name_frame = ttk.Frame(form_card)
         name_frame.pack(fill="x", pady=(0, 15))
 
         ttk.Label(name_frame, text="Company Name:").pack(anchor="w")
-        name_entry = ttk.Entry(name_frame, state="readonly")
-        name_entry.insert(0, self.company_name)
+        self.name_var = tk.StringVar(value=self.company_name)
+        name_entry = ttk.Entry(name_frame, textvariable=self.name_var)
         name_entry.pack(fill="x", pady=(5, 0))
 
         # IRD No
@@ -1357,6 +1357,10 @@ class CompanyEditDialog:
 
     def save_changes(self):
         """Save company changes"""
+        new_name = self.name_var.get().strip()
+        if not new_name:
+            messagebox.showerror("Error", "Company name is required")
+            return
         phone = self.phone_var.get().strip()
         email = self.email_var.get().strip()
         trd_no = self.trd_no_var.get().strip()
@@ -1368,7 +1372,15 @@ class CompanyEditDialog:
         currency_code = currency_selection.split(' - ')[0] if currency_selection else 'NZD'
 
         try:
-            company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
+            from model.company_registry import CompanyRegistry
+            company_registry = CompanyRegistry(self.db.users_db)
+            company_info = company_registry.get_company_by_name(self.company_name)
+            if not company_info:
+                raise ValueError("Company no longer exists in the registry")
+            if new_name != self.company_name and company_registry.get_company_by_name(new_name):
+                messagebox.showerror("Error", f"Company '{new_name}' already exists")
+                return
+            company_db_filename = self.db.get_company_db_path(self.company_name)
             with get_db_connection(company_db_filename) as (conn, cursor):
                 # Update metadata
                 if phone:
@@ -1408,10 +1420,7 @@ class CompanyEditDialog:
 
             # Update company registry with category
             try:
-                from model.company_registry import CompanyRegistry
                 from model.company_category import CompanyCategory
-
-                company_registry = CompanyRegistry(self.db.users_db)
 
                 # Get category ID if category is selected
                 category_id = None
@@ -1424,10 +1433,10 @@ class CompanyEditDialog:
                             break
 
                 # Update company in registry
-                company_info = company_registry.get_company_by_name(self.company_name)
                 if company_info:
                     company_registry.update_company(
                         company_id=company_info['id'],
+                        name=new_name,
                         phone=phone,
                         email=email,
                         trd_no=trd_no,
@@ -1437,7 +1446,14 @@ class CompanyEditDialog:
                     )
             except Exception as e:
                 logger.warning(f"Warning: Failed to update company in admin database: {e}")
-                # Continue even if registry update fails
+                raise
+
+            if new_name != self.company_name:
+                with get_db_connection(company_db_filename) as (conn, cursor):
+                    cursor.execute("INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)",
+                                   ("company_name", new_name))
+                    conn.commit()
+                self.company_name = new_name
 
             self.result = True
             messagebox.showinfo("Success", f"Company '{self.company_name}' updated successfully!")
@@ -1537,7 +1553,7 @@ class CompanyBackupDialog:
             return
 
         try:
-            company_db_filename = f"{self.company_name.lower().replace(' ', '_')}.db"
+            company_db_filename = self.parent.db.get_company_db_path(self.company_name)
 
             # Copy database file
             shutil.copy2(company_db_filename, backup_location)

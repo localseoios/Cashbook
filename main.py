@@ -673,9 +673,13 @@ class CashbookApp:
         create_window.bind('<Return>', lambda e: save_company())
 
     def open_company(self, company_name):
-        # Convert company name to database file name
-        import re
-        db_name = f"{re.sub(r'[^a-z0-9_]', '', company_name.lower().replace(' ', '_'))}.db"
+        # The registered file remains stable when the display name changes.
+        try:
+            db_name = self.db.get_company_db_path(company_name)
+        except ValueError:
+            messagebox.showerror(title="Error",
+                                 message=f"Company database for '{company_name}' not found")
+            return
 
         if not os.path.exists(db_name):
             messagebox.showerror(title="Error",
