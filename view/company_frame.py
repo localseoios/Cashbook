@@ -1258,7 +1258,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Sort by GST rate (column index 7) - "-" (no GST/uncategorized)
                 # goes to the bottom, same zero-to-bottom logic as income/expense.
                 data.sort(key=lambda x: self._parse_amount(str(x[1][7]).split('%')[0]), reverse=self.sort_reverse)
-                data.sort(key=lambda x: str(x[1][7]).strip() in ("-", "", "0%"))
+                data.sort(key=lambda x: str(x[1][7]).strip().startswith(('0%', '-')))
             elif column == "income":
                 # Sort by income amount (column index 5) - empty/zero values
                 # always go to the bottom, in both ascending and descending
