@@ -319,9 +319,9 @@ class TestSplitLinesAssociation:
 
 @pytest.mark.unit
 class TestUpdateSplitTransaction:
-    """Editing an existing split keeps the parent transaction's amount in sync."""
+    """Editing an existing bank transaction's split preserves its amount."""
 
-    def test_update_total_amount_syncs_parent_transaction(
+    def test_update_total_amount_cannot_change_parent_transaction(
         self, split_model, seed_account_and_category, company_db
     ):
         from utils.db_utils import get_db_connection
@@ -347,20 +347,21 @@ class TestUpdateSplitTransaction:
             split_lines=_make_expense_lines(cat1, cat2),
         )
 
-        split_model.update_split_transaction(
-            split_id,
-            total_amount=150.0,
-            split_lines=[
-                {"category_id": cat1, "amount": 90.0, "type": "expense", "description": "Pens"},
-                {"category_id": cat2, "amount": 60.0, "type": "expense", "description": "Taxi"},
-            ],
-        )
+        with pytest.raises(ValueError, match="original transaction amount"):
+            split_model.update_split_transaction(
+                split_id,
+                total_amount=150.0,
+                split_lines=[
+                    {"category_id": cat1, "amount": 90.0, "type": "expense", "description": "Pens"},
+                    {"category_id": cat2, "amount": 60.0, "type": "expense", "description": "Taxi"},
+                ],
+            )
 
         with get_db_connection(company_db) as (conn, cursor):
             cursor.execute("SELECT amount FROM transactions WHERE id = ?", (parent_id,))
             parent_amount = cursor.fetchone()[0]
 
-        assert parent_amount == pytest.approx(150.0)
+        assert parent_amount == pytest.approx(100.0)
 
 
 @pytest.mark.unit

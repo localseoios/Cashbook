@@ -191,6 +191,26 @@ class SplitTransaction(BaseModel):
             )
 
             with get_db_connection(self.db_path) as (conn, cursor):
+                if parent_transaction_id:
+                    cursor.execute(
+                        'SELECT date, amount, type, account_id FROM transactions WHERE id = ?',
+                        (parent_transaction_id,)
+                    )
+                    parent = cursor.fetchone()
+                    if parent is None:
+                        raise ValueError('Original transaction not found')
+                    if abs(float(parent[1]) - total_amount) > 0.01:
+                        raise ValueError('Split lines must equal the original transaction amount')
+                    if transaction_type != parent[2]:
+                        raise ValueError('Split direction must match the original transaction')
+                    cursor.execute(
+                        'SELECT 1 FROM split_transactions WHERE parent_transaction_id = ?',
+                        (parent_transaction_id,)
+                    )
+                    if cursor.fetchone():
+                        raise ValueError('This transaction is already split')
+                    date, account_id = parent[0], parent[3]
+
                 # Validate split lines NET amount equals transaction total (Income - Expense)
                 total_income = 0.0
                 total_expense = 0.0
@@ -244,12 +264,12 @@ class SplitTransaction(BaseModel):
                         cursor.execute('UPDATE split_transactions SET original_amount = ? WHERE id = ?',
                                        (orig_row[0], split_transaction_id))
 
-                    # For existing transactions, update amount to net amount and mark as split
+                    # Preserve the bank transaction amount and reconciliation state.
                     cursor.execute('''
                         UPDATE transactions
-                        SET amount = ?, description = description || ' (SPLIT)'
+                        SET description = description || ' (SPLIT)'
                         WHERE id = ? AND description NOT LIKE '%(SPLIT)%'
-                    ''', (total_amount, parent_transaction_id))
+                    ''', (parent_transaction_id,))
                 else:
                     # For new split transactions, create a new transaction record in main transactions table
                     cursor.execute('''
@@ -381,6 +401,12 @@ class SplitTransaction(BaseModel):
                 if not current_split:
                     raise ValueError("Split transaction not found")
 
+                if current_split.get('original_amount') is not None:
+                    if total_amount is not None and abs(total_amount - current_split['original_amount']) > 0.01:
+                        raise ValueError('Split lines must equal the original transaction amount')
+                    if date is not None and date != current_split['date']:
+                        raise ValueError('The original transaction date cannot be changed through its split')
+
                 # Update split transaction record
                 update_fields = []
                 params = []
@@ -412,7 +438,8 @@ class SplitTransaction(BaseModel):
                 # Keep the parent transaction's amount in sync, mirroring
                 # create_split_transaction() — otherwise account balances
                 # and reports keep summing the stale pre-edit amount.
-                if total_amount is not None and current_split.get('parent_transaction_id'):
+                if (total_amount is not None and current_split.get('parent_transaction_id')
+                        and current_split.get('original_amount') is None):
                     cursor.execute(
                         'UPDATE transactions SET amount = ? WHERE id = ?',
                         (total_amount, current_split['parent_transaction_id'])
