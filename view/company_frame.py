@@ -1152,7 +1152,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
         self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
         self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
-        self.tree.column("gst", width=60, anchor="center", stretch=False, minwidth=50)
+        self.tree.column("gst", width=145, anchor="center", stretch=False, minwidth=120)
         self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
         scrollbar_y = ttk.Scrollbar(transactions_frame, orient="vertical", command=self.tree.yview)
@@ -1257,7 +1257,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             elif column == "gst":
                 # Sort by GST rate (column index 7) - "-" (no GST/uncategorized)
                 # goes to the bottom, same zero-to-bottom logic as income/expense.
-                data.sort(key=lambda x: self._parse_amount(str(x[1][7]).replace("%", "")), reverse=self.sort_reverse)
+                data.sort(key=lambda x: self._parse_amount(str(x[1][7]).split('%')[0]), reverse=self.sort_reverse)
                 data.sort(key=lambda x: str(x[1][7]).strip() in ("-", "", "0%"))
             elif column == "income":
                 # Sort by income amount (column index 5) - empty/zero values
@@ -1944,12 +1944,23 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 except Exception:
                     display_date = raw_date
 
-                # Determine GST rate for display
+                # Show the GST amount alongside the category's rate.
                 cat_id = transaction.get('category_id')
-                if cat_id and cat_id in gst_cache:
-                    gst_display = f"{gst_cache[cat_id]:.0f}%"
+                if is_split_transaction and split_details_cache.get(transaction['id']):
+                    from model.gst_calculator import GSTCalculator
+                    gst_total = sum(
+                        GSTCalculator.calculate_gst_inclusive(
+                            float(line.get('amount', 0)),
+                            gst_cache.get(line.get('category_id'), 0) or 0
+                        )['gst_amount']
+                        for split in split_details_cache[transaction['id']]
+                        for line in split.get('lines', [])
+                    )
+                    gst_display = self.format_currency(gst_total)
+                elif cat_id and cat_id in gst_cache:
+                    gst_display = self._format_gst_amount(amount, gst_cache[cat_id])
                 elif cat_id:
-                    gst_display = "0%"
+                    gst_display = self._format_gst_amount(amount, 0)
                 else:
                     gst_display = "-"
 
@@ -3344,6 +3355,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     # Update tree item directly for immediate feedback
                     updated_values = list(values)
                     updated_values[self.COL['category']] = new_value
+                    category = self.category_model.get_category(category_id)
+                    amount = self.transaction_manager.get_transaction(int(transaction_id))['amount']
+                    updated_values[self.COL['gst']] = self._format_gst_amount(
+                        amount, category.get('gst_percentage', 0) if category else 0
+                    )
                     self.tree.item(self.editing_item, values=updated_values)
 
                     # Auto-apply to uncategorized transactions with exact same description
@@ -3376,6 +3392,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self._category_id_cache = None
             raise e
 
+    def _format_gst_amount(self, amount, rate):
+        from model.gst_calculator import GSTCalculator
+        rate = rate or 0
+        gst = GSTCalculator.calculate_gst_inclusive(float(amount), rate)['gst_amount']
+        return f"{rate:g}%  {self.format_currency(gst)}"
+
     def _auto_apply_category_to_matching(self, source_id, description, category_id, category_name):
         """Silently apply category to all uncategorized transactions with the exact same description.
 
@@ -3405,19 +3427,25 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 count = cursor.rowcount
                 conn.commit()
                 cursor.execute('''
-                    SELECT id FROM transactions
+                    SELECT id, amount FROM transactions
                     WHERE category_id = ? AND LOWER(TRIM(description)) = LOWER(TRIM(?))
                 ''', (category_id, description))
-                updated_ids = {str(row[0]) for row in cursor.fetchall()}
+                updated_amounts = {str(row[0]): row[1] for row in cursor.fetchall()}
 
             if count > 0:
                 logger.info(f"Auto-applied '{category_name}' to {count} matching transactions")
+                category = self.category_model.get_category(category_id)
+                rate = category.get('gst_percentage', 0) if category else 0
                 for item in self.tree.get_children():
                     values = list(self.tree.item(item, 'values'))
-                    if (str(values[self.COL['id']]) in updated_ids
+                    if (str(values[self.COL['id']]) in updated_amounts
                             and values[self.COL['category']] == 'Uncategorized'
                             and str(values[self.COL['description']]).strip().casefold() == description.casefold()):
                         values[self.COL['category']] = category_name
+                        values[self.COL['gst']] = self._format_gst_amount(
+                            updated_amounts[str(values[self.COL['id']])],
+                            rate
+                        )
                         self.tree.item(item, values=values)
                 self._filter_cache_key = None
                 self._filter_cache_data = None
