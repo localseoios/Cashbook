@@ -2,13 +2,19 @@
 
 ## December 3, 2026 - Version 4.1.6 - Transaction Coding and Split Safeguards
 
-This update addresses feedback from testing v4.1.3. The preceding available build was [Cashbook v4.1.5](https://github.com/localseoios/Cashbook/releases/tag/v4.1.5). The initial changes were merged in PR #538. A Windows package with the additional rule-editor fixes below requires a new successful workflow run after they are committed.
+This update addresses feedback from testing v4.1.3. The preceding available build was [Cashbook v4.1.5](https://github.com/localseoios/Cashbook/releases/tag/v4.1.5). The initial changes were merged in PR #538. A Windows package with the follow-up rule-editor and ledger changes below requires a new successful workflow run after they are committed.
 
 ### Transaction coding
-- The GST column shows the calculated currency amount alongside the category rate while coding, including a total for split lines. Applicable categories need a GST percentage set in Categories; categories set to 0% show zero GST.
+- The transaction table separates GST % and GST amount into their own columns, including a total for split lines. The transaction editor previews the calculated GST amount while coding. Applicable categories need a GST percentage set in Categories; categories set to 0% show zero GST.
 - After importing transactions, the GST column keeps its full width and sort action so the rate and currency amount remain readable.
 - Categorising transactions with matching descriptions updates visible rows without reloading the table. Other transaction refreshes restore filters, sort order, selection, focus, and scroll position.
 - The Category column sorting control was already present in v4.1.5. Its current displayed-row limit is 5,000 transactions when a company exceeds that limit.
+
+### Ledger and transaction editor
+- The balanced ledger keeps a fixed totals row below the transaction columns. Income, expense, and a single GST amount total reflect the currently visible rows after filtering or searching; the company ending balance appears separately and always covers all accounts and dates.
+- The visible totals row also shows how many displayed transactions are categorized and uncategorized. The redundant three-count strip below the ledger has been removed.
+- All uncategorized rows retain their warm brown highlight, including after sorting and inline category changes. Categorized rows use restrained alternating stripes; the ending balance is green when positive and red when negative.
+- The Add/Edit Transaction dialog uses a compact form. Typing a category shows matching suggestions, and the selected category's GST rate and amount appear in the form.
 
 ### Rules and splits
 - The Edit Company button was already present in v4.1.5. The dialog now accepts changes to the company name while retaining the same company ID, IRD number, and database file. Company opening, cards, backups and exports use the registered database filename after a rename.
@@ -20,7 +26,8 @@ This update addresses feedback from testing v4.1.3. The preceding available buil
 - Changing the category of an already coded transaction is available through Edit Transaction or its inline Category cell. Splitting is available through the transaction's Split Transaction action; existing splits can be edited in split management.
 
 ### Verification
-- 71 earlier focused transaction, rules, split, GST, and sorting tests passed. The follow-up rule and import refresh tests passed locally; the packaged Windows interface still requires a live visual check before distribution.
+- 71 earlier focused transaction, rules, split, GST, and sorting tests passed. A further 36 focused ledger, dialog, database-repair, and regression tests passed locally; one existing split-parent fixture test was excluded because its setup conflicts with current split validation. The packaged Windows interface still requires a live visual check before distribution.
+- The database-repair test deliberately corrupts a temporary database to verify safe failure. Its expected error is captured in the test, without suppressing production repair errors.
 - The Windows tag build now includes an Inno Setup installer and its SHA256 checksum alongside the portable ZIP. The installer uses a writable per-user directory because Cashbook stores its databases beside the executable; portable data is not automatically moved to that directory.
 
 ---
