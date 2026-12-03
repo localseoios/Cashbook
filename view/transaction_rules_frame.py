@@ -171,9 +171,10 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             row=3, column=0, sticky="w", pady=5)
         self.category_var = tk.StringVar()
         self.category_combo = ttk.Combobox(parent, textvariable=self.category_var, 
-                                          state="readonly", width=27)
+                                          state="normal", width=27)
         self.category_combo.grid(row=3, column=1, sticky="ew", padx=(10, 0), pady=5)
-        
+        self.category_combo.bind('<KeyRelease>', self._filter_category_choices)
+
         # Priority
         ttk.Label(parent, text="Priority:", font=("TkDefaultFont", 10, "bold")).grid(
             row=4, column=0, sticky="w", pady=5)
@@ -211,6 +212,15 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                              bootstyle=INFO, width=12)
         test_btn.pack(side="right")
     
+    def _filter_category_choices(self, event):
+        if event.keysym in ('Up', 'Down', 'Return', 'Escape'):
+            return
+        query = self.category_var.get().casefold()
+        self.category_combo['values'] = [
+            name for name in self.category_map if query in name.casefold()
+        ]
+        
+
     def create_test_panel(self, parent):
         """Create the test and apply panel"""
         # Test section

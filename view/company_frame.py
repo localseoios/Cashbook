@@ -3566,8 +3566,18 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             return
 
         category_combo = ttk.Combobox(main_frame, textvariable=category_var,
-                                      values=category_names, state="readonly", width=47)
+                                      values=category_names, state="normal", width=47)
         category_combo.pack(fill="x", pady=(5, 15))
+
+        def filter_rule_categories(event):
+            if event.keysym in ('Up', 'Down', 'Return', 'Escape'):
+                return
+            query = category_var.get().casefold()
+            category_combo['values'] = [
+                name for name in category_names if query in name.casefold()
+            ]
+
+        category_combo.bind('<KeyRelease>', filter_rule_categories)
 
         # Set current category if it exists
         for cat_name in category_names:
