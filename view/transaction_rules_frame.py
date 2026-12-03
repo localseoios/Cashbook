@@ -558,7 +558,10 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
         """Apply rules to uncategorized transactions"""
         try:
             # Get uncategorized transactions
-            transactions = self.transaction_manager.get_transactions(category_id=None)
+            transactions = [
+                transaction for transaction in self.transaction_manager.get_transactions()
+                if transaction.get('category_id') in (None, 0, 1)
+            ]
 
             if not transactions:
                 messagebox.showinfo("Info", "No uncategorized transactions found")
