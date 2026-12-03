@@ -1,8 +1,11 @@
 import re
 import sqlite3
+import logging
 
 from utils.db_utils import get_db_connection
 from utils.error_handling import DatabaseError
+
+logger = logging.getLogger(__name__)
 
 
 class RulesEngine:
@@ -162,13 +165,21 @@ class RulesEngine:
                 is_regex = bool(rule["is_regex"])
                 is_case_sensitive = bool(rule["is_case_sensitive"])
 
-                if not (description and self._test_pattern_match(pattern, description, is_regex, is_case_sensitive)):
+                if not description:
+                    continue
+                try:
+                    matches = self._test_pattern_match(pattern, description, is_regex, is_case_sensitive)
+                except re.error as exc:
+                    logger.warning("Skipping rule %s with invalid pattern: %s", rule.get('id'), exc)
+                    continue
+                if not matches:
                     continue
 
-                category_type = rule.get("category_type")
-                if transaction_type == 'income' and category_type == 'Expense':
+                category_type = (rule.get("category_type") or "").casefold()
+                direction = (transaction_type or "").casefold()
+                if direction == 'income' and category_type == 'expense':
                     continue
-                if transaction_type == 'expense' and category_type == 'Revenue':
+                if direction == 'expense' and category_type in ('revenue', 'income'):
                     continue
 
                 return rule["category_id"]

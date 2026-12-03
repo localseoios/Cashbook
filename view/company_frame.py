@@ -4764,7 +4764,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
             self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
             self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
-            self.tree.column("gst", width=60, anchor="center", stretch=False, minwidth=50)
+            self.tree.column("gst", width=145, anchor="center", stretch=False, minwidth=120)
             self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
             # Ensure headings are properly configured (removed selected column)
@@ -4776,7 +4776,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                               command=lambda: self.sort_column("description"))
             self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
             self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
-            self.tree.heading("gst", text="GST", anchor="center")
+            self.tree.heading("gst", text="GST", anchor="center", command=lambda: self.sort_column("gst"))
             self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
 
         except Exception as e:

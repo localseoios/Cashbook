@@ -94,6 +94,12 @@ class TestRuleApplication:
         result = engine.apply_rules("expense", description="Staples store")
         assert result == 2
 
+    def test_bad_existing_regex_does_not_block_other_rules(self, engine):
+        engine.add_rule("Bad regex", "[", 1, is_regex=True, priority=10)
+        engine.add_rule("Office rule", "office", 2, priority=1)
+
+        assert engine.apply_rules("expense", description="Office paper") == 2
+
     def test_apply_all_rules(self, engine, company_db):
         engine.add_rule("Food rule", "restaurant", 3)
 
@@ -131,6 +137,14 @@ class TestCrossTypeGuard:
         result = engine.apply_rules("income", description="Payment received from tenant")
         assert result is None
 
+    @pytest.mark.parametrize("category_type", ["expense", "EXPENSE"])
+    def test_income_skips_other_case_expense_categories(self, company_db, category_type):
+        expense_id = Category(company_db).create_category("Office Expenses", category_type)
+        engine = RulesEngine(company_db)
+        engine.add_rule("Payment", "Payment", expense_id)
+
+        assert engine.apply_rules("income", description="Payment received") is None
+
     def test_expense_transaction_not_coded_to_revenue_category(self, company_db):
         cat = Category(company_db)
         income_cat_id = cat.create_category("Rental Income", "Revenue")
@@ -140,6 +154,14 @@ class TestCrossTypeGuard:
 
         result = engine.apply_rules("expense", description="Payment to office supplier")
         assert result is None
+
+    @pytest.mark.parametrize("category_type", ["income", "Income", "revenue"])
+    def test_expense_skips_income_categories_with_any_case(self, company_db, category_type):
+        income_id = Category(company_db).create_category("Rental Income", category_type)
+        engine = RulesEngine(company_db)
+        engine.add_rule("Payment", "Payment", income_id)
+
+        assert engine.apply_rules("expense", description="Payment to supplier") is None
 
     def test_matching_type_still_works(self, company_db):
         cat = Category(company_db)

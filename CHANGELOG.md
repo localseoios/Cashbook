@@ -2,22 +2,25 @@
 
 ## December 3, 2026 - Version 4.1.6 - Transaction Coding and Split Safeguards
 
-This update addresses feedback from a client testing an older build. The preceding client build is [Cashbook v4.1.5](https://github.com/localseoios/Cashbook/releases/tag/v4.1.5). The changes below were merged in PR #538. A 4.1.6 Windows package is available only after the release workflow is run successfully.
+This update addresses feedback from testing v4.1.3. The preceding available build was [Cashbook v4.1.5](https://github.com/localseoios/Cashbook/releases/tag/v4.1.5). The initial changes were merged in PR #538. A Windows package with the additional rule-editor fixes below requires a new successful workflow run after they are committed.
 
 ### Transaction coding
 - The GST column shows the calculated currency amount alongside the category rate while coding, including a total for split lines. Applicable categories need a GST percentage set in Categories; categories set to 0% show zero GST.
+- After importing transactions, the GST column keeps its full width and sort action so the rate and currency amount remain readable.
 - Categorising transactions with matching descriptions updates visible rows without reloading the table. Other transaction refreshes restore filters, sort order, selection, focus, and scroll position.
-- The Category column can be sorted in either direction. Sorting is currently limited to the first 5,000 displayed transactions when a company exceeds that limit.
+- The Category column sorting control was already present in v4.1.5. Its current displayed-row limit is 5,000 transactions when a company exceeds that limit.
 
 ### Rules and splits
-- The Edit Company dialog now accepts changes to the company name while retaining the same company ID, IRD number, and database file. Company opening, cards, backups and exports use the registered database filename after a rename.
-- Category choices can be typed and filtered in Rules Management and Create Rule from Reference.
+- The Edit Company button was already present in v4.1.5. The dialog now accepts changes to the company name while retaining the same company ID, IRD number, and database file. Company opening, cards, backups and exports use the registered database filename after a rename.
+- The right-side Rule Editor in Transaction Rules Management now shows matching category suggestions while typing, supports keyboard and mouse selection, and preserves the full category list when the field is empty. Create Rule from Reference also has type-to-filter choices.
+- Rules reject malformed regular expressions before saving. An older malformed rule no longer blocks other valid rules. Income/expense compatibility checks now recognize category types regardless of capitalization and recognize both Income and Revenue labels.
+- Company Management now labels available disk space as "Disk Space Free" instead of "Storage Used".
 - Apply to Uncategorized no longer targets transactions that were already coded. Batch rules use the same income/expense category compatibility check as individual rules.
 - Existing bank transactions retain their original amount, date, type, and account when split. Split allocations must match the original amount, and a duplicate split is rejected.
 - Changing the category of an already coded transaction is available through Edit Transaction or its inline Category cell. Splitting is available through the transaction's Split Transaction action; existing splits can be edited in split management.
 
 ### Verification
-- 71 focused transaction, rules, split, GST, and sorting tests passed. The packaged Windows interface still requires a live visual check before distribution.
+- 71 earlier focused transaction, rules, split, GST, and sorting tests passed. The follow-up rule and import refresh tests passed locally; the packaged Windows interface still requires a live visual check before distribution.
 - The Windows tag build now includes an Inno Setup installer and its SHA256 checksum alongside the portable ZIP. The installer uses a writable per-user directory because Cashbook stores its databases beside the executable; portable data is not automatically moved to that directory.
 
 ---

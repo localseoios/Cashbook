@@ -1412,11 +1412,11 @@ class CompanyManagementMixin:
 
         total_companies = self.get_company_count()
         active_companies = self.get_active_company_count()
-        storage_used = self.get_storage_info()
+        storage_free = self.get_storage_info()
 
         self.create_mini_stat(stats_grid, "Total Companies", str(total_companies), 0, 0)
         self.create_mini_stat(stats_grid, "Active Companies", str(active_companies), 0, 1)
-        self.create_mini_stat(stats_grid, "Storage Used", storage_used, 0, 2)
+        self.create_mini_stat(stats_grid, "Disk Space Free", storage_free, 0, 2)
 
     def create_company_actions(self):
         """Create company management actions"""

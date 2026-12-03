@@ -1,5 +1,6 @@
 import logging
 logger = logging.getLogger(__name__)
+import re
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 import ttkbootstrap as ttk
@@ -10,9 +11,10 @@ from model.rules_engine import RulesEngine
 from model.transaction import TransactionManager
 from model.application_settings import SettingsManager
 from view.mixins.context_menu_mixin import ContextMenuMixin
+from utils.autocomplete_mixin import CategoryAutocompleteMixin
 
 
-class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
+class TransactionRulesFrame(ContextMenuMixin, CategoryAutocompleteMixin, ttk.Frame):
     """Frame for managing transaction categorization rules"""
     
     def __init__(self, parent, db_path, user_role="admin", close_callback=None):
@@ -170,10 +172,15 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
         ttk.Label(parent, text="Category:", font=("TkDefaultFont", 10, "bold")).grid(
             row=3, column=0, sticky="w", pady=5)
         self.category_var = tk.StringVar()
-        self.category_combo = ttk.Combobox(parent, textvariable=self.category_var, 
-                                          state="normal", width=27)
+        self.category_combo = ttk.Entry(parent, textvariable=self.category_var, width=27)
         self.category_combo.grid(row=3, column=1, sticky="ew", padx=(10, 0), pady=5)
-        self.category_combo.bind('<KeyRelease>', self._filter_category_choices)
+        self.category_combo.bind('<KeyRelease>', self._on_category_keypress)
+        self.category_combo.bind('<FocusIn>', lambda event: self._show_category_choices())
+        self.category_combo.bind('<FocusOut>', self._hide_category_choices_on_blur)
+        self.category_combo.bind('<Down>', lambda event: self.autocomplete_arrow(event, self.category_combo, self.category_var))
+        self.category_combo.bind('<Up>', lambda event: self.autocomplete_arrow(event, self.category_combo, self.category_var))
+        self.category_combo.bind('<Return>', self._on_category_enter)
+        self.category_combo.bind('<Escape>', lambda event: self.hide_autocomplete())
 
         # Priority
         ttk.Label(parent, text="Priority:", font=("TkDefaultFont", 10, "bold")).grid(
@@ -212,13 +219,40 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                              bootstyle=INFO, width=12)
         test_btn.pack(side="right")
     
-    def _filter_category_choices(self, event):
-        if event.keysym in ('Up', 'Down', 'Return', 'Escape'):
+    def _on_category_keypress(self, event):
+        self.autocomplete_keypress(event, self.category_combo, self._show_category_choices)
+
+    def _show_category_choices(self):
+        """Show matching categories while preserving the text being typed."""
+        choices = list(getattr(self, 'category_map', {}))
+        if not choices:
+            self.hide_autocomplete()
             return
-        query = self.category_var.get().casefold()
-        self.category_combo['values'] = [
-            name for name in self.category_map if query in name.casefold()
-        ]
+        query = self.category_var.get().strip()
+        if query:
+            matches = [name for name in choices if query.casefold() in name.casefold()]
+            if matches:
+                self.show_autocomplete(matches, self.category_combo, self.category_var)
+            else:
+                self.hide_autocomplete()
+        else:
+            self.show_autocomplete(choices, self.category_combo, self.category_var)
+
+    def _on_category_enter(self, event):
+        query = self.category_var.get().strip().casefold()
+        choices = [name for name in self.category_map if query in name.casefold()]
+        if not choices:
+            self.hide_autocomplete()
+            return "break"
+        return self.autocomplete_enter(event, choices, self.category_combo, self.category_var)
+
+    def _hide_category_choices_on_blur(self, event=None):
+        def check_focus():
+            focused = self._ac_focused_widget(self.category_combo)
+            if focused not in (self.category_combo, self._ac_listbox):
+                self.hide_autocomplete()
+
+        self.after(100, check_focus)
         
 
     def create_test_panel(self, parent):
@@ -347,12 +381,9 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
         return usage
     
     def load_categories(self):
-        """Load categories into the combobox"""
+        """Load categories for the searchable rule editor field."""
         try:
             categories = self.category_model.get_all_categories()
-            category_names = [f"{cat['name']} ({cat['type']})" for cat in categories]
-            self.category_combo['values'] = category_names
-            
             # Store category mapping
             self.category_map = {f"{cat['name']} ({cat['type']})": cat['id'] for cat in categories}
             
@@ -385,6 +416,7 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
             return
 
         self.current_operation = "edit"
+        self.hide_autocomplete()
         self.load_rule_to_form(self.selected_rule_id)
         self.enable_form(True)
 
@@ -433,6 +465,13 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
                 messagebox.showerror("Error", "Invalid category selected")
                 return
 
+            if self.regex_var.get():
+                try:
+                    re.compile(pattern)
+                except re.error as exc:
+                    messagebox.showerror("Error", f"Invalid regular expression: {exc}")
+                    return
+
             # Save rule
             if self.current_operation == "add":
                 self.rules_engine.add_rule(
@@ -474,6 +513,7 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
 
     def clear_form(self):
         """Clear the form fields"""
+        self.hide_autocomplete()
         self.name_var.set("")
         self.pattern_var.set("")
         self.category_var.set("")
@@ -848,6 +888,7 @@ class TransactionRulesFrame(ContextMenuMixin, ttk.Frame):
 
     def close_frame(self):
         """Close the rules frame"""
+        self.hide_autocomplete()
         if self.close_callback:
             self.close_callback()
         else:
