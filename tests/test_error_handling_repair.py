@@ -6,6 +6,7 @@ import glob
 import os
 import sqlite3
 import tempfile
+from unittest.mock import patch
 
 import pytest
 
@@ -59,7 +60,11 @@ def test_repair_unrecoverable_corruption_fails_honestly(handler):
         f.write(bytes((b + 77) % 256 for b in data))
 
     try:
-        result = handler.repair_database(db_path)
+        # The expected failure should not appear as a live application error
+        # when pytest runs with live logging enabled.
+        with patch('utils.error_handling.logger.error') as expected_error:
+            result = handler.repair_database(db_path)
+        expected_error.assert_called()
 
         # Whatever happened, a reported success must never coincide with a
         # destroyed/empty schema (the original bug: DELETE FROM

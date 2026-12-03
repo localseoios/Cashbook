@@ -1,4 +1,5 @@
 import datetime
+import re
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 import logging
@@ -8,9 +9,11 @@ import ttkbootstrap as ttk
 from PIL import Image, ImageTk
 from ttkbootstrap.constants import *
 from model.account import Account
+from model.ledger_summary import company_ending_balance, summarize_transactions
 from model.category import Category
 from model.service_manager import setup_auto_categorization
 from view.components.date_picker import DatePicker
+from view.components.ledger_footer import LedgerFooter
 from utils.help_system import help_manager, HelpDialog, HelpMenuManager, GuidedTour
 from utils.responsive_utils import ResponsiveFrame
 from model.application_settings import SettingsManager
@@ -30,7 +33,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
     # Update this single dict when columns change -all code references it.
     COL = {
         'id': 0, 'date': 1, 'type': 2, 'category': 3,
-        'description': 4, 'income': 5, 'expense': 6, 'gst': 7, 'balance': 8,
+        'description': 4, 'income': 5, 'expense': 6,
+        'gst_rate': 7, 'gst': 8, 'balance': 9,
     }
 
     def __init__(self, parent, company_name, transaction_manager, close_callback,
@@ -567,9 +571,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             # Trigger a toolbar resize check
             self.on_toolbar_resize(type('Event', (), {'widget': self.toolbar_frame})())
 
-            # Also check summary layout
-            self.check_summary_layout()
-
             # Check search layout if visible
             if self.search_panel_visible:
                 self.check_search_layout()
@@ -606,69 +607,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # Populate tree with filtered transactions
         self.populate_tree_with_transactions(transactions, 0)
 
-        # Update summary for filtered view
-        self.update_summary_for_filtered_transactions(transactions)
-
-    def update_summary_for_filtered_transactions(self, transactions):
-        """Update summary labels based on filtered transactions"""
-        from model.split_transaction import SplitTransaction
-
-        total_income = 0.0
-        total_expenses = 0.0
-        opening_balance_carry = 0.0
-
-        try:
-            split_model = SplitTransaction(self.transaction_manager.db_path)
-            split_parent_ids = set(split_model.get_all_split_parent_ids())
-            relevant_split_ids = [t['id'] for t in transactions if t['id'] in split_parent_ids]
-            split_details_cache = (
-                split_model.get_splits_for_ids(relevant_split_ids) if relevant_split_ids else {}
-            )
-        except Exception as e:
-            logger.error(f"Error loading split details for summary: {e}")
-            split_parent_ids = set()
-            split_details_cache = {}
-
-        for transaction in transactions:
-            # Split parents: use the true net income/expense from their
-            # lines instead of the parent row's own (misleading) type/amount -
-            # same logic as populate_tree_with_transactions.
-            if transaction['id'] in split_parent_ids:
-                splits = split_details_cache.get(transaction['id'])
-                if splits:
-                    for split in splits:
-                        for line in split.get('lines', []):
-                            line_amount = float(line.get('amount', 0))
-                            if line.get('type', 'expense').lower() == 'income':
-                                total_income += line_amount
-                            else:
-                                total_expenses += line_amount
-                    continue
-
-            trans_type = transaction.get('type', '').lower()
-            amount = float(transaction.get('amount', 0))
-
-            if trans_type == 'income':
-                total_income += amount
-            elif trans_type == 'expense':
-                total_expenses += amount
-            elif trans_type == 'initial':
-                opening_balance_carry += amount
-            # 'transfer' intentionally contributes zero here, matching
-            # utils.db_utils.recalculate_account_balance()'s convention.
-
-        balance = total_income - total_expenses + opening_balance_carry
-
-        # Update labels
-        self.income_label.config(text=self.format_currency(total_income))
-        self.expenses_label.config(text=self.format_currency(total_expenses))
-        self.balance_label.config(text=self.format_currency(balance))
-
-        # Update balance color
-        if balance >= 0:
-            self.balance_label.config(bootstyle=SUCCESS)
-        else:
-            self.balance_label.config(bootstyle=DANGER)
+        # The populated rows set the visible footer totals.
 
     def check_search_layout(self):
         """Check and apply responsive layout for search panel"""
@@ -683,33 +622,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self.quick_search_frame.pack(side="left", padx=10)
         except Exception as e:
             logger.error(f"Error checking search layout: {e}")
-
-    def check_summary_layout(self):
-        """Check and apply responsive layout for summary section"""
-        try:
-            # Get current width
-            current_width = self.summary_frame.winfo_width()
-
-            # Determine if we need vertical layout for summary (very small screens)
-            if current_width < 600:  # Very small screens
-                self.apply_vertical_summary_layout()
-            else:
-                self.apply_horizontal_summary_layout()
-        except Exception as e:
-            logger.error(f"Error checking summary layout: {e}")
-
-    def apply_horizontal_summary_layout(self):
-        """Apply horizontal layout for summary components"""
-        for i, component in enumerate(self.summary_components):
-            component.grid(row=0, column=i, sticky="ew",
-                           padx=(0 if i == 0 else 5, 0 if i == len(self.summary_components) - 1 else 5),
-                           pady=2)
-
-    def apply_vertical_summary_layout(self):
-        """Apply vertical layout for summary components on very small screens"""
-        for i, component in enumerate(self.summary_components):
-            component.grid(row=i, column=0, sticky="ew", padx=5, pady=2)
-            self.summary_frame.grid_columnconfigure(0, weight=1)
 
     def toggle_search_panel(self):
         """Toggle the visibility of the search panel"""
@@ -813,7 +725,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self._main_frame.pack(fill="both", expand=True)
 
         self._create_header(self._main_frame)
-        self._create_summary_cards(self._main_frame)
         self._create_toolbar(self._main_frame)
         self._create_search_and_filter(self._main_frame)
         self._create_transaction_tree(self._main_frame)
@@ -896,36 +807,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         close_button = ttk.Button(controls_frame, text="Close Company",
                                   command=self.close_callback, bootstyle=DANGER)
         close_button.pack(side="left", padx=5)
-
-    def _create_summary_cards(self, parent):
-        """Create income/expense/balance summary cards."""
-        self.summary_frame = ttk.Frame(parent)
-        self.summary_frame.pack(fill="x", pady=(0, 10))
-
-        self.summary_frame.grid_columnconfigure(0, weight=1)
-        self.summary_frame.grid_columnconfigure(1, weight=1)
-        self.summary_frame.grid_columnconfigure(2, weight=1)
-
-        self.income_frame = ttk.Labelframe(self.summary_frame, text="Income", bootstyle=DEFAULT)
-        self.income_frame.grid(row=0, column=0, sticky="ew", padx=(0, 5), pady=2)
-        self.income_label = ttk.Label(
-            self.income_frame, text=self.format_currency(0), font=(
-                "TkDefaultFont", 14, "bold"), bootstyle=SUCCESS)
-        self.income_label.pack(pady=10)
-
-        self.expenses_frame = ttk.Labelframe(self.summary_frame, text="Expenses", bootstyle=DEFAULT)
-        self.expenses_frame.grid(row=0, column=1, sticky="ew", padx=5, pady=2)
-        self.expenses_label = ttk.Label(
-            self.expenses_frame, text=self.format_currency(0), font=(
-                "TkDefaultFont", 14, "bold"), bootstyle=DANGER)
-        self.expenses_label.pack(pady=10)
-
-        self.balance_frame = ttk.Labelframe(self.summary_frame, text="Balance", bootstyle=DEFAULT)
-        self.balance_frame.grid(row=0, column=2, sticky="ew", padx=(5, 0), pady=2)
-        self.balance_label = ttk.Label(self.balance_frame, text=self.format_currency(0), font=("TkDefaultFont", 14, "bold"))
-        self.balance_label.pack(pady=10)
-
-        self.summary_components = [self.income_frame, self.expenses_frame, self.balance_frame]
 
     def _create_toolbar(self, parent):
         """Create button toolbar with grouped actions."""
@@ -1127,12 +1008,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         transactions_frame = ttk.Frame(transaction_section, padding=5)
         transactions_frame.pack(fill="both", expand=True)
 
-        columns = ("id", "date", "type", "category", "description", "income", "expense", "gst", "balance")
+        columns = ("id", "date", "type", "category", "description", "income", "expense", "gst_rate", "gst", "balance")
         self.sort_column_name = "date"
         self.sort_reverse = False
 
-        apply_grid_style("Modern.Treeview", row_height=32)
-        self.tree = ttk.Treeview(transactions_frame, columns=columns, show="headings",
+        body_frame = ttk.Frame(transactions_frame)
+        apply_grid_style("Modern.Treeview", row_height=32,
+                         heading_bg="#e9edf0", line_color="#d5dee5")
+        ttk.Style().map("Modern.Treeview", background=[("selected", "#dceaff")],
+                        foreground=[("selected", "#173d72")])
+        self.tree = ttk.Treeview(body_frame, columns=columns, show="headings",
                                  style="Modern.Treeview", selectmode="extended")
 
         self.tree.heading("id", text="ID", anchor="center", command=lambda: self.sort_column("id"))
@@ -1142,7 +1027,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.heading("description", text="Notes", anchor="w", command=lambda: self.sort_column("description"))
         self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
         self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
-        self.tree.heading("gst", text="GST", anchor="center", command=lambda: self.sort_column("gst"))
+        self.tree.heading("gst_rate", text="GST %", anchor="e", command=lambda: self.sort_column("gst_rate"))
+        self.tree.heading("gst", text="GST amount", anchor="e", command=lambda: self.sort_column("gst"))
         self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
 
         self.tree.column("id", width=80, anchor="center", stretch=False, minwidth=70)
@@ -1152,15 +1038,23 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
         self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
         self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
-        self.tree.column("gst", width=145, anchor="center", stretch=False, minwidth=120)
+        self.tree.column("gst_rate", width=75, anchor="e", stretch=False, minwidth=70)
+        self.tree.column("gst", width=125, anchor="e", stretch=False, minwidth=110)
         self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
-        scrollbar_y = ttk.Scrollbar(transactions_frame, orient="vertical", command=self.tree.yview)
-        scrollbar_x = ttk.Scrollbar(transactions_frame, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=scrollbar_y.set, xscrollcommand=scrollbar_x.set)
+        scrollbar_y = ttk.Scrollbar(body_frame, orient="vertical", command=self.tree.yview)
+        self.horizontal_scrollbar = ttk.Scrollbar(
+            transactions_frame, orient="horizontal", command=self._scroll_ledger_horizontally)
+        self.horizontal_scrollbar.pack(side="bottom", fill="x")
+        self.ledger_footer = LedgerFooter(transactions_frame, self.tree, columns, self.format_currency)
+        self.ledger_footer.pack(side="bottom", fill="x", padx=(0, scrollbar_y.winfo_reqwidth()))
+        body_frame.pack(fill="both", expand=True)
+        self.tree.configure(yscrollcommand=scrollbar_y.set,
+                            xscrollcommand=self._on_tree_horizontal_change)
         scrollbar_y.pack(side="right", fill="y")
-        scrollbar_x.pack(side="bottom", fill="x")
         self.tree.pack(fill="both", expand=True)
+        self.tree.bind("<Configure>", lambda _event: self.after_idle(self.ledger_footer.sync_with_tree), add="+")
+        self.tree.bind("<ButtonRelease-1>", lambda _event: self.after_idle(self.ledger_footer.sync_with_tree), add="+")
 
         # On the very first screen shown after app launch, the tree is
         # given its column widths/stretch before this frame has its real,
@@ -1172,19 +1066,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         # correctly. Reuses reconfigure_tree_columns(), the same fix
         # already used after an import refresh.
         self.after_idle(self.reconfigure_tree_columns)
-
-        # Summary panel
-        self.summary_panel = ttk.Frame(transaction_section, padding=5)
-        self.summary_panel.pack(fill="x", pady=(5, 0))
-        counts_frame = ttk.Frame(self.summary_panel)
-        counts_frame.pack(side="left")
-
-        self.total_count_var = tk.StringVar(value="Total: 0")
-        self.categorized_count_var = tk.StringVar(value="Categorized: 0")
-        self.uncategorized_count_var = tk.StringVar(value="Uncategorized: 0")
-        ttk.Label(counts_frame, textvariable=self.total_count_var).pack(side="left", padx=(0, 15))
-        ttk.Label(counts_frame, textvariable=self.categorized_count_var).pack(side="left", padx=(0, 15))
-        ttk.Label(counts_frame, textvariable=self.uncategorized_count_var).pack(side="left")
 
         # Bindings
         self.tree.bind("<<TreeviewSelect>>", self.on_selection_change)
@@ -1215,6 +1096,15 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.edit_widget = None
         self._continuous_categorization_mode = False
         self._scroll_bindings_active = False
+
+    def _on_tree_horizontal_change(self, first, last):
+        """Keep the fixed totals directly under their scrolled columns."""
+        self.horizontal_scrollbar.set(first, last)
+        self.ledger_footer.xview_moveto(float(first))
+
+    def _scroll_ledger_horizontally(self, *args):
+        self.tree.xview(*args)
+        self.ledger_footer.xview_moveto(self.tree.xview()[0])
 
     def sort_column(self, column):
         """Sort the treeview by the specified column with visual feedback"""
@@ -1254,11 +1144,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             elif column == "type":
                 # Sort by transaction type (column index 2)
                 data.sort(key=lambda x: str(x[1][2]).lower(), reverse=self.sort_reverse)
+            elif column == "gst_rate":
+                data.sort(key=lambda x: self._parse_amount(str(x[1][self.COL['gst_rate']]).rstrip('%')),
+                          reverse=self.sort_reverse)
+                data.sort(key=lambda x: str(x[1][self.COL['gst_rate']]).strip() in ('0%', '-', 'Split'))
             elif column == "gst":
-                # Sort by GST rate (column index 7) - "-" (no GST/uncategorized)
-                # goes to the bottom, same zero-to-bottom logic as income/expense.
-                data.sort(key=lambda x: self._parse_amount(str(x[1][7]).split('%')[0]), reverse=self.sort_reverse)
-                data.sort(key=lambda x: str(x[1][7]).strip().startswith(('0%', '-')))
+                data.sort(key=lambda x: self._parse_amount(x[1][self.COL['gst']]), reverse=self.sort_reverse)
+                data.sort(key=lambda x: str(x[1][self.COL['gst']]).strip() == '-')
             elif column == "income":
                 # Sort by income amount (column index 5) - empty/zero values
                 # always go to the bottom, in both ascending and descending
@@ -1273,8 +1165,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 data.sort(key=lambda x: self._parse_amount(x[1][6]), reverse=self.sort_reverse)
                 data.sort(key=lambda x: self._parse_amount(x[1][6]) == 0.0)
             elif column == "balance":
-                # Sort by balance amount (column index 8)
-                data.sort(key=lambda x: self._parse_amount(x[1][8]), reverse=self.sort_reverse)
+                data.sort(key=lambda x: self._parse_amount(x[1][self.COL['balance']]), reverse=self.sort_reverse)
             elif column == "description":
                 # Sort by description/notes (column index 4)
                 data.sort(key=lambda x: str(x[1][4]).lower(), reverse=self.sort_reverse)
@@ -1287,7 +1178,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self.tree.move(item, "", row_index)
                 # Update row tag for alternating style
                 tag = self._compute_row_tag(values, row_index)
-                self.tree.item(item, tags=(tag,))
+                self.tree.item(item, tags=tag)
 
             # Restore selection visibility
             if selected_transaction_id is not None and selected_items:
@@ -1308,46 +1199,19 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.status_var.set(f"Error sorting by {column}")
 
     def _compute_row_tag(self, values, row_index):
-        """Compute the proper compound tag for a treeview row to maintain styling"""
-        # Infer transaction type from which amount column is populated rather than
-        # column 2 (display_type), because display_type can be a bank reference code
-        # like "POS", "DD", "EFTPOS", etc., which does not contain "income"/"expense".
-        # Column 5 = income_amount, column 6 = expense_amount.
-        income_val = str(values[self.COL['income']]).strip() if len(values) > self.COL['income'] else ""
-        expense_val = str(values[self.COL['expense']]).strip() if len(values) > self.COL['expense'] else ""
-        if income_val and income_val not in ("", "-", "0.00"):
-            base_tag = "income"
-        elif expense_val and expense_val not in ("", "-", "0.00"):
-            base_tag = "expense"
-        else:
-            # Fallback: check display_type text as a secondary heuristic
-            transaction_type = str(values[2]).lower() if len(values) > 2 else ""
-            if "income" in transaction_type:
-                base_tag = "income"
-            elif "expense" in transaction_type:
-                base_tag = "expense"
-            else:
-                base_tag = "expense"  # default to expense styling rather than unstyled neutral
+        """Return one background tag so uncategorized tint cannot lose precedence."""
+        category = str(values[self.COL['category']]).strip() if len(values) > self.COL['category'] else ''
+        if not category or category.casefold() == 'uncategorized':
+            return ('uncategorized_row',)
+        description = str(values[self.COL['description']]) if len(values) > self.COL['description'] else ''
+        if 'SPLIT:' in description.upper() or category == '- Split -':
+            return ('split_row', 'is_split')
+        return ('ledger_alt',) if row_index % 2 else ('ledger',)
 
-        # Alternating row banding
-        if row_index % 2 == 1:
-            base_tag = f"{base_tag}_alt"
-
-        # Split transaction check from description (column 4)
-        description = str(values[self.COL['description']]) if len(values) > self.COL['description'] else ""
-        is_split = "> SPLIT:" in description or "SPLIT:" in description
-
-        # Category status from column 3
-        category = str(values[self.COL['category']]).strip() if len(values) > 3 else ""
-        if not category or category == "Uncategorized":
-            category_status = "uncategorized"
-        else:
-            category_status = "categorized"
-
-        if is_split:
-            return f"{base_tag}_split {category_status}"
-        else:
-            return f"{base_tag} {category_status}"
+    def _set_transaction_row_values(self, item, values):
+        """Update values and their color together after an inline category change."""
+        index = self.tree.index(item)
+        self.tree.item(item, values=values, tags=self._compute_row_tag(values, index))
 
     def _parse_date(self, date_str):
         """Parse date string for sorting, using admin date format as primary"""
@@ -1418,21 +1282,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             if not clean_amount or clean_amount in ["-", "", "0.00", "$0.00"]:
                 return 0.0
 
-            # Remove currency symbols, commas, and extra whitespace
-            # Handle various currency formats: $, NZ$, USD$, etc.
-            clean_amount = clean_amount.replace("NZ$", "").replace("USD$", "").replace("$", "")
-            clean_amount = clean_amount.replace(",", "").replace(" ", "")
-
-            # Handle negative amounts (expenses might be shown as negative)
-            is_negative = clean_amount.startswith("-")
-            if is_negative:
-                clean_amount = clean_amount[1:]
-
-            # Parse the float value
-            amount_value = float(clean_amount)
-
-            # Return with original sign
-            return -amount_value if is_negative else amount_value
+            numeric = re.search(r"-?[\d,]+(?:\.\d+)?", clean_amount)
+            return float(numeric.group().replace(",", "")) if numeric else 0.0
 
         except (ValueError, TypeError) as e:
             logger.error(f"Error parsing amount '{amount_str}': {e}")
@@ -1448,7 +1299,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.heading("description", text="Notes")
         self.tree.heading("income", text="Income")
         self.tree.heading("expense", text="Expense")
-        self.tree.heading("gst", text="GST")
+        self.tree.heading("gst_rate", text="GST %")
+        self.tree.heading("gst", text="GST amount")
 
         # Balance is a running/cumulative total only meaningful in date
         # order - flag the header whenever a different sort is active so
@@ -1466,8 +1318,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.heading("id", text="ID" + arrow)
         elif self.sort_column_name == "type":
             self.tree.heading("type", text="Type" + arrow)
+        elif self.sort_column_name == "gst_rate":
+            self.tree.heading("gst_rate", text="GST %" + arrow)
         elif self.sort_column_name == "gst":
-            self.tree.heading("gst", text="GST" + arrow)
+            self.tree.heading("gst", text="GST amount" + arrow)
         elif self.sort_column_name == "description":
             self.tree.heading("description", text="Notes" + arrow)
         elif self.sort_column_name == "category":
@@ -1806,7 +1660,9 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 # Batch load details for visible split transactions
                 visible_split_ids = [t['id'] for t in display_transactions if t['id'] in split_parent_ids]
                 if visible_split_ids:
-                    split_details_cache = split_model.get_splits_for_ids(visible_split_ids)
+                    for offset in range(0, len(visible_split_ids), 500):
+                        split_details_cache.update(
+                            split_model.get_splits_for_ids(visible_split_ids[offset:offset + 500]))
             except Exception as e:
                 logger.error(f"Error pre-loading split details: {e}")
 
@@ -1909,13 +1765,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                         category = ""
 
                     categorized_count += 1
-                    category_status = "categorized"
-                elif category and category != 'Uncategorized':
+                elif category and str(category).strip().casefold() != 'uncategorized':
                     categorized_count += 1
-                    category_status = "categorized"
                 else:
                     uncategorized_count += 1
-                    category_status = "uncategorized"
                     category = "Uncategorized"
 
                 # Format transaction type for display (show QIF reference type if available)
@@ -1945,17 +1798,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                         description = description[6:].strip()
                     description = f"> SPLIT: {description}"
 
-                # Determine row tag for styling (alternating rows + transaction type)
-                base_tag = f"{transaction_type}"
-                if (start_index + i) % 2 == 1:
-                    base_tag = f"{base_tag}_alt"
-
-                # Add split styling with combined tag for visibility
-                if is_split_transaction:
-                    row_tag = f"{base_tag}_split {category_status}"
-                else:
-                    row_tag = f"{base_tag} {category_status}"
-
                 # Convert date for display using admin date format setting
                 raw_date = transaction['date']
                 try:
@@ -1975,12 +1817,16 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                         for split in split_details_cache[transaction['id']]
                         for line in split.get('lines', [])
                     )
+                    gst_rate_display = "Split"
                     gst_display = self.format_currency(gst_total)
                 elif cat_id and cat_id in gst_cache:
+                    gst_rate_display = f"{gst_cache[cat_id] or 0:g}%"
                     gst_display = self._format_gst_amount(amount, gst_cache[cat_id])
                 elif cat_id:
+                    gst_rate_display = "0%"
                     gst_display = self._format_gst_amount(amount, 0)
                 else:
+                    gst_rate_display = "-"
                     gst_display = "-"
 
                 # Prepare item data (removed checkbox column)
@@ -1992,11 +1838,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     description,
                     income_amount,
                     expense_amount,
+                    gst_rate_display,
                     gst_display,
                     balance
                 )
 
-                items_to_insert.append((item_data, row_tag))
+                items_to_insert.append((item_data, self._compute_row_tag(item_data, start_index + i)))
 
             # Batch insert all items for better performance
             batch_size = 50  # Insert in smaller batches to maintain responsiveness
@@ -2005,7 +1852,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 batch_items = items_to_insert[batch_start:batch_end]
 
                 for item_data, row_tag in batch_items:
-                    self.tree.insert("", "end", values=item_data, tags=(row_tag,))
+                    self.tree.insert("", "end", values=item_data, tags=row_tag)
 
                 # Allow UI updates between batches
                 if batch_end < len(items_to_insert):
@@ -2018,10 +1865,10 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             total_count = len(transactions)
             displayed_count = len(display_transactions)
 
-            # Update the count labels in the summary panel
-            self.total_count_var.set(f"Total: {displayed_count}")
-            self.categorized_count_var.set(f"Categorized: {categorized_count}")
-            self.uncategorized_count_var.set(f"Uncategorized: {uncategorized_count}")
+            totals = summarize_transactions(display_transactions, gst_cache, split_details_cache)
+            self.ledger_footer.set_visible_totals(displayed_count, totals['income'],
+                                                  totals['expenses'], totals['gst'],
+                                                  categorized_count, uncategorized_count)
 
             if total_count > 0:
                 categorized_percentage = (categorized_count / displayed_count) * 100 if displayed_count > 0 else 0
@@ -2032,10 +1879,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 self.status_var.set(status_text)
             else:
                 self.status_var.set("No transactions found")
-                # Reset counts when no transactions
-                self.total_count_var.set("Total: 0")
-                self.categorized_count_var.set("Categorized: 0")
-                self.uncategorized_count_var.set("Uncategorized: 0")
 
         finally:
             # Re-enable tree display (headings only, no tree lines)
@@ -2056,63 +1899,25 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     self._empty_label.place_forget()
 
     def configure_tree_styling(self):
-        """Configure tree styling for better performance"""
-        # Configure row colors for different transaction types and states
-        self.tree.tag_configure("income", background="#f0fff0", foreground="#006400")
-        self.tree.tag_configure("income_alt", background="#d8f0d8", foreground="#006400")
-        self.tree.tag_configure("expense", background="#fff5f5", foreground="#8b0000")
-        self.tree.tag_configure("expense_alt", background="#f0dada", foreground="#8b0000")
-
-        # Category status styling -no foreground override so income/expense colors are preserved
-        self.tree.tag_configure("categorized")
-        self.tree.tag_configure("uncategorized", font=("TkDefaultFont", 9, "italic"))
-
-        # Neutral transaction styling -standard colors, no special background
-        self.tree.tag_configure("neutral", background="", foreground="")
-        self.tree.tag_configure("neutral_alt", background="", foreground="")
-        self.tree.tag_configure("neutral_split", background="#e6f0ff", foreground="#0047AB")
-
-        # Split transaction styling - use background highlight for visibility
-        # Create specific split tags that combine with income/expense styling
-        self.tree.tag_configure("split", background="#e6f0ff", foreground="#0047AB")  # Light blue bg, cobalt blue text
-        self.tree.tag_configure("income_split", background="#e6f0ff", foreground="#0047AB")
-        self.tree.tag_configure("income_alt_split", background="#d6e6ff", foreground="#0047AB")
-        self.tree.tag_configure("expense_split", background="#e6f0ff", foreground="#0047AB")
-        self.tree.tag_configure("expense_alt_split", background="#d6e6ff", foreground="#0047AB")
-
-        # Search match highlighting -applied to rows matching the search query
-        self.tree.tag_configure("search_match", background="#fff3cd")
+        """Use the restrained stripes and focus colors from the balanced ledger."""
+        self.tree.tag_configure("ledger", background="#ffffff", foreground="#263342")
+        self.tree.tag_configure("ledger_alt", background="#fafbfd", foreground="#263342")
+        self.tree.tag_configure("uncategorized_row", background="#fff0dc", foreground="#263342")
+        self.tree.tag_configure("split_row", background="#edf5fa", foreground="#234b63")
+        self.tree.tag_configure("is_split")
 
     def update_summary(self):
-        """Update summary information with caching for better performance"""
+        """Update the company balance independently of the filtered rows."""
         if not self.transaction_manager:
             return
 
         try:
-            # Get summary from manager (this should be cached in the manager)
-            summary = self.transaction_manager.get_balance_summary()
-
-            # Update labels efficiently
-            income = summary.get('income', 0)
-            expenses = summary.get('expenses', 0)
-            balance = summary.get('balance', 0)
-
-            # Batch update to reduce redraws
-            self.income_label.config(text=self.format_currency(income))
-            self.expenses_label.config(text=self.format_currency(expenses))
-            self.balance_label.config(
-                text=self.format_currency(balance),
-                bootstyle=SUCCESS if balance >= 0 else DANGER
-            )
+            balance = company_ending_balance(self.transaction_manager.db_path)
+            self.ledger_footer.set_company_balance(balance)
 
         except Exception as e:
             logger.error(f"Error updating summary: {e}")
-            # Show an error indicator, not a fabricated $0 - a transient
-            # DB error must never look like a genuine zero balance to the
-            # user (they'd have no way to tell the two apart otherwise).
-            self.income_label.config(text="—")
-            self.expenses_label.config(text="—")
-            self.balance_label.config(text="Error", bootstyle=WARNING)
+            self.ledger_footer.set_company_balance(error=True)
 
     def _debounced_filter(self):
         """Debounce search input to avoid filtering on every keystroke"""
@@ -2258,16 +2063,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 logger.warning(f"Could not calculate opening balance: {e}")
 
         # Populate tree with filtered transactions
-        if filtered_transactions:
-            self.populate_tree_with_transactions(
-                filtered_transactions, 0, opening_balance=opening_balance)
-
-        # Highlight rows that match the search text
-        if search_text:
-            for item in self.tree.get_children():
-                existing_tags = list(self.tree.item(item, 'tags'))
-                existing_tags.append("search_match")
-                self.tree.item(item, tags=existing_tags)
+        self.populate_tree_with_transactions(
+            filtered_transactions, 0, opening_balance=opening_balance)
 
         # Update status
         self.status_var.set(f"Showing {len(filtered_transactions)} of {len(all_transactions)} transactions")
@@ -3376,15 +3173,18 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     updated_values[self.COL['category']] = new_value
                     category = self.category_model.get_category(category_id)
                     amount = self.transaction_manager.get_transaction(int(transaction_id))['amount']
+                    rate = category.get('gst_percentage', 0) if category else 0
+                    updated_values[self.COL['gst_rate']] = f"{rate or 0:g}%"
                     updated_values[self.COL['gst']] = self._format_gst_amount(
-                        amount, category.get('gst_percentage', 0) if category else 0
+                        amount, rate
                     )
-                    self.tree.item(self.editing_item, values=updated_values)
+                    self._set_transaction_row_values(self.editing_item, updated_values)
 
                     # Auto-apply to uncategorized transactions with exact same description
                     description = str(values[self.COL['description']]).strip()
                     auto_count = self._auto_apply_category_to_matching(
                         transaction_id, description, category_id, new_value)
+                    self._refresh_visible_totals_from_tree()
 
                     if auto_count > 0:
                         self.status_var.set(
@@ -3415,7 +3215,22 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         from model.gst_calculator import GSTCalculator
         rate = rate or 0
         gst = GSTCalculator.calculate_gst_inclusive(float(amount), rate)['gst_amount']
-        return f"{rate:g}%  {self.format_currency(gst)}"
+        return self.format_currency(gst)
+
+    def _refresh_visible_totals_from_tree(self):
+        """Refresh the footer after coding without rebuilding or scrolling rows."""
+        income = expenses = gst = 0.0
+        categorized = 0
+        children = self.tree.get_children()
+        for item in children:
+            values = self.tree.item(item, 'values')
+            income += self._parse_amount(values[self.COL['income']])
+            expenses += self._parse_amount(values[self.COL['expense']])
+            gst += self._parse_amount(values[self.COL['gst']])
+            category = str(values[self.COL['category']]).strip()
+            categorized += bool(category) and category.casefold() != 'uncategorized'
+        self.ledger_footer.set_visible_totals(len(children), income, expenses, gst,
+                                              categorized, len(children) - categorized)
 
     def _auto_apply_category_to_matching(self, source_id, description, category_id, category_name):
         """Silently apply category to all uncategorized transactions with the exact same description.
@@ -3461,11 +3276,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                             and values[self.COL['category']] == 'Uncategorized'
                             and str(values[self.COL['description']]).strip().casefold() == description.casefold()):
                         values[self.COL['category']] = category_name
+                        values[self.COL['gst_rate']] = f"{rate or 0:g}%"
                         values[self.COL['gst']] = self._format_gst_amount(
                             updated_amounts[str(values[self.COL['id']])],
                             rate
                         )
-                        self.tree.item(item, values=values)
+                        self._set_transaction_row_values(item, values)
                 self._filter_cache_key = None
                 self._filter_cache_data = None
             return count
@@ -3519,6 +3335,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self._filter_cache_key = None
             self._filter_cache_data = None
             self.filter_transactions()
+            self.update_summary()
 
         except Exception as e:
             logger.error(f"Error updating transaction type: {e}")
@@ -4764,7 +4581,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             self.tree.column("description", width=300, anchor="w", stretch=True, minwidth=200)
             self.tree.column("income", width=120, anchor="e", stretch=False, minwidth=100)
             self.tree.column("expense", width=120, anchor="e", stretch=False, minwidth=100)
-            self.tree.column("gst", width=145, anchor="center", stretch=False, minwidth=120)
+            self.tree.column("gst_rate", width=75, anchor="e", stretch=False, minwidth=70)
+            self.tree.column("gst", width=125, anchor="e", stretch=False, minwidth=110)
             self.tree.column("balance", width=140, anchor="e", stretch=False, minwidth=120)
 
             # Ensure headings are properly configured (removed selected column)
@@ -4776,8 +4594,11 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                               command=lambda: self.sort_column("description"))
             self.tree.heading("income", text="Income", anchor="e", command=lambda: self.sort_column("income"))
             self.tree.heading("expense", text="Expense", anchor="e", command=lambda: self.sort_column("expense"))
-            self.tree.heading("gst", text="GST", anchor="center", command=lambda: self.sort_column("gst"))
+            self.tree.heading("gst_rate", text="GST %", anchor="e", command=lambda: self.sort_column("gst_rate"))
+            self.tree.heading("gst", text="GST amount", anchor="e", command=lambda: self.sort_column("gst"))
             self.tree.heading("balance", text="Balance", anchor="e", command=lambda: self.sort_column("balance"))
+            if hasattr(self, 'ledger_footer'):
+                self.ledger_footer.sync_with_tree()
 
         except Exception as e:
             logger.error(f"Error reconfiguring tree columns: {e}")

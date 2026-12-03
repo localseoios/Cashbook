@@ -68,9 +68,9 @@ def _make_frame(rows):
     return frame
 
 
-# columns: id, date, type, category, description, income, expense, gst, balance
-def _row(id_, date, type_, category, desc, income, expense, gst, balance):
-    return (id_, date, type_, category, desc, income, expense, gst, balance)
+# columns: id, date, type, category, description, income, expense, GST %, GST amount, balance
+def _row(id_, date, type_, category, desc, income, expense, gst_rate, balance, gst_amount="NZ$0.00"):
+    return (id_, date, type_, category, desc, income, expense, gst_rate, gst_amount, balance)
 
 
 @pytest.mark.unit
@@ -129,11 +129,20 @@ class TestNewlySortableColumns:
         ordered_types = [frame.tree.item(i, "values")[2] for i in frame.tree.get_children()]
         assert ordered_types == sorted(ordered_types, key=str.lower)
 
-    def test_sort_by_gst_puts_dash_and_zero_percent_last(self):
+    def test_sort_by_gst_rate_puts_dash_and_zero_percent_last(self):
         frame = _make_frame(self._rows())
-        CompanyFrame.sort_column(frame, "gst")
+        CompanyFrame.sort_column(frame, "gst_rate")
         ordered_gst = [frame.tree.item(i, "values")[7] for i in frame.tree.get_children()]
+        assert ordered_gst[0] == "15%"
         assert ordered_gst[-1] in ("-", "0%")
+
+    def test_sort_by_gst_amount_uses_currency_value(self):
+        frame = _make_frame([
+            _row("1", "2025-01-01", "Expense", "A", "x", "", "10", "15%", "-10", "NZ$1.30"),
+            _row("2", "2025-01-02", "Expense", "B", "y", "", "100", "15%", "-110", "NZ$13.04"),
+        ])
+        CompanyFrame.sort_column(frame, "gst")
+        assert [frame.tree.item(i, "values")[0] for i in frame.tree.get_children()] == ["1", "2"]
 
 
 @pytest.mark.unit
@@ -171,11 +180,13 @@ class TestInlineTypeEditRefreshesFully:
         frame._filter_cache_key = "stale"
         frame._filter_cache_data = "stale"
         frame.filter_transactions = mock.Mock()
+        frame.update_summary = mock.Mock()
 
         CompanyFrame._update_type_efficiently(frame, transaction_id=1, new_value="income",
                                                values=("1", "2025-01-01", "expense", "A", "x", "", "10.00", "0%", "10.00"))
 
         frame.transaction_manager.update_transaction_type.assert_called_once_with(1, "income")
         frame.filter_transactions.assert_called_once()
+        frame.update_summary.assert_called_once()
         assert frame._filter_cache_key is None
         assert frame._filter_cache_data is None

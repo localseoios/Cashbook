@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cashbook · Transaction table design choices</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #edf1f5; color: #263342; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .shell { max-width: 1510px; margin: 0 auto; padding: 26px 28px 48px; }
+    .intro { display: flex; gap: 24px; align-items: end; justify-content: space-between; margin-bottom: 22px; }
+    .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; color: #187484; }
+    h1 { font-size: 26px; letter-spacing: -.035em; margin: 7px 0; }
+    .intro p { max-width: 660px; margin: 0; color: #627080; line-height: 1.5; font-size: 14px; }
+    .sample { white-space: nowrap; color: #627080; font-size: 12px; border: 1px solid #d7e0e7; border-radius: 18px; padding: 8px 12px; background: #fff; }
+    .chooser { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .choice { border: 1px solid #d6dfe7; border-radius: 13px; padding: 15px 17px; background: #fff; text-align: left; color: #263342; min-height: 95px; transition: border-color .15s, box-shadow .15s, transform .15s; }
+    .choice:hover { transform: translateY(-1px); border-color: #88afb6; }
+    .choice[aria-selected="true"] { border-color: #3f7fe8; box-shadow: 0 0 0 2px #c8dcfb; }
+    .choice strong { display: block; font-size: 14px; margin-bottom: 5px; }
+    .choice span { color: #667584; font-size: 12px; line-height: 1.4; display: block; }
+    .app { background: #fff; border: 1px solid #d5dee6; border-radius: 14px; box-shadow: 0 12px 30px #25364c0d; overflow: hidden; }
+    .app-top { padding: 19px 23px 15px; display: flex; justify-content: space-between; gap: 18px; align-items: center; }
+    .app-top h2 { margin: 0 0 3px; font-size: 20px; letter-spacing: -.025em; }
+    .app-top p { margin: 0; font-size: 12px; color: #748291; }
+    .app-top .actions { display: flex; gap: 8px; }
+    .action { border: 1px solid #d4dee4; border-radius: 7px; padding: 8px 13px; background: white; color: #344658; font-size: 12px; font-weight: 650; }
+    .action.primary { border-color: #3f7fe8; background: #3f7fe8; color: white; }
+    .section { padding: 8px 22px 21px; }
+    .heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; gap: 16px; }
+    .heading h3 { margin: 0; font-size: 16px; }
+    .heading small { color: #6a7a88; font-size: 11px; }
+    .controls { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; margin-bottom: 11px; }
+    .controls label { font-size: 12px; font-weight: 650; color: #48586a; }
+    .controls input, .controls select { border: 1px solid #cdd7df; background: #fff; border-radius: 6px; padding: 8px 10px; color: #263342; font-size: 12px; outline-color: #3f7fe8; height: 35px; }
+    .controls input { width: 230px; }
+    .controls button { border: 1px solid #cdd7df; background: white; border-radius: 6px; min-height: 35px; padding: 0 11px; color: #35475a; font-size: 12px; }
+    .controls button:hover { background: #f2f7f7; }
+    .table-wrap { overflow: auto; max-height: 420px; border: 1px solid #dce3e9; }
+    table { width: 100%; min-width: 1170px; border-spacing: 0; table-layout: fixed; font-size: 12px; }
+    col.id { width: 5%; } col.date { width: 9%; } col.type { width: 10%; }
+    col.category { width: 14%; } col.notes { width: 19%; } col.income { width: 9%; }
+    col.expense { width: 9%; } col.rate { width: 6%; } col.gst { width: 9%; } col.balance { width: 10%; }
+    th, td { padding: 10px 10px; border-bottom: 1px solid #e6ebef; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    th { font-size: 11px; font-weight: 700; text-align: left; }
+    th.number, td.number { text-align: right; font-variant-numeric: tabular-nums; }
+    .text-muted { color: #84929f; } .note { color: #4e5e6f; }
+    .category-name { overflow: hidden; text-overflow: ellipsis; display: block; }
+    .uncategorized { color: #a25c19; font-weight: 650; }
+    tbody tr { cursor: pointer; } tbody tr:hover { background: #f3f8fb !important; }
+    tbody tr.selected { background: #dceaff !important; box-shadow: inset 3px 0 #3f7fe8; }
+    tfoot td { overflow: visible; text-overflow: clip; font-variant-numeric: tabular-nums; }
+    .footlabel { font-size: 11px; font-weight: 700; }
+    .foot-hint { font-size: 10px; font-weight: 500; display: block; margin-top: 4px; }
+    .foot-amount { font-size: 13px; font-weight: 750; }
+    .foot-secondary td { padding-top: 9px; padding-bottom: 9px; }
+    .footer-caption { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 10px; font-size: 11px; color: #657484; }
+    .footer-caption strong { color: #354759; }
+    .design-note { border: 1px solid #d6e5f7; border-radius: 9px; margin: 17px 22px 21px; padding: 12px 15px; background: #f5f9ff; color: #3e5f87; font-size: 12px; line-height: 1.5; }
+    .design-note strong { color: #22558d; }
+
+    /* A: familiar ledger, restrained grid, two explicit total lines. */
+    .mode-a thead th { background: #e9edf0; color: #324252; border-bottom: 2px solid #cfd8df; }
+    .mode-a tbody tr:nth-child(even) { background: #fafbfd; }
+    .mode-a tfoot .foot-main td { background: #e8f2ff; border-top: 2px solid #3f7fe8; border-bottom-color: #d5e4f7; }
+    .mode-a tfoot .foot-secondary td { background: #f5f9ff; color: #22558d; }
+    .mode-a .foot-hint { color: #4b6f96; }
+
+    /* B: grouped header puts tax treatment beside the money movement. */
+    .mode-b table { font-size: 12px; }
+    .mode-b thead .group th { padding: 7px 10px; background: #172f43; color: #bcd3dc; text-transform: uppercase; font-size: 9px; letter-spacing: .08em; border-bottom: 0; }
+    .mode-b thead .labels th { background: #23445a; color: #fff; border-bottom: 1px solid #47687d; }
+    .mode-b thead .labels th.tax, .mode-b thead .group th.tax { background: #146d72; }
+    .mode-b tbody td.tax { background: #f1f9f8; }
+    .mode-b tbody tr:nth-child(even) { background: #fafbfd; }
+    .mode-b tbody td.tax-number { font-weight: 700; color: #156d6a; }
+    .mode-b .chip { display: inline-block; padding: 4px 7px; border-radius: 5px; background: #eff3f5; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .mode-b .chip.uncategorized { background: #fff1df; }
+    .mode-b tfoot .foot-main td { background: #e0f2ef; border-top: 2px solid #107c73; }
+    .mode-b tfoot .foot-main td.tax { background: #c8e8e2; }
+    .mode-b tfoot .foot-secondary td { background: #f3faf8; color: #22645f; }
+    .mode-b .foot-hint { color: #477f76; }
+
+    /* C: dense register with quiet columns and a strong amount hierarchy. */
+    .mode-c .table-wrap { max-height: 345px; }
+    .mode-c th, .mode-c td { padding-top: 8px; padding-bottom: 8px; }
+    .mode-c thead th { background: #fff; color: #647588; border-bottom: 2px solid #95a7b5; text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
+    .mode-c tbody tr:nth-child(even) { background: #f8fafb; }
+    .mode-c tbody td.number { font-weight: 630; color: #263b4d; }
+    .mode-c tbody td.gst-value { color: #0d7974; font-weight: 750; }
+    .mode-c tbody td.rate-value { color: #657b87; }
+    .mode-c tfoot td { border-bottom-color: #d7e4eb; }
+    .mode-c tfoot .foot-main td { background: #e7eef3; border-top: 3px solid #28465b; }
+    .mode-c tfoot .foot-secondary td { background: #f4f7f9; color: #345366; }
+    .mode-c .foot-hint { color: #6d8290; }
+    @media (max-width: 850px) {
+      .shell { padding: 15px 12px 30px; }
+      .intro { display: block; } .sample { display: inline-block; margin-top: 12px; }
+      .chooser { grid-template-columns: 1fr; gap: 7px; }
+      .choice { min-height: 0; }
+      .app-top { padding: 15px; } .app-top .actions { display: none; }
+      .section { padding: 8px 12px 15px; }
+      .design-note { margin: 12px; }
+    }
+  </style>
+</head>
+<body>
+<main class="shell">
+  <div class="intro">
+    <div><div class="eyebrow">Cashbook · Design preview</div><h1>Transaction table options</h1>
+      <p>Choose a layout before the desktop UI is changed. In every option, income, expense and GST totals sit directly under their columns. The company ending balance has its own row under Balance.</p></div>
+    <div class="sample">Illustrative transactions · interactive preview</div>
+  </div>
+  <nav class="chooser" aria-label="Design options" role="tablist">
+    <button class="choice" data-mode="a" role="tab" aria-selected="true"><strong>A · Balanced ledger</strong><span>Closest to Cashbook today. Clean grid and restrained total rows.</span></button>
+    <button class="choice" data-mode="b" role="tab" aria-selected="false"><strong>B · GST review</strong><span>Grouped headings and a shaded GST area make tax coding easier to scan.</span></button>
+    <button class="choice" data-mode="c" role="tab" aria-selected="false"><strong>C · Compact register</strong><span>More rows in view with a quieter header and stronger numeric alignment.</span></button>
+  </nav>
+  <section class="app mode-a" id="preview" role="tabpanel" aria-label="Transaction table preview">
+    <div class="app-top"><div><h2>Demo</h2><p>Company transactions</p></div>
+      <div class="actions"><button class="action">+ Add transaction</button><button class="action primary">Manage categories</button></div></div>
+    <div class="section">
+      <div class="heading"><h3>Transactions</h3><small>Click a row to see its selection state</small></div>
+      <div class="controls">
+        <label for="search">Find</label><input id="search" type="search" placeholder="Search notes or category">
+        <label for="category">Category</label><select id="category"><option value="all">All categories</option><option>Uncategorized</option><option>Bank Fees</option><option>Sales Revenue</option><option>Office Expenses</option><option>Subscriptions</option></select>
+        <button id="sort" type="button" aria-label="Sort category ascending">Category ↑</button>
+        <button id="reset" type="button">Clear filters</button>
+      </div>
+      <div class="table-wrap"><table aria-label="Example Cashbook transactions">
+        <colgroup><col class="id"><col class="date"><col class="type"><col class="category"><col class="notes"><col class="income"><col class="expense"><col class="rate"><col class="gst"><col class="balance"></colgroup>
+        <thead id="table-head"></thead><tbody id="table-body"></tbody><tfoot id="table-foot"></tfoot>
+      </table></div>
+      <div class="footer-caption"><span id="count"></span><span>Balance values in rows follow date order, even when the display is sorted.</span></div>
+    </div>
+    <div class="design-note" id="design-note"></div>
+  </section>
+</main>
+<script>
+  const rows = [
+    { id: 101, date: '02/10/2023', type: 'Visa Purchase', category: 'Bank Fees', notes: 'Monthly merchant fee', income: 0, expense: 71.10, rate: 0, balance: -71.10 },
+    { id: 102, date: '02/10/2023', type: 'EFTPOS', category: 'Uncategorized', notes: 'Damasco · card purchase', income: 0, expense: 54.00, rate: null, balance: -125.10 },
+    { id: 103, date: '03/10/2023', type: 'Payment', category: 'Sales Revenue', notes: 'Client payment · invoice 203', income: 230.00, expense: 0, rate: 15, balance: 104.90 },
+    { id: 104, date: '04/10/2023', type: 'EFTPOS', category: 'Office Expenses', notes: 'Supplies for the office', income: 0, expense: 115.00, rate: 15, balance: -10.10 },
+    { id: 105, date: '05/10/2023', type: 'Payment', category: 'Uncategorized', notes: 'Bank transfer · reference 445', income: 450.00, expense: 0, rate: null, balance: 439.90 },
+    { id: 106, date: '06/10/2023', type: 'Visa Purchase', category: 'Subscriptions', notes: 'Monthly software plan', income: 0, expense: 51.76, rate: 0, balance: 388.14 },
+  ];
+  const companyEndingBalance = 12451.80; // Illustrative company-wide amount, independent of the filters.
+  const descriptions = {
+    a: '<strong>Balanced ledger:</strong> A familiar table with soft row stripes. One aligned totals row shows the visible amounts; the second row reserves the Balance column for the company-wide ending balance.',
+    b: '<strong>GST review:</strong> A grouped heading and shaded tax cells make the percentage and GST amount easy to compare. Category chips help uncategorized entries stand out.',
+    c: '<strong>Compact register:</strong> Tighter rows show more transactions at once. The high-contrast total line and tabular numbers make figures easy to scan across columns.'
+  };
+  const app = document.getElementById('preview');
+  const head = document.getElementById('table-head');
+  const body = document.getElementById('table-body');
+  const foot = document.getElementById('table-foot');
+  const search = document.getElementById('search');
+  const category = document.getElementById('category');
+  const sort = document.getElementById('sort');
+  let mode = 'a', direction = 0, selectedId = null;
+  const money = value => 'NZ$ ' + Number(value).toLocaleString('en-NZ', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const amount = value => value ? money(value) : '<span class="text-muted">—</span>';
+  const gst = row => row.rate == null ? null : Math.round((row.income || row.expense) * row.rate / (100 + row.rate) * 100) / 100;
+
+  function render() {
+    app.className = 'app mode-' + mode;
+    document.getElementById('design-note').innerHTML = descriptions[mode];
+    document.querySelectorAll('.choice').forEach(button => button.setAttribute('aria-selected', String(button.dataset.mode === mode)));
+    const group = mode === 'b' ? '<tr class="group"><th colspan="5">Transaction details</th><th colspan="2">Money movement</th><th colspan="2" class="tax">GST treatment</th><th>Running</th></tr>' : '';
+    head.innerHTML = group + '<tr class="labels">' + [
+      ['ID', ''], ['Date', ''], ['Type', ''], ['Category', ''], ['Notes', ''],
+      ['Income', 'number'], ['Expense', 'number'], ['GST %', 'number tax'], ['GST amount', 'number tax'], ['Balance', 'number']
+    ].map(([label, cls]) => `<th scope="col" class="${cls}">${label}</th>`).join('') + '</tr>';
+    const query = search.value.trim().toLowerCase();
+    let visible = rows.filter(row => (category.value === 'all' || row.category === category.value) &&
+      (!query || `${row.id} ${row.category} ${row.notes} ${row.type}`.toLowerCase().includes(query)));
+    if (direction) visible.sort((a, b) => direction * a.category.localeCompare(b.category) || a.id - b.id);
+    body.innerHTML = visible.length ? visible.map(row => {
+      const tax = gst(row);
+      const cat = `<span class="category-name ${mode === 'b' ? 'chip' : ''} ${row.category === 'Uncategorized' ? 'uncategorized' : ''}">${row.category}</span>`;
+      return `<tr data-id="${row.id}" class="${selectedId === row.id ? 'selected' : ''}" tabindex="0" aria-selected="${selectedId === row.id}">
+        <td>${row.id}</td><td>${row.date}</td><td>${row.type}</td><td>${cat}</td><td class="note" title="${row.notes}">${row.notes}</td>
+        <td class="number">${amount(row.income)}</td><td class="number">${amount(row.expense)}</td>
+        <td class="number tax rate-value">${row.rate == null ? '—' : row.rate + '%'}</td>
+        <td class="number tax tax-number gst-value">${tax == null ? '—' : money(tax)}</td>
+        <td class="number">${money(row.balance)}</td></tr>`;
+    }).join('') : '<tr><td colspan="10" style="text-align:center;padding:26px;color:#71818e">No transactions match these filters</td></tr>';
+    const total = key => visible.reduce((sum, row) => sum + row[key], 0);
+    const taxTotal = visible.reduce((sum, row) => sum + (gst(row) || 0), 0);
+    foot.innerHTML = `<tr class="foot-main"><td colspan="5"><span class="footlabel">VISIBLE TOTALS</span><span class="foot-hint">${visible.length} of ${rows.length} example transactions shown</span></td>
+      <td class="number"><span class="foot-amount">${money(total('income'))}</span></td>
+      <td class="number"><span class="foot-amount">${money(total('expense'))}</span></td>
+      <td class="number text-muted">—</td>
+      <td class="number tax"><span class="foot-amount">${money(taxTotal)}</span></td><td class="number text-muted">—</td></tr>
+      <tr class="foot-secondary"><td colspan="9"><span class="footlabel">COMPANY ENDING BALANCE</span><span class="foot-hint">All company transactions · does not change with filters</span></td>
+      <td class="number"><span class="foot-amount">${money(companyEndingBalance)}</span></td></tr>`;
+    const categorized = visible.filter(row => row.category !== 'Uncategorized').length;
+    document.getElementById('count').innerHTML = `<strong>${visible.length} shown</strong> · ${categorized} categorized · ${visible.length - categorized} uncategorized`;
+    sort.textContent = direction === 1 ? 'Category ↑' : direction === -1 ? 'Category ↓' : 'Category ↕';
+    sort.setAttribute('aria-label', `Sort category ${direction === 1 ? 'descending' : 'ascending'}`);
+  }
+  document.querySelectorAll('.choice').forEach(button => button.addEventListener('click', () => { mode = button.dataset.mode; render(); }));
+  search.addEventListener('input', render);
+  category.addEventListener('change', render);
+  sort.addEventListener('click', () => { direction = direction === 1 ? -1 : 1; render(); });
+  document.getElementById('reset').addEventListener('click', () => { search.value = ''; category.value = 'all'; direction = 0; selectedId = null; render(); });
+  body.addEventListener('click', event => { const row = event.target.closest('tr[data-id]'); if (row) { selectedId = Number(row.dataset.id); render(); } });
+  body.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.target.closest('tr[data-id]')?.click(); } });
+  render();
+</script>
+</body>
+</html>

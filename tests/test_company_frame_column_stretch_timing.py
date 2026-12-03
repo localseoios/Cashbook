@@ -46,7 +46,8 @@ class TestReconfigureTreeColumnsIncludesGst:
         CompanyFrame.reconfigure_tree_columns(frame)
 
         assert frame.tree.columns["gst"]["stretch"] is False
-        assert frame.tree.columns["gst"]["width"] == 60
+        assert frame.tree.columns["gst"]["width"] == 125
+        assert frame.tree.columns["gst_rate"]["width"] == 75
 
     def test_gst_heading_is_reapplied(self):
         frame = CompanyFrame.__new__(CompanyFrame)
@@ -54,7 +55,8 @@ class TestReconfigureTreeColumnsIncludesGst:
 
         CompanyFrame.reconfigure_tree_columns(frame)
 
-        assert frame.tree.headings["gst"]["text"] == "GST"
+        assert frame.tree.headings["gst"]["text"] == "GST amount"
+        assert frame.tree.headings["gst_rate"]["text"] == "GST %"
 
 
 @pytest.mark.unit

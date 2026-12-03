@@ -8,7 +8,9 @@ logger = logging.getLogger(__name__)
 
 from model.category import Category
 from model.account import Account
+from model.gst_calculator import GSTCalculator
 from utils.autocomplete_mixin import CategoryAutocompleteMixin
+from utils.currency_utils import format_currency
 from view.components.date_picker import DatePicker
 
 
@@ -40,12 +42,18 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         
         # Data storage
         self.categories = {}
+        self._category_records = []
+        self._available_categories = []
+        self._category_labels_by_id = {}
+        self._category_type_by_label = {}
+        self._category_rates_by_id = {}
         self.accounts = {}
         
         # Create dialog
         self.create_dialog()
         self.load_data()
         self.populate_fields()
+        self._initial_state = self._form_snapshot()
     
     def create_dialog(self):
         """Create the transaction dialog"""
@@ -57,27 +65,23 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         self.dialog.transient(self.parent)
         self.dialog.grab_set()
 
-        # Set minimum size; let the window manager size appropriately
-        self.dialog.minsize(550, 600)
-
-        # Center the dialog on the parent window using parent dimensions
-        self.dialog.update_idletasks()
+        # A compact, predictable form rather than a window that takes up
+        # two thirds of a large desktop display.
+        self.dialog.minsize(520, 560)
         parent_x = self.parent.winfo_rootx()
         parent_y = self.parent.winfo_rooty()
         parent_w = self.parent.winfo_width()
         parent_h = self.parent.winfo_height()
-        # Use 65% of parent width/height as initial size, clamped to minsize
-        dialog_w = max(550, int(parent_w * 0.65))
-        dialog_h = max(600, int(parent_h * 0.75))
+        dialog_w = min(680, max(520, int(parent_w * 0.8)))
+        dialog_h = min(640, max(560, int(parent_h * 0.8)))
         x = parent_x + (parent_w - dialog_w) // 2
         y = parent_y + (parent_h - dialog_h) // 2
-        self.dialog.geometry(f"+{x}+{y}")
+        self.dialog.geometry(f"{dialog_w}x{dialog_h}+{x}+{y}")
 
         self.dialog.protocol("WM_DELETE_WINDOW", self.cancel)
         self.dialog.bind("<Escape>", lambda e: self.cancel())
 
-        # Main frame with less padding to fit more content
-        main_frame = ttk.Frame(self.dialog, padding=20)
+        main_frame = ttk.Frame(self.dialog, padding=22)
         main_frame.pack(fill="both", expand=True)
         
         # Header
@@ -86,20 +90,18 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         # Form
         self.create_form(main_frame)
         
-        # Buttons
-        self.create_buttons(main_frame)
-        
-        # Error display
         self.error_var = tk.StringVar()
-        error_label = ttk.Label(main_frame, textvariable=self.error_var, foreground="red", wraplength=600)
-        error_label.pack(pady=(5, 5))
+        error_label = ttk.Label(main_frame, textvariable=self.error_var,
+                                foreground="#a33b3b", wraplength=580)
+        error_label.pack(fill="x", pady=(0, 4))
+        self.create_buttons(main_frame)
 
         self.date_entry.focus_set()
 
     def create_header(self, parent):
         """Create header section"""
         header_frame = ttk.Frame(parent)
-        header_frame.pack(fill="x", pady=(0, 20))
+        header_frame.pack(fill="x", pady=(0, 14))
 
         # Title
         title_text = "Edit Transaction Details" if self.mode == "edit" else "Add New Transaction"
@@ -109,7 +111,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             text=title_text,
             font=("TkDefaultFont", 16, "bold")
         )
-        title_label.pack(side="left")
+        title_label.pack(anchor="w")
         
         # Info label
         info_text = "Modify transaction information below" if self.mode == "edit" else "Fill in the transaction details below"
@@ -119,178 +121,108 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             font=("TkDefaultFont", 10),
             foreground="gray"
         )
-        info_label.pack(side="left", padx=(15, 0))
+        info_label.pack(anchor="w", pady=(4, 10))
+        ttk.Separator(header_frame, orient="horizontal", bootstyle=PRIMARY).pack(fill="x")
     
     def create_form(self, parent):
-        """Create form fields"""
-        form_frame = ttk.Labelframe(parent, text="Transaction Details", padding=20)
-        form_frame.pack(fill="both", expand=True, pady=(0, 20))
-        
-        # Configure grid
-        form_frame.grid_columnconfigure(1, weight=1)
-        
-        row = 0
-        
-        # Date field
-        ttk.Label(form_frame, text="Date:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
-        )
-        date_frame = ttk.Frame(form_frame)
-        date_frame.grid(row=row, column=1, sticky="w", pady=(0, 10))
-        self.date_entry = ttk.Entry(date_frame, textvariable=self.date_var, width=20)
-        self.date_entry.pack(side="left")
-        date_btn = ttk.Button(date_frame, text="...", width=3,
-                              command=lambda: self._open_date_picker())
-        date_btn.pack(side="left", padx=(2, 0))
+        """A compact two-column form with a full-width category search."""
+        form = ttk.Frame(parent)
+        form.pack(fill="both", expand=True)
+        form.columnconfigure(0, weight=1, uniform="transaction_fields")
+        form.columnconfigure(1, weight=1, uniform="transaction_fields")
+        form.rowconfigure(3, weight=1)
 
-        # Add date format hint
-        ttk.Label(form_frame, text="(YYYY-MM-DD)", font=("TkDefaultFont", 8), foreground="gray").grid(
-            row=row, column=2, sticky="w", pady=(0, 10), padx=(10, 0)
-        )
-        row += 1
+        def field(label, row, column, span=1):
+            group = ttk.Frame(form)
+            group.grid(row=row, column=column, columnspan=span, sticky="nsew",
+                       padx=(0, 10) if column == 0 and span == 1 else (10, 0) if column == 1 else 0,
+                       pady=(0, 13))
+            ttk.Label(group, text=label, font=("TkDefaultFont", 10, "bold")).pack(anchor="w", pady=(0, 5))
+            return group
 
-        # Amount field
-        ttk.Label(form_frame, text="Amount:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
-        )
-        self.amount_entry = ttk.Entry(form_frame, textvariable=self.amount_var, width=20)
-        self.amount_entry.grid(row=row, column=1, sticky="w", pady=(0, 10))
+        date_group = field("Date", 0, 0)
+        date_input = ttk.Frame(date_group)
+        date_input.pack(fill="x")
+        self.date_entry = ttk.Entry(date_input, textvariable=self.date_var)
+        self.date_entry.pack(side="left", fill="x", expand=True)
+        ttk.Button(date_input, text="Calendar", command=self._open_date_picker,
+                   bootstyle=SECONDARY).pack(side="left", padx=(7, 0))
+        ttk.Label(date_group, text="YYYY-MM-DD", foreground="#687d94",
+                  font=("TkDefaultFont", 9)).pack(anchor="w", pady=(4, 0))
+
+        amount_group = field("Amount", 0, 1)
+        self.amount_entry = ttk.Entry(amount_group, textvariable=self.amount_var)
+        self.amount_entry.pack(fill="x")
         self.amount_entry.bind("<FocusOut>", lambda e: self._validate_numeric(self.amount_entry, "Amount"))
         self.amount_entry.bind("<FocusOut>", self._format_amount, add="+")
+        ttk.Label(amount_group, text="Enter a positive amount", foreground="#687d94",
+                  font=("TkDefaultFont", 9)).pack(anchor="w", pady=(4, 0))
 
-        # Add amount hint
-        ttk.Label(form_frame, text="(Enter positive amount)", font=("TkDefaultFont", 8), foreground="gray").grid(
-            row=row, column=2, sticky="w", pady=(0, 10), padx=(10, 0)
-        )
-        row += 1
-        
-        # Transaction type
-        ttk.Label(form_frame, text="Type:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
-        )
-        type_combo = ttk.Combobox(
-            form_frame,
-            textvariable=self.type_var,
-            values=["income", "expense", "transfer"],
-            state="readonly",
-            width=18
-        )
-        type_combo.grid(row=row, column=1, sticky="w", pady=(0, 10))
-        type_combo.bind('<<ComboboxSelected>>', lambda e: self._on_type_change())
-        row += 1
+        type_group = field("Type", 1, 0)
+        self.type_combo = ttk.Combobox(type_group, textvariable=self.type_var,
+                                       values=["income", "expense", "transfer"], state="readonly")
+        self.type_combo.pack(fill="x")
+        self.type_combo.bind("<<ComboboxSelected>>", lambda e: self._on_type_change())
 
-        # Account selection
-        ttk.Label(form_frame, text="Account:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
-        )
-        self.account_combo = ttk.Combobox(
-            form_frame,
-            textvariable=self.account_var,
-            state="readonly",
-            width=30
-        )
-        self.account_combo.grid(row=row, column=1, sticky="ew", pady=(0, 10))
-        row += 1
+        account_group = field("Account", 1, 1)
+        self.account_combo = ttk.Combobox(account_group, textvariable=self.account_var, state="readonly")
+        self.account_combo.pack(fill="x")
 
-        # Category selection with search capability
-        ttk.Label(form_frame, text="Category:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=row, column=0, sticky="w", pady=(0, 10), padx=(0, 15)
-        )
+        category_group = field("Category", 2, 0, span=2)
+        category_input = ttk.Frame(category_group)
+        category_input.pack(fill="x")
+        self.category_combo = ttk.Entry(category_input, textvariable=self.category_var)
+        self.category_combo.pack(side="left", fill="x", expand=True)
+        ttk.Button(category_input, text="Browse", command=self._show_category_choices,
+                   bootstyle=SECONDARY).pack(side="left", padx=(7, 0))
+        self.category_combo.bind("<KeyRelease>", self._on_category_keyrelease)
+        self.category_combo.bind("<Up>", self._on_category_arrow)
+        self.category_combo.bind("<Down>", self._on_category_arrow)
+        self.category_combo.bind("<Return>", self._on_category_enter)
+        ttk.Label(category_group, text="Type a name to see suggestions; leave blank to keep it uncategorized.",
+                  foreground="#687d94", font=("TkDefaultFont", 9)).pack(anchor="w", pady=(4, 0))
+        self.gst_preview_var = tk.StringVar(value="Choose a category to see GST")
+        ttk.Label(category_group, textvariable=self.gst_preview_var,
+                  foreground="#22558d", font=("TkDefaultFont", 9, "bold")).pack(anchor="w", pady=(5, 0))
+        self.category_var.trace_add('write', lambda *_: self._update_gst_preview())
+        self.amount_var.trace_add('write', lambda *_: self._update_gst_preview())
 
-        category_frame = ttk.Frame(form_frame)
-        category_frame.grid(row=row, column=1, columnspan=2, sticky="ew", pady=(0, 10))
-        category_frame.columnconfigure(0, weight=1)
-
-        self.category_combo = ttk.Entry(
-            category_frame,
-            textvariable=self.category_var,
-            width=30,
-            font=("TkDefaultFont", 10)
-        )
-        self.category_combo.grid(row=0, column=0, sticky="ew", padx=(0, 10))
-
-        # Bind events for case-insensitive search
-        self.category_combo.bind('<KeyRelease>', self._on_category_keyrelease)
-        self.category_combo.bind('<Up>', self._on_category_arrow)
-        self.category_combo.bind('<Down>', self._on_category_arrow)
-        self.category_combo.bind('<Return>', self._on_category_enter)
-
-        # Add category hint
-        ttk.Label(form_frame, text="(Optional - can be auto-assigned)", font=("TkDefaultFont", 8), foreground="gray").grid(
-            row=row, column=2, sticky="w", pady=(0, 10), padx=(10, 0)
-        )
-        row += 1
-
-        # Description field
-        ttk.Label(form_frame, text="Description:", font=("TkDefaultFont", 10, "bold")).grid(
-            row=row, column=0, sticky="nw", pady=(0, 10), padx=(0, 15)
-        )
-
-        desc_frame = ttk.Frame(form_frame)
-        desc_frame.grid(row=row, column=1, columnspan=2, sticky="nsew", pady=(0, 10))
-        desc_frame.grid_columnconfigure(0, weight=1)
-        desc_frame.grid_rowconfigure(0, weight=1)
-        form_frame.grid_rowconfigure(row, weight=1)
-
-        self.description_text = tk.Text(desc_frame, height=3, wrap="word", font=("TkDefaultFont", 9))
-        desc_scrollbar = ttk.Scrollbar(desc_frame, orient="vertical", command=self.description_text.yview)
+        description_group = field("Description", 3, 0, span=2)
+        description_frame = ttk.Frame(description_group)
+        description_frame.pack(fill="both", expand=True)
+        self.description_text = tk.Text(description_frame, height=4, wrap="word", font=("TkDefaultFont", 10),
+                                        bd=1, relief="solid", highlightthickness=1,
+                                        highlightbackground="#d5dee5", highlightcolor="#3f7fe8")
+        desc_scrollbar = ttk.Scrollbar(description_frame, orient="vertical", command=self.description_text.yview)
         self.description_text.configure(yscrollcommand=desc_scrollbar.set)
+        self.description_text.pack(side="left", fill="both", expand=True)
+        desc_scrollbar.pack(side="right", fill="y")
 
-        self.description_text.grid(row=0, column=0, sticky="nsew")
-        desc_scrollbar.grid(row=0, column=1, sticky="ns")
-
-        # Add placeholder text for new transactions
         if self.mode == "add":
-            self.description_text.insert("1.0", "Enter transaction description...")
+            placeholder = "Enter transaction description..."
+            self.description_text.insert("1.0", placeholder)
             self.description_text.tag_add("placeholder", "1.0", "end")
-            self.description_text.tag_configure("placeholder", foreground="gray")
+            self.description_text.tag_configure("placeholder", foreground="#8492a0")
 
-            def _on_desc_focus_in(event):
-                if self.description_text.get("1.0", "end-1c") == "Enter transaction description...":
+            def on_focus_in(_event):
+                if self.description_text.get("1.0", "end-1c") == placeholder:
                     self.description_text.delete("1.0", "end")
-                    self.description_text.tag_remove("placeholder", "1.0", "end")
 
-            def _on_desc_focus_out(event):
+            def on_focus_out(_event):
                 if not self.description_text.get("1.0", "end-1c").strip():
-                    self.description_text.insert("1.0", "Enter transaction description...")
+                    self.description_text.insert("1.0", placeholder)
                     self.description_text.tag_add("placeholder", "1.0", "end")
 
-            self.description_text.bind("<FocusIn>", _on_desc_focus_in)
-            self.description_text.bind("<FocusOut>", _on_desc_focus_out)
-        row += 1
+            self.description_text.bind("<FocusIn>", on_focus_in)
+            self.description_text.bind("<FocusOut>", on_focus_out)
 
-        # Reconciled checkbox
-        reconciled_frame = ttk.Frame(form_frame)
-        reconciled_frame.grid(row=row, column=1, sticky="w", pady=(5, 0))
+        reconciled = ttk.Checkbutton(form, text="Mark as reconciled", variable=self.reconciled_var)
+        reconciled.grid(row=4, column=0, columnspan=2, sticky="w", pady=(0, 8))
 
-        reconciled_check = ttk.Checkbutton(
-            reconciled_frame,
-            text="Mark as reconciled",
-            variable=self.reconciled_var
-        )
-        reconciled_check.pack(side="left")
-
-        # Auto-categorization info
-        if self.mode == "add":
-            info_frame = ttk.Frame(parent)
-            info_frame.pack(fill="x", pady=(5, 0))
-
-            info_text = ("Smart Auto-Categorization: If you leave the category empty, "
-                        "the system will automatically suggest categories based on similar transactions.")
-
-            info_label = ttk.Label(
-                info_frame,
-                text=info_text,
-                font=("TkDefaultFont", 9),
-                foreground="blue",
-                wraplength=600
-            )
-            info_label.pack()
-    
     def create_buttons(self, parent):
         """Create action buttons"""
         button_frame = ttk.Frame(parent)
-        button_frame.pack(fill="x", pady=(15, 10))
+        button_frame.pack(fill="x", pady=(8, 0))
 
         # Cancel button
         cancel_btn = ttk.Button(
@@ -308,7 +240,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             button_frame,
             text=save_text,
             command=self.save_transaction,
-            bootstyle=SUCCESS,
+            bootstyle=PRIMARY,
             width=20
         )
         self.save_btn.pack(side="right")
@@ -317,14 +249,20 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         """Load categories and accounts"""
         try:
             # Load categories
-            categories = self.category_model.get_all_categories()
-            self.categories = {cat['name']: cat['id'] for cat in categories}
-
-            # category_combo is a plain ttk.Entry (custom autocomplete popup,
-            # see _on_category_keyrelease/_update_category_list_by_type) -
-            # it has no -values option. The autocomplete candidate list is
-            # maintained separately via self._available_categories, filtered
-            # by transaction type in _update_category_list_by_type().
+            self._category_records = self.category_model.get_all_categories()
+            self.categories = {}
+            self._category_labels_by_id = {}
+            self._category_type_by_label = {}
+            self._category_rates_by_id = {}
+            for category in self._category_records:
+                label = f"{category['name']} ({category['type']})"
+                if label in self.categories:
+                    label = f"{label} · #{category['id']}"
+                self.categories[label] = category['id']
+                self._category_labels_by_id[category['id']] = label
+                self._category_type_by_label[label] = category['type']
+                self._category_rates_by_id[category['id']] = category.get('gst_percentage', 0) or 0
+            self._update_category_list_by_type(self.type_var.get())
 
             # Load accounts
             accounts = self.account_model.get_all_accounts()
@@ -345,6 +283,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             except (ValueError, TypeError):
                 self.amount_var.set("0.00")
             self.type_var.set(self.transaction_data.get('type', 'expense'))
+            self._update_category_list_by_type(self.type_var.get())
             self.reconciled_var.set(bool(self.transaction_data.get('reconciled', 0)))
             
             # Set description
@@ -362,20 +301,19 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             
             # Set category
             category_id = self.transaction_data.get('category_id')
-            if category_id:
-                for category_name, cat_id in self.categories.items():
-                    if cat_id == category_id:
-                        self.category_var.set(category_name)
-                        break
+            if category_id in self._category_labels_by_id:
+                self.category_var.set(self._category_labels_by_id[category_id])
         else:
             # Set defaults for add mode
             self.date_var.set(datetime.now().strftime("%Y-%m-%d"))
             self.type_var.set("expense")
+            self._update_category_list_by_type("expense")
             self.amount_var.set("0.00")
             
             # Set default account if only one exists
             if len(self.accounts) == 1:
                 self.account_var.set(list(self.accounts.keys())[0])
+        self._update_gst_preview()
     
     def validate_input(self):
         """Validate user input"""
@@ -413,10 +351,10 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                 description = ""
             
             # Category is optional
-            category_name = self.category_var.get()
-            category_id = None
-            if category_name and category_name in self.categories:
-                category_id = self.categories[category_name]
+            category_name = self.category_var.get().strip()
+            category_id = self._category_id_from_text(category_name)
+            if category_name and category_id is None:
+                raise ValueError("Choose a category from the suggestions, or clear the field.")
             
             return {
                 'date': date_str,
@@ -482,6 +420,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                 }
 
             # Close dialog
+            self.hide_autocomplete()
             self.parent.focus_set()
             self.dialog.destroy()
 
@@ -504,22 +443,62 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
         except Exception as e:
             logger.error(f"Error on type change: {e}")
 
-    def _update_category_list_by_type(self, transaction_type):
-        """Update available categories cache based on transaction type"""
+    def _category_id_from_text(self, text):
+        """Resolve a chosen label or an unambiguous exact category name."""
+        if not text:
+            return None
+        if text in self.categories:
+            return self.categories[text]
+        matches = [cat['id'] for cat in self._category_records
+                   if cat['name'].casefold() == text.casefold()]
+        return matches[0] if len(matches) == 1 else None
+
+    def _update_gst_preview(self):
+        """Show the tax treatment while a transaction is being coded."""
+        if not hasattr(self, 'gst_preview_var'):
+            return
+        category_id = self._category_id_from_text(self.category_var.get().strip())
+        if category_id is None:
+            self.gst_preview_var.set("Choose a category to see GST")
+            return
+        rate = self._category_rates_by_id.get(category_id, 0)
         try:
-            categories = self.category_model.get_all_categories()
+            amount = float(self.amount_var.get().strip().replace(',', ''))
+        except (ValueError, TypeError):
+            self.gst_preview_var.set(f"GST {rate:g}% · enter an amount to preview")
+            return
+        gst = GSTCalculator.calculate_gst_inclusive(amount, rate)['gst_amount']
+        self.gst_preview_var.set(
+            f"GST {rate:g}% · {format_currency(gst, self.transaction_manager.db_path)}"
+        )
 
-            # Filter categories by type
-            filtered_categories = []
-            for cat in categories:
-                if cat['type'].lower() == transaction_type.lower():
-                    filtered_categories.append(cat['name'])
-
-            filtered_categories.sort()
-            self._available_categories = filtered_categories
+    def _update_category_list_by_type(self, transaction_type):
+        """Put relevant types first while keeping all categories searchable."""
+        try:
+            related = {
+                'income': {'income', 'revenue', 'sales', 'other income'},
+                'expense': {'expense'},
+                'transfer': {'balance sheet', 'asset', 'liability'},
+            }.get(transaction_type.lower(), set())
+            self._available_categories = sorted(
+                self.categories,
+                key=lambda label: (
+                    (self._category_type_by_label[label]).casefold() not in related,
+                    label.casefold(),
+                ),
+            )
             self.hide_autocomplete()
         except Exception as e:
             logger.error(f"Error updating category list: {e}")
+
+    def _show_category_choices(self):
+        """Browse the same choices offered while typing."""
+        if not self._available_categories:
+            self.error_var.set("No categories are available for this company.")
+            return
+        self.show_autocomplete(self._available_categories,
+                               self.category_combo, self.category_var)
+        self.category_combo.focus_set()
 
     def _on_category_keyrelease(self, event):
         """Handle keyboard input for category search"""
@@ -533,18 +512,11 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             except Exception:
                 search_text = self.category_var.get()
 
-            available_categories = getattr(self, '_available_categories', None)
-            if available_categories is None:
-                transaction_type = self.type_var.get()
-                categories = self.category_model.get_all_categories()
-                if transaction_type:
-                    available_categories = [cat['name'] for cat in categories
-                                            if cat['type'].lower() == transaction_type.lower()]
-                else:
-                    available_categories = [cat['name'] for cat in categories]
-                available_categories.sort()
-
-            self.filter_and_show(search_text, available_categories,
+            query = search_text.strip().casefold()
+            direct_matches = [label for label in self._available_categories
+                              if query and query in label.casefold()]
+            candidates = direct_matches or self._available_categories
+            self.filter_and_show(search_text, candidates,
                                  self.category_combo, self.category_var)
         except Exception as e:
             logger.error(f"Error in category search: {e}")
@@ -604,15 +576,17 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
                 pass
 
     def _has_unsaved_changes(self):
-        """Check if form has been modified from initial state"""
-        if self.mode == "add":
-            if self.amount_var.get().strip() and self.amount_var.get().strip() != "0":
-                return True
-            desc = self.description_text.get("1.0", "end-1c").strip()
-            if desc and desc != "Enter transaction description...":
-                return True
-            return False
-        return True
+        """Ask about unsaved changes only when a field actually changed."""
+        return self._form_snapshot() != getattr(self, '_initial_state', self._form_snapshot())
+
+    def _form_snapshot(self):
+        description = self.description_text.get("1.0", "end-1c").strip()
+        if description == "Enter transaction description...":
+            description = ""
+        return (self.date_var.get(), self.amount_var.get().replace(',', ''), self.type_var.get(),
+                self.account_var.get(), self.category_var.get(),
+                description,
+                bool(self.reconciled_var.get()))
 
     def cancel(self):
         """Cancel the dialog, prompting if unsaved changes exist"""
@@ -626,6 +600,7 @@ class ImprovedTransactionDialog(CategoryAutocompleteMixin):
             if not result:
                 return
         self.result = None
+        self.hide_autocomplete()
         self.parent.focus_set()
         self.dialog.destroy()
 
