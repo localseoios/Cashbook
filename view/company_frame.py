@@ -3390,35 +3390,37 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         try:
             from utils.db_utils import get_db_connection
             with get_db_connection(self.transaction_manager.db_path) as (conn, cursor):
+                cursor.execute('SELECT type FROM categories WHERE id = ?', (category_id,))
+                category_row = cursor.fetchone()
+                category_type = category_row[0] if category_row else None
+                incompatible_type = {'Expense': 'income', 'Revenue': 'expense'}.get(category_type)
                 cursor.execute("""
                     UPDATE transactions
                     SET category_id = ?
                     WHERE id != ?
                       AND (category_id IS NULL OR category_id = 1)
                       AND LOWER(TRIM(description)) = LOWER(TRIM(?))
-                """, (category_id, source_id, description))
+                      AND (? IS NULL OR type != ?)
+                """, (category_id, source_id, description, incompatible_type, incompatible_type))
                 count = cursor.rowcount
                 conn.commit()
+                cursor.execute('''
+                    SELECT id FROM transactions
+                    WHERE category_id = ? AND LOWER(TRIM(description)) = LOWER(TRIM(?))
+                ''', (category_id, description))
+                updated_ids = {str(row[0]) for row in cursor.fetchall()}
 
             if count > 0:
                 logger.info(f"Auto-applied '{category_name}' to {count} matching transactions")
-                # Refresh tree preserving scroll position and selection
-                def _refresh_preserving_state():
-                    try:
-                        tree = self.tree
-                        yview = tree.yview()
-                        selection = tree.selection()
-                        focus_item = tree.focus()
-                        self.load_transactions()
-                        tree.yview_moveto(yview[0])
-                        for item in selection:
-                            if tree.exists(item):
-                                tree.selection_add(item)
-                        if focus_item and tree.exists(focus_item):
-                            tree.focus(focus_item)
-                    except Exception:
-                        self.load_transactions()
-                self.after(100, _refresh_preserving_state)
+                for item in self.tree.get_children():
+                    values = list(self.tree.item(item, 'values'))
+                    if (str(values[self.COL['id']]) in updated_ids
+                            and values[self.COL['category']] == 'Uncategorized'
+                            and str(values[self.COL['description']]).strip().casefold() == description.casefold()):
+                        values[self.COL['category']] = category_name
+                        self.tree.item(item, values=values)
+                self._filter_cache_key = None
+                self._filter_cache_data = None
             return count
         except Exception as e:
             logger.error(f"Error in auto-apply: {e}")
