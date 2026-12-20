@@ -576,9 +576,12 @@ class ReportsMainFrame(ttk.Frame):
             except ValueError:
                 initial_date = datetime.now()
 
-            # Show date picker dialog
+            # ttkbootstrap positions the popup at the bottom-right of its
+            # parent. The report window itself sends it to a screen corner;
+            # anchor it to the calendar button beside the chosen date instead.
+            anchor = self.from_picker_btn if field == 'from' else self.to_picker_btn
             dialog = DatePickerDialog(
-                parent=self.winfo_toplevel(),
+                parent=anchor,
                 title=f"Select {'Start' if field == 'from' else 'End'} Date",
                 firstweekday=0,  # Monday
                 startdate=initial_date

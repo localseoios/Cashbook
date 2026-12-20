@@ -18,6 +18,21 @@ from model.reports.chart_of_accounts_report import ChartOfAccountsReport
 
 @pytest.mark.unit
 class TestDateRangelessReportCacheHash:
+    def test_dated_report_hash_changes_when_opening_balance_or_date_changes(self, company_db):
+        from model.account import Account
+        from model.reports.cash_flow_report import CashFlowReport
+
+        account = Account(company_db)
+        aid = account.create_account('Cash', 'Cash', 'NZD', 100,
+                                     opening_balance_date='2025-01-01')
+        report = CashFlowReport(company_db, '2025-01-01', '2025-12-31')
+        first = report._get_data_hash()
+        account.update_account(aid, opening_balance_date='2025-02-01')
+        second = report._get_data_hash()
+        account.update_account(aid, opening_balance=200)
+        assert first != second
+        assert second != report._get_data_hash()
+
     def test_hash_is_not_none_without_a_date_range(self, company_db):
         report = ChartOfAccountsReport(company_db)
         assert report._get_data_hash() is not None

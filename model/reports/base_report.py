@@ -204,22 +204,15 @@ class BaseReport(ABC):
             return False
 
     def export_to_excel(self, file_path: str) -> bool:
-        """Export report results to Excel."""
+        """Export a styled workbook with typed numbers and report headings."""
         if not self.results:
             return False
         try:
-            import pandas as pd
-
-            rows = self.get_export_rows()
-            if not rows:
-                return False
-
-            df = pd.DataFrame(rows)
-            df.to_excel(file_path, index=False)
-            return True
+            from model.reports.excel_export import export_report
+            return export_report(self, file_path)
         except ImportError:
             import logging
-            logging.getLogger(__name__).error("pandas/openpyxl not installed for Excel export")
+            logging.getLogger(__name__).error("openpyxl not installed for Excel export")
             return False
         except Exception:
             import logging

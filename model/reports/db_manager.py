@@ -115,7 +115,15 @@ class ReportDatabaseManager:
         with self.get_cursor() as cursor:
             cursor.execute(query, params)
             row = cursor.fetchone()
-            data_str = f"{row['cnt']}:{row['total']}"
+            # Opening balances are stored on accounts, so editing one can
+            # change a report even though no transaction changes.
+            cursor.execute('PRAGMA table_info(accounts)')
+            dated = any(column['name'] == 'opening_balance_date' for column in cursor.fetchall())
+            cursor.execute('''SELECT id, opening_balance, current_balance'''
+                           + (', opening_balance_date' if dated else '')
+                           + ' FROM accounts ORDER BY id')
+            accounts = tuple(tuple(account) for account in cursor.fetchall())
+            data_str = f"{row['cnt']}:{row['total']}:{accounts}"
             return hashlib.md5(data_str.encode()).hexdigest()
 
     def get_full_data_hash(self, account_id: int = None) -> str:
@@ -145,7 +153,14 @@ class ReportDatabaseManager:
             )
             cat_row = cursor.fetchone()
 
-            data_str = f"{txn_row['cnt']}:{txn_row['total']}:{cat_row['cats']}"
+            cursor.execute('PRAGMA table_info(accounts)')
+            dated = any(column['name'] == 'opening_balance_date' for column in cursor.fetchall())
+            cursor.execute('''SELECT id, opening_balance, current_balance'''
+                           + (', opening_balance_date' if dated else '')
+                           + ' FROM accounts ORDER BY id')
+            accounts = tuple(tuple(account) for account in cursor.fetchall())
+
+            data_str = f"{txn_row['cnt']}:{txn_row['total']}:{cat_row['cats']}:{accounts}"
             return hashlib.md5(data_str.encode()).hexdigest()
 
 

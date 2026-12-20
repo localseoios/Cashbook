@@ -90,6 +90,35 @@ def _read_csv_rows(path):
 
 @pytest.mark.unit
 class TestReportExports:
+    def test_excel_keeps_report_headings_numeric_cells_and_gst_boxes(self, company_db, tmp_path):
+        from openpyxl import load_workbook
+        from model.gst_report import GSTReturnReport
+
+        with get_db_connection(company_db) as (conn, cursor):
+            _seed_metadata(cursor)
+            acct = _seed_account(cursor)
+            sales = _seed_category(cursor, 101, 'Sales', 'Revenue', 15.0)
+            _seed_transaction(cursor, account_id=acct, category_id=sales,
+                              amount=115, date='2025-09-05', description='Sale',
+                              trans_type='income')
+            conn.commit()
+        report = GSTReturnReport(company_db, '2025-09-01', '2025-09-30')
+        assert 'error' not in report.generate()
+        target = tmp_path / 'gst.xlsx'
+        assert report.export_to_excel(str(target))
+
+        workbook = load_workbook(target)
+        assert workbook.sheetnames == ['GST Return', 'Transactions']
+        summary = workbook['GST Return']
+        assert summary['A1'].value == 'GST Return'
+        assert summary['B5'].value == 115
+        assert summary['B5'].number_format != 'General'
+        detail = workbook['Transactions']
+        assert detail['A1'].value == 'GST Return'
+        assert detail['A4'].font.bold
+        assert detail.freeze_panes == 'A5'
+        assert detail.auto_filter.ref
+
     def test_cash_flow_csv_export_is_a_real_row_table(self, company_db, tmp_path):
         _seed_standard_period(company_db)
         report = CashFlowReport(company_db, "2025-09-01", "2025-09-30")
