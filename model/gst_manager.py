@@ -8,6 +8,24 @@ from model.gst_calculator import GSTCalculator
 from utils.db_utils import get_db_connection, ensure_gst_view
 
 
+# Apply the same eligibility rule to the return boxes, detail, and category
+# breakdown. A bank receipt coded to Equity is not a taxable sale; a bank
+# payment coded to a liability or other asset is not a GST purchase.
+GST_ELIGIBILITY_SQL = """
+    AND (
+        (LOWER(v.type) = 'income' AND (
+            (LOWER(TRIM(c.type)) IN ('income', 'revenue')
+             AND LOWER(TRIM(c.name)) NOT IN ('drawings', "owner's capital"))
+            OR (LOWER(TRIM(c.name)) = 'fixed assets' AND v.gst_amount > 0)
+        ))
+        OR (LOWER(v.type) = 'expense' AND v.gst_amount > 0 AND (
+            LOWER(TRIM(c.type)) = 'expense'
+            OR LOWER(TRIM(c.name)) = 'fixed assets'
+        ))
+    )
+"""
+
+
 class GSTManager:
     """Manages GST calculations with intelligent caching"""
 
@@ -74,7 +92,7 @@ class GSTManager:
                 WHERE v.date >= ? AND v.date <= ?
                   AND v.description NOT LIKE 'Transfer (to %'
                   AND v.description NOT LIKE 'Transfer (from %'
-            """
+            """ + GST_ELIGIBILITY_SQL
             params = [date_from, date_to]
 
             if account_id is not None:

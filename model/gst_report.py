@@ -7,7 +7,7 @@ import logging
 from datetime import datetime
 from typing import Dict, List
 from model.reports.base_report import BaseReport
-from model.gst_manager import GSTManager
+from model.gst_manager import GSTManager, GST_ELIGIBILITY_SQL
 from utils.db_utils import get_db_connection
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,9 @@ class GSTReturnReport(BaseReport):
         self.set_parameter('date_from', date_from)
         self.set_parameter('date_to', date_to)
         self.set_parameter('return_period', return_period)
+        # The eligibility change must not reuse a GST report cached with
+        # the old balance-sheet/zero-GST inclusion rules.
+        self.set_parameter('eligibility_version', 2)
         if account_id is not None:
             self.set_parameter('account_id', account_id)
 
@@ -94,7 +97,7 @@ class GSTReturnReport(BaseReport):
                     WHERE v.date >= ? AND v.date <= ?
                       AND v.description NOT LIKE 'Transfer (to %'
                       AND v.description NOT LIKE 'Transfer (from %'
-                """
+                """ + GST_ELIGIBILITY_SQL
                 params = [self.date_from, self.date_to]
 
                 if self.account_id is not None:
@@ -158,10 +161,11 @@ class GSTReturnReport(BaseReport):
                         SUM(v.gst_amount) as total_gst,
                         SUM(v.net_amount) as total_net
                     FROM v_transaction_gst v
+                    LEFT JOIN categories c ON v.category_id = c.id
                     WHERE v.date >= ? AND v.date <= ?
                       AND v.description NOT LIKE 'Transfer (to %'
                       AND v.description NOT LIKE 'Transfer (from %'
-                """ + (" AND v.account_id = ?" if self.account_id is not None else "") + """
+                """ + GST_ELIGIBILITY_SQL + (" AND v.account_id = ?" if self.account_id is not None else "") + """
                     GROUP BY COALESCE(v.category_name, 'Uncategorized'), v.type, v.gst_percentage
                     ORDER BY v.type, COALESCE(v.category_name, 'Uncategorized')
                 """, params)

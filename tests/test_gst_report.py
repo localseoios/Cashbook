@@ -73,6 +73,46 @@ def _seed_transaction(cursor, *, account_id, category_id, amount, date,
 class TestGSTReturnReport:
     """Regression suite for GSTReturnReport.generate()."""
 
+    def test_return_excludes_equity_and_zero_gst_purchases_but_keeps_fixed_assets(self, company_db):
+        with get_db_connection(company_db, row_factory=True) as (conn, cursor):
+            _seed_metadata(cursor)
+            acct = _seed_account(cursor)
+            categories = [
+                (11, 'Sales', 15, 'Revenue', 'income', 115, 'Sale'),
+                (12, 'Export', 0, 'Revenue', 'income', 40, 'Zero rated sale'),
+                (13, "Owner's Capital", 15, 'Equity', 'income', 230, 'Capital'),
+                (14, 'Drawings', 15, 'Equity', 'income', 115, 'Drawings'),
+                (15, 'Rent', 15, 'Expense', 'expense', 57.5, 'Rent expense'),
+                (16, 'Fees', 0, 'Expense', 'expense', 90, 'No GST fees'),
+                (17, 'Fixed Assets', 15, 'Non-Current Asset', 'expense', 230, 'Equipment'),
+                (17, 'Fixed Assets', 15, 'Non-Current Asset', 'income', 115, 'Asset sale'),
+                (18, 'Loans and Debts', 15, 'Current Liability', 'expense', 230, 'Loan payment'),
+            ]
+            seeded = set()
+            for cat_id, name, rate, cat_type, txn_type, amount, description in categories:
+                if cat_id not in seeded:
+                    _seed_category(cursor, cat_id, name, rate, cat_type)
+                    seeded.add(cat_id)
+                _seed_transaction(cursor, account_id=acct, category_id=cat_id,
+                                  amount=amount, date='2025-09-10',
+                                  description=description, trans_type=txn_type)
+            ensure_gst_view(conn, db_path=company_db)
+            conn.commit()
+
+        results = GSTReturnReport(company_db, '2025-09-01', '2025-09-30').generate()
+        assert 'error' not in results
+        boxes = results['summary']['boxes']
+        assert boxes['box_5'] == 270  # Sales + zero rated + asset sale.
+        assert boxes['box_11'] == 287.5  # GST-bearing rent + fixed asset.
+        assert boxes['box_6'] == 40
+        assert boxes['box_8'] == 30
+        assert boxes['box_12'] == 37.5
+        descriptions = {row['description'] for row in results['details']}
+        assert descriptions == {'Sale', 'Zero rated sale', 'Rent expense',
+                                'Equipment', 'Asset sale'}
+        assert {row['category_name'] for row in results['by_category']} == {
+            'Sales', 'Export', 'Rent', 'Fixed Assets'}
+
     def test_generate_with_transactions(self, company_db):
         """Report generates without SQL errors when GST transactions exist."""
         with get_db_connection(company_db, row_factory=True) as (conn, cursor):
@@ -318,7 +358,7 @@ class TestGSTReturnReportExportRows:
 
     def test_export_to_excel_succeeds_for_dict_results(self, tmp_path):
         pytest.importorskip("openpyxl")
-        pd = pytest.importorskip("pandas")
+        from openpyxl import load_workbook
         rows = [
             {'date': '2025-09-05', 'details': 'Client payment',
              'income_gst': 150.0},
@@ -327,9 +367,10 @@ class TestGSTReturnReportExportRows:
 
         out = tmp_path / "gst_return.xlsx"
         assert report.export_to_excel(str(out))
-        df = pd.read_excel(out)
-        assert df.iloc[0]['details'] == 'Client payment'
-        assert df.iloc[0]['income_gst'] == 150.0
+        sheet = load_workbook(out).active
+        assert sheet['B4'].value == 'Details'
+        assert sheet['B5'].value == 'Client payment'
+        assert sheet['C5'].value == 150.0
 
     def test_export_fails_gracefully_when_no_detail_rows(self, tmp_path):
         report = self._report_with_dict_results([])
