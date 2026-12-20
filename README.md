@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-4.1.6-blue.svg" alt="Version">
+  <img src="https://img.shields.io/badge/version-4.1.7-blue.svg" alt="Version">
   <img src="https://img.shields.io/badge/python-3.8+-green.svg" alt="Python">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg" alt="Platform">
   <img src="https://img.shields.io/badge/license-Proprietary-red.svg" alt="License">
@@ -197,11 +197,11 @@ The Windows workflow builds both a Setup installer and a portable ZIP. After the
 
 ```bash
 # Tag a release to trigger automatic build
-git tag v4.1.6
-git push origin v4.1.6
+git tag v4.1.7
+git push origin v4.1.7
 ```
 
-Download the `Cashbook-Setup-v4.1.6.exe` or `Cashbook-Windows-v4.1.6.zip` from the completed workflow's artifact. A tag build also attaches both files and their `.sha256` checksums to the GitHub Release. Check that `version_info.py` and `setup_files/cashbook_installer.iss` have the same version before tagging.
+Download the `Cashbook-Setup-v4.1.7.exe` or `Cashbook-Windows-v4.1.7.zip` from the completed workflow's artifact. A tag build also attaches both files and their `.sha256` checksums to the GitHub Release. Check that `version_info.py` and `setup_files/cashbook_installer.iss` have the same version before tagging.
 
 For a local Windows build, install the Python dependencies, PyInstaller, and Inno Setup 6, then run:
 

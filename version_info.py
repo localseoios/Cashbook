@@ -13,13 +13,13 @@ logger = logging.getLogger(__name__)
 # Version Information
 VERSION_MAJOR = 4
 VERSION_MINOR = 1
-VERSION_PATCH = 6
-VERSION_BUILD = "20261203"  # YYYYMMDD format
+VERSION_PATCH = 7
+VERSION_BUILD = "20261220"  # YYYYMMDD format
 
 # Build Information
-BUILD_DATE = "December 3, 2026"
-BUILD_TIME = "12:00:00 UTC"
-BUILD_NUMBER = "2026.12.03.001"
+BUILD_DATE = "December 20, 2026"
+BUILD_TIME = "05:43:20 UTC"
+BUILD_NUMBER = "2026.12.20.001"
 
 # Application Information
 APP_NAME = "Cashbook"

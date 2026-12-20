@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Cashbook v4.0.0 - PyInstaller Spec File
+# Cashbook PyInstaller Spec File
 # Directory-mode build for fast startup
 
 import os

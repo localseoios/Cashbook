@@ -1,5 +1,25 @@
 # Cashbook Application Update Log
 
+## December 20, 2026 - Version 4.1.7 - Banking, GST and Report Follow-up
+
+This release follows v4.1.6 and includes the customer feedback fixes below. Build and visually check the Windows installer before distributing it.
+
+### Banking accounts and restored backups
+- New accounts store a dated, signed opening balance on the account instead of creating a transaction. Positive amounts add to the balance; negative amounts subtract.
+- Existing backups keep their historical `initial` records in storage for compatibility. Those opening records no longer appear in transaction lists or visible transaction totals. Their amounts still enter the running balance on their dates, and editing an older account updates its stored opening entry.
+- Banking Accounts now shows an account overview, opening and current balances, and a full-width New/Edit form instead of a cramped side panel. The form lets you edit the opening amount and date without changing the account's currency. Date fields follow the regional date format.
+
+### Reports and split transactions
+- Custom report period calendars open beside the selected date field. Excel exports keep report headings, numeric formatting, totals, and worksheets.
+- GST return Box 5 includes eligible income, excluding Drawings and Owner's Capital. Box 11 excludes transactions without GST. Of balance-sheet categories, only GST-bearing Fixed Asset sales or purchases are eligible.
+- Split Transactions shows a visible gap between groups, blue split summaries, and indented allocation rows.
+- Split-line context menus stay within the screen when opened by mouse or keyboard.
+
+### Verification
+- 105 focused account, transaction, GST, report, ledger, and split tests passed locally. One older split-parent fixture test was excluded because its setup conflicts with current split amount validation. The packaged Windows screens still need a visual check.
+
+---
+
 ## December 3, 2026 - Version 4.1.6 - Transaction Coding and Split Safeguards
 
 This update addresses feedback from testing v4.1.3. The preceding available build was [Cashbook v4.1.5](https://github.com/localseoios/Cashbook/releases/tag/v4.1.5). The initial changes were merged in PR #538. A Windows package with the follow-up rule-editor and ledger changes below requires a new successful workflow run after they are committed.
