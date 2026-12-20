@@ -8,6 +8,7 @@
   allocated, or already over-allocated) must tell the user why, instead
   of doing nothing with no feedback.
 """
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -87,3 +88,42 @@ class TestFillRemainingAmountFeedback:
         dlg._inline_amount_var.set.assert_called_once_with("60.00")
         mock_msgbox.showinfo.assert_not_called()
         mock_msgbox.showwarning.assert_not_called()
+
+
+@pytest.mark.unit
+class TestSplitLineContextMenus:
+    @mock.patch("view.simple_split_dialog.tk.Menu")
+    def test_right_click_uses_tree_widget_for_screen_geometry(self, menu_cls):
+        dlg = SimpleSplitDialog.__new__(SimpleSplitDialog)
+        dlg.tree = mock.Mock()
+        dlg.tree.identify_row.return_value = "row-1"
+        dlg.tree.winfo_screenwidth.return_value = 800
+        dlg.tree.winfo_screenheight.return_value = 600
+        dlg._start_inline_edit = mock.Mock()
+        dlg.duplicate_split_line = mock.Mock()
+        dlg.remove_split_line = mock.Mock()
+        event = SimpleNamespace(y=10, x_root=790, y_root=590)
+
+        SimpleSplitDialog._show_tree_context_menu(dlg, event)
+
+        dlg.tree.selection_set.assert_called_once_with("row-1")
+        menu_cls.return_value.tk_popup.assert_called_once_with(600, 400)
+
+    @mock.patch("view.simple_split_dialog.tk.Menu")
+    def test_keyboard_menu_uses_tree_widget_for_screen_geometry(self, menu_cls):
+        dlg = SimpleSplitDialog.__new__(SimpleSplitDialog)
+        dlg.tree = mock.Mock()
+        dlg.tree.selection.return_value = ("row-1",)
+        dlg.tree.bbox.return_value = (0, 0, 20, 20)
+        dlg.tree.winfo_rootx.return_value = 790
+        dlg.tree.winfo_rooty.return_value = 590
+        dlg.tree.winfo_screenwidth.return_value = 800
+        dlg.tree.winfo_screenheight.return_value = 600
+        dlg._start_inline_edit = mock.Mock()
+        dlg.duplicate_split_line = mock.Mock()
+        dlg.remove_split_line = mock.Mock()
+
+        result = SimpleSplitDialog._show_tree_context_menu_keyboard(dlg)
+
+        assert result == "break"
+        menu_cls.return_value.tk_popup.assert_called_once_with(600, 400)

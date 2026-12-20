@@ -49,7 +49,7 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         """Create the main UI widgets with simple table layout"""
         # Configure grid
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(2, weight=1)
+        self.grid_rowconfigure(3, weight=1)
 
         # Header frame with title and buttons
         header_frame = ttk.Frame(self)
@@ -85,14 +85,17 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         sep = ttk.Separator(self, orient="horizontal")
         sep.grid(row=1, column=0, sticky="ew", pady=(0, 10))
 
+        ttk.Label(self, text="Blue rows summarize a split. Indented rows show its individual allocations.",
+                  foreground="#53708f").grid(row=2, column=0, sticky="w", pady=(0, 8))
+
         # Main table frame
         table_frame = ttk.Frame(self)
-        table_frame.grid(row=2, column=0, sticky="nsew", pady=(0, 10))
+        table_frame.grid(row=3, column=0, sticky="nsew", pady=(0, 10))
         table_frame.grid_columnconfigure(0, weight=1)
         table_frame.grid_rowconfigure(0, weight=1)
 
         # Grid-like treeview style (bordercolor gives real grid lines on Windows)
-        apply_grid_style("Grid.Treeview")
+        apply_grid_style("Grid.Treeview", row_height=32)
 
         # Create treeview
         self.tree, tree_inner = create_treeview(
@@ -113,12 +116,12 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
         )
         tree_inner.grid(row=0, column=0, sticky="nsew")
 
-        # Row tags — strong alternating colours for clear horizontal separation
+        # A pale gap separates splits; each row has one background color.
         self.tree.tag_configure('oddrow', background='#ffffff')
-        self.tree.tag_configure('evenrow', background='#e8e8e8')
-        self.tree.tag_configure('split_header', background='#bbdefb', font=("TkDefaultFont", 10, "bold"))
-        self.tree.tag_configure('split_line', background='#e3f2fd')
-        self.tree.tag_configure('split', background='#e3f2fd')
+        self.tree.tag_configure('evenrow', background='#f6f9fd')
+        self.tree.tag_configure('split_header', background='#d8eafa',
+                                foreground='#1e4975', font=("TkDefaultFont", 10, "bold"))
+        self.tree.tag_configure('group_gap', background='#eef3f8')
 
         # Bind double-click for editing
         self.tree.bind("<Double-1>", self.on_double_click)
@@ -134,7 +137,7 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
 
         # Status bar
         status_frame = ttk.Frame(self)
-        status_frame.grid(row=3, column=0, sticky="ew")
+        status_frame.grid(row=4, column=0, sticky="ew")
 
         self.status_var = tk.StringVar(value="Ready")
         status_label = ttk.Label(status_frame, textvariable=self.status_var)
@@ -149,6 +152,8 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
 
     def on_double_click(self, event):
         """Handle double-click to edit split"""
+        if self.tree.identify_row(event.y).startswith('gap_'):
+            return
         self.edit_selected_split()
 
     def load_accounts(self):
@@ -173,7 +178,10 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
                 return
 
             row_index = 0
-            for split in splits:
+            for split_index, split in enumerate(splits):
+                if split_index:
+                    self.tree.insert('', 'end', iid=f"gap_{split['id']}",
+                    values=('',) * 8, tags=('group_gap',))
                 split_lines = split.get('lines', [])
 
                 # Calculate totals from lines
@@ -226,13 +234,13 @@ class SimpleSplitManagementFrame(ContextMenuMixin, ttk.Frame):
                     self.tree.insert("", "end", values=(
                         f"  S{split['id']}.{i + 1}",
                         "",
-                        line_type.capitalize(),
+                        f"↳ {line_type.capitalize()}",
                         line.get('category_name', 'Uncategorized'),
                         f"    {desc}" if desc else "",
                         inc,
                         exp,
                         ""
-                    ), tags=(row_tag, "split_line"))
+                    ), tags=(row_tag,))
                     row_index += 1
 
             self.status_var.set(f"Loaded {len(splits)} split transactions ({row_index} rows)")

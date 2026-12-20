@@ -537,8 +537,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
         menu.add_command(label="Remove", command=self.remove_split_line)
         # Clamp to screen bounds
         x, y = event.x_root, event.y_root
-        screen_w = self.winfo_screenwidth()
-        screen_h = self.winfo_screenheight()
+        screen_w = self.tree.winfo_screenwidth()
+        screen_h = self.tree.winfo_screenheight()
         menu_w, menu_h = 200, 200
         if x + menu_w > screen_w:
             x = screen_w - menu_w
@@ -567,8 +567,8 @@ class SimpleSplitDialog(CategoryAutocompleteMixin):
             y = self.tree.winfo_rooty() + 40
 
         # Clamp to screen bounds
-        screen_w = self.winfo_screenwidth()
-        screen_h = self.winfo_screenheight()
+        screen_w = self.tree.winfo_screenwidth()
+        screen_h = self.tree.winfo_screenheight()
         menu_w, menu_h = 200, 200
         if x + menu_w > screen_w:
             x = screen_w - menu_w
