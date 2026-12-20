@@ -350,7 +350,8 @@ class TransactionManager:
 
     def get_transactions(self, filters=None, date_from=None, date_to=None, account_id=None,
                          category_id=None, type_name=None, reconciled=None, sort_by="date",
-                         sort_order="DESC", limit=None, offset=0):
+                         sort_order="DESC", limit=None, offset=0,
+                         include_opening_entries=False):
         """
         Get transactions with optional filters
 
@@ -366,6 +367,7 @@ class TransactionManager:
         - sort_order: "ASC" or "DESC"
         - limit: Maximum number of rows to return
         - offset: Number of rows to skip
+        - include_opening_entries: Include historical 'initial' records for audit use
         """
         try:
             with get_db_connection(self.db_path, row_factory=True) as (conn, cursor):
@@ -379,7 +381,10 @@ class TransactionManager:
                     LEFT JOIN categories c ON t.category_id = c.id
                 """
 
-                conditions = []
+                # Old backups keep their initial rows in the database for
+                # compatibility, but an account opening is not a transaction
+                # to code, search, or show in the working ledger.
+                conditions = [] if include_opening_entries else ["t.type != 'initial'"]
                 params = []
 
                 # Add specific filters

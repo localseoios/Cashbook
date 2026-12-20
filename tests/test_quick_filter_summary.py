@@ -1,4 +1,4 @@
-"""Visible ledger totals include opening entries and split lines once."""
+"""Visible ledger totals exclude account openings and count split lines once."""
 
 import pytest
 
@@ -9,7 +9,7 @@ from model.transaction import TransactionManager
 
 @pytest.mark.unit
 class TestQuickFilterSummaryIncludesInitialAndSplits:
-    def test_initial_transaction_counted_in_balance(self, company_db):
+    def test_initial_transaction_is_not_a_visible_transaction(self, company_db):
         from utils.db_utils import get_db_connection
 
         with get_db_connection(company_db) as (conn, cursor):
@@ -27,8 +27,9 @@ class TestQuickFilterSummaryIncludesInitialAndSplits:
 
         transactions = TransactionManager(company_db).get_transactions(account_id=account_id)
         totals = summarize_transactions(transactions, {})
+        assert transactions == []
         assert totals['income'] == 0.0
-        assert totals['ending_balance'] == 500.0
+        assert totals['ending_balance'] == 0.0
 
     def test_split_transaction_counted_by_true_net_lines(self, company_db):
         from utils.db_utils import get_db_connection

@@ -1,12 +1,15 @@
 import tkinter as tk
 from tkinter import messagebox
 import logging
+from datetime import date, datetime
 logger = logging.getLogger(__name__)
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
 
 from model.account import Account
+from model.application_settings import SettingsManager
+from view.components.date_picker import DatePicker
 from view.mixins.context_menu_mixin import ContextMenuMixin
 
 
@@ -47,7 +50,7 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
 
         # Header with title and close button
         header_frame = ttk.Frame(main_frame)
-        header_frame.pack(fill="x", pady=(0, 20))
+        header_frame.pack(fill="x", pady=(0, 12))
 
         title_label = ttk.Label(header_frame, text="Banking Accounts", font=("TkDefaultFont", 18, "bold"))
         title_label.pack(side="left")
@@ -63,13 +66,36 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         close_button = ttk.Button(header_frame, text="Close", command=self.close_callback, bootstyle=DANGER, width=10)
         close_button.pack(side="right")
 
-        # Split view: Account list on left, details on right
+        ttk.Label(main_frame,
+                  text="Choose an account to review its balances. Use Edit to change its opening amount or date.",
+                  foreground="#53708f").pack(anchor="w", pady=(0, 14))
+
+        overview = ttk.Frame(main_frame)
+        overview.pack(fill="x", pady=(0, 18))
+        self.account_count_summary = tk.StringVar(value="0")
+        self.opening_summary = tk.StringVar(value="—")
+        self.current_summary = tk.StringVar(value="—")
+        for index, (label, value) in enumerate((
+            ("BANK ACCOUNTS", self.account_count_summary),
+            ("OPENING BALANCES", self.opening_summary),
+            ("CURRENT BALANCES", self.current_summary),
+        )):
+            card = ttk.Frame(overview, padding=(4, 10))
+            card.grid(row=0, column=index, sticky="ew", padx=(0, 18) if index < 2 else 0)
+            overview.columnconfigure(index, weight=1, uniform="account_overview")
+            ttk.Label(card, text=label, foreground="#53708f",
+                      font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
+            ttk.Label(card, textvariable=value, foreground="#214b78",
+                      font=("TkDefaultFont", 17, "bold")).pack(anchor="w", pady=(5, 0))
+
+        # The list and form use the full content width, one at a time.
         content_frame = ttk.Frame(main_frame)
         content_frame.pack(fill="both", expand=True)
 
         # Left side: Account list with modern styling
-        list_frame = ttk.Labelframe(content_frame, text="Accounts", padding=15)
-        list_frame.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        self.list_frame = ttk.Labelframe(content_frame, text="Accounts", padding=15)
+        self.list_frame.pack(fill="both", expand=True)
+        list_frame = self.list_frame
 
         # Account list buttons with modern styling
         button_frame = ttk.Frame(list_frame)
@@ -87,8 +113,13 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                                   bootstyle="danger-outline", width=10)
         delete_button.pack(side="left", padx=5)
 
+        self.account_list_hint = tk.StringVar(value='Double-click an account to edit it')
+        ttk.Label(list_frame, textvariable=self.account_list_hint,
+                  foreground='#53708f').pack(anchor='w', pady=(0, 8))
+
         # Account treeview with enhanced styling like transaction table
-        columns = ("id", "number", "name", "classification", "type", "currency", "balance")
+        columns = ("id", "number", "name", "classification", "type", "currency",
+                   "balance", "opening_date", "opening")
 
         # Create a frame for the treeview and scrollbar
         tree_frame = ttk.Frame(list_frame)
@@ -101,7 +132,7 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         style.configure("Accounts.Treeview",
                        background="white",
                        foreground="#333333",
-                       rowheight=25,
+                       rowheight=38,
                        fieldbackground="white",
                        borderwidth=0)
 
@@ -121,6 +152,8 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         # Create the treeview with modern style
         self.account_tree = ttk.Treeview(tree_frame, columns=columns, show="headings",
                                         height=12, style="Accounts.Treeview")
+        self.account_tree.configure(displaycolumns=("name", "number", "type", "opening_date",
+                                                     "opening", "balance", "currency"))
 
         # Define headings
         self.account_tree.heading("id", text="ID", anchor="center")
@@ -130,15 +163,19 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         self.account_tree.heading("type", text="Account Type", anchor="w")
         self.account_tree.heading("currency", text="Currency", anchor="center")
         self.account_tree.heading("balance", text="Current Balance", anchor="e")
+        self.account_tree.heading("opening_date", text="Opening Date", anchor="center")
+        self.account_tree.heading("opening", text="Opening Balance", anchor="e")
 
         # Define columns with better spacing and alignment
         self.account_tree.column("id", width=80, minwidth=60, anchor="center", stretch=False)
         self.account_tree.column("number", width=140, minwidth=100, anchor="w", stretch=False)
-        self.account_tree.column("name", width=200, minwidth=150, anchor="w", stretch=True)
+        self.account_tree.column("name", width=250, minwidth=190, anchor="w", stretch=True)
         self.account_tree.column("classification", width=140, minwidth=110, anchor="w", stretch=False)
-        self.account_tree.column("type", width=180, minwidth=130, anchor="w", stretch=True)
+        self.account_tree.column("type", width=190, minwidth=145, anchor="w", stretch=True)
         self.account_tree.column("currency", width=100, minwidth=70, anchor="center", stretch=False)
-        self.account_tree.column("balance", width=150, minwidth=120, anchor="e", stretch=False)
+        self.account_tree.column("balance", width=170, minwidth=140, anchor="e", stretch=False)
+        self.account_tree.column("opening_date", width=135, minwidth=120, anchor="center", stretch=False)
+        self.account_tree.column("opening", width=165, minwidth=140, anchor="e", stretch=False)
 
         # Add scrollbars
         scrollbar_y = ttk.Scrollbar(tree_frame, orient="vertical", command=self.account_tree.yview)
@@ -166,30 +203,36 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         # Double-click to edit
         self.account_tree.bind("<Double-1>", lambda event: self.edit_account())
 
-        # Right side: Account details with modern styling
-        self.details_frame = ttk.Labelframe(content_frame, text="Account Details", padding=15)
-        # Initially hidden - will be shown when toggle button is clicked
+        # Full-width form replaces the list during New/Edit.
+        self.details_frame = ttk.Frame(content_frame, padding=20)
         self.details_panel_visible = False
+
+        self.form_title_var = tk.StringVar(value="Bank account")
+        ttk.Label(self.details_frame, textvariable=self.form_title_var,
+                  font=("TkDefaultFont", 16, "bold")).pack(anchor="w", pady=(0, 8))
+        ttk.Label(self.details_frame,
+                  text="Set the starting amount and its date. A negative amount reduces the balance.",
+                  foreground="#53708f").pack(anchor="w", pady=(0, 20))
 
         # Account details form
         form_frame = ttk.Frame(self.details_frame)
-        form_frame.pack(fill="both", expand=True)
+        form_frame.pack(anchor="nw", fill="x")
 
         # Account name
         ttk.Label(form_frame, text="Account Name:", font=("TkDefaultFont", 10, "bold")).grid(row=0, column=0, sticky="w", pady=8)
         self.name_var = tk.StringVar()
-        name_entry = ttk.Entry(form_frame, textvariable=self.name_var, font=("TkDefaultFont", 10))
-        name_entry.grid(row=0, column=1, sticky="ew", pady=5)
+        self.name_entry = ttk.Entry(form_frame, textvariable=self.name_var, font=("TkDefaultFont", 10), width=44)
+        self.name_entry.grid(row=0, column=1, sticky="ew", pady=5)
 
         # Account Classification
         ttk.Label(form_frame, text="Classification:", font=("TkDefaultFont", 11, "bold")).grid(row=1, column=0, sticky="w", pady=5)
         self.classification_var = tk.StringVar()
         from model.account import Account
         classifications = Account.get_all_classifications()
-        classification_combo = ttk.Combobox(form_frame, textvariable=self.classification_var, values=classifications,
+        self.classification_combo = ttk.Combobox(form_frame, textvariable=self.classification_var, values=classifications,
                                           state="readonly", font=("TkDefaultFont", 10))
-        classification_combo.grid(row=1, column=1, sticky="ew", pady=5)
-        classification_combo.bind("<<ComboboxSelected>>", self.on_classification_changed)
+        self.classification_combo.grid(row=1, column=1, sticky="ew", pady=5)
+        self.classification_combo.bind("<<ComboboxSelected>>", self.on_classification_changed)
 
         # Account type
         ttk.Label(form_frame, text="Account Type:", font=("TkDefaultFont", 11, "bold")).grid(row=2, column=0, sticky="w", pady=5)
@@ -200,35 +243,42 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         # Account Number
         ttk.Label(form_frame, text="Account Number:", font=("TkDefaultFont", 11, "bold")).grid(row=3, column=0, sticky="w", pady=5)
         self.account_number_var = tk.StringVar()
-        account_number_entry = ttk.Entry(form_frame, textvariable=self.account_number_var, font=("TkDefaultFont", 10))
-        account_number_entry.grid(row=3, column=1, sticky="ew", pady=5)
+        self.account_number_entry = ttk.Entry(form_frame, textvariable=self.account_number_var, font=("TkDefaultFont", 10))
+        self.account_number_entry.grid(row=3, column=1, sticky="ew", pady=5)
 
         # Currency (display only - uses company currency)
         ttk.Label(form_frame, text="Currency:", font=("TkDefaultFont", 11, "bold")).grid(row=4, column=0, sticky="w", pady=5)
-        currency_label = ttk.Label(form_frame, text=f"{self.company_currency} (Company Currency)",
-                                  font=("TkDefaultFont", 10), foreground="#28a745")
+        self.currency_display_var = tk.StringVar(value=self.company_currency)
+        currency_label = ttk.Label(form_frame, textvariable=self.currency_display_var,
+                                  font=("TkDefaultFont", 10), foreground="#214b78")
         currency_label.grid(row=4, column=1, sticky="w", pady=5)
 
         # Opening balance
-        ttk.Label(form_frame, text="Opening Balance:", font=("TkDefaultFont", 11, "bold")).grid(row=5, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Opening Balance (+ or -):", font=("TkDefaultFont", 11, "bold")).grid(row=5, column=0, sticky="w", pady=5)
         self.balance_var = tk.DoubleVar(value=0.0)
-        balance_entry = ttk.Entry(form_frame, textvariable=self.balance_var)
-        balance_entry.grid(row=5, column=1, sticky="ew", pady=5)
+        self.balance_entry = ttk.Entry(form_frame, textvariable=self.balance_var)
+        self.balance_entry.grid(row=5, column=1, sticky="ew", pady=5)
+
+        ttk.Label(form_frame, text="Opening Balance Date:",
+                  font=("TkDefaultFont", 10, "bold")).grid(row=6, column=0, sticky="w", pady=5)
+        self.opening_date_picker = DatePicker(form_frame, initial_date=date.today())
+        self.opening_date_picker.grid(row=6, column=1, sticky="w", pady=5)
+        self.opening_date_var = self.opening_date_picker.date_var
 
         # Description
-        ttk.Label(form_frame, text="Description:", font=("TkDefaultFont", 11, "bold")).grid(row=6, column=0, sticky="w", pady=5)
+        ttk.Label(form_frame, text="Description:", font=("TkDefaultFont", 11, "bold")).grid(row=7, column=0, sticky="w", pady=5)
         self.description_var = tk.StringVar()
-        description_entry = ttk.Entry(form_frame, textvariable=self.description_var, font=("TkDefaultFont", 10))
-        description_entry.grid(row=6, column=1, sticky="ew", pady=5)
+        self.description_entry = ttk.Entry(form_frame, textvariable=self.description_var, font=("TkDefaultFont", 10))
+        self.description_entry.grid(row=7, column=1, sticky="ew", pady=5)
 
         # Error message with better styling
         self.error_var = tk.StringVar()
         error_label = ttk.Label(form_frame, textvariable=self.error_var, foreground="red", font=("TkDefaultFont", 10))
-        error_label.grid(row=7, column=0, columnspan=2, sticky="ew", pady=5)
+        error_label.grid(row=8, column=0, columnspan=2, sticky="ew", pady=5)
 
         # Form buttons with better styling
         button_frame = ttk.Frame(form_frame)
-        button_frame.grid(row=8, column=0, columnspan=2, pady=15)
+        button_frame.grid(row=9, column=1, sticky="w", pady=(18, 0))
 
         self.save_button = ttk.Button(button_frame, text="Save Account", command=self.save_account,
                                      bootstyle=SUCCESS, width=15)
@@ -239,7 +289,7 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         self.cancel_button.pack(side="left")
 
         # Configure grid weights
-        form_frame.columnconfigure(1, weight=1)
+        form_frame.columnconfigure(1, minsize=380)
 
         # Disable form initially
         self.enable_form(False)
@@ -250,15 +300,17 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         status_bar.pack(fill="x", pady=(10, 0))
 
     def show_details_panel(self):
-        """Show the details panel when add/edit is clicked"""
+        """Show the account form in place of the list."""
         if not self.details_panel_visible:
-            self.details_frame.pack(side="right", fill="both", expand=True)
+            self.list_frame.pack_forget()
+            self.details_frame.pack(fill="both", expand=True)
             self.details_panel_visible = True
 
     def hide_details_panel(self):
-        """Hide the details panel"""
+        """Return to the full-width account list."""
         if self.details_panel_visible:
             self.details_frame.pack_forget()
+            self.list_frame.pack(fill="both", expand=True)
             self.details_panel_visible = False
 
     def on_classification_changed(self, event=None):
@@ -296,14 +348,31 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
             self.account_tree.delete(item)
 
         # Configure enhanced row styling with alternating colors (matching category management)
-        self.account_tree.tag_configure("odd_row", background="#f8f9fa")
+        self.account_tree.tag_configure("odd_row", background="#f7faff")
         self.account_tree.tag_configure("even_row", background="white")
-        # Default account with gold star - using light yellow background and dark text for contrast
-        self.account_tree.tag_configure("default_account", background="#fffbea", foreground="#333333", font=("TkDefaultFont", 9, "bold"))
+        self.account_tree.tag_configure("default_account", background="#e8f2ff",
+                                        foreground="#214b78", font=("TkDefaultFont", 9, "bold"))
 
         try:
             # Get all accounts
             accounts = self.account_model.get_all_accounts()
+
+            if hasattr(self, 'account_count_summary'):
+                self.account_count_summary.set(str(len(accounts)))
+                currencies = {account['currency'] for account in accounts}
+                if len(currencies) == 1:
+                    from model.currency import Currency
+                    symbols = {c['code']: c.get('symbol', '') for c in
+                               Currency(self.db_path).get_all_currencies(active_only=False)}
+                    symbol = symbols.get(next(iter(currencies)), self.currency_symbol)
+                    self.opening_summary.set(
+                        f"{symbol}{sum(a['opening_balance'] or 0 for a in accounts):,.2f}")
+                    self.current_summary.set(
+                        f"{symbol}{sum(a['current_balance'] or 0 for a in accounts):,.2f}")
+                else:
+                    # Never add balances denominated in different currencies.
+                    self.opening_summary.set('—' if not accounts else 'See accounts below')
+                    self.current_summary.set('—' if not accounts else 'See accounts below')
 
             # Get default account ID
             default_account_id = self.account_model.get_default_account()
@@ -335,18 +404,29 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                     account_name = account["name"]
 
                 account_symbol = currency_symbols.get(account["currency"], self.currency_symbol)
+                opening_date = account.get('opening_balance_date')
+                if not opening_date and account.get('opening_balance'):
+                    opening_date = self.account_model.get_account(account_id).get('legacy_opening_date')
                 self.account_tree.insert(
                     "", "end",
                     values=(
                         account_id,
-                        account.get("account_number", ""),
+                        account.get("account_number") or '—',
                         account_name,
                         account.get("classification", ""),
                         account["type"],
                         account["currency"],
-                        f"{account_symbol}{account['current_balance']:.2f}"
+                        f"{account_symbol}{account['current_balance']:,.2f}",
+                        opening_date or '—',
+                        f"{account_symbol}{account['opening_balance']:,.2f}"
                     ),
                     tags=(row_tag,)
+                )
+
+            if hasattr(self, 'account_list_hint'):
+                self.account_list_hint.set(
+                    f"{len(accounts)} bank account{'s' if len(accounts) != 1 else ''}"
+                    " · Double-click to edit · Opening balances are separate from transactions"
                 )
 
             # Update status with default account info
@@ -367,27 +447,28 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
 
     def add_account(self):
         """Prepare form for adding a new account"""
-        # Show details panel
-        self.show_details_panel()
-
         # Clear form
         self.name_var.set("")
         self.classification_var.set("")
         self.type_var.set("")
         self.account_number_var.set("")
+        self.currency_display_var.set(self.company_currency)
         self.balance_var.set(0.0)
+        self.opening_date_picker.selected_date = date.today()
+        self.opening_date_var.set(self.opening_date_picker.format_date(date.today()))
         self.description_var.set("")
         self.error_var.set("")
 
         # Clear type combobox
         self.type_combo['values'] = []
 
-        # Enable form
-        self.enable_form(True)
-
         # Set current operation
         self.current_operation = "add"
         self.current_account_id = None
+        self.form_title_var.set("New bank account")
+        self.enable_form(True)
+        self.show_details_panel()
+        self.name_entry.focus_set()
 
     def edit_account(self):
         """Prepare form for editing an existing account"""
@@ -396,9 +477,6 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
         if not selected:
             messagebox.showerror("Error", "Please select an account to edit")
             return
-
-        # Show details panel
-        self.show_details_panel()
 
         # Get account ID
         account_id = self.account_tree.item(selected[0], "values")[0]
@@ -422,16 +500,27 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
 
             self.type_var.set(account["type"])
             self.account_number_var.set(account.get("account_number", ""))
+            self.currency_display_var.set(account["currency"])
             self.balance_var.set(account["opening_balance"])
+            stored_date = (account.get('opening_balance_date')
+                           or account.get('legacy_opening_date')
+                           or account.get('created_date'))
+            try:
+                selected_date = date.fromisoformat(stored_date[:10])
+                self.opening_date_picker.selected_date = selected_date
+                self.opening_date_var.set(self.opening_date_picker.format_date(selected_date))
+            except (TypeError, ValueError):
+                self.opening_date_var.set('')
             self.description_var.set(account.get("description", ""))
             self.error_var.set("")
-
-            # Enable form
-            self.enable_form(True)
 
             # Set current operation
             self.current_operation = "edit"
             self.current_account_id = account_id
+            self.form_title_var.set(f"Edit bank account: {account['name']}")
+            self.enable_form(True)
+            self.show_details_panel()
+            self.name_entry.focus_set()
 
         except Exception as e:
             logger.exception("Failed to get account details")
@@ -450,7 +539,7 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
 
         # Get account ID and name
         account_id = self.account_tree.item(selected[0], "values")[0]
-        account_name = self.account_tree.item(selected[0], "values")[1]
+        account_name = self.account_tree.item(selected[0], "values")[2]
 
         # Check how many transactions exist for this account
         try:
@@ -510,6 +599,9 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
             account_number = self.account_number_var.get().strip()
             currency = self.company_currency  # Use company currency
             opening_balance = self.balance_var.get()
+            opening_date = datetime.strptime(
+                self.opening_date_var.get().strip(), SettingsManager().get_date_format()
+            ).date().isoformat()
             description = self.description_var.get().strip()
 
             # Validate required fields
@@ -527,33 +619,13 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
 
             # Save account
             if self.current_operation == "add":
-                # A non-zero opening balance silently creates a permanent,
-                # already-reconciled "Opening Balance" transaction in the
-                # ledger — confirm with the user so it's never a surprise
-                # later (a client reported finding one they didn't
-                # remember creating).
-                try:
-                    opening_balance_value = float(opening_balance) if opening_balance not in (None, "") else 0.0
-                except (TypeError, ValueError):
-                    opening_balance_value = 0.0
-
-                if opening_balance_value != 0:
-                    if not messagebox.askyesno(
-                        "Confirm Opening Balance",
-                        f"This will create a permanent 'Opening Balance' transaction of "
-                        f"{opening_balance_value:,.2f} dated today for account '{name}'.\n\n"
-                        f"Leave Opening Balance at 0 if you don't want this — you can enter "
-                        f"the account's starting transactions individually instead.\n\n"
-                        f"Continue?"
-                    ):
-                        return
-
                 # Create new account
                 self.account_model.create_account(
                     name=name,
                     account_type=account_type,
                     currency=currency,
                     opening_balance=opening_balance,
+                    opening_balance_date=opening_date,
                     description=description,
                     classification=classification,
                     account_number=account_number
@@ -567,8 +639,11 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
                     account_id=self.current_account_id,
                     name=name,
                     account_type=account_type,
-                    currency=currency,
-                    description=description
+                    description=description,
+                    classification=classification,
+                    account_number=account_number,
+                    opening_balance=opening_balance,
+                    opening_balance_date=opening_date
                 )
 
                 self.status_var.set(f"Updated account: {name}")
@@ -601,16 +676,17 @@ class AccountManagementFrame(ContextMenuMixin, ttk.Frame):
 
     def enable_form(self, enabled):
         """Enable or disable the account form"""
-        state = "normal" if enabled else "disabled"
-
-        # Enable/disable form fields
-        for widget in self.winfo_children():
-            if isinstance(widget, (ttk.Entry, ttk.Combobox)):
-                widget.configure(state=state)
+        for widget in (self.name_entry, self.account_number_entry, self.description_entry):
+            widget.configure(state='normal' if enabled else 'disabled')
+        self.classification_combo.configure(state='readonly' if enabled else 'disabled')
+        self.type_combo.configure(state='readonly' if enabled else 'disabled')
+        for widget in (self.balance_entry, self.opening_date_picker.date_entry,
+                       self.opening_date_picker.calendar_button):
+            widget.configure(state='normal' if enabled else 'disabled')
 
         # Enable/disable buttons
-        self.save_button.configure(state=state)
-        self.cancel_button.configure(state=state)
+        self.save_button.configure(state='normal' if enabled else 'disabled')
+        self.cancel_button.configure(state='normal' if enabled else 'disabled')
 
     def refresh_parent_account_switcher(self):
         """Notify parent company frame to refresh its account switcher"""

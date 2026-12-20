@@ -51,6 +51,13 @@ def company_ending_balance(db_path):
 
     SplitTransaction(db_path)  # Ensure split tables exist for older company files.
     with get_db_connection(db_path) as (_connection, cursor):
+        cursor.execute('PRAGMA table_info(accounts)')
+        has_dated_openings = any(row[1] == 'opening_balance_date' for row in cursor.fetchall())
+        dated_opening = Decimal('0')
+        if has_dated_openings:
+            cursor.execute('''SELECT COALESCE(SUM(opening_balance), 0)
+                              FROM accounts WHERE opening_balance_date IS NOT NULL''')
+            dated_opening = Decimal(str(cursor.fetchone()[0] or 0))
         cursor.execute('''
             SELECT COALESCE(SUM(CASE t.type
                 WHEN 'income' THEN t.amount
@@ -73,4 +80,36 @@ def company_ending_balance(db_path):
             JOIN transactions t ON t.id = st.parent_transaction_id
         ''')
         split = Decimal(str(cursor.fetchone()[0] or 0))
-    return float(unsplit + split)
+    return float(dated_opening + unsplit + split)
+
+
+def dated_opening_events(db_path, account_id=None, from_date=None):
+    """Account openings become effective on their date, including old backups.
+
+    Historical initial records remain in the database but are omitted from
+    the transaction list. Treat them as dated opening events in the ledger.
+    """
+    with get_db_connection(db_path) as (_connection, cursor):
+        cursor.execute('PRAGMA table_info(accounts)')
+        has_dated_openings = any(row[1] == 'opening_balance_date' for row in cursor.fetchall())
+        query = '''SELECT date, amount FROM transactions WHERE type = 'initial' '''
+        params = []
+        if account_id is not None:
+            query += ' AND account_id = ?'
+            params.append(account_id)
+        if from_date:
+            query += ' AND date >= ?'
+            params.append(from_date)
+        if has_dated_openings:
+            query += ''' UNION ALL SELECT opening_balance_date, opening_balance
+                         FROM accounts WHERE opening_balance_date IS NOT NULL
+                         AND opening_balance != 0'''
+            if account_id is not None:
+                query += ' AND id = ?'
+                params.append(account_id)
+            if from_date:
+                query += ' AND opening_balance_date >= ?'
+                params.append(from_date)
+        query += ' ORDER BY 1, 2'
+        cursor.execute(query, params)
+        return [(opening_date, float(amount)) for opening_date, amount in cursor.fetchall()]

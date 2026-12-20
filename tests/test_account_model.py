@@ -6,6 +6,67 @@ from model.account import Account
 
 
 class TestCreateAccount:
+    def test_dated_opening_balance_is_not_a_transaction(self, account_model):
+        from model.ledger_summary import company_ending_balance, dated_opening_events
+        from utils.db_utils import get_db_connection
+
+        aid = account_model.create_account('Overdraft', 'Checking Account', 'NZD',
+                                           opening_balance=-120.50,
+                                           opening_balance_date='2025-03-17')
+        with get_db_connection(account_model.db_path) as (_conn, cursor):
+            cursor.execute('SELECT COUNT(*) FROM transactions WHERE account_id = ?', (aid,))
+            assert cursor.fetchone()[0] == 0
+        assert account_model.get_account(aid)['opening_balance_date'] == '2025-03-17'
+        assert dated_opening_events(account_model.db_path, account_id=aid) == [('2025-03-17', -120.5)]
+        assert company_ending_balance(account_model.db_path) == -120.5
+
+    def test_invalid_opening_date_does_not_create_account(self, account_model):
+        with pytest.raises(ValueError):
+            account_model.create_account('Invalid', 'Cash', 'NZD',
+                                         opening_balance_date='17/03/2025')
+        assert not any(a['name'] == 'Invalid' for a in account_model.get_all_accounts())
+
+    def test_editing_dated_opening_recalculates_balance_without_ledger_row(self, account_model):
+        from model.ledger_summary import company_ending_balance
+        from utils.db_utils import get_db_connection
+
+        aid = account_model.create_account('Savings', 'Cash', 'NZD', 100,
+                                           opening_balance_date='2025-01-01')
+        account_model.update_account(aid, opening_balance=-25,
+                                     opening_balance_date='2025-02-01',
+                                     classification='Asset', account_number='1234')
+        updated = account_model.get_account(aid)
+        assert (updated['opening_balance'], updated['current_balance']) == (-25, -25)
+        assert updated['opening_balance_date'] == '2025-02-01'
+        assert updated['account_number'] == '1234'
+        assert company_ending_balance(account_model.db_path) == -25
+        with get_db_connection(account_model.db_path) as (_conn, cursor):
+            cursor.execute('SELECT COUNT(*) FROM transactions WHERE account_id=?', (aid,))
+            assert cursor.fetchone()[0] == 0
+
+    def test_editing_legacy_opening_preserves_its_existing_row(self, account_model):
+        from model.ledger_summary import company_ending_balance
+        from utils.db_utils import get_db_connection
+
+        aid = account_model.create_account('Old', 'Cash', 'NZD')
+        with get_db_connection(account_model.db_path) as (conn, cursor):
+            cursor.execute('''UPDATE accounts SET opening_balance=80,
+                              current_balance=80, opening_balance_date=NULL WHERE id=?''', (aid,))
+            cursor.execute('''INSERT INTO transactions (account_id, date, amount,
+                              description, type) VALUES (?, '2024-01-01', 80,
+                              'Opening Balance', 'initial')''', (aid,))
+            row_id = cursor.lastrowid
+            conn.commit()
+        account_model.update_account(aid, opening_balance=120,
+                                     opening_balance_date='2024-02-01')
+        with get_db_connection(account_model.db_path) as (_conn, cursor):
+            cursor.execute('''SELECT id, date, amount FROM transactions
+                              WHERE account_id=? AND type='initial' ''', (aid,))
+            assert cursor.fetchall() == [(row_id, '2024-02-01', 120)]
+        assert account_model.get_account(aid)['opening_balance_date'] is None
+        assert account_model.get_account(aid)['current_balance'] == 120
+        assert company_ending_balance(account_model.db_path) == 120
+
     def test_create_checking(self, account_model):
         aid = account_model.create_account(
             name="Main Checking",

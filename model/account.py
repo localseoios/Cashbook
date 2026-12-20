@@ -72,7 +72,7 @@ class Account(BaseModel):
 
     def fields(self):
         return ["id", "name", "type", "currency", "opening_balance", "current_balance", "description", "created_date",
-                "classification", "account_number", "parent_id", "is_active"]
+                "classification", "account_number", "parent_id", "is_active", "opening_balance_date"]
 
     def primary_key(self):
         return "id"
@@ -175,6 +175,11 @@ class Account(BaseModel):
             if 'is_active' not in columns:
                 cursor.execute("ALTER TABLE accounts ADD COLUMN is_active BOOLEAN DEFAULT 1")
 
+            if 'opening_balance_date' not in columns:
+                # NULL identifies an older account whose opening balance is
+                # still represented by its existing 'initial' ledger row.
+                cursor.execute("ALTER TABLE accounts ADD COLUMN opening_balance_date TEXT")
+
             # Update existing accounts with classifications if they don't have them
             cursor.execute("SELECT id, type, classification FROM accounts WHERE classification IS NULL OR classification = ''")
             accounts_to_update = cursor.fetchall()
@@ -193,8 +198,20 @@ class Account(BaseModel):
 
     @require_permission('accounts:manage')
     def create_account(self, name, account_type, currency, opening_balance=0.0, description="",
-                      classification=None, account_number=None, parent_id=None):
+                      classification=None, account_number=None, parent_id=None,
+                      opening_balance_date=None):
         """Create a new account in the database"""
+        from datetime import date
+        import math
+
+        opening_balance = float(opening_balance)
+        if not math.isfinite(opening_balance):
+            raise ValueError('Opening balance must be a finite number')
+        opening_balance_date = opening_balance_date or date.today().isoformat()
+        try:
+            date.fromisoformat(opening_balance_date)
+        except (TypeError, ValueError) as exc:
+            raise ValueError('Opening balance date must be a valid YYYY-MM-DD date') from exc
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
                 # Enable foreign keys
@@ -212,21 +229,12 @@ class Account(BaseModel):
                 cursor.execute('''
                     INSERT INTO accounts
                     (name, type, currency, opening_balance, current_balance, description, created_date,
-                     classification, account_number, parent_id, is_active)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     classification, account_number, parent_id, is_active, opening_balance_date)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (name, account_type, currency, opening_balance, opening_balance, description, current_date,
-                      classification, account_number, parent_id, True))
+                      classification, account_number, parent_id, True, opening_balance_date))
 
                 account_id = cursor.lastrowid
-
-                # If opening balance is not zero, create an initial transaction
-                if opening_balance != 0:
-                    cursor.execute('''
-                        INSERT INTO transactions
-                        (date, amount, description, category_id, account_id, reconciled, type)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ''', (current_date, opening_balance, "Opening Balance",
-                          None, account_id, 1, "initial"))
 
                 conn.commit()
                 return account_id
@@ -245,13 +253,21 @@ class Account(BaseModel):
                 cursor.execute('''
                     SELECT id, name, type, currency, opening_balance,
                            current_balance, description, created_date,
-                           classification, account_number, parent_id, is_active
+                           classification, account_number, parent_id, is_active, opening_balance_date
                     FROM accounts WHERE id = ?
                 ''', (account_id,))
 
                 account = cursor.fetchone()
 
                 if account:
+                    legacy_date = None
+                    if account[12] is None:
+                        cursor.execute('''SELECT date FROM transactions
+                                          WHERE account_id = ? AND type = 'initial'
+                                            AND description = 'Opening Balance'
+                                          ORDER BY id LIMIT 1''', (account_id,))
+                        row = cursor.fetchone()
+                        legacy_date = row[0] if row else None
                     return {
                         'id': account[0],
                         'name': account[1],
@@ -264,7 +280,9 @@ class Account(BaseModel):
                         'classification': account[8],
                         'account_number': account[9],
                         'parent_id': account[10],
-                        'is_active': account[11]
+                        'is_active': account[11],
+                        'opening_balance_date': account[12],
+                        'legacy_opening_date': legacy_date
                     }
                 return None
 
@@ -282,7 +300,7 @@ class Account(BaseModel):
                 cursor.execute('''
                     SELECT id, name, type, currency, opening_balance,
                            current_balance, description, created_date,
-                           classification, account_number, parent_id, is_active
+                           classification, account_number, parent_id, is_active, opening_balance_date
                     FROM accounts
                     ORDER BY account_number, name
                 ''')
@@ -301,7 +319,8 @@ class Account(BaseModel):
                         'classification': row[8],
                         'account_number': row[9],
                         'parent_id': row[10],
-                        'is_active': row[11]
+                        'is_active': row[11],
+                        'opening_balance_date': row[12]
                     })
 
                 return accounts
@@ -312,13 +331,29 @@ class Account(BaseModel):
 
     @require_permission('accounts:manage')
     def update_account(self, account_id, name=None, account_type=None,
-                      currency=None, description=None):
+                      currency=None, description=None, classification=None,
+                      account_number=None, opening_balance=None,
+                      opening_balance_date=None):
         """Update account details"""
+        from datetime import date
+        import math
+        if opening_balance is not None:
+            opening_balance = float(opening_balance)
+            if not math.isfinite(opening_balance):
+                raise ValueError('Opening balance must be a finite number')
+        if opening_balance_date is not None:
+            try:
+                date.fromisoformat(opening_balance_date)
+            except (TypeError, ValueError) as exc:
+                raise ValueError('Opening balance date must be a valid YYYY-MM-DD date') from exc
         try:
             with get_db_connection(self.db_path) as (conn, cursor):
+                self._ensure_new_columns_exist(cursor)
                 # Get current account data
                 cursor.execute('''
-                    SELECT name, type, currency, description FROM accounts WHERE id = ?
+                    SELECT name, type, currency, description, classification,
+                           account_number, opening_balance, opening_balance_date, created_date
+                    FROM accounts WHERE id = ?
                 ''', (account_id,))
 
                 current = cursor.fetchone()
@@ -330,13 +365,41 @@ class Account(BaseModel):
                 account_type = account_type if account_type is not None else current[1]
                 currency = currency if currency is not None else current[2]
                 description = description if description is not None else current[3]
+                classification = classification if classification is not None else current[4]
+                account_number = account_number if account_number is not None else current[5]
+                balance_changed = opening_balance is not None and opening_balance != current[6]
+                opening_balance = opening_balance if opening_balance is not None else current[6]
+                stored_date = current[7]
+                if stored_date is None and (balance_changed or opening_balance_date is not None):
+                    cursor.execute('''SELECT id, date FROM transactions
+                                      WHERE account_id = ? AND type = 'initial'
+                                        AND description = 'Opening Balance' ''', (account_id,))
+                    legacy_rows = cursor.fetchall()
+                    if len(legacy_rows) > 1:
+                        raise ValueError('Multiple opening entries found; review them before editing this balance')
+                    if legacy_rows:
+                        cursor.execute('''UPDATE transactions SET amount = ?, date = ? WHERE id = ?''',
+                                       (opening_balance, opening_balance_date or legacy_rows[0][1],
+                                        legacy_rows[0][0]))
+                    else:
+                        # No old row to preserve: represent this account's
+                        # opening on its chosen date from now on.
+                        stored_date = opening_balance_date or current[8][:10]
+                elif stored_date is not None:
+                    stored_date = opening_balance_date or stored_date
 
                 # Update the account
                 cursor.execute('''
                     UPDATE accounts
-                    SET name = ?, type = ?, currency = ?, description = ?
+                    SET name = ?, type = ?, currency = ?, description = ?,
+                        classification = ?, account_number = ?,
+                        opening_balance = ?, opening_balance_date = ?
                     WHERE id = ?
-                ''', (name, account_type, currency, description, account_id))
+                ''', (name, account_type, currency, description, classification,
+                      account_number, opening_balance, stored_date, account_id))
+
+                if balance_changed:
+                    recalculate_account_balance(cursor, account_id)
 
                 conn.commit()
                 return True

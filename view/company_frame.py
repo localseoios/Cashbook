@@ -9,7 +9,8 @@ import ttkbootstrap as ttk
 from PIL import Image, ImageTk
 from ttkbootstrap.constants import *
 from model.account import Account
-from model.ledger_summary import company_ending_balance, summarize_transactions
+from model.ledger_summary import (company_ending_balance, dated_opening_events,
+                                  summarize_transactions)
 from model.category import Category
 from model.service_manager import setup_auto_categorization
 from view.components.date_picker import DatePicker
@@ -605,7 +606,7 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             )
 
         # Populate tree with filtered transactions
-        self.populate_tree_with_transactions(transactions, 0)
+        self.populate_tree_with_transactions(transactions, 0, account_id=account_id)
 
         # The populated rows set the visible footer totals.
 
@@ -1604,14 +1605,21 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
         self.tree.yview_moveto(scroll_position)
 
     def populate_tree_with_transactions(self, transactions, start_index=0,
-                                         opening_balance=0.0):
+                                         opening_balance=0.0, account_id=None,
+                                         from_date=None):
         """Optimized method to populate tree with transactions - enhanced performance"""
+        # A restored backup may still store its opening as an 'initial' row.
+        # It contributes through dated_opening_events, never as a table row.
+        transactions = [t for t in transactions if t.get('type') != 'initial']
         # Disable tree updates during population
         self.tree.configure(show="")
 
         try:
             # Use provided opening balance (accounts for prior transactions)
             running_balance = opening_balance
+            opening_events = dated_opening_events(self.transaction_manager.db_path,
+                                                  account_id, from_date)
+            opening_index = 0
             if start_index > 0 and opening_balance == 0.0:
                 # Calculate balance up to start_index from full dataset
                 all_transactions = self.transaction_manager.get_transactions(sort_by="date", sort_order="ASC")
@@ -1622,8 +1630,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                             running_balance += t['amount']
                         elif t.get('type') == 'expense':
                             running_balance -= t['amount']
-                        elif t.get('type') == 'initial':
-                            running_balance += t['amount']
 
             # Build category GST cache for GST column display
             gst_cache = {}  # category_id -> gst_percentage
@@ -1673,6 +1679,13 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
             _display_date_fmt = SettingsManager().get_date_format()
 
             for i, transaction in enumerate(display_transactions):
+                # New account openings live on the account rather than in
+                # transactions. Apply them once when the ledger reaches their
+                # chosen date, including when no transaction occurs that day.
+                while (opening_index < len(opening_events)
+                       and opening_events[opening_index][0] <= transaction['date']):
+                    running_balance += opening_events[opening_index][1]
+                    opening_index += 1
                 # Determine transaction type
                 transaction_type = transaction.get('type', '')
 
@@ -1691,18 +1704,6 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                     running_balance -= amount
                     income_amount = ""
                     expense_amount = self.format_currency(amount)
-                elif transaction_type == 'initial':
-                    # The account's opening balance, recorded as its own
-                    # ledger row (model/account.py create_account). Every
-                    # call site here seeds running_balance at 0, so this row
-                    # is what actually carries the opening balance into the
-                    # displayed running total - matches
-                    # utils.db_utils.recalculate_account_balance(), which
-                    # adds accounts.opening_balance (this row's amount)
-                    # exactly once, outside the income/expense sum.
-                    running_balance += amount
-                    income_amount = ""
-                    expense_amount = ""
                 else:
                     # 'transfer' intentionally left at zero balance impact,
                     # matching recalculate_account_balance() which also
@@ -2011,16 +2012,14 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                 split_parent_ids = set(split_model.get_all_split_parent_ids())
 
                 with get_db_connection(self.transaction_manager.db_path) as (conn, cursor):
-                    # 'initial' (opening balance row) counted like recalculate_
-                    # account_balance(); 'transfer' left at zero impact, same
-                    # reasoning as populate_tree_with_transactions above.
+                    # Opening records are counted below as dated events;
+                    # 'transfer' has no balance impact.
                     # Split-parent rows are excluded here entirely (#489):
                     # their own stored amount/type doesn't reflect the true
                     # net impact once split into lines with a different
                     # income/expense mix, so we add that separately below.
                     q = """SELECT COALESCE(SUM(CASE WHEN type='income' THEN amount
-                           WHEN type='expense' THEN -amount
-                           WHEN type='initial' THEN amount ELSE 0 END), 0)
+                           WHEN type='expense' THEN -amount ELSE 0 END), 0)
                            FROM transactions WHERE date < ?"""
                     params = [from_date]
                     if split_parent_ids:
@@ -2032,6 +2031,12 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
                         params.append(sql_account_id)
                     cursor.execute(q, params)
                     opening_balance = cursor.fetchone()[0] or 0.0
+
+                    opening_balance += sum(
+                        amount for date, amount in dated_opening_events(
+                            self.transaction_manager.db_path, sql_account_id)
+                        if date < from_date
+                    )
 
                     pre_range_parent_ids = []
                     if split_parent_ids:
@@ -2064,7 +2069,8 @@ class CompanyFrame(ContextMenuMixin, CategoryAutocompleteMixin, ResponsiveFrame)
 
         # Populate tree with filtered transactions
         self.populate_tree_with_transactions(
-            filtered_transactions, 0, opening_balance=opening_balance)
+            filtered_transactions, 0, opening_balance=opening_balance,
+            account_id=sql_account_id, from_date=from_date or None)
 
         # Update status
         self.status_var.set(f"Showing {len(filtered_transactions)} of {len(all_transactions)} transactions")

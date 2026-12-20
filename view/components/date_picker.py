@@ -62,21 +62,9 @@ class DatePicker(ttk.Frame):
     def format_date(self, date):
         """Format date according to user preferences"""
         try:
-            from model.application_settings import ApplicationSettings
-            settings = ApplicationSettings()
-            date_format_setting = settings.get_setting('date_format', 'DD/MM/YYYY')
-
-            # Map setting to format string
-            if 'DD/MM' in date_format_setting:
-                return date.strftime("%d/%m/%Y")
-            elif 'MM/DD' in date_format_setting:
-                return date.strftime("%m/%d/%Y")
-            elif 'YYYY-MM-DD' in date_format_setting:
-                return date.strftime("%Y-%m-%d")
-            else:
-                return date.strftime("%d/%m/%Y")  # Default to DD/MM/YYYY
+            from model.application_settings import SettingsManager
+            return date.strftime(SettingsManager().get_date_format())
         except Exception:
-            # Fallback to DD/MM/YYYY for international users
             return date.strftime("%d/%m/%Y")
 
     def parse_date(self, date_str):
@@ -90,6 +78,13 @@ class DatePicker(ttk.Frame):
             "%d-%m-%Y", "%m-%d-%Y", "%d.%m.%Y",  # Alternative separators
             "%d/%m/%y", "%m/%d/%y", "%y-%m-%d"   # 2-digit years
         ]
+
+        try:
+            from model.application_settings import SettingsManager
+            preferred = SettingsManager().get_date_format()
+            formats = [preferred] + [fmt for fmt in formats if fmt != preferred]
+        except Exception:
+            pass
 
         for fmt in formats:
             try:

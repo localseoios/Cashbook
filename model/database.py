@@ -196,7 +196,8 @@ class Database:
                     opening_balance REAL NOT NULL,
                     current_balance REAL NOT NULL,
                     description TEXT,
-                    created_date TEXT NOT NULL
+                    created_date TEXT NOT NULL,
+                    opening_balance_date TEXT
                 )
                 ''')
 
